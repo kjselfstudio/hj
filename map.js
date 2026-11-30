@@ -45,6 +45,8 @@
   .mv .lbl.big text { font-size: 17px; font-weight: 900; fill: var(--mv-accent); stroke-width: 4px; }
   .mv .lbl.inch text { font-size: 17px; font-weight: 900; fill: var(--mv-inchtx); stroke-width: 4px; }
   .mv .lbl.gu text { font-size: 13px; font-weight: 800; fill: var(--mv-citytx); }
+  .mv.lblsm .lbl.gu text { font-size: 11px; stroke-width: 3px; } .mv.lblsm .lbl.city text { font-size: 12px; stroke-width: 3px; } .mv.lblsm .lbl.city.tiny text { font-size: 10.5px; }
+  .mv.lblsm .lbl.big text, .mv.lblsm .lbl.inch text { font-size: 15px; }
   .mv .lbl.nbl text { font-size: 11px; font-weight: 500; fill: var(--mv-muted); }
   .mv .lbl.ic text { font-size: 10px; font-weight: 600; fill: var(--mv-ictx); text-anchor: start; }
   .mv .lbl.ic circle { fill: var(--mv-halo); stroke: var(--mv-road); stroke-width: 1.6px; }
@@ -168,14 +170,15 @@
   function buildLabels() {
     // 이름표 자리를 직접 정한 곳 (섬이 많은 인천은 본토 쪽, 서울은 한강 위 중앙)
     const touchesSeoul = new Set(D.seoul.borders.map(b => b.p.split('|')).filter(p => p.some(x => !x.startsWith('~'))).flat().filter(x => x.startsWith('~')));
-    const AT = { sudo: { '인천광역시': [37.455, 126.700], '서울특별시': [37.585, 126.985], '화성시': [37.160, 126.900] } };
+    const AT = { sudo: { '인천광역시': [37.455, 126.700], '서울특별시': [37.585, 126.985], '화성시': [37.160, 126.900], '군포시': [37.322, 126.918], '의왕시': [37.352, 127.000] } };
     for (const name of ['sudo', 'seoul']) for (const r0 of D[name].regions) {
       const at = AT[name] && AT[name][r0.n], r = at ? { ...r0, x: px(at[1]), y: py(at[0]) } : r0;
       const nb = r.n.startsWith('~');
       if (nb && name === 'sudo') continue; // 수도권 지도에서는 주변 시·군 이름 생략
       if (nb && !touchesSeoul.has(r.n)) continue; // 서울 지도: 서울과 맞닿은 시만
       const cls = nb ? 'nbl' : name === 'seoul' ? 'gu' : r.n === '서울특별시' ? 'big' : r.n === '인천광역시' ? 'inch' : 'city';
-      const o = addLabel({ layer: name, x: r.x, y: r.y, cls, pri: nb ? 1 : cls === 'big' || cls === 'inch' ? 10 : 7 + Math.min(2, r.a / 300), minK: 0 });
+      const tiny = cls === 'city' && r.a < 100; // 과천·군포·의왕·구리·광명·오산 같은 작은 시
+      const o = addLabel({ layer: name, x: r.x, y: r.y, cls: cls + (tiny ? ' tiny' : ''), pri: nb ? 1 : cls === 'big' || cls === 'inch' ? 10 : 7 + Math.min(2, r.a / 300), minK: 0, always: !nb, n: r.n, sf: tiny ? 10.5 / 13.5 : null });
       el('text', {}, o.g).textContent = nb || name === 'seoul' ? short(r.n) : r.n === '서울특별시' || r.n === '인천광역시' ? r.n : r.n;
       o.w = (o.g.firstChild.textContent.length * (cls === 'big' || cls === 'inch' ? 17 : cls === 'city' ? 13.5 : cls === 'gu' ? 13 : 11)) + 6; o.h = cls === 'big' || cls === 'inch' ? 22 : 18;
     }
@@ -237,7 +240,7 @@
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => {
       world.setAttribute('transform', `translate(${cam.tx.toFixed(2)} ${cam.ty.toFixed(2)}) scale(${cam.k.toFixed(5)})`);
-      for (const o of labels) if (o.vis) o.g.setAttribute('transform', `translate(${(o.x * cam.k + cam.tx).toFixed(1)} ${(o.y * cam.k + cam.ty).toFixed(1)})`);
+      for (const o of labels) if (o.vis) o.g.setAttribute('transform', `translate(${(o.x * cam.k + cam.tx + (o.dx || 0)).toFixed(1)} ${(o.y * cam.k + cam.ty + (o.dy || 0)).toFixed(1)})`);
       // 축척 막대: 70px 안에 들어가는 깔끔한 거리
       const km = 70 / cam.k, nice = [0.2, 0.5, 1, 2, 5, 10, 20, 50].filter(v => v <= km).pop() || 0.2;
       scaleEl.firstChild.textContent = nice < 1 ? `${nice * 1000}m` : `${nice}km`;
@@ -247,7 +250,11 @@
   // 이름표 배치: 보이는 층·배율 조건 + 겹치면 중요도 낮은 쪽을 숨김 (움직임이 멈췄을 때)
   function layout() {
     const placed = [], r = rel();
+    // 처음 크기 근처에서는 시·구 이름을 조금 작게 (휴대폰 폭에 다 들어가게). 확대하면 원래 크기
+    const small = r < 1.6; root.classList.toggle('lblsm', small);
+    const SF = { gu: 11 / 13, city: 12 / 13.5, big: 15 / 17, inch: 15 / 17 };
     for (const o of labels) {
+      o.dx = 0; o.dy = 0;
       let ok = o.layer === cur && r >= o.minK;
       const sx = o.x * cam.k + cam.tx, sy = o.y * cam.k + cam.ty;
       if (ok && (sx < -40 || sx > W + 40 || sy < -20 || sy > H + 20)) ok = false;
@@ -255,13 +262,22 @@
       if (ok && o.pill) { // 신도시
         const R = { x0: sx + 6, x1: sx + 8 + o.pw, y0: sy - 8, y1: sy + 8 }, L = { x0: sx - 8 - o.pw, x1: sx - 6, y0: sy - 8, y1: sy + 8 };
         const dot = { x0: sx - 4, x1: sx + 4, y0: sy - 4, y1: sy + 4 };
-        const side = !hit(R) ? R : !hit(L) ? L : null;
-        placed.push(dot); if (side) placed.push(side);
-        o.pill.style.display = side ? '' : 'none';
-        o.pill.setAttribute('transform', side === L ? `translate(${-(o.pw + 12)} 0)` : '');
+        if (hit(dot)) ok = false; // 점이 시·구 이름 위에 찍히면 신도시 전체를 숨김 (확대하면 나타남)
+        else {
+          const side = !hit(R) ? R : !hit(L) ? L : null;
+          placed.push(dot); if (side) placed.push(side);
+          o.pill.style.display = side ? '' : 'none';
+          o.pill.setAttribute('transform', side === L ? `translate(${-(o.pw + 12)} 0)` : '');
+        }
       } else if (ok) {
-        const cx = sx + (o.ox || 0), bx = { x0: cx - o.w / 2, x1: cx + o.w / 2, y0: sy - o.h / 2, y1: sy + o.h / 2 };
-        if (hit(bx)) ok = false; else placed.push(bx);
+        const f = small ? (o.sf || SF[o.cls.split(' ')[0]] || 1) : 1, w = o.w * f, h = o.h * f;
+        const box = (dx, dy) => { const cx = sx + (o.ox || 0) + dx, cy = sy + dy; return { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2, dx, dy }; };
+        if (o.always) {
+          // 시·구 이름은 항상 보여 줌: 겹치면 위·아래·옆으로 살짝 비켜 봄 (그래도 안 되면 제자리)
+          const tries = [[0, 0], [0, -h * .85], [0, h * .85], [-w * .35, 0], [w * .35, 0], [-w * .3, -h * .8], [w * .3, -h * .8], [-w * .3, h * .8], [w * .3, h * .8], [0, -h * 1.6], [0, h * 1.6]];
+          const b = tries.map(([dx, dy]) => box(dx, dy)).find(b => !hit(b)) || box(0, 0);
+          o.dx = b.dx; o.dy = b.dy; placed.push(b);
+        } else { const b = box(0, 0); if (hit(b)) ok = false; else placed.push(b); }
       }
       o.vis = ok; o.g.classList.toggle('off', !ok);
     }
