@@ -2249,19 +2249,27 @@
     shownCards.evAll = all;
     return all;
   }
+  const EV_ZONE_NAME = { '11': '서울', '28': '인천', '41': '경기', '44': '충남', '43': '충북', '30': '대전', '36': '세종', '52': '전북', '12': '전남광주' };
   function evAgeText() {
     const el = $('#evAge'); if (!el) return;
-    // 지금 보이는 카드 지역 중 가장 오래된 수신 시각 기준
     const zs = evZonesOf([...(shownCards.evAll || shownCards.evList), ...shownCards.evFavs]);
-    const ts = zs.map(z => ev.regions[z] && ev.regions[z].statusT).filter(Boolean);
-    const okAt = ts.length ? Math.min(...ts) : 0;
+    const bad = zs.filter(z => ev.regionErr[z]), good = zs.filter(z => !ev.regionErr[z] && ev.regions[z]);
+    const tsOf = list => list.map(z => ev.regions[z] && ev.regions[z].statusT).filter(Boolean);
     // 받는 중은 빨간 깜빡임, 다 받은 최신 정보(3분 안)는 초록 굵게, 실패는 주황
     const loading = zs.some(z => ev.busyZ.has(z)), tail = loading ? '<span class="loading">받는 중</span>' : '';
-    if (!okAt) { el.innerHTML = tail; return; }
-    if (zs.some(z => ev.regionErr[z])) { el.innerHTML = `<span class="warn">⚠ 갱신 실패 · 마지막 정상 수신 ${hhmm(okAt)}</span>` + (tail && ' · ' + tail); return; }
-    const s = Math.round((Date.now() - okAt) / 1000);
+    // 보이는 지역이 모두 실패했을 때만 '갱신 실패'
+    if (zs.length && !good.length) {
+      const ts = tsOf(zs);
+      el.innerHTML = ts.length ? `<span class="warn">⚠ 갱신 실패 · 마지막 정상 수신 ${hhmm(Math.max(...ts))}</span>` + (tail && ' · ' + tail)
+        : (tail || (bad.length ? '<span class="warn">⚠ 충전소 정보를 받지 못했어요</span>' : ''));
+      return;
+    }
+    const ts = tsOf(good); if (!ts.length) { el.innerHTML = tail; return; }
+    // 성공한 지역 기준 갱신 시각 + 실패한 지역만 따로 주황으로
+    const okAt = Math.min(...ts), s = Math.round((Date.now() - okAt) / 1000);
     const txt = s > EV_STALE / 1000 ? `${hhmm(okAt)} 자료` : s < 5 ? '방금 갱신' : s < 60 ? `${s}초 전 갱신` : `${Math.floor(s / 60)}분 전 갱신`;
-    el.innerHTML = `<span class="${!loading && s < 180 ? 'fresh' : ''}">${txt}</span>` + (tail && ' · ' + tail);
+    const badTxt = bad.length ? ` · <span class="warn">⚠ ${bad.map(z => `${EV_ZONE_NAME[z] || z} 지역 갱신 실패${ev.regions[z] ? ` (${hhmm(ev.regions[z].statusT)} 자료)` : ''}`).join(', ')}</span>` : '';
+    el.innerHTML = `<span class="${!loading && s < 180 ? 'fresh' : ''}">${txt}</span>` + badTxt + (tail && ' · ' + tail);
   }
   // 경로·방향을 고르거나 화면에 돌아왔을 때
   // 새로고침 버튼 잠금/풀기 (경로를 바꾸거나 화면을 떠나면 항상 풀림)
