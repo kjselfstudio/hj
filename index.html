@@ -318,6 +318,10 @@
   .ft { font-size: 10.5px; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
   .ft.b { background: rgba(245,179,1,.18); color: var(--accent); } .ft.r { background: rgba(61,220,132,.15); color: var(--ev); } .ft.p { background: rgba(160,120,255,.18); color: #b59cff; }
   .fm-more { border: 0; background: none; color: var(--muted); font-size: 12.5px; padding: 6px 2px 0; text-align: left; }
+  .fdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; background: var(--ev); }
+  .fdot.old { background: #f5c542; }
+  .fac.unk { color: var(--corTx); border-color: var(--corTx); font-weight: 700; }
+  #foodInfo .stale { color: #f5c542; font-weight: 700; }
   #foodInfo .loading { color: var(--live); font-weight: 800; animation: jamBlink 1s ease-in-out infinite; } #foodInfo .fresh { color: var(--ev); font-weight: 800; }
   .rest .warn { color: var(--warn); }
   .seq { font-size: 11px; color: var(--muted); width: 18px; text-align: center; flex: none; padding-top: 3px; }
@@ -3002,27 +3006,39 @@
       return list;
     }), signal);
   }
-  function foodLoadConv(signal, force) {
-    const c = !force && store.get('food.conv', null, v => isObj(v) && finite(v.t) && isObj(v.map) && isObj(v.oil) && isObj(v.lpg));
-    if (c && Date.now() - c.t < FOOD_REST_TTL) { food.conv = c.map; food.oil = c.oil; food.lpg = c.lpg; return Promise.resolve(c.map); }
-    return shared('food:conv', sig => foodBusy(async () => {
-      // 휴게소 편의시설 + 주유소 편의시설(세차장·경정비·공기주입기 등) + LPG 충전소
-      const [rest, oilRows, lpgRows] = await Promise.all([foodGetAll('restinfo/restConvList', sig), foodGetAll('restinfo/restOilList', sig), foodGetAll('business/lpgServiceAreaInfo', sig)]);
-      const map = {}, oil = {}, lpg = {};
-      for (const r of rest) {
-        if (!r || !r.stdRestCd || !r.psName) continue;
-        (map[r.stdRestCd] = map[r.stdRestCd] || []).push([String(r.psName), String(r.stime || ''), String(r.etime || ''), String(r.psDesc || '').slice(0, 120)]);
-      }
-      for (const r of oilRows) {
-        if (!r || !r.stdRestNm || !r.psName) continue;
-        const k = facKey(r.stdRestNm); (oil[k] = oil[k] || []).push([String(r.psName), String(r.stime || ''), String(r.etime || ''), String(r.psDesc || '').slice(0, 120)]);
-      }
-      for (const r of lpgRows) if (r && r.serviceAreaName) lpg[facKey(r.serviceAreaName)] = String(r.oilCompany || '').trim();
-      food.conv = map; food.oil = oil; food.lpg = lpg;
-      store.set('food.conv', { t: Date.now(), map, oil, lpg });
-      return map;
+  // 편의시설 자료 4가지를 따로 받고 따로 저장 (하나가 실패해도 나머지는 그대로 씀)
+  //   conv 휴게소 편의시설 / oil 주유소 편의시설(세차·정비·공기주입기) / lpg LPG 충전소 / share 양방향 공용 휴게소
+  const facRow = r => [String(r.psName), String(r.stime || ''), String(r.etime || ''), String(r.psDesc || '').slice(0, 120)];
+  const FAC_PARTS = {
+    conv: { label: '휴게소 편의시설', path: 'restinfo/restConvList', build: rows => { const m = {}; for (const r of rows) if (r && r.stdRestCd && r.psName) (m[r.stdRestCd] = m[r.stdRestCd] || []).push(facRow(r)); return m; } },
+    oil: { label: '주유소 편의시설', path: 'restinfo/restOilList', build: rows => { const m = {}; for (const r of rows) if (r && r.stdRestNm && r.psName) { const k = facKey(r.stdRestNm); (m[k] = m[k] || []).push(facRow(r)); } return m; } },
+    lpg: { label: 'LPG', path: 'business/lpgServiceAreaInfo', build: rows => { const m = {}; for (const r of rows) if (r && r.serviceAreaName) m[facKey(r.serviceAreaName)] = String(r.oilCompany || '').trim(); return m; } },
+    // 같은 휴게소 코드가 두 방향 이상으로 나오면 양방향 공용 휴게소 (행담도·덕평 등)
+    share: { label: '공용 휴게소 정보', path: 'business/serviceAreaRoute', build: rows => {
+      const by = {}; for (const r of rows) if (r && r.serviceAreaCode2 && r.serviceAreaName) (by[r.serviceAreaCode2] = by[r.serviceAreaCode2] || { k: facKey(r.serviceAreaName), d: new Set() }).d.add(String(r.direction || ''));
+      const m = {}; for (const v of Object.values(by)) if (v.d.size >= 2) m[v.k] = 1; return m; } },
+  };
+  const FAC_RETRY = 3600 * 1000; // 실패한 자료는 1시간 뒤 다시
+  store.del('food.conv'); // 예전에 한 덩어리로 저장하던 자료
+  food.fac = {};
+  for (const p of Object.keys(FAC_PARTS)) { const c = store.get('food.fac.' + p, null, v => isObj(v) && finite(v.t) && isObj(v.data)); if (c) food.fac[p] = { t: c.t, data: c.data }; }
+  // 'ok' 7일 안에 받음 / 'old' 7일 넘었는데 새로 받지 못함(갱신 필요) / 'none' 한 번도 받지 못함(확인 불가)
+  const facState = p => { const s = food.fac[p]; return !s || !s.data ? 'none' : Date.now() - s.t > FOOD_REST_TTL ? 'old' : 'ok'; };
+  function facLoadPart(p, signal, force) {
+    const s = food.fac[p] || (food.fac[p] = {});
+    if (!force && s.data && Date.now() - s.t < FOOD_REST_TTL) return Promise.resolve(s.data);
+    if (!force && s.err && Date.now() < (s.tryAt || 0)) return Promise.reject(new Error(s.err)); // 실패 후 1시간 안에는 다시 받지 않음
+    return shared('food:fac:' + p, sig => foodBusy(async () => {
+      try {
+        const data = FAC_PARTS[p].build(await foodGetAll(FAC_PARTS[p].path, sig));
+        Object.assign(s, { t: Date.now(), data, err: '', tryAt: 0 });
+        store.set('food.fac.' + p, { t: s.t, data });
+        return data;
+      } catch (e) { if (!isAbort(e)) Object.assign(s, { err: e.message, tryAt: Date.now() + FAC_RETRY }); throw e; }
     }), signal);
   }
+  // 네 가지를 따로 받음: 하나가 실패해도 성공한 것은 저장하고 씀
+  const foodLoadFac = (signal, force) => Promise.allSettled(Object.keys(FAC_PARTS).map(p => facLoadPart(p, signal, force)));
   // 메뉴: 휴게소마다 따로, 하루 동안 저장. [이름, 가격, 표시(B대표 R추천 P프리미엄), 설명]
   function foodLoadMenu(code, signal, force) {
     const m = food.menus[code];
@@ -3074,42 +3090,56 @@
   }
   // 휴게소·주유소 이름 맞추기: "안성(부산)주유소" ↔ "안성(부산)휴게소" → "안성(부산)"
   const facKey = n => String(n || '').replace(/\s/g, '').replace(/(휴게소|주유소|충전소)$/, '');
-  // 이 휴게소의 편의시설 전체 (휴게소 + 같은 이름 주유소). 방향 없는 휴게소(행담도 등)는 양방향 주유소를 합침
+  // 주유소 짝짓기: 이름+방향이 같은 주유소만. 방향 없는 이름은 양방향 공용 휴게소(행담도·덕평 등)로 확인된 곳만 양쪽 주유소를 합침
+  const isShared = rest => !!(((food.fac.share || {}).data || {})[facKey(rest.name)]);
+  function stationKeys(rest, table) {
+    const k = facKey(rest.name);
+    if (k in table) return [k];
+    if (!k.includes('(') && isShared(rest)) return Object.keys(table).filter(x => x.replace(/\(.*\)/, '') === k);
+    return [];
+  }
+  // 이 휴게소의 편의시설 전체: [시설 이름, 시작, 끝, 설명, 출처(conv/oil)]
   function facList(rest) {
-    const k = facKey(rest.name), list = [...((food.conv && food.conv[rest.code]) || [])];
-    const oil = food.oil || {};
-    if (oil[k]) list.push(...oil[k]);
-    else if (!k.includes('(')) for (const ok of Object.keys(oil)) if (ok.replace(/\(.*\)/, '') === k) list.push(...oil[ok]);
+    const list = ((((food.fac.conv || {}).data) || {})[rest.code] || []).map(x => [...x, 'conv']);
+    const oil = (food.fac.oil || {}).data || {};
+    for (const k of stationKeys(rest, oil)) list.push(...oil[k].map(x => [...x, 'oil']));
     return list;
   }
-  function lpgOf(rest) {
-    const k = facKey(rest.name), lpg = food.lpg || {};
-    if (k in lpg) return lpg[k] || 'LPG';
-    if (!k.includes('(')) for (const lk of Object.keys(lpg)) if (lk.replace(/\(.*\)/, '') === k) return lpg[lk] || 'LPG';
-    return null;
-  }
+  function lpgOf(rest) { const lpg = (food.fac.lpg || {}).data || {}, ks = stationKeys(rest, lpg); return ks.length ? (lpg[ks[0]] || 'LPG') : null; }
   const AIR_RE = /공기\s*(압|주입)|자동공기|에어건|에어\s*주입|타이어\s*공기/, VAC_RE = /진공\s*청소|매트\s*청소/;
-  // 거르기 묶음별로 이 휴게소에 있는지
-  function facHas(rest, g) {
-    const list = facList(rest);
-    if (g === 'air') return list.some(x => AIR_RE.test(x[3] || ''));
-    if (g === 'lpg') return lpgOf(rest) != null;
-    return FOOD_FAC.some(([nm, , , gg]) => gg === g && list.some(x => x[0] === nm));
+  // 거르기 묶음별 자료 출처: 이 자료를 모두 받아야 '미설치'라고 말할 수 있음
+  const FAC_SRC = { pharm: ['conv'], wash: ['conv', 'oil'], car: ['conv', 'oil'], air: ['oil'], lpg: ['lpg'], rest: ['conv', 'oil'], atm: ['conv', 'oil'] };
+  // 상태: yes 이용 가능 / no 미설치 확인 / unknown 확인 불가.  old: 오래된 자료로 판단(갱신 필요)
+  function facStatus(rest, g) {
+    const list = facList(rest), srcs = FAC_SRC[g] || [], states = srcs.map(facState);
+    const yes = g === 'air' ? list.some(x => AIR_RE.test(x[3] || '')) : g === 'lpg' ? lpgOf(rest) != null : FOOD_FAC.some(([nm, , , gg]) => gg === g && list.some(x => x[0] === nm));
+    // 방향 없는 이름인데 공용 휴게소인지 모르면 주유소 쪽은 판단할 수 없음
+    const shareUnknown = !facKey(rest.name).includes('(') && facState('share') === 'none' && srcs.some(s => s === 'oil' || s === 'lpg');
+    const old = states.includes('old');
+    if (yes) return { s: 'yes', old };
+    if (states.includes('none') || shareUnknown) return { s: 'unknown', old };
+    return { s: 'no', old };
   }
+  const facHas = (rest, g) => facStatus(rest, g).s === 'yes';
+  const fdot = src => `<i class="fdot ${facState(src) === 'old' ? 'old' : 'ok'}" title="${facState(src) === 'old' ? '갱신 필요 (오래된 자료)' : '이용 가능'}"></i>`;
   function facHtml(rest) {
-    const list = facList(rest);
-    const chips = [];
-    const lpg = lpgOf(rest); if (lpg != null) chips.push(`<span class="fac l1">⛽ LPG${lpg && lpg !== 'LPG' ? ' ' + esc(lpg) : ''}</span>`);
+    const list = facList(rest), chips = [];
+    const lpg = lpgOf(rest); if (lpg != null) chips.push(`<span class="fac l1">${fdot('lpg')}⛽ LPG${lpg && lpg !== 'LPG' ? ' ' + esc(lpg) : ''}</span>`);
     for (const [nm, label, lvl] of FOOD_FAC) {
       const f = list.find(x => x[0] === nm); if (!f) continue;
       const allDay = f[1] === '00:00' && /^24:00|^23:59/.test(f[2]);
       const open = allDay ? true : facOpen(f[1], f[2]);
       const time = lvl === 1 && !allDay && f[1] ? ` ${f[1]}~${f[2]}` : '';
-      chips.push(`<span class="fac l${lvl} ${open === false ? 'closed' : ''}" title="${esc(nm)} ${esc(f[1])}~${esc(f[2])} ${esc(f[3] || '')}">${label}${time}${open === false ? ' · 마감' : ''}</span>`);
+      chips.push(`<span class="fac l${lvl} ${open === false ? 'closed' : ''}" title="${esc(nm)} ${esc(f[1])}~${esc(f[2])} ${esc(f[3] || '')}">${fdot(f[4])}${label}${time}${open === false ? ' · 마감' : ''}</span>`);
     }
     // 공기주입기·진공청소기는 주유소 설명 글에만 있어서 글에서 찾음
-    if (list.some(x => AIR_RE.test(x[3] || ''))) chips.push('<span class="fac l1">💨 공기주입기</span>');
-    if (list.some(x => VAC_RE.test(x[3] || ''))) chips.push('<span class="fac l2">🌀 진공청소기</span>');
+    if (list.some(x => AIR_RE.test(x[3] || ''))) chips.push(`<span class="fac l1">${fdot('oil')}💨 공기주입기</span>`);
+    if (list.some(x => VAC_RE.test(x[3] || ''))) chips.push(`<span class="fac l2">${fdot('oil')}🌀 진공청소기</span>`);
+    // 받지 못한 자료는 '없음'이 아니라 '확인 불가'
+    const unk = ['conv', 'oil', 'lpg'].filter(p => facState(p) === 'none');
+    if (!facKey(rest.name).includes('(') && facState('share') === 'none' && !unk.includes('oil')) unk.push('oil');
+    if (unk.length) chips.push(`<span class="fac unk">● ${[...new Set(unk)].map(p => FAC_PARTS[p].label).join('·')} 확인 불가</span>`);
+    if (isShared(rest)) chips.push('<span class="fac l3">↔ 양방향 공용</span>');
     return chips.join('');
   }
   const flagTags = f => (f.includes('B') ? '<span class="ft b">대표</span>' : '') + (f.includes('R') ? '<span class="ft r">추천</span>' : '') + (f.includes('P') ? '<span class="ft p">프리미엄</span>' : '');
@@ -3145,7 +3175,8 @@
   function foodPass(c) {
     const f = food.filter;
     if (f === 'pick' && !foodPick(c.rest)) return false;
-    if (f !== 'all' && f !== 'pick' && !facHas(c.rest, f)) return false;
+    // 미설치로 확인된 곳만 숨김. 확인 불가(자료를 못 받음)인 곳은 숨기지 않고 '확인 불가'로 보여 줌
+    if (f !== 'all' && f !== 'pick' && facStatus(c.rest, f).s === 'no') { foodHiddenNo++; return false; }
     const q = food.q.trim();
     if (q) { const m = food.menus[c.rest.code]; if (m && !m.items.some(it => it[0].includes(q))) return false; }
     return true;
@@ -3155,8 +3186,13 @@
     const r = foodRoute(), d = foodDir(), place = `${r.from}${r.area ? ' ' + r.area : ''}`;
     const roads = (d === 'down' ? r.segs : [...r.segs].reverse()).map(s => roadName(s.road)).join(' → ');
     const loading = food.busy > 0;
+    // 편의시설 자료별 상태: 확인 불가(한 번도 못 받음) / 갱신 필요(7일 넘은 자료)
+    const parts = Object.keys(FAC_PARTS).filter(p => p !== 'share' || facState('share') !== 'ok');
+    const unk = parts.filter(p => facState(p) === 'none' && (food.fac[p] || {}).err).map(p => FAC_PARTS[p].label);
+    const old = parts.filter(p => facState(p) === 'old').map(p => `${FAC_PARTS[p].label} ${new Date(food.fac[p].t).getMonth() + 1}/${new Date(food.fac[p].t).getDate()} 자료`);
+    const facNote = (unk.length ? ` · <span class="warn">● ${esc(unk.join('·'))} 확인 불가</span>` : '') + (old.length ? ` · <span class="stale">● ${esc(old.join('·'))}(갱신 필요)</span>` : '');
     const status = food.err ? `<span class="warn">⚠ ${esc(food.err)}</span>` : loading ? '<span class="loading">받는 중</span>' : food.okAt ? '<span class="fresh">메뉴·편의시설 자료 받음</span>' : '';
-    el.innerHTML = `<b>${esc(d === 'down' ? place + ' → 광주' : '광주 → ' + place)}</b> · ${esc(roads)}<br><span class="muted">자료: 한국도로공사 고속도로 공공데이터</span>${status ? ' · ' + status : ''}`;
+    el.innerHTML = `<b>${esc(d === 'down' ? place + ' → 광주' : '광주 → ' + place)}</b> · ${esc(roads)}<br><span class="muted">자료: 한국도로공사 고속도로 공공데이터</span>${status ? ' · ' + status : ''}${facNote}`;
   }
   function renderFoodMenus() {
     const trip = (o, d) => `<button class="chip ${food.trip === o + '|' + d ? 'on' : ''}" data-ftrip="${o}|${d}">${d === 'up' ? `광주<span class="arrow">→</span>${o}` : `${o}<span class="arrow">→</span>광주`} <small>${d === 'up' ? '상행' : '하행'}</small></button>`;
@@ -3169,16 +3205,21 @@
     $('#foodFilters').innerHTML = FOOD_FILTERS.map(([k, l]) => `<button class="fchip ${food.filter === k ? 'on' : ''}" data-ff="${k}">${l}</button>`).join('');
     const on = $('#foodTrips .chip.on'); if (on) on.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }
-  let foodShown = [];
+  let foodShown = [], foodHiddenNo = 0;
   function foodPaint() {
     foodInfo();
     const box = $('#foodList');
     if (!food.rests) { box.innerHTML = `<div class="empty">${food.err ? '⚠ ' + esc(food.err) : '휴게소 목록 불러오는 중…'}</div>`; return; }
     const r = foodRoute(), all = foodCardsFor(r, foodDir());
     foodShown = all;
+    foodHiddenNo = 0;
     const cards = all.filter(foodPass);
     const priv = [...new Set(r.segs.map(s => s.road))].filter(rd => ['천안논산', '수도권제1순환', '평택시흥', '서울세종'].includes(rd));
-    const note = priv.length ? `<div class="none">${priv.map(roadName).join('·')} 구간(민자) 휴게소는 도로공사 자료에 없어 빠져 있어요.</div>` : '';
+    const fLabel = (FOOD_FILTERS.find(x => x[0] === food.filter) || [])[1] || '';
+    const note = (foodHiddenNo ? `<div class="none">${esc(fLabel.replace(/^\S+\s/, ''))} 미설치로 확인된 휴게소 ${foodHiddenNo}곳은 숨겼어요.</div>` : '')
+      + (priv.length ? `<div class="none">${priv.map(roadName).join('·')} 구간(민자) 휴게소는 도로공사 자료에 없어 빠져 있어요.</div>` : '');
+    // 실패한 편의시설 자료는 1시간 지나면 다시 받기
+    if (Object.keys(FAC_PARTS).some(p => (food.fac[p] || {}).err && Date.now() >= (food.fac[p].tryAt || 0))) foodLoadFac().then(foodPaintSoon);
     box.innerHTML = (cards.length ? cards.map((c, k) => foodCardHtml(c, all.indexOf(c))).join('') : `<div class="empty">${all.length ? '조건에 맞는 휴게소가 없어요' : '이 경로에서 찾은 휴게소가 없어요'}</div>`) + note;
     // 보이는 휴게소 메뉴 받기 (하루 저장)
     const { signal } = areas.food && areas.food.ctl ? areas.food.ctl : { signal: undefined };
@@ -3194,7 +3235,8 @@
     const { n, signal } = begin('food');
     food.err = '';
     renderFoodMenus(); foodPaint();
-    try { await Promise.all([foodLoadRests(signal, force), foodLoadConv(signal, force).catch(e => { if (!isAbort(e)) food.err = '편의시설: ' + e.message; })]); }
+    const fac = foodLoadFac(signal, force).then(() => { if (current('food', n)) foodPaintSoon(); }); // 편의시설은 따로따로, 실패해도 목록은 그림
+    try { await foodLoadRests(signal, force); }
     catch (e) { if (isAbort(e) || !current('food', n)) return; food.err = e.message; }
     if (!current('food', n)) return;
     if (force) Object.keys(food.menus).forEach(k => { food.menus[k].t = 0; });
