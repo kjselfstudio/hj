@@ -311,6 +311,8 @@
   .cnt .etc, .incbar .etc { color: var(--muted); } .cnt .ok, .incbar .ok { color: var(--ev); }
   /* 정체 경로 줄: 왼쪽 3줄(경로 · 정체 km · 구간 개수), 오른쪽 +n분 */
   .jam-row { align-items: center; }
+  .jam-row.pop { animation: jamPop .38s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d, 0ms); }
+  @keyframes jamPop { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
   .jam-row .jr-main { flex: 1; min-width: 0; }
   .jam-row .jr-km { margin-top: 4px; font-size: 13px; font-weight: 700; }
   .jam-row .jr-cnt { margin-top: 2px; font-size: 12px; color: var(--muted); }
@@ -2660,7 +2662,7 @@
   const JAM_SPEED = { jam: 30, slow: 30 }, FREE_SPEED = 100; // 정체는 30km/h 미만만 (서행은 보지 않음), 평소 100km/h 기준으로 지연 계산
   const jamQueue = makeLimiter(4);
   // 노선마다: items, 마지막 요청 시각(reqAt), 마지막 정상 수신(okAt), 교통정보 수집 시각(dataAt). 실패 이유는 jam.err
-  const jam = { roads: {}, reqAt: {}, err: {}, open: new Set(), player: null, loading: false, quotaUntil: 0, ver: 0 }; // ver: 속도 자료가 바뀔 때마다 +1
+  const jam = { roads: {}, reqAt: {}, err: {}, open: new Set(), player: null, loading: false, quotaUntil: 0, ver: 0, shown: new Set() }; // ver: 속도 자료가 바뀔 때마다 +1
 
   function jamLoadRoad(road, { force = false, signal } = {}) {
     const code = TR_CODES[road]; if (!code) return Promise.resolve(null);
@@ -2810,20 +2812,30 @@
   function jamPaint() {
     $('#jamInfo').innerHTML = jamInfoHtml();
     if (jam.player) return; // 영상을 보는 중이면 목록을 다시 그리지 않음
-    const html = [];
+    // 정체가 있는 경로만 보여 줌 ('정체 없음'인 경로와 비어 버린 묶음 제목은 목록에서 뺌)
+    const html = []; let shown = 0, pop = 0;
     for (const d of ['down', 'up']) for (const o of ORIGINS) { // 하행 먼저
-      html.push(`<div class="inc-sec">${d === 'up' ? `광주 → ${o}` : `${o} → 광주`} <small>${d === 'up' ? '상행' : '하행'}</small></div>`);
+      const rows = [];
       for (const r of EV_ROUTES.filter(x => x.from === o)) {
-        const res = jamForRoute(r, d), open = jam.open.has(`${d}|${r.id}`);
-        html.push(jamRowHtml(r, d, res, open));
-        if (open) html.push(`<div class="inc-detail">${res.runs.length ? res.runs.map(jamCardHtml).join('') : `<div class="none">${res.total ? '정체 구간이 없어요' : '아직 정보가 없어요'}</div>`}`
+        const res = jamForRoute(r, d); if (!res.runs.length) continue;
+        const key = `${d}|${r.id}`, open = jam.open.has(key);
+        // 처음 나타나는 줄은 하나씩 차례로 떠오르게 (이미 보이던 줄은 그대로)
+        const isNew = !jam.shown.has(key); jam.shown.add(key);
+        rows.push(jamRowHtml(r, d, res, open).replace('class="inc-row jam-row', `${isNew ? `style="--d:${pop++ * 70}ms" ` : ''}class="inc-row jam-row${isNew ? ' pop' : ''}`));
+        if (open) rows.push(`<div class="inc-detail">${res.runs.map(jamCardHtml).join('')}`
           + (res.missing.length ? `<div class="none">정보를 받지 못한 노선: ${res.missing.map(x => esc(roadName(x))).join(', ')}</div>` : '')
           + (res.noSource.length ? `<div class="none">ITS 소통정보가 없는 노선: ${res.noSource.map(x => esc(roadName(x))).join(', ')}</div>` : '') + '</div>');
+        shown++;
       }
+      if (rows.length) html.push(`<div class="inc-sec">${d === 'up' ? `광주 → ${o}` : `${o} → 광주`} <small>${d === 'up' ? '상행' : '하행'}</small></div>`, ...rows);
     }
+    // 지금 목록에 없는 줄은 '보인 적 없음'으로 돌려서, 다시 정체가 생기면 또 떠오르게
+    for (const k of [...jam.shown]) if (!html.some(h => h.includes(`data-jamkey="${k}"`))) jam.shown.delete(k);
+    if (!shown) html.push(`<div class="empty">${jam.loading ? '정체 정보를 받는 중이에요…' : Object.keys(jam.roads).length ? '지금 정체 구간이 없어요 (30km/h 미만 기준)' : '아직 정체 정보가 없어요'}</div>`);
     $('#jamList').innerHTML = html.join('');
   }
-  function jamOpen() { jamPaint(); trafficTick(false); } // 미리 받아 둔 자료로 바로 그리고, 오래됐으면 새로 받음
+  // 정체 화면을 열 때마다 빈 목록에서 시작해 정체 경로가 하나씩 제자리에 나타나게
+  function jamOpen() { jam.shown.clear(); jamPaint(); trafficTick(false); } // 미리 받아 둔 자료로 바로 그리고, 오래됐으면 새로 받음
   function jamStop() { jamStopPlayer(); }
   $('#jamRefresh').addEventListener('click', () => trafficTick(true));
   $('#jamList').addEventListener('click', e => {
