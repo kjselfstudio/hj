@@ -2407,6 +2407,7 @@
   }
   // "안성IC → 안성JC 구간" (사고·정체 위치). 한쪽만 알면 "안성IC 부근"
   const boundsLabel = (a, b) => a && b && a !== b ? `${a} → ${b}` : (a || b) ? `${a || b} 부근` : '';
+  const sinceText = ms => { const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : `${Math.floor(m / 60)}시간${m % 60 ? ' ' + (m % 60) + '분' : ''} 전`; };
   const hhmm = ms => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const agoText = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? '방금' : `${m}분 전`; };
   // ITS 응답 공통 검사: HTTP 상태, JSON, header.resultCode, body.items
@@ -2450,7 +2451,7 @@
           .map((r, i) => ({ id: `${r.linkId || ''}|${r.startDate || ''}|${(+r.coordX).toFixed(5)}|${(+r.coordY).toFixed(5)}|${i}`,
             linkId: String(r.linkId || ''), x: +r.coordX, y: +r.coordY, road: String(r.roadName || '').trim(), type: String(r.eventType || ''),
             detail: String(r.eventDetailType || ''), dir: String(r.roadDrcType || ''), lanes: String(r.lanesBlocked || '').trim(),
-            block: String(r.lanesBlockType || '').trim(), msg: String(r.message || '').trim(), start: String(r.startDate || ''), kind: incKind(r) }));
+            block: String(r.lanesBlockType || '').trim(), msg: String(r.message || '').trim(), start: String(r.startDate || ''), end: String(r.endDate || ''), kind: incKind(r) }));
         inc.okAt = now; inc.err = '';
         return inc.list;
       } catch (e) { if (!isAbort(e)) inc.err = e.message; throw e; }
@@ -2501,7 +2502,24 @@
     idle(step);
   })();
   // 경로 위 사고·공사: 링크 ID가 구간 표에 있으면 정확한 노선·방향으로, 없으면(진출입로 등) 좌표·방향 글자로
+  // 지금 보여 줄 사고·공사만: 고장·장애물 1시간, 교통사고 2시간, 기타 1시간 지나면 뺌.
+  // 기간 공사(24시간 넘게 이어지는 공사)와 차로를 막지 않는 갓길 작업도 뺌
+  const HOUR = 3600 * 1000;
+  function incShow(e) {
+    const st = ymdToMs(e.start), age = st ? Date.now() - st : 0;
+    if (e.kind === 'acc') return age < 2 * HOUR;
+    if (e.kind === 'cor') {
+      const en = ymdToMs(e.end);
+      if (st && en && en - st >= 24 * HOUR) return false; // 기간 공사 (서울시 자료 등)
+      if (age >= 24 * HOUR) return false;                   // 하루 넘게 이어지는 공사
+      const lanes = `${e.msg} ${e.lanes} ${e.block}`;
+      if (/갓길/.test(lanes) && !/\d\s*차로/.test(lanes)) return false; // 갓길만 쓰는 작업
+      return true;
+    }
+    return age < HOUR; // 고장·장애물·차량증가/정체·기상·이벤트 등
+  }
   function incForRoute(r, list) {
+    list = (list || []).filter(incShow);
     const offs = routeOffsets(r), out = [], table = routeLinks(r);
     for (const e of list || []) {
       const g = e.linkId && TR_LINKS.get(e.linkId);
@@ -2555,7 +2573,7 @@
       <div class="ic-title">${e.kind === 'acc' ? '⚠' : e.kind === 'cor' ? '🚧' : 'ℹ'} ${esc(title)}</div>
       ${where ? `<div class="ic-where">${esc(where)}</div>` : ''}
       ${e.msg ? `<div class="ic-msg">${esc(e.msg)}</div>` : ''}
-      <div class="ic-time">발생 시간 ${esc(fmtTime(e.start) || '-')}</div>
+      <div class="ic-time">발생 ${esc(fmtTime(e.start) || '-')}${ymdToMs(e.start) ? ' · ' + esc(sinceText(ymdToMs(e.start))) : ''}</div>
       ${near ? `<button class="ic-cctv" data-inccam="${esc(near.c.id)}">📹 ${e.kind === 'cor' ? '공사' : '사고'} 인근 CCTV · ${esc(splitName(near.c.name).place)} · ${fmtDist(near.m)}<span>▶</span></button>` : ''}
       <div class="ic-player"></div>
     </div>`;
@@ -2703,12 +2721,20 @@
     if (dir === 'up') pts.reverse();
     const known = pts.filter(p => p.speed > 0);
     // 이어진 정체·서행 링크를 한 구간으로 (1km 안쪽 끊김은 이어 봄, 속도 0(정보 없음)은 건너뜀)
-    const runs = []; let cur = null;
-    for (const p of known) {
-      if (p.speed >= JAM_SPEED.slow) { cur = null; continue; }
-      if (cur && Math.abs(p.pos - cur.lastPos) < 0.012) { cur.links.push(p); cur.lastPos = p.pos; continue; }
-      cur = { links: [p], lastPos: p.pos }; runs.push(cur);
-    }
+    let runs = []; let cur = null;
+    known.forEach((p, i) => {
+      if (p.speed >= JAM_SPEED.slow) { cur = null; return; }
+      if (cur && Math.abs(p.pos - cur.lastPos) < 0.012) { cur.links.push(p); cur.lastPos = p.pos; cur.last = i; return; }
+      cur = { links: [p], lastPos: p.pos, first: i, last: i }; runs.push(cur);
+    });
+    // 외딴 초저속 구간 걸러내기: 짧은(1km 이하) 구간만 10km/h 이하인데 바로 앞뒤(1.3km 안)가 시속 60km 이상이면
+    // 실제 정체가 아니라 측정값이 빈 구간(예: 용봉IC 옆 오치육교 1km/h, 영동선 동군포 5km/h — CCTV로는 원활)으로 보고 정체로 세지 않음
+    runs = runs.filter(rn => {
+      const len = rn.links.reduce((a, l) => a + (l.len || 0), 0), min = Math.min(...rn.links.map(l => l.speed));
+      if (len > 1000 || min > 10) return true;
+      const nb = [known[rn.first - 1], known[rn.last + 1]].filter(n => n && Math.min(Math.abs(n.pos - rn.links[0].pos), Math.abs(n.pos - rn.lastPos)) < 0.012);
+      return !(nb.length && nb.every(n => n.speed >= 60));
+    });
     const sum = { jamKm: 0, slowKm: 0, delay: 0 };
     runs.forEach(rn => {
       // 통과시간 기준 평균속도: ITS 통행시간이 있으면 그것과 ITS 속도로 거리를 계산(짝이 맞게), 없으면 표준노드링크 길이로
