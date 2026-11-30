@@ -309,7 +309,7 @@
   .inc-row::after { content: "▾"; color: var(--muted); } .inc-row.open::after { content: "▴"; }
   .cnt .acc, .incbar .acc { color: var(--accTx); } .cnt .cor, .incbar .cor { color: var(--corTx); }
   .cnt .etc, .incbar .etc { color: var(--muted); } .cnt .ok, .incbar .ok { color: var(--ev); }
-  /* 정체 경로 줄: 왼쪽 3줄(경로 · 정체/서행 km · 구간 개수), 오른쪽 +n분 */
+  /* 정체 경로 줄: 왼쪽 3줄(경로 · 정체 km · 구간 개수), 오른쪽 +n분 */
   .jam-row { align-items: center; }
   .jam-row .jr-main { flex: 1; min-width: 0; }
   .jam-row .jr-km { margin-top: 4px; font-size: 13px; font-weight: 700; }
@@ -2657,7 +2657,7 @@
   const TR_CODES = { '경부': '0010', '천안논산': '0252', '호남': '0251', '호남지선': '2510', '중부': '0352', '서울세종': '0290',
     '수도권제1순환': '1000', '서해안': '0150', '영동': '0500', '평택시흥': '0153', '새만금포항': '0202' };
   const JAM_TTL = 3 * 60 * 1000, JAM_POLL = 3 * 60 * 1000, JAM_OLD = 10 * 60 * 1000;
-  const JAM_SPEED = { jam: 40, slow: 70 }, FREE_SPEED = 100; // 정체 40 미만, 서행 70 미만, 평소 100km/h 기준으로 지연 계산
+  const JAM_SPEED = { jam: 30, slow: 30 }, FREE_SPEED = 100; // 정체는 30km/h 미만만 (서행은 보지 않음), 평소 100km/h 기준으로 지연 계산
   const jamQueue = makeLimiter(4);
   // 노선마다: items, 마지막 요청 시각(reqAt), 마지막 정상 수신(okAt), 교통정보 수집 시각(dataAt). 실패 이유는 jam.err
   const jam = { roads: {}, reqAt: {}, err: {}, open: new Set(), player: null, loading: false, quotaUntil: 0, ver: 0 }; // ver: 속도 자료가 바뀔 때마다 +1
@@ -2720,7 +2720,7 @@
     pts.sort((a, b) => a.pos - b.pos);
     if (dir === 'up') pts.reverse();
     const known = pts.filter(p => p.speed > 0);
-    // 이어진 정체·서행 링크를 한 구간으로 (1km 안쪽 끊김은 이어 봄, 속도 0(정보 없음)은 건너뜀)
+    // 이어진 정체(30km/h 미만) 링크를 한 구간으로 (1km 안쪽 끊김은 이어 봄, 속도 0(정보 없음)은 건너뜀)
     let runs = []; let cur = null;
     known.forEach((p, i) => {
       if (p.speed >= JAM_SPEED.slow) { cur = null; return; }
@@ -2798,7 +2798,7 @@
     }
     if (jam.loading) line += ` · <span class="muted">받는 중 ${roads.filter(rd => jam.roads[rd] && !jam.err[rd] && Date.now() - jam.roads[rd].okAt < JAM_TTL).length}/${roads.length}</span>`;
     if (jam.quotaUntil > Date.now()) line += ` · <span class="warn">ITS 월간 호출 한도 초과 · ${hhmm(jam.quotaUntil)}에 다시 시도</span>`;
-    return `<b>🚦 고속도로 정체</b> · 광주까지 전체 경로<br><span class="muted">정체 40km/h 미만 · 서행 70km/h 미만 · 지연은 100km/h 기준</span><br>${line}`;
+    return `<b>🚦 고속도로 정체</b> · 광주까지 전체 경로<br><span class="muted">정체 30km/h 미만 · 지연은 100km/h 기준</span><br>${line}`;
   }
   function jamStopPlayer() { if (jam.player) { jam.player.handle.destroy(); jam.player.box.innerHTML = ''; jam.player = null; } }
   // 노선 응답이 몇 초 안에 여러 개 오면 한 번만 다시 그림
@@ -2816,7 +2816,7 @@
       for (const r of EV_ROUTES.filter(x => x.from === o)) {
         const res = jamForRoute(r, d), open = jam.open.has(`${d}|${r.id}`);
         html.push(jamRowHtml(r, d, res, open));
-        if (open) html.push(`<div class="inc-detail">${res.runs.length ? res.runs.map(jamCardHtml).join('') : `<div class="none">${res.total ? '정체·서행 구간이 없어요' : '아직 정보가 없어요'}</div>`}`
+        if (open) html.push(`<div class="inc-detail">${res.runs.length ? res.runs.map(jamCardHtml).join('') : `<div class="none">${res.total ? '정체 구간이 없어요' : '아직 정보가 없어요'}</div>`}`
           + (res.missing.length ? `<div class="none">정보를 받지 못한 노선: ${res.missing.map(x => esc(roadName(x))).join(', ')}</div>` : '')
           + (res.noSource.length ? `<div class="none">ITS 소통정보가 없는 노선: ${res.noSource.map(x => esc(roadName(x))).join(', ')}</div>` : '') + '</div>');
       }
