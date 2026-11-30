@@ -305,9 +305,12 @@
   .food-card .pick a { color: var(--muted); font-weight: 500; margin-left: 4px; }
   .food-card .facs { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0 8px; }
   .fac { font-size: 11.5px; padding: 3px 8px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); }
-  .fac.l1 { color: var(--text); font-weight: 700; border-color: var(--ev); }
+  .fac.l1 { color: var(--text); font-weight: 700; }
   .fac.l2 { color: var(--text); }
-  .fac.closed { opacity: .5; border-color: var(--line); }
+  .fac.closed { opacity: .5; }
+  /* 거르기에서 고른 시설만 초록 테두리로 강조, 나머지는 흐리게 */
+  .fac.match { border-color: var(--ev); color: var(--text); font-weight: 800; opacity: 1; }
+  .fac.dim { opacity: .5; font-weight: 500; }
   .fms { display: flex; flex-direction: column; gap: 6px; }
   .fm { padding: 7px 9px; border-radius: 8px; background: var(--panel2); }
   .fm.hot { background: var(--accBg); border: 1px solid var(--accLine); }
@@ -2496,7 +2499,7 @@
   // 🚨 사고 (ITS 돌발상황정보: 고속도로 사고·공사) — 광주까지 전체 경로
   // =====================================================================
   const INC_API = 'https://openapi.its.go.kr:9443/eventInfo';
-  const INC_TTL = 3 * 60 * 1000;
+  const INC_TTL = 5 * 60 * 1000; // 5분 안에 받은 자료는 그대로 씀 (ITS 자료도 5분 단위)
   const inc = { list: null, okAt: 0, err: '', open: new Set(), corOpen: false, player: null, loading: false };
   const incKind = e => /사고/.test(e.eventType || '') ? 'acc' : /공사|작업/.test(e.eventType || '') ? 'cor' : 'etc';
   function incLoad({ force = false, signal } = {}) {
@@ -2644,9 +2647,10 @@
   }
   // 받는 중은 빨간 깜빡임, 다 받은 최신 정보(10분 안)는 초록 굵게, 실패는 주황
   function incAgeText() {
-    const failed = !!(inc.err && inc.okAt), fresh = !inc.loading && !inc.err && inc.okAt && Date.now() - inc.okAt < 10 * 60 * 1000;
+    // 5분 안 자료가 있으면 초록 그대로 (뒤에서 갱신 중이면 회색 '갱신 중'), 자료가 없거나 5분 넘었을 때만 빨간 '받는 중'
+    const failed = !!(inc.err && inc.okAt), recent = !!inc.okAt && Date.now() - inc.okAt < INC_TTL, fresh = recent && !inc.err;
     const base = failed ? `⚠ 갱신 실패 · 마지막 정상 수신 ${hhmm(inc.okAt)}` : inc.okAt ? `${agoText(inc.okAt)} 수신` : '';
-    const html = `<span class="${fresh ? 'fresh' : ''}">${esc(base)}</span>` + (inc.loading ? `${base ? ' · ' : ''}<span class="loading">받는 중</span>` : '');
+    const html = `<span class="${fresh ? 'fresh' : ''}">${esc(base)}</span>` + (inc.loading ? (base ? ' · ' : '') + (recent ? '<span class="muted">갱신 중</span>' : '<span class="loading">받는 중</span>') : '');
     $$('.inc-age').forEach(el => { el.innerHTML = html; el.classList.toggle('warn', failed); });
   }
   function incStopPlayer() { if (inc.player) { inc.player.handle.destroy(); inc.player.box.innerHTML = ''; inc.player = null; } }
@@ -2723,7 +2727,7 @@
   // ITS 노선 번호 (경부선이 제일 오래 걸려서 먼저 받음. 고창담양선은 ITS 소통정보에 없음)
   const TR_CODES = { '경부': '0010', '천안논산': '0252', '호남': '0251', '호남지선': '2510', '중부': '0352', '서울세종': '0290',
     '수도권제1순환': '1000', '서해안': '0150', '영동': '0500', '평택시흥': '0153', '새만금포항': '0202' };
-  const JAM_TTL = 3 * 60 * 1000, JAM_POLL = 3 * 60 * 1000, JAM_OLD = 10 * 60 * 1000;
+  const JAM_TTL = 5 * 60 * 1000, JAM_POLL = 5 * 60 * 1000, JAM_OLD = 10 * 60 * 1000; // ITS 정체 자료가 5분 단위로 만들어져서 5분마다
   const JAM_MIN_DELAY = 20; // 경로 전체 지연(+분)이 이보다 작으면 정체 목록에서 뺌
   const JAM_SPEED = { jam: 30, slow: 30 }, FREE_SPEED = 100; // 정체는 30km/h 미만만 (서행은 보지 않음), 평소 100km/h 기준으로 지연 계산
   const jamQueue = makeLimiter(4);
@@ -2856,18 +2860,20 @@
   function jamInfoHtml() {
     const roads = Object.keys(TR_CODES), have = roads.filter(rd => jam.roads[rd]);
     const failed = roads.filter(rd => jam.err[rd]);
-    let line;
-    // 받는 중(아직 최신 아님)은 빨간색 깜빡임, 다 받은 최신 정보는 초록색 굵게
+    let line, recent = false;
+    // 5분 안에 받은 자료가 있으면 초록색 그대로 (뒤에서 갱신 중이면 회색 '갱신 중'만), 자료가 없거나 5분 넘었을 때만 빨간 '받는 중'
     if (!have.length) line = failed.length ? `<span class="warn">⚠ 정체 정보를 받지 못했어요 (${esc(jam.err[failed[0]])})</span>` : jam.loading ? '' : '정체 정보 받는 중…';
     else {
       const dataAt = Math.min(...have.map(rd => jam.roads[rd].dataAt || jam.roads[rd].okAt));
       const okAt = Math.max(...have.map(rd => jam.roads[rd].okAt));
-      const fresh = !jam.loading && !failed.length && Date.now() - dataAt < JAM_OLD;
+      recent = Date.now() - Math.min(...have.map(rd => jam.roads[rd].okAt)) < JAM_TTL;
+      const fresh = recent && !failed.length && Date.now() - dataAt < JAM_OLD;
       line = failed.length === roads.length ? `<span class="warn">⚠ 갱신 실패 · 마지막 정상 수신 ${hhmm(okAt)}</span>`
         : `<span class="${fresh ? 'fresh' : ''}">교통정보 ${hhmm(dataAt)} 기준 · ${agoText(okAt)} 수신</span>`;
       if (failed.length && failed.length < roads.length) line += ` · <span class="warn">⚠ ${failed.length <= 3 ? esc(failed.map(roadName).join(', ')) : failed.length + '개 노선'} 갱신 실패</span>`;
     }
-    if (jam.loading) line += `${line ? ' · ' : ''}<span class="loading">받는 중 ${roads.filter(rd => jam.roads[rd] && !jam.err[rd] && Date.now() - jam.roads[rd].okAt < JAM_TTL).length}/${roads.length}</span>`;
+    if (jam.loading) line += (line ? ' · ' : '') + (recent ? '<span class="muted">갱신 중</span>'
+      : `<span class="loading">받는 중 ${roads.filter(rd => jam.roads[rd] && !jam.err[rd] && Date.now() - jam.roads[rd].okAt < JAM_TTL).length}/${roads.length}</span>`);
     if (jam.quotaUntil > Date.now()) line += ` · <span class="warn">ITS 월간 호출 한도 초과 · ${hhmm(jam.quotaUntil)}에 다시 시도</span>`;
     return `<b>🚦 고속도로 정체</b> · 광주까지 전체 경로<br><span class="muted">정체 30km/h 미만 · 경로 전체 지연 20분 이상만 · 지연은 100km/h 기준</span><br>${line}`;
   }
@@ -3123,18 +3129,22 @@
   const facHas = (rest, g) => facStatus(rest, g).s === 'yes';
   const fdot = src => `<i class="fdot ${facState(src) === 'old' ? 'old' : 'ok'}" title="${facState(src) === 'old' ? '갱신 필요 (오래된 자료)' : '이용 가능'}"></i>`;
   function facHtml(rest) {
-    const list = facList(rest), chips = [];
-    const lpg = lpgOf(rest); if (lpg != null) chips.push(`<span class="fac l1">${fdot('lpg')}⛽ LPG${lpg && lpg !== 'LPG' ? ' ' + esc(lpg) : ''}</span>`);
-    for (const [nm, label, lvl] of FOOD_FAC) {
+    const list = facList(rest), items = [];
+    // 시설 칸: { g 거르기 묶음, cls, html }. 거르기를 고르면 그 시설만 초록 테두리로 강조하고 맨 앞으로
+    const lpg = lpgOf(rest); if (lpg != null) items.push({ g: 'lpg', cls: 'l1', html: `${fdot('lpg')}⛽ LPG${lpg && lpg !== 'LPG' ? ' ' + esc(lpg) : ''}` });
+    for (const [nm, label, lvl, g] of FOOD_FAC) {
       const f = list.find(x => x[0] === nm); if (!f) continue;
       const allDay = f[1] === '00:00' && /^24:00|^23:59/.test(f[2]);
       const open = allDay ? true : facOpen(f[1], f[2]);
       const time = lvl === 1 && !allDay && f[1] ? ` ${f[1]}~${f[2]}` : '';
-      chips.push(`<span class="fac l${lvl} ${open === false ? 'closed' : ''}" title="${esc(nm)} ${esc(f[1])}~${esc(f[2])} ${esc(f[3] || '')}">${fdot(f[4])}${label}${time}${open === false ? ' · 마감' : ''}</span>`);
+      items.push({ g, cls: `l${lvl} ${open === false ? 'closed' : ''}`, title: `${nm} ${f[1]}~${f[2]} ${f[3] || ''}`, html: `${fdot(f[4])}${label}${time}${open === false ? ' · 마감' : ''}` });
     }
     // 공기주입기·진공청소기는 주유소 설명 글에만 있어서 글에서 찾음
-    if (list.some(x => AIR_RE.test(x[3] || ''))) chips.push(`<span class="fac l1">${fdot('oil')}💨 공기주입기</span>`);
-    if (list.some(x => VAC_RE.test(x[3] || ''))) chips.push(`<span class="fac l2">${fdot('oil')}🌀 진공청소기</span>`);
+    if (list.some(x => AIR_RE.test(x[3] || ''))) items.push({ g: 'air', cls: 'l1', html: `${fdot('oil')}💨 공기주입기` });
+    if (list.some(x => VAC_RE.test(x[3] || ''))) items.push({ g: '', cls: 'l2', html: `${fdot('oil')}🌀 진공청소기` });
+    const fsel = food.filter !== 'all' && food.filter !== 'pick' ? food.filter : '';
+    if (fsel) items.sort((a, b) => (b.g === fsel) - (a.g === fsel));
+    const chips = items.map(it => `<span class="fac ${it.cls} ${fsel ? (it.g === fsel ? 'match' : 'dim') : ''}"${it.title ? ` title="${esc(it.title)}"` : ''}>${it.html}</span>`);
     // 받지 못한 자료는 '없음'이 아니라 '확인 불가'
     const unk = ['conv', 'oil', 'lpg'].filter(p => facState(p) === 'none');
     if (!facKey(rest.name).includes('(') && facState('share') === 'none' && !unk.includes('oil')) unk.push('oil');
