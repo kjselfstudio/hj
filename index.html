@@ -251,6 +251,7 @@
   .map-msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 14px; text-align: center; padding: 20px; }
   body.map-mode #favs, body.map-mode #route, body.map-mode #player, body.map-mode #feed, body.map-mode #menuTools, body.map-mode #bg, body.map-mode #banner { display: none !important; }
   body.map-mode { overflow: hidden; }
+  body.food-mode #favs, body.food-mode #route, body.food-mode #player, body.food-mode #feed, body.food-mode #menuTools, body.food-mode #bg { display: none !important; }
   body.ev-mode #favs, body.ev-mode #route, body.ev-mode #player, body.ev-mode #feed, body.ev-mode #menuTools, body.ev-mode #bg { display: none !important; }
 
   /* ===== 전기차충전 화면 ===== */
@@ -291,6 +292,29 @@
   .rest .extra { margin-top: 6px; font-size: 12px; color: var(--muted); line-height: 1.6; }
   .rest .extra .t { color: #e82127; font-weight: 800; }
   .rest .foot { margin-top: 6px; font-size: 11px; color: var(--muted); }
+  /* ===== 맛집 화면 ===== */
+  #foodList { padding: 6px 12px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+  .food-tools { padding: 6px 12px 0; }
+  .food-tools input { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 14px; }
+  .food-card .pick { margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--corTx); }
+  .food-card .pick.hot { color: var(--accTx); }
+  .food-card .pick a { color: var(--muted); font-weight: 500; margin-left: 4px; }
+  .food-card .facs { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0 8px; }
+  .fac { font-size: 11.5px; padding: 3px 8px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); }
+  .fac.l1 { color: var(--text); font-weight: 700; border-color: var(--ev); }
+  .fac.l2 { color: var(--text); }
+  .fac.closed { opacity: .5; border-color: var(--line); }
+  .fms { display: flex; flex-direction: column; gap: 6px; }
+  .fm { padding: 7px 9px; border-radius: 8px; background: var(--panel2); }
+  .fm.hot { background: var(--accBg); border: 1px solid var(--accLine); }
+  .fm-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .fm-nm { font-weight: 700; font-size: 14px; }
+  .fm-cost { margin-left: auto; font-weight: 800; font-size: 14px; color: var(--accent); white-space: nowrap; }
+  .fm-desc { margin-top: 3px; font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .ft { font-size: 10.5px; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
+  .ft.b { background: rgba(245,179,1,.18); color: var(--accent); } .ft.r { background: rgba(61,220,132,.15); color: var(--ev); } .ft.p { background: rgba(160,120,255,.18); color: #b59cff; }
+  .fm-more { border: 0; background: none; color: var(--muted); font-size: 12.5px; padding: 6px 2px 0; text-align: left; }
+  #foodInfo .loading { color: var(--live); font-weight: 800; animation: jamBlink 1s ease-in-out infinite; } #foodInfo .fresh { color: var(--ev); font-weight: 800; }
   .rest .warn { color: var(--warn); }
   .seq { font-size: 11px; color: var(--muted); width: 18px; text-align: center; flex: none; padding-top: 3px; }
 
@@ -420,9 +444,10 @@
     <!-- 왼쪽 큰 쪽이 지금 화면. 오른쪽 작은 쪽을 누르면 둘이 자리를 바꾸며 화면이 바뀜 -->
     <div class="modes" id="modes">
       <button class="mode on" data-mode="cctv" title="CCTV"><span class="full">CCTV</span></button>
-      <button class="mode" data-mode="ev" title="전기차충전"><span class="full">전기차충전</span></button>
+      <button class="mode" data-mode="ev" title="전기차 충전"><span class="full">충전</span></button>
       <button class="mode" data-mode="inc" title="사고"><span class="full">사고</span></button>
       <button class="mode" data-mode="jam" title="정체"><span class="full">정체</span></button>
+      <button class="mode" data-mode="food" title="휴게소 맛집"><span class="full">맛집</span></button>
       <button class="mode" data-mode="map" title="지도"><span class="full">지도</span></button>
     </div>
     <button class="icon" id="openSearch" title="검색해서 즐겨찾기">🔍</button>
@@ -432,6 +457,8 @@
   <nav class="menus sub" id="routeChips" hidden></nav>
   <nav class="menus" id="evTrips" hidden></nav>
   <nav class="menus sub" id="evRoutes" hidden></nav>
+  <nav class="menus" id="foodTrips" hidden></nav>
+  <nav class="menus sub" id="foodRoutes" hidden></nav>
 </div>
 <div class="banner" id="banner"></div>
 
@@ -469,6 +496,13 @@
   </section>
 
   <section id="map" hidden><div id="mapBox"></div></section>
+
+  <section id="food" hidden>
+    <div class="ev-info"><div id="foodInfo"></div><button class="btn" id="foodRefresh">↻ 새로고침</button></div>
+    <div class="food-tools"><input id="foodQ" type="search" placeholder="음식 이름으로 찾기 (예: 국밥, 돈가스)" autocomplete="off" enterkeyhint="search"></div>
+    <div class="filters" id="foodFilters"></div>
+    <div class="ev-list" id="foodList"></div>
+  </section>
 
   <section id="ev" hidden>
     <div class="ev-info"><div id="evInfo"></div><button class="btn" id="evRefresh">↻ 새로고침</button></div>
@@ -2897,6 +2931,249 @@
   function trafficStop() { cancel('traffic'); jamQueue.clear(); clearTimeout(traffic.timer); traffic.running = false; jam.loading = false; }
 
   // =====================================================================
+  // 🍜 맛집 (한국도로공사 고속도로 공공데이터: 휴게소 위치·메뉴·편의시설) — 경로 위 휴게소를 지나는 순서대로
+  // =====================================================================
+  const FOOD_API = 'https://data.ex.co.kr/openapi/';
+  const FOOD_KEY = () => store.str('food.key') || 'test'; // 공개 시험용 키. 막히면 고속도로 공공데이터 포털에서 받은 키를 food.key에
+  const FOOD_REST_TTL = 7 * 24 * 3600 * 1000, FOOD_MENU_TTL = 24 * 3600 * 1000;
+  // 언론·블로그 조사(2026-11) + 공식 메뉴로 확인한 맛집. [휴게소 이름 앞부분, 메뉴 이름에 들어가는 말, 근거, 출처, 등급 hot/good]
+  const FOOD_PICKS = [
+    ['죽전(서울)', '성산한돈뼈해장국', '2025 휴게소 음식 FESTA 대상', 'https://www.korea.kr/news/policyNewsView.do?newsId=148974638', 'hot'],
+    ['안성(부산)', '안성국밥', '매년 판매 최상위권 (언론 보도)', 'https://www.insight.co.kr/news/60804', 'hot'],
+    ['안성(서울)', '한우국밥', '도로공사가 소개한 맛집', 'https://v.daum.net/v/tJhkZvmBr9', 'hot'],
+    ['망향(부산)', '망향등심돈가스', '대전·충남 휴게소 판매 1위 (2025)', 'https://www.asiae.co.kr/en/article/2025072415292105956', 'hot'],
+    ['서산(서울)', '어리굴젓백반', '언론 여러 곳 소개', 'https://www.wikitree.co.kr/articles/1159884', 'hot'],
+    ['서산(목포)', '어리굴젓', '언론 여러 곳 소개', 'https://www.wikitree.co.kr/articles/1159884', 'hot'],
+    ['백양사(천안)', '삼채애호박찌개', '도로공사가 소개한 맛집', 'https://v.daum.net/v/tJhkZvmBr9', 'hot'],
+    ['이천(남이)', '흑돼지김치찌개', '도로공사가 소개한 맛집', 'https://v.daum.net/v/tJhkZvmBr9', 'hot'],
+    ['서울만남(부산)', '말죽거리소고기국밥', '공식 대표·추천 메뉴', '', 'good'],
+    ['기흥복합', '향천', '언론 소개 (향천우동)', 'https://www.insight.co.kr/news/60804', 'good'],
+    ['이서(천안)', '철판불고기비빔밥', '블로그 후기 추천', 'https://brunch.co.kr/@dasauto/46', 'good'],
+    ['고창고인돌', '청보리비빔밥', '공식 대표 메뉴 (언론의 돌솥비빔밥)', 'https://www.wikitree.co.kr/articles/1159884', 'good'],
+  ];
+  // 편의시설: [자료 이름, 표시, 중요도(1=시간 함께 표시), 거르기 묶음]
+  const FOOD_FAC = [['약국', '💊 약국', 1, 'med'], ['휴게소의원', '🏥 의원', 1, 'med'], ['경정비', '🔧 경정비', 1, 'car'], ['세차장', '🧽 세차', 2, 'car'],
+    ['샤워실', '🚿 샤워', 2, 'rest'], ['수면실', '🛏 수면실', 2, 'rest'], ['세탁실', '🧺 세탁', 2, 'rest'], ['ex-화물차라운지', '🚚 화물차라운지', 3, ''],
+    ['버스환승', '🚌 버스환승', 3, ''], ['수유실', '🍼 수유실', 4, ''], ['편의점', '🏪 편의점', 4, ''], ['ATM', '🏧 ATM', 4, '']];
+  const food = {
+    trip: store.str('food.trip', '서울|down'), lastRoute: store.get('food.lastRoute', {}, isObj), filter: 'all', q: '',
+    rests: null, conv: null, menus: store.get('food.menus', {}, isObj), open: new Set(), err: '', busy: 0, okAt: 0, fail: {},
+  };
+  if (!/^(서울|인천|수원)\|(up|down)$/.test(food.trip)) food.trip = '서울|down';
+  const foodQueue = makeLimiter(4);
+  const foodOrigin = () => food.trip.split('|')[0], foodDir = () => food.trip.split('|')[1];
+  const foodRoute = () => { const o = foodOrigin(); return EV_ROUTES.find(r => r.id === food.lastRoute[o] && r.from === o) || EV_ROUTES.find(r => r.from === o); };
+
+  async function foodGet(path, params, signal) {
+    const p = new URLSearchParams({ key: FOOD_KEY(), type: 'json', numOfRows: 99, pageNo: 1, ...params });
+    const { res, text } = await getText(`${FOOD_API}${path}?${p}`, { timeout: 20000, signal });
+    let j = null; try { j = JSON.parse(text); } catch {}
+    if (!res.ok || !j) throw new Error(`휴게소 자료 서버 오류${res.ok ? '' : ` (HTTP ${res.status})`}`);
+    if (j.code && j.code !== 'SUCCESS') throw new Error(j.message || `휴게소 자료 오류 ${j.code}`);
+    return j;
+  }
+  // 여러 쪽으로 나뉜 목록 전체 (한 번에 99개까지)
+  async function foodGetAll(path, signal) {
+    const first = await foodGet(path, {}, signal), list = [...(first.list || [])];
+    const pages = Math.ceil((+first.count || 0) / 99);
+    const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => foodQueue.run(() => foodGet(path, { pageNo: i + 2 }, signal), signal)));
+    rest.forEach(j => list.push(...(j.list || [])));
+    return list;
+  }
+  const foodBusy = async (fn) => { food.busy++; foodInfo(); try { return await fn(); } finally { food.busy--; setTimeout(foodInfo); } };
+  // 휴게소 위치(203곳)와 편의시설: 일주일에 한 번 받아 휴대폰에 저장
+  function foodLoadRests(signal, force) {
+    const c = !force && store.get('food.rests', null, v => isObj(v) && finite(v.t) && isArr(v.list));
+    if (c && Date.now() - c.t < FOOD_REST_TTL) { food.rests = c.list.map(([code, name, road, x, y]) => ({ code, name, road, x, y })); food.okAt = Math.max(food.okAt, c.t); return Promise.resolve(food.rests); }
+    return shared('food:rests', sig => foodBusy(async () => {
+      const list = (await foodGetAll('locationinfo/locationinfoRest', sig))
+        .filter(r => r && r.stdRestCd && finite(r.xValue) && finite(r.yValue))
+        .map(r => ({ code: String(r.stdRestCd), name: String(r.unitName || ''), road: String(r.routeName || ''), x: +r.xValue, y: +r.yValue }));
+      if (!list.length) throw new Error('휴게소 목록이 비어 있어요');
+      food.rests = list; food.okAt = Date.now();
+      store.set('food.rests', { t: Date.now(), list: list.map(r => [r.code, r.name, r.road, r.x, r.y]) });
+      return list;
+    }), signal);
+  }
+  function foodLoadConv(signal, force) {
+    const c = !force && store.get('food.conv', null, v => isObj(v) && finite(v.t) && isObj(v.map));
+    if (c && Date.now() - c.t < FOOD_REST_TTL) { food.conv = c.map; return Promise.resolve(c.map); }
+    return shared('food:conv', sig => foodBusy(async () => {
+      const map = {};
+      for (const r of await foodGetAll('restinfo/restConvList', sig)) {
+        if (!r || !r.stdRestCd || !r.psName) continue;
+        (map[r.stdRestCd] = map[r.stdRestCd] || []).push([String(r.psName), String(r.stime || ''), String(r.etime || '')]);
+      }
+      food.conv = map; store.set('food.conv', { t: Date.now(), map });
+      return map;
+    }), signal);
+  }
+  // 메뉴: 휴게소마다 따로, 하루 동안 저장. [이름, 가격, 표시(B대표 R추천 P프리미엄), 설명]
+  function foodLoadMenu(code, signal, force) {
+    const m = food.menus[code];
+    if (!force && m && Date.now() - m.t < FOOD_MENU_TTL) return Promise.resolve(m);
+    return shared(`food:menu:${code}`, sig => foodQueue.run(() => foodBusy(async () => {
+      const j = await foodGet('restinfo/restBestfoodList', { stdRestCd: code }, sig);
+      const items = (j.list || []).filter(x => x && x.foodNm).map(x => [String(x.foodNm).trim(), +x.foodCost || 0,
+        (x.bestfoodyn === 'Y' ? 'B' : '') + (x.recommendyn === 'Y' ? 'R' : '') + (x.premiumyn === 'Y' ? 'P' : ''), String(x.etc || '').replace(/\s+/g, ' ').trim().slice(0, 120)]);
+      const out = { t: Date.now(), items };
+      food.menus[code] = out;
+      // 저장 공간 아끼기: 하루 지난 휴게소 메뉴는 지움
+      for (const k of Object.keys(food.menus)) if (Date.now() - food.menus[k].t > FOOD_MENU_TTL) delete food.menus[k];
+      store.set('food.menus', food.menus);
+      return out;
+    }), sig), signal);
+  }
+
+  const roadKeyOf = n => String(n || '').replace(/\s/g, '').replace(/고속도로$/, '').replace(/선$/, '');
+  function foodRoadOk(rest, s) {
+    const k = roadKeyOf(rest.road);
+    return k === s.road || (s.exact || []).map(roadKeyOf).includes(k) || (s.alt || []).includes(k);
+  }
+  // 경로 위 휴게소: 같은 노선 + 경로선 5km 안 + 진행 방향 쪽 (충전 화면과 같은 방법)
+  function foodCardsFor(r, dir) {
+    const offs = routeOffsets(r), out = [];
+    for (const rest of food.rests || []) {
+      if (!/휴게소/.test(rest.name)) continue; // 하이패스센터 쉼터 등은 빼고 휴게소만
+      let hit = null;
+      r.segs.forEach((s, i) => {
+        if (!foodRoadOk(rest, s)) return;
+        const p = placeOnPath(s.path, rest);
+        if (p.d > 0.045 || p.along < -EDGE || p.along > p.total + EDGE) return;
+        const nd = nameDir(rest.name, segDirs(s)); if (nd === 'none') return;
+        if ((dir === 'down' && nd === 'back') || (dir === 'up' && nd === 'fwd')) return;
+        if (!hit || p.d < hit.d) hit = { d: p.d, pos: offs[i] + p.along, road: s.road };
+      });
+      if (hit) out.push({ rest, pos: hit.pos, road: hit.road });
+    }
+    out.sort((a, b) => a.pos - b.pos);
+    return dir === 'up' ? out.reverse() : out;
+  }
+  const foodPick = rest => FOOD_PICKS.find(p => rest.name.startsWith(p[0]));
+  const won = n => n ? n.toLocaleString() + '원' : '';
+  const hmNow = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+  const hmOf = s => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
+  function facOpen(st, et) {
+    const a = hmOf(st), b = hmOf(et); if (a == null || b == null) return null;
+    const n = hmNow(); return b > a ? n >= a && n < b : n >= a || n < b; // 자정 넘는 시간도
+  }
+  function facHtml(code) {
+    const list = (food.conv && food.conv[code]) || [];
+    const chips = [];
+    for (const [nm, label, lvl] of FOOD_FAC) {
+      const f = list.find(x => x[0] === nm); if (!f) continue;
+      const allDay = f[1] === '00:00' && /^24:00|^23:59/.test(f[2]);
+      const open = allDay ? true : facOpen(f[1], f[2]);
+      const time = lvl === 1 && !allDay && f[1] ? ` ${f[1]}~${f[2]}` : '';
+      chips.push(`<span class="fac l${lvl} ${open === false ? 'closed' : ''}" title="${esc(nm)} ${esc(f[1])}~${esc(f[2])}">${label}${time}${open === false ? ' · 마감' : ''}</span>`);
+    }
+    return chips.join('');
+  }
+  const flagTags = f => (f.includes('B') ? '<span class="ft b">대표</span>' : '') + (f.includes('R') ? '<span class="ft r">추천</span>' : '') + (f.includes('P') ? '<span class="ft p">프리미엄</span>' : '');
+  function menuRow(it, pick) {
+    const [nm, cost, f, desc] = it, hot = pick && nm.replace(/\s/g, '').includes(pick[1]);
+    return `<div class="fm ${hot ? 'hot' : ''}"><div class="fm-top"><span class="fm-nm">${hot ? (pick[4] === 'hot' ? '🔥 ' : '👍 ') : ''}${esc(nm)}</span>${flagTags(f)}<span class="fm-cost">${won(cost)}</span></div>${desc ? `<div class="fm-desc">${esc(desc)}</div>` : ''}</div>`;
+  }
+  function foodCardHtml(c, k) {
+    const { rest } = c, rn = restName(rest.name), pick = foodPick(rest), m = food.menus[rest.code];
+    const open = food.open.has(rest.code), q = food.q.trim();
+    let body;
+    if (!m) body = '<div class="none">메뉴 불러오는 중…</div>';
+    else if (!m.items.length) body = '<div class="none">등록된 메뉴가 없어요</div>';
+    else {
+      const items = m.items.slice();
+      // 맛집 메뉴 → 대표 → 추천 → 프리미엄 순으로 위에. 검색어가 있으면 그 메뉴 먼저
+      const score = it => (q && it[0].includes(q) ? 100 : 0) + (pick && it[0].replace(/\s/g, '').includes(pick[1]) ? 50 : 0) + (it[2].includes('B') ? 8 : 0) + (it[2].includes('R') ? 4 : 0) + (it[2].includes('P') ? 2 : 0);
+      items.sort((a, b) => score(b) - score(a) || b[1] - a[1]);
+      const top = items.filter(it => score(it) > 0).slice(0, 4), shown = open ? items : (top.length ? top : items.slice(0, 3));
+      body = shown.map(it => menuRow(it, pick)).join('') + (items.length > shown.length || open ? `<button class="fm-more" data-foodopen="${esc(rest.code)}">${open ? '접기 ▲' : `메뉴 ${items.length}개 전체 보기 ▼`}</button>` : '');
+    }
+    return `<div class="rest food-card" data-code="${esc(rest.code)}">
+      <div class="top-row"><span class="seq">${k + 1}</span>
+        <div class="who"><div class="name">${esc(rn.base)}${rn.dir ? `<small>${esc(rn.dir)}</small>` : ''}</div>
+          ${pick ? `<div class="pick ${pick[4]}">${pick[4] === 'hot' ? '🔥 맛집' : '👍 추천'} · ${esc(pick[2])}${pick[3] ? ` <a href="${esc(pick[3])}" target="_blank" rel="noopener">출처</a>` : ''}</div>` : ''}</div>
+        <div class="side"><span class="road">${esc(roadName(c.road))}</span></div></div>
+      ${facHtml(rest.code) ? `<div class="facs">${facHtml(rest.code)}</div>` : ''}
+      <div class="fms">${body}</div>
+    </div>`;
+  }
+  // 거르기: 전체 / 맛집 / 약국·의원 / 정비 / 샤워·수면
+  const FOOD_FILTERS = [['all', '전체'], ['pick', '🔥 맛집'], ['med', '💊 약국·의원'], ['car', '🔧 정비·세차'], ['rest', '🚿 샤워·수면']];
+  function foodPass(c) {
+    const f = food.filter, list = (food.conv && food.conv[c.rest.code]) || [];
+    if (f === 'pick' && !foodPick(c.rest)) return false;
+    if (['med', 'car', 'rest'].includes(f) && !FOOD_FAC.some(([nm, , , g]) => g === f && list.some(x => x[0] === nm))) return false;
+    const q = food.q.trim();
+    if (q) { const m = food.menus[c.rest.code]; if (m && !m.items.some(it => it[0].includes(q))) return false; }
+    return true;
+  }
+  function foodInfo() {
+    const el = $('#foodInfo'); if (!el) return;
+    const r = foodRoute(), d = foodDir(), place = `${r.from}${r.area ? ' ' + r.area : ''}`;
+    const roads = (d === 'down' ? r.segs : [...r.segs].reverse()).map(s => roadName(s.road)).join(' → ');
+    const loading = food.busy > 0;
+    const status = food.err ? `<span class="warn">⚠ ${esc(food.err)}</span>` : loading ? '<span class="loading">받는 중</span>' : food.okAt ? '<span class="fresh">메뉴·편의시설 자료 받음</span>' : '';
+    el.innerHTML = `<b>${esc(d === 'down' ? place + ' → 광주' : '광주 → ' + place)}</b> · ${esc(roads)}<br><span class="muted">자료: 한국도로공사 고속도로 공공데이터</span>${status ? ' · ' + status : ''}`;
+  }
+  function renderFoodMenus() {
+    const trip = (o, d) => `<button class="chip ${food.trip === o + '|' + d ? 'on' : ''}" data-ftrip="${o}|${d}">${d === 'up' ? `광주<span class="arrow">→</span>${o}` : `${o}<span class="arrow">→</span>광주`} <small>${d === 'up' ? '상행' : '하행'}</small></button>`;
+    $('#foodTrips').innerHTML = ORIGINS.map(o => trip(o, 'down')).join('') + '<span class="gap"></span>' + ORIGINS.map(o => trip(o, 'up')).join('');
+    const cur = foodRoute(), d = foodDir();
+    $('#foodRoutes').innerHTML = EV_ROUTES.filter(r => r.from === foodOrigin()).map(r => {
+      const label = d === 'up' ? r.label.split('→').reverse().join('→') : r.label;
+      return `<button class="chip ${r === cur ? 'on' : ''}" data-froute="${r.id}">${r.area ? `<span class="from">${esc(r.area)}</span>` : ''}${esc(label)}</button>`;
+    }).join('');
+    $('#foodFilters').innerHTML = FOOD_FILTERS.map(([k, l]) => `<button class="fchip ${food.filter === k ? 'on' : ''}" data-ff="${k}">${l}</button>`).join('');
+    const on = $('#foodTrips .chip.on'); if (on) on.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }
+  let foodShown = [];
+  function foodPaint() {
+    foodInfo();
+    const box = $('#foodList');
+    if (!food.rests) { box.innerHTML = `<div class="empty">${food.err ? '⚠ ' + esc(food.err) : '휴게소 목록 불러오는 중…'}</div>`; return; }
+    const r = foodRoute(), all = foodCardsFor(r, foodDir());
+    foodShown = all;
+    const cards = all.filter(foodPass);
+    const priv = [...new Set(r.segs.map(s => s.road))].filter(rd => ['천안논산', '수도권제1순환', '평택시흥', '서울세종'].includes(rd));
+    const note = priv.length ? `<div class="none">${priv.map(roadName).join('·')} 구간(민자) 휴게소는 도로공사 자료에 없어 빠져 있어요.</div>` : '';
+    box.innerHTML = (cards.length ? cards.map((c, k) => foodCardHtml(c, all.indexOf(c))).join('') : `<div class="empty">${all.length ? '조건에 맞는 휴게소가 없어요' : '이 경로에서 찾은 휴게소가 없어요'}</div>`) + note;
+    // 보이는 휴게소 메뉴 받기 (하루 저장)
+    const { signal } = areas.food && areas.food.ctl ? areas.food.ctl : { signal: undefined };
+    for (const c of all) {
+      const code = c.rest.code;
+      if ((food.menus[code] && Date.now() - food.menus[code].t < FOOD_MENU_TTL) || Date.now() - (food.fail[code] || 0) < 60000) continue; // 실패한 곳은 1분 뒤에 다시
+      foodLoadMenu(code, signal).then(foodPaintSoon, e => { if (!isAbort(e)) { food.fail[code] = Date.now(); food.err = '메뉴: ' + e.message; foodPaintSoon(); } });
+    }
+  }
+  let foodPaintTimer = null;
+  function foodPaintSoon() { if (state.mode !== 'food' || foodPaintTimer) return; foodPaintTimer = setTimeout(() => { foodPaintTimer = null; if (state.mode === 'food') foodPaint(); }, 250); }
+  async function foodOpen(force) {
+    const { n, signal } = begin('food');
+    food.err = '';
+    renderFoodMenus(); foodPaint();
+    try { await Promise.all([foodLoadRests(signal, force), foodLoadConv(signal, force).catch(e => { if (!isAbort(e)) food.err = '편의시설: ' + e.message; })]); }
+    catch (e) { if (isAbort(e) || !current('food', n)) return; food.err = e.message; }
+    if (!current('food', n)) return;
+    if (force) Object.keys(food.menus).forEach(k => { food.menus[k].t = 0; });
+    foodPaint();
+  }
+  $('#foodTrips').addEventListener('click', e => {
+    const c = e.target.closest('[data-ftrip]'); if (!c) return;
+    food.trip = c.dataset.ftrip; store.set('food.trip', food.trip); food.open.clear(); renderFoodMenus(); foodPaint(); window.scrollTo(0, 0);
+  });
+  $('#foodRoutes').addEventListener('click', e => {
+    const c = e.target.closest('[data-froute]'); if (!c) return;
+    food.lastRoute[foodOrigin()] = c.dataset.froute; store.set('food.lastRoute', food.lastRoute); food.open.clear(); renderFoodMenus(); foodPaint(); window.scrollTo(0, 0);
+  });
+  $('#foodFilters').addEventListener('click', e => { const b = e.target.closest('[data-ff]'); if (!b) return; food.filter = b.dataset.ff; renderFoodMenus(); foodPaint(); });
+  $('#foodQ').addEventListener('input', debounce(() => { food.q = $('#foodQ').value; foodPaint(); }, 250));
+  $('#foodRefresh').addEventListener('click', () => foodOpen(true));
+  $('#foodList').addEventListener('click', e => {
+    const b = e.target.closest('[data-foodopen]'); if (!b) return;
+    const k = b.dataset.foodopen; food.open.has(k) ? food.open.delete(k) : food.open.add(k); foodPaint();
+  });
+
+  // =====================================================================
   // 검색 화면 (CCTV: 즐겨찾기·메뉴 추가 / 전기차: 휴게소 즐겨찾기)
   // =====================================================================
   let sheetMode = 'star';
@@ -3110,7 +3387,7 @@
     trafficTick(false); // 사고·정체: 돌아오면 바로 다시 받기 (3분 지났으면 새로)
     if (state.mode === 'ev') { evOpen(); return; }
     evBgKick(); // 전기차충전도 돌아오면 바로
-    if (state.mode === 'inc' || state.mode === 'jam' || state.mode === 'map') return;
+    if (state.mode === 'inc' || state.mode === 'jam' || state.mode === 'map' || state.mode === 'food') return;
     // 오래 열어둔 탭으로 돌아오면 목록 유효기간 확인
     const mem = state.index.ex;
     if (mem && Date.now() - mem.t > INDEX_TTL && !isMenuView() && !isHome()) renderRoute();
@@ -3134,14 +3411,16 @@
       e => { mapLoading = null; box.innerHTML = `<div class="map-msg">⚠ ${esc(e.message)}<br>index.html과 같은 폴더에 map.js, map-data.js가 있어야 해요.</div>`; });
   }
   function render() {
-    const evMode = state.mode === 'ev', incMode = state.mode === 'inc', jamMode = state.mode === 'jam', mapMode = state.mode === 'map';
+    const evMode = state.mode === 'ev', incMode = state.mode === 'inc', jamMode = state.mode === 'jam', mapMode = state.mode === 'map', foodMode = state.mode === 'food';
     $$('.mode').forEach(b => b.classList.toggle('on', b.dataset.mode === state.mode));
     document.body.classList.toggle('ev-mode', evMode);
     document.body.classList.toggle('inc-mode', incMode);
     document.body.classList.toggle('jam-mode', jamMode);
     document.body.classList.toggle('map-mode', mapMode);
-    $('#menus').hidden = evMode || incMode || jamMode || mapMode;
-    $('#openSearch').hidden = incMode || jamMode || mapMode;
+    document.body.classList.toggle('food-mode', foodMode);
+    $('#menus').hidden = evMode || incMode || jamMode || mapMode || foodMode;
+    $('#openSearch').hidden = incMode || jamMode || mapMode || foodMode;
+    $('#foodTrips').hidden = !foodMode; $('#foodRoutes').hidden = !foodMode; $('#food').hidden = !foodMode;
     $('#map').hidden = !mapMode;
     $('#evTrips').hidden = !evMode;
     $('#evRoutes').hidden = !evMode;
@@ -3150,12 +3429,12 @@
     $('#jam').hidden = !jamMode;
     if (!incMode) incStopPlayer();
     if (!jamMode) jamStop();
-    if (evMode || incMode || jamMode || mapMode) {
+    if (evMode || incMode || jamMode || mapMode || foodMode) {
       $('#routeChips').hidden = true;
       showBanner('');
       stopFeed(); stopOne(true); cancel('route'); cancel('feed'); stopRouteIncidents();
       document.body.classList.remove('home'); applyTheme();
-      if (evMode) evOpen(); else { evStop(); evBgKick(); if (incMode) incOpen(); else if (jamMode) jamOpen(); else mapOpen(); }
+      if (evMode) evOpen(); else { evStop(); evBgKick(); if (incMode) incOpen(); else if (jamMode) jamOpen(); else if (foodMode) foodOpen(); else mapOpen(); }
       return;
     }
     evStop(); evBgKick(); // 전기차충전은 다른 화면에서도 뒤에서 3분마다
