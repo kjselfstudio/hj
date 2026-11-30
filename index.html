@@ -60,7 +60,7 @@
 
   .top { position: sticky; top: 0; z-index: 10; background: var(--topbg); backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
-  header { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; }
+  header { display: flex; align-items: center; gap: 6px; padding: 8px 10px 5px; }
   header .spacer { flex: 1; }
   .icon { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2);
     display: grid; place-items: center; font-size: 19px; line-height: 1; flex: none; }
@@ -76,7 +76,8 @@
   .mode.on .dot { width: 9px; height: 9px; box-shadow: 0 0 8px var(--live); }
   .mode.on .bolt { text-shadow: 0 0 10px var(--ev); }
   /* 메뉴 줄: 화면 폭이 모자랄 때만 옆으로 밀어서 봄. 🔍 ⚙는 오른쪽에 고정 */
-  .modes { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+  .modes { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 2px 0; gap: 4px; }
+  .mode:not(.on) { padding: 4px 8px; }
   .modes::-webkit-scrollbar { display: none; }
   .mode { flex: none; }
 
@@ -223,6 +224,8 @@
   dialog h3:first-child { margin-top: 0; }
   dialog p { color: var(--muted); line-height: 1.6; margin: 0 0 8px; font-size: 13px; }
   dialog a { color: var(--accent); }
+  .keyinfo { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); font-size: 13px; }
+  .keyinfo div { display: flex; flex-direction: column; } .keyinfo b { font-size: 13px; } .keyinfo span { color: var(--muted); font-size: 12px; }
   dialog input { width: 100%; padding: 12px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; font-size: 16px; }
   dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
   dialog .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -295,6 +298,7 @@
   /* ===== 맛집 화면 ===== */
   #foodList { padding: 6px 12px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
   .food-tools { padding: 6px 12px 0; }
+  #foodFilters { gap: 4px; padding: 5px 12px 2px; } #foodFilters .fchip { padding: 4px 8px; }
   .food-tools input { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 14px; }
   .food-card .pick { margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--corTx); }
   .food-card .pick.hot { color: var(--accTx); }
@@ -447,7 +451,7 @@
       <button class="mode" data-mode="ev" title="전기차 충전"><span class="full">충전</span></button>
       <button class="mode" data-mode="inc" title="사고"><span class="full">사고</span></button>
       <button class="mode" data-mode="jam" title="정체"><span class="full">정체</span></button>
-      <button class="mode" data-mode="food" title="휴게소 맛집"><span class="full">맛집</span></button>
+      <button class="mode" data-mode="food" title="휴게소 맛집·편의시설"><span class="full">휴게소</span></button>
       <button class="mode" data-mode="map" title="지도"><span class="full">지도</span></button>
     </div>
     <button class="icon" id="openSearch" title="검색해서 즐겨찾기">🔍</button>
@@ -498,7 +502,7 @@
   <section id="map" hidden><div id="mapBox"></div></section>
 
   <section id="food" hidden>
-    <div class="ev-info"><div id="foodInfo"></div><button class="btn" id="foodRefresh">↻ 새로고침</button></div>
+    <div class="ev-info"><div id="foodInfo"></div></div>
     <div class="food-tools"><input id="foodQ" type="search" placeholder="음식 이름으로 찾기 (예: 국밥, 돈가스)" autocomplete="off" enterkeyhint="search"></div>
     <div class="filters" id="foodFilters"></div>
     <div class="ev-list" id="foodList"></div>
@@ -529,6 +533,12 @@
 </div>
 
 <dialog id="settings">
+  <h3>🔑 인증키 사용 기간·한도</h3>
+  <div class="keyinfo">
+    <div><b>CCTV · 정체 · 사고</b><span>its.go.kr · 월 50,000건 한도</span></div>
+    <div><b>충전소</b><span>2026-11-30 ~ 2028-11-30 · data.go.kr · 일 100,000건 한도</span></div>
+    <div><b>휴게소</b><span>data.ex.co.kr · 공개 시험용 키(test)</span></div>
+  </div>
   <h3>📹 ITS 인증키 (CCTV)</h3>
   <p><a href="https://www.its.go.kr/opendata/" target="_blank" rel="noopener">국가교통정보센터(ITS) 공공데이터</a>에서 받은 CCTV 화상자료 인증키예요.</p>
   <input id="keyInput" placeholder="ITS 인증키" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -2938,23 +2948,20 @@
   const FOOD_REST_TTL = 7 * 24 * 3600 * 1000, FOOD_MENU_TTL = 24 * 3600 * 1000;
   // 언론·블로그 조사(2026-11) + 공식 메뉴로 확인한 맛집. [휴게소 이름 앞부분, 메뉴 이름에 들어가는 말, 근거, 출처, 등급 hot/good]
   const FOOD_PICKS = [
-    ['죽전(서울)', '성산한돈뼈해장국', '2025 휴게소 음식 FESTA 대상', 'https://www.korea.kr/news/policyNewsView.do?newsId=148974638', 'hot'],
-    ['안성(부산)', '안성국밥', '매년 판매 최상위권 (언론 보도)', 'https://www.insight.co.kr/news/60804', 'hot'],
-    ['안성(서울)', '한우국밥', '도로공사가 소개한 맛집', 'https://v.daum.net/v/tJhkZvmBr9', 'hot'],
+    // 출처가 3년 넘은 것(2018 인사이트, 2023-02 다음 기사)은 뺌 — 2026-11-30 확인
+    ['죽전(서울)', '성산한돈뼈해장국', '2025 휴게소 음식 FESTA 대상', 'https://www.kukinews.com/article/view/kuk202507150167', 'hot'],
     ['망향(부산)', '망향등심돈가스', '대전·충남 휴게소 판매 1위 (2025)', 'https://www.asiae.co.kr/en/article/2025072415292105956', 'hot'],
-    ['서산(서울)', '어리굴젓백반', '언론 여러 곳 소개', 'https://www.wikitree.co.kr/articles/1159884', 'hot'],
-    ['서산(목포)', '어리굴젓', '언론 여러 곳 소개', 'https://www.wikitree.co.kr/articles/1159884', 'hot'],
-    ['백양사(천안)', '삼채애호박찌개', '도로공사가 소개한 맛집', 'https://v.daum.net/v/tJhkZvmBr9', 'hot'],
-    ['이천(남이)', '흑돼지김치찌개', '도로공사가 소개한 맛집', 'https://v.daum.net/v/tJhkZvmBr9', 'hot'],
+    ['서산(서울)', '어리굴젓백반', '언론 소개 (2026)', 'https://www.wikitree.co.kr/articles/1159884', 'hot'],
+    ['서산(목포)', '어리굴젓', '언론 소개 (2026)', 'https://www.wikitree.co.kr/articles/1159884', 'hot'],
     ['서울만남(부산)', '말죽거리소고기국밥', '공식 대표·추천 메뉴', '', 'good'],
-    ['기흥복합', '향천', '언론 소개 (향천우동)', 'https://www.insight.co.kr/news/60804', 'good'],
-    ['이서(천안)', '철판불고기비빔밥', '블로그 후기 추천', 'https://brunch.co.kr/@dasauto/46', 'good'],
+    ['이서(천안)', '철판불고기비빔밥', '블로그 후기 추천 (2026)', 'https://brunch.co.kr/@dasauto/46', 'good'],
     ['고창고인돌', '청보리비빔밥', '공식 대표 메뉴 (언론의 돌솥비빔밥)', 'https://www.wikitree.co.kr/articles/1159884', 'good'],
   ];
   // 편의시설: [자료 이름, 표시, 중요도(1=시간 함께 표시), 거르기 묶음]
-  const FOOD_FAC = [['약국', '💊 약국', 1, 'med'], ['휴게소의원', '🏥 의원', 1, 'med'], ['경정비', '🔧 경정비', 1, 'car'], ['세차장', '🧽 세차', 2, 'car'],
+  // (수유실·편의점은 거의 모든 휴게소에 있어서 표시하지 않음)
+  const FOOD_FAC = [['약국', '💊 약국', 1, 'pharm'], ['휴게소의원', '🏥 의원', 1, ''], ['경정비', '🔧 경정비', 1, 'car'], ['세차장', '🧽 세차', 1, 'wash'],
     ['샤워실', '🚿 샤워', 2, 'rest'], ['수면실', '🛏 수면실', 2, 'rest'], ['세탁실', '🧺 세탁', 2, 'rest'], ['ex-화물차라운지', '🚚 화물차라운지', 3, ''],
-    ['버스환승', '🚌 버스환승', 3, ''], ['수유실', '🍼 수유실', 4, ''], ['편의점', '🏪 편의점', 4, ''], ['ATM', '🏧 ATM', 4, '']];
+    ['버스환승', '🚌 버스환승', 3, ''], ['ATM', '🏧 ATM', 4, 'atm']];
   const food = {
     trip: store.str('food.trip', '서울|down'), lastRoute: store.get('food.lastRoute', {}, isObj), filter: 'all', q: '',
     rests: null, conv: null, menus: store.get('food.menus', {}, isObj), open: new Set(), err: '', busy: 0, okAt: 0, fail: {},
@@ -2996,15 +3003,23 @@
     }), signal);
   }
   function foodLoadConv(signal, force) {
-    const c = !force && store.get('food.conv', null, v => isObj(v) && finite(v.t) && isObj(v.map));
-    if (c && Date.now() - c.t < FOOD_REST_TTL) { food.conv = c.map; return Promise.resolve(c.map); }
+    const c = !force && store.get('food.conv', null, v => isObj(v) && finite(v.t) && isObj(v.map) && isObj(v.oil) && isObj(v.lpg));
+    if (c && Date.now() - c.t < FOOD_REST_TTL) { food.conv = c.map; food.oil = c.oil; food.lpg = c.lpg; return Promise.resolve(c.map); }
     return shared('food:conv', sig => foodBusy(async () => {
-      const map = {};
-      for (const r of await foodGetAll('restinfo/restConvList', sig)) {
+      // 휴게소 편의시설 + 주유소 편의시설(세차장·경정비·공기주입기 등) + LPG 충전소
+      const [rest, oilRows, lpgRows] = await Promise.all([foodGetAll('restinfo/restConvList', sig), foodGetAll('restinfo/restOilList', sig), foodGetAll('business/lpgServiceAreaInfo', sig)]);
+      const map = {}, oil = {}, lpg = {};
+      for (const r of rest) {
         if (!r || !r.stdRestCd || !r.psName) continue;
-        (map[r.stdRestCd] = map[r.stdRestCd] || []).push([String(r.psName), String(r.stime || ''), String(r.etime || '')]);
+        (map[r.stdRestCd] = map[r.stdRestCd] || []).push([String(r.psName), String(r.stime || ''), String(r.etime || ''), String(r.psDesc || '').slice(0, 120)]);
       }
-      food.conv = map; store.set('food.conv', { t: Date.now(), map });
+      for (const r of oilRows) {
+        if (!r || !r.stdRestNm || !r.psName) continue;
+        const k = facKey(r.stdRestNm); (oil[k] = oil[k] || []).push([String(r.psName), String(r.stime || ''), String(r.etime || ''), String(r.psDesc || '').slice(0, 120)]);
+      }
+      for (const r of lpgRows) if (r && r.serviceAreaName) lpg[facKey(r.serviceAreaName)] = String(r.oilCompany || '').trim();
+      food.conv = map; food.oil = oil; food.lpg = lpg;
+      store.set('food.conv', { t: Date.now(), map, oil, lpg });
       return map;
     }), signal);
   }
@@ -3057,16 +3072,44 @@
     const a = hmOf(st), b = hmOf(et); if (a == null || b == null) return null;
     const n = hmNow(); return b > a ? n >= a && n < b : n >= a || n < b; // 자정 넘는 시간도
   }
-  function facHtml(code) {
-    const list = (food.conv && food.conv[code]) || [];
+  // 휴게소·주유소 이름 맞추기: "안성(부산)주유소" ↔ "안성(부산)휴게소" → "안성(부산)"
+  const facKey = n => String(n || '').replace(/\s/g, '').replace(/(휴게소|주유소|충전소)$/, '');
+  // 이 휴게소의 편의시설 전체 (휴게소 + 같은 이름 주유소). 방향 없는 휴게소(행담도 등)는 양방향 주유소를 합침
+  function facList(rest) {
+    const k = facKey(rest.name), list = [...((food.conv && food.conv[rest.code]) || [])];
+    const oil = food.oil || {};
+    if (oil[k]) list.push(...oil[k]);
+    else if (!k.includes('(')) for (const ok of Object.keys(oil)) if (ok.replace(/\(.*\)/, '') === k) list.push(...oil[ok]);
+    return list;
+  }
+  function lpgOf(rest) {
+    const k = facKey(rest.name), lpg = food.lpg || {};
+    if (k in lpg) return lpg[k] || 'LPG';
+    if (!k.includes('(')) for (const lk of Object.keys(lpg)) if (lk.replace(/\(.*\)/, '') === k) return lpg[lk] || 'LPG';
+    return null;
+  }
+  const AIR_RE = /공기\s*(압|주입)|자동공기|에어건|에어\s*주입|타이어\s*공기/, VAC_RE = /진공\s*청소|매트\s*청소/;
+  // 거르기 묶음별로 이 휴게소에 있는지
+  function facHas(rest, g) {
+    const list = facList(rest);
+    if (g === 'air') return list.some(x => AIR_RE.test(x[3] || ''));
+    if (g === 'lpg') return lpgOf(rest) != null;
+    return FOOD_FAC.some(([nm, , , gg]) => gg === g && list.some(x => x[0] === nm));
+  }
+  function facHtml(rest) {
+    const list = facList(rest);
     const chips = [];
+    const lpg = lpgOf(rest); if (lpg != null) chips.push(`<span class="fac l1">⛽ LPG${lpg && lpg !== 'LPG' ? ' ' + esc(lpg) : ''}</span>`);
     for (const [nm, label, lvl] of FOOD_FAC) {
       const f = list.find(x => x[0] === nm); if (!f) continue;
       const allDay = f[1] === '00:00' && /^24:00|^23:59/.test(f[2]);
       const open = allDay ? true : facOpen(f[1], f[2]);
       const time = lvl === 1 && !allDay && f[1] ? ` ${f[1]}~${f[2]}` : '';
-      chips.push(`<span class="fac l${lvl} ${open === false ? 'closed' : ''}" title="${esc(nm)} ${esc(f[1])}~${esc(f[2])}">${label}${time}${open === false ? ' · 마감' : ''}</span>`);
+      chips.push(`<span class="fac l${lvl} ${open === false ? 'closed' : ''}" title="${esc(nm)} ${esc(f[1])}~${esc(f[2])} ${esc(f[3] || '')}">${label}${time}${open === false ? ' · 마감' : ''}</span>`);
     }
+    // 공기주입기·진공청소기는 주유소 설명 글에만 있어서 글에서 찾음
+    if (list.some(x => AIR_RE.test(x[3] || ''))) chips.push('<span class="fac l1">💨 공기주입기</span>');
+    if (list.some(x => VAC_RE.test(x[3] || ''))) chips.push('<span class="fac l2">🌀 진공청소기</span>');
     return chips.join('');
   }
   const flagTags = f => (f.includes('B') ? '<span class="ft b">대표</span>' : '') + (f.includes('R') ? '<span class="ft r">추천</span>' : '') + (f.includes('P') ? '<span class="ft p">프리미엄</span>' : '');
@@ -3093,16 +3136,16 @@
         <div class="who"><div class="name">${esc(rn.base)}${rn.dir ? `<small>${esc(rn.dir)}</small>` : ''}</div>
           ${pick ? `<div class="pick ${pick[4]}">${pick[4] === 'hot' ? '🔥 맛집' : '👍 추천'} · ${esc(pick[2])}${pick[3] ? ` <a href="${esc(pick[3])}" target="_blank" rel="noopener">출처</a>` : ''}</div>` : ''}</div>
         <div class="side"><span class="road">${esc(roadName(c.road))}</span></div></div>
-      ${facHtml(rest.code) ? `<div class="facs">${facHtml(rest.code)}</div>` : ''}
+      ${(fh => fh ? `<div class="facs">${fh}</div>` : '')(facHtml(rest))}
       <div class="fms">${body}</div>
     </div>`;
   }
-  // 거르기: 전체 / 맛집 / 약국·의원 / 정비 / 샤워·수면
-  const FOOD_FILTERS = [['all', '전체'], ['pick', '🔥 맛집'], ['med', '💊 약국·의원'], ['car', '🔧 정비·세차'], ['rest', '🚿 샤워·수면']];
+  // 거르기: 전체 / 맛집 / 약국 / 세차 / 정비 / 공기주입기 / LPG / 샤워·수면 / ATM
+  const FOOD_FILTERS = [['all', '전체'], ['pick', '🔥 맛집'], ['pharm', '💊 약국'], ['wash', '🧽 세차'], ['car', '🔧 정비'], ['air', '💨 공기주입기'], ['lpg', '⛽ LPG'], ['rest', '🚿 샤워·수면'], ['atm', '🏧 ATM']];
   function foodPass(c) {
-    const f = food.filter, list = (food.conv && food.conv[c.rest.code]) || [];
+    const f = food.filter;
     if (f === 'pick' && !foodPick(c.rest)) return false;
-    if (['med', 'car', 'rest'].includes(f) && !FOOD_FAC.some(([nm, , , g]) => g === f && list.some(x => x[0] === nm))) return false;
+    if (f !== 'all' && f !== 'pick' && !facHas(c.rest, f)) return false;
     const q = food.q.trim();
     if (q) { const m = food.menus[c.rest.code]; if (m && !m.items.some(it => it[0].includes(q))) return false; }
     return true;
@@ -3167,7 +3210,6 @@
   });
   $('#foodFilters').addEventListener('click', e => { const b = e.target.closest('[data-ff]'); if (!b) return; food.filter = b.dataset.ff; renderFoodMenus(); foodPaint(); });
   $('#foodQ').addEventListener('input', debounce(() => { food.q = $('#foodQ').value; foodPaint(); }, 250));
-  $('#foodRefresh').addEventListener('click', () => foodOpen(true));
   $('#foodList').addEventListener('click', e => {
     const b = e.target.closest('[data-foodopen]'); if (!b) return;
     const k = b.dataset.foodopen; food.open.has(k) ? food.open.delete(k) : food.open.add(k); foodPaint();
@@ -3395,7 +3437,7 @@
   });
 
   // 🗺 지도: 처음 열 때만 지도 자료(map-data.js)와 그리는 코드(map.js)를 불러옴
-  const MAP_VER = '1130-3'; // 지도 파일(map.js·map-data.js) 버전
+  const MAP_VER = '1130-5'; // 지도 파일(map.js·map-data.js) 버전
   let mapLoading = null;
   const loadScript = src => new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => fail(new Error(src + '를 불러오지 못했어요')); document.head.appendChild(s); });
   function mapOpen() {

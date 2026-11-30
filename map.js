@@ -36,7 +36,14 @@
   .mv .bnb { stroke: var(--mv-bnb); stroke-width: .7px; stroke-dasharray: 3 3; }
   .mv .bedge { stroke: var(--mv-bedge); stroke-width: 1.3px; }
   .mv .coast { stroke: var(--mv-coast); stroke-width: 1.1px; }
-  .mv .lyr-seoul .bedge { stroke: var(--mv-accent); stroke-width: 1.6px; }
+  .mv .lyr-seoul .bedge, .mv .bcity { stroke: var(--mv-accent); stroke-width: 1.6px; }
+  .mv .rg.county { fill: var(--mv-county); stroke: var(--mv-county); }
+  .mv .riverln { fill: none; stroke: var(--mv-riverln); stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; opacity: .9; stroke-width: 2.6px; }
+  .mv .riverln.minor { stroke-width: 1.3px; opacity: .7; }
+  .mv .lbl.poi rect { fill: var(--mv-glass); stroke: var(--mv-accent); stroke-width: 1px; }
+  .mv .lbl.poi text { font-size: 11px; font-weight: 800; fill: var(--mv-text); stroke: none; }
+  .mv .lbl.poi circle.dot { fill: var(--mv-accent); } .mv .lbl.poi circle.halo { fill: var(--mv-accent); opacity: .3; }
+  .mv.lyr-on-gwangju .lg-sudo { display: none; }
   .mv .rd.case { stroke: var(--mv-rdcase); stroke-width: 5px; }
   .mv .rd.line { stroke: var(--mv-road); stroke-width: 2.2px; }
   .mv .lyr { transition: opacity .35s; }
@@ -83,7 +90,7 @@
     --mv-seoul: #3a3115; --mv-inch: #262038; --mv-inchtx: #c9b6ff; --mv-river: #10324a; --mv-riverln: #1d5878;
     --mv-bin: rgba(160,180,210,.22); --mv-bnb: rgba(140,160,190,.13); --mv-bedge: rgba(190,205,230,.42); --mv-coast: rgba(90,180,220,.55);
     --mv-road: #ff9f43; --mv-rdcase: rgba(10,8,4,.75); --mv-text: #e6e9ee; --mv-muted: #8b94a3; --mv-muted2: #59606b; --mv-halo: #0b1119;
-    --mv-citytx: #f4f6f9; --mv-accent: #f5b301; --mv-ictx: #ffcf9a; --mv-town: #5ad1e6; --mv-townbg: rgba(10,30,40,.82); --mv-townln: rgba(90,209,230,.55); --mv-towntx: #bff3fb;
+    --mv-citytx: #f4f6f9; --mv-county: #1c2a27; --mv-accent: #f5b301; --mv-ictx: #ffcf9a; --mv-town: #5ad1e6; --mv-townbg: rgba(10,30,40,.82); --mv-townln: rgba(90,209,230,.55); --mv-towntx: #bff3fb;
     --mv-glass: rgba(15,18,22,.72); --mv-glassln: rgba(255,255,255,.08); --mv-shadow: rgba(0,0,0,.55);
   }
   :root[data-theme="light"] {
@@ -91,7 +98,7 @@
     --mv-seoul: #fff1c2; --mv-inch: #efe8ff; --mv-inchtx: #5b3fb5; --mv-river: #b9d8ea; --mv-riverln: #8fbfdb;
     --mv-bin: rgba(70,90,120,.28); --mv-bnb: rgba(70,90,120,.15); --mv-bedge: rgba(60,80,110,.5); --mv-coast: rgba(60,130,180,.55);
     --mv-road: #f08a24; --mv-rdcase: rgba(255,255,255,.9); --mv-text: #1d232b; --mv-muted: #5d6673; --mv-muted2: #8b94a3; --mv-halo: #ffffff;
-    --mv-citytx: #0f141a; --mv-accent: #c98f00; --mv-ictx: #8a4a08; --mv-town: #0f9fb8; --mv-townbg: rgba(255,255,255,.9); --mv-townln: rgba(15,159,184,.5); --mv-towntx: #0b6f80;
+    --mv-citytx: #0f141a; --mv-county: #eef5ee; --mv-accent: #c98f00; --mv-ictx: #8a4a08; --mv-town: #0f9fb8; --mv-townbg: rgba(255,255,255,.9); --mv-townln: rgba(15,159,184,.5); --mv-towntx: #0b6f80;
     --mv-glass: rgba(255,255,255,.8); --mv-glassln: rgba(0,0,0,.08); --mv-shadow: rgba(40,60,90,.22);
   }
   @media (prefers-color-scheme: light) { :root[data-theme="auto"] {
@@ -99,7 +106,7 @@
     --mv-seoul: #fff1c2; --mv-inch: #efe8ff; --mv-inchtx: #5b3fb5; --mv-river: #b9d8ea; --mv-riverln: #8fbfdb;
     --mv-bin: rgba(70,90,120,.28); --mv-bnb: rgba(70,90,120,.15); --mv-bedge: rgba(60,80,110,.5); --mv-coast: rgba(60,130,180,.55);
     --mv-road: #f08a24; --mv-rdcase: rgba(255,255,255,.9); --mv-text: #1d232b; --mv-muted: #5d6673; --mv-muted2: #8b94a3; --mv-halo: #ffffff;
-    --mv-citytx: #0f141a; --mv-accent: #c98f00; --mv-ictx: #8a4a08; --mv-town: #0f9fb8; --mv-townbg: rgba(255,255,255,.9); --mv-townln: rgba(15,159,184,.5); --mv-towntx: #0b6f80;
+    --mv-citytx: #0f141a; --mv-county: #eef5ee; --mv-accent: #c98f00; --mv-ictx: #8a4a08; --mv-town: #0f9fb8; --mv-townbg: rgba(255,255,255,.9); --mv-townln: rgba(15,159,184,.5); --mv-towntx: #0b6f80;
     --mv-glass: rgba(255,255,255,.8); --mv-glassln: rgba(0,0,0,.08); --mv-shadow: rgba(40,60,90,.22);
   } }`;
 
@@ -108,6 +115,10 @@
   const short = n => n.replace(/^~/, '').replace(/특별시$|광역시$/, '');
 
   let box, root, svg, world, labelG, scaleEl, segEl, ctx = {}, cur = 'sudo';
+  const LAYERS = ['sudo', 'seoul', 'gwangju'].filter(n => D[n]);
+  const GJ_GU = new Set(['동구', '서구', '남구', '북구', '광산구']);
+  // 광주 지도 표시 지점 [이름, 위도, 경도, 아이콘]
+  const GJ_POI = [['광주시청', 35.1601, 126.8515, '🏛'], ['삼능아파트', 35.18663, 126.83777, '🏠'], ['자동차매매단지', 35.1139, 126.8545, '🚗']]; // 자동차매매단지: 회재유통길 78
   const layers = {}, fits = {}, bounds = {};
   let labels = [];
   const cam = { k: 1, tx: 0, ty: 0 };
@@ -124,16 +135,16 @@
     el('feDropShadow', { dx: '0', dy: '1.2', stdDeviation: '1.6', 'flood-color': 'var(--mv-shadow)', 'flood-opacity': '1' }, f);
     el('rect', { class: 'sea', x: 0, y: 0, width: '100%', height: '100%' }, svg);
     world = el('g', {}, svg);
-    for (const name of ['sudo', 'seoul']) { layers[name] = buildLayer(name); world.appendChild(layers[name]); }
+    for (const name of LAYERS) { layers[name] = buildLayer(name); world.appendChild(layers[name]); }
     // 고속도로 선·노선 표지는 지도를 가려서 그리지 않음 (IC·JC 점과 이름만 확대했을 때 표시)
     labelG = el('g', { class: 'labels' }, svg);
     buildLabels();
     // 화면 위 도구
     const ui = document.createElement('div'); ui.className = 'mv-ui'; root.appendChild(ui);
-    ui.innerHTML = `<div class="mv-seg"><button data-m="sudo">수도권</button><button data-m="seoul">서울</button></div>
+    ui.innerHTML = `<div class="mv-seg"><button data-m="sudo">수도권</button><button data-m="seoul">서울</button>${D.gwangju ? '<button data-m="gwangju">광주</button>' : ''}</div>
       <div class="mv-north"><span>N</span></div>
-      <div class="mv-foot"><div class="mv-legend"><span><i class="l-ic"></i>IC·JC</span><span><i class="l-tw"></i>신도시</span></div><div class="mv-scale"><span></span><b></b></div></div>
-      <div class="mv-attr">경계 통계청(2018)<br>한강 © OpenStreetMap<br><span class="mv-ver"></span></div>
+      <div class="mv-foot"><div class="mv-legend"><span><i class="l-ic"></i>IC·JC</span><span class="lg-sudo"><i class="l-tw"></i>신도시</span></div><div class="mv-scale"><span></span><b></b></div></div>
+      <div class="mv-attr">경계 통계청(2018)<br>강·위치 © OpenStreetMap<br><span class="mv-ver"></span></div>
       <div class="mv-zoom"><button data-z="in" title="확대">＋</button><button data-z="out" title="축소">−</button><button data-z="fit" title="처음 크기로">⟲</button></div>`;
     segEl = ui.querySelector('.mv-seg'); scaleEl = ui.querySelector('.mv-scale');
     segEl.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) show(b.dataset.m, true); });
@@ -155,13 +166,15 @@
     const sorted = L.regions.slice().sort((a, b) => (a.n.startsWith('~') ? 0 : 1) - (b.n.startsWith('~') ? 0 : 1));
     for (const r of sorted) {
       const nb = r.n.startsWith('~');
-      const cls = nb ? 'nb' : name === 'sudo' && r.n === '서울특별시' ? 'rg seoul' : name === 'sudo' && r.n === '인천광역시' ? 'rg incheon' : 'rg t' + (hash(r.n) % 5);
+      const cls = nb ? 'nb' : name === 'sudo' && r.n === '서울특별시' ? 'rg seoul' : name === 'sudo' && r.n === '인천광역시' ? 'rg incheon' : name === 'gwangju' && !GJ_GU.has(r.n) ? 'rg county' : 'rg t' + (hash(r.n) % 5);
       const p = el('path', { d: r.d, class: cls }, land); p.dataset.n = r.n;
     }
     el('path', { d: L.river, class: 'river' }, g);
     for (const b of L.borders) {
       const two = b.p.split('|'), nbCount = two.filter(x => x.startsWith('~')).length;
-      el('path', { d: b.d, class: nbCount === 2 ? 'bnb' : nbCount === 1 ? 'bedge' : 'bin' }, g);
+      // 광주 지도: 광주(5개 구)와 바깥의 경계는 강조색
+      const cityEdge = name === 'gwangju' && two.filter(x => GJ_GU.has(x)).length === 1;
+      el('path', { d: b.d, class: cityEdge ? 'bedge bcity' : nbCount === 2 ? 'bnb' : nbCount === 1 ? 'bedge' : 'bin' }, g);
     }
     el('path', { d: L.coast, class: 'coast' }, g);
     return g;
@@ -171,14 +184,15 @@
   function addLabel(o) { labels.push(o); o.g = el('g', { class: 'lbl ' + o.cls }, labelG); return o; }
   function buildLabels() {
     // 이름표 자리를 직접 정한 곳 (섬이 많은 인천은 본토 쪽, 서울은 한강 위 중앙)
-    const touchesSeoul = new Set(D.seoul.borders.map(b => b.p.split('|')).filter(p => p.some(x => !x.startsWith('~'))).flat().filter(x => x.startsWith('~')));
+    // 서울·광주 지도: 주요 지역과 맞닿은 주변 시·군 이름만
+    const touches = {}; for (const name of LAYERS) touches[name] = new Set(D[name].borders.map(b => b.p.split('|')).filter(p => p.some(x => !x.startsWith('~'))).flat().filter(x => x.startsWith('~')));
     const AT = { sudo: { '인천광역시': [37.455, 126.700], '서울특별시': [37.585, 126.985], '화성시': [37.160, 126.900], '군포시': [37.322, 126.918], '의왕시': [37.352, 127.000] } };
-    for (const name of ['sudo', 'seoul']) for (const r0 of D[name].regions) {
+    for (const name of LAYERS) for (const r0 of D[name].regions) {
       const at = AT[name] && AT[name][r0.n], r = at ? { ...r0, x: px(at[1]), y: py(at[0]) } : r0;
       const nb = r.n.startsWith('~');
       if (nb && name === 'sudo') continue; // 수도권 지도에서는 주변 시·군 이름 생략
-      if (nb && !touchesSeoul.has(r.n)) continue; // 서울 지도: 서울과 맞닿은 시만
-      const cls = nb ? 'nbl' : name === 'seoul' ? 'gu' : r.n === '서울특별시' ? 'big' : r.n === '인천광역시' ? 'inch' : 'city';
+      if (nb && !touches[name].has(r.n)) continue; // 서울·광주 지도: 맞닿은 시·군만
+      const cls = nb ? 'nbl' : name === 'seoul' || (name === 'gwangju' && GJ_GU.has(r.n)) ? 'gu' : r.n === '서울특별시' ? 'big' : r.n === '인천광역시' ? 'inch' : 'city';
       const tiny = cls === 'city' && r.a < 100; // 과천·군포·의왕·구리·광명·오산 같은 작은 시
       const o = addLabel({ layer: name, x: r.x, y: r.y, cls: cls + (tiny ? ' tiny' : ''), pri: nb ? 1 : cls === 'big' || cls === 'inch' ? 10 : 7 + Math.min(2, r.a / 300), minK: 0, always: !nb, n: r.n, sf: tiny ? 10.5 / 13.5 : null });
       el('text', {}, o.g).textContent = nb || name === 'seoul' ? short(r.n) : r.n === '서울특별시' || r.n === '인천광역시' ? r.n : r.n;
@@ -208,12 +222,20 @@
     }
     for (const s of seen.values()) {
       const x = px(s.lng / s.c), y = py(s.lat / s.c);
-      if (x < -75 || x > 75 || y < -55 || y > 65) continue;
-      for (const layer of ['sudo', 'seoul']) {
+      if ((x < -75 || x > 75 || y < -55 || y > 65) && !(y > 200 && y < 300 && x > -60 && x < 30)) continue; // 수도권 일대 + 광주 일대
+      for (const layer of LAYERS) {
         const o = addLabel({ layer, x, y, cls: 'ic', pri: /JC$/.test(s.n) ? 3 : 2, minK: layer === 'sudo' ? 2.4 : 1.3 });
         el('circle', { r: 3.2 }, o.g); const t = el('text', { x: 6, y: 0.5 }, o.g); t.textContent = s.n;
         o.w = s.n.length * 9 + 10; o.h = 14; o.ox = o.w / 2 - 4;
       }
+    }
+    // 광주 지도: 광주시청·삼능아파트 (항상 표시)
+    for (const [n, lat, lng, icon] of GJ_POI) {
+      const o = addLabel({ layer: 'gwangju', x: px(lng), y: py(lat), cls: 'poi', pri: 20, minK: 0, always: true });
+      el('circle', { class: 'halo', r: 8 }, o.g); el('circle', { class: 'dot', r: 3.6 }, o.g);
+      const w = n.length * 11 + 26; el('rect', { x: 8, y: -10, width: w, height: 20, rx: 10 }, o.g);
+      el('text', { x: 8 + w / 2, y: 0.5 }, o.g).textContent = icon + ' ' + n;
+      o.w = w + 10; o.h = 20; o.ox = w / 2 + 8;
     }
     labels.sort((a, b) => b.pri - a.pri);
   }
@@ -221,8 +243,8 @@
   // 화면 맞춤: 지역(주변 제외) 전체가 보이게
   function computeFits() {
     // 처음 보이는 범위 [서경, 남위, 동경, 북위]: 수도권은 파주~평택·안성, 김포·인천~이천 / 서울은 25개 구
-    const BOX = { sudo: [126.60, 36.95, 127.55, 37.93], seoul: [126.77, 37.43, 127.19, 37.70] };
-    for (const name of ['sudo', 'seoul']) {
+    const BOX = { sudo: [126.60, 36.95, 127.55, 37.93], seoul: [126.77, 37.43, 127.19, 37.70], gwangju: [126.60, 34.98, 127.10, 35.38] };
+    for (const name of LAYERS) {
       if (!bounds[name]) { const b = BOX[name]; bounds[name] = { x0: px(b[0]), x1: px(b[2]), y0: py(b[3]), y1: py(b[1]) }; }
       const b = bounds[name], padT = 60, padB = 70, padX = 14;
       const k = Math.min((W - padX * 2) / (b.x1 - b.x0), (H - padT - padB) / (b.y1 - b.y0));
@@ -347,6 +369,7 @@
   function show(name, smooth) {
     cur = name;
     segEl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === name));
+    root.classList.toggle('lyr-on-gwangju', name === 'gwangju'); // 광주 지도에는 신도시 범례 숨김
     // 바뀌는 동안만 두 층을 겹쳐 보여 주고, 끝나면 안 보이는 층은 그리지 않음 (휴대폰 부담 줄이기)
     for (const n in layers) { layers[n].style.display = ''; layers[n].style.opacity = n === name ? 1 : 0; }
     clearTimeout(show.t); show.t = setTimeout(() => { for (const n in layers) if (n !== cur) layers[n].style.display = 'none'; }, 420);
