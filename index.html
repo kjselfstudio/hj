@@ -2676,6 +2676,7 @@
   const TR_CODES = { '경부': '0010', '천안논산': '0252', '호남': '0251', '호남지선': '2510', '중부': '0352', '서울세종': '0290',
     '수도권제1순환': '1000', '서해안': '0150', '영동': '0500', '평택시흥': '0153', '새만금포항': '0202' };
   const JAM_TTL = 3 * 60 * 1000, JAM_POLL = 3 * 60 * 1000, JAM_OLD = 10 * 60 * 1000;
+  const JAM_MIN_DELAY = 20; // 경로 전체 지연(+분)이 이보다 작으면 정체 목록에서 뺌
   const JAM_SPEED = { jam: 30, slow: 30 }, FREE_SPEED = 100; // 정체는 30km/h 미만만 (서행은 보지 않음), 평소 100km/h 기준으로 지연 계산
   const jamQueue = makeLimiter(4);
   // 노선마다: items, 마지막 요청 시각(reqAt), 마지막 정상 수신(okAt), 교통정보 수집 시각(dataAt). 실패 이유는 jam.err
@@ -2820,7 +2821,7 @@
     }
     if (jam.loading) line += `${line ? ' · ' : ''}<span class="loading">받는 중 ${roads.filter(rd => jam.roads[rd] && !jam.err[rd] && Date.now() - jam.roads[rd].okAt < JAM_TTL).length}/${roads.length}</span>`;
     if (jam.quotaUntil > Date.now()) line += ` · <span class="warn">ITS 월간 호출 한도 초과 · ${hhmm(jam.quotaUntil)}에 다시 시도</span>`;
-    return `<b>🚦 고속도로 정체</b> · 광주까지 전체 경로<br><span class="muted">정체 30km/h 미만 · 지연은 100km/h 기준</span><br>${line}`;
+    return `<b>🚦 고속도로 정체</b> · 광주까지 전체 경로<br><span class="muted">정체 30km/h 미만 · 경로 전체 지연 20분 이상만 · 지연은 100km/h 기준</span><br>${line}`;
   }
   function jamStopPlayer() { if (jam.player) { jam.player.handle.destroy(); jam.player.box.innerHTML = ''; jam.player = null; } }
   // 노선 응답이 몇 초 안에 여러 개 오면 한 번만 다시 그림
@@ -2837,7 +2838,7 @@
     for (const d of ['down', 'up']) for (const o of ORIGINS) { // 하행 먼저
       const rows = [];
       for (const r of EV_ROUTES.filter(x => x.from === o)) {
-        const res = jamForRoute(r, d); if (!res.runs.length) continue;
+        const res = jamForRoute(r, d); if (!res.runs.length || Math.round(res.sum.delay) < JAM_MIN_DELAY) continue; // 경로 전체 지연이 20분 미만이면 보여 주지 않음
         const key = `${d}|${r.id}`, open = jam.open.has(key);
         // 처음 나타나는 줄은 하나씩 차례로 떠오르게 (이미 보이던 줄은 그대로)
         const isNew = !jam.shown.has(key); jam.shown.add(key);
@@ -2851,7 +2852,7 @@
     }
     // 지금 목록에 없는 줄은 '보인 적 없음'으로 돌려서, 다시 정체가 생기면 또 떠오르게
     for (const k of [...jam.shown]) if (!html.some(h => h.includes(`data-jamkey="${k}"`))) jam.shown.delete(k);
-    if (!shown) html.push(`<div class="empty">${jam.loading ? '정체 정보를 받는 중이에요…' : Object.keys(jam.roads).length ? '지금 정체 구간이 없어요 (30km/h 미만 기준)' : '아직 정체 정보가 없어요'}</div>`);
+    if (!shown) html.push(`<div class="empty">${jam.loading ? '정체 정보를 받는 중이에요…' : Object.keys(jam.roads).length ? '지금 20분 넘게 늦어지는 경로가 없어요' : '아직 정체 정보가 없어요'}</div>`);
     $('#jamList').innerHTML = html.join('');
   }
   // 정체 화면을 열 때마다 빈 목록에서 시작해 정체 경로가 하나씩 제자리에 나타나게
