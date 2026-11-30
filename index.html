@@ -311,6 +311,10 @@
   .cnt .etc, .incbar .etc { color: var(--muted); } .cnt .ok, .incbar .ok { color: var(--ev); }
   /* 정체 경로 줄: 왼쪽 3줄(경로 · 정체 km · 구간 개수), 오른쪽 +n분 */
   .jam-row { align-items: center; }
+  /* 정체 화면 맨 위: 받는 중은 빨간 깜빡임, 최신 수신은 초록 굵게 */
+  #jamInfo .loading, .inc-age .loading, #evAge .loading { color: var(--live); font-weight: 800; animation: jamBlink 1s ease-in-out infinite; }
+  #jamInfo .fresh, .inc-age .fresh, #evAge .fresh { color: var(--ev); font-weight: 800; }
+  @keyframes jamBlink { 50% { opacity: .25; } }
   .jam-row.pop { animation: jamPop .38s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d, 0ms); }
   @keyframes jamPop { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
   .jam-row .jr-main { flex: 1; min-width: 0; }
@@ -1788,6 +1792,7 @@
     regions: {},          // 지역코드 -> { t, statusT, stations: Map }
     regionErr: {},        // 지역코드 -> 마지막 오류 메시지
     timer: null, ageTimer: null, lastOk: 0,
+    busyZ: new Set(),     // 지금 받고 있는 지역 (화면에 '받는 중' 표시용)
   };
   if (!/^((서울|인천|수원)\|(up|down)|fav)$/.test(ev.trip)) ev.trip = '서울|down';
   const isEvFavView = () => ev.trip === 'fav';           // ⭐ 즐겨찾기 화면
@@ -1843,7 +1848,9 @@
       if (o && Date.now() - o.t < EV_INFO_TTL) { ev.regions[z] = unpackRegion(o); return Promise.resolve(ev.regions[z]); }
     }
     return shared(`evr:${z}${force ? ':force' : ''}`, sig => evQueue.run(async () => {
-      const rows = await evGet('getChargerInfo', { numOfRows: 9999, zcode: z, kindDetail: 'C001' }, { timeout: 30000, signal: sig });
+      ev.busyZ.add(z); evAgeText();
+      let rows; try { rows = await evGet('getChargerInfo', { numOfRows: 9999, zcode: z, kindDetail: 'C001' }, { timeout: 30000, signal: sig }); }
+      finally { ev.busyZ.delete(z); setTimeout(evAgeText); }
       const reg = regionFromRows(rows, Date.now());
       ev.regions[z] = reg; delete ev.regionErr[z];
       store.set('ev.region.' + z, packRegion(reg));
@@ -1859,7 +1866,9 @@
     const period = Math.min(10, Math.max(1, Math.ceil(gap / 60000) + 1));
     const asked = Date.now();
     return shared(`evs:${z}`, sig => evQueue.run(async () => {
-      const rows = await evGet('getChargerStatus', { numOfRows: 9999, zcode: z, period, kindDetail: 'C001' }, { timeout: 10000, signal: sig });
+      ev.busyZ.add(z); evAgeText();
+      let rows; try { rows = await evGet('getChargerStatus', { numOfRows: 9999, zcode: z, period, kindDetail: 'C001' }, { timeout: 10000, signal: sig }); }
+      finally { ev.busyZ.delete(z); setTimeout(evAgeText); }
       if (ev.regions[z] !== reg) return ev.regions[z]; // 그사이 전체 목록을 새로 받았으면 예전 목록으로 덮어쓰지 않음
       let unknown = false;
       for (const r of rows) {
@@ -2195,10 +2204,13 @@
     const zs = evZonesOf([...(shownCards.evAll || shownCards.evList), ...shownCards.evFavs]);
     const ts = zs.map(z => ev.regions[z] && ev.regions[z].statusT).filter(Boolean);
     const okAt = ts.length ? Math.min(...ts) : 0;
-    if (!okAt) { el.textContent = ''; return; }
-    if (zs.some(z => ev.regionErr[z])) { el.innerHTML = `<span class="warn">⚠ 갱신 실패 · 마지막 정상 수신 ${hhmm(okAt)}</span>`; return; }
+    // 받는 중은 빨간 깜빡임, 다 받은 최신 정보(3분 안)는 초록 굵게, 실패는 주황
+    const loading = zs.some(z => ev.busyZ.has(z)), tail = loading ? '<span class="loading">받는 중</span>' : '';
+    if (!okAt) { el.innerHTML = tail; return; }
+    if (zs.some(z => ev.regionErr[z])) { el.innerHTML = `<span class="warn">⚠ 갱신 실패 · 마지막 정상 수신 ${hhmm(okAt)}</span>` + (tail && ' · ' + tail); return; }
     const s = Math.round((Date.now() - okAt) / 1000);
-    el.textContent = s > EV_STALE / 1000 ? `${hhmm(okAt)} 자료 · 새로 받는 중…` : s < 5 ? '방금 갱신' : s < 60 ? `${s}초 전 갱신` : `${Math.floor(s / 60)}분 전 갱신`;
+    const txt = s > EV_STALE / 1000 ? `${hhmm(okAt)} 자료` : s < 5 ? '방금 갱신' : s < 60 ? `${s}초 전 갱신` : `${Math.floor(s / 60)}분 전 갱신`;
+    el.innerHTML = `<span class="${!loading && s < 180 ? 'fresh' : ''}">${txt}</span>` + (tail && ' · ' + tail);
   }
   // 경로·방향을 고르거나 화면에 돌아왔을 때
   // 새로고침 버튼 잠금/풀기 (경로를 바꾸거나 화면을 떠나면 항상 풀림)
@@ -2437,13 +2449,14 @@
   // =====================================================================
   const INC_API = 'https://openapi.its.go.kr:9443/eventInfo';
   const INC_TTL = 3 * 60 * 1000;
-  const inc = { list: null, okAt: 0, err: '', open: new Set(), corOpen: false, player: null };
+  const inc = { list: null, okAt: 0, err: '', open: new Set(), corOpen: false, player: null, loading: false };
   const incKind = e => /사고/.test(e.eventType || '') ? 'acc' : /공사|작업/.test(e.eventType || '') ? 'cor' : 'etc';
   function incLoad({ force = false, signal } = {}) {
     if (!force && !inc.err && inc.list && Date.now() - inc.okAt < INC_TTL) return Promise.resolve(inc.list);
     return shared('inc', async sig => {
       if (!state.key) throw new Error('ITS 인증키가 없어요');
       const p = new URLSearchParams({ apiKey: state.key, type: 'ex', eventType: 'all', getType: 'json' });
+      inc.loading = true; incAgeText();
       try {
         const { res, text } = await getText(`${INC_API}?${p}`, { timeout: 20000, signal: sig });
         const rows = parseItsList(res, text, '사고정보');
@@ -2457,6 +2470,7 @@
         inc.okAt = now; inc.err = '';
         return inc.list;
       } catch (e) { if (!isAbort(e)) inc.err = e.message; throw e; }
+      finally { inc.loading = false; incAgeText(); }
     }, signal);
   }
   const roadBase = s => norm(s).replace(/\(.*\)$/, '');
@@ -2580,9 +2594,12 @@
       <div class="ic-player"></div>
     </div>`;
   }
+  // 받는 중은 빨간 깜빡임, 다 받은 최신 정보(10분 안)는 초록 굵게, 실패는 주황
   function incAgeText() {
-    const txt = inc.okAt ? `${agoText(inc.okAt)} 수신` : '';
-    $$('.inc-age').forEach(el => { el.textContent = inc.err && inc.okAt ? `⚠ 갱신 실패 · 마지막 정상 수신 ${hhmm(inc.okAt)}` : txt; el.classList.toggle('warn', !!(inc.err && inc.okAt)); });
+    const failed = !!(inc.err && inc.okAt), fresh = !inc.loading && !inc.err && inc.okAt && Date.now() - inc.okAt < 10 * 60 * 1000;
+    const base = failed ? `⚠ 갱신 실패 · 마지막 정상 수신 ${hhmm(inc.okAt)}` : inc.okAt ? `${agoText(inc.okAt)} 수신` : '';
+    const html = `<span class="${fresh ? 'fresh' : ''}">${esc(base)}</span>` + (inc.loading ? `${base ? ' · ' : ''}<span class="loading">받는 중</span>` : '');
+    $$('.inc-age').forEach(el => { el.innerHTML = html; el.classList.toggle('warn', failed); });
   }
   function incStopPlayer() { if (inc.player) { inc.player.handle.destroy(); inc.player.box.innerHTML = ''; inc.player = null; } }
   function incPaint() {
@@ -2791,14 +2808,17 @@
     const roads = Object.keys(TR_CODES), have = roads.filter(rd => jam.roads[rd]);
     const failed = roads.filter(rd => jam.err[rd]);
     let line;
-    if (!have.length) line = failed.length ? `<span class="warn">⚠ 정체 정보를 받지 못했어요 (${esc(jam.err[failed[0]])})</span>` : '정체 정보 받는 중…';
+    // 받는 중(아직 최신 아님)은 빨간색 깜빡임, 다 받은 최신 정보는 초록색 굵게
+    if (!have.length) line = failed.length ? `<span class="warn">⚠ 정체 정보를 받지 못했어요 (${esc(jam.err[failed[0]])})</span>` : jam.loading ? '' : '정체 정보 받는 중…';
     else {
       const dataAt = Math.min(...have.map(rd => jam.roads[rd].dataAt || jam.roads[rd].okAt));
       const okAt = Math.max(...have.map(rd => jam.roads[rd].okAt));
-      line = failed.length === roads.length ? `<span class="warn">⚠ 갱신 실패 · 마지막 정상 수신 ${hhmm(okAt)}</span>` : `교통정보 ${hhmm(dataAt)} 기준 · ${agoText(okAt)} 수신`;
+      const fresh = !jam.loading && !failed.length && Date.now() - dataAt < JAM_OLD;
+      line = failed.length === roads.length ? `<span class="warn">⚠ 갱신 실패 · 마지막 정상 수신 ${hhmm(okAt)}</span>`
+        : `<span class="${fresh ? 'fresh' : ''}">교통정보 ${hhmm(dataAt)} 기준 · ${agoText(okAt)} 수신</span>`;
       if (failed.length && failed.length < roads.length) line += ` · <span class="warn">⚠ ${failed.length <= 3 ? esc(failed.map(roadName).join(', ')) : failed.length + '개 노선'} 갱신 실패</span>`;
     }
-    if (jam.loading) line += ` · <span class="muted">받는 중 ${roads.filter(rd => jam.roads[rd] && !jam.err[rd] && Date.now() - jam.roads[rd].okAt < JAM_TTL).length}/${roads.length}</span>`;
+    if (jam.loading) line += `${line ? ' · ' : ''}<span class="loading">받는 중 ${roads.filter(rd => jam.roads[rd] && !jam.err[rd] && Date.now() - jam.roads[rd].okAt < JAM_TTL).length}/${roads.length}</span>`;
     if (jam.quotaUntil > Date.now()) line += ` · <span class="warn">ITS 월간 호출 한도 초과 · ${hhmm(jam.quotaUntil)}에 다시 시도</span>`;
     return `<b>🚦 고속도로 정체</b> · 광주까지 전체 경로<br><span class="muted">정체 30km/h 미만 · 지연은 100km/h 기준</span><br>${line}`;
   }
