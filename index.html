@@ -119,6 +119,10 @@
   .cam.fav .play::before { content: "⭐ "; }
 
   #favs { padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--panel3); }
+  /* 즐겨찾기: 스크롤해도 맨 위 메뉴 줄 바로 아래에 고정. 버튼은 2줄까지, 넘으면 이 칸 안에서만 위아래로 */
+  #favs { position: sticky; top: var(--toph, 0px); z-index: 5; }
+  #favs .btn-wrap { max-height: var(--fav2, 76px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  #player, #feed .card, #cams { scroll-margin-top: calc(var(--toph, 0px) + var(--favh, 0px) + 8px); } /* 고정된 즐겨찾기에 가려지지 않게 */
   .sec-title { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
   .sec-title small { color: var(--muted); font-weight: 500; }
   .favs-empty { color: var(--muted); font-size: 13px; line-height: 1.5; }
@@ -241,6 +245,12 @@
     background: var(--homebox); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
   body.home #player { margin: 10px 12px 0; }
   #main { position: relative; z-index: 1; }
+  /* ===== 지도 화면: 메뉴 줄 아래 전체 ===== */
+  #map { position: fixed; left: 0; right: 0; top: var(--toph, 56px); bottom: 0; z-index: 2; }
+  #mapBox { position: absolute; inset: 0; }
+  .map-msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 14px; text-align: center; padding: 20px; }
+  body.map-mode #favs, body.map-mode #route, body.map-mode #player, body.map-mode #feed, body.map-mode #menuTools, body.map-mode #bg, body.map-mode #banner { display: none !important; }
+  body.map-mode { overflow: hidden; }
   body.ev-mode #favs, body.ev-mode #route, body.ev-mode #player, body.ev-mode #feed, body.ev-mode #menuTools, body.ev-mode #bg { display: none !important; }
 
   /* ===== 전기차충전 화면 ===== */
@@ -268,6 +278,9 @@
   .rest .road { font-size: 11px; color: var(--muted); }
   .rest .star { border: 0; background: none; font-size: 19px; color: var(--muted2); padding: 0 2px; line-height: 1; flex: none; }
   .rest .star.on { color: var(--accent); }
+  .rest .evr { border: 0; background: none; font-size: 17px; color: var(--muted); padding: 0 4px; line-height: 1; flex: none; }
+  .rest .evr.spin { animation: evspin .8s linear infinite; color: var(--ev); }
+  @keyframes evspin { to { transform: rotate(360deg); } }
   .tiers { display: flex; flex-wrap: wrap; gap: 6px; }
   .tier { display: flex; flex-direction: column; align-items: center; min-width: 62px; padding: 6px 8px; border-radius: 8px; background: var(--panel2); transition: background .6s; }
   .tier .kw { font-size: 11px; color: var(--muted); }
@@ -400,10 +413,11 @@
   <header>
     <!-- 왼쪽 큰 쪽이 지금 화면. 오른쪽 작은 쪽을 누르면 둘이 자리를 바꾸며 화면이 바뀜 -->
     <div class="modes" id="modes">
-      <button class="mode on" data-mode="cctv" title="CCTV"><span class="dot"></span><span class="full">CCTV</span></button>
-      <button class="mode" data-mode="ev" title="전기차충전"><span class="bolt">⚡</span><span class="full">전기차충전</span></button>
-      <button class="mode" data-mode="inc" title="사고"><span class="siren">🚨</span><span class="full">사고</span></button>
-      <button class="mode" data-mode="jam" title="정체"><span class="light">🚦</span><span class="full">정체</span></button>
+      <button class="mode on" data-mode="cctv" title="CCTV"><span class="full">CCTV</span></button>
+      <button class="mode" data-mode="ev" title="전기차충전"><span class="full">전기차충전</span></button>
+      <button class="mode" data-mode="inc" title="사고"><span class="full">사고</span></button>
+      <button class="mode" data-mode="jam" title="정체"><span class="full">정체</span></button>
+      <button class="mode" data-mode="map" title="지도"><span class="full">지도</span></button>
     </div>
     <button class="icon" id="openSearch" title="검색해서 즐겨찾기">🔍</button>
     <button class="icon" id="openSettings" title="설정">⚙</button>
@@ -447,6 +461,8 @@
     <div class="ev-info"><div id="incInfo"></div><button class="btn" id="incRefresh">↻ 새로고침</button></div>
     <div id="incList"></div>
   </section>
+
+  <section id="map" hidden><div id="mapBox"></div></section>
 
   <section id="ev" hidden>
     <div class="ev-info"><div id="evInfo"></div><button class="btn" id="evRefresh">↻ 새로고침</button></div>
@@ -1067,12 +1083,23 @@
       `<button class="play">${esc(splitName(c.name).place)}</button>` +
       `<button class="star ${on ? 'on' : ''}" title="즐겨찾기">${on ? '★' : '☆'}</button></span>`;
   };
+  // 고정 위치 계산용: 맨 위 메뉴 줄 높이, 즐겨찾기 칸 높이, 버튼 2줄 높이
+  const rootCss = document.documentElement.style;
+  new ResizeObserver(() => {
+    rootCss.setProperty('--toph', $('.top').offsetHeight + 'px');
+    rootCss.setProperty('--favh', $('#favs').offsetHeight + 'px');
+  }).observe($('.top'));
+  new ResizeObserver(() => rootCss.setProperty('--favh', $('#favs').offsetHeight + 'px')).observe($('#favs'));
+  function fitFavRows() { // 버튼 한 줄 높이를 재서 2줄 높이로
+    const b = $('#favs .cam'); if (!b || !b.offsetHeight) return; // 숨겨져 있으면 다음에
+    rootCss.setProperty('--fav2', (b.offsetHeight * 2 + 6 + 2) + 'px');
+  }
   function renderFavs() {
     const n = state.stars.length;
     $('#favs').innerHTML = `<div class="sec-title">⭐ 즐겨찾기 ${n ? `<small>${n}개</small>` : ''}</div>` + (n
       ? `<div class="btn-wrap">${state.stars.map(c => camBtn(c, 'favs')).join('')}</div>`
       : `<div class="favs-empty">CCTV 버튼의 ☆를 누르거나, 위 🔍로 검색해서 추가하세요.</div>`);
-    markPlaying();
+    markPlaying(); fitFavRows();
   }
   function markPlaying() {
     $$('.cam[data-id]').forEach(el => el.classList.toggle('on', !!player.id && el.dataset.list === player.list && el.dataset.id === player.id));
@@ -1152,10 +1179,10 @@
     const cur = !isMenuView() && !isHome() ? route() : null;
     const menuChips = state.menus.map((m, i) =>
       `<button class="chip ${state.view === 'm' + i ? 'on' : ''}" data-view="m${i}">${esc(m.name)}${m.sub ? `<small>${esc(m.sub)}</small>` : ''}</button>`);
-    // 상행 3개 먼저, 하행 3개 다음 (전기차충전 화면과 같은 순서)
+    // 하행 3개 먼저, 상행 3개 다음 (전기차충전·사고·정체 화면과 같은 순서)
     const trip = (o, d) => `<button class="chip ${cur && cur.from === o && cctvDir === d ? 'on' : ''}" data-trip="${o}|${d}">${d === 'up' ? `광주<span class="arrow">→</span>${esc(o)}` : `${esc(o)}<span class="arrow">→</span>광주`}<small>${d === 'up' ? '상행' : '하행'}</small></button>`;
-    $('#menus').innerHTML = menuChips.join('') + '<span class="gap"></span>' + ORIGINS.map(o => trip(o, 'up')).join('') + '<span class="gap"></span>'
-      + ORIGINS.map(o => trip(o, 'down')).join('') + `<button class="chip new" data-new="1">＋ 메뉴</button>`;
+    $('#menus').innerHTML = menuChips.join('') + '<span class="gap"></span>' + ORIGINS.map(o => trip(o, 'down')).join('') + '<span class="gap"></span>'
+      + ORIGINS.map(o => trip(o, 'up')).join('') + `<button class="chip new" data-new="1">＋ 메뉴</button>`;
     const sub = $('#routeChips');
     sub.hidden = !cur;
     if (cur) {
@@ -2053,8 +2080,16 @@
     if (s.limited) lines.push(`🔒 이용 제한 ${s.limited}대${s.limitText ? ` <span style="opacity:.6">(${esc(s.limitText)})</span>` : ''}`);
     return lines.join('<br>');
   }
-  function footHtml(s) {
+  // 카드 기준 갱신 시각: 이 휴게소가 있는 지역 중 가장 오래된 수신
+  function cardAge(card) {
+    const ts = [...new Set(card.stations.map(s => s.z))].map(z => ev.regions[z] && ev.regions[z].statusT).filter(Boolean);
+    if (!ts.length) return '';
+    const s = Math.round((Date.now() - Math.min(...ts)) / 1000);
+    return s < 10 ? '방금 갱신' : s < 60 ? `${s}초 전 갱신` : `${Math.floor(s / 60)}분 전 갱신`;
+  }
+  function footHtml(s, card) {
     const parts = ['사용 가능 / 전체'];
+    const age = card && cardAge(card); if (age) parts.push(age);
     if (s.broken) parts.push(`점검·고장 ${s.broken}대`);
     if (s.unknown) parts.push(`상태 미확인 ${s.unknown}대`);
     return parts.join(' · ');
@@ -2069,10 +2104,11 @@
       <div class="top-row">${k != null ? `<span class="seq">${k + 1}</span>` : ''}
         <div class="who"><div class="name">${esc(card.base)}${card.dir ? `<small>${esc(card.dir)}</small>` : ''}${tag}</div><div class="maxkw">${maxText(s)}</div></div>
         <div class="side"><span class="avail ${s.hasData && !s.stale && !s.free ? 'zero' : ''}">${availText(s)}</span><span class="road">${card.road ? esc(roadName(card.road)) : ''}</span></div>
+        <button class="evr" data-evref="${esc(card.key)}" title="이 휴게소 새로고침">↻</button>
         <button class="star ${fav ? 'on' : ''}" data-evstar="${esc(card.key)}" title="즐겨찾기">${fav ? '★' : '☆'}</button></div>
       <div class="tiers">${tiersHtml(s)}</div>
       <div class="extra">${extraHtml(s)}</div>
-      <div class="foot">${footHtml(s)}${cardIssue(card) ? ` <span class="warn">${cardIssue(card)}</span>` : ''}</div>
+      <div class="foot">${footHtml(s, card)}${cardIssue(card) ? ` <span class="warn">${cardIssue(card)}</span>` : ''}</div>
     </div>`;
   }
   // 카드 목록 그리기: 같은 카드들이면 숫자만 바꾸고(깜빡임·스크롤 변화 없음), 구성이 바뀌었을 때만 다시 그림
@@ -2102,7 +2138,7 @@
       const mx = $('.maxkw', el), mt = maxText(s); if (mx.textContent !== mt) mx.textContent = mt;
       const ex = extraHtml(s); if ($('.extra', el).innerHTML !== ex) $('.extra', el).innerHTML = ex;
       const issue = cardIssue(card);
-      const ft = footHtml(s) + (issue ? ` <span class="warn">${issue}</span>` : ''); if ($('.foot', el).innerHTML !== ft) $('.foot', el).innerHTML = ft;
+      const ft = footHtml(s, card) + (issue ? ` <span class="warn">${issue}</span>` : ''); if ($('.foot', el).innerHTML !== ft) $('.foot', el).innerHTML = ft;
       const fav = isEvFav(card), st = $('.star', el); st.classList.toggle('on', fav); st.textContent = fav ? '★' : '☆';
     });
   }
@@ -2110,7 +2146,7 @@
   function renderEvMenus() {
     const trip = (o, d) => `<button class="chip ${ev.trip === o + '|' + d ? 'on' : ''}" data-trip="${o}|${d}">${d === 'up' ? `광주<span class="arrow">→</span>${o}` : `${o}<span class="arrow">→</span>광주`} <small>${d === 'up' ? '상행' : '하행'}</small></button>`;
     const favChip = `<button class="chip fav-chip ${isEvFavView() ? 'on' : ''}" data-trip="fav">⭐ 즐겨찾기${ev.favs.length ? `<small>${ev.favs.length}</small>` : ''}</button>`;
-    $('#evTrips').innerHTML = favChip + '<span class="gap"></span>' + ORIGINS.map(o => trip(o, 'up')).join('') + '<span class="gap"></span>' + ORIGINS.map(o => trip(o, 'down')).join('');
+    $('#evTrips').innerHTML = favChip + '<span class="gap"></span>' + ORIGINS.map(o => trip(o, 'down')).join('') + '<span class="gap"></span>' + ORIGINS.map(o => trip(o, 'up')).join('');
     $('#evRoutes').hidden = isEvFavView();
     const cur = evRoute(), up = evDir() === 'up';
     $('#evRoutes').innerHTML = EV_ROUTES.filter(r => r.from === evOrigin()).map(r => {
@@ -2262,6 +2298,21 @@
   $('#ev').addEventListener('click', e => {
     if (e.target.closest('#evOpenSettings')) { openSettings(); return; }
     if (e.target.closest('#evList [data-f="all"]')) { ev.filter = { kw: 0, free: false, tesla: false }; store.set('ev.filter', ev.filter); renderEvFilters(); evPaint(); return; }
+    const rf = e.target.closest('[data-evref]');
+    if (rf) { // 카드 ↻: 이 휴게소가 있는 지역만 바로 새로 받기 (충전소 API가 지역 단위로만 줌)
+      if (rf.classList.contains('spin')) return;
+      const card = [...shownCards.evList, ...shownCards.evFavs].find(c => c.key === rf.dataset.evref); if (!card) return;
+      const zs = evZonesOf([card]), n = areas.ev && areas.ev.n, signal = areas.ev && areas.ev.ctl && areas.ev.ctl.signal;
+      rf.classList.add('spin');
+      Promise.allSettled(zs.map(z => (ev.regions[z] ? evPollRegion(z, signal) : evLoadRegion(z, { signal }))
+        .then(() => { delete ev.regionErr[z]; }, err => { if (!isAbort(err)) ev.regionErr[z] = err.message; throw err; })))
+        .then(res => {
+          if (res.some(x => x.status === 'fulfilled')) ev.lastOk = Date.now();
+          if (n != null && current('ev', n)) { evPaint(); evAgeText(); }
+          const b = $(`.rest[data-key="${CSS.escape(card.key)}"] [data-evref]`); if (b) b.classList.remove('spin');
+        });
+      return;
+    }
     const s = e.target.closest('[data-evstar]'); if (!s) return;
     const key = s.dataset.evstar;
     const card = [...shownCards.evList, ...shownCards.evFavs].find(c => c.key === key); if (!card) return;
@@ -2360,8 +2411,15 @@
   const agoText = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? '방금' : `${m}분 전`; };
   // ITS 응답 공통 검사: HTTP 상태, JSON, header.resultCode, body.items
   function parseItsList(res, text, what) {
+    // ITS는 한도 초과 등도 HTTP 401과 함께 JSON 머리말(resultCode)로 알려 주므로 머리말을 먼저 봄
+    let j = null; try { j = JSON.parse(text); } catch {}
+    const h0 = j && (j.header || (j.response && j.response.header));
+    if (h0 && h0.resultCode != null && String(h0.resultCode) !== '0') {
+      const code = String(h0.resultCode);
+      const e = new Error(code === '4001' ? 'ITS 월간 호출 한도를 넘었어요 (국가교통정보센터에서 한도 증설 필요)' : (h0.resultMsg || `ITS 오류 ${code}`)); e.code = code; throw e;
+    }
     if (!res.ok) throw new Error(`ITS 서버 오류 (HTTP ${res.status})`);
-    let j; try { j = JSON.parse(text); } catch { throw new Error(`${what} 응답을 읽지 못했어요`); }
+    if (!j) throw new Error(`${what} 응답을 읽지 못했어요`);
     const h = j && (j.header || (j.response && j.response.header));
     if (!h || h.resultCode == null) throw new Error(`${what} 응답 형식이 달라요`);
     if (String(h.resultCode) !== '0') { const e = new Error(h.resultMsg || `ITS 오류 ${h.resultCode}`); e.code = String(h.resultCode); throw e; }
@@ -2513,7 +2571,7 @@
     if (!inc.list) { $('#incList').innerHTML = `<div class="empty">${inc.err ? '⚠ ' + esc(inc.err) : '사고정보 불러오는 중…'}</div>`; return; }
     if (inc.player) return; // 영상을 보는 중이면 다시 그리지 않음
     const html = [];
-    for (const d of ['up', 'down']) for (const o of ORIGINS) {
+    for (const d of ['down', 'up']) for (const o of ORIGINS) { // 하행 먼저
       html.push(`<div class="inc-sec">${d === 'up' ? `광주 → ${o}` : `${o} → 광주`} <small>${d === 'up' ? '상행' : '하행'}</small></div>`);
       for (const r of EV_ROUTES.filter(x => x.from === o)) {
         const items = incForRoute(r, inc.list).filter(it => it.abs === d || it.abs === 'both');
@@ -2610,7 +2668,7 @@
         jam.roads[road] = out; delete jam.err[road]; jam.ver++;
         return out;
       } catch (e) {
-        if (!isAbort(e)) { jam.err[road] = e.message; if (e.code === '4001') jam.quotaUntil = Date.now() + 30 * 60 * 1000; }
+        if (!isAbort(e)) { jam.err[road] = e.message; if (e.code === '4001') jam.quotaUntil = Date.now() + 3 * 3600 * 1000; } // 월간 한도 초과: 3시간 동안 정체 요청을 쉼
         throw e;
       }
     }, sig), signal);
@@ -2713,7 +2771,7 @@
       if (failed.length && failed.length < roads.length) line += ` · <span class="warn">⚠ ${failed.length <= 3 ? esc(failed.map(roadName).join(', ')) : failed.length + '개 노선'} 갱신 실패</span>`;
     }
     if (jam.loading) line += ` · <span class="muted">받는 중 ${roads.filter(rd => jam.roads[rd] && !jam.err[rd] && Date.now() - jam.roads[rd].okAt < JAM_TTL).length}/${roads.length}</span>`;
-    if (jam.quotaUntil > Date.now()) line += ` · <span class="warn">ITS 사용량 제한으로 ${hhmm(jam.quotaUntil)}까지 쉬어요</span>`;
+    if (jam.quotaUntil > Date.now()) line += ` · <span class="warn">ITS 월간 호출 한도 초과 · ${hhmm(jam.quotaUntil)}에 다시 시도</span>`;
     return `<b>🚦 고속도로 정체</b> · 광주까지 전체 경로<br><span class="muted">정체 40km/h 미만 · 서행 70km/h 미만 · 지연은 100km/h 기준</span><br>${line}`;
   }
   function jamStopPlayer() { if (jam.player) { jam.player.handle.destroy(); jam.player.box.innerHTML = ''; jam.player = null; } }
@@ -2727,7 +2785,7 @@
     $('#jamInfo').innerHTML = jamInfoHtml();
     if (jam.player) return; // 영상을 보는 중이면 목록을 다시 그리지 않음
     const html = [];
-    for (const d of ['up', 'down']) for (const o of ORIGINS) {
+    for (const d of ['down', 'up']) for (const o of ORIGINS) { // 하행 먼저
       html.push(`<div class="inc-sec">${d === 'up' ? `광주 → ${o}` : `${o} → 광주`} <small>${d === 'up' ? '상행' : '하행'}</small></div>`);
       for (const r of EV_ROUTES.filter(x => x.from === o)) {
         const res = jamForRoute(r, d), open = jam.open.has(`${d}|${r.id}`);
@@ -2993,21 +3051,36 @@
     trafficTick(false); // 사고·정체: 돌아오면 바로 다시 받기 (3분 지났으면 새로)
     if (state.mode === 'ev') { evOpen(); return; }
     evBgKick(); // 전기차충전도 돌아오면 바로
-    if (state.mode === 'inc' || state.mode === 'jam') return;
+    if (state.mode === 'inc' || state.mode === 'jam' || state.mode === 'map') return;
     // 오래 열어둔 탭으로 돌아오면 목록 유효기간 확인
     const mem = state.index.ex;
     if (mem && Date.now() - mem.t > INDEX_TTL && !isMenuView() && !isHome()) renderRoute();
     if (player.cam) playOne(player.list, player.id); else observeFeed();
   });
 
+  // 🗺 지도: 처음 열 때만 지도 자료(map-data.js)와 그리는 코드(map.js)를 불러옴
+  let mapLoading = null;
+  const loadScript = src => new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => fail(new Error(src + '를 불러오지 못했어요')); document.head.appendChild(s); });
+  function mapOpen() {
+    const box = $('#mapBox');
+    if (window.MapView) { window.MapView.open(box, { roads: ROAD_LINES, marks: TR_MARKS }); return; }
+    if (!mapLoading) {
+      box.innerHTML = '<div class="map-msg">지도 불러오는 중…</div>';
+      mapLoading = loadScript('map-data.js').then(() => loadScript('map.js'));
+    }
+    mapLoading.then(() => { box.innerHTML = ''; if (state.mode === 'map') window.MapView.open(box, { roads: ROAD_LINES, marks: TR_MARKS }); },
+      e => { mapLoading = null; box.innerHTML = `<div class="map-msg">⚠ ${esc(e.message)}<br>index.html과 같은 폴더에 map.js, map-data.js가 있어야 해요.</div>`; });
+  }
   function render() {
-    const evMode = state.mode === 'ev', incMode = state.mode === 'inc', jamMode = state.mode === 'jam';
+    const evMode = state.mode === 'ev', incMode = state.mode === 'inc', jamMode = state.mode === 'jam', mapMode = state.mode === 'map';
     $$('.mode').forEach(b => b.classList.toggle('on', b.dataset.mode === state.mode));
     document.body.classList.toggle('ev-mode', evMode);
     document.body.classList.toggle('inc-mode', incMode);
     document.body.classList.toggle('jam-mode', jamMode);
-    $('#menus').hidden = evMode || incMode || jamMode;
-    $('#openSearch').hidden = incMode || jamMode;
+    document.body.classList.toggle('map-mode', mapMode);
+    $('#menus').hidden = evMode || incMode || jamMode || mapMode;
+    $('#openSearch').hidden = incMode || jamMode || mapMode;
+    $('#map').hidden = !mapMode;
     $('#evTrips').hidden = !evMode;
     $('#evRoutes').hidden = !evMode;
     $('#ev').hidden = !evMode;
@@ -3015,12 +3088,12 @@
     $('#jam').hidden = !jamMode;
     if (!incMode) incStopPlayer();
     if (!jamMode) jamStop();
-    if (evMode || incMode || jamMode) {
+    if (evMode || incMode || jamMode || mapMode) {
       $('#routeChips').hidden = true;
       showBanner('');
       stopFeed(); stopOne(true); cancel('route'); cancel('feed'); stopRouteIncidents();
       document.body.classList.remove('home'); applyTheme();
-      if (evMode) evOpen(); else { evStop(); evBgKick(); if (incMode) incOpen(); else jamOpen(); }
+      if (evMode) evOpen(); else { evStop(); evBgKick(); if (incMode) incOpen(); else if (jamMode) jamOpen(); else mapOpen(); }
       return;
     }
     evStop(); evBgKick(); // 전기차충전은 다른 화면에서도 뒤에서 3분마다
