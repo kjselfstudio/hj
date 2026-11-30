@@ -133,7 +133,7 @@
     ui.innerHTML = `<div class="mv-seg"><button data-m="sudo">수도권</button><button data-m="seoul">서울</button></div>
       <div class="mv-north"><span>N</span></div>
       <div class="mv-foot"><div class="mv-legend"><span><i class="l-ic"></i>IC·JC</span><span><i class="l-tw"></i>신도시</span></div><div class="mv-scale"><span></span><b></b></div></div>
-      <div class="mv-attr">경계 통계청(2018)<br>한강 © OpenStreetMap</div>
+      <div class="mv-attr">경계 통계청(2018)<br>한강 © OpenStreetMap<br><span class="mv-ver"></span></div>
       <div class="mv-zoom"><button data-z="in" title="확대">＋</button><button data-z="out" title="축소">−</button><button data-z="fit" title="처음 크기로">⟲</button></div>`;
     segEl = ui.querySelector('.mv-seg'); scaleEl = ui.querySelector('.mv-scale');
     segEl.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) show(b.dataset.m, true); });
@@ -143,7 +143,9 @@
       zoomAt(W / 2, H / 2, b.dataset.z === 'in' ? 2 : 0.5, true);
     });
     gestures();
-    new ResizeObserver(() => { const r = root.getBoundingClientRect(); if (!r.width || !r.height) return; const first = !W; W = r.width; H = r.height; computeFits(); if (first) setCam(fits[cur]); else { clampCam(); draw(); layout(); } }).observe(root);
+    new ResizeObserver(() => { const r = root.getBoundingClientRect(); if (!r.width || !r.height) return; const first = !W; W = r.width; H = r.height; computeFits();
+      // 휴대폰이 새 지도 파일을 쓰는지·화면 폭이 얼마인지 확인용
+      root.querySelector('.mv-ver').textContent = `지도 v${window.MAP_VER || '?'} · 화면 ${Math.round(W)}px · 글자 ${Math.round(parseFloat(getComputedStyle(document.documentElement).fontSize))}px`; if (first) setCam(fits[cur]); else { clampCam(); draw(); layout(); } }).observe(root);
     built = true;
   }
 
@@ -219,7 +221,7 @@
   // 화면 맞춤: 지역(주변 제외) 전체가 보이게
   function computeFits() {
     // 처음 보이는 범위 [서경, 남위, 동경, 북위]: 수도권은 파주~평택·안성, 김포·인천~이천 / 서울은 25개 구
-    const BOX = { sudo: [126.50, 36.95, 127.58, 37.93], seoul: [126.77, 37.43, 127.19, 37.70] };
+    const BOX = { sudo: [126.60, 36.95, 127.55, 37.93], seoul: [126.77, 37.43, 127.19, 37.70] };
     for (const name of ['sudo', 'seoul']) {
       if (!bounds[name]) { const b = BOX[name]; bounds[name] = { x0: px(b[0]), x1: px(b[2]), y0: py(b[3]), y1: py(b[1]) }; }
       const b = bounds[name], padT = 60, padB = 70, padX = 14;

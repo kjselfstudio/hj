@@ -3097,6 +3097,7 @@
   });
 
   // 🗺 지도: 처음 열 때만 지도 자료(map-data.js)와 그리는 코드(map.js)를 불러옴
+  const MAP_VER = '1130-3'; // 지도 파일(map.js·map-data.js) 버전
   let mapLoading = null;
   const loadScript = src => new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => fail(new Error(src + '를 불러오지 못했어요')); document.head.appendChild(s); });
   function mapOpen() {
@@ -3104,7 +3105,9 @@
     if (window.MapView) { window.MapView.open(box, { roads: ROAD_LINES, marks: TR_MARKS }); return; }
     if (!mapLoading) {
       box.innerHTML = '<div class="map-msg">지도 불러오는 중…</div>';
-      mapLoading = loadScript('map-data.js').then(() => loadScript('map.js'));
+      // 버전을 붙여서 부름: map.js를 고쳐 올리면 이 숫자도 바꿔야 휴대폰·설치 앱이 예전 파일을 쓰지 않음
+      window.MAP_VER = MAP_VER;
+      mapLoading = loadScript(`map-data.js?v=${MAP_VER}`).then(() => loadScript(`map.js?v=${MAP_VER}`));
     }
     mapLoading.then(() => { box.innerHTML = ''; if (state.mode === 'map') window.MapView.open(box, { roads: ROAD_LINES, marks: TR_MARKS }); },
       e => { mapLoading = null; box.innerHTML = `<div class="map-msg">⚠ ${esc(e.message)}<br>index.html과 같은 폴더에 map.js, map-data.js가 있어야 해요.</div>`; });
