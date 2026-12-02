@@ -29,8 +29,9 @@
   .mv .rg.incheon { fill: var(--mv-inch); stroke: var(--mv-inch); }
   .mv .nb { stroke: var(--mv-nb); stroke-width: .6px; vector-effect: non-scaling-stroke; }
   /* 땅 그림자는 뺌: 확대할수록 큰 그림으로 그려져서 휴대폰이 느려지고 메모리가 모자람(Out of Memory) */
-  /* 움직이는 동안(밀기·확대)은 가볍게: CCTV·IC 표시와 선 테두리를 잠깐 숨기고 선은 빠른 방식으로. 손을 떼면 바로 원래대로 */
-  .mv.moving .lbl.cam, .mv.moving .lbl.ic, .mv.moving .tf.case { display: none; }
+  /* 움직이는 동안(밀기·확대)은 가볍게: 선 테두리를 잠깐 숨기고 선은 빠른 방식으로. 화면에 보이던 CCTV·IC는 그대로 따라 움직이고,
+     새로 들어오거나 새로 나올 배율이 된 것은 손을 떼면 나타남 (움직이는 매 순간 겹침 검사를 하면 느려져서) */
+  .mv.moving .tf.case { display: none; }
   .mv.moving .tf, .mv.moving path.bin, .mv.moving path.bnb, .mv.moving path.bedge, .mv.moving path.coast { shape-rendering: optimizeSpeed; }
   .mv .river { fill: var(--mv-river); stroke: var(--mv-riverln); stroke-width: .8px; vector-effect: non-scaling-stroke; }
   .mv path.bin, .mv path.bnb, .mv path.bedge, .mv path.coast, .mv .rd { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
