@@ -306,6 +306,8 @@
   // 이 지도의 주요 지역 안인지: 서울 지도는 서울 25개 구, 수도권은 서울·인천·경기 25개 시, 광주는 광주와 맞닿은 시·군, 전국은 전국
   function inRegion(layer, lat, lng) {
     if (!D[layer]) return false;
+    // 전국은 국내 어디든 (전국 지도 자료는 작은 구·섬을 줄여 빼서 경계로 판단하면 서울 도심 등이 빠짐)
+    if (layer === 'korea') return lat >= 33 && lat <= 38.7 && lng >= 124.5 && lng <= 131;
     if (!ringsCache[layer]) ringsCache[layer] = D[layer].regions.filter(r => !r.n.startsWith('~')).map(r => parseRings(r.d));
     const x = px(lng), y = py(lat);
     return ringsCache[layer].some(rings => {
@@ -340,7 +342,8 @@
   // ◎ 버튼: 서울 안 → 서울, 수도권 → 수도권, 광주 일대 → 광주, 그 밖 → 전국 지도로 바꾸고 내 위치로
   function goMe() {
     const go = () => {
-      const layer = ['seoul', 'sudo', 'gwangju'].find(n => inRegion(n, me.lat, me.lng)) || 'korea';
+      // 전국 지도를 보고 있으면 전국 지도 그대로 (내 위치로만 이동)
+      const layer = cur === 'korea' ? 'korea' : ['seoul', 'sudo', 'gwangju'].find(n => inRegion(n, me.lat, me.lng)) || 'korea';
       if (!W) return;
       if (layer !== cur) show(layer, false);
       const k = fits[layer].k * ({ seoul: 1.6, sudo: 2.4, gwangju: 1.6, korea: 3 }[layer]);
