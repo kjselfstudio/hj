@@ -2509,6 +2509,10 @@
   const INC_API = 'https://openapi.its.go.kr:9443/eventInfo';
   const INC_TTL = 5 * 60 * 1000; // 5분 안에 받은 자료는 그대로 씀 (ITS 자료도 5분 단위)
   const inc = { list: null, okAt: 0, err: '', open: new Set(), corOpen: false, player: null, loading: false };
+  // 받은 지 10분 넘은 사고 목록은 보여 주지 않음 (앱을 한참 뒤에 다시 열었을 때 예전 사고가 먼저 보이지 않게).
+  // 새로 받기에 실패했을 때만 예전 목록을 '갱신 실패' 경고와 함께 보여 줌
+  const INC_OLD = 10 * 60 * 1000;
+  const incUsable = () => inc.list && (Date.now() - inc.okAt < INC_OLD || (inc.err && !inc.loading)) ? inc.list : null;
   // 종류: acc 교통사고 / brk 고장·장애물 / wx 기상·재난 / cor 공사(안 보여 줌) / etc 차량증가·정체, 이벤트 등(안 보여 줌)
   const incKind = e => /사고/.test(e.eventType || '') ? 'acc' : /고장|장애물/.test(e.eventDetailType || '') ? 'brk'
     : /기상|재난/.test(e.eventType || '') ? 'wx' : /공사|작업/.test(e.eventType || '') ? 'cor' : 'etc';
@@ -2541,10 +2545,20 @@
     const keys = [s.road, ...(s.alt || [])].map(norm), nots = (s.not || []).map(norm);
     return keys.some(k => rn.includes(k)) && !nots.some(k => rn.includes(k));
   }
-  function incDir(e, d) { // 링크로 못 찾을 때만 쓰는 예전 방식: 방향 글자로 판단
-    const t = e.dir.replace(/\s/g, '');
+  // ITS 사고 방향(roadDrcType)은 실제로 '기점'·'종점'으로 옴. 고속도로 기점은 남북 노선은 남쪽 끝, 동서 노선(영동·새만금포항)은 서쪽 끝
+  // (2026-12-02 자료에서 링크 방향으로 확인: 경부·서해안·중부·호남 기점=남쪽, 영동 기점=서쪽). 순환선은 둥글어서 판단하지 않음
+  const KIJEOM_WEST = new Set(['영동', '새만금포항']), RING_ROADS = new Set(['수도권제1순환']);
+  function kijeomDir(s) { // 이 구간을 광주 쪽으로 따라갈 때 기점 쪽으로 가면 'down'(기점=하행), 아니면 'up'
+    if (RING_ROADS.has(s.road) || !s.path || s.path.length < 2) return null;
+    const a = s.path[0], b = s.path[s.path.length - 1];
+    const toward = KIJEOM_WEST.has(s.road) ? b[1] < a[1] : b[0] < a[0];
+    return toward ? 'down' : 'up';
+  }
+  function incDir(e, s) { // 링크로 못 찾을 때만 쓰는 방식: 방향 글자로 판단
+    const t = e.dir.replace(/\s/g, ''), d = segDirs(s);
     if (!t || /양방향/.test(t)) return 'both';
     if (/상행/.test(t)) return 'up'; if (/하행/.test(t)) return 'down';
+    if (/^(기점|종점)/.test(t)) { const k = kijeomDir(s); return !k ? 'both' : t.startsWith('기점') ? k : (k === 'down' ? 'up' : 'down'); }
     if (!d) return 'both';
     const back = d.fwdAbs === 'up' ? 'down' : 'up', found = new Set();
     t.split(/[,·/]/).map(w => w.replace(/방향$/, '')).forEach(w => { if (d.fwd.some(k => w.includes(k))) found.add(d.fwdAbs); else if (d.back.some(k => w.includes(k))) found.add(back); });
@@ -2583,6 +2597,7 @@
   // 공사(미리 준비해서 정체가 거의 없음), 차량증가/정체(정체 화면에서 실시간 속도로 보여 줌), 이벤트·홍보는 빼기
   const HOUR = 3600 * 1000;
   function incShow(e) {
+    if (/^<[^>]*>\s*::/.test(e.msg) || /국민참여단/.test(e.msg)) return false; // "<사고>::…" 국민참여단 도로 보수 요청 글은 실제 사고가 아님
     const st = ymdToMs(e.start), age = st ? Date.now() - st : 0;
     if (e.kind === 'acc') return age < 2 * HOUR;
     if (e.kind === 'brk') {
@@ -2608,7 +2623,7 @@
           const ok = incRoadOk(e, s); if (ok === false) return;
           const p = placeOnPath(s.path, e);
           if (p.d > (ok === null ? 0.012 : 0.05) || p.along < -EDGE || p.along > p.total + EDGE) return;
-          if (!hit || p.d < hit.p.d) hit = { s, i, p, abs: incDir(e, segDirs(s)) };
+          if (!hit || p.d < hit.p.d) hit = { s, i, p, abs: incDir(e, s) };
         });
       }
       if (!hit) continue;
@@ -2659,7 +2674,7 @@
   function incAgeText() {
     // 5분 안 자료가 있으면 초록 그대로 (뒤에서 갱신 중이면 회색 '갱신 중'), 자료가 없거나 5분 넘었을 때만 빨간 '받는 중'
     const failed = !!(inc.err && inc.okAt), recent = !!inc.okAt && Date.now() - inc.okAt < INC_TTL, fresh = recent && !inc.err;
-    const base = failed ? `⚠ 갱신 실패 · 마지막 정상 수신 ${hhmm(inc.okAt)}` : inc.okAt ? `${agoText(inc.okAt)} 수신` : '';
+    const base = failed ? `⚠ 갱신 실패 · 마지막 정상 수신 ${hhmm(inc.okAt)}` : inc.okAt && incUsable() ? `${agoText(inc.okAt)} 수신` : '';
     const html = `<span class="${fresh ? 'fresh' : ''}">${esc(base)}</span>` + (inc.loading ? (base ? ' · ' : '') + (recent ? '<span class="loading">갱신 중</span>' : '<span class="loading">받는 중</span>') : ''); // 받는 동안은 빨간 깜빡임 (충전 화면과 같게)
     $$('.inc-age').forEach(el => { el.innerHTML = html; el.classList.toggle('warn', failed); });
   }
@@ -2667,13 +2682,14 @@
   function incPaint() {
     $('#incInfo').innerHTML = `<b>🚨 고속도로 사고</b> · 광주까지 전체 경로<br><span class="muted">교통사고 · 고장·장애물 · 기상·재난 (공사는 뺌)</span><br><span class="inc-age"></span>`;
     incAgeText();
-    if (!inc.list) { $('#incList').innerHTML = `<div class="empty">${inc.err ? '⚠ ' + esc(inc.err) : '사고정보 불러오는 중…'}</div>`; return; }
+    const list = incUsable();
+    if (!list) { incStopPlayer(); $('#incList').innerHTML = `<div class="empty">${inc.err && !inc.loading ? '⚠ ' + esc(inc.err) : '사고정보 받는 중…'}</div>`; return; }
     if (inc.player) return; // 영상을 보는 중이면 다시 그리지 않음
     const html = [];
     for (const d of ['down', 'up']) for (const o of ORIGINS) { // 하행 먼저
       html.push(`<div class="inc-sec">${d === 'up' ? `광주 → ${o}` : `${o} → 광주`} <small>${d === 'up' ? '상행' : '하행'}</small></div>`);
       for (const r of EV_ROUTES.filter(x => x.from === o)) {
-        const items = incForRoute(r, inc.list).filter(it => it.abs === d || it.abs === 'both');
+        const items = incForRoute(r, list).filter(it => it.abs === d || it.abs === 'both');
         if (d === 'up') items.reverse();
         const key = `${d}|${r.id}`, open = inc.open.has(key);
         const label = (d === 'up' ? r.label.split('→').reverse() : r.label.split('→')).join(' → ');
@@ -2708,8 +2724,9 @@
   function paintRouteIncidents(r) {
     const box = $('#incWrap'); if (!box || !r) return;
     const evr = EV_ROUTES.find(x => x.id === r.id) || r; // 사고는 광주까지 전체
-    if (!inc.list) { box.innerHTML = inc.err ? `<div class="incbar"><span class="muted">⚠ 사고정보: ${esc(inc.err)}</span></div>` : ''; return; }
-    const items = incForRoute(evr, inc.list).filter(it => it.abs === cctvDir || it.abs === 'both');
+    const list = incUsable();
+    if (!list) { box.innerHTML = inc.err && !inc.loading ? `<div class="incbar"><span class="muted">⚠ 사고정보: ${esc(inc.err)}</span></div>` : '<div class="incbar"><span class="inc-age"></span></div>'; incAgeText(); return; }
+    const items = incForRoute(evr, list).filter(it => it.abs === cctvDir || it.abs === 'both');
     if (cctvDir === 'up') items.reverse();
     box.innerHTML = `<div class="incbar">${cntHtml(incCount(items), '건')}<span class="inc-age"></span></div>` + items.map(incCardHtml).join('');
     incAgeText();
@@ -2769,13 +2786,17 @@
   }
   // 경로 위 정체·서행. 링크마다 시작점→끝점이 경로선 위에서 광주 쪽으로 가면 하행, 반대면 상행
   // 속도 자료가 바뀌지 않았으면 계산 결과를 그대로 씀 (경로 줄 펼치기·접기는 화면만 다시 그림)
+  // 받은 지 10분 넘은 노선 자료는 쓰지 않음 (앱을 한참 뒤에 다시 열었을 때 예전 정체가 먼저 보이지 않게).
+  // 새로 받기에 실패했을 때만 예전 자료를 '⚠ 12:30 자료' 경고와 함께 씀
+  const jamData = rd => { const d = jam.roads[rd]; return d && (Date.now() - d.okAt < JAM_OLD || (jam.err[rd] && !jam.loading)) ? d : null; };
   const jamCache = new Map();
   function jamForRoute(r, dir) {
     const key = `${r.id}|${dir}`, hitC = jamCache.get(key);
-    const core = hitC && hitC.ver === jam.ver ? hitC.core : jamCore(r, dir);
-    if (!hitC || hitC.core !== core) jamCache.set(key, { ver: jam.ver, core });
+    const use = r.segs.map(s => jamData(s.road) ? 1 : 0).join(''); // 쓸 수 있는 노선이 바뀌면 다시 계산
+    const core = hitC && hitC.ver === jam.ver && hitC.use === use ? hitC.core : jamCore(r, dir);
+    if (!hitC || hitC.core !== core) jamCache.set(key, { ver: jam.ver, use, core });
     // 갱신 실패·오래된 자료 표시는 시간이 지나면 바뀌므로 매번
-    const used = [...new Set(r.segs.map(s => s.road))].filter(rd => jam.roads[rd]);
+    const used = [...new Set(r.segs.map(s => s.road))].filter(jamData);
     const stale = used.filter(rd => jam.err[rd]).map(rd => `${roadName(rd)} ${hhmm(jam.roads[rd].dataAt || jam.roads[rd].okAt)} 자료`);
     const old = used.some(rd => jam.roads[rd].dataAt && Date.now() - jam.roads[rd].dataAt > JAM_OLD);
     return { ...core, stale, old };
@@ -2784,7 +2805,7 @@
     const table = routeLinks(r), pts = [], missing = new Set(), noSource = new Set(), seen = new Set();
     r.segs.forEach(s => {
       if (!TR_CODES[s.road]) { noSource.add(s.road); return; }
-      const data = jam.roads[s.road];
+      const data = jamData(s.road);
       if (!data) { missing.add(s.road); return; }
       if (seen.has(s.road)) return; seen.add(s.road);
       for (const it of data.items) {
@@ -2862,7 +2883,7 @@
       ${delay}</div>`;
   }
   function jamInfoHtml() {
-    const roads = Object.keys(TR_CODES), have = roads.filter(rd => jam.roads[rd]);
+    const roads = Object.keys(TR_CODES), have = roads.filter(jamData);
     const failed = roads.filter(rd => jam.err[rd]);
     let line, recent = false;
     // 5분 안에 받은 자료가 있으면 초록색 그대로 (뒤에서 갱신 중이면 회색 '갱신 중'만), 자료가 없거나 5분 넘었을 때만 빨간 '받는 중'
@@ -2913,7 +2934,7 @@
     }
     // 지금 목록에 없는 줄은 '보인 적 없음'으로 돌려서, 다시 정체가 생기면 또 떠오르게
     for (const k of [...jam.shown]) if (!html.some(h => h.includes(`data-jamkey="${k}"`))) jam.shown.delete(k);
-    if (!shown) html.push(`<div class="empty">${jam.loading ? '정체 정보를 받는 중이에요…' : Object.keys(jam.roads).length ? '지금 20분 넘게 늦어지는 경로가 없어요' : '아직 정체 정보가 없어요'}</div>`);
+    if (!shown) html.push(`<div class="empty">${jam.loading ? '정체 정보를 받는 중이에요…' : Object.keys(TR_CODES).some(jamData) ? '지금 20분 넘게 늦어지는 경로가 없어요' : '아직 정체 정보가 없어요'}</div>`);
     $('#jamList').innerHTML = html.join('');
   }
   // 정체 화면을 열 때마다 빈 목록에서 시작해 정체 경로가 하나씩 제자리에 나타나게
