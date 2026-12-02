@@ -132,6 +132,8 @@
   .mv .rd.case { stroke: var(--mv-rdcase); stroke-width: 5px; }
   .mv .rd.line { stroke: var(--mv-road); stroke-width: 2.2px; }
   .mv .lyr { transition: opacity .35s; }
+  .mv .labels.pop { animation: mvPop .45s ease-out; } /* 다른 지도에 도착하면 이름표가 부드럽게 나타남 */
+  @keyframes mvPop { from { opacity: 0; } }
   /* 경로 정체 색칠 (정체 화면과 같은 ITS 자료) */
   .mv .tf { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
   .mv .tf.case { stroke: var(--mv-rdcase); stroke-width: 8px; }
@@ -276,6 +278,7 @@
     el('rect', { class: 'sea', x: 0, y: 0, width: '100%', height: '100%' }, svg);
     world = el('g', {}, svg);
     for (const name of LAYERS) { layers[name] = buildLayer(name); world.appendChild(layers[name]); }
+    if (layers.korea) world.insertBefore(layers.korea, world.firstChild); // 전국 지도는 맨 아래: 다른 지도로 날아갈 때 바닥에 깔림
     // 고속도로는 앱 경로(서울·인천·수원 ↔ 광주)가 지나는 구간만 정체 색으로 그림 (이름표 아래에 깔려서 글자를 가리지 않음)
     trafG = el('g', { class: 'traffic' }, world);
     labelG = el('g', { class: 'labels' }, svg);
@@ -385,10 +388,10 @@
   // 크게 확대(2.5배 넘게)했을 때는 화면과 그 둘레 한 화면씩 안의 선 조각만 그림 (휴대폰이 경로 전체를 매번 다시 그리지 않게).
   // 움직임이 멈출 때(layout) 다시 고름
   let tfParts = null, tfEls = null, tfKey = '';
-  function tfRender() {
+  function tfRender(all) {
     if (!tfParts || !tfEls) return;
     let v = null;
-    if (W && fits[cur] && rel() > 2.5) { const k = cam.k, w = W / k, h = H / k; v = [-cam.tx / k - w, -cam.ty / k - h, (W - cam.tx) / k + w, (H - cam.ty) / k + h]; }
+    if (!all && W && fits[cur] && rel() > 2.5) { const k = cam.k, w = W / k, h = H / k; v = [-cam.tx / k - w, -cam.ty / k - h, (W - cam.tx) / k + w, (H - cam.ty) / k + h]; }
     const key = v ? cur + v.map(Math.round).join(',') : 'all';
     if (key === tfKey) return; tfKey = key;
     const by = { none: [], ok: [], slow: [], jam: [] };
@@ -617,22 +620,31 @@
   function followZoom(f) { followK = (followK || cam.k) * f; followGo(true); }
   function followBtn() { const b = locEl && locEl.querySelector('[data-l="follow"]'); if (b) { b.classList.toggle('on', follow); b.querySelector('span').textContent = follow ? '따라가는 중' : '따라가기'; } }
   // 따라가기를 켠 동안은 휴대폰 화면이 꺼지지 않게 (지도를 떠나거나 앱을 내리면 풀림, 돌아오면 다시 잡음)
-  let wake = null, mapShown = true;
+  // wakePending: 요청을 보내고 답을 기다리는 중 (그동안은 또 보내지 않음). wakeAsk: 방금 따라가기를 켜서 결과를 알려 줘야 함
+  let wake = null, wakePending = false, wakeAsk = false, mapShown = true;
   function wakeSync() {
     const want = follow && mapShown && !document.hidden;
-    if (want && !wake && navigator.wakeLock) {
+    if (want && !wake && !wakePending && navigator.wakeLock) {
+      wakePending = true;
       navigator.wakeLock.request('screen').then(w => {
-        if (!(follow && mapShown) || wake) { w.release().catch(() => {}); return; }
+        wakePending = false;
+        // 답이 오는 사이에 따라가기를 껐거나 지도를 떠났거나 앱을 내렸으면 바로 풂. 다시 필요해졌으면 한 번 더 맞춤
+        if (!(follow && mapShown) || document.hidden || wake) { w.release().catch(() => {}); wakeSync(); return; }
         wake = w; w.addEventListener('release', () => { if (wake === w) wake = null; });
-      }).catch(() => {}); // 배터리 절약 모드 등으로 거절되면 그냥 둠
+        if (wakeAsk) { wakeAsk = false; toast('따라가기 켬 · 화면이 꺼지지 않아요'); } // 실제로 잡힌 뒤에만 안내 (바로 앞의 '따라가기를 켰어요'를 대신함)
+      }, () => {
+        // 배터리 절약 모드 등으로 휴대폰이 거절함: 다시 조르지 않고(따라가기를 새로 켜거나 화면에 돌아올 때만 다시 시도) 사실대로 알림
+        wakePending = false;
+        if (wakeAsk) { wakeAsk = false; toast('화면 켜 두기는 휴대폰이 허용하지 않았어요'); }
+      });
     } else if (!want && wake) { const w = wake; wake = null; w.release().catch(() => {}); }
   }
   document.addEventListener('visibilitychange', wakeSync);
-  function stopFollow(msg) { if (!follow) return; follow = false; followBtn(); wakeSync(); if (msg) toast('따라가기를 껐어요'); }
+  function stopFollow(msg) { if (!follow) return; follow = false; wakeAsk = false; followBtn(); wakeSync(); if (msg) toast('따라가기를 껐어요'); }
   function toggleFollow() {
     if (follow) return stopFollow(true);
     if (!navigator.geolocation) return toast('이 기기에서는 위치를 쓸 수 없어요');
-    follow = true; followK = W / 20; followBtn(); locStart(); wakeSync(); toast(navigator.wakeLock ? '따라가기 켬 · 화면이 꺼지지 않아요' : '따라가기를 켰어요');
+    follow = true; followK = W / 20; followBtn(); locStart(); toast('따라가기를 켰어요'); wakeAsk = true; wakeSync();
     if (me) return followGo(true);
     navigator.geolocation.getCurrentPosition(setMe, e => { stopFollow(); toast(e.code === 1 ? '위치 권한이 꺼져 있어요 (크롬 설정에서 허용)' : '위치를 찾지 못했어요'); }, GEO);
   }
@@ -893,8 +905,35 @@
     const target = { k, tx: sx - (sx - cam.tx) * f, ty: sy - (sy - cam.ty) * f };
     if (smooth) flyTo(target); else { cam.k = target.k; cam.tx = target.tx; cam.ty = target.ty; clampCam(); draw(); }
   }
+  // 하던 움직임을 멈춤. 지도 바꾸기 비행이었으면 뒷정리(stop)까지 (손가락을 대서 끊겼을 때 겹쳐 둔 층이 남지 않게)
+  function stopAnim() { if (!anim) return; cancelAnimationFrame(anim.id); const a = anim; anim = null; if (a.stop) a.stop(); }
+  // 지도 바꾸기 비행: 멀리 갈수록 높이 올라갔다가(축소) 도착지로 내려앉음(확대). 가까우면 거의 그대로 확대·축소.
+  // 가장 매끄럽게 느껴지는 길(van Wijk·Nuij의 smooth zoom)을 따라감. 보기 = [가운데 x, 가운데 y, 화면에 들어오는 폭(km)]
+  function zoomPath(p0, p1) {
+    const RHO = 1.3, R2 = RHO * RHO, R4 = R2 * R2;
+    const [x0, y0, w0] = p0, [x1, y1, w1] = p1, dx = x1 - x0, dy = y1 - y0, d2 = dx * dx + dy * dy;
+    if (d2 < 1e-6) { const S = Math.log(w1 / w0) / RHO; return { S: Math.abs(S), at: t => [x0 + t * dx, y0 + t * dy, w0 * Math.exp(RHO * t * S)] }; }
+    const d1 = Math.sqrt(d2), b0 = (w1 * w1 - w0 * w0 + R4 * d2) / (2 * w0 * R2 * d1), b1 = (w1 * w1 - w0 * w0 - R4 * d2) / (2 * w1 * R2 * d1);
+    const r0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0), r1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1), S = (r1 - r0) / RHO, c0 = Math.cosh(r0);
+    return { S: Math.abs(S), at: t => { const s = t * S, u = w0 / (R2 * d1) * (c0 * Math.tanh(RHO * s + r0) - Math.sinh(r0)); return [x0 + u * dx, y0 + u * dy, w0 * c0 / Math.cosh(RHO * s + r0)]; } };
+  }
+  function flyArc(t, onEnd) {
+    stopAnim();
+    const view = c => [(W / 2 - c.tx) / c.k, (H / 2 - c.ty) / c.k, W / c.k];
+    const path = zoomPath(view(cam), view(t)), ms = Math.max(550, Math.min(1150, 250 + 330 * path.S)), t0 = performance.now();
+    root.classList.add('moving');
+    const step = now => {
+      const p = Math.min(1, (now - t0) / ms), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; // 천천히 출발 → 빠르게 → 천천히 도착
+      if (p < 1) { const v = path.at(e); cam.k = W / v[2]; cam.tx = W / 2 - v[0] * cam.k; cam.ty = H / 2 - v[1] * cam.k; }
+      else { cam.k = t.k; cam.tx = t.tx; cam.ty = t.ty; }
+      draw();
+      if (p < 1) anim.id = requestAnimationFrame(step);
+      else { anim = null; clampCam(); root.classList.remove('moving'); layout(); onEnd && onEnd(); }
+    };
+    anim = { id: requestAnimationFrame(step), stop: onEnd };
+  }
   function flyTo(t, ms = 380, onEnd) {
-    cancelAnimationFrame(anim && anim.id);
+    stopAnim();
     const s = { ...cam }, t0 = performance.now(); root.classList.add('moving');
     const step = now => {
       const p = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - p, 3);
@@ -914,7 +953,7 @@
     const state = () => { const a = [...pts.values()]; if (a.length === 1) return { x: a[0].x, y: a[0].y, d: 0 }; return { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) }; };
     svg.addEventListener('pointerdown', e => {
       svg.setPointerCapture(e.pointerId); pts.set(e.pointerId, pos(e));
-      if (anim) { cancelAnimationFrame(anim.id); anim = null; }
+      stopAnim();
       last = state(); if (pts.size === 1) { moved = false; pinched = false; downAt = performance.now(); }
       root.classList.add('moving');
     });
@@ -954,15 +993,23 @@
 
   // 수도권 ↔ 서울: 같은 좌표계라 카메라를 날려 보내면서 층을 바꿈
   function show(name, smooth) {
+    const from = cur;
     cur = name;
     segEl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === name));
     root.classList.toggle('lyr-on-gwangju', name === 'gwangju'); // 광주·전국 지도에는 신도시 범례 숨김
     root.classList.toggle('lyr-on-korea', name === 'korea');
     if (ctx.onRegion) ctx.onRegion(name, BOX[name]); // 이 지역을 지나는 노선부터 먼저 받게
     drawWeather(); // 지도마다 날씨 도시가 다름
-    // 바뀌는 동안만 두 층을 겹쳐 보여 주고, 끝나면 안 보이는 층은 그리지 않음 (휴대폰 부담 줄이기)
-    for (const n in layers) { layers[n].style.display = ''; layers[n].style.opacity = n === name ? 1 : 0; }
-    clearTimeout(show.t); show.t = setTimeout(() => { for (const n in layers) if (n !== cur) layers[n].style.display = 'none'; }, 420);
+    // 다른 지도로 날아가기: 전국 지도를 바닥에 깔아 두 지도 사이가 비어 보이지 않게 하고(수도권 → 광주는 전국이 보일 만큼 올라갔다 내려감),
+    // 떠나는 지도는 서서히 사라짐. '애니메이션 줄이기'를 켠 휴대폰은 예전처럼 짧게 바꿈
+    const fly = smooth && W && from !== name && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    // 바뀌는 동안만 층을 겹쳐 보여 주고, 끝나면 안 보이는 층은 그리지 않음 (휴대폰 부담 줄이기)
+    const base = fly && layers.korea ? 'korea' : name;
+    for (const n in layers) { layers[n].style.display = n === name || n === from || n === base ? '' : 'none'; layers[n].style.opacity = n === name || n === base ? 1 : 0; }
+    const gen = show.gen = (show.gen || 0) + 1;
+    const hideOthers = keep => { if (gen === show.gen) for (const n in layers) if (n !== cur && n !== keep) layers[n].style.display = 'none'; };
+    clearTimeout(show.t); clearTimeout(show.t2);
+    show.t = setTimeout(() => hideOthers(fly ? base : ''), 420); // 떠나는 지도는 다 사라지면 그리지 않음
     labels.forEach(o => {
       if (o.layer === name) return;
       o.vis = false;
@@ -970,7 +1017,15 @@
       else if (o.offSet !== true) { o.g.classList.add('off'); o.offSet = true; }
     });
     if (!W) return;
-    if (smooth) flyTo(fits[name]); else setCam(fits[name]);
+    if (fly) {
+      tfRender(true); // 날아가는 동안은 정체 선 전체 (확대해 있던 화면 근처 조각만 남아 있지 않게)
+      flyArc(fits[name], () => {
+        if (gen !== show.gen) return;
+        // 도착(또는 손가락을 대서 끊김): 바닥에 깔았던 전국 지도를 서서히 걷어 내고, 이름표는 부드럽게 나타남
+        if (base !== cur) { layers[base].style.opacity = 0; show.t2 = setTimeout(() => hideOthers(''), 380); }
+        labelG.classList.remove('pop'); void labelG.getBoundingClientRect(); labelG.classList.add('pop');
+      });
+    } else if (smooth) flyTo(fits[name]); else setCam(fits[name]);
   }
 
   window.MapView = {
