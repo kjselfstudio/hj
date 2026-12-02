@@ -840,6 +840,7 @@
   }
   function layout() {
     if (!fits[cur]) return; // 화면 크기가 정해지기 전
+    if (holdLayout) return; // 다른 지도로 날아가는 중: 출발할 때나 도중에 정체 자료 등이 와도 이름표를 미리 깔지 않음 (도착하면 한 번에 나타남)
     const r = rel();
     // 놓인 이름표 상자를 64px 칸에 등록하고, 새 상자는 걸치는 칸에 있는 것과만 비교 (이름표가 많아져도 느려지지 않게)
     const CELL = 64, grid = new Map();
@@ -906,7 +907,8 @@
     if (smooth) flyTo(target); else { cam.k = target.k; cam.tx = target.tx; cam.ty = target.ty; clampCam(); draw(); }
   }
   // 하던 움직임을 멈춤. 지도 바꾸기 비행이었으면 뒷정리(stop)까지 (손가락을 대서 끊겼을 때 겹쳐 둔 층이 남지 않게)
-  function stopAnim() { if (!anim) return; cancelAnimationFrame(anim.id); const a = anim; anim = null; if (a.stop) a.stop(); }
+  let holdLayout = false; // 지도 바꾸기 비행 중에는 이름표 배치를 미룸
+  function stopAnim() { holdLayout = false; if (!anim) return; cancelAnimationFrame(anim.id); const a = anim; anim = null; if (a.stop) a.stop(); }
   // 지도 바꾸기 비행: 멀리 갈수록 높이 올라갔다가(축소) 도착지로 내려앉음(확대). 가까우면 거의 그대로 확대·축소.
   // 가장 매끄럽게 느껴지는 길(van Wijk·Nuij의 smooth zoom)을 따라감. 보기 = [가운데 x, 가운데 y, 화면에 들어오는 폭(km)]
   function zoomPath(p0, p1) {
@@ -918,19 +920,30 @@
     return { S: Math.abs(S), at: t => { const s = t * S, u = w0 / (R2 * d1) * (c0 * Math.tanh(RHO * s + r0) - Math.sinh(r0)); return [x0 + u * dx, y0 + u * dy, w0 * c0 / Math.cosh(RHO * s + r0)]; } };
   }
   function flyArc(t, onEnd) {
-    stopAnim();
+    stopAnim(); holdLayout = true;
     const view = c => [(W / 2 - c.tx) / c.k, (H / 2 - c.ty) / c.k, W / c.k];
-    const path = zoomPath(view(cam), view(t)), ms = Math.max(550, Math.min(1150, 250 + 330 * path.S)), t0 = performance.now();
+    const s = { ...cam }, v0 = view(s), v1 = view(t), small = v0[2] < v1[2] ? v0 : v1, big = small === v0 ? v1 : v0;
+    // 좁은 화면이 넓은 화면 안에 들어 있으면(전국 ↔ 광주·서울·수도권, 수도권 ↔ 서울): 좁은 쪽 가운데(보던 곳)를 붙잡고 그대로 축소·확대.
+    // 그 점은 화면에서 곧게, 일정하게 움직이고 배율만 바뀜 → 광주에서 전국으로 가도 광주가 눈앞에 있는 채로 물러남
+    // (예전에는 좌표 기준점인 서울시청을 붙잡는 꼴이라 서울만 이렇게 보이고 광주는 도중에 화면 밖으로 밀렸음)
+    const nested = Math.abs(small[0] - big[0]) < big[2] / 2 && Math.abs(small[1] - big[1]) < big[2] * H / W / 2;
+    const l0 = Math.log(s.k), l1 = Math.log(t.k), ax = small[0], ay = small[1];
+    const a0 = [ax * s.k + s.tx, ay * s.k + s.ty], a1 = [ax * t.k + t.tx, ay * t.k + t.ty]; // 붙잡은 점의 화면 위치: 출발 → 도착
+    const path = nested ? null : zoomPath(v0, v1); // 서로 떨어진 지도(수도권·서울 ↔ 광주)는 높이 올라갔다 내려앉는 길
+    const ms = nested ? Math.max(600, Math.min(1000, 350 + 320 * Math.abs(l1 - l0))) : Math.max(550, Math.min(1150, 250 + 330 * path.S)), t0 = performance.now();
     root.classList.add('moving');
     const step = now => {
+      if (anim !== mine) return; // 이미 다른 움직임으로 바뀜
       const p = Math.min(1, (now - t0) / ms), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; // 천천히 출발 → 빠르게 → 천천히 도착
-      if (p < 1) { const v = path.at(e); cam.k = W / v[2]; cam.tx = W / 2 - v[0] * cam.k; cam.ty = H / 2 - v[1] * cam.k; }
-      else { cam.k = t.k; cam.tx = t.tx; cam.ty = t.ty; }
+      if (p >= 1) { cam.k = t.k; cam.tx = t.tx; cam.ty = t.ty; }
+      else if (nested) { cam.k = Math.exp(l0 + (l1 - l0) * e); cam.tx = a0[0] + (a1[0] - a0[0]) * e - ax * cam.k; cam.ty = a0[1] + (a1[1] - a0[1]) * e - ay * cam.k; }
+      else { const v = path.at(e); cam.k = W / v[2]; cam.tx = W / 2 - v[0] * cam.k; cam.ty = H / 2 - v[1] * cam.k; }
       draw();
-      if (p < 1) anim.id = requestAnimationFrame(step);
-      else { anim = null; clampCam(); root.classList.remove('moving'); layout(); onEnd && onEnd(); }
+      if (p < 1) mine.id = requestAnimationFrame(step);
+      else { anim = null; holdLayout = false; clampCam(); root.classList.remove('moving'); layout(); onEnd && onEnd(); }
     };
-    anim = { id: requestAnimationFrame(step), stop: onEnd };
+    const mine = anim = { id: 0, fly: true, stop: onEnd };
+    mine.id = requestAnimationFrame(step);
   }
   function flyTo(t, ms = 380, onEnd) {
     stopAnim();
@@ -998,11 +1011,13 @@
     segEl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === name));
     root.classList.toggle('lyr-on-gwangju', name === 'gwangju'); // 광주·전국 지도에는 신도시 범례 숨김
     root.classList.toggle('lyr-on-korea', name === 'korea');
-    if (ctx.onRegion) ctx.onRegion(name, BOX[name]); // 이 지역을 지나는 노선부터 먼저 받게
-    drawWeather(); // 지도마다 날씨 도시가 다름
     // 다른 지도로 날아가기: 전국 지도를 바닥에 깔아 두 지도 사이가 비어 보이지 않게 하고(수도권 → 광주는 전국이 보일 만큼 올라갔다 내려감),
     // 떠나는 지도는 서서히 사라짐. '애니메이션 줄이기'를 켠 휴대폰은 예전처럼 짧게 바꿈
     const fly = smooth && W && from !== name && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    stopAnim(); // 하던 움직임은 여기서 끝 (예전 목적지로 계속 날아가지 않게)
+    if (fly) holdLayout = true; // 도착지 이름표는 도착해서 한 번에 (출발할 때 작게 뭉쳐서 먼저 보이지 않게)
+    if (ctx.onRegion) ctx.onRegion(name, BOX[name]); // 이 지역을 지나는 노선부터 먼저 받게
+    drawWeather(); // 지도마다 날씨 도시가 다름
     // 바뀌는 동안만 층을 겹쳐 보여 주고, 끝나면 안 보이는 층은 그리지 않음 (휴대폰 부담 줄이기)
     const base = fly && layers.korea ? 'korea' : name;
     for (const n in layers) { layers[n].style.display = n === name || n === from || n === base ? '' : 'none'; layers[n].style.opacity = n === name || n === base ? 1 : 0; }

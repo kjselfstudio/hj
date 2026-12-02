@@ -25,6 +25,9 @@
     --bannerbg: #2b2410; --bannertx: #f2d27a; --bannerln: #4a3d12;
     --upbg: #1d3a5c; --uptx: #8cc4ff; --downbg: #3a2a10; --downtx: #ffcf7a;
     --homebg: #07090d; --homeglass: rgba(7,9,13,.35); --homebox: rgba(10,12,16,.45); --homeline: rgba(255,255,255,.07); --homecopy1: #f2f2f2; --homecopy2: #ffffff;
+    /* 메인 화면 밤하늘 (날씨별). 라이트 모드에서는 한 단계 밝은 남색 */
+    --nsSun: linear-gradient(#06112a, #18305f); --nsSunS: linear-gradient(#18305f, #2a3c66); --nsCloud: linear-gradient(#121924, #29333f);
+    --nsRain: linear-gradient(#091019, #1b2838); --nsMix: linear-gradient(#0d1220, #252f44); --nsSnow: linear-gradient(#18212e, #37475b);
     --accTx: #ff7b7b; --accBg: #2c1618; --accLine: #6b2a2e; --corTx: #ffb547; --corBg: #2a2112; --corLine: #5c4417; --icBtn: rgba(255,255,255,.08);
     color-scheme: dark;
   }
@@ -34,7 +37,7 @@
     --bad: #d93838; --warn: #b5650a; --topbg: rgba(241,243,246,.95); --flash: #c8f1d6;
     --bannerbg: #fff4d6; --bannertx: #6e5200; --bannerln: #efd486;
     --upbg: #dcebff; --uptx: #1b5aa6; --downbg: #fff0cf; --downtx: #845400;
-    --homebg: #dfe6ee; --homeglass: rgba(255,255,255,.45); --homebox: rgba(255,255,255,.6); --homeline: rgba(0,0,0,.07); --homecopy1: #2a3646; --homecopy2: #0f1b2b;
+    --homebg: #dfe6ee; --homeglass: rgba(255,255,255,.84); --homebox: rgba(255,255,255,.88); --homeline: rgba(0,0,0,.1); --homecopy1: #2a3646; --homecopy2: #0f1b2b; --nsSun: linear-gradient(#17336e, #4166ab); --nsSunS: linear-gradient(#4166ab, #6f86bb); --nsCloud: linear-gradient(#3a4a60, #68798f); --nsRain: linear-gradient(#283d59, #4e6887); --nsMix: linear-gradient(#2e3d5c, #5a6d90); --nsSnow: linear-gradient(#485b72, #8195ad);
     --accTx: #c62828; --accBg: #fdecec; --accLine: #f1b5b5; --corTx: #a35c00; --corBg: #fff3df; --corLine: #f0cf91; --icBtn: rgba(0,0,0,.05);
     color-scheme: light;
   }
@@ -45,7 +48,7 @@
       --bad: #d93838; --warn: #b5650a; --topbg: rgba(241,243,246,.95); --flash: #c8f1d6;
       --bannerbg: #fff4d6; --bannertx: #6e5200; --bannerln: #efd486;
       --upbg: #dcebff; --uptx: #1b5aa6; --downbg: #fff0cf; --downtx: #845400;
-      --homebg: #dfe6ee; --homeglass: rgba(255,255,255,.45); --homebox: rgba(255,255,255,.6); --homeline: rgba(0,0,0,.07); --homecopy1: #2a3646; --homecopy2: #0f1b2b;
+      --homebg: #dfe6ee; --homeglass: rgba(255,255,255,.84); --homebox: rgba(255,255,255,.88); --homeline: rgba(0,0,0,.1); --homecopy1: #2a3646; --homecopy2: #0f1b2b; --nsSun: linear-gradient(#17336e, #4166ab); --nsSunS: linear-gradient(#4166ab, #6f86bb); --nsCloud: linear-gradient(#3a4a60, #68798f); --nsRain: linear-gradient(#283d59, #4e6887); --nsMix: linear-gradient(#2e3d5c, #5a6d90); --nsSnow: linear-gradient(#485b72, #8195ad);
       --accTx: #c62828; --accBg: #fdecec; --accLine: #f1b5b5; --corTx: #a35c00; --corBg: #fff3df; --corLine: #f0cf91; --icBtn: rgba(0,0,0,.05);
       color-scheme: light;
     }
@@ -260,12 +263,12 @@
   .hw-sky.k-mix { background: linear-gradient(#36435e, #71809e); }
   .hw-sky.k-snow { background: linear-gradient(#8399b0, #d6e2ee); }
   .hw-s.k-sun { background: linear-gradient(#8cc7ff, #ffcf7d); }
-  .hw-sky.night.k-sun { background: linear-gradient(#06112a, #18305f); }
-  .hw-s.night.k-sun { background: linear-gradient(#18305f, #2a3c66); }
-  .hw-sky.night.k-cloud { background: linear-gradient(#121924, #29333f); }
-  .hw-sky.night.k-rain { background: linear-gradient(#091019, #1b2838); }
-  .hw-sky.night.k-mix { background: linear-gradient(#0d1220, #252f44); }
-  .hw-sky.night.k-snow { background: linear-gradient(#18212e, #37475b); }
+  .hw-sky.night.k-sun { background: var(--nsSun); }
+  .hw-s.night.k-sun { background: var(--nsSunS); }
+  .hw-sky.night.k-cloud { background: var(--nsCloud); }
+  .hw-sky.night.k-rain { background: var(--nsRain); }
+  .hw-sky.night.k-mix { background: var(--nsMix); }
+  .hw-sky.night.k-snow { background: var(--nsSnow); }
   /* 움직임: 비 줄기·눈송이는 아래로, 해는 은은하게 빛남, 구름은 천천히 흐름 */
   .hw-fx { position: absolute; inset: 0; }
   .k-rain .hw-fx, .k-mix .hw-fx { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='60'%3E%3Cpath d='M12 4l-3 13M31 34l-3 13' stroke='white' stroke-opacity='.5' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"),
@@ -4067,7 +4070,7 @@
   });
 
   // 🗺 지도: 처음 열 때만 지도 자료(map-data.js)와 그리는 코드(map.js)를 불러옴
-  const MAP_VER = '1202-26'; // 지도 파일(map.js·map-data.js) 버전
+  const MAP_VER = '1202-28'; // 지도 파일(map.js·map-data.js) 버전
   let mapLoading = null;
   // async = false: 여러 파일을 동시에 받되, 실행은 넣은 순서대로 (map-data.js → map.js)
   const loadScript = src => { const s = document.createElement('script'); s.src = src; s.async = false; s.dataset.map = '1';
