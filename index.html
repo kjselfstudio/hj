@@ -2660,7 +2660,7 @@
     // 5분 안 자료가 있으면 초록 그대로 (뒤에서 갱신 중이면 회색 '갱신 중'), 자료가 없거나 5분 넘었을 때만 빨간 '받는 중'
     const failed = !!(inc.err && inc.okAt), recent = !!inc.okAt && Date.now() - inc.okAt < INC_TTL, fresh = recent && !inc.err;
     const base = failed ? `⚠ 갱신 실패 · 마지막 정상 수신 ${hhmm(inc.okAt)}` : inc.okAt ? `${agoText(inc.okAt)} 수신` : '';
-    const html = `<span class="${fresh ? 'fresh' : ''}">${esc(base)}</span>` + (inc.loading ? (base ? ' · ' : '') + (recent ? '<span class="muted">갱신 중</span>' : '<span class="loading">받는 중</span>') : '');
+    const html = `<span class="${fresh ? 'fresh' : ''}">${esc(base)}</span>` + (inc.loading ? (base ? ' · ' : '') + (recent ? '<span class="loading">갱신 중</span>' : '<span class="loading">받는 중</span>') : ''); // 받는 동안은 빨간 깜빡임 (충전 화면과 같게)
     $$('.inc-age').forEach(el => { el.innerHTML = html; el.classList.toggle('warn', failed); });
   }
   function incStopPlayer() { if (inc.player) { inc.player.handle.destroy(); inc.player.box.innerHTML = ''; inc.player = null; } }
@@ -2876,8 +2876,11 @@
         : `<span class="${fresh ? 'fresh' : ''}">교통정보 ${hhmm(dataAt)} 기준 · ${agoText(okAt)} 수신</span>`;
       if (failed.length && failed.length < roads.length) line += ` · <span class="warn">⚠ ${failed.length <= 3 ? esc(failed.map(roadName).join(', ')) : failed.length + '개 노선'} 갱신 실패</span>`;
     }
-    if (jam.loading) line += (line ? ' · ' : '') + (recent ? '<span class="muted">갱신 중</span>'
-      : `<span class="loading">받는 중 ${roads.filter(rd => jam.roads[rd] && !jam.err[rd] && Date.now() - jam.roads[rd].okAt < JAM_TTL).length}/${roads.length}</span>`);
+    // 받는 동안은 빨간 깜빡임 (충전 화면과 같게). 5분 안 자료가 있으면 그 자료는 초록 그대로 두고 '갱신 중 n/11'
+    if (jam.loading) {
+      const done = roads.filter(rd => jam.roads[rd] && !jam.err[rd] && jam.roads[rd].okAt >= (jam.cycleAt || 0)).length;
+      line += (line ? ' · ' : '') + `<span class="loading">${recent ? '갱신 중' : '받는 중'} ${done}/${roads.length}</span>`;
+    }
     if (jam.quotaUntil > Date.now()) line += ` · <span class="warn">ITS 월간 호출 한도 초과 · ${hhmm(jam.quotaUntil)}에 다시 시도</span>`;
     return `<b>🚦 고속도로 정체</b> · 광주까지 전체 경로<br><span class="muted">정체 30km/h 미만 · 경로 전체 지연 20분 이상만 · 지연은 100km/h 기준</span><br>${line}`;
   }
@@ -2938,7 +2941,7 @@
     clearTimeout(traffic.timer);
     if (jam.quotaUntil > Date.now()) { trafficRepaint(); traffic.timer = setTimeout(() => trafficTick(false), jam.quotaUntil - Date.now()); return; }
     const { n, signal } = begin('traffic');
-    traffic.running = true; jam.loading = true; trafficRepaint();
+    traffic.running = true; jam.loading = true; jam.cycleAt = force ? Date.now() : Date.now() - JAM_TTL; trafficRepaint(); // 이번 갱신에서 받은 노선 수 세기용
     const roads = Object.keys(TR_CODES);
     // CCTV 목록이 늦게 와도 받는 즉시 카드의 '인근 CCTV' 버튼을 채움
     loadIndex('ex', { signal }).then(() => { if (current('traffic', n)) trafficRepaint(); }).catch(() => {});
