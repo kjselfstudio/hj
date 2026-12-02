@@ -3125,7 +3125,8 @@
     const key = `${d}|${r.id}`;
     const label = (d === 'up' ? r.label.split('→').reverse() : r.label.split('→')).join(' → ');
     const j = res.runs.filter(x => x.cls === 'jam').length, s = res.runs.length - j;
-    const gap = res.missing.length > 0;
+    // 받지 못한 노선(잠시 뒤 다시 받으면 사라짐)과 ITS가 소통정보를 주지 않는 노선(늘 비어 있음)을 따로 표시
+    const gap = res.missing.length > 0, noSrc = res.noSource.length ? `${res.noSource.map(roadName).join('·')} 구간 정보 없음` : '';
     let km, cnt, delay;
     if (!res.total) { km = `<span class="etc">${jam.loading ? '받는 중…' : '정보 없음'}</span>`; cnt = ''; delay = ''; }
     else {
@@ -3134,7 +3135,7 @@
       cnt = (j || s) ? [j ? `정체 ${j}구간` : '', s ? `서행 ${s}구간` : ''].filter(Boolean).join(' · ') : '원활';
       delay = `<span class="delay ${delayCls(res.sum.delay)}">+${Math.round(res.sum.delay)}분</span>`;
     }
-    const notes = [gap ? '<span class="etc">일부 정보 없음</span>' : '', res.stale.length ? `<span class="warn">⚠ ${esc(res.stale.join(', '))}</span>` : '', res.old ? '<span class="warn">오래된 자료</span>' : ''].filter(Boolean).join(' ');
+    const notes = [gap ? '<span class="etc">일부 정보 받지 못함</span>' : '', noSrc ? `<span class="etc">${esc(noSrc)}</span>` : '', res.stale.length ? `<span class="warn">⚠ ${esc(res.stale.join(', '))}</span>` : '', res.old ? '<span class="warn">오래된 자료</span>' : ''].filter(Boolean).join(' ');
     return `<div class="inc-row jam-row ${open ? 'open' : ''}" data-jamkey="${key}">
       <div class="jr-main"><div class="lbl">${r.area ? `<span class="from">${esc(r.area)}</span>` : ''}${esc(label)}</div>
         <div class="jr-km">${km}</div>${cnt || notes ? `<div class="jr-cnt">${cnt}${cnt && notes ? ' · ' : ''}${notes}</div>` : ''}</div>
@@ -3938,9 +3939,30 @@
   });
 
   // 🗺 지도: 처음 열 때만 지도 자료(map-data.js)와 그리는 코드(map.js)를 불러옴
-  const MAP_VER = '1202-17'; // 지도 파일(map.js·map-data.js) 버전
+  const MAP_VER = '1202-21'; // 지도 파일(map.js·map-data.js) 버전
   let mapLoading = null;
-  const loadScript = src => new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => fail(new Error(src + '를 불러오지 못했어요')); document.head.appendChild(s); });
+  // async = false: 여러 파일을 동시에 받되, 실행은 넣은 순서대로 (map-data.js → map.js)
+  const loadScript = src => { const s = document.createElement('script'); s.src = src; s.async = false; s.dataset.map = '1';
+    const p = new Promise((ok, fail) => { s.onload = ok; s.onerror = () => fail(new Error(src + '를 불러오지 못했어요')); }); document.head.appendChild(s); return p; };
+  // 지도 파일 받기: 한 번만 (미리 받기와 지도 열기가 같은 요청을 씀).
+  // 둘 다 받은 뒤 지도 자료(MAP_DATA)·지도 기능(MapView)이 실제로 생겼는지 확인 (받기는 됐는데 실행 중 오류가 나도 onload는 옴).
+  // 실패하면 넣은 스크립트를 지우고 기억도 비워서, 다음에 지도를 열 때 처음부터 다시 받음
+  function loadMapFiles() {
+    if (!mapLoading) {
+      window.MAP_VER = MAP_VER; // 버전을 붙여서 부름: map.js를 고쳐 올리면 이 숫자도 바꿔야 휴대폰·설치 앱이 예전 파일을 쓰지 않음
+      mapLoading = Promise.allSettled([loadScript(`map-data.js?v=${MAP_VER}`), loadScript(`map.js?v=${MAP_VER}`)]).then(res => {
+        if (res.every(x => x.status === 'fulfilled') && window.MAP_DATA && window.MapView) return;
+        $$('script[data-map]').forEach(s => s.remove()); delete window.MapView; mapLoading = null;
+        const bad = res.find(x => x.status === 'rejected');
+        throw new Error(bad ? bad.reason.message : '지도를 준비하지 못했어요');
+      });
+    }
+    return mapLoading;
+  }
+  // 앱을 켜고 4초 뒤 한가할 때 지도 파일을 미리 받아 둠 → 지도 버튼을 누르면 바로 열림 (데이터 절약 모드면 하지 않음)
+  setTimeout(() => (window.requestIdleCallback || (f => setTimeout(f, 1)))(() => {
+    if (!(navigator.connection && navigator.connection.saveData) && navigator.onLine !== false) loadMapFiles().catch(() => {});
+  }, { timeout: 6000 }), 4000);
   // ---------- 지도: 경로 위 CCTV 아이콘 + IC·JC나 아이콘을 누르면 아래 창에서 영상 ----------
   let mapCamList = null;
   function mapCams() { // 앱 경로(광주까지 전체)에서 약 600m 안의 고속도로 CCTV. CCTV 목록이 온 뒤 한 번만 계산
@@ -4013,9 +4035,9 @@
           dirs.add(linkDir(s, g)); road = road || rd;
         }
       }
-      // 화면 이름: "입장거봉포도(서울방향)휴게소" → "입장거봉포도", "오가졸음쉼터익산방향" → "오가 쉼터"
+      // 화면 이름: "입장거봉포도(서울방향)휴게소" → "입장거봉포도", "오가졸음쉼터익산방향" → "오가" (휴게소·쉼터는 아이콘으로 구분)
       const base = name.replace(/[(（][^)）]*[)）]/g, '').replace(/[가-힣]+방향$/, '');
-      const label = kind === 's' ? base.replace(/졸음쉼터$/, ' 쉼터') : base.replace(/휴게소$/, '');
+      const label = base.replace(/(졸음쉼터|휴게소)$/, '');
       for (const d of dirs) pts.push({ kind, base, name: label, lat, lng, dir: d, road });
     }
     const out = [];
@@ -4141,10 +4163,16 @@
     const p = new URLSearchParams({ serviceKey: wxKey(), pageNo: 1, dataType: 'JSON', ...params });
     const { res, text } = await getText(`${WX_API}${path}?${p}`, { timeout: 20000, signal });
     let j = null; try { j = JSON.parse(text); } catch {}
-    if (!j) throw new Error(/SERVICE.?KEY/i.test(text) ? '날씨 인증키가 아직 승인되지 않았어요' : `날씨 서버 오류${res.ok ? '' : ` (HTTP ${res.status})`}`);
+    // fatal: 인증키·호출 한도 오류는 다시 물어봐도 같으니 이전 발표로 넘어가며 계속 묻지 않음
+    const fail = (msg, fatal) => { const e = new Error(msg); e.fatal = !!fatal; return e; };
+    if (!j) {
+      if (/LIMITED_NUMBER|EXCEEDS/i.test(text)) throw fail('오늘 날씨 호출 한도를 넘었어요', true);
+      if (/SERVICE.?KEY/i.test(text)) throw fail('날씨 인증키가 아직 승인되지 않았어요', true);
+      throw fail(`날씨 서버 오류${res.ok ? '' : ` (HTTP ${res.status})`}`, res.status === 401 || res.status === 403);
+    }
     const h = j.response && j.response.header;
     if (h && h.resultCode === '03') return []; // 자료 없음
-    if (!h || h.resultCode !== '00') throw new Error((h && h.resultMsg) || '날씨 응답을 읽지 못했어요');
+    if (!h || h.resultCode !== '00') throw fail((h && h.resultMsg) || '날씨 응답을 읽지 못했어요', h && ['20', '22', '30', '31', '32', '33'].includes(h.resultCode));
     let items = j.response.body && j.response.body.items; items = items && (items.item || items);
     return isArr(items) ? items : items ? [items] : [];
   }
@@ -4155,21 +4183,57 @@
   const gkey = g => `${g.nx},${g.ny}`;
   // 시간별로 묶기: { 'YYYYMMDDHHMM': { 항목: 값 } } → 시간 순 배열
   const wxHours = items => { const m = new Map(); for (const it of items) { const k = it.fcstDate + it.fcstTime; if (!m.has(k)) m.set(k, { date: it.fcstDate, time: it.fcstTime }); m.get(k)[it.category] = it.fcstValue; } return [...m.values()].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)); };
+  // 바로 전 발표 시각: 초단기 1시간 전, 단기 3시간 전
+  const baseShift = (b, h, mm) => { const d = new Date(+b.base_date.slice(0, 4), +b.base_date.slice(4, 6) - 1, +b.base_date.slice(6, 8), +b.base_time.slice(0, 2) - h, mm); return { base_date: ymdOf(d), base_time: p2(d.getHours()) + p2(mm) }; };
+  const WX_RETRY = 10 * 60000;
+  // 이번 발표가 아직 비어 있거나 받지 못하면: 바로 전 발표 → 그래도 없으면 갖고 있던 자료. 이렇게 대신 쓴 자료는 10분 뒤 최신 발표를 다시 받아 봄.
+  // 빈 자료는 저장하지 않음 (다음 발표 때까지 날씨가 비어 있지 않게). 인증키·호출 한도 오류는 바로 알림
+  // prune: 이전 발표 자료에서 지난 시간 빼기, usable: 갖고 있던 자료를 아직 써도 되는지 (오래된 예보를 '지금'으로 쓰지 않게)
+  async function wxFetchBase(base, prevBase, get, old, make, { prune = h => h, usable = () => true } = {}) {
+    let lastErr = null;
+    for (const [b, fallback] of [[base, false], [prevBase, true]]) {
+      try {
+        let hours = await get(b);
+        if (fallback) hours = prune(hours);
+        if (hours.length) return make(b, hours, fallback ? { fallback: true, retryAt: Date.now() + WX_RETRY } : {});
+      } catch (e) { if (isAbort(e) || e.fatal) throw e; lastErr = e; }
+    }
+    if (old && old.hours && old.hours.length && usable(old)) { old.fallback = true; old.retryAt = Date.now() + WX_RETRY; return old; }
+    throw lastErr || new Error('예보 자료가 아직 없어요');
+  }
+  // 이번 발표 자료면 그대로. 이전 발표로 대신 쓰는 중이면 10분 재시도 전까지 그대로 쓰되, 그 사이 쓸 수 없게 되면(지금 줄이 없음·24시간 지남) 바로 새로 받음
+  const wxFresh = (c, want, usable = () => true) => !!c && (c.base === want || (c.fallback && Date.now() < c.retryAt && usable(c)));
+  // 발표 시각 'YYYYMMDDHHMM' → ms, 'HH:MM'
+  const baseMs = b => new Date(+b.slice(0, 4), +b.slice(4, 6) - 1, +b.slice(6, 8), +b.slice(8, 10), +b.slice(10, 12)).getTime();
+  const baseHM = b => `${b.slice(8, 10)}:${b.slice(10, 12)}`;
+  const hourKey = d => ymdOf(d) + p2(d.getHours()) + '00';
+  // 대신 쓴 이전 발표 초단기예보는 지난 시간을 빼고 (첫 줄이 '지금'이 되게). 모두 지났으면 빈 목록 = 자료 없음
+  const dropPast = hours => { const key = hourKey(new Date()), i = hours.findIndex(h => h.date + h.time >= key); return i < 0 ? [] : hours.slice(i); };
+  // 초단기예보에서 지금(+ahead시간) 줄: 그 시각 줄(없으면 바로 다음 1시간 안 줄)만. 지난 예보뿐이면 null
+  function ultraRow(u, ahead = 0) {
+    if (!u || !u.hours || !u.hours.length) return null;
+    const t = Date.now() + ahead * 3600000, k1 = hourKey(new Date(t)), k2 = hourKey(new Date(t + 3600000));
+    const h = u.hours.find(x => x.date + x.time >= k1);
+    return h && h.date + h.time <= k2 ? h : null;
+  }
+  // 단기예보는 발표 24시간 안 자료만 씀 (서버 장애가 길어도 이틀 전 예보를 보여 주지 않게)
+  const VIL_MAX_AGE = 24 * 3600000;
+  const vilUsable = v => !!v && Date.now() - baseMs(v.base) < VIL_MAX_AGE;
   function wxUltra(g) { // 지금~6시간 (기온 T1H, 1시간 강수 RN1, 하늘 SKY, 강수형태 PTY, 습도 REH, 풍속 WSD)
-    const k = gkey(g), c = wx.ultra.get(k), base = ultraBase();
-    if (c && c.base === base.base_date + base.base_time) return Promise.resolve(c);
-    return shared(`wxu:${k}:${base.base_time}`, sig => wxQueue.run(() => wxBusy(async () => {
-      const hours = wxHours(await wxGet('VilageFcstInfoService_2.0/getUltraSrtFcst', { numOfRows: 60, ...base, nx: g.nx, ny: g.ny }, sig));
-      const out = { base: base.base_date + base.base_time, hours }; wx.ultra.set(k, out); return out;
-    }), sig));
+    const k = gkey(g), c = wx.ultra.get(k), base = ultraBase(), want = base.base_date + base.base_time;
+    if (wxFresh(c, want, o => !!ultraRow(o))) return Promise.resolve(c);
+    return shared(`wxu:${k}:${want}`, sig => wxQueue.run(() => wxBusy(() => wxFetchBase(base, baseShift(base, 1, 30),
+      b => wxGet('VilageFcstInfoService_2.0/getUltraSrtFcst', { numOfRows: 60, ...b, nx: g.nx, ny: g.ny }, sig).then(wxHours), c,
+      (b, hours, extra) => { const out = { base: b.base_date + b.base_time, hours, ...extra }; wx.ultra.set(k, out); return out; },
+      { prune: dropPast, usable: o => !!ultraRow(o) })), sig));
   }
   function wxVil(g) { // 오늘~모레 1시간 간격 (기온 TMP, 강수확률 POP, 강수형태 PTY, 1시간 강수량 PCP, 1시간 적설 SNO, 하늘 SKY, 풍속 WSD, 습도 REH)
-    const k = gkey(g), c = wx.vil.get(k), base = vilBase();
-    if (c && c.base === base.base_date + base.base_time) return Promise.resolve(c);
-    return shared(`wxv:${k}:${base.base_date}${base.base_time}`, sig => wxQueue.run(() => wxBusy(async () => {
-      const hours = wxHours(await wxGet('VilageFcstInfoService_2.0/getVilageFcst', { numOfRows: 1300, ...base, nx: g.nx, ny: g.ny }, sig)); // 글피까지 약 1,050줄
-      const out = { base: base.base_date + base.base_time, baseTime: base.base_time, hours }; wx.vil.set(k, out); return out;
-    }), sig));
+    const k = gkey(g), c = wx.vil.get(k), base = vilBase(), want = base.base_date + base.base_time;
+    if (wxFresh(c, want, vilUsable)) return Promise.resolve(c);
+    return shared(`wxv:${k}:${want}`, sig => wxQueue.run(() => wxBusy(() => wxFetchBase(base, baseShift(base, 3, 0),
+      b => wxGet('VilageFcstInfoService_2.0/getVilageFcst', { numOfRows: 1300, ...b, nx: g.nx, ny: g.ny }, sig).then(wxHours), c, // 글피까지 약 1,050줄
+      (b, hours, extra) => { const out = { base: b.base_date + b.base_time, baseTime: b.base_time, hours, ...extra }; wx.vil.set(k, out); return out; },
+      { usable: vilUsable })), sig));
   }
   // 중기예보(4~10일): 가장 최근에 나온 발표(06시·18시)를 찾아 씀. 발표 직후엔 자료가 늦게 열려서 이전 발표로
   function wxMid(code, land) {
@@ -4177,13 +4241,19 @@
     return shared(`wxm:${k}`, sig => wxBusy(async () => {
       const now = new Date(), cands = [];
       for (let back = 0; back < 3; back++) { const d = new Date(now); d.setDate(d.getDate() - back); for (const hh of ['18', '06']) { const t = new Date(d); t.setHours(+hh, 30, 0, 0); if (t <= now) cands.push(ymdOf(d) + hh + '00'); } }
+      // 발표 시각마다 따로: 서버 오류·지연이면 다음(이전) 발표로. 인증키·호출 한도 오류와 취소는 바로 멈춤
+      let lastErr = null;
       for (const tmFc of cands) {
-        const [ta] = await wxGet('MidFcstInfoService/getMidTa', { numOfRows: 1, regId: code, tmFc }, sig);
+        let ta;
+        try { [ta] = await wxGet('MidFcstInfoService/getMidTa', { numOfRows: 1, regId: code, tmFc }, sig); }
+        catch (e) { if (isAbort(e) || e.fatal) throw e; lastErr = e; continue; }
         if (!ta) continue;
-        const [ld] = await wxGet('MidFcstInfoService/getMidLandFcst', { numOfRows: 1, regId: WX_LAND[land], tmFc }, sig);
-        const out = { t: Date.now(), tmFc, ta, ld: ld || {} }; wx.mid.set(k, out); return out;
+        let ld = null;
+        try { [ld] = await wxGet('MidFcstInfoService/getMidLandFcst', { numOfRows: 1, regId: WX_LAND[land], tmFc }, sig); }
+        catch (e) { if (isAbort(e) || e.fatal) throw e; } // 날씨(하늘·강수확률)만 못 받으면 기온만 쓰고 30분 뒤 다시
+        const out = { t: ld ? Date.now() : Date.now() - 2.5 * 3600000, tmFc, ta, ld: ld || {} }; wx.mid.set(k, out); return out;
       }
-      throw new Error('중기예보를 찾지 못했어요');
+      throw lastErr || new Error('중기예보를 찾지 못했어요');
     }));
   }
   function wxWarn() { // 기상특보 현황 (30분마다)
@@ -4207,21 +4277,6 @@
       }
       wx.warn = { lines, provinces: [...provinces], subs: [...subs], tm: it && it.tmFc }; wx.warnAt = Date.now(); return wx.warn;
     }));
-  }
-  // 경로를 따라 약 22km마다 날씨를 확인할 지점 (구간 선 조각 + 가운데 격자)
-  let wxSamples = null;
-  function wxRouteSamples() {
-    if (wxSamples) return wxSamples;
-    const out = [], seen = new Set();
-    for (const r of EV_ROUTES) for (const s of r.segs) {
-      if (seen.has(s.path)) continue; seen.add(s.path);
-      const total = pathLen(s.path), n = Math.max(1, Math.round(total / 0.2));
-      for (let i = 0; i < n; i++) {
-        const lo = total * i / n, hi = total * (i + 1) / n, pts = cutLine(s.path, lo, hi), mid = cutLine(s.path, (lo + hi) / 2, (lo + hi) / 2)[0];
-        out.push({ pts, lat: mid[0], lng: mid[1], g: wxGrid(mid[0], mid[1]) });
-      }
-    }
-    return (wxSamples = out);
   }
   // 값 읽기
   const wxAmt = s => { s = String(s == null ? '' : s); if (!s || /없음/.test(s)) return 0; const m = /[\d.]+/.exec(s); return !m ? 0 : /미만/.test(s) ? 0.5 : +m[0]; };
@@ -4249,14 +4304,14 @@
   }
   // 지금(또는 3시간 뒤) 한 시간: 초단기예보
   function wxNow(g, ahead = 0) {
-    const u = wx.ultra.get(gkey(g)); if (!u || !u.hours.length) return null;
-    const h = u.hours[Math.min(ahead, u.hours.length - 1)], kind = ptyKind(h.PTY), rain = wxAmt(h.RN1);
+    const h = ultraRow(wx.ultra.get(gkey(g)), ahead); if (!h) return null; // 그 시각 예보가 없으면(지난 예보뿐) 비워 둠
+    const kind = ptyKind(h.PTY), rain = wxAmt(h.RN1);
     return { kind, rain, snow: 0, temp: h.T1H != null ? Math.round(+h.T1H) : null, icon: wxIcon(kind, h.SKY, +String(h.time).slice(0, 2)), reh: h.REH, wsd: h.WSD };
   }
   // 경로 띠·도시 표에 쓸 그 시간 날씨
   function wxAt(g, time) {
     if (time === 'now' || time === 'h3') return wxNow(g, time === 'h3' ? 3 : 0);
-    const v = wx.vil.get(gkey(g)); if (!v) return null;
+    const v = wx.vil.get(gkey(g)); if (!vilUsable(v)) return null;
     return wxPeriod(v.hours, dayAfter(time[1] === '1' ? 1 : 2), time.endsWith('pm'));
   }
   // 지금 보는 지도에 필요한 자료 받기 (켜 둔 동안만)
@@ -4284,16 +4339,17 @@
       if (mapSheet.wx && mapSheet.el && WC[mapSheet.wx]) mapSheet.el.innerHTML = wxCityHtml(mapSheet.wx, wxGrid(WC[mapSheet.wx][0], WC[mapSheet.wx][1]));
     }, 250);
   }
-  // 지도에 넘기는 날씨: 도시 표, 경로 비·눈 띠, 특보
+  // 지도에 넘기는 날씨: 도시 표, 특보, 이전 발표 자료로 대신 보여 주는 중이면 그 발표 시각
   function mapWeather(layer) {
-    const cities = [];
+    const cities = [], old = new Set(), daily = wx.time.startsWith('d');
     if (wx.on) for (const n of WX_CITIES[layer] || []) {
       const c = WC[n], g = wxGrid(c[0], c[1]), w = wxAt(g, wx.time);
       const temp = !w ? null : w.temp != null ? `${w.temp}°` : isFinite(w.tmin) ? `${Math.round(w.tmin)}~${Math.round(w.tmax)}°` : null;
       cities.push({ id: n, name: n, anchor: (WX_ANCHOR[layer] || {})[n] || n, lat: c[0], lng: c[1], icon: w ? w.icon : '…', temp, amt: w ? amtText(w.rain, w.snow) : '' });
+      const src = (daily ? wx.vil : wx.ultra).get(gkey(g)); if (w && src && src.fallback) old.add(src.base);
     }
-    const bands = []; // 경로 위 비·눈 띠는 빼기로 함 (2026-12-02)
-    return { on: wx.on, time: wx.time, times: WX_TIMES, loading: wx.busy > 0, err: wx.err, cities, bands, warn: wx.on ? wx.warn : null };
+    const note = old.size ? `${baseHM([...old].sort()[0])} 발표 자료` : '';
+    return { on: wx.on, time: wx.time, times: WX_TIMES, loading: wx.busy > 0, err: wx.err, note, cities, warn: wx.on ? wx.warn : null };
   }
   function wxSet(o) {
     if ('on' in o) { wx.on = !!o.on; store.set('wx.on', wx.on ? '1' : '0'); if (!wx.on) { clearTimeout(wx.timer); if (mapSheet.wx) mapSheetClose(); } }
@@ -4316,7 +4372,8 @@
     Promise.allSettled([wxUltra(g), wxVil(g), wxMid(c[2], c[3])]).then(paint);
   }
   function wxCityHtml(name, g) {
-    const c = WC[name], u = wxNow(g, 0), v = wx.vil.get(gkey(g)), m = wx.mid.get(c[2] + '|' + c[3]);
+    // 단기예보는 지도와 같은 검사 (발표 24시간 넘은 자료는 쓰지 않음)
+    const c = WC[name], u = wxNow(g, 0), v0 = wx.vil.get(gkey(g)), v = vilUsable(v0) ? v0 : null, m = wx.mid.get(c[2] + '|' + c[3]);
     const cell = p => !p ? '<td class="none">-</td>' : `<td><span class="ic">${p.icon}</span><b>${isFinite(p.tmin) ? (p.tmin === p.tmax ? Math.round(p.tmin) : Math.round(p.tmin) + '~' + Math.round(p.tmax)) + '°' : ''}</b><small>${p.pop}%${amtText(p.rain, p.snow) ? ' · ' + amtText(p.rain, p.snow) : ''}</small></td>`;
     // 단기예보가 하루 종일(20시간 넘게) 있는 날까지 오전/오후로 (보통 글피까지), 그 뒤는 중기예보
     const fullDay = d => v && v.hours.filter(h => h.date === d && h.TMP != null).length >= 20;
@@ -4345,27 +4402,32 @@
       ${hrs ? `<div class="wx-hours">${hrs}</div>` : v ? '' : '<div class="muted">시간별 예보 받는 중…</div>'}
       ${mid ? `<table class="wx-days wx-mid"><tr><th></th><th>오전</th><th>오후</th><th>기온</th></tr>${mid}</table>` : m ? '' : '<div class="muted">4~10일 예보 받는 중…</div>'}
       ${warn && warn.length ? `<div class="wx-warnline">⚠ ${esc(warn.join(' / '))}</div>` : ''}
-      <div class="wx-src">기상청 ${v ? `단기예보 ${+v.baseTime.slice(0, 2)}시 발표` : ''}${m ? ` · 중기예보 ${+m.tmFc.slice(8, 10)}시 발표` : ''}${wx.err ? ` · ⚠ ${esc(wx.err)}` : ''}</div></div>`;
+      <div class="wx-src">기상청 ${v ? `단기예보 ${+v.baseTime.slice(0, 2)}시 발표${v.fallback ? '(최신 발표 대신)' : ''}` : ''}${m ? ` · 중기예보 ${+m.tmFc.slice(8, 10)}시 발표` : ''}${wx.err ? ` · ⚠ ${esc(wx.err)}` : ''}</div></div>`;
   }
   // ---------- 메인 화면 날씨: 위 = 수도권(서울), 아래 = 광주. 충청(천안)·전북(전주)은 비·눈이 올 때만 한 줄 ----------
   // 저장해 둔 요약으로 바로 그리고, 1시간 넘었으면 뒤에서 새로 받음 (4곳 동시에 약 0.5초)
   wx.hvil = new Map();
   const HW = [['수도권', '서울'], ['충청', '천안'], ['전북', '전주'], ['광주', '광주']];
   function hwVil(g) { // 오늘~내일만 가볍게 (약 450줄)
-    const k = gkey(g), base = vilBase(), c = wx.hvil.get(k), full = wx.vil.get(k);
-    if (full && full.base === base.base_date + base.base_time) return Promise.resolve(full); // 지도에서 받아 둔 게 있으면 그것
-    if (c && c.base === base.base_date + base.base_time) return Promise.resolve(c);
-    return shared(`wxh:${k}:${base.base_date}${base.base_time}`, sig => wxGet('VilageFcstInfoService_2.0/getVilageFcst', { numOfRows: 450, ...base, nx: g.nx, ny: g.ny }, sig)
-      .then(items => { const out = { base: base.base_date + base.base_time, hours: wxHours(items) }; wx.hvil.set(k, out); return out; }));
+    const k = gkey(g), base = vilBase(), want = base.base_date + base.base_time, c = wx.hvil.get(k), full = wx.vil.get(k);
+    if (full && full.base === want) return Promise.resolve(full); // 지도에서 받아 둔 게 있으면 그것
+    if (wxFresh(c, want, vilUsable)) return Promise.resolve(c);
+    return shared(`wxh:${k}:${want}`, sig => wxFetchBase(base, baseShift(base, 3, 0),
+      b => wxGet('VilageFcstInfoService_2.0/getVilageFcst', { numOfRows: 450, ...b, nx: g.nx, ny: g.ny }, sig).then(wxHours), c || full,
+      (b, hours, extra) => { const out = { base: b.base_date + b.base_time, hours, ...extra }; wx.hvil.set(k, out); return out; },
+      { usable: vilUsable }));
   }
   const KNAME = { rain: '비', mix: '비나 눈', snow: '눈' };
   const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); }; // 받침 있으면 a
   const whenWord = h => h < 6 ? '새벽' : h < 12 ? '오전' : h < 18 ? '오후' : '저녁';
   const worstKind = arr => arr.reduce((k, h) => { const x = ptyKind(h.PTY); return x && (!k || WX_RANK[x] > WX_RANK[k]) ? x : k; }, '');
+  // 자료가 없으면 null (맑음으로 지어내지 않음 → 저장해 둔 이전 화면을 그대로 두거나 원래 그림)
   function hwRegion(v, u, now) {
+    if (!vilUsable(v)) v = null; // 발표 24시간 넘은 단기예보는 쓰지 않음
     const hours = (v && v.hours) || [], today = ymdOf(now), hNow = now.getHours(), nowKey = today + p2(hNow) + '00';
     const after = hours.filter(h => h.date + h.time >= nowKey), rest = after.filter(h => h.date === today), soon = after.slice(0, 6);
-    const wetRest = rest.filter(h => ptyKind(h.PTY)), h0 = u && u.hours && u.hours[0];
+    const wetRest = rest.filter(h => ptyKind(h.PTY)), h0 = ultraRow(u, 0); // 지금 시각 줄만 (지난 예보는 '지금'으로 쓰지 않음)
+    if (!h0 && !after.length) return null;
     const nowKind = h0 ? ptyKind(h0.PTY) : (after[0] ? ptyKind(after[0].PTY) : '');
     const skyNow = h0 ? +h0.SKY : after[0] ? +after[0].SKY : 1;
     const temp = h0 && h0.T1H != null ? Math.round(+h0.T1H) : after[0] && after[0].TMP != null ? +after[0].TMP : null;
@@ -4379,7 +4441,9 @@
     else desc = sky === 1 ? '하루 종일 화창해요' : sky === 3 ? '구름이 많은 하루예요' : '흐린 하루예요';
     const amt = amtText(rain, snow); if ((nowKind || restKind) && amt) desc += ` · 약 ${amt}`;
     const tmr = hours.filter(h => h.date === dayAfter(1)), tmrKind = worstKind(tmr), tmrWet = tmr.find(h => ptyKind(h.PTY));
-    return { temp, icon: wxIcon(nowKind, skyNow, hNow), desc, kind: nowKind || worstKind(soon) || (skyNow === 1 ? 'sun' : 'cloud'),
+    // 이전 발표 자료로 대신 보여 주면 그 발표 시각 (화면에 'HH:MM 발표 자료'로)
+    const fb = h0 && u.fallback ? baseHM(u.base) : v && v.fallback ? baseHM(v.base) : '';
+    return { fb, temp, icon: wxIcon(nowKind, skyNow, hNow), desc, kind: nowKind || worstKind(soon) || (skyNow === 1 ? 'sun' : 'cloud'),
       restKind: nowKind || restKind, firstWet: nowKind ? hNow : wetRest[0] ? +wetRest[0].time.slice(0, 2) : null, tmrKind, tmrFirst: tmrWet ? +tmrWet.time.slice(0, 2) : null };
   }
   function hwBuild(R) {
@@ -4413,7 +4477,7 @@
     for (const [k, r, name] of [['n', d.n, '수도권'], ['s', d.s, '광주']]) {
       $('.hw-' + k, el).className = `hw-sky hw-${k} k-${r.kind || 'sun'}${night ? ' night' : ''}`;
       const t = $('.hw-' + k + 't', el);
-      t.innerHTML = `<div class="w1">${name} · ${hhmm(d.t)} 기준${note}</div><div class="w2"><span class="ic">${r.icon}</span><b>${r.temp ?? '-'}°</b></div><div class="w3">${esc(r.desc)}</div>`;
+      t.innerHTML = `<div class="w1">${name} · ${r.fb ? `${r.fb} 발표 자료` : `${hhmm(d.t)} 기준`}${note}</div><div class="w2"><span class="ic">${r.icon}</span><b>${r.temp ?? '-'}°</b></div><div class="w3">${esc(r.desc)}</div>`;
       t.classList.toggle('fresh', fresh);
     }
     const card = $('.hw-card', el);
@@ -4449,7 +4513,7 @@
     const jobs = HW.map(([, c]) => { const g = wxGrid(WC[c][0], WC[c][1]); return Promise.all([hwVil(g), wxUltra(g).catch(() => null)]); });
     let ok = false;
     Promise.all([Promise.allSettled(jobs), wxWarn().catch(() => null)]).then(([res]) => {
-      const R = {}; HW.forEach(([name], i) => { if (res[i].status === 'fulfilled') R[name] = hwRegion(res[i].value[0], res[i].value[1], now); });
+      const R = {}; HW.forEach(([name], i) => { if (res[i].status === 'fulfilled') { const r = hwRegion(res[i].value[0], res[i].value[1], now); if (r) R[name] = r; } });
       if (!R['수도권'] || !R['광주']) return; // 둘 중 하나라도 못 받으면 예전 화면 그대로
       const d = hwBuild(R); store.set('wx.home', d); ok = true;
       if (isHome()) hwRender(d, '', true);
@@ -4474,14 +4538,9 @@
     trafficTick(false); // 경로 정체 색칠용: 5분 넘은 자료면 새로 받음 (정체 화면과 같은 자료)
     const pend = () => { if (mapPendingRegion && window.MapView.region) { window.MapView.region(mapPendingRegion); mapPendingRegion = null; } window.MapView.weather && window.MapView.weather(); };
     if (window.MapView) { window.MapView.open(box, mapCtx); pend(); mapTrafficPaint(); mapQuick(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); return; }
-    if (!mapLoading) {
-      box.innerHTML = '<div class="map-msg">지도 불러오는 중…</div>';
-      // 버전을 붙여서 부름: map.js를 고쳐 올리면 이 숫자도 바꿔야 휴대폰·설치 앱이 예전 파일을 쓰지 않음
-      window.MAP_VER = MAP_VER;
-      mapLoading = loadScript(`map-data.js?v=${MAP_VER}`).then(() => loadScript(`map.js?v=${MAP_VER}`));
-    }
-    mapLoading.then(() => { box.innerHTML = ''; if (state.mode === 'map') { window.MapView.open(box, mapCtx); pend(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); } },
-      e => { mapLoading = null; box.innerHTML = `<div class="map-msg">⚠ ${esc(e.message)}<br>index.html과 같은 폴더에 map.js, map-data.js가 있어야 해요.</div>`; });
+    box.innerHTML = '<div class="map-msg">지도 불러오는 중…</div>';
+    loadMapFiles().then(() => { box.innerHTML = ''; if (state.mode === 'map') { window.MapView.open(box, mapCtx); pend(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); } },
+      e => { if (state.mode === 'map') box.innerHTML = `<div class="map-msg">⚠ 지도를 불러오지 못했어요 (${esc(e.message)})<br>지도 버튼을 다시 누르면 다시 받아요.</div>`; });
   }
   function render() {
     const evMode = state.mode === 'ev', incMode = state.mode === 'inc', jamMode = state.mode === 'jam', mapMode = state.mode === 'map', foodMode = state.mode === 'food';
