@@ -2509,7 +2509,9 @@
   const INC_API = 'https://openapi.its.go.kr:9443/eventInfo';
   const INC_TTL = 5 * 60 * 1000; // 5분 안에 받은 자료는 그대로 씀 (ITS 자료도 5분 단위)
   const inc = { list: null, okAt: 0, err: '', open: new Set(), corOpen: false, player: null, loading: false };
-  const incKind = e => /사고/.test(e.eventType || '') ? 'acc' : /공사|작업/.test(e.eventType || '') ? 'cor' : 'etc';
+  // 종류: acc 교통사고 / brk 고장·장애물 / wx 기상·재난 / cor 공사(안 보여 줌) / etc 차량증가·정체, 이벤트 등(안 보여 줌)
+  const incKind = e => /사고/.test(e.eventType || '') ? 'acc' : /고장|장애물/.test(e.eventDetailType || '') ? 'brk'
+    : /기상|재난/.test(e.eventType || '') ? 'wx' : /공사|작업/.test(e.eventType || '') ? 'cor' : 'etc';
   function incLoad({ force = false, signal } = {}) {
     if (!force && !inc.err && inc.list && Date.now() - inc.okAt < INC_TTL) return Promise.resolve(inc.list);
     return shared('inc', async sig => {
@@ -2577,21 +2579,15 @@
     idle(step);
   })();
   // 경로 위 사고·공사: 링크 ID가 구간 표에 있으면 정확한 노선·방향으로, 없으면(진출입로 등) 좌표·방향 글자로
-  // 지금 보여 줄 사고·공사만: 고장·장애물 1시간, 교통사고 2시간, 기타 1시간 지나면 뺌.
-  // 기간 공사(24시간 넘게 이어지는 공사)와 차로를 막지 않는 갓길 작업도 뺌
+  // 지금 보여 줄 것만: 교통사고 2시간, 고장·장애물 1시간, 기상·재난은 끝나는 시각까지(없으면 3시간).
+  // 공사(미리 준비해서 정체가 거의 없음), 차량증가/정체(정체 화면에서 실시간 속도로 보여 줌), 이벤트·홍보는 빼기
   const HOUR = 3600 * 1000;
   function incShow(e) {
     const st = ymdToMs(e.start), age = st ? Date.now() - st : 0;
     if (e.kind === 'acc') return age < 2 * HOUR;
-    if (e.kind === 'cor') {
-      const en = ymdToMs(e.end);
-      if (st && en && en - st >= 24 * HOUR) return false; // 기간 공사 (서울시 자료 등)
-      if (age >= 24 * HOUR) return false;                   // 하루 넘게 이어지는 공사
-      const lanes = `${e.msg} ${e.lanes} ${e.block}`;
-      if (/갓길/.test(lanes) && !/\d\s*차로/.test(lanes)) return false; // 갓길만 쓰는 작업
-      return true;
-    }
-    return age < HOUR; // 고장·장애물·차량증가/정체·기상·이벤트 등
+    if (e.kind === 'brk') return age < HOUR;
+    if (e.kind === 'wx') { const en = ymdToMs(e.end); return en ? en > Date.now() : age < 3 * HOUR; }
+    return false;
   }
   function incForRoute(r, list) {
     list = (list || []).filter(incShow);
@@ -2634,22 +2630,23 @@
     const d = new Date(ms), now = new Date(), hm = hhmm(ms);
     return d.toDateString() === now.toDateString() ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
   }
-  const incCount = items => { const c = { acc: 0, cor: 0, etc: 0 }; items.forEach(it => { c[it.e.kind]++; }); return c; };
-  function cntHtml(c) {
-    if (!c.acc && !c.cor && !c.etc) return '<span class="ok">등록 사고 없음</span>';
-    return [c.acc ? `<span class="acc">사고 ${c.acc}</span>` : '', c.cor ? `<span class="cor">공사 ${c.cor}</span>` : '', c.etc ? `<span class="etc">기타 ${c.etc}</span>` : ''].filter(Boolean).join(' ');
+  const incCount = items => { const c = { acc: 0, brk: 0, wx: 0 }; items.forEach(it => { if (it.e.kind in c) c[it.e.kind]++; }); return c; };
+  function cntHtml(c, unit = '') {
+    if (!c.acc && !c.brk && !c.wx) return '<span class="ok">등록 사고 없음</span>';
+    return [c.acc ? `<span class="acc">사고 ${c.acc}${unit}</span>` : '', c.brk ? `<span class="cor">고장·장애물 ${c.brk}${unit}</span>` : '', c.wx ? `<span class="etc">기상·재난 ${c.wx}${unit}</span>` : ''].filter(Boolean).join(' ');
   }
   function incCardHtml(it) {
     const e = it.e, near = nearestCam(e);
-    const kindName = e.kind === 'acc' ? '교통사고' : e.type || '돌발';
-    const title = `${e.road || '고속도로'} ${kindName}${e.detail && e.detail !== e.type ? ` · ${e.detail}` : ''}`;
+    const kindName = e.kind === 'acc' ? '교통사고' : e.kind === 'brk' ? (e.detail || '고장·장애물') : e.type || '돌발';
+    const title = `${e.road || '고속도로'} ${kindName}${e.kind !== 'brk' && e.detail && e.detail !== e.type ? ` · ${e.detail}` : ''}`;
     const where = [it.where, e.dir, e.lanes, e.block].filter(Boolean).join(' · ');
-    return `<div class="inc-card ${e.kind}" data-incid="${esc(e.id)}">
-      <div class="ic-title">${e.kind === 'acc' ? '⚠' : e.kind === 'cor' ? '🚧' : 'ℹ'} ${esc(title)}</div>
+    // 카드 색: 교통사고 빨강, 고장·장애물 주황, 기상·재난 기본
+    return `<div class="inc-card ${e.kind === 'acc' ? 'acc' : e.kind === 'brk' ? 'cor' : 'etc'}" data-incid="${esc(e.id)}">
+      <div class="ic-title">${e.kind === 'acc' ? '⚠' : e.kind === 'brk' ? '🔧' : '🌧'} ${esc(title)}</div>
       ${where ? `<div class="ic-where">${esc(where)}</div>` : ''}
       ${e.msg ? `<div class="ic-msg">${esc(e.msg)}</div>` : ''}
       <div class="ic-time">발생 ${esc(fmtTime(e.start) || '-')}${ymdToMs(e.start) ? ' · ' + esc(sinceText(ymdToMs(e.start))) : ''}</div>
-      ${near ? `<button class="ic-cctv" data-inccam="${esc(near.c.id)}">📹 ${e.kind === 'cor' ? '공사' : '사고'} 인근 CCTV · ${esc(splitName(near.c.name).place)} · ${fmtDist(near.m)}<span>▶</span></button>` : ''}
+      ${near ? `<button class="ic-cctv" data-inccam="${esc(near.c.id)}">📹 ${e.kind === 'acc' ? '사고' : e.kind === 'brk' ? '현장' : '인근'} 인근 CCTV · ${esc(splitName(near.c.name).place)} · ${fmtDist(near.m)}<span>▶</span></button>` : ''}
       <div class="ic-player"></div>
     </div>`;
   }
@@ -2663,7 +2660,7 @@
   }
   function incStopPlayer() { if (inc.player) { inc.player.handle.destroy(); inc.player.box.innerHTML = ''; inc.player = null; } }
   function incPaint() {
-    $('#incInfo').innerHTML = `<b>🚨 고속도로 사고·공사</b> · 광주까지 전체 경로<br><span class="inc-age"></span>`;
+    $('#incInfo').innerHTML = `<b>🚨 고속도로 사고</b> · 광주까지 전체 경로<br><span class="muted">교통사고 · 고장·장애물 · 기상·재난 (공사는 뺌)</span><br><span class="inc-age"></span>`;
     incAgeText();
     if (!inc.list) { $('#incList').innerHTML = `<div class="empty">${inc.err ? '⚠ ' + esc(inc.err) : '사고정보 불러오는 중…'}</div>`; return; }
     if (inc.player) return; // 영상을 보는 중이면 다시 그리지 않음
@@ -2676,7 +2673,7 @@
         const key = `${d}|${r.id}`, open = inc.open.has(key);
         const label = (d === 'up' ? r.label.split('→').reverse() : r.label.split('→')).join(' → ');
         html.push(`<div class="inc-row ${open ? 'open' : ''}" data-inckey="${key}"><span class="lbl">${r.area ? `<span class="from">${esc(r.area)}</span>` : ''}${esc(label)}</span><span class="cnt">${cntHtml(incCount(items))}</span></div>`);
-        if (open) html.push(`<div class="inc-detail">${items.length ? items.map(incCardHtml).join('') : '<div class="none">등록된 사고·공사가 없어요</div>'}</div>`);
+        if (open) html.push(`<div class="inc-detail">${items.length ? items.map(incCardHtml).join('') : '<div class="none">등록된 사고가 없어요</div>'}</div>`);
       }
     }
     $('#incList').innerHTML = html.join('');
@@ -2709,18 +2706,12 @@
     if (!inc.list) { box.innerHTML = inc.err ? `<div class="incbar"><span class="muted">⚠ 사고정보: ${esc(inc.err)}</span></div>` : ''; return; }
     const items = incForRoute(evr, inc.list).filter(it => it.abs === cctvDir || it.abs === 'both');
     if (cctvDir === 'up') items.reverse();
-    const acc = items.filter(it => it.e.kind !== 'cor'), cor = items.filter(it => it.e.kind === 'cor');
-    const nAcc = acc.filter(it => it.e.kind === 'acc').length, nEtc = acc.length - nAcc;
-    const head = items.length
-      ? `<span class="acc">사고 ${nAcc}건</span>${nEtc ? `<span class="etc">기타 ${nEtc}건</span>` : ''}<span class="sep"></span><button class="cor" data-corbtn>공사 ${cor.length}건 ${cor.length ? (inc.corOpen ? '▲' : '▼') : ''}</button>`
-      : '<span class="ok">등록 사고 없음</span>';
-    box.innerHTML = `<div class="incbar">${head}<span class="inc-age"></span></div>` + acc.map(incCardHtml).join('') + (inc.corOpen ? cor.map(incCardHtml).join('') : '');
+    box.innerHTML = `<div class="incbar">${cntHtml(incCount(items), '건')}<span class="inc-age"></span></div>` + items.map(incCardHtml).join('');
     incAgeText();
   }
   function renderRouteIncidents(r) { paintRouteIncidents(r); trafficTick(false); }
   function stopRouteIncidents() {}
   $('#incWrap').addEventListener('click', e => {
-    if (e.target.closest('[data-corbtn]')) { inc.corOpen = !inc.corOpen; if (route()) paintRouteIncidents(route()); return; }
     const b = e.target.closest('[data-inccam]'); if (!b) return;
     const id = b.dataset.inccam;
     if (routeCams.some(c => c.id === id)) playOne('route', id);
