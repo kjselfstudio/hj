@@ -3962,7 +3962,7 @@
   });
 
   // 🗺 지도: 처음 열 때만 지도 자료(map-data.js)와 그리는 코드(map.js)를 불러옴
-  const MAP_VER = '1202-23'; // 지도 파일(map.js·map-data.js) 버전
+  const MAP_VER = '1202-24'; // 지도 파일(map.js·map-data.js) 버전
   let mapLoading = null;
   // async = false: 여러 파일을 동시에 받되, 실행은 넣은 순서대로 (map-data.js → map.js)
   const loadScript = src => { const s = document.createElement('script'); s.src = src; s.async = false; s.dataset.map = '1';
@@ -3979,8 +3979,9 @@
       window.MAP_VER = MAP_VER; // 버전을 붙여서 부름: map.js를 고쳐 올리면 이 숫자도 바꿔야 휴대폰·설치 앱이 예전 파일을 쓰지 않음
       const gen = ++mapGen;
       const both = Promise.allSettled([loadScript(`map-data.js?v=${MAP_VER}`), loadScript(`map.js?v=${MAP_VER}`)]);
-      const late = new Promise(ok => setTimeout(() => ok('timeout'), MAP_LOAD_MAX));
+      let lateT; const late = new Promise(ok => { lateT = setTimeout(() => ok('timeout'), MAP_LOAD_MAX); });
       mapLoading = Promise.race([both, late]).then(res => {
+        clearTimeout(lateT); // 먼저 끝났으면 시간 제한 타이머는 치움
         if (window.MAP_DATA && window.MapView) return; // 준비됨
         if (gen === mapGen) { $$('script[data-map]').forEach(s => s.remove()); delete window.MapView; delete window.MAP_DATA; mapLoading = null; } // 처음부터 다시 받게 정리
         if (res === 'timeout') throw new Error('30초 안에 받지 못했어요');
@@ -4069,15 +4070,23 @@
   }
   function mapOnInc(id) { // 사고 마크: 사고 내용 + 가장 가까운 CCTV(같은 노선 먼저) 영상, 근처 CCTV 2개 더
     const it = mapIncCache.items.get(id); if (!it) return;
-    if (!indexList('ex')) { loadIndex('ex').then(() => { if (state.mode === 'map') mapOnInc(id); }).catch(() => {}); return; }
     const e = it.e, acc = e.kind === 'acc';
     const kindName = acc ? '교통사고' : e.detail || '고장·장애물', dirName = it.abs === 'up' ? '상행' : it.abs === 'down' ? '하행' : '방향 정보 없음';
-    const near = nearestCam(e), cams = near ? [{ c: near.c, m: near.m }] : [];
-    for (const x of camsNear(e.y, e.x, 5000, 5)) if (cams.length < 3 && !cams.some(q => q.c.id === x.c.id)) cams.push(x);
     const lines = [[it.where, dirName, e.lanes, e.block].filter(Boolean).join(' · '), e.msg,
       `발생 ${fmtTime(e.start) || '-'}${ymdToMs(e.start) ? ' · ' + sinceText(ymdToMs(e.start)) : ''}`].filter(Boolean);
     const info = `<div class="ms-info ${acc ? 'acc' : 'brk'}">${lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>`;
-    mapSheetOpen(`${acc ? '⚠' : '🔧'} ${roadName(it.road)} ${kindName}`, cams, '5km 안에 고속도로 CCTV가 없어요', info);
+    const title = `${acc ? '⚠' : '🔧'} ${roadName(it.road)} ${kindName}`;
+    const open = () => {
+      const near = nearestCam(e), cams = near ? [{ c: near.c, m: near.m }] : [];
+      for (const x of camsNear(e.y, e.x, 5000, 5)) if (cams.length < 3 && !cams.some(q => q.c.id === x.c.id)) cams.push(x);
+      mapSheetOpen(title, cams, '5km 안에 고속도로 CCTV가 없어요', info);
+    };
+    if (indexList('ex')) return open();
+    // CCTV 목록이 아직 없으면: 사고 내용부터 바로 보여 주고, 목록을 받으면 영상을 채움. 받지 못해도 사고 내용은 그대로
+    mapSheetOpen(title, [], 'CCTV 불러오는 중…', info);
+    const el = mapSheet.el;
+    loadIndex('ex').then(() => { if (mapSheet.el === el && state.mode === 'map') open(); },
+      () => { const n = mapSheet.el === el && $('.ms-none', el); if (n) n.textContent = 'CCTV를 불러오지 못했어요'; });
   }
   // ---------- 지도: 경로 위 휴게소·졸음쉼터 (하행/상행 따로) ----------
   // 노드에 붙은 링크(시작→끝)가 같은 노선 경로선 위에서 광주 쪽으로 가면 하행 (정체 색칠과 같은 방법). 같은 이름·방향은 2km 안이면 한 곳으로

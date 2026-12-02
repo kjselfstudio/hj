@@ -432,7 +432,7 @@
   let incKey = null;
   function syncIncidents() {
     if (!ctx.incidents) return;
-    const list = ctx.incidents(dir) || [], key = dir + '|' + list.map(c => c.id + (c.jam ? 'j' : '')).join(';');
+    const list = ctx.incidents(dir) || [], key = dir + '|' + list.map(c => `${c.id}:${c.lat}:${c.lng}:${c.kind}:${c.jam ? 1 : 0}`).join(';'); // 같은 사고의 종류·위치가 바뀌어도 다시 그림
     if (key === incKey) return; incKey = key;
     labels = labels.filter(o => { if (o.inc) { if (o.g) o.g.remove(); return false; } return true; });
     for (const c of list) for (const layer of LAYERS) {
