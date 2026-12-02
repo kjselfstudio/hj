@@ -55,28 +55,31 @@
   .mv .lbl.cam circle { fill: #2f7bff; stroke: var(--mv-halo); stroke-width: 1.6px; }
   .mv .lbl.cam path { fill: #fff; }
   /* 날씨 */
-  .mv-wxbtn { position: absolute; right: 12px; top: 58px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--mv-glassln); background: var(--mv-glass); color: var(--mv-text);
-    font-size: 12.5px; font-weight: 800; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-  .mv-wxbtn.on { background: #2f7bff; color: #fff; border-color: #2f7bff; }
-  .mv-wxbar { position: absolute; left: 12px; right: 12px; top: 104px; display: flex; gap: 4px; overflow-x: auto; padding: 3px; border-radius: 999px; background: var(--mv-glass); border: 1px solid var(--mv-glassln);
+  /* 2줄: 왼쪽 = 교통이면 하행/상행, 날씨면 시간 고르기 / 오른쪽 = 교통 | 날씨 */
+  .mv-mode { position: absolute; right: 12px; top: 58px; display: flex; padding: 3px; border-radius: 999px; background: var(--mv-glass); border: 1px solid var(--mv-glassln);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .mv-mode button { border: 0; background: none; color: var(--mv-muted); font-weight: 800; font-size: 12.5px; padding: 6px 13px; border-radius: 999px; }
+  .mv-mode button.on { background: var(--mv-text); color: var(--mv-halo); }
+  .mv-mode button[data-v="weather"].on { background: #2f7bff; color: #fff; }
+  .mv-wxbar { position: absolute; left: 12px; right: 136px; top: 58px; display: flex; gap: 4px; overflow-x: auto; padding: 3px; border-radius: 999px; background: var(--mv-glass); border: 1px solid var(--mv-glassln);
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); scrollbar-width: none; }
   .mv-wxbar[hidden], .mv-warn[hidden] { display: none; }
   .mv-wxbar button { flex: 0 0 auto; border: 0; background: none; color: var(--mv-muted); font-weight: 700; font-size: 12px; padding: 6px 10px; border-radius: 999px; white-space: nowrap; }
   .mv-wxbar button.on { background: #2f7bff; color: #fff; }
   .mv-wxbar .st { flex: 0 0 auto; align-self: center; font-size: 11px; color: var(--mv-muted); padding: 0 8px; white-space: nowrap; }
   .mv-wxbar .st.err { color: #e5383b; }
-  .mv-warn { position: absolute; left: 12px; right: 12px; top: 146px; padding: 6px 12px; border-radius: 12px; background: rgba(245,158,11,.92); color: #1b1206; font-size: 12px; font-weight: 800;
+  .mv-warn { position: absolute; left: 12px; right: 12px; top: 104px; padding: 6px 12px; border-radius: 12px; background: rgba(245,158,11,.92); color: #1b1206; font-size: 12px; font-weight: 800;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mv-warn.open { white-space: normal; }
   .mv .wxb { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; stroke-width: 18px; }
   .mv .wxb.rain { stroke: rgba(47,123,255,.38); } .mv .wxb.mix { stroke: rgba(130,110,255,.4); } .mv .wxb.snow { stroke: rgba(120,200,255,.6); stroke-dasharray: 2 10; stroke-width: 20px; }
   /* 날씨를 켜면 날씨만: 경로·정체 선, 정체 범례, 하행/상행, CCTV 아이콘 숨김 (정체 자료는 뒤에서 계속 받음) */
-  .mv.wxon .traffic, .mv.wxon .mv-dir, .mv.wxon .mv-legend.tf { display: none; }
+  .mv.wxon .traffic, .mv.wxon .mv-dir, .mv.wxon .mv-legend.tf, .mv.wxon .mv-legend:not(.tf) { display: none; } /* IC·JC·신도시 범례도 */
   .mv .rg.wxwarn { fill: var(--mv-wxwarn) !important; stroke: var(--mv-wxwarn) !important; }
   :root { --mv-wxwarn: rgba(245,158,11,.28); }
-  .mv .lbl.wx rect { fill: var(--mv-glass); stroke: var(--mv-glassln); stroke-width: 1px; }
-  .mv .lbl.wx text { stroke: none; font-size: 12px; font-weight: 800; fill: var(--mv-text); text-anchor: middle; dominant-baseline: central; }
-  .mv .lbl.wx text.amt { font-size: 10px; font-weight: 700; fill: #2f7bff; }
+  .mv .lbl.wx rect { fill: var(--mv-halo); fill-opacity: .96; stroke: #2f7bff; stroke-width: 1.4px; }
+  .mv .lbl.wx text { stroke: none; font-size: 15px; font-weight: 900; fill: var(--mv-text); text-anchor: middle; dominant-baseline: central; letter-spacing: -.2px; }
+  .mv .lbl.wx text.amt { font-size: 11px; font-weight: 800; fill: #2f7bff; }
   .mv .lbl.wx text.nm { font-size: 9.5px; font-weight: 600; fill: var(--mv-muted); }
   /* 내 위치 */
   .mv .me { pointer-events: none; }
@@ -227,7 +230,7 @@
     ui.innerHTML = `<div class="mv-seg">${LAYERS.map(n => `<button data-m="${n}">${LNAME[n]}</button>`).join('')}</div>
       ${ctx.traffic ? '<div class="mv-dir"><button data-d="down" class="on">하행</button><button data-d="up">상행</button></div>' : ''}
       <div class="mv-north"><span>N</span></div>
-      ${ctx.weather ? '<button class="mv-wxbtn" title="날씨">날씨</button><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
+      ${ctx.weather ? '<div class="mv-mode"><button data-v="traffic">교통</button><button data-v="weather">날씨</button></div><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
       <div class="mv-foot">${ctx.traffic ? '<div class="mv-legend tf"><span><i class="l-tf jam"></i>정체</span><span><i class="l-tf slow"></i>서행</span><span><i class="l-tf ok"></i>원활</span><span><i class="l-tf none"></i>정보 없음</span><span class="mv-tfinfo"></span></div>' : ''}<div class="mv-legend"><span><i class="l-ic"></i>IC·JC</span><span class="lg-sudo"><i class="l-tw"></i>신도시</span></div><div class="mv-scale"><span></span><b></b></div></div>
       <div class="mv-attr">경계 통계청(2018)<br>강·위치 © OpenStreetMap<br><span class="mv-ver"></span></div>
       <div class="mv-toast" hidden></div>
@@ -241,8 +244,8 @@
     });
     drawTraffic();
     if (ctx.weather) {
-      wxBtn = ui.querySelector('.mv-wxbtn'); wxBar = ui.querySelector('.mv-wxbar'); wxWarnEl = ui.querySelector('.mv-warn');
-      wxBtn.addEventListener('click', () => ctx.onWx({ on: !wxBtn.classList.contains('on') }));
+      wxBtn = ui.querySelector('.mv-mode'); wxBar = ui.querySelector('.mv-wxbar'); wxWarnEl = ui.querySelector('.mv-warn');
+      wxBtn.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) ctx.onWx({ on: b.dataset.v === 'weather' }); }); // 교통 | 날씨
       wxBar.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) ctx.onWx({ time: b.dataset.t }); });
       wxWarnEl.addEventListener('click', () => wxWarnEl.classList.toggle('open'));
       drawWeather();
@@ -308,7 +311,7 @@
   function drawWeather() {
     if (!ctx.weather || !wxBtn) return;
     const w = ctx.weather(cur);
-    wxBtn.classList.toggle('on', w.on);
+    wxBtn.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', (b.dataset.v === 'weather') === w.on));
     root.classList.toggle('wxon', w.on);
     // 시간 고르기 줄
     wxBar.hidden = !w.on;
@@ -322,18 +325,20 @@
     // 도시 표: 예전 것을 지우고 지금 지도 도시로 다시
     labels = labels.filter(o => { if (o.wx) { o.g.remove(); return false; } return true; });
     for (const c of w.cities) {
-      // 크기: 아이콘(약 16px) + 기온 글자 (이모지는 글자 수로 세면 실제보다 길게 나와서 따로)
-      const main = `${c.icon} ${c.temp || ''}`.trim(), h = c.amt ? 30 : 20;
-      const wid = Math.round(Math.max(40, 16 + 4 + (c.temp || '').length * 7.4 + 12, (c.amt || '').replace(/❄/g, 'xx').length * 6 + 12));
-      // 전국 지도는 도시 점·이름 바로 아래에 (이름표와 겹치지 않게 표 높이만큼 띄움)
-      const o = addLabel({ layer: cur, x: px(c.lng), y: py(c.lat), cls: 'wx', pri: 8.5, minK: 0, tap: { wx: c.id }, oy: cur === 'korea' ? 10 + h / 2 : 0 }); o.wx = true;
-      el('rect', { x: -wid / 2, y: -h / 2, width: wid, height: h, rx: 9 }, o.g);
-      el('text', { x: 0, y: c.amt ? -6 : 0.5 }, o.g).textContent = main;
-      if (c.amt) el('text', { x: 0, y: 8, class: 'amt' }, o.g).textContent = c.amt;
-      if (cur !== 'korea') { el('text', { x: 0, y: -h / 2 - 7, class: 'nm' }, o.g).textContent = c.name; }
-      o.w = wid + 2; o.h = h + (cur !== 'korea' ? 12 : 0);
+      // 지도에 원래 있는 지역 이름표(수원시·종로구·전국 도시 점 등) 옆에 날씨만 붙임 (자리는 layout에서 이름표 오른쪽 → 왼쪽 → 아래 순)
+      const anchor = labels.find(o => o.layer === cur && !o.wx && o.n === c.anchor) || null;
+      // 크기: 아이콘 + 기온(15px 굵게), 강수·적설은 아래 줄 (이모지는 글자 수로 세면 실제보다 길게 나와서 따로)
+      const main = `${c.icon} ${c.temp || ''}`.trim(), h = c.amt ? 36 : 24;
+      const wid = Math.round(Math.max(48, 20 + 4 + (c.temp || '').length * 8.8 + 14, (c.amt || '').replace(/❄/g, 'xx').length * 6.6 + 14));
+      const o = addLabel({ layer: cur, x: px(c.lng), y: py(c.lat), cls: 'wx', pri: 6.8, minK: 0, tap: { wx: c.id }, anchor }); o.wx = true;
+      el('rect', { x: -wid / 2, y: -h / 2, width: wid, height: h, rx: 10 }, o.g);
+      el('text', { x: 0, y: c.amt ? -7 : 0.5 }, o.g).textContent = main;
+      if (c.amt) el('text', { x: 0, y: 9.5, class: 'amt' }, o.g).textContent = c.amt;
+      if (!anchor) el('text', { x: 0, y: -h / 2 - 7, class: 'nm' }, o.g).textContent = c.name; // 이름표를 못 찾았을 때만 이름
+      o.w = wid; o.h = h + (anchor ? 0 : 12);
     }
     labels.sort((a, b) => b.pri - a.pri);
+    wxSides(); // 날씨 표 자리 고정 (처음 크기 기준)
     // 기상특보: 위쪽 띠 + 해당 시·도(시·군) 칠하기
     const warn = w.on && w.warn && w.warn.lines.length ? w.warn : null;
     wxWarnEl.hidden = !warn; if (warn) wxWarnEl.textContent = '⚠ ' + warn.lines.join(' / ');
@@ -524,7 +529,7 @@
     }
     // 전국: 경로 옆 주요 도시 (서울·광주는 강조)
     if (D.korea) for (const [n, lat, lng] of KCITY) {
-      const o = addLabel({ layer: 'korea', x: px(lng), y: py(lat), cls: 'kcity' + (n === '서울' || n === '광주' ? ' end' : ''), pri: 9, minK: 0 });
+      const o = addLabel({ layer: 'korea', x: px(lng), y: py(lat), cls: 'kcity' + (n === '서울' || n === '광주' ? ' end' : ''), pri: 9, minK: 0, n });
       el('circle', { r: n === '서울' || n === '광주' ? 4.6 : 3.4 }, o.g); el('text', { x: 7, y: 0.5 }, o.g).textContent = n;
       o.w = n.length * 12 + 12; o.h = 16; o.ox = o.w / 2 - 5;
     }
@@ -570,7 +575,31 @@
     });
   }
   // 이름표 배치: 보이는 층·배율 조건 + 겹치면 중요도 낮은 쪽을 숨김 (움직임이 멈췄을 때)
+  // 이름표 상자(A)의 오른쪽(r)·아래(b)·왼쪽(l)에 붙는 날씨 표 상자
+  const sideBox = (A, side, w, h) => {
+    const cx = side === 'l' ? A.x0 - 4 - w / 2 : side === 'b' ? (A.x0 + A.x1) / 2 : A.x1 + 4 + w / 2;
+    const cy = side === 'b' ? A.y1 + 3 + h / 2 : (A.y0 + A.y1) / 2;
+    return { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2 };
+  };
+  // 날씨 표 자리 정하기: 처음 크기 화면에서 오른쪽 → 아래 → 왼쪽 순으로, 다른 시·구 이름·날씨 표와 안 겹치고 화면 안에 들어가는 쪽
+  function wxSides() {
+    const f0 = fits[cur]; if (!f0 || !W) return;
+    const SF = { gu: 11 / 13, city: 12 / 13.5, big: 15 / 17, inch: 15 / 17 }; // 처음 크기는 작은 글자 모드
+    const boxAt = o => { const f = o.sf || SF[o.cls.split(' ')[0]] || 1, w = o.w * f, h = o.h * f, cx = o.x * f0.k + f0.tx + (o.ox || 0) * f, cy = o.y * f0.k + f0.ty;
+      return { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2 }; };
+    const names = labels.filter(o => o.layer === cur && !o.wx && (o.always || /kcity/.test(o.cls))).map(o => ({ o, b: boxAt(o) }));
+    const taken = [], hitAny = (b, skip) => names.some(n => n.o !== skip && b.x0 < n.b.x1 && b.x1 > n.b.x0 && b.y0 < n.b.y1 && b.y1 > n.b.y0) || taken.some(t => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0);
+    const inside = b => b.x0 >= 4 && b.x1 <= W - 4 && b.y0 >= 100 && b.y1 <= H - 70; // 위 버튼 줄·아래 범례 피함
+    for (const o of labels) {
+      if (!o.wx || o.layer !== cur || !o.anchor) continue;
+      const A = boxAt(o.anchor);
+      const side = ['r', 'b', 'l'].find(s => { const b = sideBox(A, s, o.w, o.h); return inside(b) && !hitAny(b, o.anchor); })
+        || ['r', 'b', 'l'].find(s => inside(sideBox(A, s, o.w, o.h))) || 'r';
+      o.side = side; taken.push(sideBox(A, side, o.w, o.h));
+    }
+  }
   function layout() {
+    if (!fits[cur]) return; // 화면 크기가 정해지기 전
     const placed = [], r = rel();
     // 처음 크기 근처에서는 시·구 이름을 조금 작게 (휴대폰 폭에 다 들어가게). 확대하면 원래 크기
     const small = r < 1.6; root.classList.toggle('lblsm', small);
@@ -580,7 +609,8 @@
     const wxOn = root.classList.contains('wxon'); // 날씨를 켜면 CCTV 아이콘은 숨김
     for (const o of labels) {
       // 다른 지도이거나 아직 나올 배율이 아니면 바로 건너뜀 (CCTV 이름표가 수천 개라 겹침 검사를 줄임). 숨김 상태가 바뀔 때만 화면을 건드림
-      if (o.layer !== cur || r < o.minK || (wxOn && o.tap && o.tap.cam)) { o.vis = false; if (o.offSet !== true) { o.g.classList.add('off'); o.offSet = true; } continue; }
+      // 날씨를 켜면 CCTV·IC·신도시는 숨김 (시·구 이름과 날씨 표만)
+      if (o.layer !== cur || r < o.minK || (wxOn && ((o.tap && (o.tap.cam || o.tap.ic)) || o.pill))) { o.vis = false; if (o.offSet !== true) { o.g.classList.add('off'); o.offSet = true; } continue; }
       o.dx = 0; o.dy = 0;
       if (o.nameEl) { // CCTV: 이름이 보이는 배율이면 이름까지 한 덩어리로 겹침 검사
         const named = r >= o.nameK && o.wn > 24;
@@ -601,6 +631,11 @@
           o.pill.style.display = side ? '' : 'none';
           o.pill.setAttribute('transform', side === L ? `translate(${-(o.pw + 12)} 0)` : '');
         }
+      } else if (ok && o.anchor && o.anchor.vis && o.anchor.box) {
+        // 날씨 표: 지도마다 처음 크기에서 한 번 정한 쪽(o.side)에 고정 → 확대·축소해도 자리가 바뀌지 않음. 이름표가 비켜나면 같이 따라감
+        if (!o.side) wxSides();
+        const b = sideBox(o.anchor.box, o.side || 'r', o.w, o.h);
+        o.dx = (b.x0 + b.x1) / 2 - sx; o.dy = (b.y0 + b.y1) / 2 - sy; placed.push(b); o.box = b;
       } else if (ok) {
         const f = small ? (o.sf || SF[o.cls.split(' ')[0]] || 1) : 1, w = o.w * f, h = o.h * f;
         const box = (dx, dy) => { const cx = sx + (o.ox || 0) + dx, cy = sy + dy; return { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2, dx, dy }; };
@@ -608,8 +643,8 @@
           // 시·구 이름은 항상 보여 줌: 겹치면 위·아래·옆으로 살짝 비켜 봄 (그래도 안 되면 제자리)
           const tries = [[0, 0], [0, -h * .85], [0, h * .85], [-w * .35, 0], [w * .35, 0], [-w * .3, -h * .8], [w * .3, -h * .8], [-w * .3, h * .8], [w * .3, h * .8], [0, -h * 1.6], [0, h * 1.6]];
           const b = tries.map(([dx, dy]) => box(dx, dy)).find(b => !hit(b)) || box(0, 0);
-          o.dx = b.dx; o.dy = b.dy; placed.push(b);
-        } else { const b = box(0, 0); if (hit(b)) ok = false; else placed.push(b); }
+          o.dx = b.dx; o.dy = b.dy; placed.push(b); o.box = b;
+        } else { const b = box(0, 0); if (hit(b)) ok = false; else { placed.push(b); o.box = b; } }
       }
       o.vis = ok; if (o.offSet !== !ok) { o.g.classList.toggle('off', !ok); o.offSet = !ok; }
     }
