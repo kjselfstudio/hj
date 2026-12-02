@@ -247,6 +247,63 @@
   body.home #favs { margin: 10px 12px 0; border-radius: 12px; border: 1px solid var(--homeline);
     background: var(--homebox); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
   body.home #player { margin: 10px 12px 0; }
+  /* ===== 메인 화면 날씨: 위 = 수도권 하늘, 아래 = 광주 하늘, 가운데에서 한 장면처럼 섞임 (날씨 자료가 있으면 원래 그림 대신) ===== */
+  #bg.wx .bg-day, #bg.wx .bg-night, #bg.wx .home-copy { display: none !important; }
+  .hw { position: absolute; inset: 0; }
+  .hw[hidden] { display: none; }
+  .hw-sky { position: absolute; left: 0; right: 0; height: 62%; overflow: hidden; transition: background 1.2s ease; }
+  .hw-n { top: 0; -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
+  .hw-s { bottom: 0; -webkit-mask-image: linear-gradient(transparent, #000 38%); mask-image: linear-gradient(transparent, #000 38%); }
+  .hw-sky.k-sun { background: linear-gradient(#3f8fe0, #8cc7ff); }
+  .hw-sky.k-cloud { background: linear-gradient(#7a8ca0, #b9c5d2); }
+  .hw-sky.k-rain { background: linear-gradient(#2c4159, #5d7590); }
+  .hw-sky.k-mix { background: linear-gradient(#36435e, #71809e); }
+  .hw-sky.k-snow { background: linear-gradient(#8399b0, #d6e2ee); }
+  .hw-s.k-sun { background: linear-gradient(#8cc7ff, #ffcf7d); }
+  .hw-sky.night.k-sun { background: linear-gradient(#06112a, #18305f); }
+  .hw-s.night.k-sun { background: linear-gradient(#18305f, #2a3c66); }
+  .hw-sky.night.k-cloud { background: linear-gradient(#121924, #29333f); }
+  .hw-sky.night.k-rain { background: linear-gradient(#091019, #1b2838); }
+  .hw-sky.night.k-mix { background: linear-gradient(#0d1220, #252f44); }
+  .hw-sky.night.k-snow { background: linear-gradient(#18212e, #37475b); }
+  /* 움직임: 비 줄기·눈송이는 아래로, 해는 은은하게 빛남, 구름은 천천히 흐름 */
+  .hw-fx { position: absolute; inset: 0; }
+  .k-rain .hw-fx, .k-mix .hw-fx { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='60'%3E%3Cpath d='M12 4l-3 13M31 34l-3 13' stroke='white' stroke-opacity='.5' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='70' height='100'%3E%3Cpath d='M20 10l-2 9M52 62l-2 9' stroke='white' stroke-opacity='.3' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E");
+    animation: hwRain .55s linear infinite; }
+  .k-snow .hw-fx, .k-mix .hw-fx { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='50'%3E%3Ccircle cx='12' cy='10' r='2' fill='white' fill-opacity='.85'/%3E%3Ccircle cx='37' cy='34' r='1.4' fill='white' fill-opacity='.7'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Ccircle cx='30' cy='20' r='2.6' fill='white' fill-opacity='.6'/%3E%3Ccircle cx='70' cy='66' r='1.8' fill='white' fill-opacity='.5'/%3E%3C/svg%3E");
+    animation: hwSnow 7s linear infinite; }
+  .k-mix .hw-fx { animation: hwSnow 2.5s linear infinite; } /* 비나 눈: 눈송이가 빠르게 */
+  .k-sun .hw-fx { background: radial-gradient(circle at 80% 72%, rgba(255,240,190,.75), rgba(255,220,140,.25) 14%, transparent 34%); animation: hwSun 6s ease-in-out infinite alternate; }
+  .hw-n.k-sun .hw-fx { background: radial-gradient(circle at 82% 16%, rgba(255,245,200,.7), rgba(255,230,160,.2) 13%, transparent 30%); }
+  .night.k-sun .hw-fx { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Ccircle cx='20' cy='30' r='1' fill='white' fill-opacity='.8'/%3E%3Ccircle cx='80' cy='14' r='.8' fill='white' fill-opacity='.6'/%3E%3Ccircle cx='96' cy='80' r='1.1' fill='white' fill-opacity='.7'/%3E%3Ccircle cx='44' cy='96' r='.7' fill='white' fill-opacity='.5'/%3E%3C/svg%3E"); animation: hwSun 5s ease-in-out infinite alternate; }
+  .k-cloud .hw-fx { background: radial-gradient(ellipse 60% 30% at 20% 30%, rgba(255,255,255,.22), transparent 70%), radial-gradient(ellipse 50% 24% at 75% 60%, rgba(255,255,255,.16), transparent 70%);
+    background-size: 200% 100%; animation: hwCloud 40s linear infinite alternate; }
+  @keyframes hwRain { to { background-position: 0 60px, 0 100px; } }
+  @keyframes hwSnow { to { background-position: 50px 150px, -90px 180px; } }
+  @keyframes hwSun { from { opacity: .7; } to { opacity: 1; } }
+  @keyframes hwCloud { to { background-position: 100% 0; } }
+  @media (prefers-reduced-motion: reduce) { .hw-fx { animation: none !important; } }
+  /* 가운데 경로: 수도권 → 충청 → 전북 → 광주 */
+  #bg .hw-route { position: absolute; left: calc(50% - 20px); top: 13.5%; height: 73%; width: 40px; overflow: visible; } /* #bg svg(배경 그림) 크기 규칙보다 우선 */
+  .hw-route path { fill: none; stroke: rgba(255,255,255,.75); stroke-width: 2.5; stroke-dasharray: 1 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .hw-dot { position: absolute; left: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,.25); }
+  .hw-dot.mid { width: 8px; height: 8px; margin: -4px 0 0 -4px; opacity: .85; }
+  .hw-dot.wet { background: #7fb6ff; box-shadow: 0 0 0 5px rgba(127,182,255,.35); }
+  .hw-place { position: absolute; left: 22px; right: 22px; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.35); pointer-events: auto; cursor: pointer; }
+  .hw-place .w1 { font-size: 12px; opacity: .9; }
+  .hw-place .w2 { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+  .hw-place .w2 .ic { font-size: 30px; line-height: 1; } .hw-place .w2 b { font-size: 34px; font-weight: 800; }
+  .hw-place .w3 { font-size: 14px; font-weight: 700; margin-top: 2px; }
+  .hw-nt { top: 27%; } .hw-st { bottom: calc(26px + env(safe-area-inset-bottom)); }
+  .hw-card { position: absolute; left: 16px; right: 16px; top: 52%; transform: translateY(-50%); padding: 12px 14px; border-radius: 16px; background: var(--homebox);
+    border: 1px solid var(--homeline); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; cursor: pointer; color: var(--homecopy1); word-break: keep-all; }
+  .hw-card .c1 { font-family: "Gowun Batang", "Nanum Myeongjo", serif; font-size: 13px; }
+  .hw-card .c2 { font-family: "Gowun Batang", "Nanum Myeongjo", serif; font-size: 23px; font-weight: 700; color: var(--homecopy2); margin-top: 2px; }
+  .hw-card .c3 { font-size: 12.5px; margin-top: 4px; opacity: .85; }
+  .hw-card .cm { font-size: 12.5px; margin-top: 6px; color: #2f7bff; font-weight: 800; }
+  .hw-card .cw { font-size: 12px; margin-top: 6px; padding: 5px 8px; border-radius: 8px; background: rgba(245,158,11,.2); color: #b45309; font-weight: 800; }
   #main { position: relative; z-index: 1; }
   /* ===== 지도 화면: 메뉴 줄 아래 전체 ===== */
   #map { position: fixed; left: 0; right: 0; top: var(--toph, 56px); bottom: 0; z-index: 2; }
@@ -266,6 +323,34 @@
   .map-sheet .ms-list button small { font-size: 11px; font-weight: 500; color: var(--mv-muted, #8b94a3); white-space: nowrap; }
   .map-sheet .ms-list button.on { border-color: var(--mv-accent, #f5b301); background: rgba(245,179,1,.14); }
   .map-sheet .ms-none { padding: 4px 12px 14px; font-size: 13px; color: var(--mv-muted, #8b94a3); }
+  /* 날씨 예보 창 */
+  .wx-sheet { max-height: 72vh; overflow-y: auto; overscroll-behavior: contain; }
+  .wx-sheet .ms-head { position: sticky; top: 0; background: inherit; z-index: 1; }
+  .wx-body { padding: 0 12px 12px; font-size: 13px; }
+  .wx-body .muted { color: var(--mv-muted, #8b94a3); padding: 6px 0; }
+  .wx-body .ic { font-size: 18px; line-height: 1; }
+  .wx-body .ic.big { font-size: 30px; }
+  .wx-now { display: flex; align-items: center; gap: 8px; padding: 4px 0 10px; }
+  .wx-now b { font-size: 24px; }
+  .wx-now span:last-child { font-size: 12px; color: var(--mv-muted, #8b94a3); }
+  /* 표: 날짜 칸은 좁게 고정, 오전·오후(·기온) 칸은 같은 너비로 나눠 위 제목과 아래 칸이 같은 선에 오게 */
+  .wx-days { width: 100%; border-collapse: collapse; margin-bottom: 10px; table-layout: fixed; }
+  .wx-days th, .wx-days td { padding: 6px 4px; border-top: 1px solid var(--mv-glassln, rgba(255,255,255,.1)); text-align: center; vertical-align: middle; overflow: hidden; }
+  .wx-days th:first-child { width: 66px; }
+  .wx-mid th:last-child { width: 64px; }
+  .wx-days tr:first-child th { border-top: 0; font-size: 11px; color: var(--mv-muted, #8b94a3); font-weight: 600; text-align: center; }
+  .wx-days th { text-align: left; font-weight: 800; white-space: nowrap; }
+  .wx-days tr:first-child th:first-child { text-align: left; }
+  .wx-days th small { display: block; font-weight: 500; font-size: 10.5px; color: var(--mv-muted, #8b94a3); }
+  .wx-days td b { display: block; font-size: 13px; margin-top: 2px; }
+  .wx-days td small { display: block; font-size: 10.5px; color: var(--mv-muted, #8b94a3); }
+  .wx-days td.none { color: var(--mv-muted, #8b94a3); }
+  .wx-mid td small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wx-hours { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; }
+  .wx-h { flex: 0 0 auto; min-width: 46px; text-align: center; padding: 6px 4px; border-radius: 10px; background: rgba(127,127,127,.1); display: flex; flex-direction: column; gap: 2px; align-items: center; }
+  .wx-h small { font-size: 10.5px; color: var(--mv-muted, #8b94a3); white-space: nowrap; }
+  .wx-warnline { padding: 8px 10px; border-radius: 10px; background: rgba(245,158,11,.15); color: #d97706; font-weight: 700; font-size: 12px; margin-bottom: 8px; }
+  .wx-src { font-size: 10.5px; color: var(--mv-muted, #8b94a3); }
   body.map-mode #favs, body.map-mode #route, body.map-mode #player, body.map-mode #feed, body.map-mode #menuTools, body.map-mode #bg, body.map-mode #banner { display: none !important; }
   body.map-mode { overflow: hidden; }
   body.food-mode #favs, body.food-mode #route, body.food-mode #player, body.food-mode #feed, body.food-mode #menuTools, body.food-mode #bg { display: none !important; }
@@ -458,6 +543,17 @@
     <g stroke="#ffffff" stroke-opacity=".12" stroke-width=".8"><path d="M70 303 L68 330"/><path d="M230 337 L231 370"/><path d="M150 404 L149 440"/></g>
     <rect width="280" height="620" fill="url(#d-fade)"/>
   </svg>
+  <!-- 날씨 연동 화면 (위 수도권, 아래 광주). 날씨 자료가 있으면 위의 그림·문구 대신 보임 -->
+  <div class="hw" id="homeWx" hidden>
+    <div class="hw-sky hw-n"><div class="hw-fx"></div></div>
+    <div class="hw-sky hw-s"><div class="hw-fx"></div></div>
+    <svg class="hw-route" viewBox="0 0 40 100" preserveAspectRatio="none"><path d="M20 0 C 14 18, 27 30, 20 39 S 19 52, 20 66 S 22 88, 20 100"/></svg>
+    <div class="hw-dot" style="top:13.5%"></div><div class="hw-dot mid" data-r="충청" style="top:42%"></div>
+    <div class="hw-dot mid" data-r="전북" style="top:62%"></div><div class="hw-dot" style="top:86.5%"></div>
+    <div class="hw-place hw-nt" data-go="sudo"></div>
+    <div class="hw-card" data-go="korea"></div>
+    <div class="hw-place hw-st" data-go="gwangju"></div>
+  </div>
   <div class="home-copy">
     <div class="l1">당신을 지켜보는<br>수많은 사람들을 위해</div>
     <div class="l2">오늘도, 안전운전.</div>
@@ -559,6 +655,7 @@
     <div><b>CCTV · 정체 · 사고</b><span>its.go.kr · 월 50,000건 한도</span></div>
     <div><b>충전소</b><span>2026-11-30 ~ 2028-11-30 · data.go.kr · 일 100,000건 한도</span></div>
     <div><b>휴게소</b><span>data.ex.co.kr · 공개 시험용 키(test)</span></div>
+    <div><b>날씨 (지도)</b><span>data.go.kr 기상청 단기예보·중기예보·기상특보 · 서비스별 일 10,000건 한도</span></div>
   </div>
   <h3>📹 ITS 인증키 (CCTV)</h3>
   <p><a href="https://www.its.go.kr/opendata/" target="_blank" rel="noopener">국가교통정보센터(ITS) 공공데이터</a>에서 받은 CCTV 화상자료 인증키예요.</p>
@@ -3160,6 +3257,7 @@
   function mapRegionSet(name, box) {
     if (mapRegion && mapRegion.name !== name) { quickCtl.abort(); quickCtl = new AbortController(); quickQueue.clear(); } // 이전 지역 요청은 끊고 새 지역부터
     mapRegion = { name, box }; mapQuick();
+    if (wx.on) wxLoad(name); // 날씨를 켜 두었으면 이 지도 도시 날씨도
   }
   function jamPaint() {
     $('#jamInfo').innerHTML = jamInfoHtml();
@@ -3765,7 +3863,7 @@
     trafficTick(false); // 사고·정체: 돌아오면 바로 다시 받기 (3분 지났으면 새로)
     if (state.mode === 'ev') { evOpen(); return; }
     evBgKick(); // 전기차충전도 돌아오면 바로
-    if (state.mode === 'map' && window.MapView && window.MapView.locStart) { window.MapView.locStart(); mapQuick(); } // 지도로 돌아오면 위치 다시 받기
+    if (state.mode === 'map' && window.MapView && window.MapView.locStart) { window.MapView.locStart(); mapQuick(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); } // 지도로 돌아오면 위치·날씨 다시
     if (state.mode === 'inc' || state.mode === 'jam' || state.mode === 'map' || state.mode === 'food') return;
     // 오래 열어둔 탭으로 돌아오면 목록 유효기간 확인
     const mem = state.index.ex;
@@ -3774,7 +3872,7 @@
   });
 
   // 🗺 지도: 처음 열 때만 지도 자료(map-data.js)와 그리는 코드(map.js)를 불러옴
-  const MAP_VER = '1202-8'; // 지도 파일(map.js·map-data.js) 버전
+  const MAP_VER = '1202-10'; // 지도 파일(map.js·map-data.js) 버전
   let mapLoading = null;
   const loadScript = src => new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => fail(new Error(src + '를 불러오지 못했어요')); document.head.appendChild(s); });
   // ---------- 지도: 경로 위 CCTV 아이콘 + IC·JC나 아이콘을 누르면 아래 창에서 영상 ----------
@@ -3796,6 +3894,7 @@
   function mapSheetClose() {
     if (mapSheet.handle) { mapSheet.handle.destroy(); mapSheet.handle = null; }
     if (mapSheet.el) { mapSheet.el.remove(); mapSheet.el = null; }
+    mapSheet.wx = null;
   }
   const camsNear = (lat, lng, maxM, n) => (indexList('ex') || []).map(c => ({ c, m: meters({ x: lng, y: lat }, c) })).filter(x => x.m <= maxM).sort((a, b) => a.m - b.m).slice(0, n);
   function mapSheetPlay(id) {
@@ -3829,18 +3928,357 @@
     if (!indexList('ex')) { loadIndex('ex').then(() => { if (state.mode === 'map') mapOnIc(name, lat, lng); }).catch(() => {}); return; }
     mapSheetOpen(`${name} 근처 CCTV`, camsNear(lat, lng, 3000, 3), '3km 안에 고속도로 CCTV가 없어요');
   }
-  const mapCtx = { roads: ROAD_LINES, marks: TR_MARKS, traffic: mapTraffic, cams: mapCams, onCam: mapOnCam, onIc: mapOnIc, onTap: mapSheetClose, onRegion: mapRegionSet };
+  // =====================================================================
+  // 🌤 지도 날씨 (기상청 공공데이터: 초단기예보 = 지금~6시간, 단기예보 = 오늘~모레 1시간 간격, 중기예보 = 4~10일, 기상특보)
+  // 지도에서 날씨를 켜 둔 동안만 받음. 요청에는 미리 정한 도시·경로 좌표(5km 격자)만 보냄 (내 위치는 보내지 않음)
+  // =====================================================================
+  const WX_API = 'https://apis.data.go.kr/1360000/';
+  const DEFAULT_WX_KEY = 'f52be3b0e502e99c69aeb7b7db55d9ff7b8f9a35eb046e4d3aa94089e7ff79cd';
+  const wxKey = () => store.str('wx.key') || DEFAULT_WX_KEY;
+  const p2 = n => String(n).padStart(2, '0');
+  const ymdOf = d => `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}`;
+  const dayAfter = n => { const d = new Date(); d.setDate(d.getDate() + n); return ymdOf(d); };
+  // 위경도 → 기상청 격자(5km) 번호 (기상청 단기예보 안내서의 람베르트 정각원추 도법)
+  function wxGrid(lat, lng) {
+    const RE = 6371.00877 / 5.0, DEG = Math.PI / 180, s1 = 30 * DEG, s2 = 60 * DEG, olon = 126 * DEG, olat = 38 * DEG;
+    let sn = Math.tan(Math.PI / 4 + s2 / 2) / Math.tan(Math.PI / 4 + s1 / 2); sn = Math.log(Math.cos(s1) / Math.cos(s2)) / Math.log(sn);
+    let sf = Math.tan(Math.PI / 4 + s1 / 2); sf = Math.pow(sf, sn) * Math.cos(s1) / sn;
+    const ro = RE * sf / Math.pow(Math.tan(Math.PI / 4 + olat / 2), sn), ra = RE * sf / Math.pow(Math.tan(Math.PI / 4 + lat * DEG / 2), sn);
+    let th = lng * DEG - olon; if (th > Math.PI) th -= 2 * Math.PI; if (th < -Math.PI) th += 2 * Math.PI; th *= sn;
+    return { nx: Math.floor(ra * Math.sin(th) + 43 + 0.5), ny: Math.floor(ro - ra * Math.cos(th) + 136 + 0.5) };
+  }
+  // 지도별 날씨 도시 [이름, 위도, 경도, 중기기온 지역번호, 중기육상 지역]
+  const WX_LAND = { sudo: '11B00000', cn: '11C20000', jb: '11F10000', gj: '11F20000' };
+  const WC = { 서울: [37.5665, 126.978, '11B10101', 'sudo'], 인천: [37.4563, 126.7052, '11B20201', 'sudo'], 수원: [37.2636, 127.0286, '11B20601', 'sudo'], 평택: [36.9921, 127.1129, '11B20606', 'sudo'],
+    고양: [37.6584, 126.832, '11B20302', 'sudo'], 성남: [37.4201, 127.1267, '11B20605', 'sudo'], 천안: [36.8151, 127.1139, '11C20301', 'cn'], 당진: [36.8898, 126.6459, '11C20104', 'cn'],
+    서산: [36.7848, 126.4503, '11C20101', 'cn'], 보령: [36.3334, 126.6128, '11C20201', 'cn'], 대전: [36.3504, 127.3845, '11C20401', 'cn'], 논산: [36.1871, 127.0987, '11C20602', 'cn'],
+    군산: [35.9676, 126.7366, '21F10501', 'jb'], 전주: [35.8242, 127.148, '11F10201', 'jb'], 정읍: [35.5699, 126.8559, '21F10601', 'jb'], 광주: [35.1595, 126.8526, '11F20501', 'gj'],
+    나주: [35.0159, 126.7108, '11F20503', 'gj'], 장성: [35.3018, 126.7848, '11F20502', 'gj'], 담양: [35.3211, 126.9882, '11F20501', 'gj'], 광산: [35.1395, 126.7937, '11F20501', 'gj'],
+    종로: [37.5735, 126.979, '11B10101', 'sudo'], 마포: [37.5663, 126.9019, '11B10101', 'sudo'], 구로: [37.4954, 126.8874, '11B10101', 'sudo'], 강남: [37.5172, 127.0473, '11B10101', 'sudo'],
+    송파: [37.5145, 127.1059, '11B10101', 'sudo'], 노원: [37.6542, 127.0568, '11B10101', 'sudo'] };
+  const WX_CITIES = { korea: ['서울', '인천', '수원', '평택', '천안', '당진', '서산', '보령', '대전', '논산', '군산', '전주', '정읍', '광주'],
+    sudo: ['서울', '인천', '수원', '고양', '성남', '평택'], seoul: ['종로', '마포', '구로', '강남', '송파', '노원'], gwangju: ['광주', '광산', '나주', '장성', '담양'] };
+  const WX_TIMES = [['now', '지금'], ['h3', '3시간 뒤'], ['d1am', '내일 오전'], ['d1pm', '내일 오후'], ['d2am', '모레 오전'], ['d2pm', '모레 오후']];
+  const wx = { on: store.str('wx.on') === '1', time: 'now', ultra: new Map(), vil: new Map(), mid: new Map(), warn: null, warnAt: 0, err: '', busy: 0, timer: null, city: null };
+  const wxQueue = makeLimiter(6);
+  async function wxGet(path, params, signal) {
+    const p = new URLSearchParams({ serviceKey: wxKey(), pageNo: 1, dataType: 'JSON', ...params });
+    const { res, text } = await getText(`${WX_API}${path}?${p}`, { timeout: 20000, signal });
+    let j = null; try { j = JSON.parse(text); } catch {}
+    if (!j) throw new Error(/SERVICE.?KEY/i.test(text) ? '날씨 인증키가 아직 승인되지 않았어요' : `날씨 서버 오류${res.ok ? '' : ` (HTTP ${res.status})`}`);
+    const h = j.response && j.response.header;
+    if (h && h.resultCode === '03') return []; // 자료 없음
+    if (!h || h.resultCode !== '00') throw new Error((h && h.resultMsg) || '날씨 응답을 읽지 못했어요');
+    let items = j.response.body && j.response.body.items; items = items && (items.item || items);
+    return isArr(items) ? items : items ? [items] : [];
+  }
+  const wxBusy = async fn => { wx.busy++; try { return await fn(); } finally { wx.busy--; mapWeatherPaint(); } };
+  // 발표 시각: 초단기예보는 매시 30분 발표(45분부터 받음), 단기예보는 02·05·08·11·14·17·20·23시(10분 뒤부터)
+  const ultraBase = () => { const d = new Date(Date.now() - 46 * 60000); return { base_date: ymdOf(d), base_time: p2(d.getHours()) + '30' }; };
+  const vilBase = () => { const d = new Date(Date.now() - 15 * 60000); let b = [23, 20, 17, 14, 11, 8, 5, 2].find(x => x <= d.getHours()); if (b == null) { d.setDate(d.getDate() - 1); b = 23; } return { base_date: ymdOf(d), base_time: p2(b) + '00' }; };
+  const gkey = g => `${g.nx},${g.ny}`;
+  // 시간별로 묶기: { 'YYYYMMDDHHMM': { 항목: 값 } } → 시간 순 배열
+  const wxHours = items => { const m = new Map(); for (const it of items) { const k = it.fcstDate + it.fcstTime; if (!m.has(k)) m.set(k, { date: it.fcstDate, time: it.fcstTime }); m.get(k)[it.category] = it.fcstValue; } return [...m.values()].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)); };
+  function wxUltra(g) { // 지금~6시간 (기온 T1H, 1시간 강수 RN1, 하늘 SKY, 강수형태 PTY, 습도 REH, 풍속 WSD)
+    const k = gkey(g), c = wx.ultra.get(k), base = ultraBase();
+    if (c && c.base === base.base_date + base.base_time) return Promise.resolve(c);
+    return shared(`wxu:${k}:${base.base_time}`, sig => wxQueue.run(() => wxBusy(async () => {
+      const hours = wxHours(await wxGet('VilageFcstInfoService_2.0/getUltraSrtFcst', { numOfRows: 60, ...base, nx: g.nx, ny: g.ny }, sig));
+      const out = { base: base.base_date + base.base_time, hours }; wx.ultra.set(k, out); return out;
+    }), sig));
+  }
+  function wxVil(g) { // 오늘~모레 1시간 간격 (기온 TMP, 강수확률 POP, 강수형태 PTY, 1시간 강수량 PCP, 1시간 적설 SNO, 하늘 SKY, 풍속 WSD, 습도 REH)
+    const k = gkey(g), c = wx.vil.get(k), base = vilBase();
+    if (c && c.base === base.base_date + base.base_time) return Promise.resolve(c);
+    return shared(`wxv:${k}:${base.base_date}${base.base_time}`, sig => wxQueue.run(() => wxBusy(async () => {
+      const hours = wxHours(await wxGet('VilageFcstInfoService_2.0/getVilageFcst', { numOfRows: 1300, ...base, nx: g.nx, ny: g.ny }, sig)); // 글피까지 약 1,050줄
+      const out = { base: base.base_date + base.base_time, baseTime: base.base_time, hours }; wx.vil.set(k, out); return out;
+    }), sig));
+  }
+  // 중기예보(4~10일): 가장 최근에 나온 발표(06시·18시)를 찾아 씀. 발표 직후엔 자료가 늦게 열려서 이전 발표로
+  function wxMid(code, land) {
+    const k = code + '|' + land, c = wx.mid.get(k); if (c && Date.now() - c.t < 3 * 3600000) return Promise.resolve(c);
+    return shared(`wxm:${k}`, sig => wxBusy(async () => {
+      const now = new Date(), cands = [];
+      for (let back = 0; back < 3; back++) { const d = new Date(now); d.setDate(d.getDate() - back); for (const hh of ['18', '06']) { const t = new Date(d); t.setHours(+hh, 30, 0, 0); if (t <= now) cands.push(ymdOf(d) + hh + '00'); } }
+      for (const tmFc of cands) {
+        const [ta] = await wxGet('MidFcstInfoService/getMidTa', { numOfRows: 1, regId: code, tmFc }, sig);
+        if (!ta) continue;
+        const [ld] = await wxGet('MidFcstInfoService/getMidLandFcst', { numOfRows: 1, regId: WX_LAND[land], tmFc }, sig);
+        const out = { t: Date.now(), tmFc, ta, ld: ld || {} }; wx.mid.set(k, out); return out;
+      }
+      throw new Error('중기예보를 찾지 못했어요');
+    }));
+  }
+  function wxWarn() { // 기상특보 현황 (30분마다)
+    if (wx.warn && Date.now() - wx.warnAt < 30 * 60000) return Promise.resolve(wx.warn);
+    return shared('wxw', sig => wxBusy(async () => {
+      const [it] = await wxGet('WthrWrnInfoService/getPwnStatus', { numOfRows: 1 }, sig);
+      const raw = String((it && it.t6) || '').split(/\r?\n/).map(s => s.replace(/^\s*o\s*/, '').trim()).filter(s => s && !/^없음/.test(s));
+      const FIX = { 강원도: '강원특별자치도', 전라북도: '전북특별자치도', 제주도: '제주특별자치도' };
+      // 앱 경로가 지나는 시·도만 (강원·경북·제주 등과 바다 특보는 뺌)
+      const ROUTE_PROV = ['서울특별시', '인천광역시', '경기도', '충청남도', '전북특별자치도', '광주광역시', '전라남도'];
+      const provinces = new Set(), subs = new Set(), lines = [];
+      for (const l of raw) {
+        const i = l.indexOf(':'); if (i < 0) continue;
+        const head = l.slice(0, i).trim(), kept = [];
+        for (const m of l.slice(i + 1).matchAll(/([가-힣]+(?:특별자치시|특별자치도|특별시|광역시|도))(?:\(([^)]*)\))?/g)) {
+          const prov = FIX[m[1]] || m[1]; if (!ROUTE_PROV.includes(prov)) continue;
+          kept.push(m[0]); provinces.add(prov);
+          if (m[2]) m[2].split(',').map(s => s.trim().replace(/(평지|산지|남부|북부|동부|서부|중부|내륙|해안|서해안|동해안)$/g, '')).filter(Boolean).forEach(s => subs.add(s));
+        }
+        if (kept.length) lines.push(`${head} : ${kept.join(', ')}`);
+      }
+      wx.warn = { lines, provinces: [...provinces], subs: [...subs], tm: it && it.tmFc }; wx.warnAt = Date.now(); return wx.warn;
+    }));
+  }
+  // 경로를 따라 약 22km마다 날씨를 확인할 지점 (구간 선 조각 + 가운데 격자)
+  let wxSamples = null;
+  function wxRouteSamples() {
+    if (wxSamples) return wxSamples;
+    const out = [], seen = new Set();
+    for (const r of EV_ROUTES) for (const s of r.segs) {
+      if (seen.has(s.path)) continue; seen.add(s.path);
+      const total = pathLen(s.path), n = Math.max(1, Math.round(total / 0.2));
+      for (let i = 0; i < n; i++) {
+        const lo = total * i / n, hi = total * (i + 1) / n, pts = cutLine(s.path, lo, hi), mid = cutLine(s.path, (lo + hi) / 2, (lo + hi) / 2)[0];
+        out.push({ pts, lat: mid[0], lng: mid[1], g: wxGrid(mid[0], mid[1]) });
+      }
+    }
+    return (wxSamples = out);
+  }
+  // 값 읽기
+  const wxAmt = s => { s = String(s == null ? '' : s); if (!s || /없음/.test(s)) return 0; const m = /[\d.]+/.exec(s); return !m ? 0 : /미만/.test(s) ? 0.5 : +m[0]; };
+  const WX_RANK = { rain: 1, mix: 2, snow: 3 };
+  const ptyKind = v => ({ 1: 'rain', 2: 'mix', 3: 'snow', 4: 'rain', 5: 'rain', 6: 'mix', 7: 'snow' })[+v] || '';
+  function wxIcon(kind, sky, hour) {
+    if (kind === 'rain') return '🌧️'; if (kind === 'mix') return '🌨️'; if (kind === 'snow') return '❄️';
+    const night = hour < 6 || hour >= 19;
+    return +sky === 4 ? '☁️' : +sky === 3 ? (night ? '☁️' : '⛅') : (night ? '🌙' : '☀️');
+  }
+  const wfIcon = wf => /눈/.test(wf || '') ? (/비/.test(wf) ? '🌨️' : '❄️') : /비|소나기/.test(wf || '') ? '🌧️' : /흐림/.test(wf || '') ? '☁️' : /구름/.test(wf || '') ? '⛅' : '☀️';
+  const amtText = (rain, snow) => [rain > 0 ? `${rain < 1 ? '1mm 미만' : Math.round(rain * 10) / 10 + 'mm'}` : '', snow > 0 ? `❄${snow < 1 ? '1cm 미만' : Math.round(snow * 10) / 10 + 'cm'}` : ''].filter(Boolean).join(' ');
+  // 오전(0~12시)·오후(12~24시) 요약: 가장 나쁜 강수 형태, 최고 강수확률, 강수량·적설 합계, 기온 범위
+  function wxPeriod(hours, date, pm) {
+    const hs = (hours || []).filter(h => h.date === date && (pm ? +h.time >= 1200 : +h.time < 1200)); if (!hs.length) return null;
+    let kind = '', pop = 0, rain = 0, snow = 0, tmin = Infinity, tmax = -Infinity; const skies = {};
+    for (const h of hs) {
+      const k = ptyKind(h.PTY); if (k && (!kind || WX_RANK[k] > WX_RANK[kind])) kind = k;
+      pop = Math.max(pop, +h.POP || 0); rain += wxAmt(h.PCP); snow += wxAmt(h.SNO);
+      if (h.TMP != null) { tmin = Math.min(tmin, +h.TMP); tmax = Math.max(tmax, +h.TMP); }
+      skies[h.SKY] = (skies[h.SKY] || 0) + 1;
+    }
+    const sky = Object.keys(skies).sort((a, b) => skies[b] - skies[a])[0];
+    return { kind, pop, rain, snow, tmin, tmax, icon: wxIcon(kind, sky, pm ? 14 : 9) };
+  }
+  // 지금(또는 3시간 뒤) 한 시간: 초단기예보
+  function wxNow(g, ahead = 0) {
+    const u = wx.ultra.get(gkey(g)); if (!u || !u.hours.length) return null;
+    const h = u.hours[Math.min(ahead, u.hours.length - 1)], kind = ptyKind(h.PTY), rain = wxAmt(h.RN1);
+    return { kind, rain, snow: 0, temp: h.T1H != null ? Math.round(+h.T1H) : null, icon: wxIcon(kind, h.SKY, +String(h.time).slice(0, 2)), reh: h.REH, wsd: h.WSD };
+  }
+  // 경로 띠·도시 표에 쓸 그 시간 날씨
+  function wxAt(g, time) {
+    if (time === 'now' || time === 'h3') return wxNow(g, time === 'h3' ? 3 : 0);
+    const v = wx.vil.get(gkey(g)); if (!v) return null;
+    return wxPeriod(v.hours, dayAfter(time[1] === '1' ? 1 : 2), time.endsWith('pm'));
+  }
+  // 지금 보는 지도에 필요한 자료 받기 (켜 둔 동안만)
+  function wxLoad(layer) {
+    if (!wx.on || state.mode !== 'map' || document.hidden) return;
+    wx.err = '';
+    const fail = e => { if (!isAbort(e)) { wx.err = e.message; mapWeatherPaint(); } };
+    wxWarn().then(mapWeatherPaint, fail);
+    const grids = new Map();
+    for (const n of WX_CITIES[layer] || []) { const c = WC[n]; const g = wxGrid(c[0], c[1]); grids.set(gkey(g), g); }
+    for (const s of wxRouteSamples()) grids.set(gkey(s.g), s.g);
+    const daily = wx.time.startsWith('d');
+    for (const g of grids.values()) (daily ? wxVil(g) : wxUltra(g)).then(mapWeatherPaint, fail);
+    if (!daily) for (const n of WX_CITIES[layer] || []) { const c = WC[n]; wxUltra(wxGrid(c[0], c[1])).catch(() => {}); }
+  }
+  function wxSchedule() { // 켜 둔 동안 10분마다 확인 (발표가 바뀌었을 때만 새로 받음)
+    clearTimeout(wx.timer);
+    if (!wx.on || state.mode !== 'map') return;
+    wx.timer = setTimeout(() => { wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); }, 10 * 60000);
+  }
+  let wxPaintT = 0; // 자료가 여러 개 연달아 오면 한 번만 다시 그림
+  function mapWeatherPaint() {
+    clearTimeout(wxPaintT);
+    wxPaintT = setTimeout(() => {
+      if (state.mode === 'map' && window.MapView && window.MapView.weather) window.MapView.weather();
+      if (mapSheet.wx && mapSheet.el && WC[mapSheet.wx]) mapSheet.el.innerHTML = wxCityHtml(mapSheet.wx, wxGrid(WC[mapSheet.wx][0], WC[mapSheet.wx][1]));
+    }, 250);
+  }
+  // 지도에 넘기는 날씨: 도시 표, 경로 비·눈 띠, 특보
+  function mapWeather(layer) {
+    const cities = [];
+    if (wx.on) for (const n of WX_CITIES[layer] || []) {
+      const c = WC[n], g = wxGrid(c[0], c[1]), w = wxAt(g, wx.time);
+      const temp = !w ? null : w.temp != null ? `${w.temp}°` : isFinite(w.tmin) ? `${Math.round(w.tmin)}~${Math.round(w.tmax)}°` : null;
+      cities.push({ id: n, name: n, lat: c[0], lng: c[1], icon: w ? w.icon : '…', temp, amt: w ? amtText(w.rain, w.snow) : '' });
+    }
+    const bands = [];
+    if (wx.on) for (const s of wxRouteSamples()) { const w = wxAt(s.g, wx.time); if (w && w.kind) bands.push({ kind: w.kind, pts: s.pts }); }
+    return { on: wx.on, time: wx.time, times: WX_TIMES, loading: wx.busy > 0, err: wx.err, cities, bands, warn: wx.on ? wx.warn : null };
+  }
+  function wxSet(o) {
+    if ('on' in o) { wx.on = !!o.on; store.set('wx.on', wx.on ? '1' : '0'); if (!wx.on) { clearTimeout(wx.timer); if (mapSheet.wx) mapSheetClose(); } }
+    if ('time' in o) wx.time = o.time;
+    mapWeatherPaint(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule();
+    if (o.city) wxCityOpen(o.city);
+  }
+  // 도시를 누르면: 지금 실황 + 오늘·내일·모레 오전/오후 + 3시간 간격 + 4~10일 (아래 창)
+  const WD = ['일', '월', '화', '수', '목', '금', '토'];
+  const dateLabel = ymd => { const d = new Date(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8)); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; };
+  function wxCityOpen(name) {
+    const c = WC[name]; if (!c) return;
+    const g = wxGrid(c[0], c[1]);
+    mapSheetClose();
+    const el = document.createElement('div'); el.className = 'map-sheet wx-sheet';
+    $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.wx = name;
+    el.addEventListener('click', e => { if (e.target.closest('.ms-x')) mapSheetClose(); });
+    const paint = () => { if (mapSheet.wx === name && mapSheet.el === el) el.innerHTML = wxCityHtml(name, g); };
+    paint();
+    Promise.allSettled([wxUltra(g), wxVil(g), wxMid(c[2], c[3])]).then(paint);
+  }
+  function wxCityHtml(name, g) {
+    const c = WC[name], u = wxNow(g, 0), v = wx.vil.get(gkey(g)), m = wx.mid.get(c[2] + '|' + c[3]);
+    const cell = p => !p ? '<td class="none">-</td>' : `<td><span class="ic">${p.icon}</span><b>${isFinite(p.tmin) ? (p.tmin === p.tmax ? Math.round(p.tmin) : Math.round(p.tmin) + '~' + Math.round(p.tmax)) + '°' : ''}</b><small>${p.pop}%${amtText(p.rain, p.snow) ? ' · ' + amtText(p.rain, p.snow) : ''}</small></td>`;
+    // 단기예보가 하루 종일(20시간 넘게) 있는 날까지 오전/오후로 (보통 글피까지), 그 뒤는 중기예보
+    const fullDay = d => v && v.hours.filter(h => h.date === d && h.TMP != null).length >= 20;
+    const dayN = [0, 1, 2, 3].filter(n => n < 3 || fullDay(dayAfter(n)));
+    const lastShort = dayAfter(dayN[dayN.length - 1]);
+    const days = dayN.map(n => { const d = dayAfter(n); return `<tr><th>${['오늘', '내일', '모레', '글피'][n]}<small>${dateLabel(d)}</small></th>${cell(v && wxPeriod(v.hours, d, false))}${cell(v && wxPeriod(v.hours, d, true))}</tr>`; }).join('');
+    const hrs = v ? v.hours.filter(h => +h.time % 300 === 0 && h.TMP != null && (h.date + h.time) >= ymdOf(new Date()) + p2(new Date().getHours()) + '00').slice(0, 30).map(h => {
+      const k = ptyKind(h.PTY), a = amtText(wxAmt(h.PCP), wxAmt(h.SNO));
+      return `<div class="wx-h"><small>${h.time === '0000' ? dateLabel(h.date).replace(/\(.\)/, '') : +h.time.slice(0, 2) + '시'}</small><span class="ic">${wxIcon(k, h.SKY, +h.time.slice(0, 2))}</span><b>${h.TMP}°</b><small>${a || (h.POP ? h.POP + '%' : '')}</small></div>`;
+    }).join('') : '';
+    let mid = '';
+    if (m) {
+      const base = new Date(+m.tmFc.slice(0, 4), +m.tmFc.slice(4, 6) - 1, +m.tmFc.slice(6, 8)), last = lastShort;
+      for (let n = 3; n <= 10; n++) {
+        const d = new Date(base); d.setDate(d.getDate() + n); const ymd = ymdOf(d);
+        if (ymd <= last || m.ta['taMin' + n] == null) continue;
+        const L = m.ld, am = L['wf' + n + 'Am'] || L['wf' + n], pm = L['wf' + n + 'Pm'] || L['wf' + n], ra = L['rnSt' + n + 'Am'] ?? L['rnSt' + n], rp = L['rnSt' + n + 'Pm'] ?? L['rnSt' + n];
+        mid += `<tr><th>${dateLabel(ymd)}</th><td><span class="ic">${wfIcon(am)}</span><small>${am || ''} ${ra != null ? ra + '%' : ''}</small></td><td><span class="ic">${wfIcon(pm)}</span><small>${pm || ''} ${rp != null ? rp + '%' : ''}</small></td><td><b>${m.ta['taMin' + n]}~${m.ta['taMax' + n]}°</b></td></tr>`;
+      }
+    }
+    const PROV = { sudo: ['서울', '인천', '경기'], cn: ['충청남도', '대전', '세종'], jb: ['전라북도', '전북'], gj: ['광주', '전라남도'] }; // 이 도시가 속한 시·도 특보만
+    const warn = wx.warn && wx.warn.lines.filter(l => l.includes(name) || (PROV[c[3]] || []).some(p => l.includes(p)));
+    return `<div class="ms-head"><b>${esc(name)} 날씨</b><button class="ms-x" title="닫기">✕</button></div><div class="wx-body">
+      ${u ? `<div class="wx-now"><span class="ic big">${u.icon}</span><b>${u.temp}°</b><span>지금 · 1시간 강수 ${u.rain ? amtText(u.rain, 0) : '0mm'} · 습도 ${u.reh ?? '-'}% · 바람 ${u.wsd ?? '-'}m/s</span></div>` : '<div class="wx-now muted">지금 날씨 받는 중…</div>'}
+      <table class="wx-days"><tr><th></th><th>오전</th><th>오후</th></tr>${days}</table>
+      ${hrs ? `<div class="wx-hours">${hrs}</div>` : v ? '' : '<div class="muted">시간별 예보 받는 중…</div>'}
+      ${mid ? `<table class="wx-days wx-mid"><tr><th></th><th>오전</th><th>오후</th><th>기온</th></tr>${mid}</table>` : m ? '' : '<div class="muted">4~10일 예보 받는 중…</div>'}
+      ${warn && warn.length ? `<div class="wx-warnline">⚠ ${esc(warn.join(' / '))}</div>` : ''}
+      <div class="wx-src">기상청 ${v ? `단기예보 ${+v.baseTime.slice(0, 2)}시 발표` : ''}${m ? ` · 중기예보 ${+m.tmFc.slice(8, 10)}시 발표` : ''}${wx.err ? ` · ⚠ ${esc(wx.err)}` : ''}</div></div>`;
+  }
+  // ---------- 메인 화면 날씨: 위 = 수도권(서울), 아래 = 광주. 충청(천안)·전북(전주)은 비·눈이 올 때만 한 줄 ----------
+  // 저장해 둔 요약으로 바로 그리고, 1시간 넘었으면 뒤에서 새로 받음 (4곳 동시에 약 0.5초)
+  wx.hvil = new Map();
+  const HW = [['수도권', '서울'], ['충청', '천안'], ['전북', '전주'], ['광주', '광주']];
+  function hwVil(g) { // 오늘~내일만 가볍게 (약 450줄)
+    const k = gkey(g), base = vilBase(), c = wx.hvil.get(k), full = wx.vil.get(k);
+    if (full && full.base === base.base_date + base.base_time) return Promise.resolve(full); // 지도에서 받아 둔 게 있으면 그것
+    if (c && c.base === base.base_date + base.base_time) return Promise.resolve(c);
+    return shared(`wxh:${k}:${base.base_date}${base.base_time}`, sig => wxGet('VilageFcstInfoService_2.0/getVilageFcst', { numOfRows: 450, ...base, nx: g.nx, ny: g.ny }, sig)
+      .then(items => { const out = { base: base.base_date + base.base_time, hours: wxHours(items) }; wx.hvil.set(k, out); return out; }));
+  }
+  const KNAME = { rain: '비', mix: '비나 눈', snow: '눈' };
+  const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); }; // 받침 있으면 a
+  const whenWord = h => h < 6 ? '새벽' : h < 12 ? '오전' : h < 18 ? '오후' : '저녁';
+  const worstKind = arr => arr.reduce((k, h) => { const x = ptyKind(h.PTY); return x && (!k || WX_RANK[x] > WX_RANK[k]) ? x : k; }, '');
+  function hwRegion(v, u, now) {
+    const hours = (v && v.hours) || [], today = ymdOf(now), hNow = now.getHours(), nowKey = today + p2(hNow) + '00';
+    const after = hours.filter(h => h.date + h.time >= nowKey), rest = after.filter(h => h.date === today), soon = after.slice(0, 6);
+    const wetRest = rest.filter(h => ptyKind(h.PTY)), h0 = u && u.hours && u.hours[0];
+    const nowKind = h0 ? ptyKind(h0.PTY) : (after[0] ? ptyKind(after[0].PTY) : '');
+    const skyNow = h0 ? +h0.SKY : after[0] ? +after[0].SKY : 1;
+    const temp = h0 && h0.T1H != null ? Math.round(+h0.T1H) : after[0] && after[0].TMP != null ? +after[0].TMP : null;
+    const restKind = worstKind(rest), rain = wetRest.reduce((a, h) => a + wxAmt(h.PCP), 0) + (h0 ? wxAmt(h0.RN1) : 0), snow = wetRest.reduce((a, h) => a + wxAmt(h.SNO), 0);
+    const skies = {}; rest.forEach(h => { skies[h.SKY] = (skies[h.SKY] || 0) + 1; });
+    const sky = +(Object.keys(skies).sort((a, b) => skies[b] - skies[a])[0] || skyNow);
+    let desc;
+    if (nowKind) desc = `지금 ${josa(KNAME[nowKind], '이', '가')} 와요`;
+    else if (restKind) desc = `${whenWord(+wetRest[0].time.slice(0, 2))}에 ${josa(KNAME[restKind], '이', '가')} 와요`;
+    else if (hNow >= 18) desc = sky === 1 ? '맑은 저녁이에요' : '구름 낀 저녁이에요';
+    else desc = sky === 1 ? '하루 종일 화창해요' : sky === 3 ? '구름이 많은 하루예요' : '흐린 하루예요';
+    const amt = amtText(rain, snow); if ((nowKind || restKind) && amt) desc += ` · 약 ${amt}`;
+    const tmr = hours.filter(h => h.date === dayAfter(1)), tmrKind = worstKind(tmr), tmrWet = tmr.find(h => ptyKind(h.PTY));
+    return { temp, icon: wxIcon(nowKind, skyNow, hNow), desc, kind: nowKind || worstKind(soon) || (skyNow === 1 ? 'sun' : 'cloud'),
+      restKind: nowKind || restKind, firstWet: nowKind ? hNow : wetRest[0] ? +wetRest[0].time.slice(0, 2) : null, tmrKind, tmrFirst: tmrWet ? +tmrWet.time.slice(0, 2) : null };
+  }
+  function hwBuild(R) {
+    const n = R['수도권'], s = R['광주'], now = new Date();
+    const mids = ['충청', '전북'].filter(k => R[k] && R[k].restKind);
+    let mid = '';
+    if (mids.length) {
+      const k = mids.map(x => R[x].restKind).reduce((a, b) => WX_RANK[b] > WX_RANK[a] ? b : a), first = Math.min(...mids.map(x => R[x].firstWet));
+      mid = `${josa(mids.join('·'), '은', '는')} ${first === now.getHours() ? '지금' : whenWord(first) + '부터'} ${KNAME[k]} 소식이 있어요`;
+    }
+    let tmr = '';
+    if (!n.restKind && !s.restKind) { // 오늘 남은 시간이 맑으면 내일 소식 (충청·전북은 비·눈일 때만이라 같은 기준)
+      const wet = HW.map(x => x[0]).filter(k => R[k] && R[k].tmrKind);
+      if (wet.length) {
+        const k = wet.map(x => R[x].tmrKind).reduce((a, b) => WX_RANK[b] > WX_RANK[a] ? b : a), first = Math.min(...wet.map(x => R[x].tmrFirst));
+        tmr = `내일 ${whenWord(first)}엔 ${wet.length === 4 ? '전 구간' : wet.join('·')}에 ${KNAME[k]} 소식이 있어요`;
+      }
+    }
+    const worst = ['수도권', '충청', '전북', '광주'].map(k => R[k] && R[k].restKind).filter(Boolean).reduce((a, b) => !a || WX_RANK[b] > WX_RANK[a] ? b : a, '');
+    const h = now.getHours();
+    const tip = worst === 'snow' || worst === 'mix' ? '눈길엔 차간 거리를 두 배로 두세요' : worst === 'rain' ? '빗길엔 평소보다 20% 천천히'
+      : h >= 19 || h < 6 ? '밤길엔 졸음운전 조심하세요' : n.kind === 'sun' && s.kind === 'sun' ? '화창한 날, 졸음운전 조심하세요' : '오늘도 졸음운전 조심하세요';
+    const warn = wx.warn && wx.warn.lines.length ? wx.warn.lines[0] : '';
+    return { t: Date.now(), n, s, mid, mids, tmr, tip, warn };
+  }
+  function hwRender(d) {
+    const el = $('#homeWx'); if (!el || !d || !d.n || !d.s) return;
+    const h = new Date().getHours(), night = h < 6 || h >= 19;
+    for (const [k, r, name] of [['n', d.n, '수도권'], ['s', d.s, '광주']]) {
+      $('.hw-' + k, el).className = `hw-sky hw-${k} k-${r.kind || 'sun'}${night ? ' night' : ''}`;
+      $('.hw-' + k + 't', el).innerHTML = `<div class="w1">${name} · ${hhmm(d.t)} 기준</div><div class="w2"><span class="ic">${r.icon}</span><b>${r.temp ?? '-'}°</b></div><div class="w3">${esc(r.desc)}</div>`;
+    }
+    $('.hw-card', el).innerHTML = `<div class="c1">당신을 지켜보는 수많은 사람들을 위해</div><div class="c2">오늘도, 안전운전.</div><div class="c3">${esc(d.tip)}</div>`
+      + (d.mid ? `<div class="cm">${esc(d.mid)}</div>` : '') + (d.tmr ? `<div class="cm">${esc(d.tmr)}</div>` : '') + (d.warn ? `<div class="cw">⚠ ${esc(d.warn)}</div>` : '');
+    $$('.hw-dot[data-r]', el).forEach(x => x.classList.toggle('wet', (d.mids || []).includes(x.dataset.r)));
+    el.hidden = false; $('#bg').classList.add('wx');
+  }
+  let hwBusy = false;
+  function homeWx() {
+    const saved = store.get('wx.home', null, v => isObj(v) && finite(v.t) && isObj(v.n) && isObj(v.s));
+    if (saved) hwRender(saved);
+    if ((saved && Date.now() - saved.t < 3600000) || hwBusy || document.hidden || !navigator.onLine) return; // 1시간 안이면 그대로
+    hwBusy = true;
+    const now = new Date();
+    const jobs = HW.map(([, c]) => { const g = wxGrid(WC[c][0], WC[c][1]); return Promise.all([hwVil(g), wxUltra(g).catch(() => null)]); });
+    Promise.all([Promise.allSettled(jobs), wxWarn().catch(() => null)]).then(([res]) => {
+      const R = {}; HW.forEach(([name], i) => { if (res[i].status === 'fulfilled') R[name] = hwRegion(res[i].value[0], res[i].value[1], now); });
+      if (!R['수도권'] || !R['광주']) return; // 둘 중 하나라도 못 받으면 예전 화면 그대로
+      const d = hwBuild(R); store.set('wx.home', d);
+      if (isHome()) hwRender(d);
+    }).finally(() => { hwBusy = false; });
+  }
+  // 메인 화면 날씨를 누르면: 날씨를 켠 지도로 (위 = 수도권, 아래 = 광주, 가운데 카드 = 전국)
+  let mapPendingRegion = null;
+  $('#homeWx').addEventListener('click', e => {
+    const b = e.target.closest('[data-go]'); if (!b) return;
+    wx.on = true; store.set('wx.on', '1'); mapPendingRegion = b.dataset.go;
+    $('[data-mode=map]').click();
+  });
+  const mapCtx = { roads: ROAD_LINES, marks: TR_MARKS, traffic: mapTraffic, cams: mapCams, onCam: mapOnCam, onIc: mapOnIc, onTap: mapSheetClose, onRegion: mapRegionSet,
+    weather: mapWeather, onWx: wxSet };
   function mapOpen() {
     const box = $('#mapBox');
     trafficTick(false); // 경로 정체 색칠용: 5분 넘은 자료면 새로 받음 (정체 화면과 같은 자료)
-    if (window.MapView) { window.MapView.open(box, mapCtx); mapTrafficPaint(); mapQuick(); return; }
+    const pend = () => { if (mapPendingRegion && window.MapView.region) { window.MapView.region(mapPendingRegion); mapPendingRegion = null; } window.MapView.weather && window.MapView.weather(); };
+    if (window.MapView) { window.MapView.open(box, mapCtx); pend(); mapTrafficPaint(); mapQuick(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); return; }
     if (!mapLoading) {
       box.innerHTML = '<div class="map-msg">지도 불러오는 중…</div>';
       // 버전을 붙여서 부름: map.js를 고쳐 올리면 이 숫자도 바꿔야 휴대폰·설치 앱이 예전 파일을 쓰지 않음
       window.MAP_VER = MAP_VER;
       mapLoading = loadScript(`map-data.js?v=${MAP_VER}`).then(() => loadScript(`map.js?v=${MAP_VER}`));
     }
-    mapLoading.then(() => { box.innerHTML = ''; if (state.mode === 'map') window.MapView.open(box, mapCtx); },
+    mapLoading.then(() => { box.innerHTML = ''; if (state.mode === 'map') { window.MapView.open(box, mapCtx); pend(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); } },
       e => { mapLoading = null; box.innerHTML = `<div class="map-msg">⚠ ${esc(e.message)}<br>index.html과 같은 폴더에 map.js, map-data.js가 있어야 해요.</div>`; });
   }
   function render() {
@@ -3862,7 +4300,7 @@
     $('#jam').hidden = !jamMode;
     if (!incMode) incStopPlayer();
     if (!jamMode) jamStop();
-    if (!mapMode) { mapSheetClose(); if (window.MapView && window.MapView.locStop) window.MapView.locStop(); } // 지도를 떠나면 위치 받기도 끔
+    if (!mapMode) { mapSheetClose(); clearTimeout(wx.timer); if (window.MapView && window.MapView.locStop) window.MapView.locStop(); } // 지도를 떠나면 위치·날씨 받기도 끔
     if (evMode || incMode || jamMode || mapMode || foodMode) {
       $('#routeChips').hidden = true;
       showBanner('');
@@ -3876,6 +4314,7 @@
     renderMenus();
     const menuMode = isMenuView(), home = isHome();
     document.body.classList.toggle('home', home); applyTheme();
+    if (home) homeWx(); // 메인 화면 날씨 (저장된 것으로 바로, 오래됐으면 새로)
     stopOne(true);
     $('#player').hidden = menuMode || home;
     $('#feed').hidden = !menuMode;
