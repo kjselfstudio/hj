@@ -2765,7 +2765,22 @@
   const JAM_TTL = 5 * 60 * 1000, JAM_POLL = 5 * 60 * 1000, JAM_OLD = 10 * 60 * 1000; // ITS 정체 자료가 5분 단위로 만들어져서 5분마다
   const JAM_MIN_DELAY = 20; // 경로 전체 지연(+분)이 이보다 작으면 정체 목록에서 뺌
   const JAM_SPEED = { jam: 30, slow: 30 }, FREE_SPEED = 100; // 정체는 30km/h 미만만 (서행은 보지 않음), 평소 100km/h 기준으로 지연 계산
-  const jamQueue = makeLimiter(4);
+  // 노선 11개를 한꺼번에 요청 (크롬은 같은 서버에 보통 6개씩 보내고 나머지는 자리가 나는 대로).
+  // 한 번에 3개 넘게 실패하면 서버가 버거운 것으로 보고 하루 동안 4개씩으로 돌아감
+  const JAM_PAR = 11, JAM_PAR_SAFE = 4;
+  const jamParOff = store.get('jam.par', null, v => isObj(v) && finite(v.until));
+  let jamPar = jamParOff && jamParOff.until > Date.now() ? JAM_PAR_SAFE : JAM_PAR;
+  let jamQueue = makeLimiter(jamPar);
+  // 노선마다 실제 응답 시간(ms)을 휴대폰에 기억해서 받는 순서를 정함 (최근 값에 1/3 비중). 처음엔 응답 크기로 짐작한 값
+  const JAM_RT0 = { '경부': 30000, '새만금포항': 9000, '수도권제1순환': 7000, '서해안': 6500, '호남': 6000, '평택시흥': 5500, '영동': 5000, '중부': 4000, '호남지선': 2500, '서울세종': 2200, '천안논산': 2000 };
+  const jamRt = Object.assign({}, JAM_RT0, store.get('jam.rt', {}, v => isObj(v)));
+  function jamRtSave(road, ms) { jamRt[road] = Math.round(finite(jamRt[road]) ? jamRt[road] * 2 / 3 + ms / 3 : ms); store.set('jam.rt', jamRt); }
+  // 받는 순서: (지도에서 보는 지역 노선) → 가장 느린 노선(전체 끝나는 시간이 늦어지지 않게 먼저 시작) → 나머지는 빠른 것부터
+  function jamOrder(first = []) {
+    const rest = Object.keys(TR_CODES).filter(rd => !first.includes(rd)).sort((a, b) => (jamRt[a] || 5000) - (jamRt[b] || 5000));
+    const slow = rest.pop();
+    return [...first, ...(slow ? [slow] : []), ...rest];
+  }
   // 노선마다: items, 마지막 요청 시각(reqAt), 마지막 정상 수신(okAt), 교통정보 수집 시각(dataAt). 실패 이유는 jam.err
   const jam = { roads: {}, reqAt: {}, err: {}, open: new Set(), player: null, loading: false, quotaUntil: 0, ver: 0, shown: new Set(), part: {} }; // ver: 속도 자료가 바뀔 때마다 +1, part: 지도용 지역만 먼저 받은 자료
 
@@ -2789,9 +2804,11 @@
       jam.reqAt[road] = Date.now();
       const p = new URLSearchParams({ apiKey: state.key, type: 'ex', routeNo: code, drcType: 'all', getType: 'json' });
       try {
+        const t0 = performance.now();
         const { res, text } = await getText(`${TR_API}?${p}`, { timeout: 60000, signal: sig }); // 경부선처럼 큰 노선은 20~45초
         const { items, dataAt } = jamParse(parseItsList(res, text, '정체'));
         if (!items.length) throw new Error('정체 응답에 쓸 수 있는 구간이 없어요');
+        jamRtSave(road, performance.now() - t0);
         const out = { items, okAt: Date.now(), dataAt };
         jam.roads[road] = out; delete jam.err[road]; jam.ver++;
         return out;
@@ -3129,8 +3146,7 @@
     const { n, signal } = begin('traffic');
     traffic.running = true; jam.loading = true; jam.cycleAt = force ? Date.now() : Date.now() - JAM_TTL; trafficRepaint(); // 이번 갱신에서 받은 노선 수 세기용
     // 지도를 보고 있으면 그 지역을 지나는 노선부터 받음 (나머지는 뒤에서)
-    const first = state.mode === 'map' ? mapRegionRoads() : [];
-    const roads = [...first, ...Object.keys(TR_CODES).filter(rd => !first.includes(rd))];
+    const roads = jamOrder(state.mode === 'map' ? mapRegionRoads() : []);
     // CCTV 목록이 늦게 와도 받는 즉시 카드의 '인근 CCTV' 버튼을 채움
     loadIndex('ex', { signal }).then(() => { if (current('traffic', n)) trafficRepaint(); }).catch(() => {});
     const jobs = [incLoad({ force, signal }).then(trafficRepaint, trafficRepaint),
@@ -3139,6 +3155,10 @@
       if (!current('traffic', n)) return;
       traffic.running = false; jam.loading = false; trafficRepaint();
       const failed = roads.some(rd => jam.err[rd]) || !!inc.err;
+      // 한꺼번에 받다가 3개 넘게 실패하면 (한도 초과 제외) 하루 동안 4개씩 받기로
+      if (jamPar > JAM_PAR_SAFE && roads.filter(rd => jam.err[rd]).length >= 3 && !(jam.quotaUntil > Date.now())) {
+        jamPar = JAM_PAR_SAFE; jamQueue = makeLimiter(jamPar); store.set('jam.par', { until: Date.now() + 24 * 3600 * 1000 });
+      }
       if (failed && traffic.retry < 2 && !(jam.quotaUntil > Date.now())) { traffic.retry++; traffic.timer = setTimeout(() => trafficTick(false), 10000); } // 실패한 것만 10초 뒤 다시
       else { traffic.retry = 0; traffic.timer = setTimeout(() => trafficTick(true), JAM_POLL); }
     });
