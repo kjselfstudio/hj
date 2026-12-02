@@ -111,6 +111,15 @@
     background: var(--mv-glass); border: 1px solid var(--mv-glassln); color: var(--mv-text); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); white-space: nowrap; pointer-events: none; transition: opacity .3s; }
   .mv-toast[hidden] { display: block; opacity: 0; }
   .mv .lbl.cam text { font-size: 10.5px; font-weight: 700; fill: var(--mv-text); text-anchor: start; stroke-width: 3px; }
+  /* 사고 마크: 교통사고 큰 빨강, 고장·장애물 작은 주황. 사고 난 구간이 정체·서행 중이면 둘레가 퍼짐 */
+  .mv .lbl.inc .dot { fill: #e5383b; stroke: #fff; stroke-width: 2.5px; }
+  .mv .lbl.inc.brk .dot { fill: #f08c00; }
+  .mv .lbl.inc text { font-size: 12px; font-weight: 900; fill: #fff; stroke: none; letter-spacing: -.5px; }
+  .mv .lbl.inc.brk text { font-size: 9.5px; }
+  .mv .lbl.inc .halo { fill: rgba(229,56,59,.45); animation: mvPulse 1.4s ease-out infinite; transform-origin: 0 0; }
+  .mv .lbl.inc.brk .halo { fill: rgba(240,140,0,.45); }
+  .mv-legend .l-inc { width: 12px; height: 12px; border-radius: 50%; background: #e5383b; border: 1.5px solid #fff; box-sizing: border-box; }
+  @media (prefers-reduced-motion: reduce) { .mv .lbl.inc .halo { animation: none; } }
   /* 휴게소(보라 네모 + 포크·나이프)·졸음쉼터(회색 동그라미 + Zz). 고른 하행/상행 쪽만 */
   .mv .lbl.rest rect.ic { fill: #8b5cf6; stroke: var(--mv-halo); stroke-width: 1.6px; }
   .mv .lbl.rest.sh rect.ic { fill: #5f6b7d; }
@@ -268,7 +277,7 @@
       ${ctx.traffic && navigator.geolocation ? `<div class="mv-loc"><button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button></div>` : ''}
       <div class="mv-north"><span>N</span></div>
       ${ctx.weather ? '<div class="mv-mode"><button data-v="traffic">교통</button><button data-v="weather">날씨</button></div><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
-      <div class="mv-foot">${ctx.traffic ? '<div class="mv-legend tf"><span><i class="l-tf jam"></i>정체</span><span><i class="l-tf slow"></i>서행</span><span><i class="l-tf ok"></i>원활</span><span><i class="l-tf none"></i>정보 없음</span><span class="mv-tfinfo"></span></div>' : ''}<div class="mv-legend"><span><i class="l-ic"></i>IC·JC</span><span class="lg-sudo"><i class="l-tw"></i>신도시</span>${ctx.rests ? `<span><i class="l-rest">${icon('rest')}</i>휴게소</span><span><i class="l-rest sh">${icon('zzz')}</i>졸음쉼터</span>` : ''}</div><div class="mv-scale"><span></span><b></b></div></div>
+      <div class="mv-foot">${ctx.traffic ? '<div class="mv-legend tf"><span><i class="l-tf jam"></i>정체</span><span><i class="l-tf slow"></i>서행</span><span><i class="l-tf ok"></i>원활</span><span><i class="l-tf none"></i>정보 없음</span>' + (ctx.incidents ? '<span><i class="l-inc"></i>사고</span>' : '') + '<span class="mv-tfinfo"></span></div>' : ''}<div class="mv-legend"><span><i class="l-ic"></i>IC·JC</span><span class="lg-sudo"><i class="l-tw"></i>신도시</span>${ctx.rests ? `<span><i class="l-rest">${icon('rest')}</i>휴게소</span><span><i class="l-rest sh">${icon('zzz')}</i>졸음쉼터</span>` : ''}</div><div class="mv-scale"><span></span><b></b></div></div>
       <div class="mv-attr">경계 통계청(2018)<br>강·위치 © OpenStreetMap<br><span class="mv-ver"></span></div>
       <div class="mv-toast" hidden></div>
       <div class="mv-zoom">${navigator.geolocation ? '<button data-z="me" title="내 위치">◎</button>' : ''}<button data-z="in" title="확대">＋</button><button data-z="out" title="축소">−</button><button data-z="fit" title="처음 크기로">⟲</button></div>`;
@@ -356,6 +365,7 @@
     if (sig !== tfSig) { tfSig = sig; tfParts = parts; tfKey = ''; tfRender(); } // 색이 그대로면 선은 다시 그리지 않음 (안내 글만 바뀜)
     if (!camsDone && ctx.cams) { const list = ctx.cams(); if (list) { camsDone = true; addCamLabels(list); } } // CCTV 목록은 늦게 올 수 있음
     if (!restsDone && ctx.rests) { restsDone = true; addRestLabels(ctx.rests() || []); }
+    syncIncidents();
   }
   // 크게 확대(2.5배 넘게)했을 때는 화면과 그 둘레 한 화면씩 안의 선 조각만 그림 (휴대폰이 경로 전체를 매번 다시 그리지 않게).
   // 움직임이 멈출 때(layout) 다시 고름
@@ -415,6 +425,27 @@
         || (cur === 'seoul' && warn.provinces.includes('서울특별시')) || (cur === 'gwangju' && GJ_GU.has(n) && warn.provinces.includes('광주광역시')));
       p.classList.toggle('wxwarn', hit);
     });
+    if (W) layout();
+  }
+  // 사고 마크: 지금 고른 하행/상행의 교통사고(큰 빨강 '사고')·고장·장애물(작은 주황 '고장'). 확대하지 않아도 보이고 다른 이름표보다 먼저 자리를 잡음.
+  // 사고 난 구간이 정체·서행 중이면 둘레가 퍼지며 깜빡임. 누르면 사고 내용과 가까운 CCTV
+  let incKey = null;
+  function syncIncidents() {
+    if (!ctx.incidents) return;
+    const list = ctx.incidents(dir) || [], key = dir + '|' + list.map(c => c.id + (c.jam ? 'j' : '')).join(';');
+    if (key === incKey) return; incKey = key;
+    labels = labels.filter(o => { if (o.inc) { if (o.g) o.g.remove(); return false; } return true; });
+    for (const c of list) for (const layer of LAYERS) {
+      if (!inBox(layer, c.lat, c.lng, 0.05)) continue;
+      const acc = c.kind === 'acc', R = acc ? 14 : 11;
+      const o = addLabel({ layer, x: px(c.lng), y: py(c.lat), cls: 'inc ' + (acc ? 'acc' : 'brk') + (c.jam ? ' jam' : ''), pri: acc ? 31 : 30, minK: 0, tap: { inc: c.id } });
+      o.inc = true;
+      if (c.jam) el('circle', { class: 'halo', r: R + 3 }, o.g);
+      el('circle', { class: 'dot', r: R }, o.g);
+      el('text', { x: 0, y: 0.5 }, o.g).textContent = acc ? '사고' : '고장';
+      o.w = R * 2 + 2; o.h = R * 2 + 2;
+    }
+    labels.sort((a, b) => b.pri - a.pri);
     if (W) layout();
   }
   // 경로 위 휴게소·졸음쉼터 (IC가 나오는 배율부터). 휴게소는 이름+⚡충전 가능 대수, 졸음쉼터는 더 확대하면 이름
@@ -604,6 +635,7 @@
       const sx = o.x * cam.k + cam.tx + (o.dx || 0), sy = o.y * cam.k + cam.ty + (o.dy || 0);
       let d;
       if (o.tap.wx) { const cy = sy + (o.oy || 0); if (Math.abs(p.x - sx) > o.w / 2 + 6 || Math.abs(p.y - cy) > o.h / 2 + 6) continue; d = 50; }
+      else if (o.tap.inc) { d = Math.hypot(p.x - sx, p.y - sy); if (d > 26) continue; d -= 40; } // 사고 마크가 CCTV·IC보다 먼저 눌림
       else if (o.tap.cam) { d = Math.hypot(p.x - sx, p.y - sy); if (d > 22) continue; }
       else { if (p.x < sx - 14 || p.x > sx + o.w + 4 || Math.abs(p.y - sy) > 14) continue; d = 100 + Math.abs(p.x - sx); }
       if (d < bd) { bd = d; best = o; }
@@ -783,7 +815,7 @@
       // 다른 지도이거나 아직 나올 배율이 아니면 바로 건너뜀 (CCTV 이름표가 수천 개라 겹침 검사를 줄임). 숨김 상태가 바뀔 때만 화면을 건드림
       // 날씨를 켜면 CCTV·IC·신도시는 숨김 (시·구 이름과 날씨 표만)
       // 휴게소·졸음쉼터는 고른 하행/상행 쪽만, 날씨 화면에서는 숨김
-      if (o.layer !== cur || r < o.minK || (o.rdir && o.rdir !== dir) || (o.rest && !showOn[o.rest.kind === 's' ? 'sh' : 'rest']) || (o.tap && o.tap.cam && !showOn.cam) || (wxOn && ((o.tap && (o.tap.cam || o.tap.ic)) || o.pill || o.rest))) { o.vis = false; if (o.g && o.offSet !== true) { o.g.classList.add('off'); o.offSet = true; } continue; }
+      if (o.layer !== cur || r < o.minK || (o.rdir && o.rdir !== dir) || (o.rest && !showOn[o.rest.kind === 's' ? 'sh' : 'rest']) || (o.tap && o.tap.cam && !showOn.cam) || (wxOn && ((o.tap && (o.tap.cam || o.tap.ic)) || o.pill || o.rest || o.inc))) { o.vis = false; if (o.g && o.offSet !== true) { o.g.classList.add('off'); o.offSet = true; } continue; }
       o.dx = 0; o.dy = 0;
       if (o.nameK != null) { // CCTV·휴게소: 이름이 보이는 배율이면 이름까지 한 덩어리로 겹침 검사
         const named = o.named = r >= o.nameK && o.wn > 24;
@@ -875,7 +907,7 @@
       if (!moved && performance.now() - downAt < 300) {
         // 한 번 탭: CCTV 아이콘·IC를 누르면 영상 창, 빈 곳을 누르면 창 닫기
         const hit = tapTarget(p);
-        if (hit) { lastTap = null; if (hit.tap.wx) { if (ctx.onWx) ctx.onWx({ city: hit.tap.wx }); } else if (hit.tap.rest) { if (ctx.onRest) ctx.onRest(hit.tap.rest); } else if (hit.tap.cam) { if (ctx.onCam) ctx.onCam(hit.tap.cam); } else if (ctx.onIc) ctx.onIc(hit.tap.ic, hit.tap.lat, hit.tap.lng); return; }
+        if (hit) { lastTap = null; if (hit.tap.wx) { if (ctx.onWx) ctx.onWx({ city: hit.tap.wx }); } else if (hit.tap.inc) { if (ctx.onInc) ctx.onInc(hit.tap.inc); } else if (hit.tap.rest) { if (ctx.onRest) ctx.onRest(hit.tap.rest); } else if (hit.tap.cam) { if (ctx.onCam) ctx.onCam(hit.tap.cam); } else if (ctx.onIc) ctx.onIc(hit.tap.ic, hit.tap.lat, hit.tap.lng); return; }
         if (ctx.onTap) ctx.onTap();
         if (lastTap && performance.now() - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) { if (follow) followZoom(2); else zoomAt(p.x, p.y, 2, true); lastTap = null; }
         else lastTap = { t: performance.now(), x: p.x, y: p.y };
