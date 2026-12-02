@@ -749,7 +749,7 @@
     cn: { road: '천안논산', exact: ['천안논산선', '논산천안선'] },
     hnj: { road: '호남지선', exact: ['호남지선', '호남선지선', '호남선(지선)'] },
     hn: { road: '호남', exact: ['호남선'], not: ['지선'] },
-    jb: { road: '중부', exact: ['중부선'], not: ['내륙'] },
+    jb: { road: '중부', exact: ['중부선'], not: ['내륙', '제2'] }, // 중부내륙선·제2중부선은 다른 길
     ss: { road: '서울세종', exact: ['서울세종선', '세종포천선', '구리세종선'], alt: ['세종포천', '구리포천'] },
     ring: { road: '수도권제1순환', exact: ['수도권제1순환선'], alt: ['외곽순환'] },
     sh: { road: '서해안', exact: ['서해안선'] },
@@ -2585,7 +2585,12 @@
   function incShow(e) {
     const st = ymdToMs(e.start), age = st ? Date.now() - st : 0;
     if (e.kind === 'acc') return age < 2 * HOUR;
-    if (e.kind === 'brk') return age < HOUR;
+    if (e.kind === 'brk') {
+      // 갓길에서만 처리 중(차로 막힘 없음)인 고장·장애물은 뺌. "(3차로,갓길)"처럼 차로도 막으면 남김
+      const lanes = `${e.msg} ${e.lanes} ${e.block}`;
+      if (/갓길/.test(lanes) && !/\d\s*차로|전면\s*차단/.test(lanes)) return false;
+      return age < HOUR;
+    }
     if (e.kind === 'wx') { const en = ymdToMs(e.end); return en ? en > Date.now() : age < 3 * HOUR; }
     return false;
   }
