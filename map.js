@@ -1,4 +1,4 @@
-// 🗺 지도 (수도권 / 서울) — 확대·축소·이동, 고속도로·IC·신도시 표시
+// 🗺 지도 (수도권 / 서울 / 광주) — 확대·축소·이동, 앱 경로의 고속도로 정체 색칠·IC·신도시 표시
 // 자료: map-data.js (통계청 2018 시군구 경계, 한강 © OpenStreetMap). index.html이 지도 화면을 열 때 불러옴
 (function () {
   'use strict';
@@ -30,6 +30,8 @@
   .mv .nb { stroke: var(--mv-nb); stroke-width: .6px; vector-effect: non-scaling-stroke; }
   .mv .land { filter: url(#mvLift); }
   .mv.moving .land, .mv.moving .glow { filter: none; }
+  /* 많이 확대하면 땅 그림자를 끔: 그림자는 확대된 크기 그대로 큰 그림으로 그려져서, 끝까지 확대하면 휴대폰 메모리가 모자람(Out of Memory) */
+  .mv.deep .land, .mv.deep .glow { filter: none; }
   .mv .river { fill: var(--mv-river); stroke: var(--mv-riverln); stroke-width: .8px; vector-effect: non-scaling-stroke; }
   .mv path.bin, .mv path.bnb, .mv path.bedge, .mv path.coast, .mv .rd { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
   .mv .bin { stroke: var(--mv-bin); stroke-width: .9px; }
@@ -43,10 +45,38 @@
   .mv .lbl.poi rect { fill: var(--mv-glass); stroke: var(--mv-accent); stroke-width: 1px; }
   .mv .lbl.poi text { font-size: 11px; font-weight: 800; fill: var(--mv-text); stroke: none; }
   .mv .lbl.poi circle.dot { fill: var(--mv-accent); } .mv .lbl.poi circle.halo { fill: var(--mv-accent); opacity: .3; }
-  .mv.lyr-on-gwangju .lg-sudo { display: none; }
+  .mv.lyr-on-gwangju .lg-sudo, .mv.lyr-on-korea .lg-sudo { display: none; }
+  .mv .lyr-korea .bin { stroke: var(--mv-bedge); stroke-width: 1.1px; }
+  .mv .lbl.prov text { font-size: 12.5px; font-weight: 800; fill: var(--mv-muted); letter-spacing: -.2px; }
+  .mv .lbl.kcity text { font-size: 12px; font-weight: 800; fill: var(--mv-citytx); text-anchor: start; }
+  .mv .lbl.kcity circle { fill: var(--mv-halo); stroke: var(--mv-text); stroke-width: 1.8px; }
+  .mv .lbl.kcity.end circle { fill: var(--mv-accent); stroke: var(--mv-halo); }
+  .mv .lbl.cam circle { fill: #2f7bff; stroke: var(--mv-halo); stroke-width: 1.6px; }
+  .mv .lbl.cam path { fill: #fff; }
+  /* 내 위치 */
+  .mv .me { pointer-events: none; }
+  .mv .me .acc { fill: rgba(47,123,255,.13); stroke: rgba(47,123,255,.45); stroke-width: 1px; }
+  .mv .me .halo { fill: rgba(47,123,255,.28); animation: mvPulse 2s ease-out infinite; transform-origin: 0 0; }
+  .mv .me .dot { fill: #2f7bff; stroke: #fff; stroke-width: 2.5px; }
+  .mv .me rect { fill: #2f7bff; }
+  .mv .me text { font-size: 11px; font-weight: 800; fill: #fff; text-anchor: middle; dominant-baseline: central; }
+  @keyframes mvPulse { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
+  .mv-zoom button[data-z="me"] { font-size: 18px; color: #2f7bff; }
+  .mv-zoom button[data-z="me"].on { background: rgba(47,123,255,.15); }
+  .mv-toast { position: absolute; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    background: var(--mv-glass); border: 1px solid var(--mv-glassln); color: var(--mv-text); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); white-space: nowrap; pointer-events: none; transition: opacity .3s; }
+  .mv-toast[hidden] { display: block; opacity: 0; }
+  .mv .lbl.cam text { font-size: 10.5px; font-weight: 700; fill: var(--mv-text); text-anchor: start; stroke-width: 3px; }
   .mv .rd.case { stroke: var(--mv-rdcase); stroke-width: 5px; }
   .mv .rd.line { stroke: var(--mv-road); stroke-width: 2.2px; }
   .mv .lyr { transition: opacity .35s; }
+  /* 경로 정체 색칠 (정체 화면과 같은 ITS 자료) */
+  .mv .tf { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+  .mv .tf.case { stroke: var(--mv-rdcase); stroke-width: 8px; }
+  .mv .tf.none { stroke: var(--mv-tfnone); stroke-width: 4.5px; }
+  .mv .tf.ok { stroke: var(--mv-tfok); stroke-width: 4.5px; }
+  .mv .tf.slow { stroke: var(--mv-tfslow); stroke-width: 4.5px; }
+  .mv .tf.jam { stroke: var(--mv-tfjam); stroke-width: 5px; }
   .mv .lbl text { font-family: inherit; paint-order: stroke; stroke: var(--mv-halo); stroke-width: 3px; stroke-linejoin: round; fill: var(--mv-text); text-anchor: middle; dominant-baseline: central; }
   .mv .lbl.city text { font-size: 13.5px; font-weight: 800; letter-spacing: -.3px; fill: var(--mv-citytx); stroke-width: 3.5px; }
   .mv .lbl.big text { font-size: 17px; font-weight: 900; fill: var(--mv-accent); stroke-width: 4px; }
@@ -66,9 +96,18 @@
   .mv .lbl.off { display: none; }
   .mv-ui { position: absolute; pointer-events: none; inset: 0; }
   .mv-ui > * { pointer-events: auto; }
-  .mv-seg { position: absolute; left: 12px; top: 12px; display: flex; padding: 3px; border-radius: 999px; background: var(--mv-glass); border: 1px solid var(--mv-glassln); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-  .mv-seg button { border: 0; background: none; color: var(--mv-muted); font-weight: 700; font-size: 13px; padding: 7px 14px; border-radius: 999px; }
+  .mv-seg, .mv-dir { position: absolute; left: 12px; top: 12px; display: flex; padding: 3px; border-radius: 999px; background: var(--mv-glass); border: 1px solid var(--mv-glassln); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .mv-dir { top: 58px; }
+  .mv-seg button, .mv-dir button { border: 0; background: none; color: var(--mv-muted); font-weight: 700; font-size: 13px; padding: 7px 14px; border-radius: 999px; }
   .mv-seg button.on { background: var(--mv-accent); color: #111; }
+  .mv-dir button { font-size: 12px; padding: 6px 12px; }
+  .mv-dir button.on { background: var(--mv-text); color: var(--mv-halo); }
+  .mv-legend .l-tf { width: 14px; height: 4px; border-radius: 2px; }
+  .mv-legend .l-tf.jam { background: var(--mv-tfjam); } .mv-legend .l-tf.slow { background: var(--mv-tfslow); } .mv-legend .l-tf.ok { background: var(--mv-tfok); } .mv-legend .l-tf.none { background: var(--mv-tfnone); }
+  .mv-legend.tf { flex-wrap: wrap; row-gap: 3px; max-width: calc(100vw - 90px); }
+  .mv-tfinfo:empty { display: none; }
+  .mv-tfinfo.loading { color: var(--mv-tfjam); font-weight: 800; animation: mvBlink 1s ease-in-out infinite; }
+  @keyframes mvBlink { 50% { opacity: .35; } }
   .mv-zoom { position: absolute; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: var(--mv-glass); border: 1px solid var(--mv-glassln); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
   .mv-zoom button { width: 42px; height: 42px; border: 0; background: none; color: var(--mv-text); font-size: 20px; line-height: 1; }
   .mv-zoom button + button { border-top: 1px solid var(--mv-glassln); }
@@ -92,6 +131,7 @@
     --mv-road: #ff9f43; --mv-rdcase: rgba(10,8,4,.75); --mv-text: #e6e9ee; --mv-muted: #8b94a3; --mv-muted2: #59606b; --mv-halo: #0b1119;
     --mv-citytx: #f4f6f9; --mv-county: #1c2a27; --mv-accent: #f5b301; --mv-ictx: #ffcf9a; --mv-town: #5ad1e6; --mv-townbg: rgba(10,30,40,.82); --mv-townln: rgba(90,209,230,.55); --mv-towntx: #bff3fb;
     --mv-glass: rgba(15,18,22,.72); --mv-glassln: rgba(255,255,255,.08); --mv-shadow: rgba(0,0,0,.55);
+    --mv-tfok: #2ecc71; --mv-tfslow: #ffa726; --mv-tfjam: #ff4d4f; --mv-tfnone: #4a5361;
   }
   :root[data-theme="light"] {
     --mv-sea1: #d6e8f3; --mv-sea2: #c4dbea; --mv-nb: #eceef1; --mv-t0: #ffffff; --mv-t1: #f6f8fb; --mv-t2: #fbfcfd; --mv-t3: #f2f5f9; --mv-t4: #f8f9fb;
@@ -100,6 +140,7 @@
     --mv-road: #f08a24; --mv-rdcase: rgba(255,255,255,.9); --mv-text: #1d232b; --mv-muted: #5d6673; --mv-muted2: #8b94a3; --mv-halo: #ffffff;
     --mv-citytx: #0f141a; --mv-county: #eef5ee; --mv-accent: #c98f00; --mv-ictx: #8a4a08; --mv-town: #0f9fb8; --mv-townbg: rgba(255,255,255,.9); --mv-townln: rgba(15,159,184,.5); --mv-towntx: #0b6f80;
     --mv-glass: rgba(255,255,255,.8); --mv-glassln: rgba(0,0,0,.08); --mv-shadow: rgba(40,60,90,.22);
+    --mv-tfok: #1fa85a; --mv-tfslow: #f08c00; --mv-tfjam: #e5383b; --mv-tfnone: #b4bcc7;
   }
   @media (prefers-color-scheme: light) { :root[data-theme="auto"] {
     --mv-sea1: #d6e8f3; --mv-sea2: #c4dbea; --mv-nb: #eceef1; --mv-t0: #ffffff; --mv-t1: #f6f8fb; --mv-t2: #fbfcfd; --mv-t3: #f2f5f9; --mv-t4: #f8f9fb;
@@ -108,6 +149,7 @@
     --mv-road: #f08a24; --mv-rdcase: rgba(255,255,255,.9); --mv-text: #1d232b; --mv-muted: #5d6673; --mv-muted2: #8b94a3; --mv-halo: #ffffff;
     --mv-citytx: #0f141a; --mv-county: #eef5ee; --mv-accent: #c98f00; --mv-ictx: #8a4a08; --mv-town: #0f9fb8; --mv-townbg: rgba(255,255,255,.9); --mv-townln: rgba(15,159,184,.5); --mv-towntx: #0b6f80;
     --mv-glass: rgba(255,255,255,.8); --mv-glassln: rgba(0,0,0,.08); --mv-shadow: rgba(40,60,90,.22);
+    --mv-tfok: #1fa85a; --mv-tfslow: #f08c00; --mv-tfjam: #e5383b; --mv-tfnone: #b4bcc7;
   } }`;
 
   const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
@@ -115,7 +157,19 @@
   const short = n => n.replace(/^~/, '').replace(/특별시$|광역시$/, '');
 
   let box, root, svg, world, labelG, scaleEl, segEl, ctx = {}, cur = 'sudo';
-  const LAYERS = ['sudo', 'seoul', 'gwangju'].filter(n => D[n]);
+  let trafG = null, dirEl = null, tfInfo = null, dir = 'down'; // 경로 정체 색칠: 하행(광주 방향) / 상행
+  const LAYERS = ['sudo', 'seoul', 'gwangju', 'korea'].filter(n => D[n]);
+  // 처음 보이는 범위 [서경, 남위, 동경, 북위]: 수도권은 파주~평택·안성, 김포·인천~이천 / 서울은 25개 구 / 전국은 인천~광주 경로 전체
+  const BOX = { sudo: [126.60, 36.95, 127.55, 37.93], seoul: [126.77, 37.43, 127.19, 37.70], gwangju: [126.60, 34.98, 127.10, 35.38], korea: [126.25, 34.95, 127.65, 37.70] };
+  const LNAME = { sudo: '수도권', seoul: '서울', gwangju: '광주', korea: '전국' };
+  const inBox = (n, lat, lng, m = 0.15) => { const b = BOX[n]; return lng >= b[0] - m && lng <= b[2] + m && lat >= b[1] - m && lat <= b[3] + m; };
+  // 전국 지도: 경로 옆 주요 도시 [이름, 위도, 경도]
+  const KCITY = [['서울', 37.5665, 126.978], ['인천', 37.4563, 126.7052], ['수원', 37.2636, 127.0286], ['평택', 36.9921, 127.1129], ['천안', 36.8151, 127.1139],
+    ['당진', 36.8898, 126.6459], ['서산', 36.7848, 126.4503], ['보령', 36.3334, 126.6128], ['세종', 36.4800, 127.2890], ['대전', 36.3504, 127.3845],
+    ['논산', 36.1871, 127.0987], ['군산', 35.9676, 126.7366], ['익산', 35.9483, 126.9577], ['전주', 35.8242, 127.1480], ['정읍', 35.5699, 126.8559], ['광주', 35.1595, 126.8526]];
+  // CCTV 아이콘·IC는 이 배율(처음 크기 대비) 이상 확대했을 때만
+  const CAM_K = { sudo: 2.4, seoul: 1.6, gwangju: 0, korea: 7 }; // 광주는 좁아서 처음 화면부터
+  const IC_K = { sudo: 2.4, seoul: 1.3, gwangju: 1.3, korea: 7 };
   const GJ_GU = new Set(['동구', '서구', '남구', '북구', '광산구']);
   // 광주 지도 표시 지점 [이름, 위도, 경도, 아이콘]
   const GJ_POI = [['광주시청', 35.1601, 126.8515, '🏛'], ['삼능아파트', 35.18663, 126.83777, '🏠'], ['자동차매매단지', 35.1139, 126.8545, '🚗']]; // 자동차매매단지: 회재유통길 78
@@ -136,20 +190,34 @@
     el('rect', { class: 'sea', x: 0, y: 0, width: '100%', height: '100%' }, svg);
     world = el('g', {}, svg);
     for (const name of LAYERS) { layers[name] = buildLayer(name); world.appendChild(layers[name]); }
-    // 고속도로 선·노선 표지는 지도를 가려서 그리지 않음 (IC·JC 점과 이름만 확대했을 때 표시)
+    // 고속도로는 앱 경로(서울·인천·수원 ↔ 광주)가 지나는 구간만 정체 색으로 그림 (이름표 아래에 깔려서 글자를 가리지 않음)
+    trafG = el('g', { class: 'traffic' }, world);
     labelG = el('g', { class: 'labels' }, svg);
     buildLabels();
+    // 내 위치 (이름표들보다 위, 화면 좌표)
+    meG = el('g', { class: 'me', style: 'display:none' }, svg);
+    meAcc = el('circle', { class: 'acc', r: 0 }, meG); el('circle', { class: 'halo', r: 11 }, meG); el('circle', { class: 'dot', r: 6.5 }, meG);
+    el('rect', { x: -26, y: -33, width: 52, height: 20, rx: 10 }, meG); el('text', { x: 0, y: -23 }, meG).textContent = '내 위치';
     // 화면 위 도구
     const ui = document.createElement('div'); ui.className = 'mv-ui'; root.appendChild(ui);
-    ui.innerHTML = `<div class="mv-seg"><button data-m="sudo">수도권</button><button data-m="seoul">서울</button>${D.gwangju ? '<button data-m="gwangju">광주</button>' : ''}</div>
+    ui.innerHTML = `<div class="mv-seg">${LAYERS.map(n => `<button data-m="${n}">${LNAME[n]}</button>`).join('')}</div>
+      ${ctx.traffic ? '<div class="mv-dir"><button data-d="down" class="on">하행</button><button data-d="up">상행</button></div>' : ''}
       <div class="mv-north"><span>N</span></div>
-      <div class="mv-foot"><div class="mv-legend"><span><i class="l-ic"></i>IC·JC</span><span class="lg-sudo"><i class="l-tw"></i>신도시</span></div><div class="mv-scale"><span></span><b></b></div></div>
+      <div class="mv-foot">${ctx.traffic ? '<div class="mv-legend tf"><span><i class="l-tf jam"></i>정체</span><span><i class="l-tf slow"></i>서행</span><span><i class="l-tf ok"></i>원활</span><span><i class="l-tf none"></i>정보 없음</span><span class="mv-tfinfo"></span></div>' : ''}<div class="mv-legend"><span><i class="l-ic"></i>IC·JC</span><span class="lg-sudo"><i class="l-tw"></i>신도시</span></div><div class="mv-scale"><span></span><b></b></div></div>
       <div class="mv-attr">경계 통계청(2018)<br>강·위치 © OpenStreetMap<br><span class="mv-ver"></span></div>
-      <div class="mv-zoom"><button data-z="in" title="확대">＋</button><button data-z="out" title="축소">−</button><button data-z="fit" title="처음 크기로">⟲</button></div>`;
+      <div class="mv-toast" hidden></div>
+      <div class="mv-zoom">${navigator.geolocation ? '<button data-z="me" title="내 위치">◎</button>' : ''}<button data-z="in" title="확대">＋</button><button data-z="out" title="축소">−</button><button data-z="fit" title="처음 크기로">⟲</button></div>`;
     segEl = ui.querySelector('.mv-seg'); scaleEl = ui.querySelector('.mv-scale');
     segEl.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) show(b.dataset.m, true); });
+    dirEl = ui.querySelector('.mv-dir'); tfInfo = ui.querySelector('.mv-tfinfo');
+    if (dirEl) dirEl.addEventListener('click', e => {
+      const b = e.target.closest('[data-d]'); if (!b || b.dataset.d === dir) return;
+      dir = b.dataset.d; dirEl.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); drawTraffic();
+    });
+    drawTraffic();
     ui.querySelector('.mv-zoom').addEventListener('click', e => {
       const b = e.target.closest('[data-z]'); if (!b) return;
+      if (b.dataset.z === 'me') return goMe();
       if (b.dataset.z === 'fit') return flyTo(fits[cur]);
       zoomAt(W / 2, H / 2, b.dataset.z === 'in' ? 2 : 0.5, true);
     });
@@ -160,13 +228,134 @@
     built = true;
   }
 
+  // 경로 정체 색칠: index.html이 구간 목록(정체·서행·원활·정보 없음)을 넘겨줌. 색마다 경로 하나로 그려서 휴대폰 부담을 줄임
+  function drawTraffic() {
+    if (!trafG || !ctx.traffic) return;
+    const t = ctx.traffic(dir);
+    const f = v => v.toFixed(2);
+    // 모든 점을 지나는 부드러운 곡선 (Catmull-Rom → 3차 베지어). 처음·끝 점은 그대로라 색이 바뀌는 곳·분기점도 딱 맞물림
+    const line = p => {
+      const q = []; for (const [lat, lng] of p) { const x = px(lng), y = py(lat), l = q[q.length - 1]; if (!l || Math.abs(l[0] - x) + Math.abs(l[1] - y) > 0.02) q.push([x, y]); }
+      if (q.length < 2) return '';
+      let s = `M${f(q[0][0])} ${f(q[0][1])}`;
+      for (let i = 0; i < q.length - 1; i++) {
+        const p0 = q[i - 1] || q[i], p1 = q[i], p2 = q[i + 1], p3 = q[i + 2] || p2;
+        s += `C${f(p1[0] + (p2[0] - p0[0]) / 6)} ${f(p1[1] + (p2[1] - p0[1]) / 6)} ${f(p2[0] - (p3[0] - p1[0]) / 6)} ${f(p2[1] - (p3[1] - p1[1]) / 6)} ${f(p2[0])} ${f(p2[1])}`;
+      }
+      return s;
+    };
+    const base = t.base.map(line).join(''); // ITS 소통정보가 없는 노선 (회색)
+    const d = c => t.segs[c].map(line).join('');
+    const parts = { none: base + d('none'), ok: d('ok'), slow: d('slow'), jam: d('jam') };
+    trafG.textContent = '';
+    el('path', { class: 'tf case', d: parts.none + parts.ok + parts.slow + parts.jam }, trafG);
+    for (const c of ['none', 'ok', 'slow', 'jam']) if (parts[c]) el('path', { class: 'tf ' + c, d: parts[c] }, trafG); // 나쁜 색이 위로
+    if (tfInfo) { tfInfo.textContent = t.info.text || ''; tfInfo.classList.toggle('loading', !!t.info.loading); }
+    if (!camsDone && ctx.cams) { const list = ctx.cams(); if (list) { camsDone = true; addCamLabels(list); } } // CCTV 목록은 늦게 올 수 있음
+  }
+  // 경로 위 CCTV 아이콘 (확대했을 때만, 누르면 아래 창에서 영상)
+  let camsDone = false;
+  function addCamLabels(list) {
+    for (const c of list) for (const layer of LAYERS) {
+      if (!inBox(layer, c.lat, c.lng, 0.05)) continue;
+      const minK = CAM_K[layer] || 0;
+      const o = addLabel({ layer, x: px(c.lng), y: py(c.lat), cls: 'cam', pri: 4, minK, tap: { cam: c.id } });
+      el('circle', { r: 8.5 }, o.g);
+      el('path', { d: 'M-4.8 -3h5.6a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-5.6a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM2.4 -0.9l2.8 -1.9v5.6l-2.8 -1.9z' }, o.g);
+      // 이름표: 아이콘이 나오는 배율보다 조금 더 확대하면 오른쪽에
+      o.nameEl = el('text', { x: 12, y: 0.5 }, o.g); o.nameEl.textContent = c.n || '';
+      o.nameK = minK ? Math.max(minK * 1.6, minK + 0.6) : 1.5; o.wn = (c.n || '').length * 10.5 + 24;
+      o.w = 20; o.h = 20;
+    }
+    labels.sort((a, b) => b.pri - a.pri);
+    if (W) layout();
+  }
+  // ---------- 내 위치: 지도를 보는 동안만 GPS를 받고, 지금 보는 지도 지역 안에 있을 때만 파란 점 ----------
+  // 위치는 화면에 점을 찍는 데만 쓰고 어디에도 보내거나 저장하지 않음
+  let meG = null, meAcc = null, me = null, watchId = null, toastT = 0;
+  const ringsCache = {};
+  // 지역 경계(map-data의 'M x y l dx dy … z' 경로)를 점 목록으로
+  const parseRings = d => {
+    const rs = []; let r = null, x = 0, y = 0, mode = '', buf = [];
+    for (const t of d.match(/[MlzZ]|-?\d*\.?\d+/g) || []) {
+      if (t === 'M' || t === 'l') { mode = t; buf = []; continue; }
+      if (t === 'z' || t === 'Z') continue;
+      buf.push(+t); if (buf.length < 2) continue;
+      const [a, b] = buf; buf = [];
+      if (mode === 'M') { x = a; y = b; r = [[x, y]]; rs.push(r); mode = 'l'; } else { x += a; y += b; r.push([x, y]); }
+    }
+    return rs;
+  };
+  // 이 지도의 주요 지역 안인지: 서울 지도는 서울 25개 구, 수도권은 서울·인천·경기 25개 시, 광주는 광주와 맞닿은 시·군, 전국은 전국
+  function inRegion(layer, lat, lng) {
+    if (!D[layer]) return false;
+    if (!ringsCache[layer]) ringsCache[layer] = D[layer].regions.filter(r => !r.n.startsWith('~')).map(r => parseRings(r.d));
+    const x = px(lng), y = py(lat);
+    return ringsCache[layer].some(rings => {
+      let c = false;
+      for (const ring of rings) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const a = ring[i], b = ring[j];
+        if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
+      }
+      return c;
+    });
+  }
+  function drawMe() {
+    if (!meG) return;
+    const key = me && `${cur}|${me.lat}|${me.lng}`;
+    if (me && drawMe.key !== key) { drawMe.key = key; drawMe.inside = inRegion(cur, me.lat, me.lng); } // 위치·지도가 바뀔 때만 다시 판단
+    if (!me || !drawMe.inside) { meG.style.display = 'none'; return; }
+    meG.style.display = '';
+    meG.setAttribute('transform', `translate(${(px(me.lng) * cam.k + cam.tx).toFixed(1)} ${(py(me.lat) * cam.k + cam.ty).toFixed(1)})`);
+    meAcc.setAttribute('r', Math.min(400, me.acc / 1000 * cam.k).toFixed(1)); // 정확도 범위 (km 좌표 × 배율)
+  }
+  function toast(msg) {
+    const t = root && root.querySelector('.mv-toast'); if (!t) return;
+    t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600);
+  }
+  const GEO = { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 };
+  const setMe = p => { me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 0 }; drawMe(); };
+  function locStart() {
+    if (!navigator.geolocation || watchId != null) return;
+    watchId = navigator.geolocation.watchPosition(setMe, e => { if (e.code === 1) locStop(); }, GEO); // 거절하면 그만 받음
+  }
+  function locStop() { if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; } }
+  // ◎ 버튼: 서울 안 → 서울, 수도권 → 수도권, 광주 일대 → 광주, 그 밖 → 전국 지도로 바꾸고 내 위치로
+  function goMe() {
+    const go = () => {
+      const layer = ['seoul', 'sudo', 'gwangju'].find(n => inRegion(n, me.lat, me.lng)) || 'korea';
+      if (!W) return;
+      if (layer !== cur) show(layer, false);
+      const k = fits[layer].k * ({ seoul: 1.6, sudo: 2.4, gwangju: 1.6, korea: 3 }[layer]);
+      flyTo({ k: Math.max(k, layer === cur ? cam.k : 0), tx: W / 2 - px(me.lng) * Math.max(k, cam.k), ty: H / 2 - py(me.lat) * Math.max(k, cam.k) });
+    };
+    if (!navigator.geolocation) return toast('이 기기에서는 위치를 쓸 수 없어요');
+    if (me) { go(); locStart(); return; }
+    toast('내 위치 찾는 중…');
+    navigator.geolocation.getCurrentPosition(p => { setMe(p); go(); locStart(); },
+      e => toast(e.code === 1 ? '위치 권한이 꺼져 있어요 (크롬 설정에서 허용)' : '위치를 찾지 못했어요'), GEO);
+  }
+  // 누른 자리의 CCTV 아이콘(우선) 또는 IC·JC (점과 이름 둘레를 넉넉히)
+  function tapTarget(p) {
+    let best = null, bd = Infinity;
+    for (const o of labels) {
+      if (!o.vis || !o.tap) continue;
+      const sx = o.x * cam.k + cam.tx + (o.dx || 0), sy = o.y * cam.k + cam.ty + (o.dy || 0);
+      let d;
+      if (o.tap.cam) { d = Math.hypot(p.x - sx, p.y - sy); if (d > 22) continue; }
+      else { if (p.x < sx - 14 || p.x > sx + o.w + 4 || Math.abs(p.y - sy) > 14) continue; d = 100 + Math.abs(p.x - sx); }
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+  }
+
   function buildLayer(name) {
     const L = D[name], g = el('g', { class: 'lyr lyr-' + name });
     const land = el('g', { class: 'land' }, g);
     const sorted = L.regions.slice().sort((a, b) => (a.n.startsWith('~') ? 0 : 1) - (b.n.startsWith('~') ? 0 : 1));
     for (const r of sorted) {
       const nb = r.n.startsWith('~');
-      const cls = nb ? 'nb' : name === 'sudo' && r.n === '서울특별시' ? 'rg seoul' : name === 'sudo' && r.n === '인천광역시' ? 'rg incheon' : name === 'gwangju' && !GJ_GU.has(r.n) ? 'rg county' : 'rg t' + (hash(r.n) % 5);
+      const cls = nb ? 'nb' : name === 'korea' && (r.n === '서울특별시' || r.n === '광주광역시') ? 'rg seoul' : name === 'sudo' && r.n === '서울특별시' ? 'rg seoul' : name === 'sudo' && r.n === '인천광역시' ? 'rg incheon' : name === 'gwangju' && !GJ_GU.has(r.n) ? 'rg county' : 'rg t' + (hash(r.n) % 5);
       const p = el('path', { d: r.d, class: cls }, land); p.dataset.n = r.n;
     }
     el('path', { d: L.river, class: 'river' }, g);
@@ -188,6 +377,12 @@
     const touches = {}; for (const name of LAYERS) touches[name] = new Set(D[name].borders.map(b => b.p.split('|')).filter(p => p.some(x => !x.startsWith('~'))).flat().filter(x => x.startsWith('~')));
     const AT = { sudo: { '인천광역시': [37.455, 126.700], '서울특별시': [37.585, 126.985], '화성시': [37.160, 126.900], '군포시': [37.322, 126.918], '의왕시': [37.352, 127.000] } };
     for (const name of LAYERS) for (const r0 of D[name].regions) {
+      if (name === 'korea') { // 전국: 도 이름만 (특별시·광역시는 아래 도시 점으로)
+        if (/(특별시|광역시|특별자치시)$/.test(r0.n)) continue;
+        const o = addLabel({ layer: name, x: r0.x, y: r0.y, cls: 'prov', pri: 7, minK: 0, always: true });
+        el('text', {}, o.g).textContent = r0.n; o.w = r0.n.length * 12.5 + 6; o.h = 17;
+        continue;
+      }
       const at = AT[name] && AT[name][r0.n], r = at ? { ...r0, x: px(at[1]), y: py(at[0]) } : r0;
       const nb = r.n.startsWith('~');
       if (nb && name === 'sudo') continue; // 수도권 지도에서는 주변 시·군 이름 생략
@@ -221,13 +416,20 @@
       const s = seen.get(n) || { n, lat: 0, lng: 0, c: 0 }; s.lat += lat; s.lng += lng; s.c++; seen.set(n, s);
     }
     for (const s of seen.values()) {
-      const x = px(s.lng / s.c), y = py(s.lat / s.c);
-      if ((x < -75 || x > 75 || y < -55 || y > 65) && !(y > 200 && y < 300 && x > -60 && x < 30)) continue; // 수도권 일대 + 광주 일대
+      const lat = s.lat / s.c, lng = s.lng / s.c, x = px(lng), y = py(lat);
+      const local = !((x < -75 || x > 75 || y < -55 || y > 65) && !(y > 200 && y < 300 && x > -60 && x < 30)); // 수도권 일대 + 광주 일대
       for (const layer of LAYERS) {
-        const o = addLabel({ layer, x, y, cls: 'ic', pri: /JC$/.test(s.n) ? 3 : 2, minK: layer === 'sudo' ? 2.4 : 1.3 });
+        if (layer === 'korea' ? !inBox('korea', lat, lng) : !local) continue;
+        const o = addLabel({ layer, x, y, cls: 'ic', pri: /JC$/.test(s.n) ? 3 : 2, minK: IC_K[layer] || 1.3, tap: { ic: s.n, lat, lng } });
         el('circle', { r: 3.2 }, o.g); const t = el('text', { x: 6, y: 0.5 }, o.g); t.textContent = s.n;
         o.w = s.n.length * 9 + 10; o.h = 14; o.ox = o.w / 2 - 4;
       }
+    }
+    // 전국: 경로 옆 주요 도시 (서울·광주는 강조)
+    if (D.korea) for (const [n, lat, lng] of KCITY) {
+      const o = addLabel({ layer: 'korea', x: px(lng), y: py(lat), cls: 'kcity' + (n === '서울' || n === '광주' ? ' end' : ''), pri: 9, minK: 0 });
+      el('circle', { r: n === '서울' || n === '광주' ? 4.6 : 3.4 }, o.g); el('text', { x: 7, y: 0.5 }, o.g).textContent = n;
+      o.w = n.length * 12 + 12; o.h = 16; o.ox = o.w / 2 - 5;
     }
     // 광주 지도: 광주시청·삼능아파트 (항상 표시)
     for (const [n, lat, lng, icon] of GJ_POI) {
@@ -242,11 +444,9 @@
 
   // 화면 맞춤: 지역(주변 제외) 전체가 보이게
   function computeFits() {
-    // 처음 보이는 범위 [서경, 남위, 동경, 북위]: 수도권은 파주~평택·안성, 김포·인천~이천 / 서울은 25개 구
-    const BOX = { sudo: [126.60, 36.95, 127.55, 37.93], seoul: [126.77, 37.43, 127.19, 37.70], gwangju: [126.60, 34.98, 127.10, 35.38] };
     for (const name of LAYERS) {
       if (!bounds[name]) { const b = BOX[name]; bounds[name] = { x0: px(b[0]), x1: px(b[2]), y0: py(b[3]), y1: py(b[1]) }; }
-      const b = bounds[name], padT = 60, padB = 70, padX = 14;
+      const b = bounds[name], padT = ctx.traffic ? 100 : 60, padB = ctx.traffic ? 120 : 70, padX = 14; // 위: 지역·방향 버튼, 아래: 범례 두 줄
       const k = Math.min((W - padX * 2) / (b.x1 - b.x0), (H - padT - padB) / (b.y1 - b.y0));
       fits[name] = { k, tx: W / 2 - (b.x0 + b.x1) / 2 * k, ty: padT + (H - padT - padB) / 2 - (b.y0 + b.y1) / 2 * k };
     }
@@ -265,6 +465,7 @@
     raf = requestAnimationFrame(() => {
       world.setAttribute('transform', `translate(${cam.tx.toFixed(2)} ${cam.ty.toFixed(2)}) scale(${cam.k.toFixed(5)})`);
       for (const o of labels) if (o.vis) o.g.setAttribute('transform', `translate(${(o.x * cam.k + cam.tx + (o.dx || 0)).toFixed(1)} ${(o.y * cam.k + cam.ty + (o.dy || 0)).toFixed(1)})`);
+      drawMe();
       // 축척 막대: 70px 안에 들어가는 깔끔한 거리
       const km = 70 / cam.k, nice = [0.2, 0.5, 1, 2, 5, 10, 20, 50].filter(v => v <= km).pop() || 0.2;
       scaleEl.firstChild.textContent = nice < 1 ? `${nice * 1000}m` : `${nice}km`;
@@ -276,9 +477,15 @@
     const placed = [], r = rel();
     // 처음 크기 근처에서는 시·구 이름을 조금 작게 (휴대폰 폭에 다 들어가게). 확대하면 원래 크기
     const small = r < 1.6; root.classList.toggle('lblsm', small);
+    root.classList.toggle('deep', r > 2.5 || cur === 'korea' && r > 1.5); // 그림자 끄기 (전국은 땅이 넓어서 더 일찍)
     const SF = { gu: 11 / 13, city: 12 / 13.5, big: 15 / 17, inch: 15 / 17 };
     for (const o of labels) {
       o.dx = 0; o.dy = 0;
+      if (o.nameEl) { // CCTV: 이름이 보이는 배율이면 이름까지 한 덩어리로 겹침 검사
+        const named = r >= o.nameK && o.wn > 24;
+        o.nameEl.style.display = named ? '' : 'none';
+        o.w = named ? o.wn : 20; o.ox = named ? o.wn / 2 - 10 : 0;
+      }
       let ok = o.layer === cur && r >= o.minK;
       const sx = o.x * cam.k + cam.tx, sy = o.y * cam.k + cam.ty;
       if (ok && (sx < -40 || sx > W + 40 || sy < -20 || sy > H + 20)) ok = false;
@@ -309,6 +516,7 @@
   }
 
   function zoomAt(sx, sy, f, smooth) {
+    if (!fits[cur]) return; // 화면 크기가 정해지기 전
     const k = Math.max(fits[cur].k * 0.8, Math.min(fits[cur].k * 14, cam.k * f)); f = k / cam.k;
     const target = { k, tx: sx - (sx - cam.tx) * f, ty: sy - (sy - cam.ty) * f };
     if (smooth) flyTo(target); else { cam.k = target.k; cam.tx = target.tx; cam.ty = target.ty; clampCam(); draw(); }
@@ -339,7 +547,7 @@
       root.classList.add('moving');
     });
     svg.addEventListener('pointermove', e => {
-      if (!pts.has(e.pointerId)) return;
+      if (!pts.has(e.pointerId) || !fits[cur]) return;
       pts.set(e.pointerId, pos(e)); const s = state();
       if (pts.size >= 2 && last.d && s.d) { const f = s.d / last.d; const k = Math.max(fits[cur].k * 0.8, Math.min(fits[cur].k * 14, cam.k * f)); const ff = k / cam.k; cam.tx = s.x - (last.x - cam.tx) * ff; cam.ty = s.y - (last.y - cam.ty) * ff; cam.k = k; }
       else { cam.tx += s.x - last.x; cam.ty += s.y - last.y; }
@@ -353,6 +561,10 @@
       root.classList.remove('moving'); layout();
       // 두 번 탭: 그 자리 확대
       if (!moved && performance.now() - downAt < 300) {
+        // 한 번 탭: CCTV 아이콘·IC를 누르면 영상 창, 빈 곳을 누르면 창 닫기
+        const hit = tapTarget(p);
+        if (hit) { lastTap = null; if (hit.tap.cam) { if (ctx.onCam) ctx.onCam(hit.tap.cam); } else if (ctx.onIc) ctx.onIc(hit.tap.ic, hit.tap.lat, hit.tap.lng); return; }
+        if (ctx.onTap) ctx.onTap();
         if (lastTap && performance.now() - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) { zoomAt(p.x, p.y, 2, true); lastTap = null; }
         else lastTap = { t: performance.now(), x: p.x, y: p.y };
       }
@@ -369,7 +581,9 @@
   function show(name, smooth) {
     cur = name;
     segEl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === name));
-    root.classList.toggle('lyr-on-gwangju', name === 'gwangju'); // 광주 지도에는 신도시 범례 숨김
+    root.classList.toggle('lyr-on-gwangju', name === 'gwangju'); // 광주·전국 지도에는 신도시 범례 숨김
+    root.classList.toggle('lyr-on-korea', name === 'korea');
+    if (ctx.onRegion) ctx.onRegion(name, BOX[name]); // 이 지역을 지나는 노선부터 먼저 받게
     // 바뀌는 동안만 두 층을 겹쳐 보여 주고, 끝나면 안 보이는 층은 그리지 않음 (휴대폰 부담 줄이기)
     for (const n in layers) { layers[n].style.display = ''; layers[n].style.opacity = n === name ? 1 : 0; }
     clearTimeout(show.t); show.t = setTimeout(() => { for (const n in layers) if (n !== cur) layers[n].style.display = 'none'; }, 420);
@@ -382,6 +596,10 @@
     open(container, context) {
       if (!built) { box = container; ctx = context || {}; build(); show(cur, false); }
       else if (W) layout();
+      locStart(); // 지도를 보는 동안만 위치 받기 (처음 한 번 권한 창)
     },
+    locStart() { if (built) locStart(); },
+    locStop() { locStop(); },
+    traffic() { drawTraffic(); }, // 정체 자료가 새로 오면 index.html이 부름
   };
 })();

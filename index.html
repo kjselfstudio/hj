@@ -252,6 +252,20 @@
   #map { position: fixed; left: 0; right: 0; top: var(--toph, 56px); bottom: 0; z-index: 2; }
   #mapBox { position: absolute; inset: 0; }
   .map-msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 14px; text-align: center; padding: 20px; }
+  /* 지도 아래 CCTV 창 (IC·JC나 CCTV 아이콘을 누르면) */
+  .map-sheet { position: absolute; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 5; max-width: 520px; margin: 0 auto;
+    border-radius: 14px; overflow: hidden; background: var(--mv-glass, rgba(15,18,22,.85)); border: 1px solid var(--mv-glassln, rgba(255,255,255,.1));
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 8px 28px rgba(0,0,0,.35); color: var(--mv-text, #e6e9ee); animation: msUp .22s ease-out; }
+  @keyframes msUp { from { transform: translateY(24px); opacity: 0; } }
+  .map-sheet .ms-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; font-size: 14px; }
+  .map-sheet .ms-head b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .map-sheet .ms-x { width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(127,127,127,.18); color: inherit; font-size: 14px; }
+  .map-sheet .ms-list { display: flex; gap: 6px; padding: 8px; overflow-x: auto; }
+  .map-sheet .ms-list button { flex: 1 0 auto; min-width: 0; max-width: 60%; text-align: left; border: 1px solid var(--mv-glassln, rgba(255,255,255,.1)); background: rgba(127,127,127,.1);
+    color: inherit; border-radius: 10px; padding: 6px 10px; font-size: 13px; font-weight: 700; display: flex; flex-direction: column; gap: 1px; }
+  .map-sheet .ms-list button small { font-size: 11px; font-weight: 500; color: var(--mv-muted, #8b94a3); white-space: nowrap; }
+  .map-sheet .ms-list button.on { border-color: var(--mv-accent, #f5b301); background: rgba(245,179,1,.14); }
+  .map-sheet .ms-none { padding: 4px 12px 14px; font-size: 13px; color: var(--mv-muted, #8b94a3); }
   body.map-mode #favs, body.map-mode #route, body.map-mode #player, body.map-mode #feed, body.map-mode #menuTools, body.map-mode #bg, body.map-mode #banner { display: none !important; }
   body.map-mode { overflow: hidden; }
   body.food-mode #favs, body.food-mode #route, body.food-mode #player, body.food-mode #feed, body.food-mode #menuTools, body.food-mode #bg { display: none !important; }
@@ -2753,8 +2767,19 @@
   const JAM_SPEED = { jam: 30, slow: 30 }, FREE_SPEED = 100; // 정체는 30km/h 미만만 (서행은 보지 않음), 평소 100km/h 기준으로 지연 계산
   const jamQueue = makeLimiter(4);
   // 노선마다: items, 마지막 요청 시각(reqAt), 마지막 정상 수신(okAt), 교통정보 수집 시각(dataAt). 실패 이유는 jam.err
-  const jam = { roads: {}, reqAt: {}, err: {}, open: new Set(), player: null, loading: false, quotaUntil: 0, ver: 0, shown: new Set() }; // ver: 속도 자료가 바뀔 때마다 +1
+  const jam = { roads: {}, reqAt: {}, err: {}, open: new Set(), player: null, loading: false, quotaUntil: 0, ver: 0, shown: new Set(), part: {} }; // ver: 속도 자료가 바뀔 때마다 +1, part: 지도용 지역만 먼저 받은 자료
 
+  function jamParse(rows) {
+    const items = []; let dataAt = 0;
+    for (const it of rows) {
+      if (!it || it.linkId == null) continue;
+      const id = String(it.linkId), sp = Number(it.speed), tt = Number(it.travelTime);
+      if (!TR_LINKS.has(id) || !Number.isFinite(sp) || sp < 0) continue;
+      items.push({ id, speed: sp, tt: Number.isFinite(tt) && tt > 0 ? tt : 0 }); // 속도 0 = 정보 없음(정체·원활 어느 쪽에도 안 넣음)
+      dataAt = Math.max(dataAt, ymdToMs(it.createdDate));
+    }
+    return { items, dataAt };
+  }
   function jamLoadRoad(road, { force = false, signal } = {}) {
     const code = TR_CODES[road]; if (!code) return Promise.resolve(null);
     const mem = jam.roads[road];
@@ -2765,15 +2790,7 @@
       const p = new URLSearchParams({ apiKey: state.key, type: 'ex', routeNo: code, drcType: 'all', getType: 'json' });
       try {
         const { res, text } = await getText(`${TR_API}?${p}`, { timeout: 60000, signal: sig }); // 경부선처럼 큰 노선은 20~45초
-        const rows = parseItsList(res, text, '정체');
-        const items = []; let dataAt = 0;
-        for (const it of rows) {
-          if (!it || it.linkId == null) continue;
-          const id = String(it.linkId), sp = Number(it.speed), tt = Number(it.travelTime);
-          if (!TR_LINKS.has(id) || !Number.isFinite(sp) || sp < 0) continue;
-          items.push({ id, speed: sp, tt: Number.isFinite(tt) && tt > 0 ? tt : 0 }); // 속도 0 = 정보 없음(정체·원활 어느 쪽에도 안 넣음)
-          dataAt = Math.max(dataAt, ymdToMs(it.createdDate));
-        }
+        const { items, dataAt } = jamParse(parseItsList(res, text, '정체'));
         if (!items.length) throw new Error('정체 응답에 쓸 수 있는 구간이 없어요');
         const out = { items, okAt: Date.now(), dataAt };
         jam.roads[road] = out; delete jam.err[road]; jam.ver++;
@@ -2906,11 +2923,158 @@
     return `<b>🚦 고속도로 정체</b> · 광주까지 전체 경로<br><span class="muted">정체 30km/h 미만 · 경로 전체 지연 20분 이상만 · 지연은 100km/h 기준</span><br>${line}`;
   }
   function jamStopPlayer() { if (jam.player) { jam.player.handle.destroy(); jam.player.box.innerHTML = ''; jam.player = null; } }
-  // 노선 응답이 몇 초 안에 여러 개 오면 한 번만 다시 그림
+  // 노선 응답이 몇 초 안에 여러 개 오면 한 번만 다시 그림 (정체 화면·지도)
   let jamPaintTimer = null;
   function jamPaintSoon() {
-    if (state.mode !== 'jam' || jamPaintTimer) return;
-    jamPaintTimer = setTimeout(() => { jamPaintTimer = null; if (state.mode === 'jam') jamPaint(); }, 400);
+    if ((state.mode !== 'jam' && state.mode !== 'map') || jamPaintTimer) return;
+    jamPaintTimer = setTimeout(() => { jamPaintTimer = null; if (state.mode === 'jam') jamPaint(); mapTrafficPaint(); }, 400);
+  }
+  // 🗺 지도 위 경로 색칠: 앱 경로(서울·인천·수원 ↔ 광주)가 지나는 ITS 구간을 속도별 색으로. 정체 화면과 같은 자료라 호출이 늘지 않음
+  const MAP_SPEED = { jam: 30, slow: 60 }; // 30km/h 미만 정체(빨강), 60km/h 미만 서행(주황), 그 위 원활(초록)
+  const mapLinkSets = {};
+  // 방향별로 한 번만: 노선 구간마다 실제 도로 모양을 링크 순서대로 잘라 둠. 링크 사이 빈 곳은 앞뒤 링크가 반씩 나눠 맡고,
+  // 구간 처음·끝은 가장 가까운 링크가 맡아서 선이 끊기지 않게 함 (ITS 소통정보가 아예 없는 노선만 회색 한 줄)
+  // 지도용 도로 모양: 내장 도로 모양 점(0.5~3km 간격)에 실제 도로 위 지점을 더 넣어 촘촘하게.
+  // 같은 노선 이름의 CCTV 위치와 ITS 구간 시작·끝 지점을 경로 순서대로 끼워 넣고, 좌우 차로 차이(수십 m)는 이웃 점과 평균내 다듬음
+  const mapShapes = new Map();
+  function mapShape(s) {
+    const cams = indexList('ex'), hit = mapShapes.get(s);
+    if (hit && (hit.cams || !cams)) return hit.pts;
+    const path = s.path, NEAR = 0.012; // 경로선에서 약 1.3km 안
+    const pts = path.map(p => ({ p, a: placeOnPath(path, { x: p[1], y: p[0] }).along }));
+    const total = pts[pts.length - 1].a;
+    const add = (lat, lng) => { const q = placeOnPath(path, { x: lng, y: lat }); if (q.d < NEAR && q.along > 0.002 && q.along < total - 0.002) pts.push({ p: [lat, lng], a: q.along, x: 1 }); };
+    if (TR_CODES[s.road]) for (const [, g] of TR_BY_ROAD.get(s.road) || []) { add(g.fy, g.fx); add(g.ty, g.tx); }
+    for (const c of cams || []) if (incRoadOk({ road: splitName(c.name).road }, s) === true) add(c.y, c.x);
+    pts.sort((u, v) => u.a - v.a);
+    // 매끄럽게: km 평면에서 200m 간격으로 고르게 다시 찍고, 앞뒤 약 1km를 가우스 평균 (상행·하행 차로를 오가는 출렁임이 없어짐).
+    // 끝 쪽은 평균 범위를 좌우 같게 줄여서 처음·끝 점이 그대로 남음 (다음 구간과 맞물리게). 그다음 10m 기준으로 점을 줄임
+    const KXm = 88.2, KYm = 111, STEP = 0.2;
+    const q = pts.map(u => [u.p[1] * KXm, u.p[0] * KYm]);
+    const R = [q[0]]; let need = STEP;
+    for (let i = 1; i < q.length; i++) {
+      const a = q[i - 1], b = q[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); let t = 0;
+      while (L - t >= need) { t += need; R.push([a[0] + (b[0] - a[0]) * t / L, a[1] + (b[1] - a[1]) * t / L]); need = STEP; }
+      need -= L - t;
+    }
+    const end = q[q.length - 1], lastR = R[R.length - 1];
+    if (Math.hypot(end[0] - lastR[0], end[1] - lastR[1]) > 0.02) R.push(end); else R[R.length - 1] = end;
+    const W = 6, SIG2 = 2 * 2.5 * 2.5;
+    const G = R.map((p, i) => {
+      const h = Math.min(W, i, R.length - 1 - i); if (!h) return p;
+      let sx = 0, sy = 0, sw = 0;
+      for (let j = -h; j <= h; j++) { const w = Math.exp(-(j * j) / SIG2); sx += w * R[i + j][0]; sy += w * R[i + j][1]; sw += w; }
+      return [sx / sw, sy / sw];
+    });
+    const keep = new Uint8Array(G.length); keep[0] = keep[G.length - 1] = 1; // 더글러스-포커로 점 줄이기 (10m)
+    const st = [[0, G.length - 1]];
+    while (st.length) {
+      const [a, b] = st.pop(); let md = 0, mi = -1;
+      const ax = G[a][0], ay = G[a][1], dx = G[b][0] - ax, dy = G[b][1] - ay, LL = dx * dx + dy * dy || 1e-12;
+      for (let i = a + 1; i < b; i++) { const t = Math.max(0, Math.min(1, ((G[i][0] - ax) * dx + (G[i][1] - ay) * dy) / LL)); const d = Math.hypot(ax + t * dx - G[i][0], ay + t * dy - G[i][1]); if (d > md) { md = d; mi = i; } }
+      if (mi > 0 && md > 0.01) { keep[mi] = 1; st.push([a, mi], [mi, b]); }
+    }
+    const sm = G.filter((_, i) => keep[i]).map(([x, y]) => [y / KYm, x / KXm]);
+    sm[0] = path[0]; sm[sm.length - 1] = path[path.length - 1];
+    mapShapes.set(s, { pts: sm, cams: !!cams });
+    return sm;
+  }
+  function mapLinkPieces(dir) {
+    const runs = [], base = [], seen = new Set(), joins = new Set(), segLast = new Map(); // segLast: 구간 끝(광주 쪽) 링크
+    for (const r of EV_ROUTES) {
+      const table = routeLinks(r), bySeg = new Map();
+      for (const [id, L] of table) if (L.dir === dir) { if (!bySeg.has(L.si)) bySeg.set(L.si, []); bySeg.get(L.si).push(id); }
+      r.segs.forEach((s, i) => {
+        const P = mapShape(s), ids = TR_CODES[s.road] ? bySeg.get(i) || [] : [];
+        if (!seen.has(s.path)) {
+          seen.add(s.path);
+          if (!ids.length) base.push(P);
+          else {
+            const out = mapSegIntervals(P, ids);
+            runs.push(out.map(v => [v.id, cutLine(P, v.lo, v.hi)]));
+            segLast.set(s.path, out[out.length - 1].id);
+          }
+        }
+        // 분기점: 앞 구간 끝과 이 구간 시작을 이어서 틈을 없앰 (색은 앞 구간 끝 링크를 따라감)
+        if (i > 0) {
+          const prev = r.segs[i - 1], A = mapShape(prev), a = A[A.length - 1], b = P[0], key = `${a}|${b}`;
+          if (!joins.has(key) && (a[0] !== b[0] || a[1] !== b[1])) { joins.add(key); runs.push([[segLast.get(prev.path) || null, [a, b]]]); }
+        }
+      });
+    }
+    return { runs, base, cams: !!indexList('ex') };
+  }
+  // 링크마다 도로 모양 위 구간 [lo, hi]: 빈 곳은 앞뒤 링크가 반씩, 처음·끝은 가까운 링크가 맡음
+  function mapSegIntervals(P, ids) {
+    const ivs = ids.map(id => {
+      const g = TR_LINKS.get(id), a = placeOnPath(P, { x: g.fx, y: g.fy }).along, b = placeOnPath(P, { x: g.tx, y: g.ty }).along;
+      return { id, lo: Math.min(a, b), hi: Math.max(a, b) };
+    }).sort((p, q) => p.lo - q.lo);
+    const out = [];
+    for (const v of ivs) {
+      const p = out[out.length - 1];
+      if (p && v.hi <= p.hi) continue; // 앞 링크 안에 다 들어가는 링크는 뺌
+      if (p) { if (v.lo > p.hi) { const m = (p.hi + v.lo) / 2; p.hi = m; v.lo = m; } else v.lo = p.hi; }
+      out.push(v);
+    }
+    out[0].lo = 0; out[out.length - 1].hi = pathLen(P);
+    return out.filter((v, k) => v.hi - v.lo > 1e-7 || k === out.length - 1);
+  }
+  function mapTraffic(dir) {
+    // CCTV 목록이 오면 도로 모양을 CCTV 위치에 맞춰 다시 계산
+    if (!mapLinkSets[dir] || (!mapLinkSets[dir].cams && indexList('ex'))) mapLinkSets[dir] = mapLinkPieces(dir);
+    const roads = Object.keys(TR_CODES), have = roads.filter(jamData), speed = new Map();
+    for (const rd of roads) { const p = jam.part[rd]; if (p && Date.now() - p.okAt < JAM_OLD) for (const it of p.items) speed.set(it.id, it.speed); } // 지역만 먼저 받은 자료
+    for (const rd of have) for (const it of jam.roads[rd].items) speed.set(it.id, it.speed); // 노선 전체 자료가 오면 그것으로
+    const segs = { none: [], ok: [], slow: [], jam: [] };
+    for (const run of mapLinkSets[dir].runs) { // 같은 색이 이어지는 링크는 한 줄로 합침 (이음매 없이 부드럽게)
+      let cur = null;
+      for (const [id, pts] of run) {
+        const v = speed.get(id), c = !(v > 0) ? 'none' : v < MAP_SPEED.jam ? 'jam' : v < MAP_SPEED.slow ? 'slow' : 'ok';
+        if (cur && cur.c === c) { for (let k = 1; k < pts.length; k++) cur.pts.push(pts[k]); }
+        else { cur = { c, pts: pts.slice() }; segs[c].push(cur.pts); }
+      }
+    }
+    let text = have.length ? `${hhmm(Math.min(...have.map(rd => jam.roads[rd].dataAt || jam.roads[rd].okAt)))} 기준` : '';
+    if (jam.loading) {
+      const done = roads.filter(rd => jam.roads[rd] && !jam.err[rd] && jam.roads[rd].okAt >= (jam.cycleAt || 0)).length;
+      text += (text ? ' · ' : '') + `${have.length ? '갱신 중' : '받는 중'} ${done}/${roads.length}`;
+    } else if (!have.length) text = roads.some(rd => jam.err[rd]) ? '⚠ 정체 정보를 받지 못했어요' : '';
+    else if (roads.some(rd => jam.err[rd])) text += ' · ⚠ 일부 실패';
+    return { segs, base: mapLinkSets[dir].base, info: { text, loading: jam.loading } };
+  }
+  function mapTrafficPaint() { if (state.mode === 'map' && window.MapView && window.MapView.traffic) window.MapView.traffic(); }
+  // 지금 보고 있는 지도 지역: 그 지역을 지나는 노선을 먼저 받음. 노선 전체(경부선은 20~45초)를 기다리지 않게
+  // 자료가 없거나 10분 넘었을 때만 지역 범위(좌표 사각형)로 좁혀 먼저 받아 칠하고(광주 호남선 약 5초), 노선 전체는 뒤에서 이어 받음
+  let mapRegion = null; // { name, box: [서경, 남위, 동경, 북위] }
+  const mapRegionRoadsCache = new Map(), quickQueue = makeLimiter(3);
+  function mapRegionRoads() {
+    if (!mapRegion || mapRegion.name === 'korea') return [];
+    if (mapRegionRoadsCache.has(mapRegion.name)) return mapRegionRoadsCache.get(mapRegion.name);
+    const [x0, y0, x1, y1] = mapRegion.box, set = new Set();
+    for (const r of EV_ROUTES) for (const s of r.segs) if (TR_CODES[s.road] && s.path.some(([y, x]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)) set.add(s.road);
+    const list = Object.keys(TR_CODES).filter(rd => set.has(rd)); // 원래 순서(긴 노선 먼저) 유지
+    mapRegionRoadsCache.set(mapRegion.name, list); return list;
+  }
+  function mapQuick() {
+    if (state.mode !== 'map' || !state.key || document.hidden || jam.quotaUntil > Date.now()) return;
+    const reg = mapRegion; if (!reg) return;
+    for (const rd of mapRegionRoads()) {
+      if (jamData(rd) && Date.now() - jam.roads[rd].okAt < JAM_OLD) continue; // 노선 전체 자료가 있으면 필요 없음
+      const p = jam.part[rd]; if (p && p.reg === reg.name && Date.now() - p.okAt < JAM_TTL) continue;
+      const [x0, y0, x1, y1] = reg.box;
+      shared(`trq:${TR_CODES[rd]}:${reg.name}`, sig => quickQueue.run(async () => {
+        const q = new URLSearchParams({ apiKey: state.key, type: 'ex', routeNo: TR_CODES[rd], drcType: 'all', minX: x0, maxX: x1, minY: y0, maxY: y1, getType: 'json' });
+        const { res, text } = await getText(`${TR_API}?${q}`, { timeout: 30000, signal: sig });
+        const { items, dataAt } = jamParse(parseItsList(res, text, '정체'));
+        if (items.length) { jam.part[rd] = { items, okAt: Date.now(), dataAt, reg: reg.name }; mapTrafficPaint(); }
+      }, sig), quickCtl.signal).catch(() => {}); // 실패해도 노선 전체 받기가 이어서 채움
+    }
+  }
+  let quickCtl = new AbortController();
+  function mapRegionSet(name, box) {
+    if (mapRegion && mapRegion.name !== name) { quickCtl.abort(); quickCtl = new AbortController(); quickQueue.clear(); } // 이전 지역 요청은 끊고 새 지역부터
+    mapRegion = { name, box }; mapQuick();
   }
   function jamPaint() {
     $('#jamInfo').innerHTML = jamInfoHtml();
@@ -2954,6 +3118,7 @@
   function trafficRepaint() {
     if (state.mode === 'jam') jamPaint();
     if (state.mode === 'inc') incPaint();
+    mapTrafficPaint();
     if (state.mode === 'cctv' && !isMenuView() && !isHome() && route()) paintRouteIncidents(route());
   }
   function trafficTick(force) {
@@ -2963,7 +3128,9 @@
     if (jam.quotaUntil > Date.now()) { trafficRepaint(); traffic.timer = setTimeout(() => trafficTick(false), jam.quotaUntil - Date.now()); return; }
     const { n, signal } = begin('traffic');
     traffic.running = true; jam.loading = true; jam.cycleAt = force ? Date.now() : Date.now() - JAM_TTL; trafficRepaint(); // 이번 갱신에서 받은 노선 수 세기용
-    const roads = Object.keys(TR_CODES);
+    // 지도를 보고 있으면 그 지역을 지나는 노선부터 받음 (나머지는 뒤에서)
+    const first = state.mode === 'map' ? mapRegionRoads() : [];
+    const roads = [...first, ...Object.keys(TR_CODES).filter(rd => !first.includes(rd))];
     // CCTV 목록이 늦게 와도 받는 즉시 카드의 '인근 CCTV' 버튼을 채움
     loadIndex('ex', { signal }).then(() => { if (current('traffic', n)) trafficRepaint(); }).catch(() => {});
     const jobs = [incLoad({ force, signal }).then(trafficRepaint, trafficRepaint),
@@ -3503,12 +3670,14 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       stopFeed(); if (player.handle) { player.handle.destroy(); player.handle = null; }
-      evStop(); evBgStop(); incStopPlayer(); jamStop(); trafficStop(); cancel('route'); cancel('search');
+      evStop(); evBgStop(); incStopPlayer(); jamStop(); mapSheetClose(); trafficStop(); cancel('route'); cancel('search');
+      if (window.MapView && window.MapView.locStop) window.MapView.locStop(); // 앱을 내리면 위치 받기 끔
       return;
     }
     trafficTick(false); // 사고·정체: 돌아오면 바로 다시 받기 (3분 지났으면 새로)
     if (state.mode === 'ev') { evOpen(); return; }
     evBgKick(); // 전기차충전도 돌아오면 바로
+    if (state.mode === 'map' && window.MapView && window.MapView.locStart) { window.MapView.locStart(); mapQuick(); } // 지도로 돌아오면 위치 다시 받기
     if (state.mode === 'inc' || state.mode === 'jam' || state.mode === 'map' || state.mode === 'food') return;
     // 오래 열어둔 탭으로 돌아오면 목록 유효기간 확인
     const mem = state.index.ex;
@@ -3517,19 +3686,73 @@
   });
 
   // 🗺 지도: 처음 열 때만 지도 자료(map-data.js)와 그리는 코드(map.js)를 불러옴
-  const MAP_VER = '1130-5'; // 지도 파일(map.js·map-data.js) 버전
+  const MAP_VER = '1202-5'; // 지도 파일(map.js·map-data.js) 버전
   let mapLoading = null;
   const loadScript = src => new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => fail(new Error(src + '를 불러오지 못했어요')); document.head.appendChild(s); });
+  // ---------- 지도: 경로 위 CCTV 아이콘 + IC·JC나 아이콘을 누르면 아래 창에서 영상 ----------
+  let mapCamList = null;
+  function mapCams() { // 앱 경로(광주까지 전체)에서 약 600m 안의 고속도로 CCTV. CCTV 목록이 온 뒤 한 번만 계산
+    if (mapCamList) return mapCamList;
+    const all = indexList('ex'); if (!all) return null;
+    const paths = [], seen = new Set();
+    for (const r of EV_ROUTES) for (const s of r.segs) {
+      if (seen.has(s.path)) continue; seen.add(s.path);
+      const ys = s.path.map(p => p[0]), xs = s.path.map(p => p[1]);
+      paths.push({ path: s.path, x0: Math.min(...xs) - 0.01, x1: Math.max(...xs) + 0.01, y0: Math.min(...ys) - 0.01, y1: Math.max(...ys) + 0.01 });
+    }
+    mapCamList = all.filter(c => paths.some(p => c.x >= p.x0 && c.x <= p.x1 && c.y >= p.y0 && c.y <= p.y1 && placeOnPath(p.path, c).d < 0.006))
+      .map(c => ({ id: c.id, n: splitName(c.name).place, lat: c.y, lng: c.x }));
+    return mapCamList;
+  }
+  const mapSheet = { el: null, handle: null, list: [] };
+  function mapSheetClose() {
+    if (mapSheet.handle) { mapSheet.handle.destroy(); mapSheet.handle = null; }
+    if (mapSheet.el) { mapSheet.el.remove(); mapSheet.el = null; }
+  }
+  const camsNear = (lat, lng, maxM, n) => (indexList('ex') || []).map(c => ({ c, m: meters({ x: lng, y: lat }, c) })).filter(x => x.m <= maxM).sort((a, b) => a.m - b.m).slice(0, n);
+  function mapSheetPlay(id) {
+    const x = mapSheet.list.find(x => x.c.id === id); if (!x || !mapSheet.el) return;
+    if (mapSheet.handle) { mapSheet.handle.destroy(); mapSheet.handle = null; }
+    const cam = x.c, box = $('.ms-screen', mapSheet.el);
+    box.innerHTML = `<div class="screen"><video muted playsinline preload="none"></video><div class="msg">연결 중…</div>
+      <div class="ov tl"><span class="pill"><span class="live st-connecting">연결 중</span><span class="sep">·</span><span class="place">${esc(splitName(cam.name).place)}</span></span></div>
+      <div class="ov tr"><button class="obtn" data-fs title="전체화면">⛶</button></div><div class="ov bl">${esc(splitName(cam.name).road)}</div></div>`;
+    mapSheet.handle = playInto($('.screen', box), cam);
+    $$('[data-mscam]', mapSheet.el).forEach(b => b.classList.toggle('on', b.dataset.mscam === id));
+  }
+  function mapSheetOpen(title, list, none) {
+    mapSheetClose();
+    const el = document.createElement('div'); el.className = 'map-sheet';
+    el.innerHTML = `<div class="ms-head"><b>${esc(title)}</b><button class="ms-x" title="닫기">✕</button></div>`
+      + (list.length ? `<div class="ms-screen"></div><div class="ms-list">${list.map(x => `<button data-mscam="${esc(x.c.id)}">${esc(splitName(x.c.name).place)}<small>${esc(roadName(splitName(x.c.name).road || '고속도로'))} · ${x.m < 50 ? '여기' : fmtDist(x.m)}</small></button>`).join('')}</div>`
+        : `<div class="ms-none">${esc(none || 'CCTV가 없어요')}</div>`);
+    el.addEventListener('click', e => {
+      if (e.target.closest('.ms-x')) { mapSheetClose(); return; }
+      const b = e.target.closest('[data-mscam]'); if (b && !b.classList.contains('on')) mapSheetPlay(b.dataset.mscam);
+    });
+    $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = list;
+    if (list.length) mapSheetPlay(list[0].c.id);
+  }
+  function mapOnCam(id) { // CCTV 아이콘: 그 영상 + 가까운 CCTV 2개 (5km 안)
+    const cam = (indexList('ex') || []).find(c => c.id === id); if (!cam) return;
+    mapSheetOpen(splitName(cam.name).place, [{ c: cam, m: 0 }, ...camsNear(cam.y, cam.x, 5000, 4).filter(x => x.c.id !== id).slice(0, 2)]);
+  }
+  function mapOnIc(name, lat, lng) { // IC·JC: 3km 안 CCTV 3개, 가까운 순
+    if (!indexList('ex')) { loadIndex('ex').then(() => { if (state.mode === 'map') mapOnIc(name, lat, lng); }).catch(() => {}); return; }
+    mapSheetOpen(`${name} 근처 CCTV`, camsNear(lat, lng, 3000, 3), '3km 안에 고속도로 CCTV가 없어요');
+  }
+  const mapCtx = { roads: ROAD_LINES, marks: TR_MARKS, traffic: mapTraffic, cams: mapCams, onCam: mapOnCam, onIc: mapOnIc, onTap: mapSheetClose, onRegion: mapRegionSet };
   function mapOpen() {
     const box = $('#mapBox');
-    if (window.MapView) { window.MapView.open(box, { roads: ROAD_LINES, marks: TR_MARKS }); return; }
+    trafficTick(false); // 경로 정체 색칠용: 5분 넘은 자료면 새로 받음 (정체 화면과 같은 자료)
+    if (window.MapView) { window.MapView.open(box, mapCtx); mapTrafficPaint(); mapQuick(); return; }
     if (!mapLoading) {
       box.innerHTML = '<div class="map-msg">지도 불러오는 중…</div>';
       // 버전을 붙여서 부름: map.js를 고쳐 올리면 이 숫자도 바꿔야 휴대폰·설치 앱이 예전 파일을 쓰지 않음
       window.MAP_VER = MAP_VER;
       mapLoading = loadScript(`map-data.js?v=${MAP_VER}`).then(() => loadScript(`map.js?v=${MAP_VER}`));
     }
-    mapLoading.then(() => { box.innerHTML = ''; if (state.mode === 'map') window.MapView.open(box, { roads: ROAD_LINES, marks: TR_MARKS }); },
+    mapLoading.then(() => { box.innerHTML = ''; if (state.mode === 'map') window.MapView.open(box, mapCtx); },
       e => { mapLoading = null; box.innerHTML = `<div class="map-msg">⚠ ${esc(e.message)}<br>index.html과 같은 폴더에 map.js, map-data.js가 있어야 해요.</div>`; });
   }
   function render() {
@@ -3551,6 +3774,7 @@
     $('#jam').hidden = !jamMode;
     if (!incMode) incStopPlayer();
     if (!jamMode) jamStop();
+    if (!mapMode) { mapSheetClose(); if (window.MapView && window.MapView.locStop) window.MapView.locStop(); } // 지도를 떠나면 위치 받기도 끔
     if (evMode || incMode || jamMode || mapMode || foodMode) {
       $('#routeChips').hidden = true;
       showBanner('');
