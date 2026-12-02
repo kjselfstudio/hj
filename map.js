@@ -2,6 +2,7 @@
 // 자료: map-data.js (통계청 2018 시군구 경계, 한강 © OpenStreetMap). index.html이 지도 화면을 열 때 불러옴
 (function () {
   'use strict';
+  if (window.MapView) return; // 이미 준비됨 (시간 초과 뒤 늦게 도착한 파일이 다시 실행돼도 지도를 새로 만들지 않음)
   const D = window.MAP_DATA;
   if (!D || !D.proj) return; // 지도 자료(map-data.js)를 받지 못했으면 오류 없이 멈춤 → index.html이 알아채고 다시 받음
   const NS = 'http://www.w3.org/2000/svg';
