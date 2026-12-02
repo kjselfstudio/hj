@@ -91,10 +91,33 @@
   @keyframes mvPulse { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
   .mv-zoom button[data-z="me"] { font-size: 18px; color: #2f7bff; }
   .mv-zoom button[data-z="me"].on { background: rgba(47,123,255,.15); }
+  /* 하행/상행 아래: 내 위치 · 따라가기 (교통 화면만) */
+  .mv-loc { position: absolute; left: 12px; top: 104px; display: flex; gap: 8px; }
+  .mv-loc button { width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--mv-glassln); background: var(--mv-glass);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #2f7bff; font-size: 19px; line-height: 1; }
+  .mv-loc svg { width: 19px; height: 19px; fill: currentColor; }
+  .mv-loc button.on { background: #2f7bff; border-color: #2f7bff; color: #fff; }
+  .mv.wxon .mv-loc { display: none; }
+  /* 하행/상행 옆: 휴게소·졸음쉼터·CCTV 켜기/끄기 (자리가 모자라면 아래 줄 ◎ ➤ 옆으로) */
+  .mv-tog { position: absolute; left: 124px; top: 58px; display: flex; gap: 5px; }
+  .mv-tog button { width: 34px; height: 34px; padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 900; line-height: 1;
+    border: 1.6px solid var(--c); color: var(--c); background: var(--mv-glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); opacity: .7; }
+  .mv-tog button.on { background: var(--c); color: #fff; opacity: 1; }
+  .mv-tog svg { width: 19px; height: 16px; fill: currentColor; }
+  .mv-tog [data-tg="rest"] { --c: #8b5cf6; } .mv-tog [data-tg="sh"] { --c: #64748b; } .mv-tog [data-tg="cam"] { --c: #2f7bff; }
+  .mv.wxon .mv-tog { display: none; }
   .mv-toast { position: absolute; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700;
     background: var(--mv-glass); border: 1px solid var(--mv-glassln); color: var(--mv-text); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); white-space: nowrap; pointer-events: none; transition: opacity .3s; }
   .mv-toast[hidden] { display: block; opacity: 0; }
   .mv .lbl.cam text { font-size: 10.5px; font-weight: 700; fill: var(--mv-text); text-anchor: start; stroke-width: 3px; }
+  /* 휴게소(보라 네모 '휴')·졸음쉼터(회색 동그라미 'P'). 고른 하행/상행 쪽만 */
+  .mv .lbl.rest rect.ic { fill: #8b5cf6; stroke: var(--mv-halo); stroke-width: 1.6px; }
+  .mv .lbl.rest.sh rect.ic { fill: #64748b; }
+  .mv .lbl.rest text.g { font-size: 10px; font-weight: 900; fill: #fff; stroke: none; }
+  .mv .lbl.rest text.nm { font-size: 10.5px; font-weight: 800; fill: var(--mv-text); text-anchor: start; stroke-width: 3px; }
+  .mv .lbl.rest tspan.ev { fill: #16a34a; } .mv .lbl.rest tspan.ev.zero { fill: #e5383b; }
+  .mv-legend .l-rest { width: 12px; height: 12px; border-radius: 3px; background: #8b5cf6; color: #fff; font-size: 8px; font-weight: 900; font-style: normal; display: inline-grid; place-items: center; }
+  .mv-legend .l-rest.sh { border-radius: 50%; background: #64748b; }
   .mv .rd.case { stroke: var(--mv-rdcase); stroke-width: 5px; }
   .mv .rd.line { stroke: var(--mv-road); stroke-width: 2.2px; }
   .mv .lyr { transition: opacity .35s; }
@@ -132,7 +155,7 @@
   .mv-dir button.on { background: var(--mv-text); color: var(--mv-halo); }
   .mv-legend .l-tf { width: 14px; height: 4px; border-radius: 2px; }
   .mv-legend .l-tf.jam { background: var(--mv-tfjam); } .mv-legend .l-tf.slow { background: var(--mv-tfslow); } .mv-legend .l-tf.ok { background: var(--mv-tfok); } .mv-legend .l-tf.none { background: var(--mv-tfnone); }
-  .mv-legend.tf { flex-wrap: wrap; row-gap: 3px; max-width: calc(100vw - 90px); }
+  .mv-legend, .mv-legend.tf { flex-wrap: wrap; row-gap: 3px; max-width: calc(100vw - 90px); }
   .mv-tfinfo:empty { display: none; }
   .mv-tfinfo.loading { color: var(--mv-tfjam); font-weight: 800; animation: mvBlink 1s ease-in-out infinite; }
   @keyframes mvBlink { 50% { opacity: .35; } }
@@ -186,6 +209,18 @@
 
   let box, root, svg, world, labelG, scaleEl, segEl, ctx = {}, cur = 'sudo';
   let trafG = null, dirEl = null, tfInfo = null, dir = 'down'; // 경로 정체 색칠: 하행(광주 방향) / 상행
+  let togEl = null; const showOn = { rest: true, sh: true, cam: true }; // 휴게소·졸음쉼터·CCTV 켜기/끄기 (앱을 열 때마다 모두 켬)
+  // 켜기/끄기 버튼 자리: 하행/상행 바로 오른쪽, 교통|날씨와 겹치면 아래 줄 ◎ ➤ 오른쪽
+  function placeTog() {
+    if (!togEl || !dirEl || !dirEl.offsetWidth) return;
+    togEl.style.top = '58px'; togEl.style.left = `${dirEl.offsetLeft + dirEl.offsetWidth + 6}px`;
+    const mode = root.querySelector('.mv-mode'), limit = mode && mode.offsetWidth ? mode.offsetLeft - 6 : W - 12;
+    if (togEl.offsetLeft + togEl.offsetWidth > limit) {
+      togEl.style.top = `${(locEl ? locEl.offsetTop + (locEl.offsetHeight - togEl.offsetHeight) / 2 : 107)}px`;
+      togEl.style.left = `${locEl ? locEl.offsetLeft + locEl.offsetWidth + 8 : 12}px`;
+    }
+  }
+  let locEl = null, follow = false, followK = 0, manualAt = 0; // 따라가기, 손으로 방향을 고른 때 (10분 동안 자동 맞춤 안 함)
   const LAYERS = ['sudo', 'seoul', 'gwangju', 'korea'].filter(n => D[n]);
   // 처음 보이는 범위 [서경, 남위, 동경, 북위]: 수도권은 파주~평택·안성, 김포·인천~이천 / 서울은 25개 구 / 전국은 인천~광주 경로 전체
   const BOX = { sudo: [126.60, 36.95, 127.55, 37.93], seoul: [126.77, 37.43, 127.19, 37.70], gwangju: [126.60, 34.98, 127.10, 35.38], korea: [126.25, 34.95, 127.65, 37.70] };
@@ -228,20 +263,27 @@
     // 화면 위 도구
     const ui = document.createElement('div'); ui.className = 'mv-ui'; root.appendChild(ui);
     ui.innerHTML = `<div class="mv-seg">${LAYERS.map(n => `<button data-m="${n}">${LNAME[n]}</button>`).join('')}</div>
-      ${ctx.traffic ? '<div class="mv-dir"><button data-d="down" class="on">하행</button><button data-d="up">상행</button></div>' : ''}
+      ${ctx.traffic ? `<div class="mv-dir"><button data-d="down" class="${dir === 'down' ? 'on' : ''}">하행</button><button data-d="up" class="${dir === 'up' ? 'on' : ''}">상행</button></div>` : ''}
+      ${ctx.traffic ? `<div class="mv-tog">${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}" title="휴게소">휴</button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}" title="졸음쉼터">P</button>` : ''}<button data-tg="cam" class="${showOn.cam ? 'on' : ''}" title="CCTV"><svg viewBox="-6.5 -4.5 12.5 9"><path d="M-4.8 -3h5.6a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-5.6a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM2.4 -0.9l2.8 -1.9v5.6l-2.8 -1.9z"/></svg></button></div>` : ''}
+      ${ctx.traffic && navigator.geolocation ? '<div class="mv-loc"><button data-l="me" title="내 위치">◎</button><button data-l="follow" title="따라가기"><svg viewBox="0 0 24 24"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7z"/></svg></button></div>' : ''}
       <div class="mv-north"><span>N</span></div>
       ${ctx.weather ? '<div class="mv-mode"><button data-v="traffic">교통</button><button data-v="weather">날씨</button></div><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
-      <div class="mv-foot">${ctx.traffic ? '<div class="mv-legend tf"><span><i class="l-tf jam"></i>정체</span><span><i class="l-tf slow"></i>서행</span><span><i class="l-tf ok"></i>원활</span><span><i class="l-tf none"></i>정보 없음</span><span class="mv-tfinfo"></span></div>' : ''}<div class="mv-legend"><span><i class="l-ic"></i>IC·JC</span><span class="lg-sudo"><i class="l-tw"></i>신도시</span></div><div class="mv-scale"><span></span><b></b></div></div>
+      <div class="mv-foot">${ctx.traffic ? '<div class="mv-legend tf"><span><i class="l-tf jam"></i>정체</span><span><i class="l-tf slow"></i>서행</span><span><i class="l-tf ok"></i>원활</span><span><i class="l-tf none"></i>정보 없음</span><span class="mv-tfinfo"></span></div>' : ''}<div class="mv-legend"><span><i class="l-ic"></i>IC·JC</span><span class="lg-sudo"><i class="l-tw"></i>신도시</span>${ctx.rests ? '<span><i class="l-rest">휴</i>휴게소</span><span><i class="l-rest sh">P</i>졸음쉼터</span>' : ''}</div><div class="mv-scale"><span></span><b></b></div></div>
       <div class="mv-attr">경계 통계청(2018)<br>강·위치 © OpenStreetMap<br><span class="mv-ver"></span></div>
       <div class="mv-toast" hidden></div>
       <div class="mv-zoom">${navigator.geolocation ? '<button data-z="me" title="내 위치">◎</button>' : ''}<button data-z="in" title="확대">＋</button><button data-z="out" title="축소">−</button><button data-z="fit" title="처음 크기로">⟲</button></div>`;
     segEl = ui.querySelector('.mv-seg'); scaleEl = ui.querySelector('.mv-scale');
-    segEl.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) show(b.dataset.m, true); });
+    segEl.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { stopFollow(); show(b.dataset.m, true); } });
     dirEl = ui.querySelector('.mv-dir'); tfInfo = ui.querySelector('.mv-tfinfo');
-    if (dirEl) dirEl.addEventListener('click', e => {
-      const b = e.target.closest('[data-d]'); if (!b || b.dataset.d === dir) return;
-      dir = b.dataset.d; dirEl.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); drawTraffic();
+    if (dirEl) dirEl.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) setDir(b.dataset.d, 'manual'); });
+    togEl = ui.querySelector('.mv-tog');
+    if (togEl) togEl.addEventListener('click', e => {
+      const b = e.target.closest('[data-tg]'); if (!b) return;
+      const k = b.dataset.tg; showOn[k] = !showOn[k]; b.classList.toggle('on', showOn[k]);
+      toast(`${{ rest: '휴게소', sh: '졸음쉼터', cam: 'CCTV' }[k]} ${showOn[k] ? '보이기' : '숨기기'}`); if (W) layout();
     });
+    locEl = ui.querySelector('.mv-loc');
+    if (locEl) locEl.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; if (b.dataset.l === 'me') goMe(); else toggleFollow(); });
     drawTraffic();
     if (ctx.weather) {
       wxBtn = ui.querySelector('.mv-mode'); wxBar = ui.querySelector('.mv-wxbar'); wxWarnEl = ui.querySelector('.mv-warn');
@@ -253,11 +295,12 @@
     ui.querySelector('.mv-zoom').addEventListener('click', e => {
       const b = e.target.closest('[data-z]'); if (!b) return;
       if (b.dataset.z === 'me') return goMe();
-      if (b.dataset.z === 'fit') return flyTo(fits[cur]);
+      if (b.dataset.z === 'fit') { stopFollow(); return flyTo(fits[cur]); }
+      if (follow) return followZoom(b.dataset.z === 'in' ? 2 : 0.5); // 따라가기 중에는 내 위치를 중심으로 확대·축소
       zoomAt(W / 2, H / 2, b.dataset.z === 'in' ? 2 : 0.5, true);
     });
     gestures();
-    new ResizeObserver(() => { const r = root.getBoundingClientRect(); if (!r.width || !r.height) return; const first = !W; W = r.width; H = r.height; computeFits();
+    new ResizeObserver(() => { const r = root.getBoundingClientRect(); if (!r.width || !r.height) return; const first = !W; W = r.width; H = r.height; computeFits(); placeTog();
       // 휴대폰이 새 지도 파일을 쓰는지·화면 폭이 얼마인지 확인용
       root.querySelector('.mv-ver').textContent = `지도 v${window.MAP_VER || '?'} · 화면 ${Math.round(W)}px · 글자 ${Math.round(parseFloat(getComputedStyle(document.documentElement).fontSize))}px`; if (first) setCam(fits[cur]); else { clampCam(); draw(); layout(); } }).observe(root);
     built = true;
@@ -291,6 +334,7 @@
     tfParts = parts; tfKey = ''; tfRender();
     if (tfInfo) { tfInfo.textContent = t.info.text || ''; tfInfo.classList.toggle('loading', !!t.info.loading); }
     if (!camsDone && ctx.cams) { const list = ctx.cams(); if (list) { camsDone = true; addCamLabels(list); } } // CCTV 목록은 늦게 올 수 있음
+    if (!restsDone && ctx.rests) { restsDone = true; addRestLabels(ctx.rests() || []); }
   }
   // 크게 확대(2.5배 넘게)했을 때는 화면과 그 둘레 한 화면씩 안의 선 조각만 그림 (휴대폰이 경로 전체를 매번 다시 그리지 않게).
   // 움직임이 멈출 때(layout) 다시 고름
@@ -311,8 +355,10 @@
   function drawWeather() {
     if (!ctx.weather || !wxBtn) return;
     const w = ctx.weather(cur);
+    if (w.on) stopFollow(); // 날씨 화면에서는 따라가기 안 함
     wxBtn.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', (b.dataset.v === 'weather') === w.on));
     root.classList.toggle('wxon', w.on);
+    if (!w.on) placeTog(); // 날씨 화면에서 돌아오면 하행/상행 크기가 다시 생김
     // 시간 고르기 줄
     wxBar.hidden = !w.on;
     const st = w.err ? `<span class="st err">⚠ ${w.err}</span>` : w.loading ? '<span class="st">받는 중…</span>' : '';
@@ -350,6 +396,29 @@
       p.classList.toggle('wxwarn', hit);
     });
     if (W) layout();
+  }
+  // 경로 위 휴게소·졸음쉼터 (IC가 나오는 배율부터). 휴게소는 이름+⚡충전 가능 대수, 졸음쉼터는 더 확대하면 이름
+  let restsDone = false;
+  function addRestLabels(list) {
+    for (const c of list) for (const layer of LAYERS) {
+      if (!inBox(layer, c.lat, c.lng, 0.05)) continue;
+      const sh = c.kind === 's', minK = IC_K[layer] || 1.3;
+      const o = addLabel({ layer, x: px(c.lng), y: py(c.lat), cls: 'rest' + (sh ? ' sh' : ''), pri: sh ? 4.5 : 5, minK, tap: { rest: c.id } });
+      o.rest = c; o.rdir = c.dir;
+      el('rect', { class: 'ic', x: -8, y: -8, width: 16, height: 16, rx: sh ? 8 : 4 }, o.g);
+      el('text', { class: 'g', x: 0, y: 0.5 }, o.g).textContent = sh ? 'P' : '휴';
+      o.nameEl = el('text', { class: 'nm', x: 12, y: 0.5 }, o.g);
+      o.nameK = sh ? Math.max(minK * 1.6, minK + 0.6) : minK;
+      o.w = 20; o.h = 20; restText(o);
+    }
+    labels.sort((a, b) => b.pri - a.pri);
+    if (W) layout();
+  }
+  function restText(o) {
+    const ev = ctx.restEv ? ctx.restEv(o.rest.id) : null;
+    o.nameEl.textContent = o.rest.name;
+    if (ev) { const t = el('tspan', { class: 'ev' + (ev.zero ? ' zero' : '') }, o.nameEl); t.textContent = ' ' + ev.txt; }
+    o.wn = (o.rest.name.length + (ev ? ev.txt.length * 0.75 + 0.5 : 0)) * 10.5 + 24;
   }
   // 경로 위 CCTV 아이콘 (확대했을 때만, 누르면 아래 창에서 영상)
   let camsDone = false;
@@ -414,10 +483,71 @@
     t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600);
   }
   const GEO = { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 };
-  const setMe = p => { me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 0 }; drawMe(); };
+  const setMe = p => {
+    me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 0 }; drawMe();
+    autoDir(p); if (follow) followGo(false);
+  };
   function locStart() {
     if (!navigator.geolocation || watchId != null) return;
-    watchId = navigator.geolocation.watchPosition(setMe, e => { if (e.code === 1) locStop(); }, GEO); // 거절하면 그만 받음
+    watchId = navigator.geolocation.watchPosition(setMe, e => { if (e.code === 1) { locStop(); stopFollow(); } }, GEO); // 거절하면 그만 받음
+  }
+  // ---------- 하행/상행: 손으로 고르거나(manual), 사고·정체 화면에서 고르거나(ext), 달리는 방향으로 자동(auto) ----------
+  function setDir(d, how) {
+    if (how !== 'auto' && how !== 'sync') manualAt = Date.now(); // 손으로 고르면 10분 동안 자동으로 안 바꿈
+    if (d === dir) return;
+    dir = d;
+    if (dirEl) dirEl.querySelectorAll('[data-d]').forEach(x => x.classList.toggle('on', x.dataset.d === d));
+    drawTraffic(); if (W) layout(); // 휴게소·졸음쉼터도 그 방향 것으로
+    if (how === 'manual' || how === 'auto') { if (ctx.onDir) ctx.onDir(d); } // 사고·정체 화면도 같은 방향으로
+    if (follow) followGo(true); // 내 위치를 둘 높이가 바뀜
+  }
+  // 모든 경로가 수도권 ↔ 광주라서, 광주까지 거리가 줄면 하행·늘면 상행.
+  // 시속 30km 이상일 때만 세고, 1km씩 두 번 연달아 같은 쪽으로 바뀌어야 (모두 2km) 바꿈 (휴게소·신호 대기·순환도로 옆걸음은 무시)
+  const GJ = [35.1595, 126.8526];
+  const kmBetween = (a, b, c, d) => Math.hypot((a - c) * 111, (b - d) * 111 * Math.cos(a * Math.PI / 180));
+  let trk = null, lastFix = null;
+  function autoDir(p) {
+    if (!ctx.traffic || !me || me.acc > 150) return;
+    const t = p.timestamp || Date.now(), prev = lastFix; lastFix = { lat: me.lat, lng: me.lng, t };
+    let v = p.coords.speed; // m/s (휴대폰이 안 주면 앞 위치로 계산)
+    if ((v == null || isNaN(v)) && prev && t - prev.t > 500) v = kmBetween(me.lat, me.lng, prev.lat, prev.lng) * 1000 / ((t - prev.t) / 1000);
+    if (prev && t - prev.t > 5 * 60000) trk = null; // 오래 끊겼으면 처음부터
+    if (!(v >= 30 / 3.6)) return;
+    const g = kmBetween(me.lat, me.lng, GJ[0], GJ[1]);
+    if (!trk) { trk = { g, want: null, n: 0 }; return; }
+    const dd = g - trk.g; if (Math.abs(dd) < 1) return;
+    const want = dd < 0 ? 'down' : 'up';
+    trk = { g, want, n: trk.want === want ? trk.n + 1 : 1 };
+    if (trk.n >= 2 && want !== dir && Date.now() - manualAt > 10 * 60000) {
+      setDir(want, 'auto'); toast(`달리는 방향에 맞춰 ${want === 'down' ? '하행' : '상행'}으로 바꿨어요`);
+    }
+  }
+  // ---------- 따라가기: 내 위치를 중심으로 화면 폭 약 20km, 가는 쪽(하행=아래, 상행=위)이 더 보이게 ----------
+  function layerFor() {
+    const inR = n => LAYERS.includes(n) && inRegion(n, me.lat, me.lng);
+    if (cur === 'korea') return inR('gwangju') ? 'gwangju' : 'korea'; // 전국 → 광주 범위에 들어서면 광주
+    if (inR(cur)) return cur; // 수도권에서 서울로 들어가도 수도권 그대로
+    return inR('sudo') ? 'sudo' : inR('gwangju') ? 'gwangju' : 'korea'; // 서울 → 수도권, 수도권·광주 → 전국
+  }
+  function followGo(first) {
+    if (!follow || !me || !W) return;
+    const want = layerFor();
+    if (want !== cur) { show(want, false); toast(`${LNAME[want]} 지도로 바꿨어요`); first = true; }
+    const f = fits[cur]; if (!f) return;
+    const k = Math.max(f.k * 0.8, Math.min(f.k * 14, followK || W / 20)); followK = k;
+    const t = { k, tx: W / 2 - px(me.lng) * k, ty: H * (dir === 'down' ? 0.36 : 0.64) - py(me.lat) * k };
+    if (!first && Math.abs(t.tx - cam.tx) + Math.abs(t.ty - cam.ty) < 10) return; // 10px 넘게 벗어났을 때만 옮김 (휴대폰 부담 줄이기)
+    flyTo(t, first ? 450 : 700);
+  }
+  function followZoom(f) { followK = (followK || cam.k) * f; followGo(true); }
+  function followBtn() { const b = locEl && locEl.querySelector('[data-l="follow"]'); if (b) b.classList.toggle('on', follow); }
+  function stopFollow(msg) { if (!follow) return; follow = false; followBtn(); if (msg) toast('따라가기를 껐어요'); }
+  function toggleFollow() {
+    if (follow) return stopFollow(true);
+    if (!navigator.geolocation) return toast('이 기기에서는 위치를 쓸 수 없어요');
+    follow = true; followK = W / 20; followBtn(); locStart(); toast('따라가기를 켰어요');
+    if (me) return followGo(true);
+    navigator.geolocation.getCurrentPosition(setMe, e => { stopFollow(); toast(e.code === 1 ? '위치 권한이 꺼져 있어요 (크롬 설정에서 허용)' : '위치를 찾지 못했어요'); }, GEO);
   }
   function locStop() { if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; } }
   // ◎ 버튼: 서울 안 → 서울, 수도권 → 수도권, 광주 일대 → 광주, 그 밖 → 전국 지도로 바꾸고 내 위치로
@@ -431,6 +561,7 @@
       flyTo({ k: Math.max(k, layer === cur ? cam.k : 0), tx: W / 2 - px(me.lng) * Math.max(k, cam.k), ty: H / 2 - py(me.lat) * Math.max(k, cam.k) });
     };
     if (!navigator.geolocation) return toast('이 기기에서는 위치를 쓸 수 없어요');
+    if (follow && me) return followGo(true); // 따라가기 중이면 따라가기 화면으로 바로
     if (me) { go(); locStart(); return; }
     toast('내 위치 찾는 중…');
     navigator.geolocation.getCurrentPosition(p => { setMe(p); go(); locStart(); },
@@ -610,7 +741,8 @@
     for (const o of labels) {
       // 다른 지도이거나 아직 나올 배율이 아니면 바로 건너뜀 (CCTV 이름표가 수천 개라 겹침 검사를 줄임). 숨김 상태가 바뀔 때만 화면을 건드림
       // 날씨를 켜면 CCTV·IC·신도시는 숨김 (시·구 이름과 날씨 표만)
-      if (o.layer !== cur || r < o.minK || (wxOn && ((o.tap && (o.tap.cam || o.tap.ic)) || o.pill))) { o.vis = false; if (o.offSet !== true) { o.g.classList.add('off'); o.offSet = true; } continue; }
+      // 휴게소·졸음쉼터는 고른 하행/상행 쪽만, 날씨 화면에서는 숨김
+      if (o.layer !== cur || r < o.minK || (o.rdir && o.rdir !== dir) || (o.rest && !showOn[o.rest.kind === 's' ? 'sh' : 'rest']) || (o.tap && o.tap.cam && !showOn.cam) || (wxOn && ((o.tap && (o.tap.cam || o.tap.ic)) || o.pill || o.rest))) { o.vis = false; if (o.offSet !== true) { o.g.classList.add('off'); o.offSet = true; } continue; }
       o.dx = 0; o.dy = 0;
       if (o.nameEl) { // CCTV: 이름이 보이는 배율이면 이름까지 한 덩어리로 겹침 검사
         const named = r >= o.nameK && o.wn > 24;
@@ -673,13 +805,13 @@
   }
 
   function gestures() {
-    const pts = new Map(); let last = null, moved = false, downAt = 0, lastTap = null, idle;
+    const pts = new Map(); let last = null, moved = false, downAt = 0, lastTap = null, idle, pinched = false;
     const pos = e => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     const state = () => { const a = [...pts.values()]; if (a.length === 1) return { x: a[0].x, y: a[0].y, d: 0 }; return { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) }; };
     svg.addEventListener('pointerdown', e => {
       svg.setPointerCapture(e.pointerId); pts.set(e.pointerId, pos(e));
       if (anim) { cancelAnimationFrame(anim.id); anim = null; }
-      last = state(); if (pts.size === 1) { moved = false; downAt = performance.now(); }
+      last = state(); if (pts.size === 1) { moved = false; pinched = false; downAt = performance.now(); }
       root.classList.add('moving');
     });
     svg.addEventListener('pointermove', e => {
@@ -688,6 +820,8 @@
       if (pts.size >= 2 && last.d && s.d) { const f = s.d / last.d; const k = Math.max(fits[cur].k * 0.8, Math.min(fits[cur].k * 14, cam.k * f)); const ff = k / cam.k; cam.tx = s.x - (last.x - cam.tx) * ff; cam.ty = s.y - (last.y - cam.ty) * ff; cam.k = k; }
       else { cam.tx += s.x - last.x; cam.ty += s.y - last.y; }
       if (Math.hypot(s.x - last.x, s.y - last.y) > 0.5 || pts.size > 1) moved = moved || Math.hypot(s.x - last.x, s.y - last.y) > 3 || pts.size > 1;
+      if (pts.size > 1) pinched = true;
+      else if (follow && !pinched && moved) stopFollow(true); // 한 손가락으로 끌면 따라가기 끔 (두 손가락 확대·축소는 유지)
       last = s; clampCam(); draw();
     });
     const up = e => {
@@ -695,13 +829,14 @@
       const p = pos(e); pts.delete(e.pointerId); last = pts.size ? state() : null;
       if (pts.size) return;
       root.classList.remove('moving'); layout();
+      if (follow && pinched) { followK = cam.k; followGo(true); return; } // 두 손가락으로 바꾼 배율은 그대로, 다시 내 위치로
       // 두 번 탭: 그 자리 확대
       if (!moved && performance.now() - downAt < 300) {
         // 한 번 탭: CCTV 아이콘·IC를 누르면 영상 창, 빈 곳을 누르면 창 닫기
         const hit = tapTarget(p);
-        if (hit) { lastTap = null; if (hit.tap.wx) { if (ctx.onWx) ctx.onWx({ city: hit.tap.wx }); } else if (hit.tap.cam) { if (ctx.onCam) ctx.onCam(hit.tap.cam); } else if (ctx.onIc) ctx.onIc(hit.tap.ic, hit.tap.lat, hit.tap.lng); return; }
+        if (hit) { lastTap = null; if (hit.tap.wx) { if (ctx.onWx) ctx.onWx({ city: hit.tap.wx }); } else if (hit.tap.rest) { if (ctx.onRest) ctx.onRest(hit.tap.rest); } else if (hit.tap.cam) { if (ctx.onCam) ctx.onCam(hit.tap.cam); } else if (ctx.onIc) ctx.onIc(hit.tap.ic, hit.tap.lat, hit.tap.lng); return; }
         if (ctx.onTap) ctx.onTap();
-        if (lastTap && performance.now() - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) { zoomAt(p.x, p.y, 2, true); lastTap = null; }
+        if (lastTap && performance.now() - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) { if (follow) followZoom(2); else zoomAt(p.x, p.y, 2, true); lastTap = null; }
         else lastTap = { t: performance.now(), x: p.x, y: p.y };
       }
     };
@@ -709,7 +844,7 @@
     svg.addEventListener('wheel', e => {
       e.preventDefault(); const p = pos(e);
       root.classList.add('moving'); zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0018), false);
-      clearTimeout(idle); idle = setTimeout(() => { root.classList.remove('moving'); layout(); }, 160);
+      clearTimeout(idle); idle = setTimeout(() => { root.classList.remove('moving'); layout(); if (follow) { followK = cam.k; followGo(true); } }, 160);
     }, { passive: false });
   }
 
@@ -731,14 +866,16 @@
 
   window.MapView = {
     open(container, context) {
-      if (!built) { box = container; ctx = context || {}; build(); show(cur, false); }
-      else if (W) layout();
+      if (!built) { box = container; ctx = context || {}; if (ctx.dir) dir = ctx.dir(); build(); show(cur, false); }
+      else { if (ctx.dir) setDir(ctx.dir(), 'sync'); if (W) layout(); } // 사고·정체 화면에서 고른 방향과 맞춤
       locStart(); // 지도를 보는 동안만 위치 받기 (처음 한 번 권한 창)
     },
+    setDir(d) { setDir(d, 'ext'); }, // 사고·정체 화면에서 손으로 고름 (10분 동안 자동 맞춤 안 함)
     locStart() { if (built) locStart(); },
     locStop() { locStop(); },
     traffic() { drawTraffic(); }, // 정체 자료가 새로 오면 index.html이 부름
     weather() { drawWeather(); }, // 날씨 자료가 오거나 켜고 끌 때
-    region(n) { if (built && LAYERS.includes(n) && n !== cur) show(n, false); }, // 메인 화면 날씨를 눌렀을 때 그 지도로
+    restEv() { for (const o of labels) if (o.rest) restText(o); if (W) layout(); }, // 충전 상태가 새로 오면 휴게소 ⚡ 숫자 다시
+    region(n) { if (built && LAYERS.includes(n) && n !== cur) { stopFollow(); show(n, false); } }, // 메인 화면 날씨를 눌렀을 때 그 지도로
   };
 })();
