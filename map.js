@@ -28,10 +28,10 @@
   .mv .rg.seoul { fill: var(--mv-seoul); stroke: var(--mv-seoul); }
   .mv .rg.incheon { fill: var(--mv-inch); stroke: var(--mv-inch); }
   .mv .nb { stroke: var(--mv-nb); stroke-width: .6px; vector-effect: non-scaling-stroke; }
-  .mv .land { filter: url(#mvLift); }
-  .mv.moving .land, .mv.moving .glow { filter: none; }
-  /* 많이 확대하면 땅 그림자를 끔: 그림자는 확대된 크기 그대로 큰 그림으로 그려져서, 끝까지 확대하면 휴대폰 메모리가 모자람(Out of Memory) */
-  .mv.deep .land, .mv.deep .glow { filter: none; }
+  /* 땅 그림자는 뺌: 확대할수록 큰 그림으로 그려져서 휴대폰이 느려지고 메모리가 모자람(Out of Memory) */
+  /* 움직이는 동안(밀기·확대)은 가볍게: CCTV·IC 표시와 선 테두리를 잠깐 숨기고 선은 빠른 방식으로. 손을 떼면 바로 원래대로 */
+  .mv.moving .lbl.cam, .mv.moving .lbl.ic, .mv.moving .tf.case { display: none; }
+  .mv.moving .tf, .mv.moving path.bin, .mv.moving path.bnb, .mv.moving path.bedge, .mv.moving path.coast { shape-rendering: optimizeSpeed; }
   .mv .river { fill: var(--mv-river); stroke: var(--mv-riverln); stroke-width: .8px; vector-effect: non-scaling-stroke; }
   .mv path.bin, .mv path.bnb, .mv path.bedge, .mv path.coast, .mv .rd { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
   .mv .bin { stroke: var(--mv-bin); stroke-width: .9px; }
@@ -185,8 +185,6 @@
     const defs = el('defs', {}, svg);
     const rg = el('radialGradient', { id: 'mvSea', cx: '35%', cy: '45%', r: '80%' }, defs);
     el('stop', { offset: '0%', 'stop-color': 'var(--mv-sea1)' }, rg); el('stop', { offset: '100%', 'stop-color': 'var(--mv-sea2)' }, rg);
-    const f = el('filter', { id: 'mvLift', x: '-5%', y: '-5%', width: '110%', height: '110%' }, defs);
-    el('feDropShadow', { dx: '0', dy: '1.2', stdDeviation: '1.6', 'flood-color': 'var(--mv-shadow)', 'flood-opacity': '1' }, f);
     el('rect', { class: 'sea', x: 0, y: 0, width: '100%', height: '100%' }, svg);
     world = el('g', {}, svg);
     for (const name of LAYERS) { layers[name] = buildLayer(name); world.appendChild(layers[name]); }
@@ -233,25 +231,43 @@
     if (!trafG || !ctx.traffic) return;
     const t = ctx.traffic(dir);
     const f = v => v.toFixed(2);
-    // 모든 점을 지나는 부드러운 곡선 (Catmull-Rom → 3차 베지어). 처음·끝 점은 그대로라 색이 바뀌는 곳·분기점도 딱 맞물림
-    const line = p => {
+    // 모든 점을 지나는 부드러운 곡선 (Catmull-Rom → 3차 베지어). 처음·끝 점은 그대로라 색이 바뀌는 곳·분기점도 딱 맞물림.
+    // 크게 확대했을 때 화면 근처만 그리도록 약 30점(몇 km)씩 조각으로 나눠 둠 (조각 끝에서도 앞뒤 점으로 곡선 방향을 이어서 매끄럽게)
+    const parts = [];
+    const add = (c, p) => {
       const q = []; for (const [lat, lng] of p) { const x = px(lng), y = py(lat), l = q[q.length - 1]; if (!l || Math.abs(l[0] - x) + Math.abs(l[1] - y) > 0.02) q.push([x, y]); }
-      if (q.length < 2) return '';
-      let s = `M${f(q[0][0])} ${f(q[0][1])}`;
-      for (let i = 0; i < q.length - 1; i++) {
-        const p0 = q[i - 1] || q[i], p1 = q[i], p2 = q[i + 1], p3 = q[i + 2] || p2;
-        s += `C${f(p1[0] + (p2[0] - p0[0]) / 6)} ${f(p1[1] + (p2[1] - p0[1]) / 6)} ${f(p2[0] - (p3[0] - p1[0]) / 6)} ${f(p2[1] - (p3[1] - p1[1]) / 6)} ${f(p2[0])} ${f(p2[1])}`;
+      if (q.length < 2) return;
+      for (let a = 0; a < q.length - 1; a += 30) {
+        const b = Math.min(q.length - 1, a + 30);
+        let s = `M${f(q[a][0])} ${f(q[a][1])}`, x0 = q[a][0], x1 = x0, y0 = q[a][1], y1 = y0;
+        for (let i = a; i < b; i++) {
+          const p0 = q[i - 1] || q[i], p1 = q[i], p2 = q[i + 1], p3 = q[i + 2] || p2;
+          s += `C${f(p1[0] + (p2[0] - p0[0]) / 6)} ${f(p1[1] + (p2[1] - p0[1]) / 6)} ${f(p2[0] - (p3[0] - p1[0]) / 6)} ${f(p2[1] - (p3[1] - p1[1]) / 6)} ${f(p2[0])} ${f(p2[1])}`;
+          x0 = Math.min(x0, p2[0]); x1 = Math.max(x1, p2[0]); y0 = Math.min(y0, p2[1]); y1 = Math.max(y1, p2[1]);
+        }
+        parts.push({ c, d: s, x0, x1, y0, y1 });
       }
-      return s;
     };
-    const base = t.base.map(line).join(''); // ITS 소통정보가 없는 노선 (회색)
-    const d = c => t.segs[c].map(line).join('');
-    const parts = { none: base + d('none'), ok: d('ok'), slow: d('slow'), jam: d('jam') };
-    trafG.textContent = '';
-    el('path', { class: 'tf case', d: parts.none + parts.ok + parts.slow + parts.jam }, trafG);
-    for (const c of ['none', 'ok', 'slow', 'jam']) if (parts[c]) el('path', { class: 'tf ' + c, d: parts[c] }, trafG); // 나쁜 색이 위로
+    t.base.forEach(p => add('none', p)); // ITS 소통정보가 없는 노선 (회색)
+    for (const c of ['none', 'ok', 'slow', 'jam']) t.segs[c].forEach(p => add(c, p));
+    if (!tfEls) { trafG.textContent = ''; tfEls = {}; for (const c of ['case', 'none', 'ok', 'slow', 'jam']) tfEls[c] = el('path', { class: 'tf ' + c }, trafG); } // 나쁜 색이 위로
+    tfParts = parts; tfKey = ''; tfRender();
     if (tfInfo) { tfInfo.textContent = t.info.text || ''; tfInfo.classList.toggle('loading', !!t.info.loading); }
     if (!camsDone && ctx.cams) { const list = ctx.cams(); if (list) { camsDone = true; addCamLabels(list); } } // CCTV 목록은 늦게 올 수 있음
+  }
+  // 크게 확대(2.5배 넘게)했을 때는 화면과 그 둘레 한 화면씩 안의 선 조각만 그림 (휴대폰이 경로 전체를 매번 다시 그리지 않게).
+  // 움직임이 멈출 때(layout) 다시 고름
+  let tfParts = null, tfEls = null, tfKey = '';
+  function tfRender() {
+    if (!tfParts || !tfEls) return;
+    let v = null;
+    if (W && fits[cur] && rel() > 2.5) { const k = cam.k, w = W / k, h = H / k; v = [-cam.tx / k - w, -cam.ty / k - h, (W - cam.tx) / k + w, (H - cam.ty) / k + h]; }
+    const key = v ? cur + v.map(Math.round).join(',') : 'all';
+    if (key === tfKey) return; tfKey = key;
+    const by = { none: [], ok: [], slow: [], jam: [] };
+    for (const p of tfParts) if (!v || (p.x1 >= v[0] && p.x0 <= v[2] && p.y1 >= v[1] && p.y0 <= v[3])) by[p.c].push(p.d);
+    tfEls.case.setAttribute('d', by.none.join('') + by.ok.join('') + by.slow.join('') + by.jam.join(''));
+    for (const c of ['none', 'ok', 'slow', 'jam']) tfEls[c].setAttribute('d', by[c].join(''));
   }
   // 경로 위 CCTV 아이콘 (확대했을 때만, 누르면 아래 창에서 영상)
   let camsDone = false;
@@ -479,7 +495,10 @@
     const small = r < 1.6; root.classList.toggle('lblsm', small);
     root.classList.toggle('deep', r > 2.5 || cur === 'korea' && r > 1.5); // 그림자 끄기 (전국은 땅이 넓어서 더 일찍)
     const SF = { gu: 11 / 13, city: 12 / 13.5, big: 15 / 17, inch: 15 / 17 };
+    tfRender(); // 크게 확대했으면 화면 근처 선만
     for (const o of labels) {
+      // 다른 지도이거나 아직 나올 배율이 아니면 바로 건너뜀 (CCTV 이름표가 수천 개라 겹침 검사를 줄임). 숨김 상태가 바뀔 때만 화면을 건드림
+      if (o.layer !== cur || r < o.minK) { o.vis = false; if (o.offSet !== true) { o.g.classList.add('off'); o.offSet = true; } continue; }
       o.dx = 0; o.dy = 0;
       if (o.nameEl) { // CCTV: 이름이 보이는 배율이면 이름까지 한 덩어리로 겹침 검사
         const named = r >= o.nameK && o.wn > 24;
@@ -510,7 +529,7 @@
           o.dx = b.dx; o.dy = b.dy; placed.push(b);
         } else { const b = box(0, 0); if (hit(b)) ok = false; else placed.push(b); }
       }
-      o.vis = ok; o.g.classList.toggle('off', !ok);
+      o.vis = ok; if (o.offSet !== !ok) { o.g.classList.toggle('off', !ok); o.offSet = !ok; }
     }
     draw();
   }
@@ -587,7 +606,7 @@
     // 바뀌는 동안만 두 층을 겹쳐 보여 주고, 끝나면 안 보이는 층은 그리지 않음 (휴대폰 부담 줄이기)
     for (const n in layers) { layers[n].style.display = ''; layers[n].style.opacity = n === name ? 1 : 0; }
     clearTimeout(show.t); show.t = setTimeout(() => { for (const n in layers) if (n !== cur) layers[n].style.display = 'none'; }, 420);
-    labels.forEach(o => { if (o.layer !== name) { o.vis = false; o.g.classList.add('off'); } });
+    labels.forEach(o => { if (o.layer !== name && o.offSet !== true) { o.vis = false; o.g.classList.add('off'); o.offSet = true; } });
     if (!W) return;
     if (smooth) flyTo(fits[name]); else setCam(fits[name]);
   }
