@@ -1421,9 +1421,9 @@
     root.classList.toggle('lyr-on-korea', name === 'korea');
     // 다른 지도로 날아가기: 전국 지도를 바닥에 깔아 두 지도 사이가 비어 보이지 않게 하고(수도권 → 광주는 전국이 보일 만큼 올라갔다 내려감),
     // 떠나는 지도는 서서히 사라짐.
-    // '애니메이션 줄이기'를 켠 휴대폰(quick): 안에 든 지도끼리는 보던 곳을 붙잡고 짧게 확대·축소, 떨어진 지도는 바로 바꿈. 겹쳐 깔기·서서히 사라지기 없음
+    // 휴대폰의 '애니메이션 줄이기'(절전 모드에서 켜지기도 함)와 상관없이 항상 날아감: 직접 누른 지도 바꾸기라서 어디로 가는지 보이는 게 나음
     const change = smooth && W && from !== name;
-    const quick = change && !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const quick = false;
     const nested = change && isNested(from, name);
     const fly = change && (!quick || nested);
     stopAnim(); // 하던 움직임은 여기서 끝 (예전 목적지로 계속 날아가지 않게)
