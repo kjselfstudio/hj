@@ -131,6 +131,30 @@
   .mv-toast { position: absolute; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700;
     background: var(--mv-glass); border: 1px solid var(--mv-glassln); color: var(--mv-text); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); white-space: nowrap; pointer-events: none; transition: opacity .3s; }
   .mv-toast[hidden] { display: block; opacity: 0; }
+  /* 멀리 가는 지도 바꾸기(수도권·서울·인천·수원 ↔ 광주) 연출: 구름·비행기·그림자·경로·안내·착륙 파동. 지도 위에 얹기만 하고 손가락은 지도로 통과 */
+  .mv-fly { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .mv-fly > * { position: absolute; }
+  .mv-fly .vig { inset: 0; background: radial-gradient(ellipse at 50% 50%, transparent 38%, rgba(0,8,22,.62) 100%); opacity: 0; }
+  .mv-fly svg.route { inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .mv-fly .route line { stroke: #fff; stroke-width: 2.2px; stroke-linecap: round; }
+  .mv-fly .route line.done { opacity: .35; }
+  .mv-fly .route line.todo { stroke-dasharray: 1 9; stroke-width: 3px; opacity: .9; }
+  .mv-fly .route circle.o { fill: #fff; opacity: .65; }
+  .mv-fly .route circle.d { fill: var(--mv-accent); stroke: #fff; stroke-width: 2px; }
+  .mv-fly .cloud { left: 0; top: 0; will-change: transform, opacity; opacity: 0;
+    background: radial-gradient(closest-side at 32% 58%, rgba(255,255,255,.95), rgba(255,255,255,0)), radial-gradient(closest-side at 60% 42%, rgba(255,255,255,.92), rgba(255,255,255,0)),
+      radial-gradient(closest-side at 52% 66%, rgba(236,242,250,.9), rgba(236,242,250,0)), radial-gradient(closest-side at 50% 80%, rgba(110,130,160,.22), rgba(110,130,160,0)); }
+  .mv-fly .plane, .mv-fly .shadow { left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; will-change: transform; }
+  .mv-fly svg.pl { width: 100%; height: 100%; display: block; }
+  .mv-fly .plane svg.pl { fill: #fff; stroke: rgba(0,0,0,.5); stroke-width: .7px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
+  .mv-fly .plane svg.pl .wing { fill: var(--mv-accent); }
+  .mv-fly .shadow svg.pl { fill: rgba(0,0,0,.6); }
+  .mv-fly .pill { left: 50%; top: calc(50% + 44px); transform: translateX(-50%); padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; opacity: 0;
+    background: var(--mv-glass); border: 1px solid var(--mv-glassln); color: var(--mv-text); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .mv-fly .ring { left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 3px solid var(--mv-accent); animation: mvRing .85s ease-out forwards; }
+  .mv-fly .ring.r2 { animation-delay: .18s; opacity: 0; }
+  @keyframes mvRing { from { transform: scale(.4); opacity: 1; } to { transform: scale(7); opacity: 0; } }
+  .mv-fly.out > :not(.ring) { opacity: 0 !important; transition: opacity .35s; }
   .mv .lbl.cam text { font-size: 10.5px; font-weight: 700; fill: var(--mv-text); text-anchor: start; stroke-width: 3px; }
   /* 사고 마크: 교통사고 큰 빨강, 고장·장애물 작은 주황. 사고 난 구간이 정체·서행 중이면 둘레가 퍼짐 */
   .mv .lbl.inc .dot { fill: #e5383b; stroke: #fff; stroke-width: 2.5px; }
@@ -1288,15 +1312,73 @@
   // 지도 바꾸기 움직임. nested(한 지도가 다른 지도 안에 들어 있음 → NESTED 표)면 좁은 쪽 가운데(보던 곳)를 붙잡고 그대로 축소·확대:
   // 그 점은 화면에서 곧게, 일정하게 움직이고 배율만 바뀜 → 광주에서 전국으로 가도 광주가 눈앞에 있는 채로 물러남
   // (단순히 위치·배율을 따로 보간하면 광주가 위로 튀었다가 아래로 떨어짐). quick: '애니메이션 줄이기'를 켠 휴대폰 → 짧게
-  function flyArc(t, onEnd, nested, quick) {
+  // 비행 연출 (멀리 가는 지도 바꾸기만): 가운데 비행기가 가는 쪽을 보고, 그림자는 높이 오를수록 떨어지고 작아짐.
+  // 구름은 높이 오를수록 짙어지며 가는 반대쪽으로 스쳐 지나감(가까운 구름일수록 빠르고 크게, 일부는 비행기 위로). 점선 경로·'○○로 이동 중' 안내·착륙 파동.
+  // 위치·투명도만 바꿔서 지도 그리기에 부담 없음. v0·v1 = 출발·도착 보기 [가운데 x, y(km), 폭]
+  const PLANE = '<svg class="pl" viewBox="0 0 24 24"><path d="M12 1.6c.8 0 1.4.9 1.4 2v5.3l8.2 4.7v2.2l-8.2-2.5v4.7l2.3 1.7v1.9L12 20.7l-3.7.9v-1.9l2.3-1.7v-4.7l-8.2 2.5v-2.2l8.2-4.7V3.6c0-1.1.6-2 1.4-2z"/><path class="wing" d="M13.4 8.9l8.2 4.7v2.2l-8.2-2.5zM10.6 8.9l-8.2 4.7v2.2l8.2-2.5z" opacity=".9"/></svg>';
+  const toRo = s => { const c = s.charCodeAt(s.length - 1) - 0xAC00, j = c >= 0 && c < 11172 ? c % 28 : 0; return s + (j === 0 || j === 8 ? '로' : '으로'); }; // 광주로·서울로·수도권으로
+  let flyFxCur = null;
+  function flyFx(v0, v1, to) {
+    if (flyFxCur) flyFxCur.end(false); // 앞 비행의 착륙 파동이 남아 있으면 치움
+    const dx = v1[0] - v0[0], dy = v1[1] - v0[1], km = Math.hypot(dx, dy) || 1, ux = dx / km, uy = dy / km;
+    const ang = Math.atan2(dx, -dy) * 180 / Math.PI; // 비행기 그림은 위를 봄 → 가는 쪽으로 돌림
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const clouds = Array.from({ length: 9 }, (_, i) => ({ d: i < 6 ? rnd(0.45, 1) : rnd(1.15, 1.6), x: rnd(-0.2, 1.2), y: rnd(-0.15, 1.15), w: rnd(150, 280) }));
+    const wrap = document.createElement('div'); wrap.className = 'mv-fly';
+    const cl = c => `<div class="cloud" style="width:${(c.w * c.d).toFixed(0)}px;height:${(c.w * c.d * 0.58).toFixed(0)}px"></div>`;
+    wrap.innerHTML = `<div class="vig"></div><svg class="route"><line class="done"/><line class="todo"/><circle class="o" r="4"/><circle class="d" r="6"/></svg>`
+      + clouds.filter(c => c.d <= 1).map(cl).join('') + `<div class="shadow">${PLANE}</div><div class="plane">${PLANE}</div>`
+      + clouds.filter(c => c.d > 1).map(cl).join('') // 가까운 구름은 비행기 위로 지나감
+      + `<div class="pill">${toRo(LNAME[to])} 이동 중 · 약 ${Math.max(10, Math.round(km / 10) * 10)}km</div>`;
+    clouds.sort((a, b) => (a.d > 1) - (b.d > 1)); // 그린 순서(먼 구름 → 가까운 구름)와 맞춤
+    root.insertBefore(wrap, root.querySelector('.mv-ui'));
+    const q = s => wrap.querySelector(s), vig = q('.vig'), plane = q('.plane'), shadow = q('.shadow'), pill = q('.pill');
+    const ld = q('line.done'), lt = q('line.todo'), co = q('circle.o'), cd = q('circle.d'), cEls = wrap.querySelectorAll('.cloud');
+    const at = (v, attrs) => { for (const k in attrs) v.setAttribute(k, attrs[k].toFixed(1)); };
+    let gone = false;
+    const fx = {
+      frame(p, e) {
+        const alt = Math.pow(Math.sin(Math.PI * e), 0.8); // 높이: 출발·도착 0 → 가운데 1
+        const sx = v0[0] * cam.k + cam.tx, sy = v0[1] * cam.k + cam.ty, ex = v1[0] * cam.k + cam.tx, ey = v1[1] * cam.k + cam.ty, mx = W / 2, my = H / 2;
+        at(ld, { x1: sx, y1: sy, x2: mx, y2: my }); at(lt, { x1: mx, y1: my, x2: ex, y2: ey }); lt.style.strokeDashoffset = (-p * 120).toFixed(1);
+        at(co, { cx: sx, cy: sy }); at(cd, { cx: ex, cy: ey });
+        const bank = Math.sin(p * Math.PI * 2) * 6; // 살짝 기울었다 돌아옴
+        plane.style.transform = `rotate(${(ang + bank).toFixed(1)}deg) scale(${(1 + 0.4 * alt).toFixed(3)})`;
+        shadow.style.transform = `translate(${(alt * 30).toFixed(1)}px,${(alt * 42).toFixed(1)}px) rotate(${ang.toFixed(1)}deg) scale(${(1 - 0.35 * alt).toFixed(3)})`;
+        shadow.style.opacity = (0.5 - 0.3 * alt).toFixed(3);
+        vig.style.opacity = (alt * 0.85).toFixed(3);
+        pill.style.opacity = Math.min(1, p * 7, (1 - p) * 7).toFixed(3);
+        const m = 300; // 화면 밖 여유 (구름이 한쪽으로 나가면 반대쪽에서 다시 들어옴)
+        clouds.forEach((c, i) => {
+          const run = p * (W + H) * 1.1 * c.d; // 가는 반대쪽으로 흘러감
+          const x = ((c.x * W - ux * run) % (W + 2 * m) + W + 2 * m) % (W + 2 * m) - m, y = ((c.y * H - uy * run) % (H + 2 * m) + H + 2 * m) % (H + 2 * m) - m;
+          cEls[i].style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-50%) scale(${(0.7 + 0.5 * alt * c.d).toFixed(3)})`;
+          cEls[i].style.opacity = Math.min(0.9, alt * (c.d > 1 ? 0.75 : 0.6 + 0.3 * c.d)).toFixed(3);
+        });
+      },
+      end(landed) {
+        const off = () => { gone = 'all'; wrap.remove(); if (flyFxCur === fx) flyFxCur = null; };
+        if (gone === 'all') return;
+        if (!landed || gone) return off(); // 끊김, 또는 착륙 파동 중에 다음 비행 시작 → 바로 치움
+        gone = true;
+        wrap.insertAdjacentHTML('beforeend', '<div class="ring"></div><div class="ring r2"></div>'); wrap.classList.add('out');
+        setTimeout(() => { if (gone !== 'all') off(); }, 1100);
+      }
+    };
+    fx.frame(0, 0);
+    return flyFxCur = fx;
+  }
+  function flyArc(t, onEnd, nested, quick, to) {
     stopAnim(); holdLayout = true;
     const view = c => [(W / 2 - c.tx) / c.k, (H / 2 - c.ty) / c.k, W / c.k];
     const s = { ...cam }, v0 = view(s), v1 = view(t), small = v0[2] < v1[2] ? v0 : v1;
     const l0 = Math.log(s.k), l1 = Math.log(t.k), ax = small[0], ay = small[1];
     const a0 = [ax * s.k + s.tx, ay * s.k + s.ty], a1 = [ax * t.k + t.tx, ay * t.k + t.ty]; // 붙잡은 점의 화면 위치: 출발 → 도착
     const path = nested ? null : zoomPath(v0, v1); // 서로 떨어진 지도(수도권·서울 ↔ 광주)는 높이 올라갔다 내려앉는 길
+    // 시간: 멀리 가는 비행 약 2초(1.8~2.4초), 안에 든 지도끼리 약 1.2초(0.9~1.4초)
     const ms = quick ? Math.max(280, Math.min(420, 220 + 110 * Math.abs(l1 - l0)))
-      : nested ? Math.max(600, Math.min(1000, 350 + 320 * Math.abs(l1 - l0))) : Math.max(550, Math.min(1150, 250 + 330 * path.S)), t0 = performance.now();
+      : nested ? Math.max(900, Math.min(1400, 550 + 420 * Math.abs(l1 - l0))) : Math.max(1800, Math.min(2400, 700 + 500 * path.S)), t0 = performance.now();
+    const fx = !nested && !quick && to ? flyFx(v0, v1, to) : null;
     root.classList.add('moving');
     const step = now => {
       if (anim !== mine) return; // 이미 다른 움직임으로 바뀜
@@ -1305,10 +1387,12 @@
       else if (nested) { cam.k = Math.exp(l0 + (l1 - l0) * e); cam.tx = a0[0] + (a1[0] - a0[0]) * e - ax * cam.k; cam.ty = a0[1] + (a1[1] - a0[1]) * e - ay * cam.k; }
       else { const v = path.at(e); cam.k = W / v[2]; cam.tx = W / 2 - v[0] * cam.k; cam.ty = H / 2 - v[1] * cam.k; }
       draw();
+      if (fx) fx.frame(p, e);
       if (p < 1) mine.id = requestAnimationFrame(step);
-      else { anim = null; holdLayout = false; clampCam(); root.classList.remove('moving'); layout(); onEnd && onEnd(); }
+      else { anim = null; holdLayout = false; clampCam(); root.classList.remove('moving'); if (fx) fx.end(true); layout(); onEnd && onEnd(); }
     };
-    const mine = anim = { id: 0, fly: true, stop: onEnd, to: t };
+    // 손가락을 대거나 지도를 떠나서 끊기면 연출은 바로 치움
+    const mine = anim = { id: 0, fly: true, stop: () => { if (fx) fx.end(false); onEnd && onEnd(); }, to: t };
     mine.id = requestAnimationFrame(step);
   }
   function flyTo(t, ms = 380, onEnd) {
@@ -1453,7 +1537,7 @@
         // 도착(또는 손가락을 대서 끊김): 바닥에 깔았던 전국 지도를 서서히 걷어 내고, 이름표는 부드럽게 나타남
         if (base !== cur) { layers[base].style.opacity = 0; show.t2 = setTimeout(() => hideOthers(''), 380); }
         if (!quick) { labelG.classList.remove('pop'); void labelG.getBoundingClientRect(); labelG.classList.add('pop'); }
-      }, nested, quick);
+      }, nested, quick, name);
     } else if (smooth && !change) flyTo(fits[name]); // 같은 지도를 다시 누름: 처음 화면으로
     else setCam(fits[name]);
   }
