@@ -1702,10 +1702,10 @@
     radar = null; rMeas = null; radarG.style.display = 'none';
     radarUI(); layout(); toast('반경 끔');
   }
-  // 버튼: 꺼져 있으면 화면 가운데에 20km, 켜져 있으면 다음 반경, 70km 다음은 끄기. ✕는 바로 끄기
+  // 버튼: 꺼져 있으면 화면 가운데에 20km, 켜져 있으면 다음 반경, 70km 다음은 다시 20km. 끄기는 ✕로만
   const RAD_KM = [20, 50, 60, 70];
   function radarBtn(k) {
-    if (k === 'radx' || (radar && radar.km === RAD_KM[RAD_KM.length - 1])) return radarOff();
+    if (k === 'radx') return radarOff();
     if (!radar) return radarSet((W / 2 - cam.tx) / cam.k, (H / 2 - cam.ty) / cam.k, RAD_KM[0]);
     const next = RAD_KM.find(v => v > radar.km) || RAD_KM[0];
     radarSet(radar.x, radar.y, next, radar.name);
