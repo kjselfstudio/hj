@@ -4420,7 +4420,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1203-30'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
+  const MAP_VER = '1204-1'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -4870,6 +4870,24 @@
     incheon: { 영종: '중구', 서구: '서구', 계양: '계양구', 부평: '부평구', 남동: '남동구', 연수: '연수구' },
     suwon: { 장안: '장안구', 권선: '권선구', 팔달: '팔달구', 영통: '영통구' },
     gwangju: { 광주: '서구', 광산: '광산구', 나주: '나주시', 장성: '장성군', 담양: '담양군' } };
+  // 날씨 즐겨찾기: 지도 날씨 화면 ⭐ 줄에 보임 (휴대폰에 저장, 도시 창의 ☆로 넣고 뺌). 처음엔 광산구·인천 서구·수원 권선구
+  const WX_FAV_KEY = 'wx.favs';
+  let wxFavs = store.get(WX_FAV_KEY, ['광산', '서구', '권선'], v => Array.isArray(v)).filter(n => WC[n]);
+  const WX_CITY_OF = { seoul: '서울', incheon: '인천', suwon: '수원' };
+  // 이 도시를 가장 자세히 보여 주는 지도 (구 지도 → 수도권 → 전국)
+  const wxFavMap = n => ['seoul', 'incheon', 'suwon', 'gwangju', 'sudo', 'korea'].find(m => (WX_CITIES[m] || []).includes(n)) || 'korea';
+  // 즐겨찾기 이름: 서구 → 인천 서구, 권선 → 수원 권선구, 광산 → 광산구
+  function wxFavLabel(n) {
+    const m = wxFavMap(n), a = (WX_ANCHOR[m] || {})[n];
+    if (WX_CITY_OF[m] && a) return WX_CITY_OF[m] + ' ' + a;
+    if (m === 'gwangju' && a && a.endsWith('구') && n !== '광주') return a;
+    return n;
+  }
+  function wxFavToggle(n) {
+    wxFavs = wxFavs.includes(n) ? wxFavs.filter(x => x !== n) : [...wxFavs, n];
+    store.set(WX_FAV_KEY, wxFavs);
+  }
+  const wxFavBtn = name => `<button class="ms-star wx-fav${wxFavs.includes(name) ? ' on' : ''}" title="날씨 즐겨찾기">${wxFavs.includes(name) ? '★' : '☆'}</button>`;
   const WX_TIMES = [['now', '지금'], ['h3', '3시간 뒤'], ['d1am', '내일 오전'], ['d1pm', '내일 오후'], ['d2am', '모레 오전'], ['d2pm', '모레 오후']];
   // 지도는 앱을 열 때마다 날씨 화면부터 (쓰는 동안 교통·도구로 바꾼 건 앱을 닫을 때까지만)
   const wx = { on: true, time: 'now', ultra: new Map(), vil: new Map(), mid: new Map(), warn: null, warnAt: 0, err: '', busy: 0, timer: null, city: null };
@@ -5123,7 +5141,8 @@
       const src = wx.src === 'kma' && (daily ? wx.vil : wx.ultra).get(gkey(g)); if (w && src && src.fallback) old.add(src.base);
     }
     const note = old.size ? `${baseHM([...old].sort()[0])} 발표 자료` : '';
-    return { on: wx.on, time: wx.time, times: WX_TIMES, loading: wx.busy > 0, err: wx.err, note, cities, warn: wx.on ? wx.warn : null, srcs: WX_SRCS, src: wx.src };
+    return { on: wx.on, time: wx.time, times: WX_TIMES, loading: wx.busy > 0, err: wx.err, note, cities, warn: wx.on ? wx.warn : null, srcs: WX_SRCS, src: wx.src,
+      favs: wxFavs.map(n => [n, wxFavLabel(n), wxFavMap(n)]) };
   }
   function wxSet(o) {
     if ('on' in o) { wx.on = !!o.on; store.set('wx.on', wx.on ? '1' : '0'); wx.src = 'kma'; if (!wx.on) { clearTimeout(wx.timer); if (mapSheet.wx) mapSheetClose(); } } // 날씨를 켤 때마다 기상청부터
@@ -5144,6 +5163,8 @@
     $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.wx = name; histOverlay();
     el.addEventListener('click', e => {
       if (e.target.closest('.ms-x')) { mapSheetClose(); return; }
+      const f = e.target.closest('.wx-fav');
+      if (f) { wxFavToggle(name); const on = wxFavs.includes(name); f.classList.toggle('on', on); f.textContent = on ? '★' : '☆'; mapWeatherPaint(); return; }
       const s = e.target.closest('[data-wsrc]'); if (s) wxCitySrc(name, s.dataset.wsrc); // 기상청 | 유럽 | 미국 | 일본 (이 창만 바뀜)
     });
     wx.cs = 'kma'; wx.cerr = ''; // 열 때마다 기상청부터
@@ -5187,7 +5208,7 @@
   // 유럽·미국·일본: 시간별 자료 하나로 지금 / 오늘~10일 오전·오후 / 3시간 간격을 모두 (기상청 중기예보 자리도 같은 표로)
   function omCityHtml(name) {
     const src = wx.cs, hs = omRows(name, src), M = OM_MODEL[src], c = wx.om.get(omKey(src, name));
-    const head = `<div class="ms-head"><b>${esc(name)} 날씨</b><button class="ms-x" title="닫기">✕</button></div>${wxSrcTabs()}`;
+    const head = `<div class="ms-head"><b>${esc(wxFavLabel(name))} 날씨</b>${wxFavBtn(name)}<button class="ms-x" title="닫기">✕</button></div>${wxSrcTabs()}`;
     if (!hs) return `${head}<div class="wx-body"><div class="muted">${wx.cerr ? '⚠ ' + esc(wx.cerr) : esc(M[1]) + ' 예보 받는 중…'}</div>${wxWarnLine(name)}</div>`;
     const NAMES = ['오늘', '내일', '모레', '글피'];
     const days = [];
@@ -5226,7 +5247,7 @@
         mid += `<tr><th>${dateLabel(ymd)}</th><td><span class="ic">${wfIcon(am)}</span><small>${am || ''} ${ra != null ? ra + '%' : ''}</small></td><td><span class="ic">${wfIcon(pm)}</span><small>${pm || ''} ${rp != null ? rp + '%' : ''}</small></td><td><b>${m.ta['taMin' + n]}~${m.ta['taMax' + n]}°</b></td></tr>`;
       }
     }
-    return `<div class="ms-head"><b>${esc(name)} 날씨</b><button class="ms-x" title="닫기">✕</button></div>${wxSrcTabs()}<div class="wx-body">
+    return `<div class="ms-head"><b>${esc(wxFavLabel(name))} 날씨</b>${wxFavBtn(name)}<button class="ms-x" title="닫기">✕</button></div>${wxSrcTabs()}<div class="wx-body">
       ${wxNowLine(u)}
       <table class="wx-days"><tr><th></th><th>오전</th><th>오후</th></tr>${days}</table>
       ${hrs ? `<div class="wx-hours">${hrs}</div>` : v ? '' : '<div class="muted">시간별 예보 받는 중…</div>'}

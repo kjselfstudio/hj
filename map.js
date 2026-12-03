@@ -73,6 +73,20 @@
   .mv-wsrc button { border: 0; background: none; color: var(--mv-muted); font-weight: 800; font-size: 12.5px; padding: 6px 9px; border-radius: 999px; }
   .mv-wsrc button.on { background: #2f7bff; color: #fff; }
   .mv.wxst .mv-warn { top: 140px; }
+  /* 날씨 즐겨찾기: 출처 줄 아래 ⭐, 누르면 옆으로 장소가 쭉 펼쳐짐 (상태 알약·특보 띠는 그만큼 아래로) */
+  .mv-wfav { position: absolute; left: 12px; right: 12px; top: 98px; display: flex; align-items: center; gap: 6px; pointer-events: none; }
+  .mv-wfav[hidden] { display: none; }
+  .mv-wfav > * { pointer-events: auto; }
+  .mv-wfav .wf-star { flex: none; width: 36px; height: 36px; border-radius: 50%; padding: 0; font-size: 17px; line-height: 1; background: var(--mv-glass); border: 1px solid var(--mv-glassln);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .mv-wfav.open .wf-star { background: #f5b301; border-color: #f5b301; }
+  .mv-wfav .wf-list { display: none; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+  .mv-wfav .wf-list::-webkit-scrollbar { display: none; }
+  .mv-wfav.open .wf-list { display: flex; animation: mvWfIn .22s ease-out; } @keyframes mvWfIn { from { opacity: 0; transform: translateX(-12px); } }
+  .mv-wfav .wf-list button { flex: none; height: 34px; padding: 0 13px; border-radius: 999px; font-size: 13px; font-weight: 800; color: var(--mv-text); white-space: nowrap;
+    background: var(--mv-glass); border: 1px solid var(--mv-glassln); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .mv-wfav .wf-none { font-size: 12px; color: var(--mv-muted); padding: 0 6px; white-space: nowrap; align-self: center; }
+  .mv.wffav .mv-wxbar { top: 142px; } .mv.wffav .mv-warn { top: 142px; } .mv.wffav.wxst .mv-warn { top: 182px; }
   .mv-wxbar { position: absolute; left: 12px; max-width: calc(100% - 24px); top: 100px; padding: 5px 4px; border-radius: 999px; background: var(--mv-glass); border: 1px solid var(--mv-glassln);
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); overflow: hidden; }
   .mv-wxbar[hidden], .mv-warn[hidden] { display: none; }
@@ -510,7 +524,7 @@
         <form><input type="search" placeholder="주소나 장소 이름 (예: 안양역)" autocomplete="off" enterkeyhint="search"><button>검색</button></form><div class="pl-bd"></div></div>
       <div class="mv-pc" hidden></div>
       <div class="mv-north"><span>N</span></div>
-      ${ctx.weather ? '<div class="mv-mode"><button data-v="traffic">교통</button><button data-v="weather">날씨</button><button data-v="tool">도구</button></div><div class="mv-wsrc" hidden></div><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
+      ${ctx.weather ? '<div class="mv-mode"><button data-v="traffic">교통</button><button data-v="weather">날씨</button><button data-v="tool">도구</button></div><div class="mv-wsrc" hidden></div><div class="mv-wfav" hidden><button class="wf-star" title="날씨 즐겨찾기">⭐</button><div class="wf-list"></div></div><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
       <div class="mv-foot">${ctx.traffic ? '<div class="mv-legend tf"><span><i class="l-tf jam"></i>정체</span><span><i class="l-tf slow"></i>서행</span><span><i class="l-tf ok"></i>원활</span><span><i class="l-tf none"></i>정보 없음</span>' + (ctx.incidents ? '<span><i class="l-inc"></i>사고</span>' : '') + '<span class="mv-tfinfo"></span></div>' : ''}<div class="mv-legend"><span><i class="l-ic"></i>IC·JC</span><span class="lg-sudo"><i class="l-tw"></i>신도시</span>${ctx.rests ? `<span><i class="l-rest">${icon('rest')}</i>휴게소</span><span><i class="l-rest sh">${icon('zzz')}</i>졸음쉼터</span>` : ''}</div><div class="mv-scale"><span></span><b></b></div></div>
       <div class="mv-attr">경계 통계청(2018)<br>강·위치 © OpenStreetMap<br><span class="mv-ver"></span></div>
       <div class="mv-toast" hidden></div>
@@ -545,6 +559,20 @@
       wxBtn.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) setMode(b.dataset.v); }); // 교통 | 날씨 | 도구
       wxSrcEl.addEventListener('click', e => { const b = e.target.closest('[data-ws]'); if (b) ctx.onWx({ src: b.dataset.ws }); }); // 기상청 | 유럽 | 미국 | 일본
       wxWarnEl.addEventListener('click', () => wxWarnEl.classList.toggle('open'));
+      // 날씨 즐겨찾기: ⭐ = 펼치기/접기(휴대폰에 기억), 장소 = 그 지도로 가서 날씨 창 열기
+      wxFavEl = ui.querySelector('.mv-wfav');
+      let wfOpen = true; try { wfOpen = localStorage.getItem('map.wxfav.open') !== '0'; } catch {}
+      wxFavEl.classList.toggle('open', wfOpen);
+      wxFavEl.addEventListener('click', e => {
+        if (e.target.closest('.wf-star')) {
+          const on = wxFavEl.classList.toggle('open');
+          try { localStorage.setItem('map.wxfav.open', on ? '1' : '0'); } catch {}
+          return;
+        }
+        const b = e.target.closest('[data-wf]'); if (!b) return;
+        if (b.dataset.wm && b.dataset.wm !== cur) show(b.dataset.wm, true);
+        ctx.onWx({ city: b.dataset.wf });
+      });
       drawWeather();
     }
     ui.querySelector('.mv-zoom').addEventListener('click', e => {
@@ -673,7 +701,7 @@
     for (const c of ['none', 'ok', 'slow', 'jam']) tfEls[c].setAttribute('d', by[c].join(''));
   }
   // ---------- 날씨: 도시 표(아이콘·기온·강수/적설), 기상특보(시·도 칠하기 + 위쪽 띠) ----------
-  let wxBtn = null, wxBar = null, wxWarnEl = null, wxSrcEl = null, wxBarKey = '', wxCityKey = null, wxSrcKey = '';
+  let wxBtn = null, wxBar = null, wxWarnEl = null, wxSrcEl = null, wxBarKey = '', wxCityKey = null, wxSrcKey = '', wxFavEl = null, wxFavKey = '';
   function drawWeather() {
     if (!ctx.weather || !wxBtn) return;
     const w = ctx.weather(cur);
@@ -690,6 +718,18 @@
       wxSrcEl.hidden = !w.on || !w.srcs;
       const sk = w.srcs ? w.src + '|' + w.srcs.map(s => s[0]).join() : '';
       if (w.on && w.srcs && sk !== wxSrcKey) { wxSrcKey = sk; wxSrcEl.innerHTML = w.srcs.map(([k, l]) => `<button data-ws="${k}" class="${k === w.src ? 'on' : ''}">${l}</button>`).join(''); }
+    }
+    // 날씨 즐겨찾기 줄 (⭐ 누르면 펼침)
+    if (wxFavEl) {
+      const show = !!(w.on && w.favs);
+      wxFavEl.hidden = !show; root.classList.toggle('wffav', show);
+      const fk = show ? JSON.stringify(w.favs) : '';
+      if (show && fk !== wxFavKey) {
+        wxFavKey = fk;
+        wxFavEl.querySelector('.wf-list').innerHTML = w.favs.length
+          ? w.favs.map(([k, l, m]) => `<button data-wf="${escH(k)}" data-wm="${escH(m)}">${escH(l)}</button>`).join('')
+          : '<span class="wf-none">도시 날씨 창의 ☆를 누르면 여기에 추가돼요</span>';
+      }
     }
     // 도시 표: 지도·도시·아이콘·기온·강수가 지난번과 같으면 그대로 둠. 하나라도 바뀌면 예전 것을 지우고 다시
     const cityKey = cur + '|' + w.cities.map(c => [c.id, c.icon, c.temp, c.amt, c.anchor, c.name].join(',')).join(';');
