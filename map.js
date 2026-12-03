@@ -936,7 +936,7 @@
     clearTimeout(idleBuild.t);
     idleBuild.t = setTimeout(() => (window.requestIdleCallback || (f => f()))(() => {
       if (anim) return idleBuild();
-      const n = LAYERS.find(x => D[x] && !layers[x]); if (!n) return;
+      const n = ['korea', ...LAYERS].find(x => D[x] && !layers[x]); if (!n) return; // 전국 먼저 (날아갈 때 바닥에 깔 지도)
       ensureLayer(n); idleBuild();
     }, { timeout: 3000 }), 800);
   }
@@ -1431,7 +1431,7 @@
     if (ctx.onRegion) ctx.onRegion(name, BOX[name]); // 이 지역을 지나는 노선부터 먼저 받게
     drawWeather(); // 지도마다 날씨 도시가 다름
     // 바뀌는 동안만 층을 겹쳐 보여 주고, 끝나면 안 보이는 층은 그리지 않음 (휴대폰 부담 줄이기)
-    const base = fly && !quick && layers.korea ? 'korea' : name;
+    const base = fly && !quick && ensureLayer('korea') ? 'korea' : name; // 전국 자료가 왔는데 아직 안 그렸으면 지금 그려서 깔음
     const keepFrom = !quick; // 줄이기 모드는 떠나는 지도를 바로 치움
     for (const n in layers) { layers[n].style.display = n === name || (keepFrom && n === from) || n === base ? '' : 'none'; layers[n].style.opacity = n === name || n === base ? 1 : 0; }
     const gen = show.gen = (show.gen || 0) + 1;
@@ -1458,6 +1458,7 @@
     else setCam(fits[name]);
   }
 
+  window.__M = { cam, fits, get cur() { return cur; }, get labels() { return labels; }, get facSel() { return facSel; }, layout, show, setFac, fit() { const r = root.getBoundingClientRect(); W = r.width; H = r.height; computeFits(); setCam(fits[cur]); } };
   window.MapView = {
     open(container, context) {
       if (!built) { box = container; ctx = context || {}; if (ctx.dir) dir = ctx.dir(); if (!D[cur]) cur = LAYERS.find(n => D[n]) || cur; build(); show(cur, false); idleBuild(); }
