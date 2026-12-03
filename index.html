@@ -5469,7 +5469,8 @@
   function carNew() {
     carShape = carPick(CAR_SHAPES.length, carShape); carColor = carPick(CAR_COLORS.length, carColor); carI = carPick(CAR_STK.length, carI);
     carDraw(); carEl.classList.remove('fresh'); void carEl.offsetWidth; carEl.classList.add('fresh');
-    clearTimeout(carNew.t); carNew.t = setTimeout(carTrip, 7000); // 메인에 오면 조금 뒤 한 번 도드람으로
+    // 메인에 오면 2초 뒤 도드람으로 (그 뒤는 carTrip이 10초마다 다시 예약)
+    clearTimeout(carNew.t); carNew.t = setTimeout(carTrip, 2000);
   }
   const homeShown = () => isHome() && !document.hidden && !$('#homeWx').hidden;
   // 도드람 돼지가 살아남: 건물이 흔들리고 코가 꿀꿀 들썩, 귀가 쏙, 말풍선 (2.6초). 15초마다, 누를 때, 차가 도착할 때
@@ -5478,8 +5479,10 @@
     ddEl.classList.remove('wig', 'alive'); void ddEl.offsetWidth; ddEl.classList.add('wig', 'alive');
     clearTimeout(ddAlive.t); ddAlive.t = setTimeout(() => ddEl.classList.remove('alive', 'wig'), 2700);
   }
-  // 차가 도드람까지 달려감 (메인에 온 지 7초 뒤, 그 뒤 40초마다): 작아지며 건물 앞에 도착 → 돼지가 반김 → 사라졌다가 제자리로 (5.2초)
+  // 차가 도드람까지 달려감 (메인에 온 지 2초 뒤, 그 뒤 10초마다): 작아지며 건물 앞에 도착 → 돼지가 반김 → 사라졌다가 제자리로 (5.2초)
   function carTrip() {
+    // 다음 출발 예약 (메인이 안 보일 때도 계속 돌다가, 보이면 그때 출발)
+    clearTimeout(carNew.t); carNew.t = setTimeout(carTrip, 10000);
     if (carTrip.on || !homeShown()) return;
     const svg = carEl.querySelector('svg'), c = svg.getBoundingClientRect(), d = ddEl.getBoundingClientRect(); if (!c.width || !d.width) return;
     const ox = c.left + c.width / 2, oy = c.top + c.height * 0.94; // 바퀴가 땅에 닿는 곳
@@ -5507,7 +5510,6 @@
   carEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); carEl.click(); } });
   setInterval(() => { if (homeShown() && !carTrip.on) carNext(); }, 20000);
   setInterval(() => { if (homeShown() && !carTrip.on) ddAlive(); }, 15000);
-  setInterval(carTrip, 40000);
   ddEl.addEventListener('click', e => { e.stopPropagation(); ddAlive(); });
   // 메인 화면 날씨를 누르면: 날씨를 켠 지도로 (위 = 수도권, 아래 = 광주, 가운데 카드 = 전국)
   let mapPendingRegion = null;
