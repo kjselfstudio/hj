@@ -445,6 +445,8 @@
   let ddLbl = null, ddWrap = null, ddShown = false;
   // 반경 도구 (레이더): radar = { x, y, km, name } (켜져 있을 때). 지도를 바꿔도 같은 자리에 남음 (지도들 좌표가 같음). rMeas = 거리를 잰 곳
   let radar = null, rMeas = null, radarG = null, rPos = null, rSc = null, rRings = null, rTxtG = null, rTxt = [], rMl = null, rMp = null, rMt = null;
+  // 가운데 빨간 점은 따로 이름표·랜드마크보다 위층에 (rTop)
+  let rTopG = null, rTop = null;
   // 광주 지도 표시 지점 [이름, 위도, 경도, 아이콘] (집·자동차매매단지는 아래 랜드마크로)
   const GJ_POI = [['광주시청', 35.1601, 126.8515, '🏛']];
   // 랜드마크: 친구가 자주 가는 곳·추억의 장소. 도드람처럼 입체 건물(그보다 작게) + 이름 리본, 누르면 흔들리며 한마디.
@@ -491,6 +493,7 @@
     labelG = el('g', { class: 'labels' }, svg);
     buildLabels();
     placeSync(); // 📍 내 장소 핀 (폰에 저장해 둔 것)
+    radarTopBuild();
     // 내 위치 (이름표들보다 위, 화면 좌표)
     meG = el('g', { class: 'me', style: 'display:none' }, svg);
     meAcc = el('circle', { class: 'acc', r: 0 }, meG); el('circle', { class: 'halo', r: 11 }, meG); el('circle', { class: 'dot', r: 6.5 }, meG);
@@ -1644,7 +1647,11 @@
     // 잰 거리: 가운데 → 누른 곳 점선 + 끝 점 + 거리 글자
     rMl = el('line', { class: 'ml' }, rPos); rMp = el('circle', { r: 5, class: 'mp' }, rPos); rMt = el('text', { class: 'mt' }, rPos);
     rTxtG = el('g', {}, rPos);
-    el('circle', { r: 14, class: 'ping' }, rPos); el('circle', { r: 11, class: 'dot' }, rPos); el('circle', { r: 3.5, class: 'dotc' }, rPos);
+  }
+  // 가운데 점(퍼지는 고리 + 빨간 점): 이름표 층(labelG) 다음에 만들어서 랜드마크 건물·이름 위에 보이게
+  function radarTopBuild() {
+    rTopG = el('g', { class: 'mv-radar', style: 'display:none' }, svg); rTop = el('g', {}, rTopG);
+    el('circle', { r: 14, class: 'ping' }, rTop); el('circle', { r: 11, class: 'dot' }, rTop); el('circle', { r: 3.5, class: 'dotc' }, rTop);
   }
   // 고리·숫자를 지금 반경에 맞게 (10km마다)
   function radarRings() {
@@ -1667,7 +1674,8 @@
   const fmtKm = d => d < 10 ? d.toFixed(1) : String(Math.round(d));
   function radarDraw() {
     const f = kmXY(radar), Rx = radar.km * f.x * cam.k, Ry = radar.km * f.y * cam.k;
-    rPos.setAttribute('transform', `translate(${(radar.x * cam.k + cam.tx).toFixed(1)} ${(radar.y * cam.k + cam.ty).toFixed(1)})`);
+    const at = `translate(${(radar.x * cam.k + cam.tx).toFixed(1)} ${(radar.y * cam.k + cam.ty).toFixed(1)})`;
+    rPos.setAttribute('transform', at); rTop.setAttribute('transform', at);
     rSc.setAttribute('transform', `scale(${Rx.toFixed(2)} ${Ry.toFixed(2)})`);
     // 고리 숫자: 고리 사이가 좁으면 맨 바깥만
     const step = 10 * f.y * cam.k;
@@ -1688,7 +1696,7 @@
     radar = { x, y, km, name: name || null };
     if (facSel) setFac(null);
     radarRings();
-    radarG.style.display = 'none'; void radarG.getBoundingClientRect(); radarG.style.display = '';
+    for (const g of [radarG, rTopG]) { g.style.display = 'none'; void g.getBoundingClientRect(); g.style.display = ''; }
     radarUI(); radarDraw();
     toast(`${name ? name + ' ' : ''}반경 ${km}km 📡`);
     if (!was) layout(); // CCTV·휴게소 등 숨기기
@@ -1696,7 +1704,7 @@
   }
   function radarOff() {
     if (!radar) return;
-    radar = null; rMeas = null; radarG.style.display = 'none';
+    radar = null; rMeas = null; radarG.style.display = 'none'; rTopG.style.display = 'none';
     radarUI(); layout(); toast('반경 끔');
   }
   // 버튼: 꺼져 있으면 화면 가운데에 20km, 켜져 있으면 다음 반경, 70km 다음은 다시 20km. 끄기는 ✕로만
