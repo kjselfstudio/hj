@@ -288,6 +288,27 @@
   @keyframes hwSun { from { opacity: .7; } to { opacity: 1; } }
   @keyframes hwCloud { to { background-position: 100% 0; } }
   @media (prefers-reduced-motion: reduce) { .hw-fx { animation: none !important; } }
+  /* 하늘 오른쪽 날씨 그림 (비: 우산 → 장화·웅덩이 → 홍수 / 눈: 눈사람 → 눈더미 → 눈사태 / 진눈깨비: 우산 + 눈송이) */
+  .hw-art { position: absolute; right: 12px; width: 110px; height: 110px; pointer-events: none; opacity: .9; transition: filter 1s; }
+  .hw-an { top: calc(27% - 14px); } .hw-as { /* 각 지역 글자와 같은 높이 (위쪽은 즐겨찾기 상자가 덮음) */ bottom: calc(30px + env(safe-area-inset-bottom)); }
+  .hw-art:empty { display: none; }
+  .hw-art.night { filter: brightness(.7) saturate(.8); }
+  .hw-art svg { width: 100%; height: 100%; overflow: visible; }
+  .hw-place.art { right: 128px; }
+  .hwa-drop { stroke: rgba(215,232,255,.95); stroke-width: 2; stroke-linecap: round; animation: hwaDrop .9s linear infinite; }
+  .hwa-drop.big { stroke-width: 2.6; animation-duration: .6s; }
+  @keyframes hwaDrop { from { transform: translateY(-12px); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(72px); opacity: 0; } }
+  .hwa-flake { fill: #fff; animation: hwaFlake 3.2s linear infinite; }
+  @keyframes hwaFlake { from { transform: translate(0, -8px); opacity: 0; } 15% { opacity: 1; } to { transform: translate(9px, 84px); opacity: 0; } }
+  .hwa-sway { transform-box: fill-box; transform-origin: 50% 100%; animation: hwaSway 2.6s ease-in-out infinite alternate; }
+  @keyframes hwaSway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+  .hwa-wave { animation: hwaWave 2.4s linear infinite; } @keyframes hwaWave { to { transform: translateX(20px); } }
+  .hwa-bob { animation: hwaBob 2.4s ease-in-out infinite alternate; } @keyframes hwaBob { to { transform: translateY(2px); } }
+  .hwa-ripple { transform-box: fill-box; transform-origin: center; animation: hwaRipple 1.8s ease-out infinite; }
+  @keyframes hwaRipple { from { transform: scale(.3); opacity: .9; } to { transform: scale(1.1); opacity: 0; } }
+  .hwa-slide { animation: hwaSlide 2.2s ease-in infinite; }
+  @keyframes hwaSlide { from { transform: translate(0, 0); opacity: 0; } 15% { opacity: 1; } to { transform: translate(-48px, 64px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .hw-art * { animation: none !important; } }
   /* 가운데 경로: 수도권 → 충청 → 전북 → 광주 */
   #bg .hw-route { position: absolute; left: calc(50% - 20px); top: 13.5%; height: 73%; width: 40px; overflow: visible; } /* #bg svg(배경 그림) 크기 규칙보다 우선 */
   .hw-route path { fill: none; stroke: rgba(255,255,255,.75); stroke-width: 2.5; stroke-dasharray: 1 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
@@ -343,6 +364,21 @@
   .map-sheet .ms-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; font-size: 14px; }
   .map-sheet .ms-head b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .map-sheet .ms-x { width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(127,127,127,.18); color: inherit; font-size: 14px; }
+  /* 지도 창 ☆ 즐겨찾기 (CCTV 영상·휴게소·충전) */
+  .ms-star { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(127,127,127,.18); color: var(--mv-muted, #8b94a3); font-size: 17px; line-height: 1; padding: 0; }
+  .ms-star.on { color: #f5b301; }
+  .rs-h .ms-star { width: 26px; height: 26px; font-size: 15px; align-self: center; }
+  .map-sheet .ms-list button .fs { color: #f5b301; }
+  .map-toast { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 7; padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none;
+    background: var(--mv-glass, rgba(15,18,22,.85)); border: 1px solid var(--mv-glassln, rgba(255,255,255,.1)); color: var(--mv-text, #e6e9ee); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: opacity .3s; }
+  .map-toast.hide { opacity: 0; }
+  /* 정보를 주지 않는 휴게소(신풍 등·민자) */
+  .noinfo-tag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--muted, #8b94a3); background: rgba(127,127,127,.16); vertical-align: middle; }
+  .food-card.noinfo .top-row { align-items: center; }
+  .food-card.noinfo .seq { background: rgba(127,127,127,.3); }
+  .food-card .ni-sub { font-size: 11.5px; font-weight: 500; color: var(--muted, #8b94a3); margin-top: 2px; }
+  .food-card .ni-ev { font-size: 12px; font-weight: 800; color: var(--ev, #16a34a); white-space: nowrap; }
+  .food-card.fdim { opacity: .5; }
   .map-sheet .ms-list { display: flex; gap: 6px; padding: 8px; overflow-x: auto; }
   .map-sheet .ms-list button { flex: 1 0 auto; min-width: 0; max-width: 60%; text-align: left; border: 1px solid var(--mv-glassln, rgba(255,255,255,.1)); background: rgba(127,127,127,.1);
     color: inherit; border-radius: 10px; padding: 6px 10px; font-size: 13px; font-weight: 700; display: flex; flex-direction: column; gap: 1px; }
@@ -370,6 +406,10 @@
   .wx-sheet { max-height: 72vh; overflow-y: auto; overscroll-behavior: contain; }
   .wx-sheet .ms-head { position: sticky; top: 0; background: inherit; z-index: 1; }
   .wx-body { padding: 0 12px 12px; font-size: 13px; }
+  /* 날씨 출처: 기상청 | 유럽 | 미국 | 일본 */
+  .wx-srcs { display: flex; gap: 4px; padding: 0 12px 8px; }
+  .wx-srcs button { flex: 1; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); font-weight: 800; font-size: 12.5px; padding: 6px 0; border-radius: 999px; }
+  .wx-srcs button.on { background: #2f7bff; border-color: #2f7bff; color: #fff; }
   .wx-body .muted { color: var(--mv-muted, #8b94a3); padding: 6px 0; }
   .wx-body .ic { font-size: 18px; line-height: 1; }
   .wx-body .ic.big { font-size: 30px; }
@@ -463,6 +503,7 @@
   .ft { font-size: 10.5px; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
   .ft.b { background: rgba(245,179,1,.18); color: var(--accent); } .ft.r { background: rgba(61,220,132,.15); color: var(--ev); } .ft.p { background: rgba(160,120,255,.18); color: #b59cff; }
   .fm-more { border: 0; background: none; color: var(--muted); font-size: 12.5px; padding: 6px 2px 0; text-align: left; }
+  .fm-show { align-self: flex-start; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 999px; }
   .fdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; background: var(--ev); }
   .fdot.old { background: #f5c542; }
   .fac.unk { color: var(--corTx); border-color: var(--corTx); font-weight: 700; }
@@ -600,6 +641,7 @@
   <div class="hw" id="homeWx" hidden>
     <div class="hw-sky hw-n"><div class="hw-fx"></div></div>
     <div class="hw-sky hw-s"><div class="hw-fx"></div></div>
+    <div class="hw-art hw-an" aria-hidden="true"></div><div class="hw-art hw-as" aria-hidden="true"></div>
     <svg class="hw-route" viewBox="0 0 40 100" preserveAspectRatio="none"><path d="M20 0 C 14 18, 27 30, 20 39 S 19 52, 20 66 S 22 88, 20 100"/></svg>
     <div class="hw-dot" style="top:13.5%"></div><div class="hw-dot mid" data-r="충청" style="top:42%"></div>
     <div class="hw-dot mid" data-r="전북" style="top:62%"></div><div class="hw-dot" style="top:86.5%"></div>
@@ -1325,7 +1367,7 @@
     if (isStar(cam.id)) state.stars = state.stars.filter(s => s.id !== cam.id);
     else state.stars.push(slim(cam));
     saveStars();
-    renderFavs(); refreshStars(); updatePlayerHead();
+    renderFavs(); refreshStars(); updatePlayerHead(); mapFavPaint();
   }
   function refreshStars() {
     $$('.cam[data-id]').forEach(el => {
@@ -2210,7 +2252,7 @@
   function toggleEvFav(c) {
     if (isEvFav(c)) ev.favs = ev.favs.filter(f => !favMatch(f, c));
     else ev.favs.push({ bk: c.bk, abs: c.abs, base: c.base, dir: c.dir, road: c.road || '', lat: c.lat, lng: c.lng });
-    store.set('ev.favs', ev.favs);
+    store.set('ev.favs', ev.favs); mapFavPaint();
   }
   // 즐겨찾기 카드: 저장한 위치 근처에서 같은 이름·방향인 충전소를 모음
   function favCards() {
@@ -2831,14 +2873,13 @@
   function incShow(e) {
     if (/^<[^>]*>\s*::/.test(e.msg) || /국민참여단/.test(e.msg)) return false; // "<사고>::…" 국민참여단 도로 보수 요청 글은 실제 사고가 아님
     const st = ymdToMs(e.start), age = st ? Date.now() - st : 0;
-    if (e.kind === 'acc') return age < 2 * HOUR;
-    if (e.kind === 'brk') {
-      // 갓길에서만 처리 중(차로 막힘 없음)인 고장·장애물은 뺌. "(3차로,갓길)"처럼 차로도 막으면 남김
-      const lanes = `${e.msg} ${e.lanes} ${e.block}`;
-      if (/갓길/.test(lanes) && !/\d\s*차로|전면\s*차단/.test(lanes)) return false;
-      return age < HOUR;
-    }
-    if (e.kind === 'wx') { const en = ymdToMs(e.end); return en ? en > Date.now() : age < 3 * HOUR; }
+    // 갓길에서만 처리 중(차로 막힘 없음)인 교통사고·고장·장애물은 뺌 (사고 화면·지도 모두). "(3차로,갓길)"처럼 차로도 막으면 남김
+    const shoulderOnly = () => { const t = `${e.msg} ${e.lanes} ${e.block}`; return /갓길/.test(t) && !/\d\s*차로|전면\s*차단/.test(t); };
+    if (e.kind === 'acc') return !shoulderOnly() && age < 2 * HOUR;
+    if (e.kind === 'brk') return !shoulderOnly() && age < HOUR;
+    if (e.kind === 'wx') {
+      if (/빗길/.test(e.msg)) return false; // "빗길"주의(기상·강우)는 비만 오면 수십 건이라 뺌. 안개·강설·노면습기·땅꺼짐 등은 남김
+      const en = ymdToMs(e.end); return en ? en > Date.now() : age < 3 * HOUR; }
     return false;
   }
   function incForRoute(r, list) {
@@ -3468,7 +3509,7 @@
     ['버스환승', '🚌 버스환승', 3, ''], ['ATM', '🏧 ATM', 4, 'atm']];
   const food = {
     trip: store.str('food.trip', '서울|down'), lastRoute: store.get('food.lastRoute', {}, isObj), filter: 'all', q: '',
-    rests: null, conv: null, menus: store.get('food.menus', {}, isObj), open: new Set(), err: '', busy: 0, okAt: 0, fail: {},
+    rests: null, conv: null, menus: store.get('food.menus', {}, isObj), open: new Set(), err: '', busy: 0, okAt: 0, fail: {}, menuBusy: new Set(),
   };
   if (!/^(서울|인천|수원)\|(up|down)$/.test(food.trip)) food.trip = '서울|down';
   // 휴게소 즐겨찾기 (충전 즐겨찾기와는 따로): [{ code, name, road }]. favView: ⭐ 즐겨찾기 화면을 보고 있음
@@ -3477,11 +3518,11 @@
   const isFoodFav = code => food.favs.some(f => f.code === code);
   function toggleFoodFav(rest) {
     if (isFoodFav(rest.code)) food.favs = food.favs.filter(f => f.code !== rest.code);
-    else food.favs.push({ code: rest.code, name: rest.name, road: rest.road || '' });
-    store.set('food.favs', food.favs);
+    else food.favs.push({ code: rest.code, name: rest.name, road: rest.road || '', ...(isPrivCode(rest.code) ? { x: rest.x, y: rest.y } : {}) }); // 민자는 위치도 (즐겨찾기 화면 ⚡ 표시용)
+    store.set('food.favs', food.favs); mapFavPaint();
   }
   // 즐겨찾기 카드: 넣은 순서대로. 휴게소 목록을 아직 못 받았으면 저장해 둔 이름·노선으로
-  const foodFavCards = () => food.favs.map((f, i) => { const rest = (food.rests || []).find(r => r.code === f.code) || { code: f.code, name: f.name, road: f.road }; return { rest, pos: i, road: roadKeyOf(rest.road) }; });
+  const foodFavCards = () => food.favs.map((f, i) => { const rest = (food.rests || []).find(r => r.code === f.code) || { code: f.code, name: f.name, road: f.road, ...(finite(f.x) && finite(f.y) ? { x: f.x, y: f.y } : {}) }; return { rest, pos: i, road: roadKeyOf(rest.road) }; });
   const foodQueue = makeLimiter(4);
   const foodOrigin = () => food.trip.split('|')[0], foodDir = () => food.trip.split('|')[1];
   const foodRoute = () => { const o = foodOrigin(); return EV_ROUTES.find(r => r.id === food.lastRoute[o] && r.from === o) || EV_ROUTES.find(r => r.from === o); };
@@ -3551,9 +3592,20 @@
   // 네 가지를 따로 받음: 하나가 실패해도 성공한 것은 저장하고 씀
   const foodLoadFac = (signal, force) => Promise.allSettled(Object.keys(FAC_PARTS).map(p => facLoadPart(p, signal, force)));
   // 메뉴: 휴게소마다 따로, 하루 동안 저장. [이름, 가격, 표시(B대표 R추천 P프리미엄), 설명]
+  // 메뉴 상태: 받는 중(food.menuBusy) / 실패(food.fail에 시각, 어디서 받다 실패해도 기록) / 받음(food.menus)
+  function foodMenuState(code) {
+    const m = food.menus[code];
+    if (m) return m.items.length ? 'ok' : 'empty';
+    return food.fail[code] && !food.menuBusy.has(code) ? 'fail' : 'load';
+  }
   function foodLoadMenu(code, signal, force) {
     const m = food.menus[code];
     if (!force && m && Date.now() - m.t < FOOD_MENU_TTL) return Promise.resolve(m);
+    food.menuBusy.add(code);
+    return foodLoadMenu1(code, signal).then(out => { food.menuBusy.delete(code); delete food.fail[code]; return out; },
+      e => { food.menuBusy.delete(code); if (!isAbort(e)) food.fail[code] = Date.now(); throw e; });
+  }
+  function foodLoadMenu1(code, signal) {
     return shared(`food:menu:${code}`, sig => foodQueue.run(() => foodBusy(async () => {
       const j = await foodGet('restinfo/restBestfoodList', { stdRestCd: code }, sig);
       const items = (j.list || []).filter(x => x && x.foodNm).map(x => [String(x.foodNm).trim(), +x.foodCost || 0,
@@ -3590,6 +3642,31 @@
     }
     out.sort((a, b) => a.pos - b.pos);
     return dir === 'up' ? out.reverse() : out;
+  }
+  // 휴게소 화면 경로 목록: 도로공사 휴게소 + 도로공사 자료에 없는 민자 휴게소(표준 노드링크 위치)를 경로 순서대로
+  function foodRouteCards(r, dir) {
+    const out = foodCardsFor(r, dir);
+    if (!food.rests) return out;
+    const offs = routeOffsets(r);
+    for (const o of mapRests()) {
+      if (o.kind !== 'r' || o.dir !== dir || restFood(o)) continue;
+      let hit = null;
+      r.segs.forEach((s, i) => {
+        if (o.road && s.road !== o.road) return;
+        const p = placeOnPath(s.path, { x: o.lng, y: o.lat });
+        if (p.d > 0.02 || p.along < -EDGE || p.along > p.total + EDGE) return;
+        if (!hit || p.d < hit.d) hit = { d: p.d, pos: offs[i] + p.along, road: s.road };
+      });
+      if (hit) out.push({ rest: privRest(o), pos: hit.pos, road: hit.road });
+    }
+    out.sort((a, b) => a.pos - b.pos);
+    return dir === 'up' ? out.reverse() : out;
+  }
+  // 휴게소 근처 충전소 (지도와 같은 묶음). dir을 모르면 양쪽 중 가까운 것
+  function restEvNear(lat, lng, dir) {
+    let best = null;
+    for (const d of dir ? [dir] : ['down', 'up']) { const c = restEvCard({ kind: 'r', dir: d, lat, lng }); if (c && (!best || sq([c.lat, c.lng], [lat, lng]) < sq([best.lat, best.lng], [lat, lng]))) best = c; }
+    return best;
   }
   const foodPick = rest => FOOD_PICKS.find(p => rest.name.startsWith(p[0]));
   const won = n => n ? n.toLocaleString() + '원' : '';
@@ -3662,19 +3739,42 @@
     const [nm, cost, f, desc] = it, hot = pick && nm.replace(/\s/g, '').includes(pick[1]);
     return `<div class="fm ${hot ? 'hot' : ''}"><div class="fm-top"><span class="fm-nm">${hot ? (pick[4] === 'hot' ? '🔥 ' : '👍 ') : ''}${esc(nm)}</span>${flagTags(f)}<span class="fm-cost">${won(cost)}</span></div>${desc ? `<div class="fm-desc">${esc(desc)}</div>` : ''}</div>`;
   }
+  // 정보를 주지 않는 휴게소: 한 줄 카드 + 회색 '정보 제공 안 함' (시설 거르기 중이면 흐리게 '정보 없음'). 충전소가 있으면 ⚡
+  function foodNoInfoHtml(c, k, ni) {
+    const { rest } = c, rn = restName(rest.name), fsel = food.filter !== 'all' && food.filter !== 'pick';
+    const pd = isPrivCode(rest.code) ? rest.code.split(':')[2] : '', dtag = rn.dir || (pd === 'up' ? '상행' : pd === 'down' ? '하행' : '');
+    const lat = rest.y != null ? rest.y : null, lng = rest.x;
+    const evc = lat != null ? restEvNear(lat, lng, pd || (!food.favView ? foodDir() : '')) : null, es = evc && cardStats(evc);
+    const evTxt = es ? `<span class="ni-ev">⚡${es.hasData && !es.stale ? ` ${es.free}/${es.all}` : ' 충전'}</span>` : '';
+    return `<div class="rest food-card noinfo ${fsel ? 'fdim' : ''}" data-code="${esc(rest.code)}">
+      <div class="top-row"><span class="seq">${k + 1}</span>
+        <div class="who"><div class="name">${esc(rn.base)}${dtag ? `<small>${esc(dtag)}</small>` : ''}</div>
+          <div class="ni-sub">${privTag(rest)}<span class="noinfo-tag">${fsel ? '정보 없음' : '정보 제공 안 함'}</span></div></div>
+        <div class="side">${evTxt}<span class="road">${c.road ? esc(roadName(c.road)) : ''}</span></div>
+        <button class="star ${isFoodFav(rest.code) ? 'on' : ''}" data-foodfav="${esc(rest.code)}" title="즐겨찾기">${isFoodFav(rest.code) ? '★' : '☆'}</button></div>
+    </div>`;
+  }
+  // 카드에 메뉴를 펼쳐 보여 줄지: 🔥 맛집 거르기, 음식 이름 검색 중, 🍴 메뉴 보기를 누른 카드만
+  const foodMenuShown = code => food.filter === 'pick' || !!food.q.trim() || food.open.has(code);
   function foodCardHtml(c, k) {
+    const ni = restNoInfo(c.rest); if (ni) return foodNoInfoHtml(c, k, ni);
     const { rest } = c, rn = restName(rest.name), pick = foodPick(rest), m = food.menus[rest.code];
     const open = food.open.has(rest.code), q = food.q.trim();
     let body;
-    if (!m) body = '<div class="none">메뉴 불러오는 중…</div>';
-    else if (!m.items.length) body = '<div class="none">등록된 메뉴가 없어요</div>';
+    const ms = foodMenuState(rest.code), code = esc(rest.code);
+    const fold = `<button class="fm-more" data-foodopen="${code}">접기 ▲</button>`;
+    if (!foodMenuShown(rest.code)) body = `<button class="fm-show" data-foodopen="${code}">🍴 메뉴 보기</button>`; // 맛집 거르기·검색이 아니면 메뉴는 숨기고 버튼만
+    else if (ms === 'load') body = '<div class="none">메뉴 불러오는 중…</div>' + (open ? fold : '');
+    else if (ms === 'fail') body = '<div class="none">메뉴 정보를 받지 못했어요</div>' + (open ? fold : '');
+    else if (ms === 'empty') body = '<div class="none">등록된 메뉴가 없어요</div>' + (open ? fold : '');
     else {
       const items = m.items.slice();
       // 맛집 메뉴 → 대표 → 추천 → 프리미엄 순으로 위에. 검색어가 있으면 그 메뉴 먼저
       const score = it => (q && it[0].includes(q) ? 100 : 0) + (pick && it[0].replace(/\s/g, '').includes(pick[1]) ? 50 : 0) + (it[2].includes('B') ? 8 : 0) + (it[2].includes('R') ? 4 : 0) + (it[2].includes('P') ? 2 : 0);
       items.sort((a, b) => score(b) - score(a) || b[1] - a[1]);
-      const top = items.filter(it => score(it) > 0).slice(0, 4), shown = open ? items : (top.length ? top : items.slice(0, 3));
-      body = shown.map(it => menuRow(it, pick)).join('') + (items.length > shown.length || open ? `<button class="fm-more" data-foodopen="${esc(rest.code)}">${open ? '접기 ▲' : `메뉴 ${items.length}개 전체 보기 ▼`}</button>` : '');
+      const top = q ? items.filter(it => it[0].includes(q)) : items.filter(it => score(it) > 0).slice(0, 4); // 검색 중에는 찾은 메뉴만
+      const shown = open ? items : (top.length ? top : items.slice(0, 3));
+      body = shown.map(it => menuRow(it, pick)).join('') + (items.length > shown.length || open ? `<button class="fm-more" data-foodopen="${code}">${open ? '접기 ▲' : `메뉴 ${items.length}개 전체 보기 ▼`}</button>` : '');
     }
     return `<div class="rest food-card" data-code="${esc(rest.code)}">
       <div class="top-row"><span class="seq">${k + 1}</span>
@@ -3691,10 +3791,14 @@
   function foodPass(c) {
     const f = food.filter;
     if (f === 'pick' && !foodPick(c.rest)) return false;
-    // 미설치로 확인된 곳만 숨김. 확인 불가(자료를 못 받음)인 곳은 숨기지 않고 '확인 불가'로 보여 줌
-    if (f !== 'all' && f !== 'pick' && facStatus(c.rest, f).s === 'no') { foodHiddenNo++; return false; }
+    const ni = restNoInfo(c.rest); // 정보를 주지 않는 휴게소(민자 포함)는 '전체'에서만 '정보 제공 안 함' 카드로 보이고, 시설 거르기에서는 숨김
+    // 미설치로 확인된 곳도 숨김. 확인 불가(자료를 못 받음)인 곳은 숨기지 않고 '확인 불가'로 보여 줌
+    if (f !== 'all' && f !== 'pick') {
+      if (ni) { foodHiddenNi++; return false; }
+      if (facStatus(c.rest, f).s === 'no') { foodHiddenNo++; return false; }
+    }
     const q = food.q.trim();
-    if (q) { const m = food.menus[c.rest.code]; if (m && !m.items.some(it => it[0].includes(q))) return false; }
+    if (q) { if (ni) return false; const m = food.menus[c.rest.code]; if (m && !m.items.some(it => it[0].includes(q))) return false; }
     return true;
   }
   function foodInfo() {
@@ -3724,29 +3828,30 @@
     $('#foodFilters').innerHTML = FOOD_FILTERS.map(([k, l]) => `<button class="fchip ${food.filter === k ? 'on' : ''}" data-ff="${k}">${l}</button>`).join('');
     const on = $('#foodTrips .chip.on'); if (on) on.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }
-  let foodShown = [], foodHiddenNo = 0;
+  let foodShown = [], foodHiddenNo = 0, foodHiddenNi = 0;
   function foodPaint() {
     foodInfo();
     const box = $('#foodList');
     const fav = food.favView;
     if (!food.rests && !(fav && food.favs.length)) { box.innerHTML = `<div class="empty">${food.err ? '⚠ ' + esc(food.err) : '휴게소 목록 불러오는 중…'}</div>`; return; }
-    const r = foodRoute(), all = fav ? foodFavCards() : foodCardsFor(r, foodDir());
+    const r = foodRoute(), all = fav ? foodFavCards() : foodRouteCards(r, foodDir());
     foodShown = all;
-    foodHiddenNo = 0;
+    foodHiddenNo = 0; foodHiddenNi = 0;
     const cards = all.filter(foodPass);
-    const priv = fav ? [] : [...new Set(r.segs.map(s => s.road))].filter(rd => ['천안논산', '수도권제1순환', '평택시흥', '서울세종'].includes(rd));
     const fLabel = (FOOD_FILTERS.find(x => x[0] === food.filter) || [])[1] || '';
     const note = (foodHiddenNo ? `<div class="none">${esc(fLabel.replace(/^\S+\s/, ''))} 미설치로 확인된 휴게소 ${foodHiddenNo}곳은 숨겼어요.</div>` : '')
-      + (priv.length ? `<div class="none">${priv.map(roadName).join('·')} 구간(민자) 휴게소는 도로공사 자료에 없어 빠져 있어요.</div>` : '');
+      + (foodHiddenNi ? `<div class="none">편의시설 정보를 주지 않는 휴게소 ${foodHiddenNi}곳도 숨겼어요.</div>` : '');
     // 실패한 편의시설 자료는 1시간 지나면 다시 받기
     if (Object.keys(FAC_PARTS).some(p => (food.fac[p] || {}).err && Date.now() >= (food.fac[p].tryAt || 0))) foodLoadFac().then(foodPaintSoon);
     box.innerHTML = (cards.length ? cards.map((c, k) => foodCardHtml(c, all.indexOf(c))).join('') : `<div class="empty">${all.length ? '조건에 맞는 휴게소가 없어요' : fav ? '즐겨찾기한 휴게소가 없어요.<br>휴게소 카드의 ☆를 누르거나, 위 🔍로 검색해서 추가하세요.' : '이 경로에서 찾은 휴게소가 없어요'}</div>`) + note;
-    // 보이는 휴게소 메뉴 받기 (하루 저장)
+    // 휴게소 메뉴 받기 (하루 저장): 메뉴를 펼쳐 보여 주는 카드만 (맛집 거르기·메뉴 보기 누름).
+    // 음식 이름으로 찾는 중에는 아직 메뉴를 모르는 곳에 그 음식이 있을 수 있어 전체
     const { signal } = areas.food && areas.food.ctl ? areas.food.ctl : { signal: undefined };
-    for (const c of all) {
+    for (const c of food.q.trim() ? all : cards.filter(c => foodMenuShown(c.rest.code))) {
       const code = c.rest.code;
+      if (isPrivCode(code)) continue; // 민자 휴게소는 도로공사 메뉴 자료가 없음
       if ((food.menus[code] && Date.now() - food.menus[code].t < FOOD_MENU_TTL) || Date.now() - (food.fail[code] || 0) < 60000) continue; // 실패한 곳은 1분 뒤에 다시
-      foodLoadMenu(code, signal).then(foodPaintSoon, e => { if (!isAbort(e)) { food.fail[code] = Date.now(); food.err = '메뉴: ' + e.message; foodPaintSoon(); } });
+      foodLoadMenu(code, signal).then(foodPaintSoon, e => { if (!isAbort(e)) { food.err = '메뉴: ' + e.message; foodPaintSoon(); } });
     }
   }
   let foodPaintTimer = null;
@@ -3792,7 +3897,7 @@
   // =====================================================================
   let sheetMode = 'star';
   const inTarget = id => sheetMode === 'star' ? isStar(id) : menu().items.some(f => f.id === id);
-  let evSearchCards = [];
+  let evSearchCards = [], foodSearchPriv = []; // 휴게소 검색에 넣은 '도로공사 자료에 없는 휴게소' (☆ 누를 때 찾기용)
   async function renderResults() {
     const { n, signal } = begin('search');
     const box = $('#results');
@@ -3805,15 +3910,23 @@
         catch (e) { if (isAbort(e) || !current('search', n)) return; box.innerHTML = `<div class="hint">⚠ ${esc(e.message)}</div>`; return; }
         if (!current('search', n)) return;
       }
-      const all = food.rests.filter(r => /휴게소/.test(r.name));
-      if (!q) { box.innerHTML = `<div class="hint">고속도로 휴게소 ${all.length}곳 중에서<br>이름으로 검색하세요.<br><br>예: <b>안성</b>, <b>정읍</b>, <b>호남선</b><br><br><span class="muted">민자 구간(천안논산선 등) 휴게소는 자료에 없어요.</span></div>`; return; }
+      const ex = food.rests.filter(r => /휴게소/.test(r.name));
+      // 도로공사 자료에 없는 휴게소(민자 포함): 지도에 있는 휴게소 중 도로공사 휴게소와 짝이 없는 곳. 방향별로 따로
+      const seen = new Set(), priv = [];
+      for (const o of mapRests()) if (o.kind === 'r' && !restFood(o)) { const r = privRest(o); if (!seen.has(r.code)) { seen.add(r.code); priv.push(r); } }
+      foodSearchPriv = priv;
+      const all = ex.concat(priv);
+      if (!q) { box.innerHTML = `<div class="hint">고속도로 휴게소 ${all.length}곳 중에서<br>이름으로 검색하세요.<br><br>예: <b>안성</b>, <b>정읍</b>, <b>호남선</b><br><br><span class="muted">도로공사 자료에 없는 휴게소(민자 구간 등)는 '정보 제공 안 함'으로 나와요.</span></div>`; return; }
       const words = q.split(/\s+/);
-      const rows = all.filter(r => { const t = (r.name + ' ' + r.road).toLowerCase(); return words.every(w => t.includes(w)); }).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+      const text = r => (r.name + ' ' + r.road + (r.priv ? ' ' + roadName(r.road) : '')).toLowerCase();
+      const rows = all.filter(r => { const t = text(r); return words.every(w => t.includes(w)); }).sort((a, b) => a.name.localeCompare(b.name, 'ko') || (a.priv ? a.priv.dir : '').localeCompare(b.priv ? b.priv.dir : ''));
       if (!rows.length) { box.innerHTML = `<div class="hint">"${esc(q)}" 검색 결과가 없어요</div>`; return; }
       box.innerHTML = rows.slice(0, 80).map(r => {
         const on = isFoodFav(r.code), rn = restName(r.name);
-        return `<div class="row ${on ? 'on' : ''}" data-foodcode="${esc(r.code)}"><div class="title"><div class="place">${esc(rn.base)}</div>
-          <div class="road">${esc([r.road, rn.dir].filter(Boolean).join(' · ') || '노선 정보 없음')}</div></div><span class="check">${on ? '★' : '☆'}</span></div>`;
+        const road = r.priv ? [roadName(r.road), r.priv.dir === 'up' ? '상행' : '하행'] : [r.road, rn.dir];
+        const tag = r.priv ? ` <span class="noinfo-tag">${esc(privTag(r))}정보 제공 안 함</span>` : '';
+        return `<div class="row ${on ? 'on' : ''}" data-foodcode="${esc(r.code)}"><div class="title"><div class="place">${esc(r.priv ? r.priv.base.replace(/휴게소$/, '') : rn.base)}${tag}</div>
+          <div class="road">${esc(road.filter(Boolean).join(' · ') || '노선 정보 없음')}</div></div><span class="check">${on ? '★' : '☆'}</span></div>`;
       }).join('');
       return;
     }
@@ -3855,7 +3968,7 @@
   $('#results').addEventListener('click', e => {
     const foodRow = e.target.closest('[data-foodcode]');
     if (foodRow) {
-      const r = (food.rests || []).find(x => x.code === foodRow.dataset.foodcode); if (!r) return;
+      const r = (food.rests || []).concat(foodSearchPriv).find(x => x.code === foodRow.dataset.foodcode); if (!r) return;
       toggleFoodFav(r); const on = isFoodFav(r.code); foodRow.classList.toggle('on', on); $('.check', foodRow).textContent = on ? '★' : '☆'; return;
     }
     const evRow = e.target.closest('[data-evkey]');
@@ -4070,7 +4183,7 @@
   });
 
   // 🗺 지도: 처음 열 때만 지도 자료(map-data.js)와 그리는 코드(map.js)를 불러옴
-  const MAP_VER = '1202-28'; // 지도 파일(map.js·map-data.js) 버전
+  const MAP_VER = '1203-1'; // 지도 파일(map.js·map-data.js) 버전
   let mapLoading = null;
   // async = false: 여러 파일을 동시에 받되, 실행은 넣은 순서대로 (map-data.js → map.js)
   const loadScript = src => { const s = document.createElement('script'); s.src = src; s.async = false; s.dataset.map = '1';
@@ -4123,7 +4236,7 @@
     const had = !!mapSheet.el;
     if (mapSheet.handle) { mapSheet.handle.destroy(); mapSheet.handle = null; }
     if (mapSheet.el) { mapSheet.el.remove(); mapSheet.el = null; }
-    mapSheet.wx = null; mapSheet.rest = null;
+    mapSheet.wx = null; mapSheet.rest = null; mapSheet.playing = null;
     if (had && keepHist !== true) histOverlayClosed();
   }
   const camsNear = (lat, lng, maxM, n) => (indexList('ex') || []).map(c => ({ c, m: meters({ x: lng, y: lat }, c) })).filter(x => x.m <= maxM).sort((a, b) => a.m - b.m).slice(0, n);
@@ -4135,16 +4248,36 @@
       <div class="ov tl"><span class="pill"><span class="live st-connecting">연결 중</span><span class="sep">·</span><span class="place">${esc(splitName(cam.name).place)}</span></span></div>
       <div class="ov tr"><button class="obtn" data-fs title="전체화면">⛶</button></div><div class="ov bl">${esc(splitName(cam.name).road)}</div></div>`;
     mapSheet.handle = playInto($('.screen', box), cam);
+    mapSheet.playing = id;
     $$('[data-mscam]', mapSheet.el).forEach(b => b.classList.toggle('on', b.dataset.mscam === id));
+    mapSheetStars();
   }
+  // CCTV 창 ☆: 재생 중인 CCTV를 CCTV 즐겨찾기에 넣고 뺌. 목록에서 즐겨찾기한 CCTV는 이름 앞에 ★
+  function mapSheetStars() {
+    const el = mapSheet.el; if (!el) return;
+    const st = $('[data-msstar]', el); if (st) { const on = !!mapSheet.playing && isStar(mapSheet.playing); st.classList.toggle('on', on); st.textContent = on ? '★' : '☆'; st.title = on ? '즐겨찾기에서 빼기' : '즐겨찾기에 추가'; }
+    $$('[data-mscam]', el).forEach(b => { const f = $('.fs', b); if (f) f.textContent = isStar(b.dataset.mscam) ? '★ ' : ''; });
+  }
+  let mapToastT = 0;
+  function mapToast(msg) {
+    let t = $('#mapBox .map-toast');
+    if (!t) { t = document.createElement('div'); t.className = 'map-toast hide'; $('#mapBox').appendChild(t); }
+    t.textContent = msg; void t.offsetWidth; t.classList.remove('hide');
+    clearTimeout(mapToastT); mapToastT = setTimeout(() => t.classList.add('hide'), 2200);
+  }
+  const favToast = on => mapToast(on ? '⭐ 즐겨찾기에 추가했어요' : '즐겨찾기에서 뺐어요');
   function mapSheetOpen(title, list, none, info = '') { // info: 제목 아래에 넣을 안내 (사고 내용 등, 이미 안전하게 만든 HTML)
     mapSheetClose(true);
     const el = document.createElement('div'); el.className = 'map-sheet';
-    el.innerHTML = `<div class="ms-head"><b>${esc(title)}</b><button class="ms-x" title="닫기">✕</button></div>` + info
-      + (list.length ? `<div class="ms-screen"></div><div class="ms-list">${list.map(x => `<button data-mscam="${esc(x.c.id)}">${esc(splitName(x.c.name).place)}<small>${esc(roadName(splitName(x.c.name).road || '고속도로'))} · ${x.m < 50 ? '여기' : fmtDist(x.m)}</small></button>`).join('')}</div>`
+    el.innerHTML = `<div class="ms-head"><b>${esc(title)}</b>${list.length ? '<button class="ms-star" data-msstar>☆</button>' : ''}<button class="ms-x" title="닫기">✕</button></div>` + info
+      + (list.length ? `<div class="ms-screen"></div><div class="ms-list">${list.map(x => `<button data-mscam="${esc(x.c.id)}"><span><span class="fs"></span>${esc(splitName(x.c.name).place)}</span><small>${esc(roadName(splitName(x.c.name).road || (x.c.type === 'its' ? '국도' : '고속도로')))} · ${x.m < 50 ? '여기' : fmtDist(x.m)}</small></button>`).join('')}</div>`
         : `<div class="ms-none">${esc(none || 'CCTV가 없어요')}</div>`);
     el.addEventListener('click', e => {
       if (e.target.closest('.ms-x')) { mapSheetClose(); return; }
+      if (e.target.closest('[data-msstar]')) {
+        const x = mapSheet.list.find(x => x.c.id === mapSheet.playing); if (!x) return;
+        toggleStar(x.c); mapSheetStars(); favToast(isStar(x.c.id)); return;
+      }
       const b = e.target.closest('[data-mscam]'); if (b && !b.classList.contains('on')) mapSheetPlay(b.dataset.mscam);
     });
     $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = list; histOverlay();
@@ -4159,7 +4292,7 @@
     mapSheetOpen(`${name} 근처 CCTV`, camsNear(lat, lng, 3000, 3), '3km 안에 고속도로 CCTV가 없어요');
   }
   // ---------- 지도: 경로 위 사고 마크 (하행/상행 따로) ----------
-  // 사고 화면과 같은 자료·같은 방향 판단(사고가 난 링크의 진행 방향). 교통사고는 큰 빨간 마크, 고장·장애물은 작은 주황 마크, 기상·재난은 표시 안 함.
+  // 사고 화면과 같은 자료·같은 방향 판단(사고가 난 링크의 진행 방향). 교통사고만 빨간 마크 (고장·장애물·기상·재난은 지도에 표시 안 함).
   // 방향을 모르는 사고('both')는 양쪽에 다 보임. jam: 사고 난 링크가 정체·서행 중 (마크가 깜빡임)
   const mapIncCache = { key: '', items: new Map() };
   function incOnJam(e) {
@@ -4172,7 +4305,7 @@
     const key = `${inc.okAt}|${list.length}`;
     if (mapIncCache.key !== key) { // 사고 목록이 바뀔 때만 경로에 맞춰 봄
       const m = new Map();
-      for (const r of EV_ROUTES) for (const it of incForRoute(r, list)) if ((it.e.kind === 'acc' || it.e.kind === 'brk') && !m.has(it.e.id)) m.set(it.e.id, it);
+      for (const r of EV_ROUTES) for (const it of incForRoute(r, list)) if (it.e.kind === 'acc' && !m.has(it.e.id)) m.set(it.e.id, it); // 지도에는 교통사고만 (고장·장애물은 사고 화면에서)
       mapIncCache.key = key; mapIncCache.items = m;
     }
     return [...mapIncCache.items.values()].filter(it => it.abs === dir || it.abs === 'both')
@@ -4252,29 +4385,106 @@
   }
   function mapRestEvPaint() { mapEvCache.t = 0; if (state.mode === 'map' && window.MapView && window.MapView.restEv) window.MapView.restEv(); }
   // 이 휴게소의 도로공사 자료(메뉴·편의시설): 같은 방향 경로 휴게소 중 3km 안 가장 가까운 곳 (민자 구간은 없음)
+  // (지도 휴게소마다 부르므로 휴게소 목록이 바뀔 때까지 결과를 기억)
+  let restFoodMemo = { rests: null, cards: null, m: new Map(), alt: new Set() }; // alt: 반대 방향 자료로 짝지은 지도 휴게소
   function restFood(o) {
+    if (restFoodMemo.rests !== food.rests) restFoodMemo = { rests: food.rests, cards: null, m: new Map(), alt: new Set() };
+    const M = restFoodMemo, key = o.id || `${o.lat},${o.lng},${o.dir}`;
+    if (M.m.has(key)) return M.m.get(key);
+    if (!M.cards) { M.cards = { down: [], up: [] }; for (const r of EV_ROUTES) for (const d of ['down', 'up']) M.cards[d].push(...foodCardsFor(r, d)); }
     let best = null, bd = 0.03 ** 2;
-    for (const r of EV_ROUTES) for (const c of foodCardsFor(r, o.dir)) { const d = sq([c.rest.y, c.rest.x], [o.lat, o.lng]); if (d < bd) { bd = d; best = c; } }
+    for (const c of M.cards[o.dir] || []) { const d = sq([c.rest.y, c.rest.x], [o.lat, o.lng]); if (d < bd) { bd = d; best = c; } }
+    // 같은 방향에 없으면: 1.5km 안 반대 방향의 같은 이름 휴게소 (망향·서울만남의광장처럼 한쪽 자료만 있는 곳)
+    if (!best && o.name) {
+      const nm = String(o.name).replace(/\s/g, '').slice(0, 2); bd = 0.015 ** 2;
+      for (const c of M.cards[o.dir === 'up' ? 'down' : 'up'] || []) { const d = sq([c.rest.y, c.rest.x], [o.lat, o.lng]); if (d < bd && c.rest.name.replace(/\s/g, '').startsWith(nm)) { bd = d; best = c; } }
+      if (best) M.alt.add(key);
+    }
+    M.m.set(key, best);
     return best;
   }
+  // 정보를 주지 않는 휴게소: 'priv' 민자(도로공사 목록에 없음) / 'none' 목록에는 있는데 편의시설·메뉴가 비어 있음(신풍·면천·상주 등) / null 정보 있음
+  // 편의시설이 비어 있어도 메뉴가 있는 곳(기흥복합 등)이 있어서, 편의시설이 비면 메뉴를 한 번 받아 보고 정함
+  const isPrivCode = code => String(code || '').startsWith('p:');
+  // 도로공사 자료에 없는 휴게소 중 민자 노선에 있는 곳만 '민자 휴게소'라고 씀 (새로 생긴 도로공사 휴게소를 민자로 잘못 부르지 않게)
+  const PRIV_ROADS = new Set(['천안논산', '평택시흥', '서부내륙', '수원광명', '인천대교', '수도권제1순환', '인천공항', '서울춘천', '용인서울']);
+  const privTag = rest => isPrivCode(rest.code) && PRIV_ROADS.has(roadKeyOf(rest.road)) ? '민자 휴게소 · ' : '';
+  function restNoInfo(rest) {
+    if (!rest) return null;
+    if (isPrivCode(rest.code)) return 'priv';
+    if (facState('conv') === 'none' || (((food.fac.conv || {}).data || {})[rest.code] || []).length) return null;
+    const m = food.menus[rest.code];
+    if (!m) { if (!restNoInfo.asked.has(rest.code)) { restNoInfo.asked.add(rest.code); const rep = () => { foodPaintSoon(); mapFacPaint(); }; foodLoadMenu(rest.code).then(rep, rep); } return null; }
+    return m.items.length ? null : 'none';
+  }
+  restNoInfo.asked = new Set();
+  // 민자 휴게소(도로공사 자료 없음)를 휴게소 카드처럼 쓰는 모양: code 'p:이름:방향'
+  const privRest = o => ({ code: `p:${o.base}:${o.dir}`, name: o.base + (/휴게소$/.test(o.base) ? '' : '휴게소'), road: o.road || '', x: o.lng, y: o.lat, priv: o });
+  const mapRestById = id => (mapRestList || []).find(x => x.id === id);
+  // 지도 휴게소 → 도로공사 휴게소(없으면 민자로 봄). 휴게소 목록을 아직 못 받았으면 null
+  const mapRestRest = o => !food.rests ? null : (fc => fc ? fc.rest : privRest(o))(restFood(o));
+  function mapRestInfo(id) { const o = mapRestById(id); return o && o.kind === 'r' ? restNoInfo(mapRestRest(o)) : null; }
+  // 지도 시설 고르기: { s: yes 있음 / no 없음 / unknown 확인 불가 / load 받는 중 / none 정보 제공 안 함, closed 운영 시간이 지남 }
+  function mapRestFac(id, g) {
+    const o = mapRestById(id); if (!o || o.kind !== 'r') return null;
+    if (!food.rests) return { s: food.busy > 0 || !food.err ? 'load' : 'unknown' };
+    const rest = mapRestRest(o); if (restNoInfo(rest)) return { s: 'none' };
+    const st = facStatus(rest, g);
+    if (st.s === 'unknown' && food.busy > 0) return { s: 'load' };
+    let closed = false;
+    if (st.s === 'yes') { // 약국·정비·세차처럼 운영 시간이 있는 시설: 모두 문을 닫았으면 '마감'
+      const names = FOOD_FAC.filter(f => f[3] === g && f[2] === 1).map(f => f[0]), fs = facList(rest).filter(x => names.includes(x[0]));
+      closed = fs.length > 0 && fs.every(x => facOpen(x[1], x[2]) === false);
+    }
+    return { s: st.s, closed };
+  }
+  function mapFacLoad() { // 휴게소 목록·편의시설 (일주일 저장이라 보통은 바로 끝남)
+    mapFacPaint();
+    Promise.allSettled([foodLoadRests(), foodLoadFac()]).then(mapFacPaint);
+  }
+  function mapFacPaint() { if (state.mode === 'map' && window.MapView && window.MapView.facData) window.MapView.facData(); }
+  // 지도 ⭐즐겨찾기: CCTV 즐겨찾기(고속도로·국도), 경로 위 휴게소 중 휴게소·충전 즐겨찾기 (둘 다면 하나로)
+  function mapFavs() {
+    const out = [];
+    for (const s of state.stars) if (finite(s.x) && finite(s.y)) out.push({ kind: 'cam', id: s.id, name: splitName(s.name).place, lat: +s.y, lng: +s.x });
+    for (const o of mapRestList || []) {
+      if (o.kind !== 'r') continue;
+      const rest = mapRestRest(o), rf = !!rest && isFoodFav(rest.code);
+      const card = restEvCard(o), ef = !!card && isEvFav(card);
+      if (rf || ef) out.push({ kind: 'rest', id: o.id, name: o.name, lat: o.lat, lng: o.lng, dir: o.dir, rest: rf, ev: ef ? mapRestEv(o.id) : null, ni: rf && restNoInfo(rest), code: rf ? rest.code : '', alt: restFoodMemo.alt.has(o.id) });
+    }
+    // 반대 방향 자료로 짝지은 휴게소가 같은 휴게소 즐겨찾기로 한 번 더 잡히면 빼기 (충전 즐겨찾기가 따로 있으면 남김)
+    return out.filter(f => !(f.alt && f.rest && !f.ev && out.some(g => g !== f && g.code === f.code && !g.alt)));
+  }
+  function mapOnFav(f) {
+    if (f.kind === 'rest') return mapOnRest(f.id);
+    const s = state.stars.find(x => x.id === f.id); if (!s) return;
+    const near = s.type === 'ex' ? camsNear(s.y, s.x, 5000, 4).filter(x => x.c.id !== s.id).slice(0, 2) : [];
+    mapSheetOpen(splitName(s.name).place, [{ c: s, m: 0 }, ...near]);
+  }
+  // 즐겨찾기를 넣거나 빼면 지도 ⭐ 표시도 다시
+  const mapFavPaint = () => { if (state.mode === 'map' && window.MapView && window.MapView.favs) window.MapView.favs(); };
   function restSheetHtml(o) {
     const dtag = o.dir === 'up' ? '상행' : '하행', parts = [];
-    const card = restEvCard(o);
+    const card = restEvCard(o), star = on => `${on ? '★' : '☆'}`;
     if (card) {
-      const s = cardStats(card);
-      parts.push(`<div class="rs-sec"><div class="rs-h">⚡ 전기차 충전 ${s.hasData ? `<span class="rs-free ${s.free || s.stale ? '' : 'zero'}">사용 가능 ${fv(s, s.free)} / ${s.all}</span>` : ''}<small>${esc(cardAge(card))}</small></div>
+      const s = cardStats(card), ef = isEvFav(card);
+      parts.push(`<div class="rs-sec"><div class="rs-h">⚡ 전기차 충전 ${s.hasData ? `<span class="rs-free ${s.free || s.stale ? '' : 'zero'}">사용 가능 ${fv(s, s.free)} / ${s.all}</span>` : ''}<small>${esc(cardAge(card))}</small><button class="ms-star ${ef ? 'on' : ''}" data-rsev title="충전소 즐겨찾기">${star(ef)}</button></div>
         <div class="tiers rs-tiers">${tiersHtml(s)}</div>${(x => x ? `<div class="rs-note">${x}</div>` : '')(extraHtml(s))}</div>`);
     }
+    const rr = mapRestRest(o), ni = restNoInfo(rr);
     if (!food.rests) parts.push('<div class="rs-none">휴게소 정보 불러오는 중…</div>');
     else {
       const fc = restFood(o);
-      if (!fc) parts.push('<div class="rs-none">도로공사 휴게소 정보가 없어요 (민자 구간 등)</div>');
+      if (!fc || ni) parts.push(`<div class="rs-none">${privTag(rr)}<b class="noinfo-tag">정보 제공 안 함</b><br>${ni === 'priv' ? '도로공사 자료에 없는 휴게소라 메뉴·편의시설을 알 수 없어요.' : '도로공사 자료에 이 휴게소의 메뉴·편의시설이 비어 있어요.'}</div>`);
       else {
         const rest = fc.rest, pick = foodPick(rest), m = food.menus[rest.code], fh = facHtml(rest);
         if (pick) parts.push(`<div class="rs-pick ${pick[4]}">${pick[4] === 'hot' ? '🔥 맛집' : '👍 추천'} · ${esc(pick[2])}</div>`);
         if (fh) parts.push(`<div class="rs-facs">${fh}</div>`);
-        if (!m) parts.push('<div class="rs-none">메뉴 불러오는 중…</div>');
-        else if (!m.items.length) parts.push('<div class="rs-none">등록된 메뉴가 없어요</div>');
+        const ms = foodMenuState(rest.code);
+        if (ms === 'load') parts.push('<div class="rs-none">메뉴 불러오는 중…</div>');
+        else if (ms === 'fail') parts.push('<div class="rs-none">메뉴 정보를 받지 못했어요</div>');
+        else if (ms === 'empty') parts.push('<div class="rs-none">등록된 메뉴가 없어요</div>');
         else {
           const score = it => (pick && it[0].replace(/\s/g, '').includes(pick[1]) ? 50 : 0) + (it[2].includes('B') ? 8 : 0) + (it[2].includes('R') ? 4 : 0) + (it[2].includes('P') ? 2 : 0);
           const items = m.items.slice().sort((a, b) => score(b) - score(a) || b[1] - a[1]).slice(0, 4);
@@ -4282,7 +4492,8 @@
         }
       }
     }
-    return `<div class="ms-head"><b>${esc(o.base)} <small class="rs-dir">${dtag}</small></b><button class="ms-x" title="닫기">✕</button></div><div class="rs-body">${parts.join('')}</div>`;
+    const rf = !!rr && isFoodFav(rr.code);
+    return `<div class="ms-head"><b>${esc(o.base)} <small class="rs-dir">${dtag}</small></b>${rr ? `<button class="ms-star ${rf ? 'on' : ''}" data-rsfav title="휴게소 즐겨찾기">${star(rf)}</button>` : ''}<button class="ms-x" title="닫기">✕</button></div><div class="rs-body">${parts.join('')}</div>`;
   }
   function mapOnRest(id) {
     const o = (mapRestList || []).find(x => x.id === id); if (!o) return;
@@ -4294,14 +4505,24 @@
     mapSheetClose(true);
     const el = document.createElement('div'); el.className = 'map-sheet wx-sheet rest-sheet';
     const paint = () => { if (mapSheet.el === el) el.innerHTML = restSheetHtml(o); };
-    el.addEventListener('click', e => { if (e.target.closest('.ms-x')) mapSheetClose(); });
+    el.addEventListener('click', e => {
+      if (e.target.closest('.ms-x')) { mapSheetClose(); return; }
+      if (e.target.closest('[data-rsfav]')) { // 휴게소 즐겨찾기 (민자 휴게소도)
+        const rr = mapRestRest(o); if (!rr) return;
+        toggleFoodFav(rr); paint(); favToast(isFoodFav(rr.code)); if (state.mode === 'food') renderFoodMenus(); return;
+      }
+      if (e.target.closest('[data-rsev]')) { // 충전소 즐겨찾기
+        const card = restEvCard(o); if (!card) return;
+        toggleEvFav(card); paint(); favToast(isEvFav(card)); return;
+      }
+    });
     $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.rest = paint; histOverlay();
     paint();
     // 휴게소 목록·편의시설·메뉴가 없으면 받아서 다시 그림 (일주일·하루 저장)
     Promise.allSettled([foodLoadRests(), foodLoadFac()]).then(() => {
       paint();
       const fc = food.rests && restFood(o);
-      if (fc) foodLoadMenu(fc.rest.code).then(paint, () => {});
+      if (fc && !isPrivCode(fc.rest.code)) foodLoadMenu(fc.rest.code).then(paint, paint); // 실패해도 다시 그려서 '받지 못했어요'로
     });
   }
   // =====================================================================
@@ -4474,10 +4695,10 @@
   // 오전(0~12시)·오후(12~24시) 요약: 가장 나쁜 강수 형태, 최고 강수확률, 강수량·적설 합계, 기온 범위
   function wxPeriod(hours, date, pm) {
     const hs = (hours || []).filter(h => h.date === date && (pm ? +h.time >= 1200 : +h.time < 1200)); if (!hs.length) return null;
-    let kind = '', pop = 0, rain = 0, snow = 0, tmin = Infinity, tmax = -Infinity; const skies = {};
+    let kind = '', pop = null, rain = 0, snow = 0, tmin = Infinity, tmax = -Infinity; const skies = {}; // pop: 강수확률이 없는 자료(일본 모델)면 null → '–'
     for (const h of hs) {
       const k = ptyKind(h.PTY); if (k && (!kind || WX_RANK[k] > WX_RANK[kind])) kind = k;
-      pop = Math.max(pop, +h.POP || 0); rain += wxAmt(h.PCP); snow += wxAmt(h.SNO);
+      if (h.POP != null && h.POP !== '') pop = Math.max(pop || 0, +h.POP || 0); rain += wxAmt(h.PCP); snow += wxAmt(h.SNO);
       if (h.TMP != null) { tmin = Math.min(tmin, +h.TMP); tmax = Math.max(tmax, +h.TMP); }
       skies[h.SKY] = (skies[h.SKY] || 0) + 1;
     }
@@ -4496,12 +4717,64 @@
     const v = wx.vil.get(gkey(g)); if (!vilUsable(v)) return null;
     return wxPeriod(v.hours, dayAfter(time[1] === '1' ? 1 : 2), time.endsWith('pm'));
   }
+  // ---------- 날씨 출처: 기상청(공식 예보) / 유럽·미국·일본 (Open-Meteo의 각 나라 예보 모델) ----------
+  // 지도 날씨에서만 고름. 날씨 화면을 열 때마다 기상청부터 (기억하지 않음). 메인 화면·기상특보는 늘 기상청.
+  // 다른 출처 자료는 기상청 단기예보와 같은 모양(TMP·POP·PTY·PCP·SNO·SKY·WSD·REH)으로 바꿔서 같은 화면에 그림.
+  // 요청에는 미리 정한 도시 좌표만 (내 위치는 보내지 않음). 키 없이 브라우저에서 바로 받음
+  const WX_SRCS = [['kma', '기상청'], ['ecmwf', '유럽'], ['gfs', '미국'], ['jma', '일본']];
+  const OM_MODEL = { ecmwf: ['ecmwf_ifs025', '유럽 ECMWF'], gfs: ['gfs_seamless', '미국 GFS'], jma: ['jma_seamless', '일본 JMA'] };
+  const OM_TTL = 30 * 60000; // 모델은 6시간마다 새로 나오지만 30분마다 확인
+  wx.src = 'kma'; wx.om = new Map(); // 'src|도시' → { t, hours }
+  const omKey = (src, n) => src + '|' + n;
+  // 날씨 코드(WMO)·구름양 → 기상청 강수형태(PTY)·하늘(SKY)
+  const OM_SNOW = new Set([71, 73, 75, 77, 85, 86]);
+  function omHours(h) {
+    const out = [];
+    for (let i = 0; i < h.time.length; i++) {
+      const T = h.temperature_2m[i]; if (T == null) continue;
+      const pr = h.precipitation[i] || 0, sn = h.snowfall[i] || 0, rn = h.rain[i] != null ? h.rain[i] : Math.max(0, pr - sn * 0.7), wc = h.weather_code[i], cc = h.cloud_cover[i];
+      const snowy = sn > 0 || OM_SNOW.has(wc), rainy = rn >= 0.1 || (wc >= 51 && wc <= 67) || (wc >= 80 && wc <= 82) || wc >= 95;
+      const pty = snowy && rainy ? 2 : snowy ? 3 : rainy ? 1 : 0;
+      const t = h.time[i]; // 'YYYY-MM-DDTHH:MM' (서울 시각)
+      out.push({ date: t.slice(0, 10).replace(/-/g, ''), time: t.slice(11, 13) + '00', TMP: Math.round(T * 10) / 10, REH: h.relative_humidity_2m[i], POP: h.precipitation_probability[i],
+        PTY: pty, PCP: Math.round(rn * 10) / 10, SNO: Math.round(sn * 10) / 10, SKY: cc == null ? 1 : cc <= 50 ? 1 : cc <= 85 ? 3 : 4, WSD: h.wind_speed_10m[i] != null ? Math.round(h.wind_speed_10m[i] * 10) / 10 : null });
+    }
+    return out;
+  }
+  // 여러 도시를 한 번에 (지도 하나 = 요청 하나)
+  function omFetch(src, names) {
+    const need = names.filter(n => WC[n] && (c => !c || Date.now() - c.t > OM_TTL)(wx.om.get(omKey(src, n))));
+    if (!need.length || !OM_MODEL[src]) return Promise.resolve();
+    return shared(`om:${src}:${need.join(',')}`, sig => wxBusy(async () => {
+      const p = new URLSearchParams({ latitude: need.map(n => WC[n][0]).join(','), longitude: need.map(n => WC[n][1]).join(','), models: OM_MODEL[src][0],
+        hourly: 'temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,rain,snowfall,weather_code,cloud_cover,wind_speed_10m', timezone: 'Asia/Seoul', forecast_days: 10, wind_speed_unit: 'ms' });
+      const { res, text } = await getText(`https://api.open-meteo.com/v1/forecast?${p}`, { timeout: 20000, signal: sig });
+      let j = null; try { j = JSON.parse(text); } catch {}
+      if (!res.ok || !j || j.error) throw new Error(`${OM_MODEL[src][1]} 예보를 받지 못했어요${res.ok ? '' : ` (HTTP ${res.status})`}`);
+      const arr = isArr(j) ? j : [j];
+      need.forEach((n, i) => { const h = arr[i] && arr[i].hourly; if (h && h.time) wx.om.set(omKey(src, n), { t: Date.now(), hours: omHours(h) }); });
+    }));
+  }
+  const omRows = n => { const c = wx.om.get(omKey(wx.src, n)); return c && c.hours.length ? c.hours : null; };
+  function omNow(n, ahead = 0) {
+    const hs = omRows(n); if (!hs) return null;
+    const k = hourKey(new Date(Date.now() + ahead * 3600000)), h = hs.find(x => x.date + x.time === k); if (!h) return null;
+    const kind = ptyKind(h.PTY);
+    return { kind, rain: wxAmt(h.PCP), snow: wxAmt(h.SNO), temp: Math.round(+h.TMP), icon: wxIcon(kind, h.SKY, +h.time.slice(0, 2)), reh: h.REH, wsd: h.WSD };
+  }
+  // 도시 이름으로 그 시간 날씨 (고른 출처)
+  function wxAtCity(n, time) {
+    if (wx.src === 'kma') { const c = WC[n]; return wxAt(wxGrid(c[0], c[1]), time); }
+    if (time === 'now' || time === 'h3') return omNow(n, time === 'h3' ? 3 : 0);
+    const hs = omRows(n); return hs && wxPeriod(hs, dayAfter(time[1] === '1' ? 1 : 2), time.endsWith('pm'));
+  }
   // 지금 보는 지도에 필요한 자료 받기 (켜 둔 동안만)
   function wxLoad(layer) {
     if (!wx.on || state.mode !== 'map' || document.hidden) return;
     wx.err = '';
     const fail = e => { if (!isAbort(e)) { wx.err = e.message; mapWeatherPaint(); } };
-    wxWarn().then(mapWeatherPaint, fail);
+    wxWarn().then(mapWeatherPaint, fail); // 기상특보는 어느 출처를 골라도 기상청
+    if (wx.src !== 'kma') { omFetch(wx.src, WX_CITIES[layer] || []).then(mapWeatherPaint, fail); return; }
     const grids = new Map();
     for (const n of WX_CITIES[layer] || []) { const c = WC[n]; const g = wxGrid(c[0], c[1]); grids.set(gkey(g), g); } // 도시만 (경로 비·눈 띠는 뺐음)
     const daily = wx.time.startsWith('d');
@@ -4525,17 +4798,17 @@
   function mapWeather(layer) {
     const cities = [], old = new Set(), daily = wx.time.startsWith('d');
     if (wx.on) for (const n of WX_CITIES[layer] || []) {
-      const c = WC[n], g = wxGrid(c[0], c[1]), w = wxAt(g, wx.time);
+      const c = WC[n], g = wxGrid(c[0], c[1]), w = wxAtCity(n, wx.time);
       const temp = !w ? null : w.temp != null ? `${w.temp}°` : isFinite(w.tmin) ? `${Math.round(w.tmin)}~${Math.round(w.tmax)}°` : null;
       cities.push({ id: n, name: n, anchor: (WX_ANCHOR[layer] || {})[n] || n, lat: c[0], lng: c[1], icon: w ? w.icon : '…', temp, amt: w ? amtText(w.rain, w.snow) : '' });
-      const src = (daily ? wx.vil : wx.ultra).get(gkey(g)); if (w && src && src.fallback) old.add(src.base);
+      const src = wx.src === 'kma' && (daily ? wx.vil : wx.ultra).get(gkey(g)); if (w && src && src.fallback) old.add(src.base);
     }
     const note = old.size ? `${baseHM([...old].sort()[0])} 발표 자료` : '';
-    return { on: wx.on, time: wx.time, times: WX_TIMES, loading: wx.busy > 0, err: wx.err, note, cities, warn: wx.on ? wx.warn : null };
+    return { on: wx.on, time: wx.time, times: WX_TIMES, loading: wx.busy > 0, err: wx.err, note, cities, warn: wx.on ? wx.warn : null, srcs: WX_SRCS, src: wx.src };
   }
   function wxSet(o) {
-    if ('on' in o) { wx.on = !!o.on; store.set('wx.on', wx.on ? '1' : '0'); if (!wx.on) { clearTimeout(wx.timer); if (mapSheet.wx) mapSheetClose(); } }
-    if ('time' in o) wx.time = o.time;
+    if ('on' in o) { wx.on = !!o.on; store.set('wx.on', wx.on ? '1' : '0'); wx.src = 'kma'; if (!wx.on) { clearTimeout(wx.timer); if (mapSheet.wx) mapSheetClose(); } } // 날씨를 켤 때마다 기상청부터
+    if (o.src && WX_SRCS.some(s => s[0] === o.src) && o.src !== wx.src) { wx.src = o.src; wx.err = ''; if (mapSheet.wx) wxCityLoad(mapSheet.wx); }
     mapWeatherPaint(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule();
     if (o.city) wxCityOpen(o.city);
   }
@@ -4548,15 +4821,54 @@
     mapSheetClose(true);
     const el = document.createElement('div'); el.className = 'map-sheet wx-sheet';
     $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.wx = name; histOverlay();
-    el.addEventListener('click', e => { if (e.target.closest('.ms-x')) mapSheetClose(); });
-    const paint = () => { if (mapSheet.wx === name && mapSheet.el === el) el.innerHTML = wxCityHtml(name, g); };
-    paint();
-    Promise.allSettled([wxUltra(g), wxVil(g), wxMid(c[2], c[3])]).then(paint);
+    el.addEventListener('click', e => {
+      if (e.target.closest('.ms-x')) { mapSheetClose(); return; }
+      const s = e.target.closest('[data-wsrc]'); if (s) wxSet({ src: s.dataset.wsrc }); // 기상청 | 유럽 | 미국 | 일본 (지도 위 메뉴와 같이 바뀜)
+    });
+    el.innerHTML = wxCityHtml(name, g);
+    wxCityLoad(name);
+  }
+  // 도시 창 자료 받기 (고른 출처). 다 오면 mapWeatherPaint가 창을 다시 그림
+  function wxCityLoad(name) {
+    const c = WC[name], g = wxGrid(c[0], c[1]);
+    const done = () => mapWeatherPaint();
+    if (wx.src === 'kma') Promise.allSettled([wxUltra(g), wxVil(g), wxMid(c[2], c[3])]).then(done);
+    else omFetch(wx.src, [name]).then(done, e => { if (!isAbort(e)) { wx.err = e.message; done(); } });
+    wxWarn().then(done, () => {});
+  }
+  const wxSrcTabs = () => `<div class="wx-srcs">${WX_SRCS.map(([k, l]) => `<button data-wsrc="${k}" class="${wx.src === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const PROV = { sudo: ['서울', '인천', '경기'], cn: ['충청남도', '대전', '세종'], jb: ['전라북도', '전북'], gj: ['광주', '전라남도'] }; // 이 도시가 속한 시·도 특보만
+  const wxWarnLine = name => { const c = WC[name], warn = wx.warn && wx.warn.lines.filter(l => l.includes(name) || (PROV[c[3]] || []).some(p => l.includes(p))); return warn && warn.length ? `<div class="wx-warnline">⚠ ${esc(warn.join(' / '))}</div>` : ''; };
+  const wxPopText = p => p.pop == null ? '–' : p.pop + '%';
+  const wxCell = p => !p ? '<td class="none">-</td>' : `<td><span class="ic">${p.icon}</span><b>${isFinite(p.tmin) ? (p.tmin === p.tmax ? Math.round(p.tmin) : Math.round(p.tmin) + '~' + Math.round(p.tmax)) + '°' : ''}</b><small>${wxPopText(p)}${amtText(p.rain, p.snow) ? ' · ' + amtText(p.rain, p.snow) : ''}</small></td>`;
+  const wxHourStrip = hours => hours.filter(h => +h.time % 300 === 0 && h.TMP != null && (h.date + h.time) >= ymdOf(new Date()) + p2(new Date().getHours()) + '00').slice(0, 30).map(h => {
+    const k = ptyKind(h.PTY), a = amtText(wxAmt(h.PCP), wxAmt(h.SNO));
+    return `<div class="wx-h"><small>${h.time === '0000' ? dateLabel(h.date).replace(/\(.\)/, '') : +h.time.slice(0, 2) + '시'}</small><span class="ic">${wxIcon(k, h.SKY, +h.time.slice(0, 2))}</span><b>${Math.round(+h.TMP)}°</b><small>${a || (h.POP ? h.POP + '%' : '')}</small></div>`;
+  }).join('');
+  const wxNowLine = u => u ? `<div class="wx-now"><span class="ic big">${u.icon}</span><b>${u.temp}°</b><span>지금 · 1시간 강수 ${u.rain || u.snow ? amtText(u.rain, u.snow) : '0mm'} · 습도 ${u.reh ?? '-'}% · 바람 ${u.wsd ?? '-'}m/s</span></div>` : '<div class="wx-now muted">지금 날씨 받는 중…</div>';
+  // 유럽·미국·일본: 시간별 자료 하나로 지금 / 오늘~10일 오전·오후 / 3시간 간격을 모두 (기상청 중기예보 자리도 같은 표로)
+  function omCityHtml(name) {
+    const hs = omRows(name), M = OM_MODEL[wx.src], c = wx.om.get(omKey(wx.src, name));
+    const head = `<div class="ms-head"><b>${esc(name)} 날씨</b><button class="ms-x" title="닫기">✕</button></div>${wxSrcTabs()}`;
+    if (!hs) return `${head}<div class="wx-body"><div class="muted">${wx.err ? '⚠ ' + esc(wx.err) : esc(M[1]) + ' 예보 받는 중…'}</div>${wxWarnLine(name)}</div>`;
+    const NAMES = ['오늘', '내일', '모레', '글피'];
+    const days = [];
+    for (let n = 0; n < 10; n++) {
+      const d = dayAfter(n); if (hs.filter(h => h.date === d).length < (n ? 20 : 1)) continue; // 오늘은 남은 시간만 있어도
+      days.push(`<tr><th>${n < 4 ? `${NAMES[n]}<small>${dateLabel(d)}</small>` : dateLabel(d)}</th>${wxCell(wxPeriod(hs, d, false))}${wxCell(wxPeriod(hs, d, true))}</tr>`);
+    }
+    const hrs = wxHourStrip(hs), at = new Date(c.t);
+    return `${head}<div class="wx-body">${wxNowLine(omNow(name, 0))}
+      <table class="wx-days"><tr><th></th><th>오전</th><th>오후</th></tr>${days.join('')}</table>
+      ${hrs ? `<div class="wx-hours">${hrs}</div>` : ''}
+      ${wxWarnLine(name)}
+      <div class="wx-src">${esc(M[1])} 예보 모델 (Open-Meteo) · ${p2(at.getHours())}:${p2(at.getMinutes())} 받음 · 기상특보는 기상청${wx.err ? ` · ⚠ ${esc(wx.err)}` : ''}</div></div>`;
   }
   function wxCityHtml(name, g) {
+    if (wx.src !== 'kma') return omCityHtml(name);
     // 단기예보는 지도와 같은 검사 (발표 24시간 넘은 자료는 쓰지 않음)
     const c = WC[name], u = wxNow(g, 0), v0 = wx.vil.get(gkey(g)), v = vilUsable(v0) ? v0 : null, m = wx.mid.get(c[2] + '|' + c[3]);
-    const cell = p => !p ? '<td class="none">-</td>' : `<td><span class="ic">${p.icon}</span><b>${isFinite(p.tmin) ? (p.tmin === p.tmax ? Math.round(p.tmin) : Math.round(p.tmin) + '~' + Math.round(p.tmax)) + '°' : ''}</b><small>${p.pop}%${amtText(p.rain, p.snow) ? ' · ' + amtText(p.rain, p.snow) : ''}</small></td>`;
+    const cell = wxCell;
     // 단기예보가 하루 종일(20시간 넘게) 있는 날까지 오전/오후로 (보통 글피까지), 그 뒤는 중기예보
     const fullDay = d => v && v.hours.filter(h => h.date === d && h.TMP != null).length >= 20;
     const dayN = [0, 1, 2, 3].filter(n => n < 3 || fullDay(dayAfter(n)));
@@ -4576,14 +4888,12 @@
         mid += `<tr><th>${dateLabel(ymd)}</th><td><span class="ic">${wfIcon(am)}</span><small>${am || ''} ${ra != null ? ra + '%' : ''}</small></td><td><span class="ic">${wfIcon(pm)}</span><small>${pm || ''} ${rp != null ? rp + '%' : ''}</small></td><td><b>${m.ta['taMin' + n]}~${m.ta['taMax' + n]}°</b></td></tr>`;
       }
     }
-    const PROV = { sudo: ['서울', '인천', '경기'], cn: ['충청남도', '대전', '세종'], jb: ['전라북도', '전북'], gj: ['광주', '전라남도'] }; // 이 도시가 속한 시·도 특보만
-    const warn = wx.warn && wx.warn.lines.filter(l => l.includes(name) || (PROV[c[3]] || []).some(p => l.includes(p)));
-    return `<div class="ms-head"><b>${esc(name)} 날씨</b><button class="ms-x" title="닫기">✕</button></div><div class="wx-body">
-      ${u ? `<div class="wx-now"><span class="ic big">${u.icon}</span><b>${u.temp}°</b><span>지금 · 1시간 강수 ${u.rain ? amtText(u.rain, 0) : '0mm'} · 습도 ${u.reh ?? '-'}% · 바람 ${u.wsd ?? '-'}m/s</span></div>` : '<div class="wx-now muted">지금 날씨 받는 중…</div>'}
+    return `<div class="ms-head"><b>${esc(name)} 날씨</b><button class="ms-x" title="닫기">✕</button></div>${wxSrcTabs()}<div class="wx-body">
+      ${wxNowLine(u)}
       <table class="wx-days"><tr><th></th><th>오전</th><th>오후</th></tr>${days}</table>
       ${hrs ? `<div class="wx-hours">${hrs}</div>` : v ? '' : '<div class="muted">시간별 예보 받는 중…</div>'}
       ${mid ? `<table class="wx-days wx-mid"><tr><th></th><th>오전</th><th>오후</th><th>기온</th></tr>${mid}</table>` : m ? '' : '<div class="muted">4~10일 예보 받는 중…</div>'}
-      ${warn && warn.length ? `<div class="wx-warnline">⚠ ${esc(warn.join(' / '))}</div>` : ''}
+      ${wxWarnLine(name)}
       <div class="wx-src">기상청 ${v ? `단기예보 ${+v.baseTime.slice(0, 2)}시 발표${v.fallback ? '(최신 발표 대신)' : ''}` : ''}${m ? ` · 중기예보 ${+m.tmFc.slice(8, 10)}시 발표` : ''}${wx.err ? ` · ⚠ ${esc(wx.err)}` : ''}</div></div>`;
   }
   // ---------- 메인 화면 날씨: 위 = 수도권(서울), 아래 = 광주. 충청(천안)·전북(전주)은 비·눈이 올 때만 한 줄 ----------
@@ -4632,7 +4942,9 @@
     // 이전 발표 자료로 대신 보여 주면 그 발표 시각 (화면에 'HH:MM 발표 자료'로)
     const fb = h0 && u.fallback ? baseHM(u.base) : v && v.fallback ? baseHM(v.base) : '';
     // 배경(kind)은 글과 같은 기준: 지금 → 오늘 남은 시간 → 하늘 상태. (예전에는 '6시간 안'을 봐서 글은 맑음인데 배경만 비가 되는 일이 있었음)
-    return { fb, nowOnly, temp, icon: wxIcon(nowKind, skyNow, hNow), desc, kind: nowKind || restKind || (skyNow === 1 ? 'sun' : 'cloud'),
+    // 그림 세기용: 지금·오늘 남은 시간 중 가장 센 시간당 강수량(mm)·적설(cm)
+    const rainH = Math.max(h0 ? wxAmt(h0.RN1) : 0, ...wetRest.map(h => wxAmt(h.PCP))), snowH = Math.max(0, ...wetRest.map(h => wxAmt(h.SNO)));
+    return { fb, nowOnly, temp, icon: wxIcon(nowKind, skyNow, hNow), desc, rainH, snowH, kind: nowKind || restKind || (skyNow === 1 ? 'sun' : 'cloud'),
       restKind: nowKind || restKind, firstWet: nowKind ? hNow : wetRest[0] ? +wetRest[0].time.slice(0, 2) : null, tmrKind, tmrFirst: tmrWet ? +tmrWet.time.slice(0, 2) : null };
   }
   function hwBuild(R) {
@@ -4656,7 +4968,54 @@
     const tip = worst === 'snow' || worst === 'mix' ? '눈길엔 차간 거리를 두 배로 두세요' : worst === 'rain' ? '빗길엔 평소보다 20% 천천히'
       : h >= 19 || h < 6 ? '밤길엔 졸음운전 조심하세요' : n.kind === 'sun' && s.kind === 'sun' && !n.nowOnly && !s.nowOnly ? '화창한 날, 졸음운전 조심하세요' : '오늘도 졸음운전 조심하세요';
     const warn = wx.warn && wx.warn.lines.length ? wx.warn.lines[0] : '';
+    n.art = hwArtKind(n, ['서울특별시', '인천광역시', '경기도']); s.art = hwArtKind(s, ['광주광역시']);
     return { v: HW_VER, t: Date.now(), n, s, mid, mids, tmr, tip, warn };
+  }
+  // 하늘 그림 종류: 배경과 같은 기준(지금 → 오늘 남은 시간)의 비·눈 + 시간당 양 + 그 지역 호우·대설 특보
+  function hwArtKind(r, provs) {
+    const k = r && r.restKind; if (!k) return '';
+    const heads = wx.warn ? wx.warn.lines.filter(l => provs.some(p => l.includes(p))).map(l => l.split(':')[0]) : [];
+    const has = re => heads.some(h => re.test(h.replace(/\s/g, '')));
+    if (k === 'rain') return r.rainH >= 30 || has(/호우경보/) ? 'flood' : r.rainH >= 15 || has(/호우주의보/) ? 'rain2' : 'rain';
+    if (k === 'snow') return has(/대설경보/) ? 'avalanche' : r.snowH >= 1 || has(/대설주의보/) ? 'snow2' : 'snow';
+    return 'mix';
+  }
+  // 그림 (앱 안에서 그리는 SVG, 110px). 빗방울·눈송이·우산·물결이 가볍게 움직임 ('애니메이션 줄이기'면 멈춤)
+  function hwArtSvg(kind) {
+    const D = [[14, 6, 0], [34, 20, .35], [52, 2, .7], [74, 14, .2], [92, 4, .55], [108, 22, .85], [24, 34, .5], [86, 30, .1], [62, 26, .45], [4, 20, .65]];
+    const F = [[12, 4, 0, 2.4], [30, 18, 1.2, 1.9], [50, 0, .6, 2.6], [70, 12, 2, 1.7], [90, 2, .3, 2.3], [108, 16, 1.6, 1.9], [22, 34, 2.4, 1.6], [98, 36, .9, 1.8], [60, 30, 2.8, 2.1], [4, 24, 1.9, 1.7]];
+    const drops = (n, big) => D.slice(0, n).map(([x, y, d]) => `<line class="hwa-drop${big ? ' big' : ''}" x1="${x}" y1="${y}" x2="${x - 2}" y2="${y + (big ? 13 : 8)}" style="animation-delay:-${d}s"/>`).join('');
+    const flakes = n => F.slice(0, n).map(([x, y, d, r]) => `<circle class="hwa-flake" cx="${x}" cy="${y}" r="${r}" style="animation-delay:-${d}s"/>`).join('');
+    const umb = (tx, ty, s) => `<g transform="translate(${tx} ${ty}) scale(${s})"><g class="hwa-sway">
+      <path d="M10 50 Q50 0 90 50 Q80 44 70 50 Q60 44 50 50 Q40 44 30 50 Q20 44 10 50Z" fill="#ff6f61"/>
+      <path d="M50 13 Q40 30 30 50 M50 13 Q60 30 70 50" fill="none" stroke="#d94f43" stroke-width="2"/>
+      <path d="M28 22 Q38 14 48 13" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3" stroke-linecap="round"/>
+      <path d="M50 9 V86 q0 8 -7 8 q-6 0 -6 -6" fill="none" stroke="#5b4636" stroke-width="3.2" stroke-linecap="round"/></g></g>`;
+    const car = (x, y, c = '#e5383b') => `<g transform="translate(${x} ${y})"><path d="M6 20 h76 q4 0 4 -4 v-6 q0 -4 -4 -5 l-14 -3 l-10 -11 q-3 -3 -7 -3 h-22 q-4 0 -7 3 l-9 11 h-5 q-4 0 -5 4 v10 q0 4 3 4z" fill="${c}"/>
+      <path d="M27 -9 h20 v10 h-28z M51 -9 h4 q3 0 5 2 l7 8 h-16z" fill="#cfe6ff"/><circle cx="22" cy="21" r="8" fill="#2b2f36"/><circle cx="68" cy="21" r="8" fill="#2b2f36"/></g>`;
+    const snowman = (tx, ty, s) => `<g transform="translate(${tx} ${ty}) scale(${s})">
+      <path d="M28 64 L10 50 M10 50 l-5 -4 M10 50 l-2 -6 M72 64 L90 50 M90 50 l5 -4 M90 50 l2 -6" stroke="#6b4f3a" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+      <circle cx="50" cy="88" r="24" fill="#f7fbff" stroke="#c9d7e8" stroke-width="2"/><circle cx="50" cy="50" r="17" fill="#f7fbff" stroke="#c9d7e8" stroke-width="2"/>
+      <path d="M34 62 q16 8 32 0 v6 q-16 8 -32 0z M58 66 h7 v14 h-7z" fill="#e5383b"/>
+      <circle cx="44" cy="46" r="2.2" fill="#2b2f36"/><circle cx="56" cy="46" r="2.2" fill="#2b2f36"/><path d="M50 51 l12 3 l-12 2z" fill="#ff8c1a"/>
+      <circle cx="50" cy="82" r="2" fill="#2b2f36"/><circle cx="50" cy="92" r="2" fill="#2b2f36"/>
+      <path d="M36 36 h28 v-4 h-5 v-14 h-18 v14 h-5z" fill="#2b2f36"/></g>`;
+    const ground = '<ellipse cx="55" cy="112" rx="52" ry="7" fill="#eef4fb"/>';
+    const svg = b => `<svg viewBox="0 0 120 120">${b}</svg>`;
+    switch (kind) {
+      case 'rain': return svg(drops(8) + umb(8, 6, 1.05));
+      case 'rain2': return svg(drops(10, true) + '<ellipse cx="74" cy="112" rx="34" ry="6" fill="rgba(150,195,255,.55)"/><ellipse class="hwa-ripple" cx="62" cy="112" rx="14" ry="3" fill="none" stroke="rgba(230,242,255,.9)" stroke-width="1.5"/>'
+        + umb(-6, 0, .8) + '<g fill="#ffc83d" stroke="#d99a00" stroke-width="1.5"><path d="M70 82 h12 v16 h8 q4 0 4 4 v6 h-24z"/><path d="M90 86 h12 v14 h8 q4 0 4 4 v4 h-24z"/></g>');
+      case 'flood': return svg(drops(10, true) + `<g class="hwa-bob">${car(14, 64)}</g>`
+        + '<g class="hwa-wave"><path d="M-30 86 q10 -6 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 V124 H-30Z" fill="rgba(70,130,210,.88)"/><path d="M-30 96 q10 -5 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0" fill="none" stroke="rgba(220,236,255,.6)" stroke-width="2"/></g>');
+      case 'snow': return svg(flakes(7) + ground + snowman(10, 4, 1));
+      case 'snow2': return svg(flakes(10) + ground + snowman(18, 4, .92) + '<path d="M-4 118 Q14 84 40 118Z M74 118 Q98 80 126 118Z" fill="#f7fbff" stroke="#d3dfee" stroke-width="1.5"/>');
+      case 'avalanche': return svg(flakes(10) + '<path d="M28 120 L96 14 L124 120Z" fill="#8fa3ba"/><path d="M96 14 L80 40 l8 -5 l7 8 l7 -8 l8 6z" fill="#fff"/>'
+        + [[0, 0], [.7, 6], [1.4, -4], [1.9, 3]].map(([d, o]) => `<g class="hwa-slide" style="animation-delay:-${d}s"><circle cx="${92 + o}" cy="${34 + o}" r="7" fill="#fff"/><circle cx="${100 + o}" cy="${40 + o}" r="5" fill="#f2f7fd"/></g>`).join('')
+        + car(-6, 88, '#2f7bff') + '<path d="M-14 124 Q2 86 30 96 Q52 80 84 124Z" fill="#f7fbff" stroke="#d3dfee" stroke-width="1.5"/>');
+      case 'mix': return svg(drops(6) + flakes(6) + umb(8, 6, 1.05));
+    }
+    return '';
   }
   // status: '' 보통 / 'updating' 새로 받는 중(빛 점 + 깜빡임) / 'failed' 받지 못함 / fresh: 막 받은 자료라 부드럽게 나타남
   function hwRender(d, status = '', fresh = false) {
@@ -4671,6 +5030,10 @@
       const t = $('.hw-' + k + 't', el);
       t.innerHTML = `<div class="w1">${name} · ${r.fb ? `${r.fb} 발표 자료` : `${hhmm(d.t)} 기준`}${note}</div><div class="w2"><span class="ic">${r.icon}</span><b>${r.temp ?? '-'}°</b></div><div class="w3">${esc(r.desc)}</div>`;
       t.classList.toggle('fresh', fresh);
+      // 하늘 오른쪽 그림: 바뀔 때만 다시 그림 (움직임이 처음부터 다시 시작하지 않게)
+      const a = $('.hw-a' + k, el), art = r.art || '';
+      if (a.dataset.k !== art) { a.dataset.k = art; a.innerHTML = hwArtSvg(art); }
+      a.classList.toggle('night', night); t.classList.toggle('art', !!art);
     }
     const card = $('.hw-card', el);
     card.innerHTML = `<div class="c1">당신을 지켜보는 수많은 사람들을 위해</div><div class="c2">오늘도, 안전운전.</div><div class="c3">${esc(d.tip)}</div>`
@@ -4686,6 +5049,7 @@
     for (const [k, name] of [['n', '수도권'], ['s', '광주']]) {
       $('.hw-' + k, el).className = `hw-sky hw-${k} k-cloud`;
       $('.hw-' + k + 't', el).innerHTML = `<div class="w1">${name}</div><div class="hw-skel s1"></div><div class="hw-skel s2"></div>`;
+      $('.hw-' + k + 't', el).classList.remove('art'); const a = $('.hw-a' + k, el); a.dataset.k = ''; a.innerHTML = '';
     }
     $('.hw-card', el).innerHTML = '<div class="c1">당신을 지켜보는 수많은 사람들을 위해</div><div class="c2">오늘도, 안전운전.</div><div class="c3">길 위의 날씨를 살피는 중…</div>';
     $$('.hw-dot[data-r]', el).forEach(x => x.classList.remove('wet'));
@@ -4729,16 +5093,18 @@
   const mapCtx = { roads: ROAD_LINES, marks: TR_MARKS, traffic: mapTraffic, cams: mapCams, onCam: mapOnCam, onIc: mapOnIc, onTap: mapSheetClose, onRegion: mapRegionSet,
     weather: mapWeather, onWx: wxSet,
     dir: () => listDir, onDir: d => { listDir = d; }, // 지도 하행/상행(손으로·자동)을 사고·정체 화면도 같이 씀
-    rests: mapRests, restEv: mapRestEv, onRest: mapOnRest, incidents: mapIncidents, onInc: mapOnInc, big: () => mapBig };
+    rests: mapRests, restEv: mapRestEv, onRest: mapOnRest, incidents: mapIncidents, onInc: mapOnInc, big: () => mapBig,
+    restInfo: mapRestInfo, restFac: mapRestFac, facLoad: mapFacLoad, favs: mapFavs, onFav: mapOnFav };
   function mapOpen() {
     const box = $('#mapBox');
+    wx.src = 'kma'; wx.err = ''; // 지도에 들어올 때마다 날씨는 기상청부터
     trafficTick(false); // 경로 정체 색칠용: 5분 넘은 자료면 새로 받음 (정체 화면과 같은 자료)
     const pend = () => { if (mapPendingRegion && window.MapView.region) { window.MapView.region(mapPendingRegion); mapPendingRegion = null; } window.MapView.weather && window.MapView.weather(); };
     // 안내 글(불러오는 중·실패)만 지움: 이미 그려 둔 지도는 건드리지 않음
     const clearMsg = () => $$('.map-msg', box).forEach(x => x.remove());
-    if (window.MapView) { clearMsg(); window.MapView.open(box, mapCtx); pend(); mapTrafficPaint(); mapQuick(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); return; }
+    if (window.MapView) { clearMsg(); window.MapView.open(box, mapCtx); pend(); mapTrafficPaint(); mapQuick(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapFacLoad(); return; }
     clearMsg(); box.insertAdjacentHTML('beforeend', '<div class="map-msg">지도 불러오는 중…</div>');
-    loadMapFiles().then(() => { clearMsg(); if (state.mode === 'map') { window.MapView.open(box, mapCtx); pend(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); } },
+    loadMapFiles().then(() => { clearMsg(); if (state.mode === 'map') { window.MapView.open(box, mapCtx); pend(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapFacLoad(); } },
       e => { clearMsg(); if (state.mode === 'map' && !window.MapView) box.insertAdjacentHTML('beforeend', `<div class="map-msg">⚠ 지도를 불러오지 못했어요 (${esc(e.message)})<br>지도 버튼을 다시 누르면 다시 받아요.</div>`); });
   }
   function render() {
