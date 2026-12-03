@@ -922,7 +922,7 @@
     const sorted = L.regions.slice().sort((a, b) => (a.n.startsWith('~') ? 0 : 1) - (b.n.startsWith('~') ? 0 : 1));
     for (const r of sorted) {
       const nb = r.n.startsWith('~');
-      const cls = nb ? 'nb' : name === 'korea' && r.n === '서울특별시' ? 'rg seoul' : name === 'korea' && r.n === '광주광역시' ? 'rg gj' : name === 'korea' && r.n === '인천광역시' ? 'rg incheon' : name === 'sudo' && r.n === '서울특별시' ? 'rg seoul' : name === 'sudo' && r.n === '인천광역시' ? 'rg incheon' : name === 'gwangju' && !GJ_GU.has(r.n) ? 'rg county' : 'rg t' + (hash(r.n) % 5);
+      const cls = nb ? 'nb' : name === 'korea' && r.n === '서울특별시' ? 'rg seoul' : name === 'korea' && r.n === '광주광역시' ? 'rg gj' : name === 'korea' && r.n === '인천광역시' ? 'rg incheon' : name === 'sudo' && r.n === '서울특별시' ? 'rg seoul' : name === 'sudo' && r.n === '인천광역시' ? 'rg incheon' : name === 'sudo' && r.n === '수원시' ? 'rg suwon' : name === 'gwangju' && !GJ_GU.has(r.n) ? 'rg county' : 'rg t' + (hash(r.n) % 5);
       const p = el('path', { d: r.d, class: cls }, land); p.dataset.n = r.n;
     }
     // 전국 지도에는 시·도 경계만 있어서 수원시는 수도권 지도 자료의 경계를 가져와 경기도 위에 칠함 (좌표 기준이 같음)
