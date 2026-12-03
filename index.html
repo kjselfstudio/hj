@@ -4414,7 +4414,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1203-22'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
+  const MAP_VER = '1203-24'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -4865,7 +4865,8 @@
     suwon: { 장안: '장안구', 권선: '권선구', 팔달: '팔달구', 영통: '영통구' },
     gwangju: { 광주: '서구', 광산: '광산구', 나주: '나주시', 장성: '장성군', 담양: '담양군' } };
   const WX_TIMES = [['now', '지금'], ['h3', '3시간 뒤'], ['d1am', '내일 오전'], ['d1pm', '내일 오후'], ['d2am', '모레 오전'], ['d2pm', '모레 오후']];
-  const wx = { on: store.str('wx.on') === '1', time: 'now', ultra: new Map(), vil: new Map(), mid: new Map(), warn: null, warnAt: 0, err: '', busy: 0, timer: null, city: null };
+  // 지도는 앱을 열 때마다 날씨 화면부터 (쓰는 동안 교통·도구로 바꾼 건 앱을 닫을 때까지만)
+  const wx = { on: true, time: 'now', ultra: new Map(), vil: new Map(), mid: new Map(), warn: null, warnAt: 0, err: '', busy: 0, timer: null, city: null };
   const wxQueue = makeLimiter(6);
   async function wxGet(path, params, signal) {
     const p = new URLSearchParams({ serviceKey: wxKey(), pageNo: 1, dataType: 'JSON', ...params });

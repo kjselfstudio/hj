@@ -101,7 +101,14 @@
   .mv-zoom button[data-z="me"].on { background: rgba(47,123,255,.15); }
   /* 하행/상행 아래 2줄 (교통 화면만): 휴게소·쉼터·CCTV 켜기/끄기 / 내 위치·따라가기. 아이콘 + 글자 알약 */
   .mv-tog, .mv-loc { position: absolute; left: 12px; display: flex; gap: 6px; }
-  .mv-tog { top: 140px; } .mv-loc { top: 176px; }
+  /* 시설 줄은 🔧 시설 버튼을 눌렀을 때만 (fcopen). 닫혀 있으면 아래 두 줄이 그 자리로 올라감 */
+  .mv-tog { top: 98px; } .mv-loc { top: 134px; }
+  .mv.fcopen .mv-tog { top: 140px; } .mv.fcopen .mv-loc { top: 176px; }
+  .mv:not(.fcopen) .mv-fac, .mv:not(.fcopen) .mv-facst { display: none; }
+  /* 버튼이 화면 폭보다 많으면 옆으로 밀어서 봄 */
+  .mv-tog { right: 0; padding-right: 12px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .mv-tog::-webkit-scrollbar { display: none; }
+  .mv-tog button { flex: 0 0 auto; }
   /* 시설·즐겨찾기 고르기 (한 줄, 옆으로 밀어서 넘김). 하나만 고르고 다시 누르면 끔 */
   .mv-fac { position: absolute; left: 0; right: 0; top: 98px; display: flex; gap: 6px; padding: 2px 12px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .mv-fac::-webkit-scrollbar { display: none; }
@@ -131,9 +138,15 @@
   .mv-tog button[hidden] { display: none; }
   .mv-tog .rdx { padding: 0 11px; color: var(--mv-text); }
   .mv.rdon .mv-tog button:not([data-tg="rad"]):not(.rdx), .mv.rdon .mv-fac, .mv.rdon .mv-facst { display: none; }
-  .mv.facon .mv-tog [data-tg="rad"] { opacity: 1; pointer-events: auto; }
-  /* 날씨 화면에서도 반경을 켜 두었으면 반경 버튼·✕는 보임 (끌 수 있게) */
-  .mv.wxon.rdon .mv-tog { display: flex; }
+  .mv.facon .mv-tog [data-tg="rad"], .mv.facon .mv-tog [data-tg="fc"] { opacity: 1; pointer-events: auto; }
+  .mv-tog [data-tg="fc"] { --fg: #ea580c; --tint: rgba(234,88,12,.15); --line: rgba(234,88,12,.55); }
+  /* 화면 세 가지: 교통(정체·CCTV·사고·따라가기) / 날씨 / 도구(tlon: 반경·휴게소·시설. 도로는 회색 선만) */
+  .mv-mode button[data-v="tool"].on { background: #0f9a50; color: #fff; }
+  .mv:not(.tlon) .mv-tog [data-tg="rad"], .mv:not(.tlon) .mv-tog .rdx { display: none; }
+  .mv.tlon .mv-tog [data-tg="cam"], .mv.tlon .mv-loc [data-l="follow"], .mv.tlon .mv-legend.tf { display: none; }
+  .mv.tlon .tf.none, .mv.tlon .tf.ok, .mv.tlon .tf.slow, .mv.tlon .tf.jam { stroke: #9aa3af; stroke-opacity: .75; stroke-width: 3.5px; }
+  /* 도구 화면의 하행/상행: 휴게소·쉼터·충전·시설을 볼 때만 (휴게소는 방향마다 따로라서) */
+  .mv.tlon:not(.rston) .mv-dir { display: none; }
   .mv-loc button { color: #2f7bff; }
   .mv-loc button.on { background: #2f7bff; border-color: #2f7bff; color: #fff; }
   /* 📍 내 장소: 버튼(내 위치 줄 끝)·검색 창·지도 핀·핀을 눌렀을 때 카드 */
@@ -446,8 +459,6 @@
     { n: '수원 오토컬렉션', at: [37.26060, 126.98792], k: 'car', on: ['suwon'] }, // 권선구 권선로 341
     { n: '고마운 병원', at: [37.54253, 126.83997], k: 'hosp', on: ['seoul'] }, // 강서구 강서로 178
     { n: '추억의 응암동', at: [37.59633, 126.92411], k: 'house', on: ['seoul'] }, // 은평구 응암동 가운데
-    // 안양역 (만안구 만안로 244): 누르면 반경 radar km를 레이더처럼 (다시 누르면 끔)
-    { n: '안양역', at: [37.40186, 126.92264], k: 'stn', on: ['seoul'], radar: 50 },
     { n: 'HOME', at: [35.18663, 126.83777], k: 'home', on: ['gwangju'] },
     { n: '자동차매매단지', at: [35.1139, 126.8545], k: 'car', on: ['gwangju'], pinK: { gwangju: 12 } } // 회재유통길 78. 집과 8km라 처음 화면에선 핀
   ];
@@ -487,14 +498,14 @@
     const ui = document.createElement('div'); ui.className = 'mv-ui'; root.appendChild(ui);
     ui.innerHTML = `<div class="mv-seg">${LAYERS.map(n => `<button data-m="${n}">${LNAME[n]}</button>`).join('')}</div>
       ${ctx.traffic ? `<div class="mv-dir"><button data-d="down" class="${dir === 'down' ? 'on' : ''}">하행</button><button data-d="up" class="${dir === 'up' ? 'on' : ''}">상행</button></div>` : ''}
-      ${ctx.traffic ? `<div class="mv-tog"><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}<button data-tg="rad">📡<span>반경</span></button><button data-tg="radx" class="rdx" hidden aria-label="반경 끄기">✕</button></div>` : ''}
+      ${ctx.traffic ? `<div class="mv-tog"><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}${ctx.restFac ? '<button data-tg="fc">🔧<span>시설</span></button>' : ''}<button data-tg="rad">📡<span>반경</span></button><button data-tg="radx" class="rdx" hidden aria-label="반경 끄기">✕</button></div>` : ''}
       ${ctx.traffic && ctx.restFac ? `<div class="mv-fac">${FACS.map(([k, e, t]) => `<button data-fc="${k}">${e} ${t}</button>`).join('')}</div><div class="mv-facst" hidden></div>` : ''}
       ${ctx.traffic ? `<div class="mv-loc">${navigator.geolocation ? `<button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button>` : ''}<button data-l="pl" class="plb">📍<span>장소</span></button></div>` : ''}
       <div class="mv-pl" hidden><div class="pl-h"><b>📍 내 장소</b><button type="button" data-p="x" aria-label="닫기">✕</button></div>
         <form><input type="search" placeholder="주소나 장소 이름 (예: 안양역)" autocomplete="off" enterkeyhint="search"><button>검색</button></form><div class="pl-bd"></div></div>
       <div class="mv-pc" hidden></div>
       <div class="mv-north"><span>N</span></div>
-      ${ctx.weather ? '<div class="mv-mode"><button data-v="traffic">교통</button><button data-v="weather">날씨</button></div><div class="mv-wsrc" hidden></div><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
+      ${ctx.weather ? '<div class="mv-mode"><button data-v="traffic">교통</button><button data-v="weather">날씨</button><button data-v="tool">도구</button></div><div class="mv-wsrc" hidden></div><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
       <div class="mv-foot">${ctx.traffic ? '<div class="mv-legend tf"><span><i class="l-tf jam"></i>정체</span><span><i class="l-tf slow"></i>서행</span><span><i class="l-tf ok"></i>원활</span><span><i class="l-tf none"></i>정보 없음</span>' + (ctx.incidents ? '<span><i class="l-inc"></i>사고</span>' : '') + '<span class="mv-tfinfo"></span></div>' : ''}<div class="mv-legend"><span><i class="l-ic"></i>IC·JC</span><span class="lg-sudo"><i class="l-tw"></i>신도시</span>${ctx.rests ? `<span><i class="l-rest">${icon('rest')}</i>휴게소</span><span><i class="l-rest sh">${icon('zzz')}</i>졸음쉼터</span>` : ''}</div><div class="mv-scale"><span></span><b></b></div></div>
       <div class="mv-attr">경계 통계청(2018)<br>강·위치 © OpenStreetMap<br><span class="mv-ver"></span></div>
       <div class="mv-toast" hidden></div>
@@ -509,12 +520,14 @@
     if (togEl) togEl.addEventListener('click', e => {
       const b = e.target.closest('[data-tg]'); if (!b) return;
       const k = b.dataset.tg;
-      // 반경 도구는 언제나. 나머지는 시설·즐겨찾기를 고른 동안·반경을 켠 동안 동작 안 함
+      // 반경 도구·🔧 시설 줄 열기는 언제나. 나머지는 시설·즐겨찾기를 고른 동안·반경을 켠 동안 동작 안 함
       if (k === 'rad' || k === 'radx') { radarBtn(k); return; }
+      if (k === 'fc') { facOpen(!root.classList.contains('fcopen')); return; }
       if (facSel || radar) return;
       showOn[k] = !showOn[k]; b.classList.toggle('on', showOn[k]);
       toast(`${{ rest: '휴게소', sh: '졸음쉼터', cam: 'CCTV', ev: '⚡ 충전 표시' }[k]} ${showOn[k] ? '보이기' : '숨기기'}`);
       if (k === 'rest' || k === 'ev') restAll();
+      rstSync();
       if (W) layout();
     });
     facEl = ui.querySelector('.mv-fac'); facStEl = ui.querySelector('.mv-facst');
@@ -525,7 +538,7 @@
     drawTraffic();
     if (ctx.weather) {
       wxBtn = ui.querySelector('.mv-mode'); wxBar = ui.querySelector('.mv-wxbar'); wxWarnEl = ui.querySelector('.mv-warn'); wxSrcEl = ui.querySelector('.mv-wsrc');
-      wxBtn.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) ctx.onWx({ on: b.dataset.v === 'weather' }); }); // 교통 | 날씨
+      wxBtn.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) setMode(b.dataset.v); }); // 교통 | 날씨 | 도구
       wxSrcEl.addEventListener('click', e => { const b = e.target.closest('[data-ws]'); if (b) ctx.onWx({ src: b.dataset.ws }); }); // 기상청 | 유럽 | 미국 | 일본
       wxWarnEl.addEventListener('click', () => wxWarnEl.classList.toggle('open'));
       drawWeather();
@@ -661,8 +674,8 @@
     if (!ctx.weather || !wxBtn) return;
     const w = ctx.weather(cur);
     if (w.on) stopFollow(); // 날씨 화면에서는 따라가기 안 함
-    wxBtn.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', (b.dataset.v === 'weather') === w.on));
     root.classList.toggle('wxon', w.on);
+    modeUi();
     // 날씨는 늘 '지금'. 상태(오류 / 받는 중 / 이전 발표 자료)가 있을 때만 작은 알약
     const st = w.err ? `<span class="st err">⚠ ${w.err}</span>` : w.loading ? '<span class="st">받는 중…</span>' : w.note ? `<span class="st old">⚠ ${w.note}</span>` : '';
     wxBar.hidden = !w.on || !st;
@@ -791,7 +804,34 @@
     const b = k && facEl.querySelector(`[data-fc="${k}"]`); if (b) b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
     if (k && k !== 'fav' && ctx.facLoad) ctx.facLoad(); // 편의시설 자료가 없으면 받기 (오면 MapView.facData)
     if (!k) toast('모두 보기');
-    facSync(); favSync(); if (W) layout();
+    rstSync(); facSync(); favSync(); if (W) layout();
+  }
+  // 🔧 시설: 시설·즐겨찾기 줄 열기/닫기 (닫으면 고른 시설도 풀림)
+  function facOpen(on) {
+    root.classList.toggle('fcopen', on);
+    const b = togEl && togEl.querySelector('[data-tg="fc"]'); if (b) b.classList.toggle('on', on);
+    if (!on && facSel) setFac(null); else if (W) layout();
+  }
+  // 도구 화면에서 하행/상행을 보일지 (휴게소·쉼터·충전·시설을 볼 때만)
+  const rstSync = () => root && root.classList.toggle('rston', !!(showOn.rest || showOn.sh || showOn.ev || facSel));
+  // ---------- 화면: 교통 / 날씨 / 도구 ----------
+  // 날씨는 index.html이 켜고 끔(ctx.onWx → drawWeather). 도구는 지도 안에서만 (앱을 다시 열면 교통)
+  let tool = false;
+  function modeUi() {
+    const wxOn = root.classList.contains('wxon');
+    if (wxOn) tool = false;
+    root.classList.toggle('tlon', tool);
+    if (wxBtn) wxBtn.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === (wxOn ? 'weather' : tool ? 'tool' : 'traffic')));
+    if (!tool && radar) radarOff(); // 반경은 도구 화면에서만
+    if (tool) stopFollow(); // 따라가기는 교통 화면에서만
+    rstSync();
+  }
+  function setMode(m) {
+    const wxOn = root.classList.contains('wxon'), want = m === 'weather';
+    tool = m === 'tool';
+    // 날씨를 켜고 끄는 건 index.html에 맡기되, 버튼·화면은 바로 바꿈 (날씨 자료는 뒤에 옴)
+    if (want !== wxOn) { root.classList.toggle('wxon', want); if (ctx.onWx) ctx.onWx({ on: want }); }
+    modeUi(); if (W) layout();
   }
   function facSync() {
     const g = facSel && facSel !== 'fav' ? facSel : null;
@@ -851,6 +891,20 @@
   let places = (() => { try { const a = JSON.parse(localStorage.getItem(PL_KEY) || '[]'); return Array.isArray(a) ? a.filter(p => p && isFinite(p.lat) && isFinite(p.lng)) : []; } catch { return []; } })();
   let plEl = null, pcEl = null, plRes = null, plMsg = '', plBusy = false, pcPlace = null;
   const plSave = () => { try { localStorage.setItem(PL_KEY, JSON.stringify(places)); } catch {} };
+  // 처음부터 넣어 두는 장소: 폰마다 한 번만 넣음 (지우거나 이름을 바꿔도 다시 생기지 않음). rad = 📡 누르면 이 반경(km)으로
+  const PL_SEED = [
+    { id: 's-anyang', name: '안양역', addr: '경기 안양시 만안구 만안로 244', lat: 37.401857, lng: 126.922644, rad: 50 },
+    { id: 's-jowon', name: '조원고', addr: '경기 수원시 장안구 수일로233번길 15', lat: 37.307028, lng: 127.015878 },
+  ];
+  (() => {
+    let done = [];
+    try { done = JSON.parse(localStorage.getItem(PL_KEY + '.seeded') || '[]'); } catch {}
+    const add = PL_SEED.filter(s => !done.includes(s.id));
+    if (!add.length) return;
+    for (const s of add) if (!places.some(p => p.id === s.id)) places.push({ ...s });
+    plSave();
+    try { localStorage.setItem(PL_KEY + '.seeded', JSON.stringify(done.concat(add.map(s => s.id)))); } catch {}
+  })();
   function placeSync() {
     labels = labels.filter(o => { if (o.place) { if (o.g) o.g.remove(); return false; } return true; });
     for (const p of places) for (const layer of LAYERS) {
@@ -928,7 +982,8 @@
       const p = pcPlace, c = b.dataset.c;
       if (c === 'x') return plCard(null);
       if (c === 'del') return plDel(p);
-      if (c === 'rad') { plCard(null); radarSet(px(p.lng), py(p.lat), radar ? radar.km : RAD_KM[0], p.name); }
+      // 반경은 도구 화면에서만: 교통·날씨에서 누르면 도구 화면으로 바꾼 뒤
+      if (c === 'rad') { plCard(null); if (!tool) setMode('tool'); radarSet(px(p.lng), py(p.lat), radar ? radar.km : p.rad || RAD_KM[0], p.name); }
     });
   }
   function plOpen(on) {
@@ -992,7 +1047,7 @@
     if (!p) { pcEl.hidden = true; return; }
     let dist = '';
     if (radar) { const d = geoKm(radar, { x: px(p.lng), y: py(p.lat) }), inside = d <= radar.km; dist = `<em class="${inside ? '' : 'out'}">📡 ${radar.name ? escH(radar.name) + '에서' : '반경 가운데에서'} 직선 ${fmtKm(d)}km · ${radar.km}km ${inside ? '안 ✅' : '밖 ❌'}</em>`; }
-    pcEl.innerHTML = `<b>📍 ${escH(p.name)}</b><small>${escH(p.addr)}</small>${dist}<div class="pc-b"><button data-c="rad">📡 ${radar ? '여기를 가운데로' : '여기 중심으로 반경'}</button><button data-c="del">🗑 지우기</button><button data-c="x" aria-label="닫기">✕</button></div>`;
+    pcEl.innerHTML = `<b>📍 ${escH(p.name)}</b><small>${escH(p.addr)}</small>${dist}<div class="pc-b"><button data-c="rad">📡 ${radar ? '여기를 가운데로' : `여기 중심 반경 ${p.rad || RAD_KM[0]}km`}</button><button data-c="del">🗑 지우기</button><button data-c="x" aria-label="닫기">✕</button></div>`;
     pcEl.hidden = false;
   }
   // 경로 위 CCTV 아이콘 (확대했을 때만, 누르면 아래 창에서 영상)
@@ -1739,6 +1794,8 @@
     if (o.layer !== cur) return true;
     // 반경 도구를 켠 동안: CCTV·휴게소·졸음쉼터·충전소·사고 마크 숨김 (끄면 켜기 전 버튼 상태대로 다시 보임)
     if (radar && (o.rest || o.evc || o.inc || (o.tap && o.tap.cam))) return true;
+    // 도구 화면: CCTV·사고 마크 숨김
+    if (tool && (o.inc || (o.tap && o.tap.cam))) return true;
     if (o.rd) return wxOn || !!facSel || r < o.minK || cam.k < o.kAbs; // 노선 이름: 날씨·시설·즐겨찾기 화면에서는 숨김
     if (o.fav) return wxOn || facSel !== 'fav';
     if (o.place) return false; // 📍 내 장소: 교통·날씨·반경·시설 화면 모두에서 보임
