@@ -41,7 +41,7 @@
   .mv .bnb { stroke: var(--mv-bnb); stroke-width: .7px; stroke-dasharray: 3 3; }
   .mv .bedge { stroke: var(--mv-bedge); stroke-width: 1.3px; }
   .mv .coast { stroke: var(--mv-coast); stroke-width: 1.1px; }
-  .mv .lyr-seoul .bedge, .mv .bcity { stroke: var(--mv-accent); stroke-width: 1.6px; }
+  .mv .lyr-seoul .bedge, .mv .lyr-incheon .bedge, .mv .lyr-suwon .bedge, .mv .bcity { stroke: var(--mv-accent); stroke-width: 1.6px; }
   .mv .rg.county { fill: var(--mv-county); stroke: var(--mv-county); }
   .mv .riverln { fill: none; stroke: var(--mv-riverln); stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; opacity: .9; stroke-width: 2.6px; }
   .mv .riverln.minor { stroke-width: 1.3px; opacity: .7; }
@@ -158,7 +158,11 @@
   .mv .lbl.favl circle.st { fill: #f5b301; stroke: var(--mv-halo); stroke-width: 1.6px; } .mv .lbl.favl path.st { fill: #fff; }
   .mv .lbl.favl circle.bc { fill: #2f7bff; stroke: var(--mv-halo); stroke-width: 1.4px; } .mv .lbl.favl path.bc { fill: #fff; }
   .mv .lbl.favl rect.br { fill: #8b5cf6; stroke: var(--mv-halo); stroke-width: 1.4px; } .mv .lbl.favl rect.br.noinfo { fill: #9aa3af; }
-  .mv .lbl.favl rect.be { fill: #16a34a; stroke: var(--mv-halo); stroke-width: 1.4px; } .mv .lbl.favl path.be { fill: #fff; }
+  .mv .lbl.favl rect.be { fill: #16a34a; stroke: var(--mv-halo); stroke-width: 1.4px; } .mv .lbl.favl path.be { fill: #fff; } .mv .lbl.favl rect.be.bec { fill: #0891b2; }
+  /* 도심 급속 충전소(서울·인천·수원·광주): 청록 ⚡ 네모 (휴게소 충전 초록과 구분). 상태를 아직 안 받았으면 대수만 회색 */
+  .mv .lbl.evc rect.ic { fill: #0891b2; stroke: var(--mv-halo); stroke-width: 1.6px; } .mv .lbl.evc path { fill: #fff; }
+  .mv .lbl.evc text.nm { font-size: 10.5px; font-weight: 800; fill: var(--mv-text); text-anchor: start; stroke-width: 3px; }
+  .mv .lbl.evc tspan.ev { fill: #0e7490; } .mv .lbl.evc tspan.ev.zero { fill: #e5383b; } .mv .lbl.evc tspan.ev.unk { fill: var(--mv-muted); }
   .mv .lbl.favl .gl { fill: none; stroke: #fff; stroke-width: 2.8px; stroke-linecap: round; stroke-linejoin: round; }
   .mv .lbl.favl text.nm { font-size: 11px; font-weight: 800; fill: var(--mv-text); text-anchor: start; stroke-width: 3px; }
   .mv .lbl.favl tspan.ev { fill: #16a34a; } .mv .lbl.favl tspan.ev.zero { fill: #e5383b; } .mv .lbl.favl tspan.dt { font-size: 9px; font-weight: 600; fill: var(--mv-muted); }
@@ -206,6 +210,10 @@
   .mv-dir { top: 58px; }
   .mv-seg button, .mv-dir button { border: 0; background: none; color: var(--mv-muted); font-weight: 700; font-size: 13px; padding: 7px 14px; border-radius: 999px; }
   .mv-seg button.on { background: var(--mv-accent); color: #111; }
+  /* 지도 6개(수도권·서울·인천·수원·광주·전국)가 오른쪽 위 N 표시와 겹치지 않고 한 줄에 들어가게 */
+  .mv-seg button { font-size: 12.5px; padding: 7px 10px; white-space: nowrap; flex: none; }
+  .mv-seg { max-width: calc(100% - 64px); overflow-x: auto; scrollbar-width: none; } .mv-seg::-webkit-scrollbar { display: none; } /* 아주 좁은 휴대폰·큰 글자: N과 겹치지 않고 옆으로 밀림 */
+  .mv.big .mv-seg button { font-size: 12px; padding: 7px 7px; }
   .mv-dir button { font-size: 12px; padding: 6px 12px; }
   .mv-dir button.on { background: var(--mv-text); color: var(--mv-halo); }
   .mv-legend .l-tf { width: 14px; height: 4px; border-radius: 2px; }
@@ -293,18 +301,21 @@
     if (W) { wxSides(); layout(); }
   }
   let locEl = null, follow = false, followK = 0, manualAt = 0; // 따라가기, 손으로 방향을 고른 때 (10분 동안 자동 맞춤 안 함)
-  const LAYERS = ['sudo', 'seoul', 'gwangju', 'korea'].filter(n => D[n]);
-  // 처음 보이는 범위 [서경, 남위, 동경, 북위]: 수도권은 파주~평택·안성, 김포·인천~이천 / 서울은 25개 구 / 전국은 인천~광주 경로 전체
-  const BOX = { sudo: [126.60, 36.95, 127.55, 37.93], seoul: [126.77, 37.43, 127.19, 37.70], gwangju: [126.60, 34.98, 127.10, 35.38], korea: [126.25, 34.95, 127.65, 37.70] };
-  const LNAME = { sudo: '수도권', seoul: '서울', gwangju: '광주', korea: '전국' };
+  const LAYERS = ['sudo', 'seoul', 'incheon', 'suwon', 'gwangju', 'korea'].filter(n => D[n]);
+  // 처음 보이는 범위 [서경, 남위, 동경, 북위]: 수도권은 파주~평택·안성, 김포·인천~이천 / 서울은 25개 구 / 인천은 8개 구(영종도 포함, 강화·옹진 제외) /
+  // 수원은 4개 구 / 전국은 인천~광주 경로 전체
+  const BOX = { sudo: [126.60, 36.95, 127.55, 37.93], seoul: [126.77, 37.43, 127.19, 37.70], incheon: [126.38, 37.36, 126.80, 37.63], suwon: [126.92, 37.21, 127.09, 37.35],
+    gwangju: [126.60, 34.98, 127.10, 35.38], korea: [126.25, 34.95, 127.65, 37.70] };
+  const LNAME = { sudo: '수도권', seoul: '서울', incheon: '인천', suwon: '수원', gwangju: '광주', korea: '전국' };
+  const GU_MAP = new Set(['seoul', 'incheon', 'suwon']); // 구 단위 지도 (구 이름 글자, 주변 시 경계 강조)
   const inBox = (n, lat, lng, m = 0.15) => { const b = BOX[n]; return lng >= b[0] - m && lng <= b[2] + m && lat >= b[1] - m && lat <= b[3] + m; };
   // 전국 지도: 경로 옆 주요 도시 [이름, 위도, 경도]
   const KCITY = [['서울', 37.5665, 126.978], ['인천', 37.4563, 126.7052], ['수원', 37.2636, 127.0286], ['평택', 36.9921, 127.1129], ['천안', 36.8151, 127.1139],
     ['당진', 36.8898, 126.6459], ['서산', 36.7848, 126.4503], ['보령', 36.3334, 126.6128], ['세종', 36.4800, 127.2890], ['대전', 36.3504, 127.3845],
     ['논산', 36.1871, 127.0987], ['군산', 35.9676, 126.7366], ['익산', 35.9483, 126.9577], ['전주', 35.8242, 127.1480], ['정읍', 35.5699, 126.8559], ['광주', 35.1595, 126.8526]];
   // CCTV 아이콘·IC는 이 배율(처음 크기 대비) 이상 확대했을 때만
-  const CAM_K = { sudo: 2.4, seoul: 1.6, gwangju: 0, korea: 7 }; // 광주는 좁아서 처음 화면부터
-  const IC_K = { sudo: 2.4, seoul: 1.3, gwangju: 1.3, korea: 7 };
+  const CAM_K = { sudo: 2.4, seoul: 1.6, incheon: 1.6, suwon: 1.3, gwangju: 0, korea: 7 }; // 광주는 좁아서 처음 화면부터
+  const IC_K = { sudo: 2.4, seoul: 1.3, incheon: 1.3, suwon: 1.1, gwangju: 1.3, korea: 7 };
   const GJ_GU = new Set(['동구', '서구', '남구', '북구', '광산구']);
   // 광주 지도 표시 지점 [이름, 위도, 경도, 아이콘]
   const GJ_POI = [['광주시청', 35.1601, 126.8515, '🏛'], ['삼능아파트', 35.18663, 126.83777, '🏠'], ['자동차매매단지', 35.1139, 126.8545, '🚗']]; // 자동차매매단지: 회재유통길 78
@@ -441,8 +452,8 @@
   // 노선 위에 가장 촘촘한 간격(RD_STEP km)으로 자리를 찍어 두고, 자리마다 '그 자리를 쓰는 가장 넓은 간격'을 정함.
   // 간격 S km인 자리는 화면에서 RD_GAP px 넘게 벌어질 만큼(배율 k ≥ RD_GAP/S) 확대했을 때 나옴 → 어느 배율에서나 이름 사이가 약 220~440px
   let roadsDone = false;
-  const RD_R = { korea: 3, sudo: 2, seoul: 2, gwangju: 2 }; // 처음 크기 대비 이 배율부터
-  const RD_STEP = { korea: 8, sudo: 2, seoul: 1, gwangju: 1 };
+  const RD_R = { korea: 3, sudo: 2, seoul: 2, incheon: 2, suwon: 2, gwangju: 2 }; // 처음 크기 대비 이 배율부터
+  const RD_STEP = { korea: 8, sudo: 2, seoul: 1, incheon: 1, suwon: 1, gwangju: 1 };
   const RD_GAP = 220;
   const RD_TRY = [0, 45, -45, 90, -90]; // 자리가 막히면 선을 따라 화면에서 이만큼(px) 비켜 봄 (광주처럼 CCTV 아이콘이 선 위에 많은 곳)
   function makeRoad(o) { el('text', { transform: `rotate(${o.ang.toFixed(1)})` }, o.g).textContent = o.rd; o.angSet = o.ang; }
@@ -542,7 +553,8 @@
     if (L) L.querySelectorAll('.rg').forEach(p => {
       const n = p.dataset.n || '', s = short(n).replace(/(시|군|구)$/, '');
       const hit = !!warn && (warn.provinces.includes(n) || warn.subs.some(x => x && (x === s || n.startsWith(x)))
-        || (cur === 'seoul' && warn.provinces.includes('서울특별시')) || (cur === 'gwangju' && GJ_GU.has(n) && warn.provinces.includes('광주광역시')));
+        || (cur === 'seoul' && warn.provinces.includes('서울특별시')) || (cur === 'gwangju' && GJ_GU.has(n) && warn.provinces.includes('광주광역시'))
+        || (cur === 'incheon' && !n.startsWith('~') && warn.provinces.includes('인천광역시')) || (cur === 'suwon' && !n.startsWith('~') && warn.subs.includes('수원')));
       p.classList.toggle('wxwarn', hit);
     });
     if (W) layout();
@@ -660,7 +672,7 @@
       o.w = 20; o.h = 20;
     }
     labels.sort((a, b) => b.pri - a.pri);
-    facNote(list.length ? '' : '즐겨찾기한 곳이 없어요<small>CCTV나 휴게소 창의 ☆로 추가하세요</small>');
+    facNote(list.length ? '' : '즐겨찾기한 곳이 없어요<small>CCTV·휴게소·충전소 창의 ☆로 추가하세요</small>');
   }
   function makeFav(o) {
     const f = o.fav;
@@ -672,7 +684,7 @@
       el('rect', { class: 'br' + (f.ni ? ' noinfo' : ''), x: 12, y: -9, width: 18, height: 18, rx: 5 }, o.g);
       el('g', { class: 'gl', transform: 'translate(15 -6) scale(.5)' }, o.g).innerHTML = ICON.rest;
     } else {
-      el('rect', { class: 'be', x: 12, y: -9, width: 18, height: 18, rx: 5 }, o.g);
+      el('rect', { class: 'be' + (f.kind === 'evc' ? ' bec' : ''), x: 12, y: -9, width: 18, height: 18, rx: 5 }, o.g); // 도심 충전소는 청록
       el('path', { class: 'be', d: BOLT, transform: 'translate(21 0)' }, o.g);
     }
     const t = o.nameEl = el('text', { class: 'nm', x: 34, y: 0.5 }, o.g);
@@ -695,6 +707,33 @@
       // 이름표: 아이콘이 나오는 배율보다 조금 더 확대하면 오른쪽에
       o.nameK = minK ? Math.max(minK * 1.6, minK + 0.6) : 1.5; o.wn = (c.n || '').length * 10.5 + 24;
       o.w = 20; o.h = 20;
+    }
+    labels.sort((a, b) => b.pri - a.pri);
+    if (W) layout();
+  }
+  // 도심 급속 충전소 (서울·인천·수원·광주 지도만): 청록 ⚡ 네모. 더 확대하면 이름 + ⚡사용 가능/전체(받았을 때) 또는 ⚡급속 대수
+  const EVC_LAYERS = ['seoul', 'incheon', 'suwon', 'gwangju'];
+  const EVC_K = { seoul: 1.6, incheon: 1.3, suwon: 1.1, gwangju: 1.1 }; // 100kW 넘는 곳만이라 조금만 확대해도 나옴 (충전소가 많은 곳일수록 조금 더)
+  let evcDone = false;
+  function evcWn(o) {
+    o.ev = ctx.evcText ? ctx.evcText(o.evc) : null;
+    o.wn = (tw(o.evc.name) + (o.ev ? tw(' ' + o.ev.txt) : 0)) * 10.5 + 24;
+    if (o.nameEl) evcDom(o);
+  }
+  function evcDom(o) {
+    o.nameEl.textContent = o.evc.name;
+    if (o.ev) el('tspan', { class: 'ev' + (o.ev.zero ? ' zero' : '') + (o.ev.known ? '' : ' unk') }, o.nameEl).textContent = ' ' + o.ev.txt;
+  }
+  function makeEvc(o) {
+    el('rect', { class: 'ic', x: -8, y: -8, width: 16, height: 16, rx: 4 }, o.g); el('path', { d: BOLT }, o.g);
+    o.nameEl = el('text', { class: 'nm', x: 12, y: 0.5 }, o.g); evcDom(o);
+  }
+  function addEvcLabels(list) {
+    for (const s of list) for (const layer of EVC_LAYERS) {
+      if (!inBox(layer, s.lat, s.lng, 0)) continue;
+      const minK = EVC_K[layer];
+      const o = addLabel({ layer, x: px(s.lng), y: py(s.lat), cls: 'evc', pri: 3.5, minK, tap: { evc: s.id }, make: makeEvc });
+      o.evc = s; o.nameK = minK * 1.5; o.w = 20; o.h = 20; evcWn(o);
     }
     labels.sort((a, b) => b.pri - a.pri);
     if (W) layout();
@@ -790,14 +829,14 @@
     const inR = n => LAYERS.includes(n) && inRegion(n, me.lat, me.lng);
     if (cur === 'korea') return inR('gwangju') ? 'gwangju' : 'korea'; // 전국 → 광주 범위에 들어서면 광주
     if (inR(cur)) return cur; // 수도권에서 서울로 들어가도 수도권 그대로
-    return inR('sudo') ? 'sudo' : inR('gwangju') ? 'gwangju' : 'korea'; // 서울 → 수도권, 수도권·광주 → 전국
+    return inR('sudo') ? 'sudo' : inR('gwangju') ? 'gwangju' : 'korea'; // 서울·인천·수원 → 수도권, 수도권·광주 → 전국
   }
   function followGo(first) {
     if (!follow || !me || !W) return;
     const want = layerFor();
     if (want !== cur) { show(want, false); toast(`${LNAME[want]} 지도로 바꿨어요`); first = true; }
     const f = fits[cur]; if (!f) return;
-    const k = Math.max(f.k * 0.8, Math.min(f.k * 14, followK || W / 20)); followK = k;
+    const k = Math.max(f.k * 0.8, Math.min(kMax(cur), followK || W / 20)); followK = k;
     const t = { k, tx: W / 2 - px(me.lng) * k, ty: H * (dir === 'down' ? 0.36 : 0.64) - py(me.lat) * k };
     if (!first && Math.abs(t.tx - cam.tx) + Math.abs(t.ty - cam.ty) < 10) return; // 10px 넘게 벗어났을 때만 옮김 (휴대폰 부담 줄이기)
     flyTo(t, first ? 450 : 700);
@@ -838,10 +877,10 @@
   function goMe() {
     const go = () => {
       // 전국 지도를 보고 있으면 전국 지도 그대로 (내 위치로만 이동)
-      const layer = cur === 'korea' ? 'korea' : ['seoul', 'sudo', 'gwangju'].find(n => inRegion(n, me.lat, me.lng)) || 'korea';
+      const layer = cur === 'korea' ? 'korea' : ['seoul', 'incheon', 'suwon', 'sudo', 'gwangju'].find(n => inRegion(n, me.lat, me.lng)) || 'korea';
       if (!W) return;
       if (layer !== cur) show(layer, false);
-      const k = fits[layer].k * ({ seoul: 1.6, sudo: 2.4, gwangju: 1.6, korea: 3 }[layer]);
+      const k = fits[layer].k * ({ seoul: 1.6, incheon: 1.6, suwon: 1.3, sudo: 2.4, gwangju: 1.6, korea: 3 }[layer]);
       flyTo({ k: Math.max(k, layer === cur ? cam.k : 0), tx: W / 2 - px(me.lng) * Math.max(k, cam.k), ty: H / 2 - py(me.lat) * Math.max(k, cam.k) });
     };
     if (!navigator.geolocation) return toast('이 기기에서는 위치를 쓸 수 없어요');
@@ -912,7 +951,7 @@
       const nb = r.n.startsWith('~');
       if (nb && name === 'sudo') continue; // 수도권 지도에서는 주변 시·군 이름 생략
       if (nb && !touches[name].has(r.n)) continue; // 서울·광주 지도: 맞닿은 시·군만
-      const cls = nb ? 'nbl' : name === 'seoul' || (name === 'gwangju' && GJ_GU.has(r.n)) ? 'gu' : r.n === '서울특별시' ? 'big' : r.n === '인천광역시' ? 'inch' : 'city';
+      const cls = nb ? 'nbl' : GU_MAP.has(name) || (name === 'gwangju' && GJ_GU.has(r.n)) ? 'gu' : r.n === '서울특별시' ? 'big' : r.n === '인천광역시' ? 'inch' : 'city';
       const tiny = cls === 'city' && r.a < 100; // 과천·군포·의왕·구리·광명·오산 같은 작은 시
       const o = addLabel({ layer: name, x: r.x, y: r.y, cls: cls + (tiny ? ' tiny' : ''), pri: nb ? 1 : cls === 'big' || cls === 'inch' ? 10 : 7 + Math.min(2, r.a / 300), minK: 0, always: !nb, n: r.n, sf: tiny ? 10.5 / 13.5 : null });
       el('text', {}, o.g).textContent = nb || name === 'seoul' ? short(r.n) : r.n === '서울특별시' || r.n === '인천광역시' ? r.n : r.n;
@@ -977,9 +1016,75 @@
     }
   }
   const rel = () => cam.k / fits[cur].k; // 처음 크기 대비 배율
+  // 가장 크게 확대할 수 있는 배율: 처음 크기의 14배, 단 1km가 140픽셀(축척 500m)을 넘지 않게 → 수원처럼 작은 지도도 서울보다 더 깊이 들어가지 않음
+  const K_ABS = 140;
+  const kMax = n => Math.min(fits[n].k * 14, Math.max(fits[n].k * 4, K_ABS));
+  // ---------- 크게 확대했을 때: 땅·경계선·해안선을 화면 둘레만 잘라서 그림 ----------
+  // 그대로 두면 확대할수록 지역 전체가 수만 픽셀짜리 그림이 되어 휴대폰 메모리가 모자라 멈춤.
+  // 처음 크기의 2.5배를 넘으면 화면과 그 둘레 한 화면씩 안만 남기고, 움직임이 멈출 때(layout) 다시 자름. 덜 확대하면 원래 모양으로
+  const CLIP_R = 2.5, geo = {}, clipped = new Set();
+  let clipKey = '';
+  function geoOf(name) {
+    if (geo[name]) return geo[name];
+    const out = [];
+    for (const p of layers[name].querySelectorAll('path')) {
+      const d0 = p.getAttribute('d') || ''; if (!d0) continue;
+      out.push({ el: p, d0, closed: /^(rg|nb|river)\b/.test(p.getAttribute('class') || ''), rings: null });
+    }
+    return geo[name] = out;
+  }
+  // 다각형(땅)을 네모 안으로 자르기 (Sutherland–Hodgman)
+  function clipPoly(pts, v) {
+    let out = pts;
+    for (let e = 0; e < 4 && out.length; e++) {
+      const inp = out; out = [];
+      const ins = p => e === 0 ? p[0] >= v[0] : e === 1 ? p[0] <= v[2] : e === 2 ? p[1] >= v[1] : p[1] <= v[3];
+      const cut = (a, b) => {
+        if (e < 2) { const X = v[e === 0 ? 0 : 2], t = (X - a[0]) / (b[0] - a[0]); return [X, a[1] + t * (b[1] - a[1])]; }
+        const Y = v[e === 2 ? 1 : 3], t = (Y - a[1]) / (b[1] - a[1]); return [a[0] + t * (b[0] - a[0]), Y];
+      };
+      let prev = inp[inp.length - 1], pin = ins(prev);
+      for (const p of inp) { const pi = ins(p); if (pi) { if (!pin) out.push(cut(prev, p)); out.push(p); } else if (pin) out.push(cut(prev, p)); prev = p; pin = pi; }
+    }
+    return out;
+  }
+  const f3 = n => +n.toFixed(3);
+  function clipD(g, v) {
+    if (!g.rings) g.rings = parseRings(g.d0).map(r => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of r) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return { r, x0, y0, x1, y1 }; });
+    let d = '';
+    const line = pts => { d += 'M' + pts.map(p => f3(p[0]) + ' ' + f3(p[1])).join('L'); };
+    for (const R of g.rings) {
+      if (R.x1 < v[0] || R.x0 > v[2] || R.y1 < v[1] || R.y0 > v[3]) continue; // 화면 둘레 밖
+      const whole = R.x0 >= v[0] && R.x1 <= v[2] && R.y0 >= v[1] && R.y1 <= v[3];
+      if (g.closed) { const c = whole ? R.r : clipPoly(R.r, v); if (c.length > 2) { line(c); d += 'Z'; } continue; }
+      if (whole) { line(R.r); continue; }
+      // 선(경계·해안선): 둘레 안에 걸치는 마디만 이어서
+      let run = null;
+      for (let i = 1; i < R.r.length; i++) {
+        const a = R.r[i - 1], b = R.r[i];
+        if (Math.max(a[0], b[0]) >= v[0] && Math.min(a[0], b[0]) <= v[2] && Math.max(a[1], b[1]) >= v[1] && Math.min(a[1], b[1]) <= v[3]) { if (!run) run = [a]; run.push(b); }
+        else if (run) { line(run); run = null; }
+      }
+      if (run) line(run);
+    }
+    return d;
+  }
+  function clipRestore(keep) {
+    for (const n of [...clipped]) { if (n === keep) continue; for (const g of geoOf(n)) g.el.setAttribute('d', g.d0); clipped.delete(n); clipKey = ''; }
+  }
+  function clipRender() {
+    if (!W || !fits[cur] || !layers[cur]) return;
+    if (rel() <= CLIP_R) { clipRestore(null); return; }
+    clipRestore(cur); // 다른 지도는 원래대로
+    const k = cam.k, w = W / k, h = H / k, v = [-cam.tx / k - w, -cam.ty / k - h, (W - cam.tx) / k + w, (H - cam.ty) / k + h];
+    const key = cur + v.map(x => Math.round(x * 4)).join(',');
+    if (key === clipKey) return; clipKey = key;
+    for (const g of geoOf(cur)) g.el.setAttribute('d', clipD(g, v));
+    clipped.add(cur);
+  }
   function clampCam() {
     const f = fits[cur], b = bounds[cur];
-    cam.k = Math.max(f.k * 0.8, Math.min(f.k * 14, cam.k));
+    cam.k = Math.max(f.k * 0.8, Math.min(kMax(cur), cam.k));
     const x0 = b.x0 * cam.k + cam.tx, x1 = b.x1 * cam.k + cam.tx, y0 = b.y0 * cam.k + cam.ty, y1 = b.y1 * cam.k + cam.ty;
     if (x0 > W * 0.6) cam.tx -= x0 - W * 0.6; if (x1 < W * 0.4) cam.tx += W * 0.4 - x1;
     if (y0 > H * 0.6) cam.ty -= y0 - H * 0.6; if (y1 < H * 0.4) cam.ty += H * 0.4 - y1;
@@ -1028,6 +1133,7 @@
     if (o.layer !== cur) return true;
     if (o.rd) return wxOn || !!facSel || r < o.minK || cam.k < o.kAbs; // 노선 이름: 날씨·시설·즐겨찾기 화면에서는 숨김
     if (o.fav) return wxOn || facSel !== 'fav';
+    if (o.evc) return wxOn || !!facSel || !showOn.ev || r < o.minK; // 도심 충전소: ⚡충전 버튼으로 켜고 끔
     if (o.rest) {
       if (wxOn || (o.rdir && o.rdir !== dir)) return true;
       const sh = o.rest.kind === 's';
@@ -1056,6 +1162,7 @@
     root.classList.toggle('deep', r > 2.5 || cur === 'korea' && r > 1.5); // 그림자 끄기 (전국은 땅이 넓어서 더 일찍)
     const SF = { gu: 11 / 13, city: 12 / 13.5, big: 15 / 17, inch: 15 / 17 };
     tfRender(); // 크게 확대했으면 화면 근처 선만
+    clipRender(); // 땅·경계선·해안선도 화면 근처만
     const wxOn = root.classList.contains('wxon'); // 날씨를 켜면 CCTV 아이콘은 숨김
     for (const o of labels) {
       // 다른 지도이거나 아직 나올 배율이 아니면 바로 건너뜀 (CCTV 이름표가 수천 개라 겹침 검사를 줄임). 숨김 상태가 바뀔 때만 화면을 건드림
@@ -1119,7 +1226,7 @@
 
   function zoomAt(sx, sy, f, smooth) {
     if (!fits[cur]) return; // 화면 크기가 정해지기 전
-    const k = Math.max(fits[cur].k * 0.8, Math.min(fits[cur].k * 14, cam.k * f)); f = k / cam.k;
+    const k = Math.max(fits[cur].k * 0.8, Math.min(kMax(cur), cam.k * f)); f = k / cam.k;
     const target = { k, tx: sx - (sx - cam.tx) * f, ty: sy - (sy - cam.ty) * f };
     // 버튼·두 번 탭 확대(smooth): 다 커지면 지도 연계
     if (smooth) flyTo(target, 380, () => autoSwitch()); else { cam.k = target.k; cam.tx = target.tx; cam.ty = target.ty; clampCam(); draw(); }
@@ -1200,7 +1307,7 @@
     svg.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId) || !fits[cur]) return;
       pts.set(e.pointerId, pos(e)); const s = state();
-      if (pts.size >= 2 && last.d && s.d) { const f = s.d / last.d; const k = Math.max(fits[cur].k * 0.8, Math.min(fits[cur].k * 14, cam.k * f)); const ff = k / cam.k; cam.tx = s.x - (last.x - cam.tx) * ff; cam.ty = s.y - (last.y - cam.ty) * ff; cam.k = k; }
+      if (pts.size >= 2 && last.d && s.d) { const f = s.d / last.d; const k = Math.max(fits[cur].k * 0.8, Math.min(kMax(cur), cam.k * f)); const ff = k / cam.k; cam.tx = s.x - (last.x - cam.tx) * ff; cam.ty = s.y - (last.y - cam.ty) * ff; cam.k = k; }
       else { cam.tx += s.x - last.x; cam.ty += s.y - last.y; }
       if (Math.hypot(s.x - last.x, s.y - last.y) > 0.5 || pts.size > 1) moved = moved || Math.hypot(s.x - last.x, s.y - last.y) > 3 || pts.size > 1;
       if (pts.size > 1) pinched = true;
@@ -1218,7 +1325,7 @@
       if (!moved && performance.now() - downAt < 300) {
         // 한 번 탭: CCTV 아이콘·IC를 누르면 영상 창, 빈 곳을 누르면 창 닫기
         const hit = tapTarget(p);
-        if (hit) { lastTap = null; if (hit.tap.fav) { if (ctx.onFav) ctx.onFav(hit.tap.fav); } else if (hit.tap.wx) { if (ctx.onWx) ctx.onWx({ city: hit.tap.wx }); } else if (hit.tap.inc) { if (ctx.onInc) ctx.onInc(hit.tap.inc); } else if (hit.tap.rest) { if (ctx.onRest) ctx.onRest(hit.tap.rest); } else if (hit.tap.cam) { if (ctx.onCam) ctx.onCam(hit.tap.cam); } else if (ctx.onIc) ctx.onIc(hit.tap.ic, hit.tap.lat, hit.tap.lng); return; }
+        if (hit) { lastTap = null; if (hit.tap.fav) { if (ctx.onFav) ctx.onFav(hit.tap.fav); } else if (hit.tap.wx) { if (ctx.onWx) ctx.onWx({ city: hit.tap.wx }); } else if (hit.tap.inc) { if (ctx.onInc) ctx.onInc(hit.tap.inc); } else if (hit.tap.rest) { if (ctx.onRest) ctx.onRest(hit.tap.rest); } else if (hit.tap.evc) { if (ctx.onEvc) ctx.onEvc(hit.tap.evc); } else if (hit.tap.cam) { if (ctx.onCam) ctx.onCam(hit.tap.cam); } else if (ctx.onIc) ctx.onIc(hit.tap.ic, hit.tap.lat, hit.tap.lng); return; }
         if (ctx.onTap) ctx.onTap();
         if (lastTap && performance.now() - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) { if (follow) followZoom(2); else zoomAt(p.x, p.y, 2, true); lastTap = null; }
         else lastTap = { t: performance.now(), x: p.x, y: p.y };
@@ -1235,20 +1342,20 @@
 
   // 지도 바꾸는 방식 (출발·도착 표). 여기 있는 짝은 한 지도가 다른 지도 안에 들어 있어 보던 곳을 붙잡고 곧장 확대·축소,
   // 나머지(수도권·서울 ↔ 광주)는 전국이 보일 만큼 올라갔다 내려앉는 비행
-  const NESTED = { korea: ['sudo', 'seoul', 'gwangju'], sudo: ['seoul'] };
+  const NESTED = { korea: ['sudo', 'seoul', 'incheon', 'suwon', 'gwangju'], sudo: ['seoul', 'incheon', 'suwon'] };
   const isNested = (a, b) => (NESTED[a] || []).includes(b) || (NESTED[b] || []).includes(a);
   // 지도 연계: 확대·축소·끌기만으로 지도가 저절로 바뀜. 화면 가운데가 들어 있는 가장 좁은 지도로, 그 지도를 볼 만큼 확대돼 있을 때.
   // 들어가기(그 지도 처음 크기 이상 + 화면 가운데가 지도 안)와 나오기(처음 크기의 85% 아래 또는 가운데가 지도 밖으로 화면에서 30px 넘게)를
   // 다르게 해서 경계에서 왔다 갔다 하지 않게. (끌기는 지도 끝이 화면 40~60%까지만 가므로 30px이면 어느 배율에서도 나갈 수 있음)
   // 네 지도는 좌표가 같아서 카메라는 그대로, 지도층만 서서히 바뀜
-  const PARENT = { sudo: 'korea', seoul: 'sudo', gwangju: 'korea' }, CHILD = { korea: ['sudo', 'gwangju'], sudo: ['seoul'] };
+  const PARENT = { sudo: 'korea', seoul: 'sudo', incheon: 'sudo', suwon: 'sudo', gwangju: 'korea' }, CHILD = { korea: ['sudo', 'gwangju'], sudo: ['seoul', 'incheon', 'suwon'] };
   function autoSwitch(live) {
     if (follow || anim || !W || !fits[cur]) return; // 내 위치 따라가기 중에는 ◎가 지도를 고름
     const cx = (W / 2 - cam.tx) / cam.k, cy = (H / 2 - cam.ty) / cam.k;
     const inBox = (n, padPx) => { const b = bounds[n]; if (!b) return false; const p = padPx / cam.k; return cx >= b.x0 - p && cx <= b.x1 + p && cy >= b.y0 - p && cy <= b.y1 + p; };
     let to = cur;
     // 위 지도가 이 배율까지 확대할 수 없으면(전국은 처음 크기의 14배까지) 끌어도 넘어가지 않음 (넘어가면 화면이 갑자기 축소되므로)
-    while (PARENT[to] && layers[PARENT[to]] && cam.k <= fits[PARENT[to]].k * 14 && (cam.k < fits[to].k * 0.85 || !inBox(to, 30))) to = PARENT[to];
+    while (PARENT[to] && layers[PARENT[to]] && cam.k <= kMax(PARENT[to]) && (cam.k < fits[to].k * 0.85 || !inBox(to, 30))) to = PARENT[to];
     for (let go = true; go;) { go = false; for (const c of CHILD[to] || []) if (layers[c] && fits[c] && cam.k >= fits[c].k && inBox(c, 0)) { to = c; go = true; break; } }
     if (to === cur) return;
     show(to, false, live ? 'live' : 'keep');
@@ -1259,7 +1366,7 @@
     const from = cur;
     cur = name;
     segEl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === name));
-    root.classList.toggle('lyr-on-gwangju', name === 'gwangju'); // 광주·전국 지도에는 신도시 범례 숨김
+    root.classList.toggle('lyr-on-gwangju', name === 'gwangju' || name === 'incheon' || name === 'suwon'); // 광주·인천·수원·전국 지도에는 신도시 범례 숨김 (신도시는 수도권 지도에만)
     root.classList.toggle('lyr-on-korea', name === 'korea');
     // 다른 지도로 날아가기: 전국 지도를 바닥에 깔아 두 지도 사이가 비어 보이지 않게 하고(수도권 → 광주는 전국이 보일 만큼 올라갔다 내려감),
     // 떠나는 지도는 서서히 사라짐.
@@ -1313,7 +1420,15 @@
     setBig(v) { setBig(v); }, // 설정의 '지도 글자 크게'
     traffic() { drawTraffic(); }, // 정체 자료가 새로 오면 index.html이 부름
     weather() { drawWeather(); }, // 날씨 자료가 오거나 켜고 끌 때
-    restEv() { for (const o of labels) if (o.rest) restText(o); if (facSel === 'fav') favSync(); if (W) layout(); }, // 충전 상태가 새로 오면 휴게소 ⚡ 숫자 다시
+    restEv() { for (const o of labels) if (o.rest) restText(o); else if (o.evc) evcWn(o); if (facSel === 'fav') favSync(); if (W) layout(); }, // 충전 상태가 새로 오면 휴게소 ⚡ 숫자 다시 (도심 충전소도 10분 지난 숫자는 대수로)
+    // 도심 급속 충전소: 목록이 처음 오면 지도에 올리고, 그 뒤로는 ⚡ 글자만 다시
+    evCity() {
+      if (!built) return;
+      if (!evcDone) { const l = ctx.evCity && ctx.evCity(); if (l) { evcDone = true; addEvcLabels(l); } return; }
+      for (const o of labels) if (o.evc) evcWn(o);
+      if (facSel === 'fav') favSync();
+      if (W) layout();
+    },
     // 휴게소 목록·편의시설 자료가 오면: 정보 없음 표시·시설 고르기 결과 다시
     facData() { if (!built) return; for (const o of labels) if (o.rest) restText(o); if (facSel && facSel !== 'fav') facSync(); else if (facSel === 'fav') favSync(); if (W) layout(); },
     favs() { if (built && facSel === 'fav') { favSync(); if (W) layout(); } }, // 즐겨찾기를 넣거나 빼면
