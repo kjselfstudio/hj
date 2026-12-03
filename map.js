@@ -140,14 +140,14 @@
   .mv.rdon .mv-tog button:not([data-tg="rad"]):not(.rdx), .mv.rdon .mv-fac, .mv.rdon .mv-facst { display: none; }
   .mv.facon .mv-tog [data-tg="rad"], .mv.facon .mv-tog [data-tg="fc"] { opacity: 1; pointer-events: auto; }
   .mv-tog [data-tg="fc"] { --fg: #ea580c; --tint: rgba(234,88,12,.15); --line: rgba(234,88,12,.55); }
-  /* 화면 세 가지: 교통(정체·CCTV·사고·따라가기) / 날씨 / 도구(tlon: 반경·휴게소·시설. 도로는 회색 선만) */
+  /* 화면 세 가지: 교통(정체·CCTV·사고·휴게소·시설·따라가기) / 날씨 / 도구(tlon: 📡 반경만. 경로선 없음) */
   .mv-mode button[data-v="tool"].on { background: #0f9a50; color: #fff; }
   .mv:not(.tlon) .mv-tog [data-tg="rad"], .mv:not(.tlon) .mv-tog .rdx { display: none; }
-  .mv.tlon .mv-tog [data-tg="cam"], .mv.tlon .mv-loc [data-l="follow"], .mv.tlon .mv-legend.tf { display: none; }
+  .mv.tlon .mv-tog button:not([data-tg="rad"]):not(.rdx), .mv.tlon .mv-fac, .mv.tlon .mv-facst, .mv.tlon .mv-dir { display: none; }
+  .mv.tlon .mv-loc [data-l="follow"], .mv.tlon .mv-legend.tf, .mv.tlon .mv-legend span:has(.l-rest) { display: none; }
+  .mv.tlon .mv-tog { top: 98px; } .mv.tlon .mv-loc { top: 134px; }
   /* 도구 화면: 날씨처럼 경로선(정체 색) 자체를 숨김 */
   .mv.tlon .traffic { display: none; }
-  /* 도구 화면의 하행/상행: 휴게소·쉼터·충전·시설을 볼 때만 (휴게소는 방향마다 따로라서) */
-  .mv.tlon:not(.rston) .mv-dir { display: none; }
   .mv-loc button { color: #2f7bff; }
   .mv-loc button.on { background: #2f7bff; border-color: #2f7bff; color: #fff; }
   /* 📍 내 장소: 버튼(내 위치 줄 끝)·검색 창·지도 핀·핀을 눌렀을 때 카드 */
@@ -528,7 +528,6 @@
       showOn[k] = !showOn[k]; b.classList.toggle('on', showOn[k]);
       toast(`${{ rest: '휴게소', sh: '졸음쉼터', cam: 'CCTV', ev: '⚡ 충전 표시' }[k]} ${showOn[k] ? '보이기' : '숨기기'}`);
       if (k === 'rest' || k === 'ev') restAll();
-      rstSync();
       if (W) layout();
     });
     facEl = ui.querySelector('.mv-fac'); facStEl = ui.querySelector('.mv-facst');
@@ -798,14 +797,14 @@
   }
   const restAll = () => { for (const o of labels) if (o.rest) restWn(o); };
   // 시설·즐겨찾기 고르기. 고른 동안은 CCTV·졸음쉼터·IC·사고 마크와 그 시설이 없는 휴게소를 숨기고, 휴게소·쉼터·CCTV·충전 버튼은 흐리게
-  function setFac(k) {
+  function setFac(k, quiet) {
     facSel = k;
     facEl.querySelectorAll('[data-fc]').forEach(b => b.classList.toggle('on', b.dataset.fc === k));
     root.classList.toggle('facon', !!k);
     const b = k && facEl.querySelector(`[data-fc="${k}"]`); if (b) b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
     if (k && k !== 'fav' && ctx.facLoad) ctx.facLoad(); // 편의시설 자료가 없으면 받기 (오면 MapView.facData)
-    if (!k) toast('모두 보기');
-    rstSync(); facSync(); favSync(); if (W) layout();
+    if (!k && !quiet) toast('모두 보기');
+    facSync(); favSync(); if (W) layout();
   }
   // 🔧 시설: 시설·즐겨찾기 줄 열기/닫기 (닫으면 고른 시설도 풀림)
   function facOpen(on) {
@@ -813,8 +812,6 @@
     const b = togEl && togEl.querySelector('[data-tg="fc"]'); if (b) b.classList.toggle('on', on);
     if (!on && facSel) setFac(null); else if (W) layout();
   }
-  // 도구 화면에서 하행/상행을 보일지 (휴게소·쉼터·충전·시설을 볼 때만)
-  const rstSync = () => root && root.classList.toggle('rston', !!(showOn.rest || showOn.sh || showOn.ev || facSel));
   // ---------- 화면: 교통 / 날씨 / 도구 ----------
   // 날씨는 index.html이 켜고 끔(ctx.onWx → drawWeather). 도구는 지도 안에서만 (앱을 다시 열면 교통)
   let tool = false;
@@ -825,7 +822,7 @@
     if (wxBtn) wxBtn.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === (wxOn ? 'weather' : tool ? 'tool' : 'traffic')));
     if (!tool && radar) radarOff(); // 반경은 도구 화면에서만
     if (tool) stopFollow(); // 따라가기는 교통 화면에서만
-    rstSync();
+    if (tool && facSel) setFac(null, true); // 도구 화면에는 시설·즐겨찾기 없음 (고른 것은 풀어 둠)
   }
   function setMode(m) {
     const wxOn = root.classList.contains('wxon'), want = m === 'weather';
@@ -1795,8 +1792,8 @@
     if (o.layer !== cur) return true;
     // 반경 도구를 켠 동안: CCTV·휴게소·졸음쉼터·충전소·사고 마크 숨김 (끄면 켜기 전 버튼 상태대로 다시 보임)
     if (radar && (o.rest || o.evc || o.inc || (o.tap && o.tap.cam))) return true;
-    // 도구 화면: CCTV·사고 마크 숨김
-    if (tool && (o.inc || (o.tap && o.tap.cam))) return true;
+    // 도구 화면(반경만): CCTV·사고·휴게소·졸음쉼터·충전소 숨김
+    if (tool && (o.inc || o.rest || o.evc || (o.tap && o.tap.cam))) return true;
     if (o.rd) return wxOn || tool || !!facSel || r < o.minK || cam.k < o.kAbs; // 노선 이름: 날씨·도구·시설·즐겨찾기 화면에서는 숨김 (경로선이 없으므로)
     if (o.fav) return wxOn || facSel !== 'fav';
     if (o.place) return false; // 📍 내 장소: 교통·날씨·반경·시설 화면 모두에서 보임
