@@ -231,6 +231,17 @@
   .mv .lbl.off { display: none; }
   .mv .lbl.ddp circle.dot { fill: #e14a32; stroke: #fff; stroke-width: 1.6px; } .mv .lbl.ddp circle.halo { fill: #e14a32; opacity: .3; }
   .mv .lbl.ddp path { fill: none; stroke: #e14a32; stroke-width: 1.6px; stroke-dasharray: 3 2.5; }
+  .mv .lbl.lm text { stroke: none; font-size: 11px; font-weight: 800; letter-spacing: -.3px; }
+  .mv .lbl.lm .pc { stroke: #fff; stroke-width: 2px; } .mv .lbl.lm text.pi { font-size: 10px; }
+  .mv .lbl.lm .lm-b { transform-box: fill-box; transform-origin: 50% 100%; }
+  .mv .lbl.lm.alive .lm-b { animation: mvLmWig .5s ease-in-out 2; } @keyframes mvLmWig { 30% { transform: rotate(-5deg); } 65% { transform: rotate(4deg); } }
+  /* 날씨 화면에서 이름 리본 자리가 없는 핀은 아이콘만 */
+  .mv .lbl.lm.nonm .lm-rb { display: none; }
+  /* 옛집(강아지)은 건물을 흔들지 않고 강아지 꼬리만 살랑살랑 */
+  .mv .lbl.lm.alive.calm .lm-b { animation: none; }
+  .mv .lbl.lm.alive .lm-tail { animation: mvLmTail .3s ease-in-out 8 alternate; } @keyframes mvLmTail { from { transform: rotate(-18deg); } to { transform: rotate(22deg); } }
+  .mv .lbl.lm .lm-bub { opacity: 0; pointer-events: none; } .mv .lbl.lm .lm-bub text { font-size: 12px; }
+  .mv .lbl.lm.alive .lm-bub { animation: mvLmBub 2.6s ease-out forwards; } @keyframes mvLmBub { 0% { opacity: 0; } 12%, 80% { opacity: 1; } 100% { opacity: 0; } }
   .mv-ddw { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; animation: mvDdIn .35s ease-out; }
   @keyframes mvDdIn { from { opacity: 0; } }
   .mv .mv-ddw .hw-dd { position: absolute; left: 40px; top: -8px; right: auto; bottom: auto; width: 84px; pointer-events: none; transition: none; }
@@ -307,7 +318,8 @@
 
   let box, root, svg, world, labelG, scaleEl, segEl, ctx = {}, cur = 'sudo';
   let trafG = null, dirEl = null, tfInfo = null, dir = 'down'; // 경로 정체 색칠: 하행(광주 방향) / 상행
-  let togEl = null; const showOn = { rest: true, sh: true, cam: true, ev: true }; // 휴게소·졸음쉼터·CCTV·⚡충전 켜기/끄기 (앱을 열 때마다 모두 켬)
+  // CCTV·휴게소·졸음쉼터·⚡충전 켜기/끄기. 앱을 열면 CCTV만 켜고 나머지는 꺼 둠. 쓰는 동안은 바꾼 대로 기억 (저장은 안 함)
+  let togEl = null; const showOn = { rest: false, sh: false, cam: true, ev: false };
   // 시설·즐겨찾기 고르기: null(고르지 않음) / 'fav' 즐겨찾기 / 시설 묶음(index.html 휴게소 거르기와 같은 이름)
   let facEl = null, facStEl = null, facSel = null;
   const FACS = [['fav', '⭐', '즐겨찾기'], ['lpg', '⛽', 'LPG'], ['car', '🔧', '정비'], ['air', '💨', '공기주입기'], ['pharm', '💊', '약국'], ['wash', '🧽', '세차'], ['atm', '🏧', 'ATM']];
@@ -352,12 +364,32 @@
   const CAM_K = { sudo: 2.4, seoul: 1.6, incheon: 1.6, suwon: 1.3, gwangju: 0, korea: 7 }; // 광주는 좁아서 처음 화면부터
   const IC_K = { sudo: 2.4, seoul: 1.3, incheon: 1.3, suwon: 1.1, gwangju: 1.3, korea: 7 };
   const GJ_GU = new Set(['동구', '서구', '남구', '북구', '광산구']);
-  // 광주 지도 표시 지점 [이름, 위도, 경도, 아이콘]
   // 도드람 (정읍시 태인면 태인공단2길 29, 태인IC 옆): 전국 지도에 메인 화면 건물 그림을 크게.
   // 건물은 점의 오른쪽에 점선으로 이어서 (위 전주, 아래 정읍·광주 이름을 가리지 않게). DD_BOX = 건물 자리(점 기준 화면 px)
   const DD_AT = [35.664, 126.932], DD_BOX = { x0: 38, x1: 126, y0: -12, y1: 68 };
   let ddLbl = null, ddWrap = null, ddShown = false;
-  const GJ_POI = [['광주시청', 35.1601, 126.8515, '🏛'], ['삼능아파트', 35.18663, 126.83777, '🏠'], ['자동차매매단지', 35.1139, 126.8545, '🚗']]; // 자동차매매단지: 회재유통길 78
+  // 광주 지도 표시 지점 [이름, 위도, 경도, 아이콘] (집·자동차매매단지는 아래 랜드마크로)
+  const GJ_POI = [['광주시청', 35.1601, 126.8515, '🏛']];
+  // 랜드마크: 친구가 자주 가는 곳·추억의 장소. 도드람처럼 입체 건물(그보다 작게) + 이름 리본, 누르면 흔들리며 한마디.
+  // k = 건물 모양 (LM_KIND), on = 넣을 지도. 수도권 지도는 범위가 넓어서 멀리 볼 때는 작은 핀, 확대하면(1km가 LM_3D px 이상) 입체 건물.
+  // grp: 600m밖에 안 떨어진 엠파크·테크베이 M2는 멀리 볼 때 whole(합친 이름) 하나만, 두 건물이 겹치지 않을 만큼 확대하면 둘로
+  const LM = [
+    { n: '엠파크 · 테크베이 M2', at: [37.49249, 126.66334], k: 'car', on: ['incheon', 'sudo'], grp: 'gajwa', whole: true },
+    { n: '엠파크', at: [37.48974, 126.66262], k: 'car', on: ['incheon', 'sudo'], grp: 'gajwa' }, // 인천 서해구 봉수대로 158
+    { n: '테크베이 M2', at: [37.49523, 126.66405], k: 'car', on: ['incheon', 'sudo'], grp: 'gajwa' }, // 헤이딜러 테크베이 M2, 가좌동 173-418
+    { n: '김포 물류단지', at: [37.59329, 126.79306], k: 'wh', on: ['sudo', 'incheon'] }, // 김포시 고촌읍 아라육로 36 (서울 지도에서는 왼쪽 끝에 잘려서 뺌)
+    { n: '수출단지', at: [37.42161, 126.64430], k: 'port', on: ['incheon', 'sudo'] }, // 연수구 중고차수출단지(능허대로 208)와 수출1단지 사이
+    { n: '수원 오토컬렉션', at: [37.26060, 126.98792], k: 'car', on: ['suwon', 'sudo'] }, // 권선구 권선로 341
+    { n: '고마운 병원', at: [37.54253, 126.83997], k: 'hosp', on: ['seoul', 'sudo'] }, // 강서구 강서로 178
+    { n: '추억의 응암동', at: [37.59633, 126.92411], k: 'house', on: ['seoul', 'sudo'] }, // 은평구 응암동 가운데
+    { n: 'HOME', at: [35.18663, 126.83777], k: 'home', on: ['gwangju'] },
+    { n: '자동차매매단지', at: [35.1139, 126.8545], k: 'car', on: ['gwangju'], pinK: { gwangju: 12 } } // 회재유통길 78. 집과 8km라 처음 화면에선 핀
+  ];
+  // 모양별 [리본 색, 글자 색, 누르면 하는 말, 핀 아이콘, 건물 높이(px, 말풍선 자리)]
+  const LM_KIND = { car: ['#EF9F27', '#412402', '오늘은 몇 대? 🚗', '🚗', 70], wh: ['#888780', '#fff', '오늘도 물류 풀가동 🚚', '🚚', 50],
+    port: ['#378ADD', '#fff', '바다 건너 잘 가라 🚢', '🚢', 54], hosp: ['#1D9E75', '#fff', '허리 튼튼, 감사합니다 💪', '🏥', 62],
+    home: ['#D4537E', '#fff', '오늘도 수고했어요 🏡', '🏠', 84], house: ['#FAC775', '#633806', ['그 시절 그 골목 🌳', '보고 싶다, 우리 강아지 🐾', '거기선 아프지 말고 뛰어놀아 🐶'], '🏡', 50] };
+  const LM_3D = 8;
   const layers = {}, fits = {}, bounds = {};
   let labels = [];
   const cam = { k: 1, tx: 0, ty: 0 };
@@ -386,7 +418,7 @@
     const ui = document.createElement('div'); ui.className = 'mv-ui'; root.appendChild(ui);
     ui.innerHTML = `<div class="mv-seg">${LAYERS.map(n => `<button data-m="${n}">${LNAME[n]}</button>`).join('')}</div>
       ${ctx.traffic ? `<div class="mv-dir"><button data-d="down" class="${dir === 'down' ? 'on' : ''}">하행</button><button data-d="up" class="${dir === 'up' ? 'on' : ''}">상행</button></div>` : ''}
-      ${ctx.traffic ? `<div class="mv-tog">${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}<button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}</div>` : ''}
+      ${ctx.traffic ? `<div class="mv-tog"><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}</div>` : ''}
       ${ctx.traffic && ctx.restFac ? `<div class="mv-fac">${FACS.map(([k, e, t]) => `<button data-fc="${k}">${e} ${t}</button>`).join('')}</div><div class="mv-facst" hidden></div>` : ''}
       ${ctx.traffic && navigator.geolocation ? `<div class="mv-loc"><button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button></div>` : ''}
       <div class="mv-north"><span>N</span></div>
@@ -944,7 +976,7 @@
       if (o.tap.wx) { const cy = sy + (o.oy || 0); if (Math.abs(p.x - sx) > o.w * LS / 2 + 6 || Math.abs(p.y - cy) > o.h * LS / 2 + 6) continue; d = 50; }
       else if (o.tap.inc) { d = Math.hypot(p.x - sx, p.y - sy); if (d > 26 * LS) continue; d -= 40 * LS; } // 사고 마크가 CCTV·IC보다 먼저 눌림
       else if (o.tap.cam) { d = Math.hypot(p.x - sx, p.y - sy); if (d > 22 * LS) continue; }
-      else if (o.tap.dd) { if (p.x < sx + DD_BOX.x0 * LS || p.x > sx + DD_BOX.x1 * LS || p.y < sy + DD_BOX.y0 * LS || p.y > sy + DD_BOX.y1 * LS) continue; d = 60; }
+      else if (o.tap.dd || o.tap.lm) { const B = o.tap.dd ? DD_BOX : o.noName ? { x0: -12, x1: 12, y0: -12, y1: 12 } : o.bx; if (p.x < sx + B.x0 * LS || p.x > sx + B.x1 * LS || p.y < sy + B.y0 * LS || p.y > sy + B.y1 * LS) continue; d = 60; }
       else { if (p.x < sx - 14 * LS || p.x > sx + (o.w + 4) * LS || Math.abs(p.y - sy) > 14 * LS) continue; d = 100 + Math.abs(p.x - sx); }
       if (d < bd) { bd = d; best = o; }
     }
@@ -1009,6 +1041,7 @@
   function ensureG(o) {
     if (o.g) return;
     o.g = el('g', { class: 'lbl ' + o.cls }, labelG); o.make(o); o.offSet = false;
+    if (o.lm) labelG.insertBefore(o.g, labelG.firstChild); // 랜드마크 건물은 맨 아래층: 시·구 이름이 겹쳐도 글자가 위에 보임
     if (o.nameEl) o.nameEl.style.display = o.named ? '' : 'none';
   }
   function dropG(o) { if (!o.g || !o.make) return; o.g.remove(); o.g = null; o.nameEl = null; o.offSet = undefined; }
@@ -1050,6 +1083,109 @@
       ddWrap.append(ctx.dd.make()); svg.after(ddWrap);
     }
   }
+  // ---------- 랜드마크 입체 건물 그림 (도드람처럼 비스듬히 본 상자: 오른쪽 면·왼쪽 면·지붕). 기준점(0,0) = 건물 앞 모서리 바닥 ----------
+  const lmPoly = (g, fill, ...p) => { let s = ''; for (let i = 0; i < p.length; i += 2) s += p[i].toFixed(1) + ',' + p[i + 1].toFixed(1) + ' '; return el('polygon', { points: s, fill }, g); };
+  const lmPath = (g, d, stroke, sw, extra) => el('path', { d, stroke, 'stroke-width': sw, fill: 'none', ...extra }, g);
+  function lmBox(g, x, y, a, b, h, R, L, T) { // a = 오른쪽 면 폭, b = 왼쪽 면 폭, h = 높이
+    lmPoly(g, R, x, y, x + a, y - a / 2, x + a, y - a / 2 - h, x, y - h);
+    lmPoly(g, L, x, y, x - b, y - b / 2, x - b, y - b / 2 - h, x, y - h);
+    if (T) lmPoly(g, T, x, y - h, x + a, y - a / 2 - h, x + a - b, y - a / 2 - b / 2 - h, x - b, y - b / 2 - h);
+  }
+  // 창문 줄: 오른쪽 면(r)·왼쪽 면(l)에 바닥에서 ts 높이마다 한 줄씩
+  const lmRows = (x, a, b, ts) => ts.map(t => `M${x + 3} ${-1.5 - t}L${x + a - 3} ${-a / 2 + 1.5 - t}M${x - 3} ${-1.5 - t}L${x - b + 3} ${-b / 2 + 1.5 - t}`).join('');
+  const LM_DRAW = {
+    car: g => { // 중고차 빌딩: 흰 건물 + 주황 띠 + 파란 유리창 + 앞에 빨간 차
+      const x = -3, a = 28, b = 22, h = 44;
+      lmBox(g, x, 0, a, b, h, '#e9edf2', '#c3cad3', '#f5f7fa');
+      lmPoly(g, '#EF9F27', x, 7 - h, x + a, 7 - a / 2 - h, x + a, -a / 2 - h, x, -h); lmPoly(g, '#BA7517', x, 7 - h, x - b, 7 - b / 2 - h, x - b, -b / 2 - h, x, -h);
+      lmPath(g, lmRows(x, a, b, [11, 20, 29]), '#85B7EB', 3);
+      el('rect', { x: x + 6, y: -7, width: 18, height: 7, rx: 2.5, fill: '#E24B4A' }, g);
+      el('circle', { cx: x + 10, cy: 0.5, r: 2.2, fill: '#222' }, g); el('circle', { cx: x + 20, cy: 0.5, r: 2.2, fill: '#222' }, g);
+    },
+    wh: g => { // 물류창고: 낮고 넓은 회색 창고 + 셔터 + 앞에 파란 트럭
+      const x = -2, a = 36, b = 24, h = 18;
+      lmBox(g, x, 0, a, b, h, '#d3d1c7', '#a8a69e', '#e8e6df');
+      for (const t of [0.12, 0.42, 0.72]) { const x0 = x + a * t, y0 = -a * t / 2; lmPoly(g, '#5F5E5A', x0, y0 - 1, x0 + 7, y0 - 4.5, x0 + 7, y0 - 14.5, x0, y0 - 11); }
+      el('rect', { x: -32, y: -8, width: 16, height: 8, rx: 1.5, fill: '#378ADD' }, g); el('rect', { x: -16, y: -6, width: 6, height: 6, rx: 1.5, fill: '#185FA5' }, g);
+      el('circle', { cx: -28, cy: 0.5, r: 2.2, fill: '#222' }, g); el('circle', { cx: -14, cy: 0.5, r: 2.2, fill: '#222' }, g);
+    },
+    port: g => { // 수출단지: 빨강·파랑 컨테이너 두 단 + 노란 크레인
+      const x = -8, a = 32, b = 12;
+      lmBox(g, x, 0, a, b, 11, '#E24B4A', '#A32D2D', '#F09595'); lmBox(g, x, -11, a, b, 11, '#378ADD', '#185FA5', '#85B7EB');
+      lmPath(g, [8, 16, 24].map(t => `M${x + t} ${-t / 2 - 1.5}V${-t / 2 - 9.5}M${x + t} ${-t / 2 - 12.5}V${-t / 2 - 20.5}`).join(''), '#fff', 1, { opacity: 0.45 });
+      lmPath(g, 'M29 0V-52M4 -50H35', '#FAC775', 2.5); lmPath(g, 'M12 -50V-36', '#FAC775', 1.2);
+    },
+    hosp: g => { // 병원: 흰 건물 + 초록 십자
+      const x = -2, a = 24, b = 20, h = 40, cx = x + 12, cy = -26;
+      lmBox(g, x, 0, a, b, h, '#f2f4f7', '#c9ced6', '#ffffff');
+      lmPoly(g, '#1D9E75', cx - 2, cy - 5, cx + 2, cy - 7, cx + 2, cy + 5, cx - 2, cy + 7); lmPoly(g, '#1D9E75', cx - 7, cy + 1.5, cx + 7, cy - 5.5, cx + 7, cy - 1.5, cx - 7, cy + 5.5);
+      lmPath(g, [10, 20, 30].map(t => `M${x - 3} ${-1.5 - t}L${x - b + 3} ${-b / 2 + 1.5 - t}`).join(''), '#85B7EB', 3);
+    },
+    home: g => {
+      // 집: 판상형 아파트 단지. 뒤에 낮은 동 + 앞 동(층마다 베란다 유리·난간 줄, 꼭대기 분홍 띠, 옥상 승강기탑) + 나무 두 그루
+      const X = -6, bx0 = X - 16, by0 = -6, ba = 26, a = 34;
+      const rows = (x0, y0, w, ts, d) => ts.map(t => `M${x0 + 2} ${y0 - 1 - t - d}L${x0 + w - 2} ${y0 - (w - 2) / 2 - t - d}`).join('');
+      lmBox(g, bx0, by0, ba, 8, 42, '#e9e3e6', '#d98aa6', '#f6f2f4');
+      lmPath(g, rows(bx0, by0, ba, [7, 13, 19, 25, 31, 37], 0), '#9fb9d6', 2);
+      lmBox(g, X, 0, a, 9, 60, '#fbf8f9', '#ED93B1', '#ffffff');
+      const fl = [6, 12, 18, 24, 30, 36, 42, 48];
+      lmPath(g, rows(X, 0, a, fl, 0), '#85B7EB', 2.4); lmPath(g, rows(X, 0, a, fl, 2.6), '#ffffff', 1);
+      lmPoly(g, '#D4537E', X, -55, X + a, -55 - a / 2, X + a, -60 - a / 2, X, -60);
+      lmBox(g, X + 12, -66, 6, 4, 7, '#f3eef1', '#ED93B1', '#ffffff');
+      lmPath(g, `M${X - 17} -2V-8`, '#854F0B', 1.6); el('circle', { cx: X - 17, cy: -11, r: 5, fill: '#639922' }, g);
+      lmPath(g, `M${X + 40} -14V-19`, '#854F0B', 1.6); el('circle', { cx: X + 40, cy: -22, r: 4, fill: '#3B6D11' }, g);
+    },
+    house: g => {
+      // 옛집: 박공지붕 + 문·창 + 옆에 나무, 나무 아래 앉아 있는 흰 강아지 (누르면 꼬리를 흔듦)
+      const x = -6, a = 26, b = 20, h = 18, pkx = x - b / 2, pky = -b / 4 - h - 12;
+      lmBox(g, x, 0, a, b, h, '#FAEEDA', '#FAC775');
+      lmPoly(g, '#FAC775', x, -h, x - b, -b / 2 - h, pkx, pky); lmPoly(g, '#D85A30', x, -h, x + a, -a / 2 - h, x + a - b / 2, -a / 2 - b / 4 - h - 12, pkx, pky);
+      lmPoly(g, '#993C1D', x + 5, -2.5, x + 10, -5, x + 10, -14, x + 5, -11.5); lmPoly(g, '#85B7EB', x + 15, -11.5, x + 21, -14.5, x + 21, -20.5, x + 15, -17.5);
+      lmPath(g, `M${x + a + 6} -9V-19`, '#854F0B', 2.5); el('circle', { cx: x + a + 6, cy: -23, r: 8, fill: '#639922' }, g);
+      const W0 = '#f8f6f2';
+      el('ellipse', { cx: 35, cy: 0.5, rx: 6.5, ry: 1.4, fill: 'rgba(0,0,0,.25)' }, g);
+      const tail = el('g', { transform: 'translate(40.5 -4.5)' }, g);
+      el('path', { class: 'lm-tail', d: 'M0 0Q3.5 -2 3 -6.5', stroke: W0, 'stroke-width': 1.8, 'stroke-linecap': 'round', fill: 'none' }, tail);
+      el('ellipse', { cx: 36, cy: -3.8, rx: 5, ry: 4, fill: W0 }, g);
+      el('rect', { x: 31.6, y: -4.5, width: 2.2, height: 4.5, rx: 1, fill: W0 }, g);
+      el('circle', { cx: 31, cy: -10, r: 3.7, fill: W0 }, g);
+      el('ellipse', { cx: 28.3, cy: -9.3, rx: 1.7, ry: 1.25, fill: W0 }, g);
+      el('ellipse', { cx: 32.8, cy: -10.2, rx: 1.4, ry: 2.7, fill: '#C98A4B' }, g);
+      el('circle', { cx: 29.9, cy: -10.7, r: 0.65, fill: '#2C2C2A' }, g);
+      el('circle', { cx: 26.9, cy: -9.4, r: 0.75, fill: '#2C2C2A' }, g);
+    }
+  };
+  // 이름표 그리기 (처음 보일 때). 핀 = 색 동그라미 아이콘 + 오른쪽 이름 리본, 건물 = 그림 + 아래 이름 리본 + (숨은) 말풍선
+  function lmDraw(o) {
+    const m = o.lm, [bg, fg, , icon, top] = LM_KIND[m.k], g = o.g;
+    const ribbon = (x, y) => { const rb = el('g', { class: 'lm-rb' }, g); el('rect', { x, y, width: o.w, height: 18, rx: 9, fill: bg, stroke: '#fff', 'stroke-width': 1.5 }, rb); el('text', { x: x + o.w / 2, y: y + 9.5, style: `fill:${fg}` }, rb).textContent = m.n; };
+    if (o.pin) { el('circle', { class: 'pc', r: 9.5, fill: bg }, g); el('text', { class: 'pi', y: 0.5 }, g).textContent = icon; ribbon(13, -9); return; }
+    const b = el('g', { class: 'lm-b' }, g);
+    if (m.k === 'house') g.classList.add('calm');
+    el('ellipse', { cx: 2, cy: 1, rx: m.k === 'home' ? 32 : 26, ry: 4, fill: 'rgba(0,0,0,.28)' }, b);
+    LM_DRAW[m.k](b);
+    ribbon(-o.w / 2, 5);
+    const bub = el('g', { class: 'lm-bub', transform: `translate(0 ${-top - 16})` }, g);
+    el('rect', { y: -11, height: 22, rx: 11, fill: '#fff' }, bub); el('path', { fill: '#fff' }, bub); el('text', { y: 0.5, style: 'fill:#d23a2a' }, bub);
+  }
+  // 누름: 핀이면 그 자리로 확대(입체 건물이 보이게), 건물이면 흔들리며 한마디 (말풍선은 화면 밖으로 나가지 않게 옆으로 비킴)
+  function lmTap(o) {
+    const sx = o.x * cam.k + cam.tx + (o.dx || 0), sy = o.y * cam.k + cam.ty + (o.dy || 0);
+    if (o.pin) return zoomAt(sx, sy, Math.max(1.5, o.kMax * 1.6 / cam.k), true);
+    if (!o.g) return;
+    // 한마디가 여럿이면 누를 때마다 차례로
+    const says = [].concat(LM_KIND[o.lm.k][2]), msg = says[o.lm.sayI = ((o.lm.sayI ?? -1) + 1) % says.length], bw =tw(msg) * 12.5 + 22, half = bw / 2 * LS;
+    const dx = (sx - half < 6 ? 6 - (sx - half) : sx + half > W - 6 ? W - 6 - (sx + half) : 0) / LS;
+    const bub = o.g.querySelector('.lm-bub'), r = bub.querySelector('rect');
+    bub.setAttribute('transform', `translate(${dx.toFixed(1)} ${-LM_KIND[o.lm.k][4] - 16})`);
+    r.setAttribute('x', (-bw / 2).toFixed(1)); r.setAttribute('width', bw.toFixed(1));
+    bub.querySelector('path').setAttribute('d', `M${(-dx - 5).toFixed(1)} 10L${(-dx).toFixed(1)} 16L${(-dx + 5).toFixed(1)} 10Z`);
+    bub.querySelector('text').textContent = msg;
+    // 말풍선이 떠 있는 동안만 맨 위층으로 (다른 건물·이름에 가리지 않게), 끝나면 다시 맨 아래층
+    labelG.appendChild(o.g);
+    o.g.classList.remove('alive'); void o.g.getBoundingClientRect(); o.g.classList.add('alive');
+    clearTimeout(o.aliveT); o.aliveT = setTimeout(() => { if (o.g) { o.g.classList.remove('alive'); labelG.insertBefore(o.g, labelG.firstChild); } }, 2700);
+  }
   function buildLabels() {
     // 신도시: 점은 항상, 이름표는 오른쪽 → 안 되면 왼쪽 → 그래도 겹치면 이름표만 숨김(확대하면 나타남)
     for (const [n, lat, lng] of TOWNS) {
@@ -1077,9 +1213,29 @@
         o.w = s.n.length * 9 + 10; o.h = 14; o.ox = o.w / 2 - 4;
       }
     }
-    // 광주 지도: 광주시청·삼능아파트 (항상 표시)
+    // 랜드마크: 넣을 지도마다 (수도권은 작은 핀 + 입체 건물 두 벌을 배율로 바꿔 보여 줌). 두 곳이 화면에서 sep px 이상 떨어지면 나눔
+    for (const m of LM) {
+      const mates = m.grp ? LM.filter(q => q.grp === m.grp && !q.whole) : [];
+      const dkm = mates.length === 2 ? Math.hypot(px(mates[0].at[1]) - px(mates[1].at[1]), py(mates[0].at[0]) - py(mates[1].at[0])) : 0;
+      const w = tw(m.n) * 11.5 + 18, top = LM_KIND[m.k][4];
+      for (const layer of m.on) {
+        // pk = 이 배율(1km가 pk px)보다 멀리 볼 때는 핀. 수도권은 모두, 다른 지도는 pinK로 정한 곳만
+        const pk = layer === 'sudo' ? LM_3D : m.pinK && m.pinK[layer];
+        for (const pin of pk ? [true, false] : [false]) {
+        // 1km가 몇 px일 때 나눌지 (입체는 건물 키 + 리본만큼 떨어져야 안 겹침)
+        const sep = dkm ? (pin ? 130 : 105) / dkm : 0;
+        let kMin = !pin && pk ? pk : 0, kMax = pin ? pk : Infinity;
+        if (dkm) { if (m.whole) kMax = Math.min(kMax, sep); else kMin = Math.max(kMin, sep); }
+        if (kMin >= kMax) continue;
+        const half = Math.max(34, w / 2), bx = pin ? { x0: -11, x1: 14 + w, y0: -11, y1: 11 } : { x0: -half, x1: half, y0: -top - 2, y1: 24 };
+        addLabel({ layer, x: px(m.at[1]), y: py(m.at[0]), cls: 'lm', pri: 25, minK: 0, lm: m, pin, kMin, kMax, bx, w, tap: { lm: m }, make: lmDraw });
+        }
+      }
+    }
+    // 광주 지도: 광주시청 (항상 표시)
     for (const [n, lat, lng, icon] of GJ_POI) {
-      const o = addLabel({ layer: 'gwangju', x: px(lng), y: py(lat), cls: 'poi', pri: 20, minK: 0, always: true });
+      // lmHide: 랜드마크 건물에 겹칠 수밖에 없으면 숨김 (확대하면 나옴)
+      const o = addLabel({ layer: 'gwangju', x: px(lng), y: py(lat), cls: 'poi', pri: 20, minK: 0, always: true, lmHide: true });
       el('circle', { class: 'halo', r: 8 }, o.g); el('circle', { class: 'dot', r: 3.6 }, o.g);
       const w = n.length * 11 + 26; el('rect', { x: 8, y: -10, width: w, height: 20, rx: 10 }, o.g);
       el('text', { x: 8 + w / 2, y: 0.5 }, o.g).textContent = icon + ' ' + n;
@@ -1226,6 +1382,8 @@
     if (o.rd) return wxOn || !!facSel || r < o.minK || cam.k < o.kAbs; // 노선 이름: 날씨·시설·즐겨찾기 화면에서는 숨김
     if (o.fav) return wxOn || facSel !== 'fav';
     if (o.dd) return wxOn || !!facSel; // 도드람: 날씨·시설 화면에서는 날씨 표·휴게소를 가리지 않게 숨김
+    // 랜드마크: 날씨 화면에서도 보임 (도드람만 숨김). 배율에 따라 핀↔건물, 합친 이름↔둘
+    if (o.lm) return cam.k < o.kMin || cam.k >= o.kMax;
     if (o.evc) return wxOn || !!facSel || !showOn.ev || r < o.minK; // 도심 충전소: ⚡충전 버튼으로 켜고 끔
     if (o.rest) {
       if (wxOn || (o.rdir && o.rdir !== dir)) return true;
@@ -1250,6 +1408,7 @@
     const hit = b => eachCell(b, k => { const a = grid.get(k); return !!a && a.some(p => b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0); });
     const place = b => { eachCell(b, k => { const a = grid.get(k); if (a) a.push(b); else grid.set(k, [b]); }); };
     const rdAt = new Map(); // 노선 이름별로 놓인 화면 자리
+    const lmBoxes = [], onLm = b => lmBoxes.some(p => b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0); // 도드람·랜드마크 건물 자리
     // 처음 크기 근처에서는 시·구 이름을 조금 작게 (휴대폰 폭에 다 들어가게). 확대하면 원래 크기
     const small = r < 1.6; root.classList.toggle('lblsm', small);
     root.classList.toggle('deep', r > 2.5 || cur === 'korea' && r > 1.5); // 그림자 끄기 (전국은 땅이 넓어서 더 일찍)
@@ -1257,12 +1416,14 @@
     tfRender(); // 크게 확대했으면 화면 근처 선만
     clipRender(); // 땅·경계선·해안선도 화면 근처만
     const wxOn = root.classList.contains('wxon'); // 날씨를 켜면 CCTV 아이콘은 숨김
-    for (const o of labels) {
+    // 날씨 화면에서는 랜드마크를 시·구 이름·날씨 표 다음에, 광주시청(lmHide)은 그보다 뒤에 (교통 화면에서는 랜드마크가 맨 먼저 자리를 잡음)
+    const seq = wxOn ? labels.filter(o => !o.lm && !o.lmHide).concat(labels.filter(o => o.lm), labels.filter(o => o.lmHide)) : labels;
+    for (const o of seq) {
       // 다른 지도이거나 아직 나올 배율이 아니면 바로 건너뜀 (CCTV 이름표가 수천 개라 겹침 검사를 줄임). 숨김 상태가 바뀔 때만 화면을 건드림
       // 날씨를 켜면 CCTV·IC·신도시는 숨김 (시·구 이름과 날씨 표만)
       // 휴게소·졸음쉼터는 고른 하행/상행 쪽만, 날씨 화면에서는 숨김
       if (hiddenBy(o, r, wxOn)) { o.vis = false; if (o.g && o.offSet !== true) { o.g.classList.add('off'); o.offSet = true; } continue; }
-      o.dx = 0; o.dy = 0;
+      o.dx = 0; o.dy = 0; o.noName = false;
       if (o.nameK != null) { // CCTV·휴게소: 이름이 보이는 배율이면 이름까지 한 덩어리로 겹침 검사 (시설·즐겨찾기를 고르면 처음 화면부터 이름)
         const named = o.named = (r >= o.nameK || (facSel && o.rest)) && o.wn > 24;
         if (o.nameEl) o.nameEl.style.display = named ? '' : 'none';
@@ -1286,9 +1447,19 @@
         if (!o.side) wxSides();
         const b = sideBox(o.anchor.box, o.side || 'r', o.w * LS, o.h * LS);
         o.dx = (b.x0 + b.x1) / 2 - sx; o.dy = (b.y0 + b.y1) / 2 - sy; place(b); o.box = b;
-      } else if (ok && o.dd) {
-        // 도드람 건물: 맨 먼저 자리를 잡아 두고(중요도 가장 높음) 그 아래 IC 이름 등은 숨김
-        const b = { x0: sx + DD_BOX.x0 * LS, x1: sx + DD_BOX.x1 * LS, y0: sy + DD_BOX.y0 * LS, y1: sy + DD_BOX.y1 * LS }; place(b); o.box = b;
+      } else if (ok && (o.dd || o.lm)) {
+        // 도드람·랜드마크 건물: 맨 먼저 자리를 잡아 두고(중요도 가장 높음) 그 아래 IC 이름 등은 숨김
+        const B = o.dd ? DD_BOX : o.bx, b = { x0: sx + B.x0 * LS, x1: sx + B.x1 * LS, y0: sy + B.y0 * LS, y1: sy + B.y1 * LS }; o.box = b;
+        if (!wxOn) { place(b); lmBoxes.push(b); }
+        else {
+          // 날씨 화면: 랜드마크는 맨 나중에 놓음 (시·구 이름·날씨 표가 먼저 제자리). 이름 리본(핀이면 핀+리본)이 그것들과 겹치면 숨김, 건물 그림은 겹쳐도 됨
+          // 핀은 이름 리본 자리가 없으면 동그라미 아이콘만 (o.noName)
+          const R = o.pin ? b : { x0: sx - o.w / 2 * LS, x1: sx + o.w / 2 * LS, y0: sy + 4 * LS, y1: sy + 23 * LS };
+          const C = { x0: sx - 10 * LS, x1: sx + 10 * LS, y0: sy - 10 * LS, y1: sy + 10 * LS };
+          if (!hit(R)) { place(R); lmBoxes.push(R); }
+          else if (o.pin && !hit(C)) { place(C); lmBoxes.push(C); o.noName = true; }
+          else ok = false;
+        }
       } else if (ok && o.rd) {
         // 노선 이름: 제자리가 막히면 선을 따라 조금씩 비켜 봄(기울기도 그 자리에 맞춤). 같은 이름이 화면에서 가까이(간격의 0.7배 안) 또 나오지 않게
         const near = (rdAt.get(o.rd) || []), got = RD_TRY.some(d => {
@@ -1309,11 +1480,13 @@
           const tries = [[0, 0], [0, -h * .85], [0, h * .85], [-w * .35, 0], [w * .35, 0], [-w * .3, -h * .8], [w * .3, -h * .8], [-w * .3, h * .8], [w * .3, h * .8], [0, -h * 1.6], [0, h * 1.6]];
           const free = tries.map(([dx, dy]) => box(dx, dy)).find(b => !hit(b));
           // 큰 글자에서는 자리가 없는 작은 시·구 이름은 숨김 (겹쳐서 못 읽는 것보다 나음. 확대하면 나옴)
-          if (!free && LS > 1 && o.pri < 9) ok = false;
+          // 랜드마크 건물에 겹칠 수밖에 없는 작은 구 이름도 숨김 (건물 이름 리본을 가리지 않게. 확대하면 나옴)
+          if (!free && (o.pri < 9 || o.lmHide) && (LS > 1 && !o.lmHide || onLm(box(0, 0)))) ok = false;
           else { const b = free || box(0, 0); o.dx = b.dx; o.dy = b.dy; place(b); o.box = b; }
         } else { const b = box(0, 0); if (hit(b)) ok = false; else { place(b); o.box = b; } }
       }
       o.vis = ok; if (ok) ensureG(o); // 처음 보일 때 SVG 만들기
+      if (ok && o.pin) o.g.classList.toggle('nonm', o.noName);
       if (ok && o.rd && o.angSet !== o.ang) { o.g.firstChild.setAttribute('transform', `rotate(${o.ang.toFixed(1)})`); o.angSet = o.ang; } // 비켜 선 자리의 기울기
       if (o.g && o.offSet !== !ok) { o.g.classList.toggle('off', !ok); o.offSet = !ok; }
     }
@@ -1481,7 +1654,7 @@
       if (!moved && performance.now() - downAt < 300) {
         // 한 번 탭: CCTV 아이콘·IC를 누르면 영상 창, 빈 곳을 누르면 창 닫기
         const hit = tapTarget(p);
-        if (hit) { lastTap = null; if (hit.tap.dd) { ctx.dd.poke(ddWrap.firstChild); return; } if (hit.tap.fav) { if (ctx.onFav) ctx.onFav(hit.tap.fav); } else if (hit.tap.wx) { if (ctx.onWx) ctx.onWx({ city: hit.tap.wx }); } else if (hit.tap.inc) { if (ctx.onInc) ctx.onInc(hit.tap.inc); } else if (hit.tap.rest) { if (ctx.onRest) ctx.onRest(hit.tap.rest); } else if (hit.tap.evc) { if (ctx.onEvc) ctx.onEvc(hit.tap.evc); } else if (hit.tap.cam) { if (ctx.onCam) ctx.onCam(hit.tap.cam); } else if (ctx.onIc) ctx.onIc(hit.tap.ic, hit.tap.lat, hit.tap.lng); return; }
+        if (hit) { lastTap = null; if (hit.tap.dd) { ctx.dd.poke(ddWrap.firstChild); return; } if (hit.tap.lm) { lmTap(hit); return; } if (hit.tap.fav) { if (ctx.onFav) ctx.onFav(hit.tap.fav); } else if (hit.tap.wx) { if (ctx.onWx) ctx.onWx({ city: hit.tap.wx }); } else if (hit.tap.inc) { if (ctx.onInc) ctx.onInc(hit.tap.inc); } else if (hit.tap.rest) { if (ctx.onRest) ctx.onRest(hit.tap.rest); } else if (hit.tap.evc) { if (ctx.onEvc) ctx.onEvc(hit.tap.evc); } else if (hit.tap.cam) { if (ctx.onCam) ctx.onCam(hit.tap.cam); } else if (ctx.onIc) ctx.onIc(hit.tap.ic, hit.tap.lat, hit.tap.lng); return; }
         if (ctx.onTap) ctx.onTap();
         if (lastTap && performance.now() - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) { if (follow) followZoom(2); else zoomAt(p.x, p.y, 2, true); lastTap = null; }
         else lastTap = { t: performance.now(), x: p.x, y: p.y };
