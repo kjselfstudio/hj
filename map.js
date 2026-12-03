@@ -136,6 +136,38 @@
   .mv.wxon.rdon .mv-tog { display: flex; }
   .mv-loc button { color: #2f7bff; }
   .mv-loc button.on { background: #2f7bff; border-color: #2f7bff; color: #fff; }
+  /* 📍 내 장소: 버튼(내 위치 줄 끝)·검색 창·지도 핀·핀을 눌렀을 때 카드 */
+  .mv-loc button.plb { color: #db2777; }
+  .mv-loc button.plb.on { background: #db2777; border-color: #db2777; color: #fff; }
+  .mv-pl { position: absolute; left: 10px; right: 10px; top: 112px; max-height: calc(100% - 250px); display: flex; flex-direction: column; border-radius: 16px; overflow: hidden;
+    background: var(--mv-halo); border: 1px solid var(--mv-glassln); box-shadow: 0 8px 28px rgba(0, 0, 0, .45); color: var(--mv-text); touch-action: pan-y; user-select: text; -webkit-user-select: text; }
+  .mv-pl[hidden], .mv-pc[hidden] { display: none; }
+  .mv-pl .pl-h { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 4px 14px; font-size: 14px; }
+  .mv-pl button { font: inherit; color: inherit; cursor: pointer; }
+  .mv-pl .pl-h button { border: 0; background: none; font-size: 18px; width: 36px; height: 32px; color: var(--mv-muted); }
+  .mv-pl form { display: flex; gap: 6px; padding: 4px 10px 8px; }
+  .mv-pl input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--mv-glassln); background: var(--mv-glass); color: var(--mv-text); font-size: 15px; }
+  .mv-pl form button { flex: none; height: 40px; padding: 0 14px; border-radius: 10px; border: 0; background: #db2777; color: #fff; font-weight: 800; font-size: 14px; }
+  .mv-pl .pl-bd { overflow-y: auto; padding: 0 6px 8px; -webkit-overflow-scrolling: touch; }
+  .mv-pl .pl-sub { padding: 8px 8px 4px; font-size: 11.5px; font-weight: 800; color: var(--mv-muted); }
+  .mv-pl .pl-row { display: flex; align-items: stretch; gap: 4px; border-top: 1px solid var(--mv-glassln); }
+  .mv-pl .pl-it { flex: 1; min-width: 0; display: block; text-align: left; border: 0; background: none; padding: 9px 8px; }
+  .mv-pl .pl-it b { display: block; font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mv-pl .pl-it small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--mv-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mv-pl .pl-it i { font-style: normal; font-weight: 700; color: #db2777; }
+  .mv-pl .pl-row.out .pl-it { opacity: .5; }
+  .mv-pl .pl-ic { flex: none; width: 42px; border: 0; background: none; font-size: 17px; }
+  .mv-pl .pl-msg { padding: 14px 10px; font-size: 13px; line-height: 1.5; color: var(--mv-muted); text-align: center; }
+  .mv-pl .pl-msg.err { color: #ef4444; }
+  .mv-pc { position: absolute; left: 12px; right: 12px; bottom: calc(196px + env(safe-area-inset-bottom)); padding: 11px 12px 10px; border-radius: 16px; background: var(--mv-halo);
+    border: 1px solid rgba(219, 39, 119, .6); box-shadow: 0 8px 24px rgba(0, 0, 0, .45); color: var(--mv-text); }
+  .mv-pc b { display: block; font-size: 15px; font-weight: 900; } .mv-pc small { display: block; margin-top: 2px; font-size: 12px; color: var(--mv-muted); }
+  .mv-pc em { display: block; margin-top: 5px; font-style: normal; font-size: 13px; font-weight: 800; color: #0f9a50; } .mv-pc em.out { color: #ef4444; }
+  .mv-pc .pc-b { display: flex; gap: 6px; margin-top: 9px; }
+  .mv-pc .pc-b button { height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--mv-glassln); background: var(--mv-glass); color: var(--mv-text); font-size: 13px; font-weight: 800; }
+  .mv-pc .pc-b button[data-c="rad"] { flex: 1; background: #ef4444; border-color: #ef4444; color: #fff; }
+  .mv .lbl.pl circle.pd { fill: #db2777; stroke: #fff; stroke-width: 2.2px; } .mv .lbl.pl circle.pi { fill: #fff; }
+  .mv .lbl.pl text.nm { font-size: 11.5px; font-weight: 800; fill: var(--mv-text); text-anchor: start; stroke-width: 3px; }
   .mv.wxon .mv-tog, .mv.wxon .mv-loc { display: none; }
   .mv-toast { position: absolute; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700;
     background: var(--mv-glass); border: 1px solid var(--mv-glassln); color: var(--mv-text); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); white-space: nowrap; pointer-events: none; transition: opacity .3s; }
@@ -251,8 +283,10 @@
   .mv .mv-radar .ring { fill: none; stroke: rgba(63, 220, 138, .45); stroke-width: 1px; stroke-dasharray: 3 4; }
   .mv .mv-radar .beam { stroke: #8af5bd; stroke-width: 2px; }
   .mv .mv-radar .sw { animation: mvRadarSw 2.4s linear 4, mvRadarOff .8s ease-out 9.6s forwards; } @keyframes mvRadarSw { to { transform: rotate(360deg); } } @keyframes mvRadarOff { to { opacity: 0; } }
-  .mv .mv-radar .dot { fill: #3fdc8a; stroke: #fff; stroke-width: 1.5px; }
-  .mv .mv-radar .ping { fill: none; stroke: #3fdc8a; stroke-width: 2px; transform-box: fill-box; transform-origin: 50% 50%; opacity: 0; animation: mvPing 1.6s ease-out 6; } @keyframes mvPing { from { transform: scale(.4); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
+  /* 가운데 점: 빨간 큰 점 + 흰 테두리 + 가운데 흰 점 (지도 위에서 잘 보이게) */
+  .mv .mv-radar .dot { fill: #ef4444; stroke: #fff; stroke-width: 3px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .55)); }
+  .mv .mv-radar .dotc { fill: #fff; }
+  .mv .mv-radar .ping { fill: none; stroke: #ef4444; stroke-width: 3px; transform-box: fill-box; transform-origin: 50% 50%; opacity: 0; animation: mvPing 1.6s ease-out 6; } @keyframes mvPing { from { transform: scale(.4); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
   .mv .mv-radar .ml { stroke: #fff; stroke-width: 2px; stroke-dasharray: 5 4; }
   .mv .mv-radar .mp { fill: #3fdc8a; stroke: #fff; stroke-width: 2px; } .mv .mv-radar .mp.out { fill: #ef4444; }
   .mv .mv-radar .mt { font-size: 13px; font-weight: 900; text-anchor: middle; fill: #8af5bd; paint-order: stroke; stroke: rgba(0, 0, 0, .7); stroke-width: 4px; } .mv .mv-radar .mt.out { fill: #ff8a8a; }
@@ -444,6 +478,7 @@
     radarBuild();
     labelG = el('g', { class: 'labels' }, svg);
     buildLabels();
+    placeSync(); // 📍 내 장소 핀 (폰에 저장해 둔 것)
     // 내 위치 (이름표들보다 위, 화면 좌표)
     meG = el('g', { class: 'me', style: 'display:none' }, svg);
     meAcc = el('circle', { class: 'acc', r: 0 }, meG); el('circle', { class: 'halo', r: 11 }, meG); el('circle', { class: 'dot', r: 6.5 }, meG);
@@ -454,7 +489,10 @@
       ${ctx.traffic ? `<div class="mv-dir"><button data-d="down" class="${dir === 'down' ? 'on' : ''}">하행</button><button data-d="up" class="${dir === 'up' ? 'on' : ''}">상행</button></div>` : ''}
       ${ctx.traffic ? `<div class="mv-tog"><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}<button data-tg="rad">📡<span>반경</span></button><button data-tg="radx" class="rdx" hidden aria-label="반경 끄기">✕</button></div>` : ''}
       ${ctx.traffic && ctx.restFac ? `<div class="mv-fac">${FACS.map(([k, e, t]) => `<button data-fc="${k}">${e} ${t}</button>`).join('')}</div><div class="mv-facst" hidden></div>` : ''}
-      ${ctx.traffic && navigator.geolocation ? `<div class="mv-loc"><button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button></div>` : ''}
+      ${ctx.traffic ? `<div class="mv-loc">${navigator.geolocation ? `<button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button>` : ''}<button data-l="pl" class="plb">📍<span>장소</span></button></div>` : ''}
+      <div class="mv-pl" hidden><div class="pl-h"><b>📍 내 장소</b><button type="button" data-p="x" aria-label="닫기">✕</button></div>
+        <form><input type="search" placeholder="주소나 장소 이름 (예: 안양역)" autocomplete="off" enterkeyhint="search"><button>검색</button></form><div class="pl-bd"></div></div>
+      <div class="mv-pc" hidden></div>
       <div class="mv-north"><span>N</span></div>
       ${ctx.weather ? '<div class="mv-mode"><button data-v="traffic">교통</button><button data-v="weather">날씨</button></div><div class="mv-wsrc" hidden></div><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
       <div class="mv-foot">${ctx.traffic ? '<div class="mv-legend tf"><span><i class="l-tf jam"></i>정체</span><span><i class="l-tf slow"></i>서행</span><span><i class="l-tf ok"></i>원활</span><span><i class="l-tf none"></i>정보 없음</span>' + (ctx.incidents ? '<span><i class="l-inc"></i>사고</span>' : '') + '<span class="mv-tfinfo"></span></div>' : ''}<div class="mv-legend"><span><i class="l-ic"></i>IC·JC</span><span class="lg-sudo"><i class="l-tw"></i>신도시</span>${ctx.rests ? `<span><i class="l-rest">${icon('rest')}</i>휴게소</span><span><i class="l-rest sh">${icon('zzz')}</i>졸음쉼터</span>` : ''}</div><div class="mv-scale"><span></span><b></b></div></div>
@@ -482,7 +520,8 @@
     facEl = ui.querySelector('.mv-fac'); facStEl = ui.querySelector('.mv-facst');
     if (facEl) facEl.addEventListener('click', e => { const b = e.target.closest('[data-fc]'); if (b) setFac(facSel === b.dataset.fc ? null : b.dataset.fc); });
     locEl = ui.querySelector('.mv-loc');
-    if (locEl) locEl.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; if (b.dataset.l === 'me') goMe(); else toggleFollow(); });
+    if (locEl) locEl.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; if (b.dataset.l === 'pl') plOpen(plEl.hidden); else if (b.dataset.l === 'me') goMe(); else toggleFollow(); });
+    plUi(ui);
     drawTraffic();
     if (ctx.weather) {
       wxBtn = ui.querySelector('.mv-mode'); wxBar = ui.querySelector('.mv-wxbar'); wxWarnEl = ui.querySelector('.mv-warn'); wxSrcEl = ui.querySelector('.mv-wsrc');
@@ -804,6 +843,158 @@
     if (f.ev) el('tspan', { class: 'ev' + (f.ev.zero ? ' zero' : '') + (f.ev.dim || f.ev.known === false ? ' unk' : '') }, t).textContent = ' ' + f.ev.txt;
     if (f.dir) el('tspan', { class: 'dt' }, t).textContent = f.dir === 'up' ? ' (상행)' : ' (하행)';
   }
+  // ---------- 📍 내 장소: 카카오에서 주소·장소 이름을 검색해 여러 곳 저장 (폰에 저장). 모든 지도에 분홍 핀, 넓은 지도(전국·수도권)는 확대하면 이름 ----------
+  // 카카오 JavaScript 키: 카카오 개발자 사이트에 등록한 주소(GitHub Pages 등)에서만 동작해서 코드에 있어도 남이 못 씀
+  const KAKAO_KEY = 'a918d69793bdf8e11438ac7045b4e1a9';
+  const PL_KEY = 'map.places';
+  const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let places = (() => { try { const a = JSON.parse(localStorage.getItem(PL_KEY) || '[]'); return Array.isArray(a) ? a.filter(p => p && isFinite(p.lat) && isFinite(p.lng)) : []; } catch { return []; } })();
+  let plEl = null, pcEl = null, plRes = null, plMsg = '', plBusy = false, pcPlace = null;
+  const plSave = () => { try { localStorage.setItem(PL_KEY, JSON.stringify(places)); } catch {} };
+  function placeSync() {
+    labels = labels.filter(o => { if (o.place) { if (o.g) o.g.remove(); return false; } return true; });
+    for (const p of places) for (const layer of LAYERS) {
+      if (!inBox(layer, p.lat, p.lng, 0.05)) continue;
+      const o = addLabel({ layer, x: px(p.lng), y: py(p.lat), cls: 'pl', pri: 22, minK: 0, tap: { pl: p }, make: makePlace });
+      // 전국·수도권은 핀만, 이만큼 확대하면 이름까지. 나머지 지도는 처음부터 이름
+      o.place = p; o.n = p.name; o.nameK = layer === 'korea' ? 2.5 : layer === 'sudo' ? 1.6 : 0;
+      o.wn = 36 + tw(p.name) * 11.5; o.w = 20; o.h = 20;
+    }
+    labels.sort((a, b) => b.pri - a.pri);
+    if (W) layout();
+  }
+  function makePlace(o) {
+    el('circle', { class: 'pd', r: 9 }, o.g); el('circle', { class: 'pi', r: 3.2 }, o.g);
+    o.nameEl = el('text', { class: 'nm', x: 13, y: 0.5 }, o.g); o.nameEl.textContent = o.place.name;
+    plSide(o);
+  }
+  // 이름을 핀 오른쪽(기본) 또는 왼쪽(오른쪽이 막혔을 때)에
+  function plSide(o) {
+    const t = o.nameEl; if (!t || t.sideL === !!o.nameL) return;
+    t.sideL = !!o.nameL; t.setAttribute('x', o.nameL ? -13 : 13); t.style.textAnchor = o.nameL ? 'end' : 'start';
+  }
+  // 카카오 지도 SDK(검색 기능만)는 📍 검색을 처음 할 때 받음
+  let kkP = null;
+  function kkLoad() {
+    if (kkP) return kkP;
+    kkP = new Promise((ok, no) => {
+      const k = window.kakao;
+      if (k && k.maps && k.maps.services) return ok(k.maps.services);
+      const s = document.createElement('script');
+      s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${KAKAO_KEY}&libraries=services&autoload=false`;
+      s.onload = () => { try { window.kakao.maps.load(() => ok(window.kakao.maps.services)); } catch (e) { no(e); } };
+      s.onerror = () => no(new Error('load'));
+      document.head.appendChild(s);
+      setTimeout(() => no(new Error('timeout')), 15000);
+    });
+    kkP.catch(() => { kkP = null; });
+    return kkP;
+  }
+  // 주소 검색(도로명·지번) + 장소 이름 검색을 같이 해서 주소 결과를 먼저
+  async function plSearch(q) {
+    const sv = await kkLoad();
+    const ask = f => new Promise(r => { try { f((d, st) => r(st === sv.Status.OK ? d : st === sv.Status.ZERO_RESULT ? [] : null)); } catch { r(null); } });
+    const [a, b] = await Promise.all([ask(cb => new sv.Geocoder().addressSearch(q, cb, { size: 5 })), ask(cb => new sv.Places().keywordSearch(q, cb, { size: 15 }))]);
+    if (a == null && b == null) throw new Error('search');
+    const out = [];
+    for (const d of a || []) { const ra = d.road_address; out.push({ name: (ra && ra.building_name) || d.address_name, addr: ra ? ra.address_name : d.address_name, lat: +d.y, lng: +d.x }); }
+    for (const d of b || []) out.push({ name: d.place_name, addr: d.road_address_name || d.address_name, lat: +d.y, lng: +d.x, cat: d.category_group_name || '' });
+    // 주소 검색과 이름 검색에 같은 곳(이름·주소가 같음)이 둘 다 나오면 하나만
+    const seen = new Set();
+    return out.filter(r => { const k = r.name + '|' + r.addr; if (!isFinite(r.lat) || !isFinite(r.lng) || seen.has(k)) return false; seen.add(k); return true; });
+  }
+  function plUi(ui) {
+    plEl = ui.querySelector('.mv-pl'); pcEl = ui.querySelector('.mv-pc');
+    const inp = plEl.querySelector('input');
+    plEl.querySelector('form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const q = inp.value.trim(); if (!q || plBusy) return;
+      inp.blur(); plBusy = true; plRes = null; plMsg = '검색 중…'; plRender();
+      try { plRes = await plSearch(q); plMsg = plRes.length ? '' : `"${q}" 검색 결과가 없어요`; }
+      catch { plRes = null; plMsg = 'ERR검색이 안 돼요. 인터넷 연결을 확인하거나 잠시 뒤 다시 해 보세요.<br><small>(계속 안 되면 카카오 개발자 사이트에 이 앱 주소가 등록됐는지 확인)</small>'; }
+      plBusy = false; plRender();
+    });
+    inp.addEventListener('input', () => { if (!inp.value.trim() && (plRes || plMsg)) { plRes = null; plMsg = ''; plRender(); } });
+    plEl.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const d = b.dataset;
+      if (d.p === 'x') return plOpen(false);
+      if (d.r != null) return plAdd(plRes[+d.r]);
+      const p = places.find(q => q.id === (d.g || d.e || d.d)); if (!p) return;
+      if (d.g) goPlace(p); else if (d.e) plRename(p); else if (d.d) plDel(p);
+    });
+    pcEl.addEventListener('click', e => {
+      const b = e.target.closest('[data-c]'); if (!b || !pcPlace) return;
+      const p = pcPlace, c = b.dataset.c;
+      if (c === 'x') return plCard(null);
+      if (c === 'del') return plDel(p);
+      if (c === 'rad') { plCard(null); radarSet(px(p.lng), py(p.lat), radar ? radar.km : RAD_KM[0], p.name); }
+    });
+  }
+  function plOpen(on) {
+    if (!plEl) return;
+    plEl.hidden = !on;
+    const b = locEl && locEl.querySelector('[data-l="pl"]'); if (b) b.classList.toggle('on', on);
+    if (on) { plCard(null); plRender(); if (!places.length) plEl.querySelector('input').focus(); }
+    else plEl.querySelector('input').blur();
+  }
+  function plRender() {
+    if (!plEl) return;
+    let h = '';
+    if (plMsg) h += `<div class="pl-msg${plMsg.startsWith('ERR') ? ' err' : ''}">${plMsg.replace(/^ERR/, '')}</div>`;
+    // 전국 지도(서울·인천·수원~광주 구간) 밖은 흐리게 (넣어도 지도에 안 보이므로 못 넣음)
+    if (plRes && plRes.length) h += `<div class="pl-sub">검색 결과 · 눌러서 추가</div>` + plRes.map((r, i) => { const out = !plIn(r); return `<div class="pl-row${out ? ' out' : ''}"><button class="pl-it" data-r="${i}"><b>${out ? '' : '＋ '}${escH(r.name)}</b><small>${out ? '<i>지도 범위 밖</i> · ' : r.cat ? `<i>${escH(r.cat)}</i> · ` : ''}${escH(r.addr)}</small></button></div>`; }).join('');
+    h += `<div class="pl-sub">저장한 장소 ${places.length}곳${places.length ? ' · 누르면 지도에서 보기' : ''}</div>`;
+    h += places.length ? places.map(p => `<div class="pl-row"><button class="pl-it" data-g="${p.id}"><b>📍 ${escH(p.name)}</b><small>${escH(p.addr)}</small></button><button class="pl-ic" data-e="${p.id}" aria-label="이름 바꾸기">✏️</button><button class="pl-ic" data-d="${p.id}" aria-label="지우기">🗑</button></div>`).join('')
+      : `<div class="pl-msg">아직 저장한 장소가 없어요.<br>위에 주소나 장소 이름을 검색해서 추가하세요.</div>`;
+    plEl.querySelector('.pl-bd').innerHTML = h;
+  }
+  const plIn = r => inBox('korea', r.lat, r.lng, 0);
+  function plAdd(r) {
+    if (!r) return;
+    if (!plIn(r)) return toast('지도에 없는 곳이에요 (서울·인천·수원 ~ 광주 구간만)');
+    let name = prompt('지도에 보일 이름', r.name);
+    if (name == null) return;
+    name = name.trim().slice(0, 30) || r.name;
+    const p = { id: 'p' + Date.now().toString(36), name, addr: r.addr, lat: +r.lat.toFixed(6), lng: +r.lng.toFixed(6) };
+    places.push(p); plSave(); placeSync();
+    plRes = null; plMsg = ''; plEl.querySelector('input').value = ''; plRender();
+    toast(`📍 ${name} 추가했어요`);
+  }
+  function plRename(p) {
+    const name = prompt('이름 바꾸기', p.name);
+    if (name == null || !name.trim()) return;
+    p.name = name.trim().slice(0, 30); plSave(); placeSync(); plRender();
+    if (pcPlace === p) plCard(p);
+  }
+  function plDel(p) {
+    if (!confirm(`📍 "${p.name}"을(를) 지울까요?`)) return;
+    places = places.filter(q => q !== p); plSave(); placeSync(); plRender();
+    if (pcPlace === p) plCard(null);
+    toast(`📍 ${p.name} 지웠어요`);
+  }
+  // 그 장소가 들어가는 가장 작은 지도로 가서 가운데에 놓고 카드 보이기
+  function goPlace(p) {
+    const L = ['seoul', 'incheon', 'suwon', 'gwangju', 'sudo'].find(n => inBox(n, p.lat, p.lng, 0)) || 'korea';
+    if (!ensureLayer(L)) {
+      if (ctx.needLayer) { toast(`${LNAME[L]} 지도 받는 중…`); ctx.needLayer(L).then(() => { if (ensureLayer(L)) goPlace(p); }, () => toast(`${LNAME[L]} 지도를 받지 못했어요`)); }
+      return;
+    }
+    plOpen(false); stopFollow();
+    if (L !== cur) show(L, false, 'keep');
+    const x = px(p.lng), y = py(p.lat), k = Math.min(kMax(L), fits[L].k * (L === 'korea' ? 5 : L === 'sudo' ? 2.5 : 1.8));
+    flyTo({ k, tx: W / 2 - x * k, ty: H / 2 - 20 - y * k }, 600, () => { autoSwitch(); plCard(p); });
+  }
+  // 핀을 눌렀을 때 카드: 이름·주소, 반경이 켜져 있으면 가운데에서 직선거리, 📡 여기 중심으로·🗑 지우기
+  function plCard(p) {
+    if (!pcEl) return;
+    pcPlace = p || null;
+    if (!p) { pcEl.hidden = true; return; }
+    let dist = '';
+    if (radar) { const d = geoKm(radar, { x: px(p.lng), y: py(p.lat) }), inside = d <= radar.km; dist = `<em class="${inside ? '' : 'out'}">📡 ${radar.name ? escH(radar.name) + '에서' : '반경 가운데에서'} 직선 ${fmtKm(d)}km · ${radar.km}km ${inside ? '안 ✅' : '밖 ❌'}</em>`; }
+    pcEl.innerHTML = `<b>📍 ${escH(p.name)}</b><small>${escH(p.addr)}</small>${dist}<div class="pc-b"><button data-c="rad">📡 ${radar ? '여기를 가운데로' : '여기 중심으로 반경'}</button><button data-c="del">🗑 지우기</button><button data-c="x" aria-label="닫기">✕</button></div>`;
+    pcEl.hidden = false;
+  }
   // 경로 위 CCTV 아이콘 (확대했을 때만, 누르면 아래 창에서 영상)
   let camsDone = false;
   function makeCam(o) {
@@ -1015,6 +1206,8 @@
       else if (o.tap.inc) { d = Math.hypot(p.x - sx, p.y - sy); if (d > 26 * LS) continue; d -= 40 * LS; } // 사고 마크가 CCTV·IC보다 먼저 눌림
       else if (o.tap.cam) { d = Math.hypot(p.x - sx, p.y - sy); if (d > 22 * LS) continue; }
       else if (o.tap.dd || o.tap.lm) { const B = o.tap.dd ? DD_BOX : o.bx; if (p.x < sx + B.x0 * LS || p.x > sx + B.x1 * LS || p.y < sy + B.y0 * LS || p.y > sy + B.y1 * LS) continue; d = 60; }
+      // 📍 이름이 왼쪽에 붙은 내 장소는 왼쪽으로 누르는 자리
+      else if (o.nameL) { if (p.x > sx + 14 * LS || p.x < sx - (o.w - 6) * LS || Math.abs(p.y - sy) > 14 * LS) continue; d = 100 + Math.abs(p.x - sx); }
       else { if (p.x < sx - 14 * LS || p.x > sx + (o.w + 4) * LS || Math.abs(p.y - sy) > 14 * LS) continue; d = 100 + Math.abs(p.x - sx); }
       if (d < bd) { bd = d; best = o; }
     }
@@ -1398,7 +1591,7 @@
     // 잰 거리: 가운데 → 누른 곳 점선 + 끝 점 + 거리 글자
     rMl = el('line', { class: 'ml' }, rPos); rMp = el('circle', { r: 5, class: 'mp' }, rPos); rMt = el('text', { class: 'mt' }, rPos);
     rTxtG = el('g', {}, rPos);
-    el('circle', { r: 9, class: 'ping' }, rPos); el('circle', { r: 6, class: 'dot' }, rPos);
+    el('circle', { r: 14, class: 'ping' }, rPos); el('circle', { r: 11, class: 'dot' }, rPos); el('circle', { r: 3.5, class: 'dotc' }, rPos);
   }
   // 고리·숫자를 지금 반경에 맞게 (10km마다)
   function radarRings() {
@@ -1548,6 +1741,8 @@
     if (radar && (o.rest || o.evc || o.inc || (o.tap && o.tap.cam))) return true;
     if (o.rd) return wxOn || !!facSel || r < o.minK || cam.k < o.kAbs; // 노선 이름: 날씨·시설·즐겨찾기 화면에서는 숨김
     if (o.fav) return wxOn || facSel !== 'fav';
+    if (o.place) return false; // 📍 내 장소: 교통·날씨·반경·시설 화면 모두에서 보임
+
     if (o.dd) return wxOn || !!facSel; // 도드람: 날씨·시설 화면에서는 날씨 표·휴게소를 가리지 않게 숨김
     // 랜드마크: 날씨 화면에서도 보임 (도드람만 숨김). 배율에 따라 핀↔건물, 합친 이름↔둘
     if (o.lm) return cam.k < o.kMin || cam.k >= o.kMax;
@@ -1633,7 +1828,17 @@
       } else if (ok) {
         const f = (small ? (o.sf || SF[o.cls.split(' ')[0]] || 1) : 1) * LS, w = o.w * f, h = o.h * f;
         const box = (dx, dy) => { const cx = sx + (o.ox || 0) * LS + dx, cy = sy + dy; return { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2, dx, dy }; };
-        if (o.always) {
+        if (o.place) {
+          // 📍 내 장소는 숨기지 않음: 이름은 오른쪽 → 막히면 왼쪽 → 그래도 막히면 핀만. 핀 자리도 없으면 겹쳐도 그대로
+          let b = box(0, 0), left = false;
+          if (o.named && hit(b)) {
+            const L = { x0: sx - (o.wn - 10) * LS, x1: sx + 10 * LS, y0: sy - 10 * LS, y1: sy + 10 * LS };
+            if (!hit(L)) { b = L; left = true; }
+            else { o.named = false; o.w = 20; o.ox = 0; if (o.nameEl) o.nameEl.style.display = 'none'; b = { x0: sx - 10 * LS, x1: sx + 10 * LS, y0: sy - 10 * LS, y1: sy + 10 * LS }; }
+          }
+          o.nameL = left; plSide(o);
+          place(b); o.box = b;
+        } else if (o.always) {
           // 시·구 이름은 항상 보여 줌: 겹치면 위·아래·옆으로 살짝 비켜 봄 (그래도 안 되면 제자리)
           const tries = [[0, 0], [0, -h * .85], [0, h * .85], [-w * .35, 0], [w * .35, 0], [-w * .3, -h * .8], [w * .3, -h * .8], [-w * .3, h * .8], [w * .3, h * .8], [0, -h * 1.6], [0, h * 1.6]];
           const free = tries.map(([dx, dy]) => box(dx, dy)).find(b => !hit(b));
@@ -1795,7 +2000,7 @@
       clearTimeout(lpT); lpDone = false;
       if (radar && pts.size === 1) {
         const p = pos(e), cx = radar.x * cam.k + cam.tx, cy = radar.y * cam.k + cam.ty;
-        rdDrag = Math.hypot(p.x - cx, p.y - cy) < 28;
+        rdDrag = Math.hypot(p.x - cx, p.y - cy) < 34;
         // 빈 곳(이름표 위도 됨)을 0.55초 길게 누르면 거기가 가운데
         if (!rdDrag) lpT = setTimeout(() => { if (radar && !moved && pts.size === 1) { lpDone = true; radarMove(p, tapTarget(p)); } }, 550);
       } else rdDrag = false;
@@ -1833,11 +2038,13 @@
         // 반경 도구를 켠 동안: 누른 곳(이름표면 그 자리)까지 거리 재기. 두 번 탭 확대는 그대로
         if (radar) {
           radarMeasure(p, hit);
+          if (hit && hit.place) plCard(hit.place); else plCard(null); // 📍 내 장소를 누르면 카드도 (거리 포함)
           if (lastTap && performance.now() - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) { zoomAt(p.x, p.y, 2, true); lastTap = null; }
           else lastTap = { t: performance.now(), x: p.x, y: p.y };
           return;
         }
-        if (hit) { lastTap = null; if (hit.tap.dd) { ctx.dd.poke(ddWrap.firstChild); return; } if (hit.tap.lm) { lmTap(hit); return; } if (hit.tap.fav) { if (ctx.onFav) ctx.onFav(hit.tap.fav); } else if (hit.tap.wx) { if (ctx.onWx) ctx.onWx({ city: hit.tap.wx }); } else if (hit.tap.inc) { if (ctx.onInc) ctx.onInc(hit.tap.inc); } else if (hit.tap.rest) { if (ctx.onRest) ctx.onRest(hit.tap.rest); } else if (hit.tap.evc) { if (ctx.onEvc) ctx.onEvc(hit.tap.evc); } else if (hit.tap.cam) { if (ctx.onCam) ctx.onCam(hit.tap.cam); } else if (ctx.onIc) ctx.onIc(hit.tap.ic, hit.tap.lat, hit.tap.lng); return; }
+        plCard(hit && hit.place); // 다른 곳을 누르면 📍 카드 닫기
+        if (hit) { lastTap = null; if (hit.place) return; if (hit.tap.dd) { ctx.dd.poke(ddWrap.firstChild); return; } if (hit.tap.lm) { lmTap(hit); return; } if (hit.tap.fav) { if (ctx.onFav) ctx.onFav(hit.tap.fav); } else if (hit.tap.wx) { if (ctx.onWx) ctx.onWx({ city: hit.tap.wx }); } else if (hit.tap.inc) { if (ctx.onInc) ctx.onInc(hit.tap.inc); } else if (hit.tap.rest) { if (ctx.onRest) ctx.onRest(hit.tap.rest); } else if (hit.tap.evc) { if (ctx.onEvc) ctx.onEvc(hit.tap.evc); } else if (hit.tap.cam) { if (ctx.onCam) ctx.onCam(hit.tap.cam); } else if (ctx.onIc) ctx.onIc(hit.tap.ic, hit.tap.lat, hit.tap.lng); return; }
         if (ctx.onTap) ctx.onTap();
         if (lastTap && performance.now() - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) { if (follow) followZoom(2); else zoomAt(p.x, p.y, 2, true); lastTap = null; }
         else lastTap = { t: performance.now(), x: p.x, y: p.y };
