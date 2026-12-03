@@ -396,7 +396,7 @@
   @keyframes ddEar { 0% { transform: scale(0); } 12% { transform: scale(1.15); } 22% { transform: scale(1) rotate(-14deg); } 36% { transform: scale(1) rotate(10deg); } 50% { transform: scale(1) rotate(-8deg); } 64% { transform: scale(1) rotate(6deg); } 86% { transform: scale(1); } 100% { transform: scale(0); } }
   .hw-dd .dd-oink { position: absolute; left: 4px; top: -24px; padding: 3px 9px; border-radius: 12px; background: #fff; color: #d23a2a; font-size: 12px; font-weight: 800; white-space: nowrap;
     box-shadow: 0 2px 8px rgba(0,0,0,.25); opacity: 0; transform-origin: 30% 100%; pointer-events: none; }
-  .hw-dd .dd-oink::after { content: ""; position: absolute; left: 26px; bottom: -5px; border: 5px solid transparent; border-top-color: #fff; border-bottom: 0; }
+  .hw-dd .dd-oink::after { content: ""; position: absolute; left: var(--tail, 26px); bottom: -5px; border: 5px solid transparent; border-top-color: #fff; border-bottom: 0; }
   .hw-dd.alive .dd-oink { animation: ddBub 2.6s ease-out forwards; }
   @keyframes ddBub { 0% { opacity: 0; transform: scale(.4) translateY(6px); } 12% { opacity: 1; transform: scale(1.08); } 20% { transform: scale(1); } 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
   @media (max-height: 700px) { .hw-car { top: 69%; } .hw-dd { width: 116px; } } /* 키 작은 휴대폰: 차와 건물이 겹치지 않게 */
@@ -4414,7 +4414,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1203-14'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
+  const MAP_VER = '1203-15'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -5474,10 +5474,29 @@
   }
   const homeShown = () => isHome() && !document.hidden && !$('#homeWx').hidden;
   // 도드람 돼지가 살아남: 건물이 흔들리고 코가 꿀꿀 들썩, 귀가 쏙, 말풍선 (2.6초). 15초마다, 누를 때, 차가 도착할 때
-  function ddAlive(msg = '꿀꿀! 🐷') {
-    $('.dd-oink', ddEl).textContent = msg;
-    ddEl.classList.remove('wig', 'alive'); void ddEl.offsetWidth; ddEl.classList.add('wig', 'alive');
-    clearTimeout(ddAlive.t); ddAlive.t = setTimeout(() => ddEl.classList.remove('alive', 'wig'), 2700);
+  // 돼지가 하는 말: 살아날 때마다 무작위 (바로 전과 다른 것)
+  const DD_SAY = ['빨리 집에 가서 밥 먹자 🍚', '오늘은 한돈이다! 🐷', '오늘은 술이 땡기네 🍺', '삼겹살에 소주 한잔? 🥓', '광주까지 1시간! 💪',
+    '거의 다 왔다 🏁', '오늘도 수고 많았어 👍', '퇴근각이다 😎', '집밥이 최고지 🏠', '목살? 삼겹살? 🤔', '졸리면 쉬었다 가요 😴',
+    '조금만 더 힘내! 🔥', '오늘 저녁은 김치찌개 🍲', '배고파… 꼬르륵 🐷'];
+  const ddSay = () => DD_SAY[ddSay.i = carPick(DD_SAY.length, ddSay.i)];
+  // el: 메인 화면 건물(기본) 또는 전국 지도에 놓인 같은 건물
+  function ddAlive(msg = ddSay(), el = ddEl) {
+    const b = $('.dd-oink', el); b.textContent = msg;
+    el.classList.remove('wig', 'alive'); void el.offsetWidth;
+    // 말풍선이 화면 오른쪽 밖으로 나가면 왼쪽으로 당김. 꼬리는 돼지 코 쪽에 그대로
+    const r = el.getBoundingClientRect(), bw = b.offsetWidth, sc = r.width / (el.offsetWidth || r.width || 1);
+    const sh = Math.min(0, (document.documentElement.clientWidth - 6 - r.left) / sc - 4 - bw);
+    b.style.left = (4 + sh) + 'px'; b.style.setProperty('--tail', Math.min(26 - sh, bw - 16) + 'px');
+    el.classList.add('wig', 'alive');
+    clearTimeout(el.ddT); el.ddT = setTimeout(() => el.classList.remove('alive', 'wig'), 2700);
+  }
+  // 전국 지도에 놓을 도드람 건물 (메인 화면 것을 복사). 그라데이션 id는 바꿈: 메인 화면이 숨어 있으면 같은 id를 찾아가 색이 안 나옴
+  function ddClone() {
+    const c = ddEl.cloneNode(true);
+    c.classList.remove('alive', 'wig', 'night'); $('.dd-oink', c).removeAttribute('style');
+    c.querySelectorAll('[id]').forEach(n => { n.id += 'M'; });
+    c.querySelectorAll('[fill^="url(#"]').forEach(n => n.setAttribute('fill', n.getAttribute('fill').replace(')', 'M)')));
+    return c;
   }
   // 차가 도드람까지 달려감 (메인에 온 지 2초 뒤, 그 뒤 10초마다): 작아지며 건물 앞에 도착 → 돼지가 반김 → 사라졌다가 제자리로 (5.2초)
   function carTrip() {
@@ -5496,7 +5515,7 @@
       { transform: to, opacity: 0, offset: .82 },
       { transform: 'translateY(-26px) scale(.9)', opacity: 0, offset: .83, easing: 'ease-out' },
       { transform: 'none', opacity: 1 }], { duration: 5200 });
-    setTimeout(() => ddAlive('꿀꿀! 어서 와요 🐷'), 2500);
+    setTimeout(() => ddAlive(), 2500);
     an.onfinish = an.oncancel = () => { carTrip.on = false; carEl.classList.remove('trip'); svg.style.transformOrigin = ''; };
   }
   function carNext() { // 다른 문구로: 스티커가 뒤집히며 바뀜
@@ -5523,7 +5542,8 @@
     dir: () => listDir, onDir: d => { listDir = d; }, // 지도 하행/상행(손으로·자동)을 사고·정체 화면도 같이 씀
     rests: mapRests, restEv: mapRestEv, onRest: mapOnRest, incidents: mapIncidents, onInc: mapOnInc, big: () => mapBig,
     restInfo: mapRestInfo, restFac: mapRestFac, facLoad: mapFacLoad, favs: mapFavs, onFav: mapOnFav,
-    evCity: mapEvCity, evcText, onEvc: mapOnEvc }; // 도심 급속 충전소
+    evCity: mapEvCity, evcText, onEvc: mapOnEvc, // 도심 급속 충전소
+    dd: { make: ddClone, poke: el => ddAlive(undefined, el) } }; // 전국 지도의 도드람 건물
   // 도심 급속 충전소 목록(ev-city.js)은 지도를 열 때 받음. 즐겨찾기한 곳은 상태도 받아 ⭐ 아이콘 숫자를 채움. 실패해도 지도는 그대로
   function mapEvcStart() {
     evcLoad().then(() => {

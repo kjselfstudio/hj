@@ -229,6 +229,11 @@
   .mv .lbl.shield text { font-size: 9.5px; font-weight: 800; fill: #1b1206; stroke: none; }
   .mv .lbl.road text { font-size: 11px; font-weight: 800; fill: var(--mv-ictx); letter-spacing: -.2px; stroke-width: 3.5px; }
   .mv .lbl.off { display: none; }
+  .mv .lbl.ddp circle.dot { fill: #e14a32; stroke: #fff; stroke-width: 1.6px; } .mv .lbl.ddp circle.halo { fill: #e14a32; opacity: .3; }
+  .mv .lbl.ddp path { fill: none; stroke: #e14a32; stroke-width: 1.6px; stroke-dasharray: 3 2.5; }
+  .mv-ddw { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; animation: mvDdIn .35s ease-out; }
+  @keyframes mvDdIn { from { opacity: 0; } }
+  .mv .mv-ddw .hw-dd { position: absolute; left: 40px; top: -8px; right: auto; bottom: auto; width: 84px; pointer-events: none; transition: none; }
   .mv-ui { position: absolute; pointer-events: none; inset: 0; }
   .mv-ui > * { pointer-events: auto; }
   /* 큰 글자 (설정): 버튼·범례를 통째로 1.2배 (상자 크기는 그대로, 안의 것만 커짐). 범례는 오른쪽 확대 버튼을 피해서 줄바꿈 */
@@ -348,6 +353,10 @@
   const IC_K = { sudo: 2.4, seoul: 1.3, incheon: 1.3, suwon: 1.1, gwangju: 1.3, korea: 7 };
   const GJ_GU = new Set(['동구', '서구', '남구', '북구', '광산구']);
   // 광주 지도 표시 지점 [이름, 위도, 경도, 아이콘]
+  // 도드람 (정읍시 태인면 태인공단2길 29, 태인IC 옆): 전국 지도에 메인 화면 건물 그림을 크게.
+  // 건물은 점의 오른쪽에 점선으로 이어서 (위 전주, 아래 정읍·광주 이름을 가리지 않게). DD_BOX = 건물 자리(점 기준 화면 px)
+  const DD_AT = [35.664, 126.932], DD_BOX = { x0: 38, x1: 126, y0: -12, y1: 68 };
+  let ddLbl = null, ddWrap = null, ddShown = false;
   const GJ_POI = [['광주시청', 35.1601, 126.8515, '🏛'], ['삼능아파트', 35.18663, 126.83777, '🏠'], ['자동차매매단지', 35.1139, 126.8545, '🚗']]; // 자동차매매단지: 회재유통길 78
   const layers = {}, fits = {}, bounds = {};
   let labels = [];
@@ -935,6 +944,7 @@
       if (o.tap.wx) { const cy = sy + (o.oy || 0); if (Math.abs(p.x - sx) > o.w * LS / 2 + 6 || Math.abs(p.y - cy) > o.h * LS / 2 + 6) continue; d = 50; }
       else if (o.tap.inc) { d = Math.hypot(p.x - sx, p.y - sy); if (d > 26 * LS) continue; d -= 40 * LS; } // 사고 마크가 CCTV·IC보다 먼저 눌림
       else if (o.tap.cam) { d = Math.hypot(p.x - sx, p.y - sy); if (d > 22 * LS) continue; }
+      else if (o.tap.dd) { if (p.x < sx + DD_BOX.x0 * LS || p.x > sx + DD_BOX.x1 * LS || p.y < sy + DD_BOX.y0 * LS || p.y > sy + DD_BOX.y1 * LS) continue; d = 60; }
       else { if (p.x < sx - 14 * LS || p.x > sx + (o.w + 4) * LS || Math.abs(p.y - sy) > 14 * LS) continue; d = 100 + Math.abs(p.x - sx); }
       if (d < bd) { bd = d; best = o; }
     }
@@ -1031,6 +1041,13 @@
       const o = addLabel({ layer: 'korea', x: px(lng), y: py(lat), cls: 'kcity' + (n === '서울' || n === '광주' ? ' end' : ''), pri: 9, minK: 0, n });
       el('circle', { r: n === '서울' || n === '광주' ? 4.6 : 3.4 }, o.g); el('text', { x: 7, y: 0.5 }, o.g).textContent = n;
       o.w = n.length * 12 + 12; o.h = 16; o.ox = o.w / 2 - 5;
+    }
+    // 전국: 도드람 건물 (점·점선은 지도 그림, 건물은 그 위에 얹은 HTML: 메인 화면과 같은 돼지 움직임·말풍선)
+    if (name === 'korea' && ctx.dd && !ddLbl) {
+      const o = ddLbl = addLabel({ layer: 'korea', x: px(DD_AT[1]), y: py(DD_AT[0]), cls: 'ddp', pri: 30, minK: 0, dd: true, tap: { dd: true } });
+      el('path', { d: 'M0 0 L44 26' }, o.g); el('circle', { class: 'halo', r: 8 }, o.g); el('circle', { class: 'dot', r: 4 }, o.g);
+      ddWrap = document.createElement('div'); ddWrap.className = 'mv-ddw'; ddWrap.style.display = 'none';
+      ddWrap.append(ctx.dd.make()); svg.after(ddWrap);
     }
   }
   function buildLabels() {
@@ -1155,12 +1172,22 @@
     if (y0 > H * 0.6) cam.ty -= y0 - H * 0.6; if (y1 < H * 0.4) cam.ty += H * 0.4 - y1;
   }
   function setCam(c) { cam.k = c.k; cam.tx = c.tx; cam.ty = c.ty; clampCam(); draw(); layout(); }
+  // 도드람 건물을 점 자리에 맞춤. 전국 지도에서 처음 보일 때(도착할 때) 돼지가 한 번 살아남
+  function ddDraw(sc) {
+    const on = ddLbl.vis && cur === 'korea';
+    if (on !== ddShown) {
+      ddShown = on; ddWrap.style.display = on ? '' : 'none';
+      clearTimeout(ddDraw.t); if (on) ddDraw.t = setTimeout(() => { if (ddShown && !document.hidden) ctx.dd.poke(ddWrap.firstChild); }, 700);
+    }
+    if (on) ddWrap.style.transform = `translate(${(ddLbl.x * cam.k + cam.tx).toFixed(1)}px, ${(ddLbl.y * cam.k + cam.ty).toFixed(1)}px)${sc}`;
+  }
   function draw() {
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => {
       world.setAttribute('transform', `translate(${cam.tx.toFixed(2)} ${cam.ty.toFixed(2)}) scale(${cam.k.toFixed(5)})`);
       const sc = LS !== 1 ? ` scale(${LS})` : ''; // 큰 글자: 이름표를 제자리에서 키움
       for (const o of labels) if (o.vis) o.g.setAttribute('transform', `translate(${(o.x * cam.k + cam.tx + (o.dx || 0)).toFixed(1)} ${(o.y * cam.k + cam.ty + (o.dy || 0) + (o.oy || 0)).toFixed(1)})${sc}`);
+      if (ddWrap) ddDraw(sc);
       drawMe();
       // 축척 막대: 70px 안에 들어가는 깔끔한 거리
       const km = 70 / cam.k, nice = [0.2, 0.5, 1, 2, 5, 10, 20, 50].filter(v => v <= km).pop() || 0.2;
@@ -1198,6 +1225,7 @@
     if (o.layer !== cur) return true;
     if (o.rd) return wxOn || !!facSel || r < o.minK || cam.k < o.kAbs; // 노선 이름: 날씨·시설·즐겨찾기 화면에서는 숨김
     if (o.fav) return wxOn || facSel !== 'fav';
+    if (o.dd) return wxOn || !!facSel; // 도드람: 날씨·시설 화면에서는 날씨 표·휴게소를 가리지 않게 숨김
     if (o.evc) return wxOn || !!facSel || !showOn.ev || r < o.minK; // 도심 충전소: ⚡충전 버튼으로 켜고 끔
     if (o.rest) {
       if (wxOn || (o.rdir && o.rdir !== dir)) return true;
@@ -1258,6 +1286,9 @@
         if (!o.side) wxSides();
         const b = sideBox(o.anchor.box, o.side || 'r', o.w * LS, o.h * LS);
         o.dx = (b.x0 + b.x1) / 2 - sx; o.dy = (b.y0 + b.y1) / 2 - sy; place(b); o.box = b;
+      } else if (ok && o.dd) {
+        // 도드람 건물: 맨 먼저 자리를 잡아 두고(중요도 가장 높음) 그 아래 IC 이름 등은 숨김
+        const b = { x0: sx + DD_BOX.x0 * LS, x1: sx + DD_BOX.x1 * LS, y0: sy + DD_BOX.y0 * LS, y1: sy + DD_BOX.y1 * LS }; place(b); o.box = b;
       } else if (ok && o.rd) {
         // 노선 이름: 제자리가 막히면 선을 따라 조금씩 비켜 봄(기울기도 그 자리에 맞춤). 같은 이름이 화면에서 가까이(간격의 0.7배 안) 또 나오지 않게
         const near = (rdAt.get(o.rd) || []), got = RD_TRY.some(d => {
@@ -1450,7 +1481,7 @@
       if (!moved && performance.now() - downAt < 300) {
         // 한 번 탭: CCTV 아이콘·IC를 누르면 영상 창, 빈 곳을 누르면 창 닫기
         const hit = tapTarget(p);
-        if (hit) { lastTap = null; if (hit.tap.fav) { if (ctx.onFav) ctx.onFav(hit.tap.fav); } else if (hit.tap.wx) { if (ctx.onWx) ctx.onWx({ city: hit.tap.wx }); } else if (hit.tap.inc) { if (ctx.onInc) ctx.onInc(hit.tap.inc); } else if (hit.tap.rest) { if (ctx.onRest) ctx.onRest(hit.tap.rest); } else if (hit.tap.evc) { if (ctx.onEvc) ctx.onEvc(hit.tap.evc); } else if (hit.tap.cam) { if (ctx.onCam) ctx.onCam(hit.tap.cam); } else if (ctx.onIc) ctx.onIc(hit.tap.ic, hit.tap.lat, hit.tap.lng); return; }
+        if (hit) { lastTap = null; if (hit.tap.dd) { ctx.dd.poke(ddWrap.firstChild); return; } if (hit.tap.fav) { if (ctx.onFav) ctx.onFav(hit.tap.fav); } else if (hit.tap.wx) { if (ctx.onWx) ctx.onWx({ city: hit.tap.wx }); } else if (hit.tap.inc) { if (ctx.onInc) ctx.onInc(hit.tap.inc); } else if (hit.tap.rest) { if (ctx.onRest) ctx.onRest(hit.tap.rest); } else if (hit.tap.evc) { if (ctx.onEvc) ctx.onEvc(hit.tap.evc); } else if (hit.tap.cam) { if (ctx.onCam) ctx.onCam(hit.tap.cam); } else if (ctx.onIc) ctx.onIc(hit.tap.ic, hit.tap.lat, hit.tap.lng); return; }
         if (ctx.onTap) ctx.onTap();
         if (lastTap && performance.now() - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) { if (follow) followZoom(2); else zoomAt(p.x, p.y, 2, true); lastTap = null; }
         else lastTap = { t: performance.now(), x: p.x, y: p.y };
