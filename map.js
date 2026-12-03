@@ -1458,7 +1458,6 @@
     else setCam(fits[name]);
   }
 
-  window.__M = { cam, fits, get cur() { return cur; }, get labels() { return labels; }, get facSel() { return facSel; }, layout, show, setFac, fit() { const r = root.getBoundingClientRect(); W = r.width; H = r.height; computeFits(); setCam(fits[cur]); } };
   window.MapView = {
     open(container, context) {
       if (!built) { box = container; ctx = context || {}; if (ctx.dir) dir = ctx.dir(); if (!D[cur]) cur = LAYERS.find(n => D[n]) || cur; build(); show(cur, false); idleBuild(); }
