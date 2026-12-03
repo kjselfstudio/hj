@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko" data-theme="auto">
-<head>
+<head><script>(function(){const ap=Node.prototype.appendChild;window.__log=[];Node.prototype.appendChild=function(el){if(el&&el.tagName==="SCRIPT"&&el.src){if(/map-data-gwangju|ev-city/.test(el.src))el.src="/hang/"+el.src.split("/").pop();window.__log.push([Math.round(performance.now()),el.src.split("/").pop().split("?")[0],el.async]);}return ap.call(this,el);};})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f1216">
@@ -2283,9 +2283,16 @@
   const EVC_LIVE_TTL = 3 * 60 * 1000; // 받은 상태는 3분 동안 다시 받지 않음
   const evc = { list: null, loading: null, live: new Map(), err: new Map(),
     favs: store.get('ev.cityFavs', [], isArr).filter(f => isObj(f) && typeof f.id === 'string' && typeof f.name === 'string' && finite(f.lat) && finite(f.lng)) };
+  const EVC_LOAD_MAX = 25000; // 충전소 목록 파일 시간 제한: 넘으면 실패로 보고 다음에 지도를 열 때 다시 받음
   function evcLoad() {
     if (window.EV_CITY) return Promise.resolve();
-    if (!evc.loading) evc.loading = loadScript(`ev-city.js?v=${MAP_VER}`).catch(e => { evc.loading = null; throw e; });
+    if (!evc.loading) {
+      let late = false, t;
+      const got = loadScript(`ev-city.js?v=${MAP_VER}`).then(() => { if (late && state.mode === 'map') mapEvcStart(); }); // 시간 제한 뒤 늦게 와도 지도에 올림
+      got.catch(() => {});
+      const limit = new Promise((_, fail) => { t = setTimeout(() => { late = true; fail(new Error('충전소 목록을 25초 안에 받지 못했어요')); }, EVC_LOAD_MAX); });
+      evc.loading = Promise.race([got, limit]).finally(() => clearTimeout(t)).catch(e => { evc.loading = null; throw e; });
+    }
     return evc.loading;
   }
   // 지도용 목록 { id, name, lat, lng, addr, busi, zs(시군구코드), ids(급속 충전기), kw(최대), park(무료주차) }
@@ -4324,8 +4331,9 @@
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
   const MAP_VER = 't' + Date.now(); // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
   let mapLoading = null;
-  // async = false: 여러 파일을 동시에 받되, 실행은 넣은 순서대로 (지도 자료 → map.js)
-  const loadScript = src => { const s = document.createElement('script'); s.src = src; s.async = false; s.dataset.map = '1';
+  // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
+  // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
+  const loadScript = (src, ordered = false) => { const s = document.createElement('script'); s.src = src; s.async = !ordered; s.dataset.map = '1';
     // 실패한 요소는 지움 (다시 받을 때 쌓이지 않게)
     const p = new Promise((ok, fail) => { s.onload = ok; s.onerror = () => { s.remove(); fail(new Error(src + '를 불러오지 못했어요')); }; }); document.head.appendChild(s); return p; };
   // 지도 파일 받기: 한 번만 (미리 받기와 지도 열기가 같은 요청을 씀).
@@ -4339,11 +4347,11 @@
   const MAP_LAYERS = ['sudo', 'korea', 'gwangju', 'seoul', 'incheon', 'suwon'];
   const MAP_LAYER_MAX = 25000; // 지도 파일 하나당 시간 제한: 넘으면 실패로 보고 다음 파일로 (하나가 멈춰 뒤 파일이 모두 기다리지 않게)
   let mapLayerP = {}; // 지도별 자료 받기 (한 번만. 실패하면 지워서 다음에 다시)
-  function loadMapLayer(n) {
+  function loadMapLayer(n, ordered = false) {
     if (window.MAP_DATA && window.MAP_DATA[n]) return Promise.resolve();
     if (!mapLayerP[n]) {
       // 시간이 지난 뒤 늦게 도착해도 그 자료는 씀 (지도에 알려서 한가할 때 미리 그림)
-      const got = loadScript(`map-data-${n}.js?v=${MAP_VER}`).then(() => {
+      const got = loadScript(`map-data-${n}.js?v=${MAP_VER}`, ordered).then(() => {
         if (!(window.MAP_DATA && window.MAP_DATA[n])) throw new Error('지도 자료가 비어 있어요');
         if (window.MapView && window.MapView.dataReady) window.MapView.dataReady(n);
       });
@@ -4359,7 +4367,7 @@
     if (!mapLoading) {
       window.MAP_VER = MAP_VER; // 버전을 붙여서 부름: map.js를 고쳐 올리면 이 숫자도 바꿔야 휴대폰·설치 앱이 예전 파일을 쓰지 않음
       const gen = ++mapGen;
-      const both = Promise.allSettled([loadMapLayer(first), loadScript(`map.js?v=${MAP_VER}`)]);
+      const both = Promise.allSettled([loadMapLayer(first, true), loadScript(`map.js?v=${MAP_VER}`, true)]); // 이 둘만 순서대로 (map.js가 실행될 때 지도 자료가 있어야 함)
       let lateT; const late = new Promise(ok => { lateT = setTimeout(() => ok('timeout'), MAP_LOAD_MAX); });
       mapLoading = Promise.race([both, late]).then(res => {
         clearTimeout(lateT); // 먼저 끝났으면 시간 제한 타이머는 치움
