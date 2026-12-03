@@ -75,7 +75,7 @@
     transition: font-size .25s, padding .25s, background .25s, color .25s, border-color .25s; }
   .mode .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--live); }
   .mode .bolt { color: var(--ev); }
-  .mode.on { order: -1; border-color: transparent; background: none; color: var(--text); font-size: 18px; font-weight: 800; padding: 0 2px; }
+  .mode.on { border-color: transparent; background: none; color: var(--text); font-size: 18px; font-weight: 800; padding: 0 2px; }
   .mode.on .dot { width: 9px; height: 9px; box-shadow: 0 0 8px var(--live); }
   .mode.on .bolt { text-shadow: 0 0 10px var(--ev); }
   /* 메뉴 줄: 화면 폭이 모자랄 때만 옆으로 밀어서 봄. 🔍 ⚙는 오른쪽에 고정 */
@@ -4387,7 +4387,13 @@
     state.mode = m;
     render();
     histSync(); // 뒤로 가기 기록 맞추기
-    $('#modes').scrollLeft = 0; // 지금 화면 이름이 맨 앞에 보이게
+    // 버튼 순서는 그대로. 고른 버튼이 메뉴 줄 밖에 걸쳐 있으면 그만큼만 밀어서 보이게
+    const row = $('#modes'), on = $('.mode.on');
+    if (row && on) {
+      const r = row.getBoundingClientRect(), o = on.getBoundingClientRect();
+      if (o.left < r.left) row.scrollLeft -= r.left - o.left + 4;
+      else if (o.right > r.right) row.scrollLeft += o.right - r.right + 4;
+    }
     btns.forEach((b, i) => {
       const dx = before[i].left - b.getBoundingClientRect().left;
       if (b.animate) b.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
@@ -4414,7 +4420,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1203-28'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
+  const MAP_VER = '1203-30'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -4978,8 +4984,10 @@
         const i = l.indexOf(':'); if (i < 0) continue;
         const head = l.slice(0, i).trim(), kept = [];
         for (const m of l.slice(i + 1).matchAll(/([가-힣]+(?:특별자치시|특별자치도|특별시|광역시|도))(?:\(([^)]*)\))?/g)) {
-          const prov = FIX[m[1]] || m[1]; if (!ROUTE_PROV.includes(prov)) continue;
-          kept.push(m[0]); provinces.add(prov);
+          // 2026.7.1 광주·전남 통합: 특보가 '전남광주통합특별시' 같은 새 이름으로 와도 광주·전남 둘 다로 알아들음
+          const provs = /^(전남광주|광주전남)/.test(m[1]) ? ['광주광역시', '전라남도'] : [FIX[m[1]] || m[1]];
+          if (!provs.some(p => ROUTE_PROV.includes(p))) continue;
+          kept.push(m[0]); provs.forEach(p => provinces.add(p));
           if (m[2]) m[2].split(',').map(s => s.trim().replace(/(평지|산지|남부|북부|동부|서부|중부|내륙|해안|서해안|동해안)$/g, '')).filter(Boolean).forEach(s => subs.add(s));
         }
         if (kept.length) lines.push(`${head} : ${kept.join(', ')}`);
@@ -5298,7 +5306,7 @@
     const tip = worst === 'snow' || worst === 'mix' ? '눈길엔 차간 거리를 두 배로 두세요' : worst === 'rain' ? '빗길엔 평소보다 20% 천천히'
       : h >= 19 || h < 6 ? '밤길엔 졸음운전 조심하세요' : n.kind === 'sun' && s.kind === 'sun' && !n.nowOnly && !s.nowOnly ? '화창한 날, 졸음운전 조심하세요' : '오늘도 졸음운전 조심하세요';
     const warn = wx.warn && wx.warn.lines.length ? wx.warn.lines[0] : '';
-    n.art = hwArtKind(n, ['서울특별시', '인천광역시', '경기도']); s.art = hwArtKind(s, ['광주광역시']);
+    n.art = hwArtKind(n, ['서울특별시', '인천광역시', '경기도']); s.art = hwArtKind(s, ['광주광역시', '전남광주', '광주전남']);
     return { v: HW_VER, t: Date.now(), n, s, mid, mids, tmr, tip, warn };
   }
   // 하늘 그림 종류: 배경과 같은 기준(지금 → 오늘 남은 시간)의 비·눈 + 시간당 양 + 그 지역 호우·대설 특보
@@ -5566,6 +5574,15 @@
     loadMapFiles(MAP_LAYERS.includes(mapPendingRegion) ? mapPendingRegion : 'sudo').then(() => { clearMsg(); if (state.mode === 'map') { window.MapView.open(box, mapCtx); pend(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapFacLoad(); mapEvcStart(); } },
       e => { clearMsg(); if (state.mode === 'map' && !window.MapView) box.insertAdjacentHTML('beforeend', `<div class="map-msg">⚠ 지도를 불러오지 못했어요 (${esc(e.message)})<br>지도 버튼을 다시 누르면 다시 받아요.</div>`); });
   }
+  // 지도 화면을 여는 동안은 화면 전체 확대를 1배로 되돌리고 막음.
+  // 메인 화면을 두 손가락으로 키운 채 지도를 열면 지도가 커진 채로 보이는데, 지도는 손가락 확대·축소를 지도 자체가 받아서 되돌릴 수 없었음.
+  // 지도에서 나가면 다시 화면 확대 가능
+  function pageZoomLock(on) {
+    const m = document.querySelector('meta[name=viewport]'); if (!m) return;
+    if (m.dataset.base == null) m.dataset.base = m.content; // 원래 설정 (처음 한 번 기억)
+    const want = on ? m.dataset.base + ', maximum-scale=1, user-scalable=no' : m.dataset.base;
+    if (m.content !== want) m.content = want;
+  }
   function render() {
     const evMode = state.mode === 'ev', incMode = state.mode === 'inc', jamMode = state.mode === 'jam', mapMode = state.mode === 'map', foodMode = state.mode === 'food';
     $$('.mode').forEach(b => b.classList.toggle('on', b.dataset.mode === state.mode));
@@ -5573,6 +5590,7 @@
     document.body.classList.toggle('inc-mode', incMode);
     document.body.classList.toggle('jam-mode', jamMode);
     document.body.classList.toggle('map-mode', mapMode);
+    pageZoomLock(mapMode);
     document.body.classList.toggle('food-mode', foodMode);
     $('#menus').hidden = evMode || incMode || jamMode || mapMode || foodMode;
     $('#openSearch').hidden = incMode || jamMode || mapMode;

@@ -52,7 +52,8 @@
   .mv .lbl.poi circle.dot { fill: var(--mv-accent); } .mv .lbl.poi circle.halo { fill: var(--mv-accent); opacity: .3; }
   .mv.lyr-on-gwangju .lg-sudo, .mv.lyr-on-korea .lg-sudo { display: none; }
   .mv .lyr-korea .bin { stroke: var(--mv-bedge); stroke-width: 1.1px; }
-  .mv .lbl.prov text { font-size: 12.5px; font-weight: 800; fill: var(--mv-muted); letter-spacing: -.2px; }
+  /* 전국 도 이름: 도시 이름과 헷갈리지 않게 크고 연하게, 글자 사이를 띄워 넓은 지역 느낌 */
+  .mv .lbl.prov text { font-size: 19px; font-weight: 600; fill: var(--mv-muted); fill-opacity: .55; stroke-opacity: .5; letter-spacing: 3px; }
   .mv .lbl.kcity text { font-size: 12px; font-weight: 800; fill: var(--mv-citytx); text-anchor: start; }
   .mv .lbl.kcity circle { fill: var(--mv-halo); stroke: var(--mv-text); stroke-width: 1.8px; }
   .mv .lbl.kcity.end circle { fill: var(--mv-accent); stroke: var(--mv-halo); }
@@ -1334,6 +1335,8 @@
   function dropG(o) { if (!o.g || !o.make) return; o.g.remove(); o.g = null; o.nameEl = null; o.offSet = undefined; }
   // 이름표 자리를 직접 정한 곳 (섬이 많은 인천은 본토 쪽, 서울은 한강 위 중앙)
   const AT = { sudo: { '인천광역시': [37.455, 126.700], '서울특별시': [37.585, 126.985], '화성시': [37.160, 126.900], '군포시': [37.322, 126.918], '의왕시': [37.352, 127.000] } };
+  // 바뀐 시·도 이름 (경계 자료 이름 → 지금 이름)
+  const PROV_NOW = { '전라남도': '전남광주통합특별시' };
   // 시·구 이름표: 그 지도 층을 그릴 때 만듦 (ensureLayer)
   function regionLabels(name) {
     // 서울·광주 지도: 주요 지역과 맞닿은 주변 시·군 이름만
@@ -1342,7 +1345,9 @@
       if (name === 'korea') { // 전국: 도 이름만 (특별시·광역시는 아래 도시 점으로)
         if (/(특별시|광역시|특별자치시)$/.test(r0.n)) continue;
         const o = addLabel({ layer: name, x: r0.x, y: r0.y, cls: 'prov', pri: 7, minK: 0, always: true });
-        el('text', {}, o.g).textContent = r0.n; o.w = r0.n.length * 12.5 + 6; o.h = 17;
+        // 지도 경계 자료는 예전 이름 그대로라 보이는 이름만 바꿈 (2026.7.1 광주·전남 통합)
+        const nm = PROV_NOW[r0.n] || r0.n;
+        el('text', {}, o.g).textContent = nm; o.w = nm.length * 22 + 6; o.h = 24;
         continue;
       }
       const at = AT[name] && AT[name][r0.n], r = at ? { ...r0, x: px(at[1]), y: py(at[0]) } : r0;
@@ -1904,7 +1909,10 @@
         } else if (o.always) {
           // 시·구 이름은 항상 보여 줌: 겹치면 위·아래·옆으로 살짝 비켜 봄 (그래도 안 되면 제자리)
           const tries = [[0, 0], [0, -h * .85], [0, h * .85], [-w * .35, 0], [w * .35, 0], [-w * .3, -h * .8], [w * .3, -h * .8], [-w * .3, h * .8], [w * .3, h * .8], [0, -h * 1.6], [0, h * 1.6]];
-          const free = tries.map(([dx, dy]) => box(dx, dy)).find(b => !hit(b));
+          // 전국 도 이름은 글자가 커서 더 멀리까지 비켜 봄 (도 안 아무 데나 있어도 되니까)
+          if (o.cls === 'prov') for (const k of [2.4, 3.2]) for (const s of [-1, 1]) tries.push([0, s * h * k], [-w * .5, s * h * k], [w * .5, s * h * k]);
+          // 비켜 간 자리가 화면 밖으로 잘리면 안 씀 (도 이름이 제자리에서 원래 걸쳐 있는 건 그대로)
+          const free = tries.map(([dx, dy]) => box(dx, dy)).find((b, i) => !hit(b) && (o.cls !== 'prov' || i === 0 || (b.x0 >= 0 && b.x1 <= W)));
           // 큰 글자에서는 자리가 없는 작은 시·구 이름은 숨김 (겹쳐서 못 읽는 것보다 나음. 확대하면 나옴)
           // 랜드마크 건물에 겹칠 수밖에 없는 작은 구 이름도 숨김 (건물 이름 리본을 가리지 않게. 확대하면 나옴)
           // 날씨 화면에서 날씨 표가 붙은 이름(wxA)은 숨기지 않고 제자리에
