@@ -4299,10 +4299,10 @@
     if (player.cam) playOne(player.list, player.id); else observeFeed();
   });
 
-  // 🗺 지도: 처음 열 때만 지도 자료(map-data.js)와 그리는 코드(map.js)를 불러옴
-  const MAP_VER = '1203-9'; // 지도 파일(map.js·map-data.js·ev-city.js) 버전
+  // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
+  const MAP_VER = '1203-10'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
   let mapLoading = null;
-  // async = false: 여러 파일을 동시에 받되, 실행은 넣은 순서대로 (map-data.js → map.js)
+  // async = false: 여러 파일을 동시에 받되, 실행은 넣은 순서대로 (지도 자료 → map.js)
   const loadScript = src => { const s = document.createElement('script'); s.src = src; s.async = false; s.dataset.map = '1';
     const p = new Promise((ok, fail) => { s.onload = ok; s.onerror = () => fail(new Error(src + '를 불러오지 못했어요')); }); document.head.appendChild(s); return p; };
   // 지도 파일 받기: 한 번만 (미리 받기와 지도 열기가 같은 요청을 씀).
@@ -4312,16 +4312,28 @@
   // 시간이 지난 뒤 늦게 도착한 파일이 실행돼도 괜찮음: map.js는 지도 기능이 이미 있으면 다시 만들지 않고, 여기서는 '실제로 준비됐는지'만 봄
   const MAP_LOAD_MAX = 30000;
   let mapGen = 0;
-  function loadMapFiles() {
+  const MAP_LAYERS = ['sudo', 'gwangju', 'korea', 'seoul', 'incheon', 'suwon']; // 뒤에서 받는 순서
+  let mapLayerP = {}; // 지도별 자료 받기 (한 번만. 실패하면 지워서 다음에 다시)
+  function loadMapLayer(n) {
+    if (window.MAP_DATA && window.MAP_DATA[n]) return Promise.resolve();
+    if (!mapLayerP[n]) mapLayerP[n] = loadScript(`map-data-${n}.js?v=${MAP_VER}`).then(() => {
+      if (!(window.MAP_DATA && window.MAP_DATA[n])) throw new Error('지도 자료가 비어 있어요');
+      if (window.MapView && window.MapView.dataReady) window.MapView.dataReady(n);
+    }).catch(e => { delete mapLayerP[n]; throw e; });
+    return mapLayerP[n];
+  }
+  // 나머지 지도 자료: 하나씩 차례로 (다른 정보 받기와 한꺼번에 몰리지 않게)
+  function loadMapRest() { MAP_LAYERS.reduce((p, n) => p.then(() => loadMapLayer(n).catch(() => {})), Promise.resolve()); }
+  function loadMapFiles(first = 'sudo') {
     if (!mapLoading) {
       window.MAP_VER = MAP_VER; // 버전을 붙여서 부름: map.js를 고쳐 올리면 이 숫자도 바꿔야 휴대폰·설치 앱이 예전 파일을 쓰지 않음
       const gen = ++mapGen;
-      const both = Promise.allSettled([loadScript(`map-data.js?v=${MAP_VER}`), loadScript(`map.js?v=${MAP_VER}`)]);
+      const both = Promise.allSettled([loadMapLayer(first), loadScript(`map.js?v=${MAP_VER}`)]);
       let lateT; const late = new Promise(ok => { lateT = setTimeout(() => ok('timeout'), MAP_LOAD_MAX); });
       mapLoading = Promise.race([both, late]).then(res => {
         clearTimeout(lateT); // 먼저 끝났으면 시간 제한 타이머는 치움
-        if (window.MAP_DATA && window.MapView) return; // 준비됨
-        if (gen === mapGen) { $$('script[data-map]').forEach(s => s.remove()); delete window.MapView; delete window.MAP_DATA; mapLoading = null; } // 처음부터 다시 받게 정리
+        if (window.MAP_DATA && window.MapView) { loadMapRest(); return; } // 준비됨 → 나머지 지도는 뒤에서
+        if (gen === mapGen) { $$('script[data-map]').forEach(s => s.remove()); delete window.MapView; delete window.MAP_DATA; mapLayerP = {}; mapLoading = null; } // 처음부터 다시 받게 정리
         if (res === 'timeout') throw new Error('30초 안에 받지 못했어요');
         const bad = res.find(x => x.status === 'rejected');
         throw new Error(bad ? bad.reason.message : '지도를 준비하지 못했어요');
@@ -4879,6 +4891,7 @@
   const OM_MODEL = { ecmwf: ['ecmwf_ifs025', '유럽 ECMWF'], gfs: ['gfs_seamless', '미국 GFS'], jma: ['jma_seamless', '일본 JMA'] };
   const OM_TTL = 30 * 60000; // 모델은 6시간마다 새로 나오지만 30분마다 확인
   wx.src = 'kma'; wx.om = new Map(); // 'src|도시' → { t, hours }
+  wx.cs = 'kma'; wx.cerr = ''; // 도시 창 출처·오류 (지도 위 표·출처 메뉴와 따로, 창을 열 때마다 기상청부터)
   const omKey = (src, n) => src + '|' + n;
   // 날씨 코드(WMO)·구름양 → 기상청 강수형태(PTY)·하늘(SKY)
   const OM_SNOW = new Set([71, 73, 75, 77, 85, 86]);
@@ -4909,9 +4922,9 @@
       need.forEach((n, i) => { const h = arr[i] && arr[i].hourly; if (h && h.time) wx.om.set(omKey(src, n), { t: Date.now(), hours: omHours(h) }); });
     }));
   }
-  const omRows = n => { const c = wx.om.get(omKey(wx.src, n)); return c && c.hours.length ? c.hours : null; };
-  function omNow(n, ahead = 0) {
-    const hs = omRows(n); if (!hs) return null;
+  const omRows = (n, src = wx.src) => { const c = wx.om.get(omKey(src, n)); return c && c.hours.length ? c.hours : null; };
+  function omNow(n, ahead = 0, src = wx.src) {
+    const hs = omRows(n, src); if (!hs) return null;
     const k = hourKey(new Date(Date.now() + ahead * 3600000)), h = hs.find(x => x.date + x.time === k); if (!h) return null;
     const kind = ptyKind(h.PTY);
     return { kind, rain: wxAmt(h.PCP), snow: wxAmt(h.SNO), temp: Math.round(+h.TMP), icon: wxIcon(kind, h.SKY, +h.time.slice(0, 2)), reh: h.REH, wsd: h.WSD };
@@ -4967,14 +4980,7 @@
   function wxSet(o) {
     if ('on' in o) { wx.on = !!o.on; store.set('wx.on', wx.on ? '1' : '0'); wx.src = 'kma'; if (!wx.on) { clearTimeout(wx.timer); if (mapSheet.wx) mapSheetClose(); } } // 날씨를 켤 때마다 기상청부터
     if (o.src && WX_SRCS.some(s => s[0] === o.src) && o.src !== wx.src) {
-      wx.src = o.src; wx.err = '';
-      if (mapSheet.wx && mapSheet.el) {
-        // 도시 창: 새 출처 자료가 올 때까지 이전 내용을 흐리게 두고 높이도 그대로 (받는 중 한 줄로 줄었다가 다시 커지면 창이 사라졌다 나타나 보임)
-        const el = mapSheet.el;
-        el.querySelectorAll('[data-wsrc]').forEach(b => b.classList.toggle('on', b.dataset.wsrc === o.src));
-        if (wxCityPending(mapSheet.wx)) { el.style.minHeight = el.offsetHeight + 'px'; el.classList.add('wxswap'); }
-        wxCityLoad(mapSheet.wx);
-      }
+      wx.src = o.src; wx.err = ''; // 지도 위 표만 (열린 도시 창은 그대로)
     }
     mapWeatherPaint(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule();
     if (o.city) wxCityOpen(o.city);
@@ -4990,26 +4996,37 @@
     $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.wx = name; histOverlay();
     el.addEventListener('click', e => {
       if (e.target.closest('.ms-x')) { mapSheetClose(); return; }
-      const s = e.target.closest('[data-wsrc]'); if (s) wxSet({ src: s.dataset.wsrc }); // 기상청 | 유럽 | 미국 | 일본 (지도 위 메뉴와 같이 바뀜)
+      const s = e.target.closest('[data-wsrc]'); if (s) wxCitySrc(name, s.dataset.wsrc); // 기상청 | 유럽 | 미국 | 일본 (이 창만 바뀜)
     });
+    wx.cs = 'kma'; wx.cerr = ''; // 열 때마다 기상청부터
     el.innerHTML = wxCityHtml(name, g);
     wxCityLoad(name);
   }
-  // 도시 창 자료 받기 (고른 출처). 다 오면 mapWeatherPaint가 창을 다시 그림
+  // 도시 창 출처 바꾸기: 새 출처 자료가 올 때까지 이전 내용을 흐리게 두고 높이도 그대로 (받는 중 한 줄로 줄었다가 다시 커지면 창이 사라졌다 나타나 보임)
+  function wxCitySrc(name, src) {
+    const el = mapSheet.el;
+    if (!el || mapSheet.wx !== name || src === wx.cs || !WX_SRCS.some(s => s[0] === src)) return;
+    wx.cs = src; wx.cerr = '';
+    el.querySelectorAll('[data-wsrc]').forEach(b => b.classList.toggle('on', b.dataset.wsrc === src));
+    if (wxCityPending(name)) { el.style.minHeight = el.offsetHeight + 'px'; el.classList.add('wxswap'); }
+    mapWeatherPaint(); wxCityLoad(name);
+  }
+  // 도시 창 자료 받기 (창에서 고른 출처). 다 오면 mapWeatherPaint가 창을 다시 그림
   function wxCityLoad(name) {
     const c = WC[name], g = wxGrid(c[0], c[1]);
     const done = () => mapWeatherPaint();
-    if (wx.src === 'kma') Promise.allSettled([wxUltra(g), wxVil(g), wxMid(c[2], c[3])]).then(done);
-    else omFetch(wx.src, [name]).then(done, e => { if (!isAbort(e)) { wx.err = e.message; done(); } });
+    const src = wx.cs;
+    if (src === 'kma') Promise.allSettled([wxUltra(g), wxVil(g), wxMid(c[2], c[3])]).then(done);
+    else omFetch(src, [name]).then(done, e => { if (!isAbort(e) && wx.cs === src && mapSheet.wx === name) { wx.cerr = e.message; done(); } });
     wxWarn().then(done, () => {});
   }
   // 고른 출처의 도시 자료가 아직 없고 오류도 없음 (받는 중)
   function wxCityPending(name) {
-    if (wx.err) return false;
-    if (wx.src !== 'kma') return !omRows(name);
+    if (wx.cerr) return false;
+    if (wx.cs !== 'kma') return !omRows(name, wx.cs);
     const c = WC[name], g = wxGrid(c[0], c[1]); return !vilUsable(wx.vil.get(gkey(g))) && !wxNow(g, 0);
   }
-  const wxSrcTabs = () => `<div class="wx-srcs">${WX_SRCS.map(([k, l]) => `<button data-wsrc="${k}" class="${wx.src === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const wxSrcTabs = () => `<div class="wx-srcs">${WX_SRCS.map(([k, l]) => `<button data-wsrc="${k}" class="${wx.cs === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const PROV = { sudo: ['서울', '인천', '경기'], cn: ['충청남도', '대전', '세종'], jb: ['전라북도', '전북'], gj: ['광주', '전라남도'] }; // 이 도시가 속한 시·도 특보만
   const wxWarnLine = name => { const c = WC[name], warn = wx.warn && wx.warn.lines.filter(l => l.includes(name) || (PROV[c[3]] || []).some(p => l.includes(p))); return warn && warn.length ? `<div class="wx-warnline">⚠ ${esc(warn.join(' / '))}</div>` : ''; };
   const wxPopText = p => p.pop == null ? '–' : p.pop + '%';
@@ -5021,9 +5038,9 @@
   const wxNowLine = u => u ? `<div class="wx-now"><span class="ic big">${u.icon}</span><b>${u.temp}°</b><span>지금 · 1시간 강수 ${u.rain || u.snow ? amtText(u.rain, u.snow) : '0mm'} · 습도 ${u.reh ?? '-'}% · 바람 ${u.wsd ?? '-'}m/s</span></div>` : '<div class="wx-now muted">지금 날씨 받는 중…</div>';
   // 유럽·미국·일본: 시간별 자료 하나로 지금 / 오늘~10일 오전·오후 / 3시간 간격을 모두 (기상청 중기예보 자리도 같은 표로)
   function omCityHtml(name) {
-    const hs = omRows(name), M = OM_MODEL[wx.src], c = wx.om.get(omKey(wx.src, name));
+    const src = wx.cs, hs = omRows(name, src), M = OM_MODEL[src], c = wx.om.get(omKey(src, name));
     const head = `<div class="ms-head"><b>${esc(name)} 날씨</b><button class="ms-x" title="닫기">✕</button></div>${wxSrcTabs()}`;
-    if (!hs) return `${head}<div class="wx-body"><div class="muted">${wx.err ? '⚠ ' + esc(wx.err) : esc(M[1]) + ' 예보 받는 중…'}</div>${wxWarnLine(name)}</div>`;
+    if (!hs) return `${head}<div class="wx-body"><div class="muted">${wx.cerr ? '⚠ ' + esc(wx.cerr) : esc(M[1]) + ' 예보 받는 중…'}</div>${wxWarnLine(name)}</div>`;
     const NAMES = ['오늘', '내일', '모레', '글피'];
     const days = [];
     for (let n = 0; n < 10; n++) {
@@ -5031,14 +5048,14 @@
       days.push(`<tr><th>${n < 4 ? `${NAMES[n]}<small>${dateLabel(d)}</small>` : dateLabel(d)}</th>${wxCell(wxPeriod(hs, d, false))}${wxCell(wxPeriod(hs, d, true))}</tr>`);
     }
     const hrs = wxHourStrip(hs), at = new Date(c.t);
-    return `${head}<div class="wx-body">${wxNowLine(omNow(name, 0))}
+    return `${head}<div class="wx-body">${wxNowLine(omNow(name, 0, src))}
       <table class="wx-days"><tr><th></th><th>오전</th><th>오후</th></tr>${days.join('')}</table>
       ${hrs ? `<div class="wx-hours">${hrs}</div>` : ''}
       ${wxWarnLine(name)}
-      <div class="wx-src">${esc(M[1])} 예보 모델 (Open-Meteo) · ${p2(at.getHours())}:${p2(at.getMinutes())} 받음 · 기상특보는 기상청${wx.err ? ` · ⚠ ${esc(wx.err)}` : ''}</div></div>`;
+      <div class="wx-src">${esc(M[1])} 예보 모델 (Open-Meteo) · ${p2(at.getHours())}:${p2(at.getMinutes())} 받음 · 기상특보는 기상청${wx.cerr ? ` · ⚠ ${esc(wx.cerr)}` : ''}</div></div>`;
   }
   function wxCityHtml(name, g) {
-    if (wx.src !== 'kma') return omCityHtml(name);
+    if (wx.cs !== 'kma') return omCityHtml(name);
     // 단기예보는 지도와 같은 검사 (발표 24시간 넘은 자료는 쓰지 않음)
     const c = WC[name], u = wxNow(g, 0), v0 = wx.vil.get(gkey(g)), v = vilUsable(v0) ? v0 : null, m = wx.mid.get(c[2] + '|' + c[3]);
     const cell = wxCell;
@@ -5067,7 +5084,7 @@
       ${hrs ? `<div class="wx-hours">${hrs}</div>` : v ? '' : '<div class="muted">시간별 예보 받는 중…</div>'}
       ${mid ? `<table class="wx-days wx-mid"><tr><th></th><th>오전</th><th>오후</th><th>기온</th></tr>${mid}</table>` : m ? '' : '<div class="muted">4~10일 예보 받는 중…</div>'}
       ${wxWarnLine(name)}
-      <div class="wx-src">기상청 ${v ? `단기예보 ${+v.baseTime.slice(0, 2)}시 발표${v.fallback ? '(최신 발표 대신)' : ''}` : ''}${m ? ` · 중기예보 ${+m.tmFc.slice(8, 10)}시 발표` : ''}${wx.err ? ` · ⚠ ${esc(wx.err)}` : ''}</div></div>`;
+      <div class="wx-src">기상청 ${v ? `단기예보 ${+v.baseTime.slice(0, 2)}시 발표${v.fallback ? '(최신 발표 대신)' : ''}` : ''}${m ? ` · 중기예보 ${+m.tmFc.slice(8, 10)}시 발표` : ''}${wx.cerr ? ` · ⚠ ${esc(wx.cerr)}` : ''}</div></div>`;
   }
   // ---------- 메인 화면 날씨: 위 = 수도권(서울), 아래 = 광주. 충청(천안)·전북(전주)은 비·눈이 올 때만 한 줄 ----------
   // 저장해 둔 요약으로 바로 그리고, 1시간 넘었으면 뒤에서 새로 받음 (4곳 동시에 약 0.5초)
@@ -5263,7 +5280,7 @@
     wx.on = true; store.set('wx.on', '1'); mapPendingRegion = b.dataset.go;
     $('[data-mode=map]').click();
   });
-  const mapCtx = { roads: ROAD_LINES, marks: TR_MARKS, traffic: mapTraffic, roadLines: mapRoadLines, cams: mapCams, onCam: mapOnCam, onIc: mapOnIc, onTap: mapSheetClose, onRegion: mapRegionSet,
+  const mapCtx = { needLayer: loadMapLayer, roads: ROAD_LINES, marks: TR_MARKS, traffic: mapTraffic, roadLines: mapRoadLines, cams: mapCams, onCam: mapOnCam, onIc: mapOnIc, onTap: mapSheetClose, onRegion: mapRegionSet,
     weather: mapWeather, onWx: wxSet,
     dir: () => listDir, onDir: d => { listDir = d; }, // 지도 하행/상행(손으로·자동)을 사고·정체 화면도 같이 씀
     rests: mapRests, restEv: mapRestEv, onRest: mapOnRest, incidents: mapIncidents, onInc: mapOnInc, big: () => mapBig,
@@ -5286,7 +5303,8 @@
     const clearMsg = () => $$('.map-msg', box).forEach(x => x.remove());
     if (window.MapView) { clearMsg(); window.MapView.open(box, mapCtx); pend(); mapTrafficPaint(); mapQuick(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapFacLoad(); mapEvcStart(); return; }
     clearMsg(); box.insertAdjacentHTML('beforeend', '<div class="map-msg">지도 불러오는 중…</div>');
-    loadMapFiles().then(() => { clearMsg(); if (state.mode === 'map') { window.MapView.open(box, mapCtx); pend(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapFacLoad(); mapEvcStart(); } },
+    // 메인 화면 날씨로 들어오면 그 지도부터 받음
+    loadMapFiles(MAP_LAYERS.includes(mapPendingRegion) ? mapPendingRegion : 'sudo').then(() => { clearMsg(); if (state.mode === 'map') { window.MapView.open(box, mapCtx); pend(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapFacLoad(); mapEvcStart(); } },
       e => { clearMsg(); if (state.mode === 'map' && !window.MapView) box.insertAdjacentHTML('beforeend', `<div class="map-msg">⚠ 지도를 불러오지 못했어요 (${esc(e.message)})<br>지도 버튼을 다시 누르면 다시 받아요.</div>`); });
   }
   function render() {

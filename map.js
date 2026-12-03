@@ -1,10 +1,10 @@
 // 🗺 지도 (수도권 / 서울 / 광주) — 확대·축소·이동, 앱 경로의 고속도로 정체 색칠·IC·신도시 표시
-// 자료: map-data.js (통계청 2018 시군구 경계, 한강 © OpenStreetMap). index.html이 지도 화면을 열 때 불러옴
+// 자료: map-data-<지도>.js (통계청 2018 시군구 경계, 한강 © OpenStreetMap). index.html이 처음 볼 지도만 먼저 불러오고 나머지는 뒤에서 받음
 (function () {
   'use strict';
   if (window.MapView) return; // 이미 준비됨 (시간 초과 뒤 늦게 도착한 파일이 다시 실행돼도 지도를 새로 만들지 않음)
   const D = window.MAP_DATA;
-  if (!D || !D.proj) return; // 지도 자료(map-data.js)를 받지 못했으면 오류 없이 멈춤 → index.html이 알아채고 다시 받음
+  if (!D || !D.proj) return; // 지도 자료(map-data-*.js)를 받지 못했으면 오류 없이 멈춤 → index.html이 알아채고 다시 받음
   const NS = 'http://www.w3.org/2000/svg';
   const P = D.proj;
   const px = lng => (lng - P.lng0) * P.kx, py = lat => (P.lat0 - lat) * P.ky;
@@ -307,7 +307,7 @@
     if (W) { wxSides(); layout(); }
   }
   let locEl = null, follow = false, followK = 0, manualAt = 0; // 따라가기, 손으로 방향을 고른 때 (10분 동안 자동 맞춤 안 함)
-  const LAYERS = ['sudo', 'seoul', 'incheon', 'suwon', 'gwangju', 'korea'].filter(n => D[n]);
+  const LAYERS = ['sudo', 'seoul', 'incheon', 'suwon', 'gwangju', 'korea']; // 자료(D[이름])는 지도마다 따로 와서 처음엔 일부만 있을 수 있음
   // 처음 보이는 범위 [서경, 남위, 동경, 북위]: 수도권은 파주~평택·안성, 김포·인천~이천 / 서울은 25개 구 / 인천은 8개 구(영종도 포함, 강화·옹진 제외) /
   // 수원은 4개 구 / 전국은 인천~광주 경로 전체
   const BOX = { sudo: [126.60, 36.95, 127.55, 37.93], seoul: [126.77, 37.43, 127.19, 37.70], incheon: [126.38, 37.36, 126.80, 37.63], suwon: [126.92, 37.21, 127.09, 37.35],
@@ -340,8 +340,7 @@
     el('stop', { offset: '0%', 'stop-color': 'var(--mv-sea1)' }, rg); el('stop', { offset: '100%', 'stop-color': 'var(--mv-sea2)' }, rg);
     el('rect', { class: 'sea', x: 0, y: 0, width: '100%', height: '100%' }, svg);
     world = el('g', {}, svg);
-    for (const name of LAYERS) { layers[name] = buildLayer(name); world.appendChild(layers[name]); }
-    if (layers.korea) world.insertBefore(layers.korea, world.firstChild); // 전국 지도는 맨 아래: 다른 지도로 날아갈 때 바닥에 깔림
+    // 지도 층은 처음 보일 때(또는 한가할 때) 하나씩 그림 (ensureLayer) → 지도 여는 시간 줄이기
     // 고속도로는 앱 경로(서울·인천·수원 ↔ 광주)가 지나는 구간만 정체 색으로 그림 (이름표 아래에 깔려서 글자를 가리지 않음)
     trafG = el('g', { class: 'traffic' }, world);
     labelG = el('g', { class: 'labels' }, svg);
@@ -916,6 +915,36 @@
     return best;
   }
 
+  // 지도 층을 처음 필요할 때 그림 (자료가 아직 없으면 false). 이름표(시·구 이름)도 이때 만듦
+  function ensureLayer(name) {
+    if (layers[name]) return true;
+    if (!D[name] || !world) return false;
+    const g = layers[name] = buildLayer(name);
+    if (name !== cur) g.style.display = 'none';
+    world.insertBefore(g, name === 'korea' ? world.firstChild : trafG); // 전국 지도는 맨 아래: 다른 지도로 날아갈 때 바닥에 깔림. 정체 선·이름표는 늘 위
+    if (name === 'sudo') korSuwon();
+    const n0 = labels.length;
+    regionLabels(name);
+    if (name !== cur) for (const o of labels.slice(n0)) { o.vis = false; if (o.g) { o.g.classList.add('off'); o.offSet = true; } }
+    labels.sort((a, b) => b.pri - a.pri);
+    return true;
+  }
+  // 한가할 때 아직 안 그린 지도(자료가 온 것)를 하나씩 그려 둠 → 나중에 바꿀 때 바로 보임. 움직이는 중에는 미룸
+  function idleBuild() {
+    clearTimeout(idleBuild.t);
+    idleBuild.t = setTimeout(() => (window.requestIdleCallback || (f => f()))(() => {
+      if (anim) return idleBuild();
+      const n = LAYERS.find(x => D[x] && !layers[x]); if (!n) return;
+      ensureLayer(n); idleBuild();
+    }, { timeout: 3000 }), 800);
+  }
+  // 전국 지도에 수원시 칠하기: 수도권 지도 자료가 전국보다 늦게 와도 그 뒤에 더함
+  function korSuwon() {
+    const land = layers.korea && layers.korea.querySelector('.land'), sw = D.sudo && D.sudo.regions.find(r => r.n === '수원시');
+    if (!land || !sw || land.querySelector('.rg.suwon')) return;
+    const p = el('path', { d: sw.d, class: 'rg suwon' }, land); p.dataset.n = '수원시';
+    if (geo.korea) geo.korea.push({ el: p, d0: sw.d, closed: true, rings: null });
+  }
   function buildLayer(name) {
     const L = D[name], g = el('g', { class: 'lyr lyr-' + name });
     const land = el('g', { class: 'land' }, g);
@@ -947,12 +976,13 @@
     if (o.nameEl) o.nameEl.style.display = o.named ? '' : 'none';
   }
   function dropG(o) { if (!o.g || !o.make) return; o.g.remove(); o.g = null; o.nameEl = null; o.offSet = undefined; }
-  function buildLabels() {
-    // 이름표 자리를 직접 정한 곳 (섬이 많은 인천은 본토 쪽, 서울은 한강 위 중앙)
+  // 이름표 자리를 직접 정한 곳 (섬이 많은 인천은 본토 쪽, 서울은 한강 위 중앙)
+  const AT = { sudo: { '인천광역시': [37.455, 126.700], '서울특별시': [37.585, 126.985], '화성시': [37.160, 126.900], '군포시': [37.322, 126.918], '의왕시': [37.352, 127.000] } };
+  // 시·구 이름표: 그 지도 층을 그릴 때 만듦 (ensureLayer)
+  function regionLabels(name) {
     // 서울·광주 지도: 주요 지역과 맞닿은 주변 시·군 이름만
-    const touches = {}; for (const name of LAYERS) touches[name] = new Set(D[name].borders.map(b => b.p.split('|')).filter(p => p.some(x => !x.startsWith('~'))).flat().filter(x => x.startsWith('~')));
-    const AT = { sudo: { '인천광역시': [37.455, 126.700], '서울특별시': [37.585, 126.985], '화성시': [37.160, 126.900], '군포시': [37.322, 126.918], '의왕시': [37.352, 127.000] } };
-    for (const name of LAYERS) for (const r0 of D[name].regions) {
+    const touches = new Set(D[name].borders.map(b => b.p.split('|')).filter(p => p.some(x => !x.startsWith('~'))).flat().filter(x => x.startsWith('~')));
+    for (const r0 of D[name].regions) {
       if (name === 'korea') { // 전국: 도 이름만 (특별시·광역시는 아래 도시 점으로)
         if (/(특별시|광역시|특별자치시)$/.test(r0.n)) continue;
         const o = addLabel({ layer: name, x: r0.x, y: r0.y, cls: 'prov', pri: 7, minK: 0, always: true });
@@ -962,19 +992,22 @@
       const at = AT[name] && AT[name][r0.n], r = at ? { ...r0, x: px(at[1]), y: py(at[0]) } : r0;
       const nb = r.n.startsWith('~');
       if (nb && name === 'sudo') continue; // 수도권 지도에서는 주변 시·군 이름 생략
-      if (nb && !touches[name].has(r.n)) continue; // 서울·광주 지도: 맞닿은 시·군만
+      if (nb && !touches.has(r.n)) continue; // 서울·광주 지도: 맞닿은 시·군만
       const cls = nb ? 'nbl' : GU_MAP.has(name) || (name === 'gwangju' && GJ_GU.has(r.n)) ? 'gu' : r.n === '서울특별시' ? 'big' : r.n === '인천광역시' ? 'inch' : 'city';
       const tiny = cls === 'city' && r.a < 100; // 과천·군포·의왕·구리·광명·오산 같은 작은 시
       const o = addLabel({ layer: name, x: r.x, y: r.y, cls: cls + (tiny ? ' tiny' : ''), pri: nb ? 1 : cls === 'big' || cls === 'inch' ? 10 : 7 + Math.min(2, r.a / 300), minK: 0, always: !nb, n: r.n, sf: tiny ? 10.5 / 13.5 : null });
       el('text', {}, o.g).textContent = nb || name === 'seoul' ? short(r.n) : r.n === '서울특별시' || r.n === '인천광역시' ? r.n : r.n;
       o.w = (o.g.firstChild.textContent.length * (cls === 'big' || cls === 'inch' ? 17 : cls === 'city' ? 13.5 : cls === 'gu' ? 13 : 11)) + 6; o.h = cls === 'big' || cls === 'inch' ? 22 : 18;
+      if (name === 'seoul' && cls === 'nbl') { const len = Math.hypot(o.x, o.y) || 1, R = Math.min(len, 17); o.x = o.x / len * R; o.y = o.y / len * R; } // 서울 지도: 주변 시 이름은 서울 둘레에 오도록 서울 쪽으로 당김
     }
-    // 서울 지도: 주변 시 이름은 서울 둘레에 오도록 서울 쪽으로 당김
-    labels.filter(o => o.layer === 'seoul' && o.cls === 'nbl').forEach(o => {
-      const len = Math.hypot(o.x, o.y) || 1, R = Math.min(len, 17);
-      o.x = o.x / len * R; o.y = o.y / len * R;
-    });
-    // 신도시
+    // 전국: 경로 옆 주요 도시 (서울·광주는 강조)
+    if (name === 'korea') for (const [n, lat, lng] of KCITY) {
+      const o = addLabel({ layer: 'korea', x: px(lng), y: py(lat), cls: 'kcity' + (n === '서울' || n === '광주' ? ' end' : ''), pri: 9, minK: 0, n });
+      el('circle', { r: n === '서울' || n === '광주' ? 4.6 : 3.4 }, o.g); el('text', { x: 7, y: 0.5 }, o.g).textContent = n;
+      o.w = n.length * 12 + 12; o.h = 16; o.ox = o.w / 2 - 5;
+    }
+  }
+  function buildLabels() {
     // 신도시: 점은 항상, 이름표는 오른쪽 → 안 되면 왼쪽 → 그래도 겹치면 이름표만 숨김(확대하면 나타남)
     for (const [n, lat, lng] of TOWNS) {
       const o = addLabel({ layer: 'sudo', x: px(lng), y: py(lat), cls: 'town', pri: 6, minK: 0 });
@@ -1000,12 +1033,6 @@
           make: q => { el('circle', { r: 3.2 }, q.g); el('text', { x: 6, y: 0.5 }, q.g).textContent = q.tap.ic; } });
         o.w = s.n.length * 9 + 10; o.h = 14; o.ox = o.w / 2 - 4;
       }
-    }
-    // 전국: 경로 옆 주요 도시 (서울·광주는 강조)
-    if (D.korea) for (const [n, lat, lng] of KCITY) {
-      const o = addLabel({ layer: 'korea', x: px(lng), y: py(lat), cls: 'kcity' + (n === '서울' || n === '광주' ? ' end' : ''), pri: 9, minK: 0, n });
-      el('circle', { r: n === '서울' || n === '광주' ? 4.6 : 3.4 }, o.g); el('text', { x: 7, y: 0.5 }, o.g).textContent = n;
-      o.w = n.length * 12 + 12; o.h = 16; o.ox = o.w / 2 - 5;
     }
     // 광주 지도: 광주시청·삼능아파트 (항상 표시)
     for (const [n, lat, lng, icon] of GJ_POI) {
@@ -1367,14 +1394,24 @@
     const inBox = (n, padPx) => { const b = bounds[n]; if (!b) return false; const p = padPx / cam.k; return cx >= b.x0 - p && cx <= b.x1 + p && cy >= b.y0 - p && cy <= b.y1 + p; };
     let to = cur;
     // 위 지도가 이 배율까지 확대할 수 없으면(전국은 처음 크기의 14배까지) 끌어도 넘어가지 않음 (넘어가면 화면이 갑자기 축소되므로)
-    while (PARENT[to] && layers[PARENT[to]] && cam.k <= kMax(PARENT[to]) && (cam.k < fits[to].k * 0.85 || !inBox(to, 30))) to = PARENT[to];
-    for (let go = true; go;) { go = false; for (const c of CHILD[to] || []) if (layers[c] && fits[c] && cam.k >= fits[c].k && inBox(c, 0)) { to = c; go = true; break; } }
+    while (PARENT[to] && D[PARENT[to]] && cam.k <= kMax(PARENT[to]) && (cam.k < fits[to].k * 0.85 || !inBox(to, 30))) to = PARENT[to];
+    for (let go = true; go;) { go = false; for (const c of CHILD[to] || []) if (D[c] && fits[c] && cam.k >= fits[c].k && inBox(c, 0)) { to = c; go = true; break; } }
     if (to === cur) return;
     show(to, false, live ? 'live' : 'keep');
     toast(`${LNAME[to]} 지도`);
   }
   // keep: 지도 연계로 바뀜 → 카메라는 그대로 ('live'는 손가락을 대고 있는 중이라 이름표는 손을 뗀 뒤에)
+  let showWant = null; // 자료를 받는 중인 지도 (받으면 그 지도로)
   function show(name, smooth, keep) {
+    if (!ensureLayer(name)) { // 이 지도 자료를 아직 받지 못함: index.html에 부탁하고, 오면 바꿈
+      showWant = name;
+      if (!ctx.needLayer) return;
+      toast(`${LNAME[name]} 지도 받는 중…`);
+      ctx.needLayer(name).then(() => { if (showWant === name && ensureLayer(name)) { showWant = null; show(name, smooth, keep === 'live' ? 'keep' : keep); } },
+        () => { if (showWant === name) { showWant = null; toast(`${LNAME[name]} 지도를 받지 못했어요 · 다시 눌러 보세요`); } });
+      return;
+    }
+    showWant = null;
     const from = cur;
     cur = name;
     segEl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === name));
@@ -1421,7 +1458,7 @@
 
   window.MapView = {
     open(container, context) {
-      if (!built) { box = container; ctx = context || {}; if (ctx.dir) dir = ctx.dir(); build(); show(cur, false); }
+      if (!built) { box = container; ctx = context || {}; if (ctx.dir) dir = ctx.dir(); if (!D[cur]) cur = LAYERS.find(n => D[n]) || cur; build(); show(cur, false); idleBuild(); }
       else { if (ctx.dir) setDir(ctx.dir(), 'sync'); if (W) layout(); } // 사고·정체 화면에서 고른 방향과 맞춤
       locStart(); // 지도를 보는 동안만 위치 받기 (처음 한 번 권한 창)
       mapShown = true; wakeSync();
@@ -1445,5 +1482,6 @@
     facData() { if (!built) return; for (const o of labels) if (o.rest) restText(o); if (facSel && facSel !== 'fav') facSync(); else if (facSel === 'fav') favSync(); if (W) layout(); },
     favs() { if (built && facSel === 'fav') { favSync(); if (W) layout(); } }, // 즐겨찾기를 넣거나 빼면
     region(n) { if (built && LAYERS.includes(n) && n !== cur) { stopFollow(); show(n, false); } }, // 메인 화면 날씨를 눌렀을 때 그 지도로
+    dataReady() { if (built) idleBuild(); }, // 다른 지도 자료가 뒤에서 도착하면 한가할 때 미리 그려 둠
   };
 })();
