@@ -4300,7 +4300,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1203-10'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
+  const MAP_VER = '1203-11'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
   let mapLoading = null;
   // async = false: 여러 파일을 동시에 받되, 실행은 넣은 순서대로 (지도 자료 → map.js)
   const loadScript = src => { const s = document.createElement('script'); s.src = src; s.async = false; s.dataset.map = '1';

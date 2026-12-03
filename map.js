@@ -362,6 +362,8 @@
       <div class="mv-attr">경계 통계청(2018)<br>강·위치 © OpenStreetMap<br><span class="mv-ver"></span></div>
       <div class="mv-toast" hidden></div>
       <div class="mv-zoom">${navigator.geolocation ? '<button data-z="me" title="내 위치">◎</button>' : ''}<button data-z="in" title="확대">＋</button><button data-z="out" title="축소">−</button><button data-z="fit" title="처음 크기로">⟲</button></div>`;
+    // 위쪽 메뉴(지도·방향·보이기·시설·즐겨찾기·교통/날씨·출처)를 누르면 아래 상세 창은 닫음. 확대·축소·내 위치·따라가기는 창을 보면서 쓰니까 그대로
+    ui.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.closest('.mv-zoom, .mv-loc') && ctx.onTap) ctx.onTap(); }, true);
     segEl = ui.querySelector('.mv-seg'); scaleEl = ui.querySelector('.mv-scale');
     segEl.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { stopFollow(); show(b.dataset.m, true); } });
     dirEl = ui.querySelector('.mv-dir'); tfInfo = ui.querySelector('.mv-tfinfo');
