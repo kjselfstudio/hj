@@ -410,6 +410,7 @@
   .wx-srcs { display: flex; gap: 4px; padding: 0 12px 8px; }
   .wx-srcs button { flex: 1; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); font-weight: 800; font-size: 12.5px; padding: 6px 0; border-radius: 999px; }
   .wx-srcs button.on { background: #2f7bff; border-color: #2f7bff; color: #fff; }
+  .wxswap .wx-body { opacity: .45; transition: opacity .15s; } /* 출처를 바꾸고 새 자료를 받는 동안 */
   .wx-body .muted { color: var(--mv-muted, #8b94a3); padding: 6px 0; }
   .wx-body .ic { font-size: 18px; line-height: 1; }
   .wx-body .ic.big { font-size: 30px; }
@@ -3372,6 +3373,22 @@
     else if (roads.some(rd => jam.err[rd])) text += ' · ⚠ 일부 실패';
     return { segs, base: mapLinkSets[dir].base, info: { text, loading: jam.loading } };
   }
+  // 지도 노선 이름표용: 노선마다 그려진 경로선(정체 색칠과 같은 모양). 한 경로에서 같은 노선이 이어지는 구간은 한 줄로
+  function mapRoadLines() {
+    const out = [], seen = new Set();
+    for (const r of EV_ROUTES) {
+      let cur = null;
+      for (const s of r.segs) {
+        const key = s.road + '|' + s.path.map(p => p.join(',')).join(';'); // 경로마다 따로 만든 같은 구간(장성JC~광주 등)은 한 번만
+        if (seen.has(key)) { cur = null; continue; }
+        seen.add(key);
+        const P = mapShape(s);
+        if (cur && cur.road === s.road) for (let k = 1; k < P.length; k++) cur.pts.push(P[k]);
+        else { cur = { road: s.road, pts: P.slice() }; out.push(cur); }
+      }
+    }
+    return out.map(c => ({ name: roadName(c.road), pts: c.pts }));
+  }
   function mapTrafficPaint() { if (state.mode === 'map' && window.MapView && window.MapView.traffic) window.MapView.traffic(); }
   // 지금 보고 있는 지도 지역: 그 지역을 지나는 노선을 먼저 받음. 노선 전체(경부선은 20~45초)를 기다리지 않게
   // 자료가 없거나 10분 넘었을 때만 지역 범위(좌표 사각형)로 좁혀 먼저 받아 칠하고(광주 호남선 약 5초), 노선 전체는 뒤에서 이어 받음
@@ -4183,7 +4200,7 @@
   });
 
   // 🗺 지도: 처음 열 때만 지도 자료(map-data.js)와 그리는 코드(map.js)를 불러옴
-  const MAP_VER = '1203-1'; // 지도 파일(map.js·map-data.js) 버전
+  const MAP_VER = '1203-2'; // 지도 파일(map.js·map-data.js) 버전
   let mapLoading = null;
   // async = false: 여러 파일을 동시에 받되, 실행은 넣은 순서대로 (map-data.js → map.js)
   const loadScript = src => { const s = document.createElement('script'); s.src = src; s.async = false; s.dataset.map = '1';
@@ -4791,7 +4808,11 @@
     clearTimeout(wxPaintT);
     wxPaintT = setTimeout(() => {
       if (state.mode === 'map' && window.MapView && window.MapView.weather) window.MapView.weather();
-      if (mapSheet.wx && mapSheet.el && WC[mapSheet.wx]) mapSheet.el.innerHTML = wxCityHtml(mapSheet.wx, wxGrid(WC[mapSheet.wx][0], WC[mapSheet.wx][1]));
+      const el = mapSheet.wx && mapSheet.el;
+      if (el && WC[mapSheet.wx] && !(el.classList.contains('wxswap') && wxCityPending(mapSheet.wx))) { // 출처를 바꾼 뒤 아직 자료가 없으면 이전 내용 그대로
+        el.innerHTML = wxCityHtml(mapSheet.wx, wxGrid(WC[mapSheet.wx][0], WC[mapSheet.wx][1]));
+        el.classList.remove('wxswap'); el.style.minHeight = '';
+      }
     }, 250);
   }
   // 지도에 넘기는 날씨: 도시 표, 특보, 이전 발표 자료로 대신 보여 주는 중이면 그 발표 시각
@@ -4808,7 +4829,16 @@
   }
   function wxSet(o) {
     if ('on' in o) { wx.on = !!o.on; store.set('wx.on', wx.on ? '1' : '0'); wx.src = 'kma'; if (!wx.on) { clearTimeout(wx.timer); if (mapSheet.wx) mapSheetClose(); } } // 날씨를 켤 때마다 기상청부터
-    if (o.src && WX_SRCS.some(s => s[0] === o.src) && o.src !== wx.src) { wx.src = o.src; wx.err = ''; if (mapSheet.wx) wxCityLoad(mapSheet.wx); }
+    if (o.src && WX_SRCS.some(s => s[0] === o.src) && o.src !== wx.src) {
+      wx.src = o.src; wx.err = '';
+      if (mapSheet.wx && mapSheet.el) {
+        // 도시 창: 새 출처 자료가 올 때까지 이전 내용을 흐리게 두고 높이도 그대로 (받는 중 한 줄로 줄었다가 다시 커지면 창이 사라졌다 나타나 보임)
+        const el = mapSheet.el;
+        el.querySelectorAll('[data-wsrc]').forEach(b => b.classList.toggle('on', b.dataset.wsrc === o.src));
+        if (wxCityPending(mapSheet.wx)) { el.style.minHeight = el.offsetHeight + 'px'; el.classList.add('wxswap'); }
+        wxCityLoad(mapSheet.wx);
+      }
+    }
     mapWeatherPaint(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule();
     if (o.city) wxCityOpen(o.city);
   }
@@ -4835,6 +4865,12 @@
     if (wx.src === 'kma') Promise.allSettled([wxUltra(g), wxVil(g), wxMid(c[2], c[3])]).then(done);
     else omFetch(wx.src, [name]).then(done, e => { if (!isAbort(e)) { wx.err = e.message; done(); } });
     wxWarn().then(done, () => {});
+  }
+  // 고른 출처의 도시 자료가 아직 없고 오류도 없음 (받는 중)
+  function wxCityPending(name) {
+    if (wx.err) return false;
+    if (wx.src !== 'kma') return !omRows(name);
+    const c = WC[name], g = wxGrid(c[0], c[1]); return !vilUsable(wx.vil.get(gkey(g))) && !wxNow(g, 0);
   }
   const wxSrcTabs = () => `<div class="wx-srcs">${WX_SRCS.map(([k, l]) => `<button data-wsrc="${k}" class="${wx.src === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const PROV = { sudo: ['서울', '인천', '경기'], cn: ['충청남도', '대전', '세종'], jb: ['전라북도', '전북'], gj: ['광주', '전라남도'] }; // 이 도시가 속한 시·도 특보만
@@ -5090,7 +5126,7 @@
     wx.on = true; store.set('wx.on', '1'); mapPendingRegion = b.dataset.go;
     $('[data-mode=map]').click();
   });
-  const mapCtx = { roads: ROAD_LINES, marks: TR_MARKS, traffic: mapTraffic, cams: mapCams, onCam: mapOnCam, onIc: mapOnIc, onTap: mapSheetClose, onRegion: mapRegionSet,
+  const mapCtx = { roads: ROAD_LINES, marks: TR_MARKS, traffic: mapTraffic, roadLines: mapRoadLines, cams: mapCams, onCam: mapOnCam, onIc: mapOnIc, onTap: mapSheetClose, onRegion: mapRegionSet,
     weather: mapWeather, onWx: wxSet,
     dir: () => listDir, onDir: d => { listDir = d; }, // 지도 하행/상행(손으로·자동)을 사고·정체 화면도 같이 씀
     rests: mapRests, restEv: mapRestEv, onRest: mapOnRest, incidents: mapIncidents, onInc: mapOnInc, big: () => mapBig,

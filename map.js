@@ -193,6 +193,7 @@
   .mv .lbl.town circle.halo { fill: var(--mv-town); opacity: .28; }
   .mv .lbl.shield rect { fill: var(--mv-road); }
   .mv .lbl.shield text { font-size: 9.5px; font-weight: 800; fill: #1b1206; stroke: none; }
+  .mv .lbl.road text { font-size: 11px; font-weight: 800; fill: var(--mv-ictx); letter-spacing: -.2px; stroke-width: 3.5px; }
   .mv .lbl.off { display: none; }
   .mv-ui { position: absolute; pointer-events: none; inset: 0; }
   .mv-ui > * { pointer-events: auto; }
@@ -433,7 +434,52 @@
     if (sig !== tfSig) { tfSig = sig; tfParts = parts; tfKey = ''; tfRender(); } // 색이 그대로면 선은 다시 그리지 않음 (안내 글만 바뀜)
     if (!camsDone && ctx.cams) { const list = ctx.cams(); if (list) { camsDone = true; addCamLabels(list); } } // CCTV 목록은 늦게 올 수 있음
     if (!restsDone && ctx.rests) { restsDone = true; addRestLabels(ctx.rests() || []); }
+    if (!roadsDone && ctx.roadLines) { roadsDone = true; addRoadLabels(ctx.roadLines() || []); }
     syncIncidents();
+  }
+  // ---------- 노선 이름(호남선·경부선…): 확대했을 때만, 경로선을 따라 기울여서. 가장 낮은 순위라 다른 이름표와 겹치면 숨김, 누를 수 없음 ----------
+  // 노선 위에 가장 촘촘한 간격(RD_STEP km)으로 자리를 찍어 두고, 자리마다 '그 자리를 쓰는 가장 넓은 간격'을 정함.
+  // 간격 S km인 자리는 화면에서 RD_GAP px 넘게 벌어질 만큼(배율 k ≥ RD_GAP/S) 확대했을 때 나옴 → 어느 배율에서나 이름 사이가 약 220~440px
+  let roadsDone = false;
+  const RD_R = { korea: 3, sudo: 2, seoul: 2, gwangju: 2 }; // 처음 크기 대비 이 배율부터
+  const RD_STEP = { korea: 8, sudo: 2, seoul: 1, gwangju: 1 };
+  const RD_GAP = 220;
+  const RD_TRY = [0, 45, -45, 90, -90]; // 자리가 막히면 선을 따라 화면에서 이만큼(px) 비켜 봄 (광주처럼 CCTV 아이콘이 선 위에 많은 곳)
+  function makeRoad(o) { el('text', { transform: `rotate(${o.ang.toFixed(1)})` }, o.g).textContent = o.rd; o.angSet = o.ang; }
+  // 노선 위 s km 자리의 기울기(도)와 글자를 감싸는 상자 크기
+  function roadAt(o, s) {
+    const ln = o.ln, [x, y] = ln.at(s), [ax, ay] = ln.at(s - o.hw), [bx, by] = ln.at(s + o.hw);
+    let ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI; if (ang > 90) ang -= 180; else if (ang < -90) ang += 180; // 글자가 뒤집히지 않게
+    const c = Math.abs(Math.cos(ang * Math.PI / 180)), sn = Math.abs(Math.sin(ang * Math.PI / 180));
+    return { x, y, ang, w: o.tw * c + o.th * sn, h: o.tw * sn + o.th * c };
+  }
+  function addRoadLabels(list) {
+    for (const { name, pts } of list) {
+      const q = []; for (const [lat, lng] of pts) { const x = px(lng), y = py(lat), l = q[q.length - 1]; if (!l || Math.abs(l[0] - x) + Math.abs(l[1] - y) > 0.01) q.push([x, y]); }
+      if (q.length < 2) continue;
+      const cum = [0]; for (let i = 1; i < q.length; i++) cum.push(cum[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
+      const L = cum[cum.length - 1];
+      const at = s => {
+        s = Math.max(0, Math.min(L, s)); let lo = 1, hi = q.length - 1;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < s) lo = mid + 1; else hi = mid; }
+        const i = lo, t = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
+        return [q[i - 1][0] + (q[i][0] - q[i - 1][0]) * t, q[i - 1][1] + (q[i][1] - q[i - 1][1]) * t];
+      };
+      const ln = { at, L };
+      for (const layer of LAYERS) {
+        const S = RD_STEP[layer], b = BOX[layer], m0 = 0.1, x0 = px(b[0] - m0), x1 = px(b[2] + m0), y0 = py(b[3] + m0), y1 = py(b[1] - m0);
+        for (let m = 0, s0 = Math.min(L / 2, S / 2); s0 + m * S <= L; m++) {
+          const s = s0 + m * S, [x, y] = at(s);
+          if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+          let lv = 0; while (lv < 7 && m % (2 << lv) === 0) lv++; // m이 2^lv로 나뉠수록 넓은 간격의 자리 (0번은 가장 넓음)
+          const o = addLabel({ layer, x, y, cls: 'road', pri: 0.5, minK: RD_R[layer], kAbs: RD_GAP / (S * (1 << lv)), rd: name, make: makeRoad });
+          o.ln = ln; o.s = s; o.hw = S * 0.3; o.tw = name.length * 11 + 4; o.th = 14;
+          const p = roadAt(o, s); o.ang = o.ang0 = p.ang; o.w = o.w0 = p.w; o.h = o.h0 = p.h;
+        }
+      }
+    }
+    labels.sort((a, b) => b.pri - a.pri);
+    if (W) layout();
   }
   // 크게 확대(2.5배 넘게)했을 때는 화면과 그 둘레 한 화면씩 안의 선 조각만 그림 (휴대폰이 경로 전체를 매번 다시 그리지 않게).
   // 움직임이 멈출 때(layout) 다시 고름
@@ -980,6 +1026,7 @@
   // 이 이름표를 지금 숨길지: 다른 지도·아직 나올 배율이 아님·다른 방향·꺼 둔 종류·날씨 화면·시설/즐겨찾기 고르기
   function hiddenBy(o, r, wxOn) {
     if (o.layer !== cur) return true;
+    if (o.rd) return wxOn || !!facSel || r < o.minK || cam.k < o.kAbs; // 노선 이름: 날씨·시설·즐겨찾기 화면에서는 숨김
     if (o.fav) return wxOn || facSel !== 'fav';
     if (o.rest) {
       if (wxOn || (o.rdir && o.rdir !== dir)) return true;
@@ -1003,6 +1050,7 @@
     const eachCell = (b, f) => { for (let gx = Math.floor(b.x0 / CELL), gx1 = Math.floor(b.x1 / CELL); gx <= gx1; gx++) for (let gy = Math.floor(b.y0 / CELL), gy1 = Math.floor(b.y1 / CELL); gy <= gy1; gy++) if (f(gx * 4096 + gy)) return true; return false; };
     const hit = b => eachCell(b, k => { const a = grid.get(k); return !!a && a.some(p => b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0); });
     const place = b => { eachCell(b, k => { const a = grid.get(k); if (a) a.push(b); else grid.set(k, [b]); }); };
+    const rdAt = new Map(); // 노선 이름별로 놓인 화면 자리
     // 처음 크기 근처에서는 시·구 이름을 조금 작게 (휴대폰 폭에 다 들어가게). 확대하면 원래 크기
     const small = r < 1.6; root.classList.toggle('lblsm', small);
     root.classList.toggle('deep', r > 2.5 || cur === 'korea' && r > 1.5); // 그림자 끄기 (전국은 땅이 넓어서 더 일찍)
@@ -1038,6 +1086,18 @@
         if (!o.side) wxSides();
         const b = sideBox(o.anchor.box, o.side || 'r', o.w * LS, o.h * LS);
         o.dx = (b.x0 + b.x1) / 2 - sx; o.dy = (b.y0 + b.y1) / 2 - sy; place(b); o.box = b;
+      } else if (ok && o.rd) {
+        // 노선 이름: 제자리가 막히면 선을 따라 조금씩 비켜 봄(기울기도 그 자리에 맞춤). 같은 이름이 화면에서 가까이(간격의 0.7배 안) 또 나오지 않게
+        const near = (rdAt.get(o.rd) || []), got = RD_TRY.some(d => {
+          const s = o.s + d / cam.k; if (d && (s < 0 || s > o.ln.L)) return false;
+          const p = d ? roadAt(o, s) : { x: o.x, y: o.y, ang: o.ang0, w: o.w0, h: o.h0 };
+          const ex = p.x * cam.k + cam.tx, ey = p.y * cam.k + cam.ty, w = p.w * LS, h = p.h * LS;
+          const b = { x0: ex - w / 2, x1: ex + w / 2, y0: ey - h / 2, y1: ey + h / 2 };
+          if (b.x0 < 0 || b.x1 > W || hit(b) || near.some(q => Math.hypot(q[0] - ex, q[1] - ey) < RD_GAP * 0.7)) return false;
+          place(b); o.box = b; o.dx = ex - sx; o.dy = ey - sy; o.ang = p.ang;
+          near.push([ex, ey]); rdAt.set(o.rd, near); return true;
+        });
+        if (!got) ok = false;
       } else if (ok) {
         const f = (small ? (o.sf || SF[o.cls.split(' ')[0]] || 1) : 1) * LS, w = o.w * f, h = o.h * f;
         const box = (dx, dy) => { const cx = sx + (o.ox || 0) * LS + dx, cy = sy + dy; return { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2, dx, dy }; };
@@ -1051,6 +1111,7 @@
         } else { const b = box(0, 0); if (hit(b)) ok = false; else { place(b); o.box = b; } }
       }
       o.vis = ok; if (ok) ensureG(o); // 처음 보일 때 SVG 만들기
+      if (ok && o.rd && o.angSet !== o.ang) { o.g.firstChild.setAttribute('transform', `rotate(${o.ang.toFixed(1)})`); o.angSet = o.ang; } // 비켜 선 자리의 기울기
       if (o.g && o.offSet !== !ok) { o.g.classList.toggle('off', !ok); o.offSet = !ok; }
     }
     draw();
