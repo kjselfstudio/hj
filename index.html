@@ -2284,14 +2284,19 @@
   const evc = { list: null, loading: null, live: new Map(), err: new Map(),
     favs: store.get('ev.cityFavs', [], isArr).filter(f => isObj(f) && typeof f.id === 'string' && typeof f.name === 'string' && finite(f.lat) && finite(f.lng)) };
   const EVC_LOAD_MAX = 25000; // 충전소 목록 파일 시간 제한: 넘으면 실패로 보고 다음에 지도를 열 때 다시 받음
+  // 충전소 목록이 제대로 들어왔는지 (파일은 받았어도 안에서 오류가 나면 비어 있을 수 있음)
+  const evcOk = () => !!(window.EV_CITY && isArr(window.EV_CITY.s) && window.EV_CITY.s.length > 0); // 0곳도 잘못 받은 것으로 봄
+  // 비었거나 깨진 목록과 그 파일 요소를 지움 (다음에 새로 받게)
+  function evcDrop() { delete window.EV_CITY; evc.list = null; document.querySelectorAll('script[src^="ev-city.js"]').forEach(s => s.remove()); }
   function evcLoad() {
-    if (window.EV_CITY) return Promise.resolve();
+    if (evcOk()) return Promise.resolve();
     if (!evc.loading) {
-      let late = false, t;
-      const got = loadScript(`ev-city.js?v=${MAP_VER}`).then(() => { if (late && state.mode === 'map') mapEvcStart(); }); // 시간 제한 뒤 늦게 와도 지도에 올림
-      got.catch(() => {});
-      const limit = new Promise((_, fail) => { t = setTimeout(() => { late = true; fail(new Error('충전소 목록을 25초 안에 받지 못했어요')); }, EVC_LOAD_MAX); });
-      evc.loading = Promise.race([got, limit]).finally(() => clearTimeout(t)).catch(e => { evc.loading = null; throw e; });
+      if (window.EV_CITY) evcDrop();
+      evc.loading = loadFileOnce('ev-city', `ev-city.js?v=${MAP_VER}`, false, EVC_LOAD_MAX, () => {
+        if (!evcOk()) { evcDrop(); throw new Error('충전소 자료가 비어 있어요'); }
+        // 기다리던 쪽이 시간 제한으로 이미 끝난 뒤 늦게 왔으면(기다리는 쪽 없음) 여기서 지도에 올림
+        if (!evc.loading && state.mode === 'map') mapEvcStart();
+      }).catch(e => { evc.loading = null; throw e; });
     }
     return evc.loading;
   }
@@ -4335,7 +4340,25 @@
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
   const loadScript = (src, ordered = false) => { const s = document.createElement('script'); s.src = src; s.async = !ordered; s.dataset.map = '1';
     // 실패한 요소는 지움 (다시 받을 때 쌓이지 않게)
-    const p = new Promise((ok, fail) => { s.onload = ok; s.onerror = () => { s.remove(); fail(new Error(src + '를 불러오지 못했어요')); }; }); document.head.appendChild(s); return p; };
+    const p = new Promise((ok, fail) => { s.onload = ok; s.onerror = () => { s.remove(); fail(new Error(src + '를 불러오지 못했어요')); }; }); document.head.appendChild(s); p.el = s; return p; };
+  // 파일 하나를 시간 제한을 두고 받기. 시간이 지나도 그 다운로드는 계속 받는 중일 수 있어서,
+  // 다시 부를 때 같은 파일을 또 요청하지 않고 받는 중인 것을 다시 기다림 (중복으로 두 번 받지 않게).
+  // 두 번(약 50초) 기다려도 안 오면 멈춘 것으로 보고 옛 요소를 지운 뒤 새로 요청.
+  // after: 받은 뒤 할 일 (다운로드마다 한 번. 시간 제한이 지난 뒤 늦게 와도 실행됨)
+  let loadingFiles = {};
+  function loadFileOnce(key, src, ordered, max, after) {
+    let f = loadingFiles[key];
+    if (f && f.waits >= 2) { f.el.remove(); f = null; }
+    if (!f) {
+      const p = loadScript(src, ordered), cur = { el: p.el, waits: 0, done: p.then(after) };
+      const clear = () => { if (loadingFiles[key] === cur) delete loadingFiles[key]; };
+      cur.done.then(clear, clear); // 끝나면(성공·실패) 기억에서 지움
+      f = loadingFiles[key] = cur;
+    }
+    f.waits++;
+    let t; const limit = new Promise((_, fail) => { t = setTimeout(() => fail(new Error(`${max / 1000}초 안에 받지 못했어요`)), max); });
+    return Promise.race([f.done, limit]).finally(() => clearTimeout(t));
+  }
   // 지도 파일 받기: 한 번만 (미리 받기와 지도 열기가 같은 요청을 씀).
   // 둘 다 받은 뒤 지도 자료(MAP_DATA)·지도 기능(MapView)이 실제로 생겼는지 확인 (받기는 됐는데 실행 중 오류가 나도 onload는 옴).
   // 실패하면 넣은 스크립트를 지우고 기억도 비워서, 다음에 지도를 열 때 처음부터 다시 받음
@@ -4351,13 +4374,10 @@
     if (window.MAP_DATA && window.MAP_DATA[n]) return Promise.resolve();
     if (!mapLayerP[n]) {
       // 시간이 지난 뒤 늦게 도착해도 그 자료는 씀 (지도에 알려서 한가할 때 미리 그림)
-      const got = loadScript(`map-data-${n}.js?v=${MAP_VER}`, ordered).then(() => {
+      mapLayerP[n] = loadFileOnce('map-' + n, `map-data-${n}.js?v=${MAP_VER}`, ordered, MAP_LAYER_MAX, () => {
         if (!(window.MAP_DATA && window.MAP_DATA[n])) throw new Error('지도 자료가 비어 있어요');
         if (window.MapView && window.MapView.dataReady) window.MapView.dataReady(n);
-      });
-      got.catch(() => {}); // 시간 제한이 먼저 끝난 뒤의 실패는 조용히
-      let t; const late = new Promise((_, fail) => { t = setTimeout(() => fail(new Error('25초 안에 받지 못했어요')), MAP_LAYER_MAX); });
-      mapLayerP[n] = Promise.race([got, late]).finally(() => clearTimeout(t)).catch(e => { delete mapLayerP[n]; throw e; });
+      }).catch(e => { delete mapLayerP[n]; throw e; });
     }
     return mapLayerP[n];
   }
@@ -4372,7 +4392,7 @@
       mapLoading = Promise.race([both, late]).then(res => {
         clearTimeout(lateT); // 먼저 끝났으면 시간 제한 타이머는 치움
         if (window.MAP_DATA && window.MapView) { loadMapRest(); return; } // 준비됨 → 나머지 지도는 뒤에서
-        if (gen === mapGen) { $$('script[data-map]').forEach(s => s.remove()); delete window.MapView; delete window.MAP_DATA; mapLayerP = {}; mapLoading = null; } // 처음부터 다시 받게 정리
+        if (gen === mapGen) { $$('script[data-map]').forEach(s => s.remove()); delete window.MapView; delete window.MAP_DATA; mapLayerP = {}; loadingFiles = {}; mapLoading = null; } // 처음부터 다시 받게 정리
         if (res === 'timeout') throw new Error('30초 안에 받지 못했어요');
         const bad = res.find(x => x.status === 'rejected');
         throw new Error(bad ? bad.reason.message : '지도를 준비하지 못했어요');
