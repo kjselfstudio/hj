@@ -2282,8 +2282,19 @@
     if (evc.list) return evc.list;
     if (!window.EV_CITY || !isArr(window.EV_CITY.s)) return null;
     return evc.list = window.EV_CITY.s.filter(a => isArr(a) && finite(a[2]) && finite(a[3]) && !/test|테스트/i.test(a[1]))
-      .map(a => ({ id: String(a[0]), name: String(a[1]), lat: +a[2], lng: +a[3], addr: String(a[4] || ''), busi: String(a[5] || ''), zs: String(a[6] || ''), ids: a[7] ? String(a[7]).split(',') : [], kw: +a[8] || 0, park: !!a[9] }));
+      .map(a => ({ id: String(a[0]), name: String(a[1]), lat: +a[2], lng: +a[3], addr: String(a[4] || ''), busi: String(a[5] || ''), zs: String(a[6] || ''), ids: a[7] ? String(a[7]).split(',') : [], kw: +a[8] || 0, park: !!a[9],
+        conn: String(a[10] || ''), use: String(a[11] || ''), cau: +a[12] || 0, lim: String(a[13] || '') }));
   }
+  // 이용 제한: limitYn이 'N'이어도 제한 내용에 '버스전용' 등이 있으면 일반 차는 못 씀 (목록을 만들 때와 같은 기준)
+  const EVC_EXCL = /(버스|택시|운수사|직원|임직원|관계자|입주민|사원|회원)\s*전용|버스\s*충전|관계자\s*외|외부(인)?\s*(이용|사용|출입)\s*(불가|금지)|\s외\s*(출입|이용|사용)\s*(불가|제한|금지)/;
+  const EVC_CLOSED = /^\s*(비개방|미개방)/; // 이용시간이 비개방
+  const EVC_CONN = { C: 'DC콤보', N: 'NACS(테슬라)', D: '차데모', A: 'AC3상' };
+  const EVC_CAU = { 1: '택시 차고지라 이용이 어려울 수 있어요', 2: '버스·운수 회사 차고지라 이용이 어려울 수 있어요', 3: '차량기지라 이용이 어려울 수 있어요',
+    4: '자동차 전시장·서비스센터라 영업시간에만 쓸 수 있을 수 있어요', 5: '이용이 제한될 수 있어요 (안내문 확인)' };
+  const evcConnText = st => [...(st.conn || '')].map(c => EVC_CONN[c]).filter(Boolean).join(' · ');
+  // 주의(⚠)와 운영기관 안내(ℹ)는 따로: 주의가 없어도 '어댑터 사용 불가' 같은 안내는 보여 줌. '제한없음' 같은 뜻 없는 값은 숨김
+  const evcLimText = st => { const t = (st.lim || '').trim(); return !t || /^(제한\s*없음|없음|해당\s*없음|-+|\.)$/.test(t) ? '' : t; };
+  const evcNote = st => [st.cau ? `⚠ ${EVC_CAU[st.cau] || EVC_CAU[5]}` : '', evcLimText(st) ? `ℹ ${esc(evcLimText(st))}` : ''].filter(Boolean).join('<br>');
   const evcById = id => (mapEvCity() || []).find(s => s.id === id) || evc.favs.find(f => f.id === id) || null;
   // 지역 이름: 시군구코드 앞자리(11 서울·28 인천·41 수원·12 광주) + 주소 첫 낱말(구)
   const evcArea = st => `${({ '11': '서울', '28': '인천', '41': '수원', '12': '광주' })[st.zs.slice(0, 2)] || ''} ${(/(?:^|\s)(\S+[구군])(?=\s|$)/.exec(st.addr) || ['', ''])[1]}`.trim();
@@ -2301,7 +2312,7 @@
         if (!(parseFloat(r.output) > 100)) continue; // 100kW 넘는 충전기만 (목록과 같은 기준)
         useTime = useTime || String(r.useTime || '');
         chargers.set(String(r.chgerId), { chgerId: String(r.chgerId), chgerType: String(r.chgerType || ''), output: String(r.output || ''), powerType: String(r.powerType || ''),
-          limitYn: r.limitYn === 'Y', limitDetail: String(r.limitDetail || ''), stat: String(r.stat || '9'), statUpdDt: String(r.statUpdDt || '') });
+          limitYn: r.limitYn === 'Y' || EVC_EXCL.test(String(r.limitDetail || '')) || EVC_CLOSED.test(String(r.useTime || '')), limitDetail: String(r.limitDetail || (EVC_CLOSED.test(String(r.useTime || '')) ? '비개방' : '')), stat: String(r.stat || '9'), statUpdDt: String(r.statUpdDt || '') });
       }
       const v = { t: Date.now(), chargers, useTime };
       evc.live.set(st.id, v); evc.err.delete(st.id);
@@ -2311,16 +2322,16 @@
   // 충전 화면 카드·지도 창이 쓰는 모양 (휴게소 카드와 같은 계산: cardStats)
   function evcCard(st) {
     const v = evc.live.get(st.id);
-    return { key: 'evc|' + st.id, city: true, id: st.id, base: st.name, dir: '', abs: 'none', road: '', area: evcArea(st), lat: st.lat, lng: st.lng, fav: true,
+    return { key: 'evc|' + st.id, city: true, id: st.id, base: st.name, dir: '', abs: 'none', road: '', area: evcArea(st), lat: st.lat, lng: st.lng, fav: true, note: evcNote(st),
       stations: [{ statId: st.id, name: st.name, lat: st.lat, lng: st.lng, z: '', busiNm: st.busi, chargers: v ? v.chargers : null, liveT: v ? v.t : 0 }] };
   }
   const isEvcFav = id => evc.favs.some(f => f.id === id);
   function toggleEvcFav(st) {
     if (isEvcFav(st.id)) evc.favs = evc.favs.filter(f => f.id !== st.id);
-    else evc.favs.push({ id: st.id, name: st.name, lat: st.lat, lng: st.lng, addr: st.addr, busi: st.busi, zs: st.zs, ids: st.ids, kw: st.kw, park: st.park });
+    else evc.favs.push({ id: st.id, name: st.name, lat: st.lat, lng: st.lng, addr: st.addr, busi: st.busi, zs: st.zs, ids: st.ids, kw: st.kw, park: st.park, conn: st.conn, use: st.use, cau: st.cau, lim: st.lim });
     store.set('ev.cityFavs', evc.favs); mapFavPaint();
   }
-  const evcFavCards = () => evc.favs.map(evcCard);
+  const evcFavCards = () => evc.favs.map(f => evcCard((evc.list && evc.list.find(s => s.id === f.id)) || f)); // 목록을 받았으면 최신 정보(커넥터·주의)로
   const cardFav = c => c.city ? isEvcFav(c.id) : isEvFav(c); // 카드 ☆: 도시 충전소 / 휴게소
   // 충전 화면 ⭐ 즐겨찾기: 도심 충전소 상태 (3분 안에 받은 것은 그대로, ↻ 새로고침이면 다시)
   function evcFavRefresh(signal, force) {
@@ -2331,7 +2342,7 @@
   // 지도 ⚡ 이름표: 상태를 받았으면 '⚡사용 가능/전체', 아니면 급속 충전기 수 '⚡4대'
   function evcText(st) {
     const v = evc.live.get(st.id);
-    if (v && Date.now() - v.t < EV_STALE) { const s = cardStats(evcCard(st)); if (s.all) return { txt: `⚡${s.free}/${s.all}`, zero: !s.free, known: true }; }
+    if (v && Date.now() - v.t < EV_STALE) { const s = cardStats(evcCard(st), { noFilter: true }); if (s.all) return { txt: `⚡${s.free}/${s.all}`, zero: !s.free, known: !s.quiet }; } // 하루 넘게 변화 없으면 회색
     return { txt: `⚡${st.ids.length}대`, zero: false, known: false };
   }
   const mapEvcPaint = () => { if (state.mode === 'map' && window.MapView && window.MapView.evCity) window.MapView.evCity(); };
@@ -2377,7 +2388,8 @@
     }
     return dup;
   }
-  function cardStats(card) {
+  // noFilter: 충전 메뉴의 출력·TESLA 필터를 무시 (지도·휴게소 메뉴 숫자). 차량 종류(테슬라 전용 충전기 빼기)는 그대로
+  function cardStats(card, { noFilter = false } = {}) {
     const dup = duplicateStations(card.stations);
     const list = [];
     let hasData = false;
@@ -2387,9 +2399,11 @@
       if (dup.has(st.statId)) continue;
       for (const c of st.chargers.values()) list.push({ c, st });
     }
-    const f = ev.filter;
-    const tiers = new Map(), out = { hasData, tiers, broken: 0, unknown: 0, limited: 0, limitText: '', teslaOnly: { free: 0, all: 0 }, nacs: { free: 0, all: 0 }, dupCount: dup.size, free: 0, all: 0, max: 0 };
+    const f = noFilter ? {} : ev.filter;
+    const tiers = new Map(), out = { hasData, tiers, broken: 0, unknown: 0, limited: 0, limitText: '', teslaOnly: { free: 0, all: 0 }, nacs: { free: 0, all: 0 }, dupCount: dup.size, free: 0, all: 0, max: 0, lastChg: 0, quiet: false };
     for (const { c, st } of list) {
+      // 충전기 쪽 상태가 마지막으로 '바뀐' 시각 (statUpdDt). 쭉 비어 있어도 안 바뀌므로 오래됐다고 고장으로 보지는 않음
+      if (c.stat !== '9') { const m = ymdToMs(c.statUpdDt); if (m > out.lastChg) out.lastChg = m; }
       const kw = kwNum(c);
       const teslaOnly = /테슬라|tesla/i.test(st.busiNm) || c.chgerType === '09';
       const nacs = c.chgerType === '09' || c.chgerType === '10' || teslaOnly;
@@ -2410,6 +2424,8 @@
     out.order = [...tiers.keys()].sort((a, b) => (parseFloat(b) || -1) - (parseFloat(a) || -1));
     // 사용 가능 숫자를 받은 지 10분이 넘었으면(휴대폰에 저장해 둔 예전 숫자) 보여 주지 않음
     // 도시 충전소(liveT)는 충전소마다 받은 시각으로
+    // 모든 충전기가 하루 넘게 상태 변화가 없음: 통신이 끊겼을 수도 있어서 조심 표시만 (숫자는 그대로, 고장으로 세지 않음)
+    out.quiet = out.lastChg > 0 && Date.now() - out.lastChg > 24 * 3600 * 1000;
     out.stale = hasData && card.stations.some(st => st.chargers && (st.liveT ? Date.now() - st.liveT > EV_STALE : (!ev.regions[st.z] || Date.now() - ev.regions[st.z].statusT > EV_STALE)));
     return out;
   }
@@ -2464,6 +2480,7 @@
     if (s.nacs.all) lines.push(`<span class="t">T</span> 테슬라 단자(NACS) 지원 ${fv(s, s.nacs.free)} / ${s.nacs.all}`);
     if (s.teslaOnly.all) lines.push(`<span class="t">T</span> 테슬라 전용 ${fv(s, s.teslaOnly.free)} / ${s.teslaOnly.all} <span style="opacity:.6">(다른 차는 사용 불가)</span>`);
     if (s.limited) lines.push(`🔒 이용 제한 ${s.limited}대${s.limitText ? ` <span style="opacity:.6">(${esc(s.limitText)})</span>` : ''}`);
+    if (s.quiet) lines.push('⚠ 하루 넘게 상태 변화가 없어요 <span style="opacity:.6">(통신이 끊겼을 수 있어요)</span>');
     return lines.join('<br>');
   }
   // 카드 기준 갱신 시각: 이 휴게소가 있는 지역 중 가장 오래된 수신
@@ -2473,9 +2490,11 @@
     const s = Math.round((Date.now() - Math.min(...ts)) / 1000);
     return s < 10 ? '방금 갱신' : s < 60 ? `${s}초 전 갱신` : `${Math.floor(s / 60)}분 전 갱신`;
   }
+  const chgAgo = ms => { const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
   function footHtml(s, card) {
     const parts = ['사용 가능 / 전체'];
     const age = card && cardAge(card); if (age) parts.push(age);
+    if (s.lastChg) parts.push(`상태 변경 ${chgAgo(s.lastChg)}`); // 충전기 쪽 시각 (앱이 받은 시각과 다름)
     if (s.broken) parts.push(`점검·고장 ${s.broken}대`);
     if (s.unknown) parts.push(`상태 미확인 ${s.unknown}대`);
     return parts.join(' · ');
@@ -2483,6 +2502,7 @@
   // 카드 위쪽 요약: "최대 350kW" / "7대 가능"
   const maxText = s => !s.hasData ? '' : s.max ? `최대 ${+s.max.toFixed(1)}kW` : (s.all ? '출력 미확인' : '');
   const availText = s => !s.hasData ? '' : s.stale ? '확인 중…' : `${s.free}대 가능`;
+  const cardExtra = (card, s) => [card.note, extraHtml(s)].filter(Boolean).join('<br>'); // 도심 충전소: 이용이 어려울 수 있는 곳 안내 + 테슬라·이용 제한 등
   function restCardHtml(card, k) {
     const s = cardStats(card), fav = cardFav(card);
     const tag = card.city ? '<span class="dirtag city">도심 급속</span>' : card.abs !== 'none' ? (card.fav ? DIRTAG[card.abs] : '') : (card.dir ? '' : DIRTAG.none);
@@ -2493,7 +2513,7 @@
         <button class="evr" data-evref="${esc(card.key)}" title="${card.city ? '이 충전소' : '이 휴게소'} 새로고침">↻</button>
         <button class="star ${fav ? 'on' : ''}" data-evstar="${esc(card.key)}" title="즐겨찾기">${fav ? '★' : '☆'}</button></div>
       <div class="tiers">${tiersHtml(s)}</div>
-      <div class="extra">${extraHtml(s)}</div>
+      <div class="extra">${cardExtra(card, s)}</div>
       <div class="foot">${footHtml(s, card)}${cardIssue(card) ? ` <span class="warn">${cardIssue(card)}</span>` : ''}</div>
     </div>`;
   }
@@ -2522,7 +2542,7 @@
       const av = $('.avail', el), at = availText(s);
       if (av.textContent !== at) { av.textContent = at; av.classList.toggle('zero', s.hasData && !s.stale && !s.free); }
       const mx = $('.maxkw', el), mt = maxText(s); if (mx.textContent !== mt) mx.textContent = mt;
-      const ex = extraHtml(s); if ($('.extra', el).innerHTML !== ex) $('.extra', el).innerHTML = ex;
+      const ex = cardExtra(card, s); if ($('.extra', el).innerHTML !== ex) $('.extra', el).innerHTML = ex;
       const issue = cardIssue(card);
       const ft = footHtml(s, card) + (issue ? ` <span class="warn">${issue}</span>` : ''); if ($('.foot', el).innerHTML !== ft) $('.foot', el).innerHTML = ft;
       const fav = cardFav(card), st = $('.star', el); st.classList.toggle('on', fav); st.textContent = fav ? '★' : '☆';
@@ -3841,7 +3861,7 @@
     const { rest } = c, rn = restName(rest.name), fsel = food.filter !== 'all' && food.filter !== 'pick';
     const pd = isPrivCode(rest.code) ? rest.code.split(':')[2] : '', dtag = rn.dir || (pd === 'up' ? '상행' : pd === 'down' ? '하행' : '');
     const lat = rest.y != null ? rest.y : null, lng = rest.x;
-    const evc = lat != null ? restEvNear(lat, lng, pd || (!food.favView ? foodDir() : '')) : null, es = evc && cardStats(evc);
+    const evc = lat != null ? restEvNear(lat, lng, pd || (!food.favView ? foodDir() : '')) : null, es = evc && cardStats(evc, { noFilter: true });
     const evTxt = es ? `<span class="ni-ev">⚡${es.hasData && !es.stale ? ` ${es.free}/${es.all}` : ' 충전'}</span>` : '';
     return `<div class="rest food-card noinfo ${fsel ? 'fdim' : ''}" data-code="${esc(rest.code)}">
       <div class="top-row"><span class="seq">${k + 1}</span>
@@ -4280,7 +4300,7 @@
   });
 
   // 🗺 지도: 처음 열 때만 지도 자료(map-data.js)와 그리는 코드(map.js)를 불러옴
-  const MAP_VER = '1203-5'; // 지도 파일(map.js·map-data.js·ev-city.js) 버전
+  const MAP_VER = '1203-8'; // 지도 파일(map.js·map-data.js·ev-city.js) 버전
   let mapLoading = null;
   // async = false: 여러 파일을 동시에 받되, 실행은 넣은 순서대로 (map-data.js → map.js)
   const loadScript = src => { const s = document.createElement('script'); s.src = src; s.async = false; s.dataset.map = '1';
@@ -4477,8 +4497,8 @@
   }
   function mapRestEv(id) { // 지도 이름표 옆 ⚡ (사용 가능 대수, 확인 중이면 ⚡만)
     const card = restEvCard((mapRestList || []).find(x => x.id === id)); if (!card) return null;
-    const s = cardStats(card);
-    return !s.hasData || s.stale ? { txt: '⚡', zero: false } : { txt: `⚡${s.free}`, zero: !s.free };
+    const s = cardStats(card, { noFilter: true }); // 지도 숫자는 충전 메뉴 필터와 상관없이
+    return !s.hasData || s.stale ? { txt: '⚡', zero: false } : { txt: `⚡${s.free}`, zero: !s.free, dim: s.quiet };
   }
   function mapRestEvPaint() { mapEvCache.t = 0; if (state.mode === 'map' && window.MapView && window.MapView.restEv) window.MapView.restEv(); }
   // 이 휴게소의 도로공사 자료(메뉴·편의시설): 같은 방향 경로 휴게소 중 3km 안 가장 가까운 곳 (민자 구간은 없음)
@@ -4557,14 +4577,16 @@
   }
   // 도심 급속 충전소 창: 이름·주소·운영기관, 급속 충전기 사용 가능 수(누를 때 받음), ☆ 즐겨찾기, ↻
   function evcSheetHtml(st) {
-    const card = evcCard(st), s = cardStats(card), fav = isEvcFav(st.id), v = evc.live.get(st.id), err = evc.err.get(st.id);
-    const info = [st.addr, st.busi ? `운영 ${st.busi}` : '', st.park ? '무료주차' : '', v && v.useTime ? v.useTime : ''].filter(Boolean).map(esc).join(' · ');
+    const card = evcCard(st), s = cardStats(card, { noFilter: true }), fav = isEvcFav(st.id), v = evc.live.get(st.id), err = evc.err.get(st.id);
+    const info = [st.addr, st.busi ? `운영 ${st.busi}` : '', st.park ? '무료주차' : ''].filter(Boolean).map(esc).join(' · ');
+    const use = st.use || (v && v.useTime) || '', conn = evcConnText(st);
+    const info2 = [conn ? `🔌 ${conn}` : '', use ? `🕘 ${use}` : ''].filter(Boolean).map(esc).join(' · '); // 상태를 받기 전에도 보임
     const tiers = s.hasData ? tiersHtml(s) : err ? `<span class="none">⚠ ${esc(err)}</span>` : '<span class="none">상태 받는 중…</span>';
-    const ex = s.hasData ? extraHtml(s) : '';
+    const ex = [evcNote(st), s.hasData ? extraHtml(s) : ''].filter(Boolean).join('<br>');
     return `<div class="ms-head"><b>⚡ ${esc(st.name)}</b><button class="ms-star" data-evcref title="새로고침">↻</button><button class="ms-star ${fav ? 'on' : ''}" data-evcfav title="충전소 즐겨찾기">${fav ? '★' : '☆'}</button><button class="ms-x" title="닫기">✕</button></div>
       <div class="rs-body"><div class="rs-sec"><div class="rs-h">급속 충전 ${s.hasData && s.all ? `<span class="rs-free ${s.free || s.stale ? '' : 'zero'}">사용 가능 ${fv(s, s.free)} / ${s.all}</span>` : ''}<small>${esc(cardAge(card))}</small></div>
       <div class="tiers rs-tiers">${tiers}</div>${ex ? `<div class="rs-note">${ex}</div>` : ''}${s.hasData ? `<div class="rs-note">${footHtml(s, card)}</div>` : ''}${err && s.hasData ? `<div class="rs-note">⚠ 갱신하지 못했어요 (${esc(err)})</div>` : ''}</div>
-      <div class="rs-note">${info}</div></div>`;
+      ${info2 ? `<div class="rs-note">${info2}</div>` : ''}<div class="rs-note">${info}</div></div>`;
   }
   function mapOnEvc(id) {
     const st = evcById(id); if (!st) return;
@@ -4593,7 +4615,7 @@
     const dtag = o.dir === 'up' ? '상행' : '하행', parts = [];
     const card = restEvCard(o), star = on => `${on ? '★' : '☆'}`;
     if (card) {
-      const s = cardStats(card), ef = isEvFav(card);
+      const s = cardStats(card, { noFilter: true }), ef = isEvFav(card);
       parts.push(`<div class="rs-sec"><div class="rs-h">⚡ 전기차 충전 ${s.hasData ? `<span class="rs-free ${s.free || s.stale ? '' : 'zero'}">사용 가능 ${fv(s, s.free)} / ${s.all}</span>` : ''}<small>${esc(cardAge(card))}</small><button class="ms-star ${ef ? 'on' : ''}" data-rsev title="충전소 즐겨찾기">${star(ef)}</button></div>
         <div class="tiers rs-tiers">${tiersHtml(s)}</div>${(x => x ? `<div class="rs-note">${x}</div>` : '')(extraHtml(s))}</div>`);
     }

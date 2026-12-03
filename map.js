@@ -29,6 +29,8 @@
   .mv .rg.t3 { fill: var(--mv-t3); stroke: var(--mv-t3); } .mv .rg.t4 { fill: var(--mv-t4); stroke: var(--mv-t4); }
   .mv .rg.seoul { fill: var(--mv-seoul); stroke: var(--mv-seoul); }
   .mv .rg.incheon { fill: var(--mv-inch); stroke: var(--mv-inch); }
+  /* 전국 지도: 앱의 출발·도착 도시 네 곳을 색으로 구분 (서울 노랑·인천 보라·수원 주황·광주 초록) */
+  .mv .rg.suwon { fill: var(--mv-suwon); stroke: var(--mv-suwon); } .mv .rg.gj { fill: var(--mv-gj); stroke: var(--mv-gj); }
   .mv .nb { stroke: var(--mv-nb); stroke-width: .6px; vector-effect: non-scaling-stroke; }
   /* 땅 그림자는 뺌: 확대할수록 큰 그림으로 그려져서 휴대폰이 느려지고 메모리가 모자람(Out of Memory) */
   /* 움직이는 동안(밀기·확대)은 가볍게: 선 테두리를 잠깐 숨기고 선은 빠른 방식으로. 화면에 보이던 CCTV·IC는 그대로 따라 움직이고,
@@ -163,6 +165,10 @@
   .mv .lbl.evc rect.ic { fill: #0891b2; stroke: var(--mv-halo); stroke-width: 1.6px; } .mv .lbl.evc path { fill: #fff; }
   .mv .lbl.evc text.nm { font-size: 10.5px; font-weight: 800; fill: var(--mv-text); text-anchor: start; stroke-width: 3px; }
   .mv .lbl.evc tspan.ev { fill: #0e7490; } .mv .lbl.evc tspan.ev.zero { fill: #e5383b; } .mv .lbl.evc tspan.ev.unk { fill: var(--mv-muted); }
+  /* 택시·버스 차고지·전시장 등 이용이 어려울 수 있는 곳: 아이콘을 흐리게 */
+  .mv .lbl.evc.cau rect.ic, .mv .lbl.evc.cau path { opacity: .5; }
+  /* 휴게소·즐겨찾기 ⚡: 하루 넘게 상태 변화가 없거나 아직 상태를 모르면 회색 */
+  .mv .lbl.rest tspan.ev.unk, .mv .lbl.favl tspan.ev.unk { fill: var(--mv-muted); }
   .mv .lbl.favl .gl { fill: none; stroke: #fff; stroke-width: 2.8px; stroke-linecap: round; stroke-linejoin: round; }
   .mv .lbl.favl text.nm { font-size: 11px; font-weight: 800; fill: var(--mv-text); text-anchor: start; stroke-width: 3px; }
   .mv .lbl.favl tspan.ev { fill: #16a34a; } .mv .lbl.favl tspan.ev.zero { fill: #e5383b; } .mv .lbl.favl tspan.dt { font-size: 9px; font-weight: 600; fill: var(--mv-muted); }
@@ -240,7 +246,7 @@
   /* 밤 지도 (다크) */
   :root, :root[data-theme="dark"] {
     --mv-sea1: #0d2233; --mv-sea2: #081320; --mv-nb: #121821; --mv-t0: #1b2431; --mv-t1: #1e2836; --mv-t2: #19212d; --mv-t3: #202a39; --mv-t4: #1c2633;
-    --mv-seoul: #3a3115; --mv-inch: #262038; --mv-inchtx: #c9b6ff; --mv-river: #10324a; --mv-riverln: #1d5878;
+    --mv-seoul: #3a3115; --mv-inch: #262038; --mv-suwon: #3d2414; --mv-gj: #163322; --mv-inchtx: #c9b6ff; --mv-river: #10324a; --mv-riverln: #1d5878;
     --mv-bin: rgba(160,180,210,.22); --mv-bnb: rgba(140,160,190,.13); --mv-bedge: rgba(190,205,230,.42); --mv-coast: rgba(90,180,220,.55);
     --mv-road: #ff9f43; --mv-rdcase: rgba(10,8,4,.75); --mv-text: #e6e9ee; --mv-muted: #8b94a3; --mv-muted2: #59606b; --mv-halo: #0b1119;
     --mv-citytx: #f4f6f9; --mv-county: #1c2a27; --mv-accent: #f5b301; --mv-ictx: #ffcf9a; --mv-town: #5ad1e6; --mv-townbg: rgba(10,30,40,.82); --mv-townln: rgba(90,209,230,.55); --mv-towntx: #bff3fb;
@@ -249,7 +255,7 @@
   }
   :root[data-theme="light"] {
     --mv-sea1: #d6e8f3; --mv-sea2: #c4dbea; --mv-nb: #eceef1; --mv-t0: #ffffff; --mv-t1: #f6f8fb; --mv-t2: #fbfcfd; --mv-t3: #f2f5f9; --mv-t4: #f8f9fb;
-    --mv-seoul: #fff1c2; --mv-inch: #efe8ff; --mv-inchtx: #5b3fb5; --mv-river: #b9d8ea; --mv-riverln: #8fbfdb;
+    --mv-seoul: #fff1c2; --mv-inch: #efe8ff; --mv-suwon: #ffd6b8; --mv-gj: #c9ecd3; --mv-inchtx: #5b3fb5; --mv-river: #b9d8ea; --mv-riverln: #8fbfdb;
     --mv-bin: rgba(70,90,120,.28); --mv-bnb: rgba(70,90,120,.15); --mv-bedge: rgba(60,80,110,.5); --mv-coast: rgba(60,130,180,.55);
     --mv-road: #f08a24; --mv-rdcase: rgba(255,255,255,.9); --mv-text: #1d232b; --mv-muted: #5d6673; --mv-muted2: #8b94a3; --mv-halo: #ffffff;
     --mv-citytx: #0f141a; --mv-county: #eef5ee; --mv-accent: #c98f00; --mv-ictx: #8a4a08; --mv-town: #0f9fb8; --mv-townbg: rgba(255,255,255,.9); --mv-townln: rgba(15,159,184,.5); --mv-towntx: #0b6f80;
@@ -258,7 +264,7 @@
   }
   @media (prefers-color-scheme: light) { :root[data-theme="auto"] {
     --mv-sea1: #d6e8f3; --mv-sea2: #c4dbea; --mv-nb: #eceef1; --mv-t0: #ffffff; --mv-t1: #f6f8fb; --mv-t2: #fbfcfd; --mv-t3: #f2f5f9; --mv-t4: #f8f9fb;
-    --mv-seoul: #fff1c2; --mv-inch: #efe8ff; --mv-inchtx: #5b3fb5; --mv-river: #b9d8ea; --mv-riverln: #8fbfdb;
+    --mv-seoul: #fff1c2; --mv-inch: #efe8ff; --mv-suwon: #ffd6b8; --mv-gj: #c9ecd3; --mv-inchtx: #5b3fb5; --mv-river: #b9d8ea; --mv-riverln: #8fbfdb;
     --mv-bin: rgba(70,90,120,.28); --mv-bnb: rgba(70,90,120,.15); --mv-bedge: rgba(60,80,110,.5); --mv-coast: rgba(60,130,180,.55);
     --mv-road: #f08a24; --mv-rdcase: rgba(255,255,255,.9); --mv-text: #1d232b; --mv-muted: #5d6673; --mv-muted2: #8b94a3; --mv-halo: #ffffff;
     --mv-citytx: #0f141a; --mv-county: #eef5ee; --mv-accent: #c98f00; --mv-ictx: #8a4a08; --mv-town: #0f9fb8; --mv-townbg: rgba(255,255,255,.9); --mv-townln: rgba(15,159,184,.5); --mv-towntx: #0b6f80;
@@ -599,7 +605,7 @@
     el('rect', { class: 'ic', x: -9, y: -9, width: 18, height: 18, rx: sh ? 9 : 5 }, o.g);
     el('g', { class: 'gl', transform: 'translate(-6 -6) scale(.5)' }, o.g).innerHTML = ICON[sh ? 'zzz' : 'rest']; // 버튼과 같은 아이콘
     if (!sh) { const g = el('g', { class: 'evic' }, o.g); el('rect', { x: -9, y: -9, width: 18, height: 18, rx: 5 }, g); el('path', { d: BOLT }, g); }
-    o.nameEl = el('text', { class: 'nm', x: 13, y: 0.5 }, o.g); restDom(o); restFlags(o);
+    o.nameEl = el('text', { class: 'nm', x: 13, y: 0.5 }, o.g); o.domKey = null; restDom(o); restFlags(o);
   }
   // 이름 뒤에 붙는 글자 [글자, 모양]: 시설을 고르면 그 시설 표시(마감·?·정보 없음), 아니면 ⚡ 충전 가능 대수(⚡충전을 켰을 때)
   function restSuffix(o) {
@@ -607,7 +613,7 @@
       const f = o.fs || {};
       return f.s === 'yes' ? [' ' + FAC_EMO[facSel] + (f.closed ? ' 마감' : ''), 'fc' + (f.closed ? ' closed' : '')] : f.s === 'none' ? [' 정보 없음', 'fc unk'] : [' ?', 'fc unk'];
     }
-    return showOn.ev && o.ev ? [' ' + o.ev.txt, 'ev' + (o.ev.zero ? ' zero' : '')] : null;
+    return showOn.ev && o.ev ? [' ' + o.ev.txt, 'ev' + (o.ev.zero ? ' zero' : '') + (o.ev.dim ? ' unk' : '')] : null; // dim: 하루 넘게 상태 변화 없음
   }
   // ⚡ 숫자·정보 없음 여부는 자료에서 바로 계산해 두고(겹침 검사용 너비), 화면에 만든 이름표만 글자를 바꿈
   function restText(o) {
@@ -622,6 +628,8 @@
     restFlags(o);
   }
   function restDom(o) {
+    const k = o.rest.name + '|' + (o.sfx ? o.sfx[0] + '|' + o.sfx[1] : '');
+    if (o.domKey === k) return; o.domKey = k; // 글자·색이 그대로면 다시 만들지 않음
     o.nameEl.textContent = o.rest.name;
     if (o.sfx) { const t = el('tspan', { class: o.sfx[1] }, o.nameEl); t.textContent = o.sfx[0]; }
   }
@@ -689,7 +697,7 @@
     }
     const t = o.nameEl = el('text', { class: 'nm', x: 34, y: 0.5 }, o.g);
     t.textContent = f.name;
-    if (f.ev) el('tspan', { class: 'ev' + (f.ev.zero ? ' zero' : '') }, t).textContent = ' ' + f.ev.txt;
+    if (f.ev) el('tspan', { class: 'ev' + (f.ev.zero ? ' zero' : '') + (f.ev.dim || f.ev.known === false ? ' unk' : '') }, t).textContent = ' ' + f.ev.txt;
     if (f.dir) el('tspan', { class: 'dt' }, t).textContent = f.dir === 'up' ? ' (상행)' : ' (하행)';
   }
   // 경로 위 CCTV 아이콘 (확대했을 때만, 누르면 아래 창에서 영상)
@@ -721,18 +729,20 @@
     if (o.nameEl) evcDom(o);
   }
   function evcDom(o) {
+    const k = o.evc.name + '|' + (o.ev ? o.ev.txt + (o.ev.zero ? 'z' : '') + (o.ev.known ? '' : 'u') : '');
+    if (o.domKey === k) return; o.domKey = k; // 글자·색이 그대로면 다시 만들지 않음
     o.nameEl.textContent = o.evc.name;
     if (o.ev) el('tspan', { class: 'ev' + (o.ev.zero ? ' zero' : '') + (o.ev.known ? '' : ' unk') }, o.nameEl).textContent = ' ' + o.ev.txt;
   }
   function makeEvc(o) {
     el('rect', { class: 'ic', x: -8, y: -8, width: 16, height: 16, rx: 4 }, o.g); el('path', { d: BOLT }, o.g);
-    o.nameEl = el('text', { class: 'nm', x: 12, y: 0.5 }, o.g); evcDom(o);
+    o.nameEl = el('text', { class: 'nm', x: 12, y: 0.5 }, o.g); o.domKey = null; evcDom(o);
   }
   function addEvcLabels(list) {
     for (const s of list) for (const layer of EVC_LAYERS) {
       if (!inBox(layer, s.lat, s.lng, 0)) continue;
       const minK = EVC_K[layer];
-      const o = addLabel({ layer, x: px(s.lng), y: py(s.lat), cls: 'evc', pri: 3.5, minK, tap: { evc: s.id }, make: makeEvc });
+      const o = addLabel({ layer, x: px(s.lng), y: py(s.lat), cls: 'evc' + (s.cau ? ' cau' : ''), pri: 3.5, minK, tap: { evc: s.id }, make: makeEvc });
       o.evc = s; o.nameK = minK * 1.5; o.w = 20; o.h = 20; evcWn(o);
     }
     labels.sort((a, b) => b.pri - a.pri);
@@ -912,9 +922,11 @@
     const sorted = L.regions.slice().sort((a, b) => (a.n.startsWith('~') ? 0 : 1) - (b.n.startsWith('~') ? 0 : 1));
     for (const r of sorted) {
       const nb = r.n.startsWith('~');
-      const cls = nb ? 'nb' : name === 'korea' && (r.n === '서울특별시' || r.n === '광주광역시') ? 'rg seoul' : name === 'sudo' && r.n === '서울특별시' ? 'rg seoul' : name === 'sudo' && r.n === '인천광역시' ? 'rg incheon' : name === 'gwangju' && !GJ_GU.has(r.n) ? 'rg county' : 'rg t' + (hash(r.n) % 5);
+      const cls = nb ? 'nb' : name === 'korea' && r.n === '서울특별시' ? 'rg seoul' : name === 'korea' && r.n === '광주광역시' ? 'rg gj' : name === 'korea' && r.n === '인천광역시' ? 'rg incheon' : name === 'sudo' && r.n === '서울특별시' ? 'rg seoul' : name === 'sudo' && r.n === '인천광역시' ? 'rg incheon' : name === 'gwangju' && !GJ_GU.has(r.n) ? 'rg county' : 'rg t' + (hash(r.n) % 5);
       const p = el('path', { d: r.d, class: cls }, land); p.dataset.n = r.n;
     }
+    // 전국 지도에는 시·도 경계만 있어서 수원시는 수도권 지도 자료의 경계를 가져와 경기도 위에 칠함 (좌표 기준이 같음)
+    if (name === 'korea' && D.sudo) { const sw = D.sudo.regions.find(r => r.n === '수원시'); if (sw) { const p = el('path', { d: sw.d, class: 'rg suwon' }, land); p.dataset.n = '수원시'; } }
     el('path', { d: L.river, class: 'river' }, g);
     for (const b of L.borders) {
       const two = b.p.split('|'), nbCount = two.filter(x => x.startsWith('~')).length;
