@@ -125,6 +125,15 @@
   .mv-tog [data-tg="sh"] { --fg: var(--mv-text); --tint: rgba(100,116,139,.2); --line: rgba(100,116,139,.6); }
   .mv-tog [data-tg="cam"] { --fg: #2f7bff; --tint: rgba(47,123,255,.15); --line: rgba(47,123,255,.55); }
   .mv-tog [data-tg="ev"] { --fg: #16a34a; --tint: rgba(22,163,74,.15); --line: rgba(22,163,74,.55); }
+  /* 반경 도구 버튼 (📡 반경 → 📡 20km…) + 켰을 때만 ✕. 켜면 CCTV·휴게소·쉼터·충전 버튼과 시설 줄은 숨김 */
+  .mv-tog [data-tg="rad"] { --fg: #0f9a50; --tint: rgba(63,220,138,.2); --line: rgba(63,220,138,.7); }
+  .mv-tog [data-tg="rad"]:not(.on) span { text-decoration: none; opacity: 1; }
+  .mv-tog button[hidden] { display: none; }
+  .mv-tog .rdx { padding: 0 11px; color: var(--mv-text); }
+  .mv.rdon .mv-tog button:not([data-tg="rad"]):not(.rdx), .mv.rdon .mv-fac, .mv.rdon .mv-facst { display: none; }
+  .mv.facon .mv-tog [data-tg="rad"] { opacity: 1; pointer-events: auto; }
+  /* 날씨 화면에서도 반경을 켜 두었으면 반경 버튼·✕는 보임 (끌 수 있게) */
+  .mv.wxon.rdon .mv-tog { display: flex; }
   .mv-loc button { color: #2f7bff; }
   .mv-loc button.on { background: #2f7bff; border-color: #2f7bff; color: #fff; }
   .mv.wxon .mv-tog, .mv.wxon .mv-loc { display: none; }
@@ -235,11 +244,29 @@
   .mv .lbl.lm .pc { stroke: #fff; stroke-width: 2px; } .mv .lbl.lm text.pi { font-size: 10px; }
   .mv .lbl.lm .lm-b { transform-box: fill-box; transform-origin: 50% 100%; }
   .mv .lbl.lm.alive .lm-b { animation: mvLmWig .5s ease-in-out 2; } @keyframes mvLmWig { 30% { transform: rotate(-5deg); } 65% { transform: rotate(4deg); } }
-  /* 날씨 화면에서 이름 리본 자리가 없는 핀은 아이콘만 */
-  .mv .lbl.lm.nonm .lm-rb { display: none; }
+  /* 레이더: 초록 원 + 10km 고리, 빔은 네 바퀴 돌고 사라짐 (계속 돌면 휴대폰 부담). 가운데 점은 몇 번 깜빡 */
+  .mv .mv-radar { pointer-events: none; }
+  .mv .mv-radar .rr { animation: mvRadarIn .5s ease-out; } @keyframes mvRadarIn { from { opacity: 0; } }
+  .mv .mv-radar .disk { fill: rgba(63, 220, 138, .07); stroke: #3fdc8a; stroke-width: 2px; }
+  .mv .mv-radar .ring { fill: none; stroke: rgba(63, 220, 138, .45); stroke-width: 1px; stroke-dasharray: 3 4; }
+  .mv .mv-radar .beam { stroke: #8af5bd; stroke-width: 2px; }
+  .mv .mv-radar .sw { animation: mvRadarSw 2.4s linear 4, mvRadarOff .8s ease-out 9.6s forwards; } @keyframes mvRadarSw { to { transform: rotate(360deg); } } @keyframes mvRadarOff { to { opacity: 0; } }
+  .mv .mv-radar .dot { fill: #3fdc8a; stroke: #fff; stroke-width: 1.5px; }
+  .mv .mv-radar .ping { fill: none; stroke: #3fdc8a; stroke-width: 2px; transform-box: fill-box; transform-origin: 50% 50%; opacity: 0; animation: mvPing 1.6s ease-out 6; } @keyframes mvPing { from { transform: scale(.4); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
+  .mv .mv-radar .ml { stroke: #fff; stroke-width: 2px; stroke-dasharray: 5 4; }
+  .mv .mv-radar .mp { fill: #3fdc8a; stroke: #fff; stroke-width: 2px; } .mv .mv-radar .mp.out { fill: #ef4444; }
+  .mv .mv-radar .mt { font-size: 13px; font-weight: 900; text-anchor: middle; fill: #8af5bd; paint-order: stroke; stroke: rgba(0, 0, 0, .7); stroke-width: 4px; } .mv .mv-radar .mt.out { fill: #ff8a8a; }
+  .mv .mv-radar .rt { font-size: 10px; font-weight: 800; fill: #8af5bd; paint-order: stroke; stroke: rgba(0, 0, 0, .55); stroke-width: 3px; }
   /* 옛집(강아지)은 건물을 흔들지 않고 강아지 꼬리만 살랑살랑 */
   .mv .lbl.lm.alive.calm .lm-b { animation: none; }
   .mv .lbl.lm.alive .lm-tail { animation: mvLmTail .3s ease-in-out 8 alternate; } @keyframes mvLmTail { from { transform: rotate(-18deg); } to { transform: rotate(22deg); } }
+  /* 강아지: 집 앞마당을 왼쪽으로 달려갔다가 돌아서 제자리로 (리본에 가리지 않게 아래로는 4px까지만) */
+  .mv .lbl.lm .lm-dog { transform-box: fill-box; transform-origin: 50% 100%; }
+  .mv .lbl.lm.alive .lm-dog { animation: mvDogRun 2.4s ease-in-out; }
+  @keyframes mvDogRun { 0% { transform: translate(0, 0); } 12% { transform: translate(-7px, 3px); } 38% { transform: translate(-32px, 4px); }
+    48% { transform: translate(-46px, 2px); } 52% { transform: translate(-46px, 2px) scaleX(-1); } 78% { transform: translate(-20px, 4px) scaleX(-1); }
+    94% { transform: translate(0, 0) scaleX(-1); } 100% { transform: translate(0, 0); } }
+  .mv .lbl.lm.alive .lm-hop { animation: mvDogHop .15s ease-in-out 14 alternate; } @keyframes mvDogHop { to { transform: translateY(-2.5px); } }
   .mv .lbl.lm .lm-bub { opacity: 0; pointer-events: none; } .mv .lbl.lm .lm-bub text { font-size: 12px; }
   .mv .lbl.lm.alive .lm-bub { animation: mvLmBub 2.6s ease-out forwards; } @keyframes mvLmBub { 0% { opacity: 0; } 12%, 80% { opacity: 1; } 100% { opacity: 0; } }
   .mv-ddw { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; animation: mvDdIn .35s ease-out; }
@@ -368,6 +395,8 @@
   // 건물은 점의 오른쪽에 점선으로 이어서 (위 전주, 아래 정읍·광주 이름을 가리지 않게). DD_BOX = 건물 자리(점 기준 화면 px)
   const DD_AT = [35.664, 126.932], DD_BOX = { x0: 38, x1: 126, y0: -12, y1: 68 };
   let ddLbl = null, ddWrap = null, ddShown = false;
+  // 반경 도구 (레이더): radar = { x, y, km, name } (켜져 있을 때). 지도를 바꿔도 같은 자리에 남음 (지도들 좌표가 같음). rMeas = 거리를 잰 곳
+  let radar = null, rMeas = null, radarG = null, rPos = null, rSc = null, rRings = null, rTxtG = null, rTxt = [], rMl = null, rMp = null, rMt = null;
   // 광주 지도 표시 지점 [이름, 위도, 경도, 아이콘] (집·자동차매매단지는 아래 랜드마크로)
   const GJ_POI = [['광주시청', 35.1601, 126.8515, '🏛']];
   // 랜드마크: 친구가 자주 가는 곳·추억의 장소. 도드람처럼 입체 건물(그보다 작게) + 이름 리본, 누르면 흔들리며 한마디.
@@ -382,12 +411,15 @@
     { n: '수원 오토컬렉션', at: [37.26060, 126.98792], k: 'car', on: ['suwon', 'sudo'] }, // 권선구 권선로 341
     { n: '고마운 병원', at: [37.54253, 126.83997], k: 'hosp', on: ['seoul', 'sudo'] }, // 강서구 강서로 178
     { n: '추억의 응암동', at: [37.59633, 126.92411], k: 'house', on: ['seoul', 'sudo'] }, // 은평구 응암동 가운데
+    // 안양역 (만안구 만안로 244): 누르면 반경 radar km를 레이더처럼 (다시 누르면 끔)
+    { n: '안양역', at: [37.40186, 126.92264], k: 'stn', on: ['sudo', 'seoul'], radar: 50 },
     { n: 'HOME', at: [35.18663, 126.83777], k: 'home', on: ['gwangju'] },
     { n: '자동차매매단지', at: [35.1139, 126.8545], k: 'car', on: ['gwangju'], pinK: { gwangju: 12 } } // 회재유통길 78. 집과 8km라 처음 화면에선 핀
   ];
   // 모양별 [리본 색, 글자 색, 누르면 하는 말, 핀 아이콘, 건물 높이(px, 말풍선 자리)]
   const LM_KIND = { car: ['#EF9F27', '#412402', '오늘은 몇 대? 🚗', '🚗', 70], wh: ['#888780', '#fff', '오늘도 물류 풀가동 🚚', '🚚', 50],
     port: ['#378ADD', '#fff', '바다 건너 잘 가라 🚢', '🚢', 54], hosp: ['#1D9E75', '#fff', '허리 튼튼, 감사합니다 💪', '🏥', 62],
+    stn: ['#0052A4', '#fff', '여기서 반경 50km 📡', '🚉', 46],
     home: ['#D4537E', '#fff', '오늘도 수고했어요 🏡', '🏠', 84], house: ['#FAC775', '#633806', ['그 시절 그 골목 🌳', '보고 싶다, 우리 강아지 🐾', '거기선 아프지 말고 뛰어놀아 🐶'], '🏡', 50] };
   const LM_3D = 8;
   const layers = {}, fits = {}, bounds = {};
@@ -408,6 +440,7 @@
     // 지도 층은 처음 보일 때(또는 한가할 때) 하나씩 그림 (ensureLayer) → 지도 여는 시간 줄이기
     // 고속도로는 앱 경로(서울·인천·수원 ↔ 광주)가 지나는 구간만 정체 색으로 그림 (이름표 아래에 깔려서 글자를 가리지 않음)
     trafG = el('g', { class: 'traffic' }, world);
+    radarBuild();
     labelG = el('g', { class: 'labels' }, svg);
     buildLabels();
     // 내 위치 (이름표들보다 위, 화면 좌표)
@@ -418,7 +451,7 @@
     const ui = document.createElement('div'); ui.className = 'mv-ui'; root.appendChild(ui);
     ui.innerHTML = `<div class="mv-seg">${LAYERS.map(n => `<button data-m="${n}">${LNAME[n]}</button>`).join('')}</div>
       ${ctx.traffic ? `<div class="mv-dir"><button data-d="down" class="${dir === 'down' ? 'on' : ''}">하행</button><button data-d="up" class="${dir === 'up' ? 'on' : ''}">상행</button></div>` : ''}
-      ${ctx.traffic ? `<div class="mv-tog"><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}</div>` : ''}
+      ${ctx.traffic ? `<div class="mv-tog"><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}<button data-tg="rad">📡<span>반경</span></button><button data-tg="radx" class="rdx" hidden aria-label="반경 끄기">✕</button></div>` : ''}
       ${ctx.traffic && ctx.restFac ? `<div class="mv-fac">${FACS.map(([k, e, t]) => `<button data-fc="${k}">${e} ${t}</button>`).join('')}</div><div class="mv-facst" hidden></div>` : ''}
       ${ctx.traffic && navigator.geolocation ? `<div class="mv-loc"><button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button></div>` : ''}
       <div class="mv-north"><span>N</span></div>
@@ -435,8 +468,12 @@
     if (dirEl) dirEl.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) setDir(b.dataset.d, 'manual'); });
     togEl = ui.querySelector('.mv-tog');
     if (togEl) togEl.addEventListener('click', e => {
-      const b = e.target.closest('[data-tg]'); if (!b || facSel) return; // 시설·즐겨찾기를 고른 동안은 흐리게, 동작 안 함
-      const k = b.dataset.tg; showOn[k] = !showOn[k]; b.classList.toggle('on', showOn[k]);
+      const b = e.target.closest('[data-tg]'); if (!b) return;
+      const k = b.dataset.tg;
+      // 반경 도구는 언제나. 나머지는 시설·즐겨찾기를 고른 동안·반경을 켠 동안 동작 안 함
+      if (k === 'rad' || k === 'radx') { radarBtn(k); return; }
+      if (facSel || radar) return;
+      showOn[k] = !showOn[k]; b.classList.toggle('on', showOn[k]);
       toast(`${{ rest: '휴게소', sh: '졸음쉼터', cam: 'CCTV', ev: '⚡ 충전 표시' }[k]} ${showOn[k] ? '보이기' : '숨기기'}`);
       if (k === 'rest' || k === 'ev') restAll();
       if (W) layout();
@@ -976,7 +1013,7 @@
       if (o.tap.wx) { const cy = sy + (o.oy || 0); if (Math.abs(p.x - sx) > o.w * LS / 2 + 6 || Math.abs(p.y - cy) > o.h * LS / 2 + 6) continue; d = 50; }
       else if (o.tap.inc) { d = Math.hypot(p.x - sx, p.y - sy); if (d > 26 * LS) continue; d -= 40 * LS; } // 사고 마크가 CCTV·IC보다 먼저 눌림
       else if (o.tap.cam) { d = Math.hypot(p.x - sx, p.y - sy); if (d > 22 * LS) continue; }
-      else if (o.tap.dd || o.tap.lm) { const B = o.tap.dd ? DD_BOX : o.noName ? { x0: -12, x1: 12, y0: -12, y1: 12 } : o.bx; if (p.x < sx + B.x0 * LS || p.x > sx + B.x1 * LS || p.y < sy + B.y0 * LS || p.y > sy + B.y1 * LS) continue; d = 60; }
+      else if (o.tap.dd || o.tap.lm) { const B = o.tap.dd ? DD_BOX : o.bx; if (p.x < sx + B.x0 * LS || p.x > sx + B.x1 * LS || p.y < sy + B.y0 * LS || p.y > sy + B.y1 * LS) continue; d = 60; }
       else { if (p.x < sx - 14 * LS || p.x > sx + (o.w + 4) * LS || Math.abs(p.y - sy) > 14 * LS) continue; d = 100 + Math.abs(p.x - sx); }
       if (d < bd) { bd = d; best = o; }
     }
@@ -1121,6 +1158,19 @@
       lmPoly(g, '#1D9E75', cx - 2, cy - 5, cx + 2, cy - 7, cx + 2, cy + 5, cx - 2, cy + 7); lmPoly(g, '#1D9E75', cx - 7, cy + 1.5, cx + 7, cy - 5.5, cx + 7, cy - 1.5, cx - 7, cy + 5.5);
       lmPath(g, [10, 20, 30].map(t => `M${x - 3} ${-1.5 - t}L${x - b + 3} ${-b / 2 + 1.5 - t}`).join(''), '#85B7EB', 3);
     },
+    stn: g => {
+      // 역: 낮고 넓은 역사 + 위에 1호선 파란 띠 + 유리창 두 줄 + 시계, 앞에 선로 위 파란 전철
+      const x = -2, a = 30, b = 16, h = 26;
+      lmBox(g, x, 0, a, b, h, '#e9edf2', '#c3cad3', '#f5f7fa');
+      lmPoly(g, '#0052A4', x, 7 - h, x + a, 7 - a / 2 - h, x + a, -a / 2 - h, x, -h); lmPoly(g, '#003B78', x, 7 - h, x - b, 7 - b / 2 - h, x - b, -b / 2 - h, x, -h);
+      lmPath(g, lmRows(x, a, b, [6, 12]), '#85B7EB', 3);
+      el('circle', { cx: x + a / 2, cy: 3.5 - a / 4 - h, r: 2.2, fill: '#fff' }, g);
+      lmPath(g, 'M-36 1.5H-4', '#888780', 1.2);
+      el('rect', { x: -34, y: -8.5, width: 26, height: 8.5, rx: 2.5, fill: '#0052A4' }, g);
+      el('rect', { x: -34, y: -4.2, width: 26, height: 1.4, fill: '#fff', opacity: 0.85 }, g);
+      for (const wx of [-31, -25, -19, -13]) el('rect', { x: wx, y: -7.4, width: 3.6, height: 2.4, rx: 0.6, fill: '#B5D4F4' }, g);
+      for (const cx of [-30, -26, -16, -12]) el('circle', { cx, cy: 0.4, r: 1.5, fill: '#222' }, g);
+    },
     home: g => {
       // 집: 판상형 아파트 단지. 뒤에 낮은 동 + 앞 동(층마다 베란다 유리·난간 줄, 꼭대기 분홍 띠, 옥상 승강기탑) + 나무 두 그루
       const X = -6, bx0 = X - 16, by0 = -6, ba = 26, a = 34;
@@ -1136,23 +1186,24 @@
       lmPath(g, `M${X + 40} -14V-19`, '#854F0B', 1.6); el('circle', { cx: X + 40, cy: -22, r: 4, fill: '#3B6D11' }, g);
     },
     house: g => {
-      // 옛집: 박공지붕 + 문·창 + 옆에 나무, 나무 아래 앉아 있는 흰 강아지 (누르면 꼬리를 흔듦)
+      // 옛집: 박공지붕 + 문·창 + 옆에 나무, 나무 아래 앉아 있는 흰 강아지 (누르면 집 앞마당을 한 바퀴 뛰고 돌아와 앉음)
       const x = -6, a = 26, b = 20, h = 18, pkx = x - b / 2, pky = -b / 4 - h - 12;
       lmBox(g, x, 0, a, b, h, '#FAEEDA', '#FAC775');
       lmPoly(g, '#FAC775', x, -h, x - b, -b / 2 - h, pkx, pky); lmPoly(g, '#D85A30', x, -h, x + a, -a / 2 - h, x + a - b / 2, -a / 2 - b / 4 - h - 12, pkx, pky);
       lmPoly(g, '#993C1D', x + 5, -2.5, x + 10, -5, x + 10, -14, x + 5, -11.5); lmPoly(g, '#85B7EB', x + 15, -11.5, x + 21, -14.5, x + 21, -20.5, x + 15, -17.5);
       lmPath(g, `M${x + a + 6} -9V-19`, '#854F0B', 2.5); el('circle', { cx: x + a + 6, cy: -23, r: 8, fill: '#639922' }, g);
-      const W0 = '#f8f6f2';
-      el('ellipse', { cx: 35, cy: 0.5, rx: 6.5, ry: 1.4, fill: 'rgba(0,0,0,.25)' }, g);
-      const tail = el('g', { transform: 'translate(40.5 -4.5)' }, g);
+      // 강아지: lm-dog(마당 한 바퀴) 안에 lm-hop(뛸 때 통통)
+      const W0 = '#f8f6f2', dog = el('g', { class: 'lm-dog' }, g), d = el('g', { class: 'lm-hop' }, dog);
+      el('ellipse', { cx: 35, cy: 0.5, rx: 6.5, ry: 1.4, fill: 'rgba(0,0,0,.25)' }, d);
+      const tail = el('g', { transform: 'translate(40.5 -4.5)' }, d);
       el('path', { class: 'lm-tail', d: 'M0 0Q3.5 -2 3 -6.5', stroke: W0, 'stroke-width': 1.8, 'stroke-linecap': 'round', fill: 'none' }, tail);
-      el('ellipse', { cx: 36, cy: -3.8, rx: 5, ry: 4, fill: W0 }, g);
-      el('rect', { x: 31.6, y: -4.5, width: 2.2, height: 4.5, rx: 1, fill: W0 }, g);
-      el('circle', { cx: 31, cy: -10, r: 3.7, fill: W0 }, g);
-      el('ellipse', { cx: 28.3, cy: -9.3, rx: 1.7, ry: 1.25, fill: W0 }, g);
-      el('ellipse', { cx: 32.8, cy: -10.2, rx: 1.4, ry: 2.7, fill: '#C98A4B' }, g);
-      el('circle', { cx: 29.9, cy: -10.7, r: 0.65, fill: '#2C2C2A' }, g);
-      el('circle', { cx: 26.9, cy: -9.4, r: 0.75, fill: '#2C2C2A' }, g);
+      el('ellipse', { cx: 36, cy: -3.8, rx: 5, ry: 4, fill: W0 }, d);
+      el('rect', { x: 31.6, y: -4.5, width: 2.2, height: 4.5, rx: 1, fill: W0 }, d);
+      el('circle', { cx: 31, cy: -10, r: 3.7, fill: W0 }, d);
+      el('ellipse', { cx: 28.3, cy: -9.3, rx: 1.7, ry: 1.25, fill: W0 }, d);
+      el('ellipse', { cx: 32.8, cy: -10.2, rx: 1.4, ry: 2.7, fill: '#C98A4B' }, d);
+      el('circle', { cx: 29.9, cy: -10.7, r: 0.65, fill: '#2C2C2A' }, d);
+      el('circle', { cx: 26.9, cy: -9.4, r: 0.75, fill: '#2C2C2A' }, d);
     }
   };
   // 이름표 그리기 (처음 보일 때). 핀 = 색 동그라미 아이콘 + 오른쪽 이름 리본, 건물 = 그림 + 아래 이름 리본 + (숨은) 말풍선
@@ -1171,7 +1222,10 @@
   // 누름: 핀이면 그 자리로 확대(입체 건물이 보이게), 건물이면 흔들리며 한마디 (말풍선은 화면 밖으로 나가지 않게 옆으로 비킴)
   function lmTap(o) {
     const sx = o.x * cam.k + cam.tx + (o.dx || 0), sy = o.y * cam.k + cam.ty + (o.dy || 0);
-    if (o.pin) return zoomAt(sx, sy, Math.max(1.5, o.kMax * 1.6 / cam.k), true);
+    // 레이더 랜드마크(안양역): 핀이든 건물이든 누르면 그 자리 가운데로 반경 도구 켜기 (핀도 확대하지 않음)
+    // (반경 도구가 켜져 있을 때 누르면 여기까지 오지 않고 거리 재기)
+    if (o.lm.radar) { radarSet(o.x, o.y, o.lm.radar, o.lm.n); if (o.pin) return; }
+    else if (o.pin) return zoomAt(sx, sy, Math.max(1.5, o.kMax * 1.6 / cam.k), true);
     if (!o.g) return;
     // 한마디가 여럿이면 누를 때마다 차례로
     const says = [].concat(LM_KIND[o.lm.k][2]), msg = says[o.lm.sayI = ((o.lm.sayI ?? -1) + 1) % says.length], bw =tw(msg) * 12.5 + 22, half = bw / 2 * LS;
@@ -1328,6 +1382,115 @@
     if (y0 > H * 0.6) cam.ty -= y0 - H * 0.6; if (y1 < H * 0.4) cam.ty += H * 0.4 - y1;
   }
   function setCam(c) { cam.k = c.k; cam.tx = c.tx; cam.ty = c.ty; clampCam(); draw(); layout(); }
+  // 레이더: 지도 그림 위·이름표 아래, 화면 좌표. 원·고리·빔은 반지름 1짜리로 그려 두고 scale(반지름 px)로 키움 (선 굵기는 그대로)
+  function radarBuild() {
+    radarG = el('g', { class: 'mv-radar', style: 'display:none' }, svg);
+    rPos = el('g', {}, radarG); rSc = el('g', { class: 'rr' }, rPos);
+    const ns = { 'vector-effect': 'non-scaling-stroke' };
+    el('circle', { r: 1, class: 'disk', ...ns }, rSc);
+    rRings = el('g', {}, rSc); // 10km 고리 (반경에 따라 다시 그림)
+    el('path', { d: 'M-1 0H1M0 -1V1', class: 'ring', ...ns }, rSc);
+    // 빔: 앞 선(위쪽) + 뒤로 갈수록 옅어지는 부채꼴 8조각. 시계 방향으로 돎
+    const sw = el('g', { class: 'sw' }, rSc), A = d => `${Math.cos(d * Math.PI / 180).toFixed(4)} ${Math.sin(d * Math.PI / 180).toFixed(4)}`;
+    for (let i = 0; i < 8; i++) el('path', { d: `M0 0L${A(-90 - i * 6)}A1 1 0 0 0 ${A(-90 - (i + 1) * 6)}Z`, fill: '#3fdc8a', opacity: (0.4 * (1 - i / 8)).toFixed(2) }, sw);
+    el('path', { d: 'M0 0V-1', class: 'beam', ...ns }, sw);
+    // 잰 거리: 가운데 → 누른 곳 점선 + 끝 점 + 거리 글자
+    rMl = el('line', { class: 'ml' }, rPos); rMp = el('circle', { r: 5, class: 'mp' }, rPos); rMt = el('text', { class: 'mt' }, rPos);
+    rTxtG = el('g', {}, rPos);
+    el('circle', { r: 9, class: 'ping' }, rPos); el('circle', { r: 6, class: 'dot' }, rPos);
+  }
+  // 고리·숫자를 지금 반경에 맞게 (10km마다)
+  function radarRings() {
+    rRings.replaceChildren(); rTxtG.replaceChildren();
+    rTxt = [];
+    for (let km = 10; km <= radar.km; km += 10) {
+      if (km < radar.km) el('circle', { r: km / radar.km, class: 'ring', 'vector-effect': 'non-scaling-stroke' }, rRings);
+      const t = el('text', { x: 4, class: 'rt' }, rTxtG); t.textContent = km === radar.km ? `${km}km` : String(km); rTxt.push({ t, km });
+    }
+  }
+  // 지도 좌표 → 위도·경도 → 실제 직선거리(km)
+  const toLL = q => ({ lat: P.lat0 - q.y / P.ky, lng: q.x / P.kx + P.lng0 });
+  function geoKm(a, b) {
+    const A = toLL(a), B = toLL(b), r = Math.PI / 180;
+    const h = Math.sin((B.lat - A.lat) * r / 2) ** 2 + Math.cos(A.lat * r) * Math.cos(B.lat * r) * Math.sin((B.lng - A.lng) * r / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(h));
+  }
+  // 1km가 지도 좌표로 가로·세로 얼마인지 (가운데 위도 기준. 원이 실제 거리와 맞게)
+  const kmXY = q => { const lat = toLL(q).lat; return { x: P.kx / (111.32 * Math.cos(lat * Math.PI / 180)), y: P.ky / 110.57 }; };
+  const fmtKm = d => d < 10 ? d.toFixed(1) : String(Math.round(d));
+  function radarDraw() {
+    const f = kmXY(radar), Rx = radar.km * f.x * cam.k, Ry = radar.km * f.y * cam.k;
+    rPos.setAttribute('transform', `translate(${(radar.x * cam.k + cam.tx).toFixed(1)} ${(radar.y * cam.k + cam.ty).toFixed(1)})`);
+    rSc.setAttribute('transform', `scale(${Rx.toFixed(2)} ${Ry.toFixed(2)})`);
+    // 고리 숫자: 고리 사이가 좁으면 맨 바깥만
+    const step = 10 * f.y * cam.k;
+    for (const { t, km } of rTxt) { t.setAttribute('y', (-km * f.y * cam.k - 3).toFixed(1)); t.style.display = km === radar.km || step > 22 * LS ? '' : 'none'; }
+    const m = rMeas;
+    for (const e of [rMl, rMp, rMt]) e.style.display = m ? '' : 'none';
+    if (m) {
+      const dx = (m.x - radar.x) * cam.k, dy = (m.y - radar.y) * cam.k, d = geoKm(radar, m), inside = d <= radar.km;
+      rMl.setAttribute('x2', dx.toFixed(1)); rMl.setAttribute('y2', dy.toFixed(1));
+      rMp.setAttribute('cx', dx.toFixed(1)); rMp.setAttribute('cy', dy.toFixed(1));
+      rMt.setAttribute('x', (dx / 2).toFixed(1)); rMt.setAttribute('y', (dy / 2 - 6).toFixed(1));
+      rMt.textContent = `${fmtKm(d)}km`; rMt.classList.toggle('out', !inside); rMp.classList.toggle('out', !inside);
+    }
+  }
+  // 켜기·반경 바꾸기 (x, y = 가운데 지도 좌표). 빔·깜빡임은 다시 처음부터. 원이 화면에 다 안 들어오면 축소
+  function radarSet(x, y, km, name) {
+    const was = !!radar;
+    radar = { x, y, km, name: name || null };
+    if (facSel) setFac(null);
+    radarRings();
+    radarG.style.display = 'none'; void radarG.getBoundingClientRect(); radarG.style.display = '';
+    radarUI(); radarDraw();
+    toast(`${name ? name + ' ' : ''}반경 ${km}km 📡`);
+    if (!was) layout(); // CCTV·휴게소 등 숨기기
+    radarFit();
+  }
+  function radarOff() {
+    if (!radar) return;
+    radar = null; rMeas = null; radarG.style.display = 'none';
+    radarUI(); layout(); toast('반경 끔');
+  }
+  // 버튼: 꺼져 있으면 화면 가운데에 20km, 켜져 있으면 다음 반경, 70km 다음은 끄기. ✕는 바로 끄기
+  const RAD_KM = [20, 50, 60, 70];
+  function radarBtn(k) {
+    if (k === 'radx' || (radar && radar.km === RAD_KM[RAD_KM.length - 1])) return radarOff();
+    if (!radar) return radarSet((W / 2 - cam.tx) / cam.k, (H / 2 - cam.ty) / cam.k, RAD_KM[0]);
+    const next = RAD_KM.find(v => v > radar.km) || RAD_KM[0];
+    radarSet(radar.x, radar.y, next, radar.name);
+  }
+  function radarUI() {
+    root.classList.toggle('rdon', !!radar);
+    if (!togEl) return;
+    const b = togEl.querySelector('[data-tg="rad"]'), x = togEl.querySelector('.rdx');
+    b.classList.toggle('on', !!radar); b.lastChild.textContent = radar ? `${radar.km}km` : '반경';
+    x.hidden = !radar;
+  }
+  // 원이 화면에 다 안 들어오면 가운데를 맞추고 축소 (서울·인천·수원 지도는 좁아서 수도권 지도로. 수도권은 이 지도에 머무는 배율까지만)
+  function radarFit() {
+    const top = 200, bot = 90, f = kmXY(radar), R = radar.km * Math.max(f.x, f.y);
+    const fit = () => { const sx = radar.x * cam.k + cam.tx, sy = radar.y * cam.k + cam.ty, r = R * cam.k; return sx - r >= 0 && sx + r <= W && sy - r >= top - 20 && sy + r <= H - bot + 20; };
+    if (fit()) return;
+    if (PARENT[cur] === 'sudo' && fits.sudo) show('sudo', false, 'keep');
+    const k = Math.max(fits[cur].k * 0.86, Math.min(kMax(cur), Math.min(W - 16, H - top - bot) / (2 * R + 4)));
+    if (k >= cam.k && fit()) return;
+    flyTo({ k: Math.min(k, cam.k), tx: W / 2 - radar.x * Math.min(k, cam.k), ty: (top + H - bot) / 2 - radar.y * Math.min(k, cam.k) }, 600);
+  }
+  // 가운데 옮기기 (화면 좌표 p). 이름표 위면 그 자리·이름으로
+  function radarMove(p, hit) {
+    const at = hit && (hit.lm || hit.n) ? { x: hit.x, y: hit.y, name: hit.lm ? hit.lm.n : hit.n } : { x: (p.x - cam.tx) / cam.k, y: (p.y - cam.ty) / cam.k, name: null };
+    radar.x = at.x; radar.y = at.y; radar.name = at.name;
+    if (navigator.vibrate) navigator.vibrate(25);
+    radarDraw(); toast(`${at.name ? at.name + '을(를) ' : '여기를 '}가운데로`);
+  }
+  // 거리 재기: 누른 곳(이름표면 그 자리)까지 직선거리 + 반경 안/밖
+  function radarMeasure(p, hit) {
+    rMeas = hit && (hit.lm || hit.n) ? { x: hit.x, y: hit.y, name: hit.lm ? hit.lm.n : hit.n } : { x: (p.x - cam.tx) / cam.k, y: (p.y - cam.ty) / cam.k, name: null };
+    const d = geoKm(radar, rMeas);
+    radarDraw();
+    toast(`${rMeas.name ? rMeas.name + ' · ' : ''}직선 ${fmtKm(d)}km · ${radar.km}km ${d <= radar.km ? '안 ✅' : '밖 ❌'}`);
+  }
   // 도드람 건물을 점 자리에 맞춤. 전국 지도에서 처음 보일 때(도착할 때) 돼지가 한 번 살아남
   function ddDraw(sc) {
     const on = ddLbl.vis && cur === 'korea';
@@ -1344,6 +1507,7 @@
       const sc = LS !== 1 ? ` scale(${LS})` : ''; // 큰 글자: 이름표를 제자리에서 키움
       for (const o of labels) if (o.vis) o.g.setAttribute('transform', `translate(${(o.x * cam.k + cam.tx + (o.dx || 0)).toFixed(1)} ${(o.y * cam.k + cam.ty + (o.dy || 0) + (o.oy || 0)).toFixed(1)})${sc}`);
       if (ddWrap) ddDraw(sc);
+      if (radar) radarDraw();
       drawMe();
       // 축척 막대: 70px 안에 들어가는 깔끔한 거리
       const km = 70 / cam.k, nice = [0.2, 0.5, 1, 2, 5, 10, 20, 50].filter(v => v <= km).pop() || 0.2;
@@ -1379,6 +1543,8 @@
   // 이 이름표를 지금 숨길지: 다른 지도·아직 나올 배율이 아님·다른 방향·꺼 둔 종류·날씨 화면·시설/즐겨찾기 고르기
   function hiddenBy(o, r, wxOn) {
     if (o.layer !== cur) return true;
+    // 반경 도구를 켠 동안: CCTV·휴게소·졸음쉼터·충전소·사고 마크 숨김 (끄면 켜기 전 버튼 상태대로 다시 보임)
+    if (radar && (o.rest || o.evc || o.inc || (o.tap && o.tap.cam))) return true;
     if (o.rd) return wxOn || !!facSel || r < o.minK || cam.k < o.kAbs; // 노선 이름: 날씨·시설·즐겨찾기 화면에서는 숨김
     if (o.fav) return wxOn || facSel !== 'fav';
     if (o.dd) return wxOn || !!facSel; // 도드람: 날씨·시설 화면에서는 날씨 표·휴게소를 가리지 않게 숨김
@@ -1416,14 +1582,14 @@
     tfRender(); // 크게 확대했으면 화면 근처 선만
     clipRender(); // 땅·경계선·해안선도 화면 근처만
     const wxOn = root.classList.contains('wxon'); // 날씨를 켜면 CCTV 아이콘은 숨김
-    // 날씨 화면에서는 랜드마크를 시·구 이름·날씨 표 다음에, 광주시청(lmHide)은 그보다 뒤에 (교통 화면에서는 랜드마크가 맨 먼저 자리를 잡음)
-    const seq = wxOn ? labels.filter(o => !o.lm && !o.lmHide).concat(labels.filter(o => o.lm), labels.filter(o => o.lmHide)) : labels;
-    for (const o of seq) {
+    // 날씨 화면: 날씨 표가 붙은 시·구 이름 (랜드마크에 밀려도 숨기지 않음. 숨기면 날씨 표도 사라지므로)
+    const wxA = wxOn ? new Set(labels.filter(o => o.wx && o.layer === cur && o.anchor).map(o => o.anchor)) : null;
+    for (const o of labels) {
       // 다른 지도이거나 아직 나올 배율이 아니면 바로 건너뜀 (CCTV 이름표가 수천 개라 겹침 검사를 줄임). 숨김 상태가 바뀔 때만 화면을 건드림
       // 날씨를 켜면 CCTV·IC·신도시는 숨김 (시·구 이름과 날씨 표만)
       // 휴게소·졸음쉼터는 고른 하행/상행 쪽만, 날씨 화면에서는 숨김
       if (hiddenBy(o, r, wxOn)) { o.vis = false; if (o.g && o.offSet !== true) { o.g.classList.add('off'); o.offSet = true; } continue; }
-      o.dx = 0; o.dy = 0; o.noName = false;
+      o.dx = 0; o.dy = 0;
       if (o.nameK != null) { // CCTV·휴게소: 이름이 보이는 배율이면 이름까지 한 덩어리로 겹침 검사 (시설·즐겨찾기를 고르면 처음 화면부터 이름)
         const named = o.named = (r >= o.nameK || (facSel && o.rest)) && o.wn > 24;
         if (o.nameEl) o.nameEl.style.display = named ? '' : 'none';
@@ -1448,18 +1614,9 @@
         const b = sideBox(o.anchor.box, o.side || 'r', o.w * LS, o.h * LS);
         o.dx = (b.x0 + b.x1) / 2 - sx; o.dy = (b.y0 + b.y1) / 2 - sy; place(b); o.box = b;
       } else if (ok && (o.dd || o.lm)) {
-        // 도드람·랜드마크 건물: 맨 먼저 자리를 잡아 두고(중요도 가장 높음) 그 아래 IC 이름 등은 숨김
-        const B = o.dd ? DD_BOX : o.bx, b = { x0: sx + B.x0 * LS, x1: sx + B.x1 * LS, y0: sy + B.y0 * LS, y1: sy + B.y1 * LS }; o.box = b;
-        if (!wxOn) { place(b); lmBoxes.push(b); }
-        else {
-          // 날씨 화면: 랜드마크는 맨 나중에 놓음 (시·구 이름·날씨 표가 먼저 제자리). 이름 리본(핀이면 핀+리본)이 그것들과 겹치면 숨김, 건물 그림은 겹쳐도 됨
-          // 핀은 이름 리본 자리가 없으면 동그라미 아이콘만 (o.noName)
-          const R = o.pin ? b : { x0: sx - o.w / 2 * LS, x1: sx + o.w / 2 * LS, y0: sy + 4 * LS, y1: sy + 23 * LS };
-          const C = { x0: sx - 10 * LS, x1: sx + 10 * LS, y0: sy - 10 * LS, y1: sy + 10 * LS };
-          if (!hit(R)) { place(R); lmBoxes.push(R); }
-          else if (o.pin && !hit(C)) { place(C); lmBoxes.push(C); o.noName = true; }
-          else ok = false;
-        }
+        // 도드람·랜드마크 건물: 맨 먼저 자리를 잡아 두고(중요도 가장 높음) 그 아래 IC 이름 등은 숨김 (교통·날씨 화면 같음)
+        const B = o.dd ? DD_BOX : o.bx, b = { x0: sx + B.x0 * LS, x1: sx + B.x1 * LS, y0: sy + B.y0 * LS, y1: sy + B.y1 * LS };
+        place(b); o.box = b; lmBoxes.push(b);
       } else if (ok && o.rd) {
         // 노선 이름: 제자리가 막히면 선을 따라 조금씩 비켜 봄(기울기도 그 자리에 맞춤). 같은 이름이 화면에서 가까이(간격의 0.7배 안) 또 나오지 않게
         const near = (rdAt.get(o.rd) || []), got = RD_TRY.some(d => {
@@ -1481,12 +1638,12 @@
           const free = tries.map(([dx, dy]) => box(dx, dy)).find(b => !hit(b));
           // 큰 글자에서는 자리가 없는 작은 시·구 이름은 숨김 (겹쳐서 못 읽는 것보다 나음. 확대하면 나옴)
           // 랜드마크 건물에 겹칠 수밖에 없는 작은 구 이름도 숨김 (건물 이름 리본을 가리지 않게. 확대하면 나옴)
-          if (!free && (o.pri < 9 || o.lmHide) && (LS > 1 && !o.lmHide || onLm(box(0, 0)))) ok = false;
+          // 날씨 화면에서 날씨 표가 붙은 이름(wxA)은 숨기지 않고 제자리에
+          if (!free && !(wxA && wxA.has(o)) && (o.pri < 9 || o.lmHide) && (LS > 1 && !o.lmHide || onLm(box(0, 0)))) ok = false;
           else { const b = free || box(0, 0); o.dx = b.dx; o.dy = b.dy; place(b); o.box = b; }
         } else { const b = box(0, 0); if (hit(b)) ok = false; else { place(b); o.box = b; } }
       }
       o.vis = ok; if (ok) ensureG(o); // 처음 보일 때 SVG 만들기
-      if (ok && o.pin) o.g.classList.toggle('nonm', o.noName);
       if (ok && o.rd && o.angSet !== o.ang) { o.g.firstChild.setAttribute('transform', `rotate(${o.ang.toFixed(1)})`); o.angSet = o.ang; } // 비켜 선 자리의 기울기
       if (o.g && o.offSet !== !ok) { o.g.classList.toggle('off', !ok); o.offSet = !ok; }
     }
@@ -1625,6 +1782,8 @@
 
   function gestures() {
     const pts = new Map(); let last = null, moved = false, downAt = 0, lastTap = null, idle, pinched = false;
+    // 반경 도구: rdDrag = 가운데 점을 잡고 끄는 중, lpT·lpDone = 길게 눌러 가운데 옮기기
+    let rdDrag = false, lpT = 0, lpDone = false;
     const pos = e => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     const state = () => { const a = [...pts.values()]; if (a.length === 1) return { x: a[0].x, y: a[0].y, d: 0 }; return { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) }; };
     svg.addEventListener('pointerdown', e => {
@@ -1632,10 +1791,23 @@
       stopAnim();
       last = state(); if (pts.size === 1) { moved = false; pinched = false; downAt = performance.now(); }
       root.classList.add('moving');
+      clearTimeout(lpT); lpDone = false;
+      if (radar && pts.size === 1) {
+        const p = pos(e), cx = radar.x * cam.k + cam.tx, cy = radar.y * cam.k + cam.ty;
+        rdDrag = Math.hypot(p.x - cx, p.y - cy) < 28;
+        // 빈 곳(이름표 위도 됨)을 0.55초 길게 누르면 거기가 가운데
+        if (!rdDrag) lpT = setTimeout(() => { if (radar && !moved && pts.size === 1) { lpDone = true; radarMove(p, tapTarget(p)); } }, 550);
+      } else rdDrag = false;
     });
     svg.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId) || !fits[cur]) return;
-      pts.set(e.pointerId, pos(e)); const s = state();
+      pts.set(e.pointerId, pos(e));
+      // 가운데 점 끌기 (두 손가락이 되면 그만두고 보통 확대·축소)
+      if (rdDrag && radar) {
+        if (pts.size === 1) { const p = pos(e); radar.x = (p.x - cam.tx) / cam.k; radar.y = (p.y - cam.ty) / cam.k; radar.name = null; moved = true; last = state(); draw(); return; }
+        rdDrag = false; last = state();
+      }
+      const s = state();
       if (pts.size >= 2 && last.d && s.d) { const f = s.d / last.d; const k = Math.max(fits[cur].k * 0.8, Math.min(kMax(cur), cam.k * f)); const ff = k / cam.k; cam.tx = s.x - (last.x - cam.tx) * ff; cam.ty = s.y - (last.y - cam.ty) * ff; cam.k = k; }
       else { cam.tx += s.x - last.x; cam.ty += s.y - last.y; }
       if (Math.hypot(s.x - last.x, s.y - last.y) > 0.5 || pts.size > 1) moved = moved || Math.hypot(s.x - last.x, s.y - last.y) > 3 || pts.size > 1;
@@ -1649,11 +1821,21 @@
       const p = pos(e); pts.delete(e.pointerId); last = pts.size ? state() : null;
       if (pts.size) return;
       root.classList.remove('moving'); layout();
+      clearTimeout(lpT);
+      if (lpDone) { lpDone = false; return; } // 길게 눌러 가운데를 옮김: 탭으로 치지 않음
+      if (rdDrag) { rdDrag = false; if (moved) { toast('가운데 옮김'); return; } }
       if (follow && pinched) { followK = cam.k; followGo(true); return; } // 두 손가락으로 바꾼 배율은 그대로, 다시 내 위치로
       // 두 번 탭: 그 자리 확대
       if (!moved && performance.now() - downAt < 300) {
         // 한 번 탭: CCTV 아이콘·IC를 누르면 영상 창, 빈 곳을 누르면 창 닫기
         const hit = tapTarget(p);
+        // 반경 도구를 켠 동안: 누른 곳(이름표면 그 자리)까지 거리 재기. 두 번 탭 확대는 그대로
+        if (radar) {
+          radarMeasure(p, hit);
+          if (lastTap && performance.now() - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) { zoomAt(p.x, p.y, 2, true); lastTap = null; }
+          else lastTap = { t: performance.now(), x: p.x, y: p.y };
+          return;
+        }
         if (hit) { lastTap = null; if (hit.tap.dd) { ctx.dd.poke(ddWrap.firstChild); return; } if (hit.tap.lm) { lmTap(hit); return; } if (hit.tap.fav) { if (ctx.onFav) ctx.onFav(hit.tap.fav); } else if (hit.tap.wx) { if (ctx.onWx) ctx.onWx({ city: hit.tap.wx }); } else if (hit.tap.inc) { if (ctx.onInc) ctx.onInc(hit.tap.inc); } else if (hit.tap.rest) { if (ctx.onRest) ctx.onRest(hit.tap.rest); } else if (hit.tap.evc) { if (ctx.onEvc) ctx.onEvc(hit.tap.evc); } else if (hit.tap.cam) { if (ctx.onCam) ctx.onCam(hit.tap.cam); } else if (ctx.onIc) ctx.onIc(hit.tap.ic, hit.tap.lat, hit.tap.lng); return; }
         if (ctx.onTap) ctx.onTap();
         if (lastTap && performance.now() - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) { if (follow) followZoom(2); else zoomAt(p.x, p.y, 2, true); lastTap = null; }
