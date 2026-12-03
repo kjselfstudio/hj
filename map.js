@@ -144,7 +144,8 @@
   .mv-mode button[data-v="tool"].on { background: #0f9a50; color: #fff; }
   .mv:not(.tlon) .mv-tog [data-tg="rad"], .mv:not(.tlon) .mv-tog .rdx { display: none; }
   .mv.tlon .mv-tog [data-tg="cam"], .mv.tlon .mv-loc [data-l="follow"], .mv.tlon .mv-legend.tf { display: none; }
-  .mv.tlon .tf.none, .mv.tlon .tf.ok, .mv.tlon .tf.slow, .mv.tlon .tf.jam { stroke: #9aa3af; stroke-opacity: .75; stroke-width: 3.5px; }
+  /* 도구 화면: 날씨처럼 경로선(정체 색) 자체를 숨김 */
+  .mv.tlon .traffic { display: none; }
   /* 도구 화면의 하행/상행: 휴게소·쉼터·충전·시설을 볼 때만 (휴게소는 방향마다 따로라서) */
   .mv.tlon:not(.rston) .mv-dir { display: none; }
   .mv-loc button { color: #2f7bff; }
@@ -1796,7 +1797,7 @@
     if (radar && (o.rest || o.evc || o.inc || (o.tap && o.tap.cam))) return true;
     // 도구 화면: CCTV·사고 마크 숨김
     if (tool && (o.inc || (o.tap && o.tap.cam))) return true;
-    if (o.rd) return wxOn || !!facSel || r < o.minK || cam.k < o.kAbs; // 노선 이름: 날씨·시설·즐겨찾기 화면에서는 숨김
+    if (o.rd) return wxOn || tool || !!facSel || r < o.minK || cam.k < o.kAbs; // 노선 이름: 날씨·도구·시설·즐겨찾기 화면에서는 숨김 (경로선이 없으므로)
     if (o.fav) return wxOn || facSel !== 'fav';
     if (o.place) return false; // 📍 내 장소: 교통·날씨·반경·시설 화면 모두에서 보임
 
