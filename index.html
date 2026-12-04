@@ -5194,15 +5194,20 @@
         : (x, y) => x.walk - y.walk || x.min - y.min)(x, y));
   // 사이 구간 맨 위 [🚌 대중교통 | 🚗 차량] (gi: 앞 오더 id, 내 위치 줄은 'me')
   const gapSeg = (gi, car) => `<span class="ord-seg gm"><span class="${car ? '' : 'on'}" data-gm="bus" data-gi="${esc(gi)}">🚌 대중교통</span><span class="${car ? 'on' : ''}" data-gm="car" data-gi="${esc(gi)}">🚗 차량</span></span>`;
-  function busHtml(o, nx, gi = o.id) {
+  const samePlace = (a, b) => a.st === 'ok' && b.st === 'ok' && Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lng - b.lng) < 1e-5;
+  const odsayCnt = car => !car && ordKey('odsay') === DEFAULT_ODSAY_KEY ? ` <small>· 오늘 조회 ${odsayToday()}/${ODSAY_DAY}</small>` : '';
+  function busHtml(o, nx) {
     const a = o.to, b = nx.from;
     if (!a.q || !b.q) return ''; // 주소가 다 들어가야 보임
-    const same = a.st === 'ok' && b.st === 'ok' && Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lng - b.lng) < 1e-5;
-    const car = (gi === 'me' ? ord.meMode : o.gap) === 'car';
-    const ttl = `<div class="ttl">${gapSeg(gi, car)} ${esc(ordShort(a.q) || '?')} → ${esc(ordShort(b.q) || '?')}${!car && ordKey('odsay') === DEFAULT_ODSAY_KEY ? ` <small>· 오늘 조회 ${odsayToday()}/${ODSAY_DAY}</small>` : ''}</div>`;
-    if (same) return `<div class="ord-gap"><div class="ttl">${esc(ordShort(a.q) || '?')} → ${esc(ordShort(b.q) || '?')}</div><div class="ord-leg"><div class="v">같은 곳이에요</div></div></div>`;
+    const car = o.gap === 'car';
+    if (samePlace(a, b)) return `<div class="ord-gap"><div class="ttl">${esc(ordShort(a.q) || '?')} → ${esc(ordShort(b.q) || '?')}</div><div class="ord-leg"><div class="v">같은 곳이에요</div></div></div>`;
+    const ttl = `<div class="ttl">${gapSeg(o.id, car)} ${esc(ordShort(a.q) || '?')} → ${esc(ordShort(b.q) || '?')}${odsayCnt(car)}</div>`;
+    return `<div class="ord-gap">${ttl}${gapBody(a, b, car)}</div>`;
+  }
+  // 사이 구간 아래 내용 (오더 사이 / 내 위치·집 → 오더 1 출발지 같이 씀)
+  function gapBody(a, b, car) {
     // 🚗 차량: 지금 출발 기준 자동차 시간 (카카오, 누르면 바로)
-    if (car) return `<div class="ord-gap">${ttl}${carBody(a, b, a.st === 'ok' && b.st === 'ok' ? legKey('car', a, b) : '', '')}</div>`;
+    if (car) return carBody(a, b, a.st === 'ok' && b.st === 'ok' ? legKey('car', a, b) : '', '');
     const s = legState('bus', a, b), k = a.st === 'ok' && b.st === 'ok' ? legKey('bus', a, b) : '';
     const link = k ? mapLinks('bus', a, b) : '';
     let body;
@@ -5218,7 +5223,7 @@
         + (ps.length > 1 ? `<button class="ord-more" data-more="${esc(k)}">${open ? '접기 ▴' : `다른 경로 ${ps.length - 1}개 ▾`}</button>` : '')
         + `<div class="ord-links">${link}</div>`;
     }
-    return `<div class="ord-gap">${ttl}${body}</div>`;
+    return body;
   }
   // ---------- 📍 내 위치 → 오더1 출발지 대중교통 ----------
   // 누를 때만 위치를 받음: 위치 권한 창이 갑자기 뜨지 않고, 대중교통 조회(하루 30번)도 아낌
@@ -5253,30 +5258,22 @@
     const home = ord.start === 'home';
     // 문장 맨 앞 [📍 내 위치 | 🏠 집]: 둘 다 보이고 고른 쪽만 파랗게. 누르는 쪽으로 왔다 갔다
     const seg = `<span class="ord-seg"><span class="${home ? '' : 'on'}" data-src="me">📍 내 위치</span><span class="${home ? 'on' : ''}" data-src="home">🏠 집</span></span>`;
-    const head = `${seg}에서 오더 1 출발지까지`;
-    const btn = t => `<button class="ord-more" data-me>${t}</button>`;
+    const car = ord.meMode === 'car', f = first.from, sp = startPt();
     const err = ord.meErr && !home ? `<div class="ord-note" style="margin-left:0">⚠ ${esc(ord.meErr)}</div>` : '';
-    // [내 위치|집]에서 / 오더 1 출발지까지 + 오더 사이와 같은 [🚌 대중교통 바로조회] 버튼 (이 버튼을 누를 때만 조회)
-    // 옆 [네이버 대중교통으로 보기]: 내 위치는 출발지를 비워 두면 네이버 앱이 지금 위치에서 출발 / 집은 집에서 출발
-    // 맨 위 [🚌 대중교통 | 🚗 차량]
-    const car = ord.meMode === 'car', mode = `<div class="ttl">${gapSeg('me', car)}</div>`;
-    const ask = busy => {
-      const nv = first.from.st === 'ok' ? `<a class="ord-a nv" href="${esc(naverLink('bus', home ? HOME : null, first.from))}" style="display:flex;align-items:center;justify-content:center;line-height:1.35">네이버 대중교통<br>으로 보기</a>` : '';
-      const go = `<button class="btn small" data-me ${busy ? 'disabled' : ''}>${busy ? '📍 위치 받는 중…' : car ? '📍 내 위치 받기' : '🚌 대중교통 바로조회'}</button>`;
-      return `<div class="ord-gap">${mode}<div class="ord-row" style="margin-top:0;align-items:stretch"><div class="ord-more ord-me">${seg}에서<br>오더 1 출발지까지<div class="go">${go}</div></div>${car ? '' : nv}</div>${err}</div>`;
-    };
-    if (ord.meBusy && !home) return ask(true);
-    // 조회한 뒤 경로 화면에도 맨 위에 같은 버튼 줄
-    // ([🚌 대중교통 | 🚗 차량] 줄 바로 밑)
-    const withHead = html => html.replace(/^(<div class="ord-gap"><div class="ttl">.*?<\/div>)/, `$1<div class="ord-mehd">${head}</div>`);
-    if (home) {
-      // 집: 대중교통은 아직 조회 안 한 구간이면 바로조회, 조회했거나 하루 저장해 둔 게 있으면 경로 / 차량은 바로 시간
-      const s = !car && first.from.st === 'ok' ? legState('bus', HOME, first.from) : { st: car ? 'car' : 'ask' };
-      if (s.st === 'ask') return ask(false);
-      return withHead(busHtml({ to: HOME }, first, 'me'));
-    }
-    if (!ord.me) return ask(false);
-    return withHead(busHtml({ to: ord.me }, first, 'me')).replace(/<\/div>$/, `${btn('📍 지금 위치로 다시')}${err}</div>`);
+    // 대중교통·차량 모두 같은 모양: 맨 위 [🚌 대중교통 | 🚗 차량] / 그 밑 [📍 내 위치 | 🏠 집]에서 오더 1 출발지까지 / 그 아래 내용만 바뀜
+    const top = `<div class="ttl">${gapSeg('me', car)}${odsayCnt(car)}</div><div class="ord-mehd">${seg}에서 오더 1 출발지까지</div>`;
+    let body;
+    if (!sp) {
+      // 내 위치를 아직 안 받음: 누르면 위치를 받아서 바로 조회
+      // [네이버대중교통]은 출발지를 비워 두면 네이버 앱이 지금 위치에서 출발
+      const go = `<button class="btn small" data-me ${ord.meBusy ? 'disabled' : ''}>${ord.meBusy ? '📍 위치 받는 중…' : car ? '📍 내 위치 받기' : '🚌 대중교통 바로조회'}</button>`;
+      const nv = !car && f.st === 'ok' ? `<div class="ord-as"><a class="ord-a nv" href="${esc(naverLink('bus', null, f))}">네이버대중교통</a></div>` : '';
+      body = `<div class="ord-leg"><div class="v ord-ask">${go}</div>${nv}</div>`;
+    } else if (samePlace(sp, f)) body = '<div class="ord-leg"><div class="v">같은 곳이에요</div></div>';
+    else body = gapBody(sp, f, car);
+    // 내 위치를 받은 뒤에는 맨 아래 [📍 지금 위치로 다시]
+    const again = !home && ord.me ? `<button class="ord-more" data-me ${ord.meBusy ? 'disabled' : ''}>${ord.meBusy ? '📍 위치 받는 중…' : '📍 지금 위치로 다시'}</button>` : '';
+    return `<div class="ord-gap">${top}${body}${again}${err}</div>`;
   }
   function ordPaint() {
     const box = $('#ordList'); if (!box) return;
