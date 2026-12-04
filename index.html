@@ -600,6 +600,9 @@
   #foodList { padding: 6px 12px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
   .food-tools { padding: 6px 12px 0; }
   #foodFilters { gap: 4px; padding: 5px 12px 2px; } #foodFilters .fchip { padding: 4px 8px; }
+  /* 🚫 알뜰 제외: 맨 앞, 켜면 빨간색 (뒤의 시설 거르기와 구분선) */
+  #foodFilters .fchip.noad.on { background: #dc2626; border-color: #dc2626; color: #fff; }
+  #foodFilters .fsep { flex: 0 0 1px; align-self: stretch; margin: 3px 2px; background: var(--line); }
   .food-tools input { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 14px; }
   .food-card .pick { margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--corTx); }
   .food-card .pick.hot { color: var(--accTx); }
@@ -4085,6 +4088,7 @@
     ['버스환승', '🚌 버스환승', 3, ''], ['ATM', '🏧 ATM', 4, 'atm']];
   const food = {
     trip: store.str('food.trip', '서울|down'), lastRoute: store.get('food.lastRoute', {}, isObj), filter: 'all', q: '',
+    noAd: store.str('food.noAd') === '1', // ⛽ 알뜰 제외 (다른 거르기와 함께 씀, 껐다 켤 때까지 기억)
     rests: null, conv: null, menus: store.get('food.menus', {}, isObj), open: new Set(), err: '', busy: 0, okAt: 0, fail: {}, menuBusy: new Set(),
   };
   if (!/^(서울|인천|수원)\|(up|down)$/.test(food.trip)) food.trip = '서울|down';
@@ -4468,8 +4472,15 @@
   }
   // 거르기: 전체 / 맛집 / 약국 / 세차 / 정비 / 공기주입기 / LPG / 샤워·수면 / ATM
   const FOOD_FILTERS = [['all', '전체'], ['pick', '🔥 맛집'], ['pharm', '💊 약국'], ['wash', '🧽 세차'], ['car', '🔧 정비'], ['air', '💨 공기주입기'], ['lpg', '⛽ LPG'], ['rest', '🚿 샤워·수면'], ['atm', '🏧 ATM']];
+  // 주유소가 도로공사 알뜰주유소(ex-OIL)인 휴게소 (민자 휴게소는 카카오맵 정보의 주유소 이름으로)
+  function restIsAd(rest) {
+    const fu = fuelOf(rest); if (fu) return fu[0] === 'AD';
+    const info = privInfo(rest); return !!(info && info.oil && /알뜰|ex-?oil/i.test(info.oil));
+  }
   function foodPass(c) {
     const f = food.filter;
+    // ⛽ 알뜰 제외: 다른 거르기보다 먼저 (주유소가 없거나 정보가 없는 휴게소는 그대로 보임)
+    if (food.noAd && restIsAd(c.rest)) { foodHiddenAd++; return false; }
     if (f === 'pick' && !foodPick(c.rest)) return false;
     const ni = restNoInfo(c.rest); // 정보를 주지 않는 휴게소(민자 포함)는 '전체'에서만 '정보 제공 안 함' 카드로 보이고, 시설 거르기에서는 숨김
     // 미설치로 확인된 곳도 숨김. 확인 불가(자료를 못 받음)인 곳은 숨기지 않고 '확인 불가'로 보여 줌
@@ -4507,10 +4518,11 @@
       const label = d === 'up' ? r.label.split('→').reverse().join('→') : r.label;
       return `<button class="chip ${r === cur ? 'on' : ''}" data-froute="${r.id}">${r.area ? `<span class="from">${esc(r.area)}</span>` : ''}${esc(label)}</button>`;
     }).join('');
-    $('#foodFilters').innerHTML = FOOD_FILTERS.map(([k, l]) => `<button class="fchip ${food.filter === k ? 'on' : ''}" data-ff="${k}">${l}</button>`).join('');
+    // 맨 앞: ⛽ 알뜰 제외 (켜고 끄는 버튼, 뒤의 거르기 하나와 함께 씀)
+    $('#foodFilters').innerHTML = `<button class="fchip noad ${food.noAd ? 'on' : ''}" data-noad>🚫 알뜰 제외</button><span class="fsep"></span>` + FOOD_FILTERS.map(([k, l]) => `<button class="fchip ${food.filter === k ? 'on' : ''}" data-ff="${k}">${l}</button>`).join('');
     const on = $('#foodTrips .chip.on'); if (on) on.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }
-  let foodShown = [], foodHiddenNo = 0, foodHiddenNi = 0;
+  let foodShown = [], foodHiddenNo = 0, foodHiddenNi = 0, foodHiddenAd = 0;
   function foodPaint() {
     foodInfo();
     const box = $('#foodList');
@@ -4518,10 +4530,10 @@
     if (!food.rests && !(fav && food.favs.length)) { box.innerHTML = `<div class="empty">${food.err ? '⚠ ' + esc(food.err) : '휴게소 목록 불러오는 중…'}</div>`; return; }
     const r = foodRoute(), all = fav ? foodFavCards() : foodRouteCards(r, foodDir());
     foodShown = all;
-    foodHiddenNo = 0; foodHiddenNi = 0;
+    foodHiddenNo = 0; foodHiddenNi = 0; foodHiddenAd = 0;
     const cards = all.filter(foodPass);
     const fLabel = (FOOD_FILTERS.find(x => x[0] === food.filter) || [])[1] || '';
-    const note = (foodHiddenNo ? `<div class="none">${esc(fLabel.replace(/^\S+\s/, ''))} 미설치로 확인된 휴게소 ${foodHiddenNo}곳은 숨겼어요.</div>` : '')
+    const note = (foodHiddenAd ? `<div class="none">주유소가 알뜰주유소인 휴게소 ${foodHiddenAd}곳은 숨겼어요. (🚫 알뜰 제외를 다시 누르면 보여요)</div>` : '') + (foodHiddenNo ? `<div class="none">${esc(fLabel.replace(/^\S+\s/, ''))} 미설치로 확인된 휴게소 ${foodHiddenNo}곳은 숨겼어요.</div>` : '')
       + (foodHiddenNi ? `<div class="none">편의시설 정보를 주지 않는 휴게소 ${foodHiddenNi}곳도 숨겼어요.</div>` : '');
     // 실패한 편의시설 자료는 1시간 지나면 다시 받기
     if (Object.keys(FAC_PARTS).some(p => (food.fac[p] || {}).err && Date.now() >= (food.fac[p].tryAt || 0))) foodLoadFac().then(foodPaintSoon);
@@ -4559,7 +4571,15 @@
     const c = e.target.closest('[data-froute]'); if (!c) return;
     food.lastRoute[foodOrigin()] = c.dataset.froute; store.set('food.lastRoute', food.lastRoute); tripShare(false); food.open.clear(); renderFoodMenus(); foodPaint(); window.scrollTo(0, 0);
   });
-  $('#foodFilters').addEventListener('click', e => { const b = e.target.closest('[data-ff]'); if (!b) return; food.filter = b.dataset.ff; renderFoodMenus(); foodPaint(); });
+  $('#foodFilters').addEventListener('click', e => {
+    // 🚫 알뜰 제외: 켜고 끄기 (고른 시설 거르기는 그대로). 켤 때 주유소 자료가 없거나 오래됐으면 받기
+    if (e.target.closest('[data-noad]')) {
+      food.noAd = !food.noAd; store.set('food.noAd', food.noAd ? '1' : '0'); renderFoodMenus(); foodPaint();
+      if (food.noAd) facLoadPart('fuel').then(foodPaintSoon, () => {});
+      return;
+    }
+    const b = e.target.closest('[data-ff]'); if (!b) return; food.filter = b.dataset.ff; renderFoodMenus(); foodPaint();
+  });
   $('#foodQ').addEventListener('input', debounce(() => { food.q = $('#foodQ').value; foodPaint(); }, 250));
   $('#foodList').addEventListener('click', e => {
     const st = e.target.closest('[data-foodfav]');
