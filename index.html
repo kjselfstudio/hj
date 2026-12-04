@@ -359,6 +359,9 @@
   .hw-card.fresh { animation-name: hwFadeC; } @keyframes hwFadeC { from { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .hw-runner { display: none; } .hw-skel, .hw-place .upd, .hw-place.fresh, .hw-card.fresh { animation: none; } }
   .hw-card .cw { font-size: 12px; margin-top: 6px; padding: 5px 8px; border-radius: 8px; background: rgba(245,158,11,.2); color: #b45309; font-weight: 800; }
+  /* 메인 화면 카드의 [📋 기상청 경로 브리핑] (읽는 중이면 ⏹ 그만) */
+  .hw-card .hw-brf { display: block; margin-top: 8px; padding: 6px 12px; border: 0; border-radius: 999px; background: #2f7bff; color: #fff; font-weight: 800; font-size: 12.5px; }
+  .hw-card .hw-brf.on { background: #0f766e; border-color: #0f766e; color: #fff; }
   /* 메인 화면 '오늘도, 안전운전' 오른쪽의 하트 사진: 가장자리가 번지는 하트 모양으로 연하게, 글자 아래에 깔림 (사진은 바로 아랫줄에 들어 있음. 아주 긴 줄) */
   :root { --heartMask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 90'%3E%3Cdefs%3E%3Cfilter id='b' x='-10%25' y='-10%25' width='120%25' height='120%25'%3E%3CfeGaussianBlur stdDeviation='2.2'/%3E%3C/filter%3E%3C/defs%3E%3Cpath filter='url(%23b)' d='M50 84C22 62 6 46 6 28 6 15 16 6 28 6c9 0 17 5 22 13C55 11 63 6 72 6c12 0 22 9 22 22 0 18-16 34-44 56z'/%3E%3C/svg%3E");
     --heartPic: url("data:image/jpeg;base64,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"); }
@@ -500,8 +503,34 @@
   .wx-hours { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; }
   .wx-h { flex: 0 0 auto; min-width: 46px; text-align: center; padding: 6px 4px; border-radius: 10px; background: rgba(127,127,127,.1); display: flex; flex-direction: column; gap: 2px; align-items: center; }
   .wx-h small { font-size: 10.5px; color: var(--mv-muted, #8b94a3); white-space: nowrap; }
+  /* 초단기예보 앞으로 6시간: 제목 + 한 줄 요약 + 1시간 띠 (6칸이 한 화면에 다 보이게 같은 너비로) */
+  .wx-ublock { margin-bottom: 8px; }
+  .wx-utitle { font-weight: 800; font-size: 12.5px; margin-bottom: 4px; }
+  .wx-utitle small { font-weight: 500; font-size: 10.5px; color: var(--mv-muted, #8b94a3); margin-left: 4px; }
+  .wx-usum { padding: 6px 10px; border-radius: 10px; background: rgba(127,127,127,.12); font-weight: 700; font-size: 12.5px; margin-bottom: 6px; }
+  .wx-usum.wet { background: rgba(47,123,255,.16); color: #2f7bff; }
+  .wx-hours.wx-u .wx-h { flex: 1 1 0; min-width: 0; }
+  .wx-hours.wx-u .wx-h small { white-space: normal; text-align: center; line-height: 1.2; }
+  .wx-h.wet { background: rgba(47,123,255,.16); }
   .wx-warnline { padding: 8px 10px; border-radius: 10px; background: rgba(245,158,11,.15); color: #d97706; font-weight: 700; font-size: 12px; margin-bottom: 8px; }
   .wx-src { font-size: 10.5px; color: var(--mv-muted, #8b94a3); }
+  /* 날씨 브리핑: 버튼 줄 + 기상청 글 */
+  .wx-brf-bar { display: flex; gap: 6px; padding: 0 12px 8px; }
+  .wx-brf-bar button { flex: 1; border: 1px solid var(--line); background: var(--panel2); color: var(--text, inherit); font-weight: 800; font-size: 13px; padding: 8px 0; border-radius: 10px; }
+  .wx-brf-bar button.on { background: #0f766e; border-color: #0f766e; color: #fff; }
+  .wx-brf { margin: 0 12px 10px; padding: 10px 12px; border-radius: 12px; background: rgba(127,127,127,.1); font-size: 13px; line-height: 1.55; }
+  .brf-sec + .brf-sec { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--mv-glassln, rgba(127,127,127,.2)); }
+  .brf-sec.muted { color: var(--mv-muted, #8b94a3); }
+  .brf-h { font-weight: 800; font-size: 12.5px; margin-bottom: 4px; }
+  .brf-h small { font-weight: 500; color: var(--mv-muted, #8b94a3); margin-left: 4px; }
+  .brf-l { margin: 2px 0; word-break: keep-all; }
+  .brf-l.sum { font-weight: 700; }
+  .brf-l.amt, .brf-l.amt2 { color: #2f7bff; font-weight: 700; font-size: 12.5px; }
+  .brf-l.amt2 { padding-left: 10px; }
+  .brf-sec.warn .brf-l { color: #d97706; font-weight: 700; font-size: 12.5px; }
+  .brf-land { display: flex; gap: 8px; margin: 2px 0; font-size: 12.5px; }
+  .brf-land b { flex: 0 0 64px; }
+  .wx-body .wx-brf { margin: 0 0 10px; }
   body.map-mode #favs, body.map-mode #route, body.map-mode #player, body.map-mode #feed, body.map-mode #menuTools, body.map-mode #bg, body.map-mode #banner { display: none !important; }
   body.map-mode { overflow: hidden; }
   body.food-mode #favs, body.food-mode #route, body.food-mode #player, body.food-mode #feed, body.food-mode #menuTools, body.food-mode #bg { display: none !important; }
@@ -1082,6 +1111,9 @@
   <h3>⛽ 주유소 가격 정보 표시</h3>
   <div class="seg" id="fuelSeg"><button data-fuel="0">끄기</button><button data-fuel="1">켜기</button></div>
   <p style="margin-top:8px;font-size:12px">켜면 휴게소 카드의 주유소 칸에 휘발유·경유 값, LPG 칸에 LPG 값이 나와요. 값은 하루에 한 번 새로 받고, 오늘 받은 값이 아니면 날짜가 붙어요.</p>
+  <h3>🔊 날씨 브리핑 자동 읽기</h3>
+  <div class="seg" id="brfSeg"><button data-brfauto="0">끄기</button><button data-brfauto="1">켜기</button></div>
+  <p style="margin-top:8px;font-size:12px">켜면 하루 중 처음 화면을 누를 때 경로(수도권 → 충청 → 전북 → 광주) 기상청 브리핑을 소리로 읽어 줘요. 휴대폰 브라우저는 화면을 한 번 누르기 전에는 소리를 낼 수 없어서, 앱을 열자마자가 아니라 처음 누를 때 읽어요. 읽는 중에 그만두려면 지도 날씨 창의 ⏹ 그만을 누르세요.</p>
   <h3>🔧 관리</h3>
   <div class="tools">
     <button class="btn small" id="toolIndex">CCTV 목록 새로 받기</button>
@@ -6547,7 +6579,7 @@
     const had = !!mapSheet.el;
     if (mapSheet.handle) { mapSheet.handle.destroy(); mapSheet.handle = null; }
     if (mapSheet.el) { mapSheet.el.remove(); mapSheet.el = null; }
-    mapSheet.wx = null; mapSheet.rest = null; mapSheet.playing = null;
+    mapSheet.wx = null; mapSheet.rest = null; mapSheet.playing = null; mapSheet.brf = false;
     if (had && keepHist !== true) histOverlayClosed();
   }
   const camsNear = (lat, lng, maxM, n) => (indexList('ex') || []).map(c => ({ c, m: meters({ x: lng, y: lat }, c) })).filter(x => x.m <= maxM).sort((a, b) => a.m - b.m).slice(0, n);
@@ -7081,6 +7113,225 @@
       wx.warn = { lines, provinces: [...provinces], subs: [...subs], tm: it && it.tmFc }; wx.warnAt = Date.now(); return wx.warn;
     }));
   }
+  // ---------- 날씨 브리핑: 기상청이 쓴 글 (기상개황·육상예보·예비특보·기상속보·중기 전망) ----------
+  // 도시 창: 그 도시를 맡은 지방청 글 + 그 도시 육상예보 / 메인 화면: 경로 전체(전국 개황 + 수도권·충청·전북·광주)
+  // 같은 글은 30분 동안 다시 받지 않음 (발표는 하루 몇 번뿐)
+  const BRF_STN = { sudo: 109, cn: 133, jb: 146, gj: 156 }; // 수도권·대전(충청)·전주(전북)·광주 지방청
+  const BRF_NAME = { sudo: '수도권', cn: '충청', jb: '전북', gj: '광주·전남' };
+  // 예비특보·속보에서 이 지역 줄만 고를 때 쓰는 시·도 이름
+  const BRF_PROV = { sudo: /서울|인천|경기/, cn: /충청|충남|충북|대전|세종/, jb: /전북|전라북도/, gj: /광주|전남|전라남도/ };
+  const BRF_ROUTE = [['sudo', '서울'], ['cn', '천안'], ['jb', '전주'], ['gj', '광주']];
+  const BRF_TTL = 30 * 60000;
+  wx.brf = new Map(); wx.brfOpen = null; wx.brfErr = '';
+  function brfGet(key, fn) {
+    const c = wx.brf.get(key); if (c && Date.now() - c.t < BRF_TTL) return Promise.resolve(c.v);
+    return shared('brf:' + key, sig => fn(sig).then(v => { wx.brf.set(key, { t: Date.now(), v }); return v; }));
+  }
+  const brfVal = key => { const c = wx.brf.get(key); return c ? c.v : undefined; };
+  const brfSit = stn => brfGet('sit' + stn, sig => wxGet('VilageFcstMsgService/getWthrSituation', { numOfRows: 1, stnId: stn }, sig).then(([it]) => it ? { tm: String(it.tmFc || ''), text: String(it.wfSv1 || '') } : null));
+  const brfLand = reg => brfGet('land' + reg, sig => wxGet('VilageFcstMsgService/getLandFcst', { numOfRows: 10, regId: reg }, sig));
+  const brfPwn = () => brfGet('pwn', sig => wxGet('WthrWrnInfoService/getWthrPwn', { numOfRows: 1, stnId: 108 }, sig).then(([it]) => it ? { tm: String(it.tmFc || ''), text: String(it.pwn || '') } : null));
+  const brfNews = () => brfGet('news', sig => wxGet('WthrWrnInfoService/getWthrBrkNews', { numOfRows: 5, stnId: 108 }, sig));
+  // 중기 전망 글: 가장 최근 발표(06시·18시)부터 찾아 봄
+  const brfMid = () => brfGet('mid', async sig => {
+    const now = new Date();
+    for (let back = 0; back < 2; back++) for (const hh of ['18', '06']) {
+      const d = new Date(now); d.setDate(d.getDate() - back); d.setHours(+hh, 30, 0, 0); if (d > now) continue;
+      try { const [it] = await wxGet('MidFcstInfoService/getMidFcst', { numOfRows: 1, stnId: 108, tmFc: ymdOf(d) + hh + '00' }, sig); if (it && it.wfSv) return String(it.wfSv); }
+      catch (e) { if (isAbort(e) || e.fatal) throw e; }
+    }
+    return '';
+  });
+  // 받기: kind = 'route'(경로 전체) 또는 도시 이름. 다 오면(실패해도) 창을 다시 그림
+  function brfLoad(kind) {
+    const jobs = [brfPwn(), brfNews(), brfMid()];
+    if (kind === 'route') { jobs.push(brfSit(108)); for (const [, c] of BRF_ROUTE) jobs.push(brfLand(WC[c][2])); }
+    else { const c = WC[kind]; jobs.push(brfSit(BRF_STN[c[3]] || 108), brfLand(c[2])); }
+    return Promise.allSettled(jobs).then(rs => {
+      const bad = rs.find(r => r.status === 'rejected' && !isAbort(r.reason));
+      wx.brfErr = bad && rs.every(r => r.status === 'rejected') ? bad.reason.message : '';
+      mapWeatherPaint();
+    });
+  }
+  // 발표 시각 'YYYYMMDDHHMM' → '17시 발표'
+  const brfTm = tm => tm && tm.length >= 10 ? `${+tm.slice(8, 10)}시 발표` : '';
+  // 기상개황 글 → 줄: (종합)·오늘·내일·모레 줄과 예상 강수량
+  function brfSitLines(text, re) {
+    const out = []; let rainBlock = false;
+    for (let l of String(text || '').split(/\r?\n/)) {
+      l = l.trim(); if (!l) continue;
+      if (/^□/.test(l)) { out.push({ k: 'sum', t: l.replace(/^□\s*/, '').replace(/^\(종합\)\s*/, '') }); rainBlock = false; continue; }
+      if (/^○/.test(l)) { out.push({ k: 'day', t: l.replace(/^○\s*/, '') }); rainBlock = false; continue; }
+      if (/^\*\s*예상\s*(강수량|적설)/.test(l)) { out.push({ k: 'amt', t: l.replace(/^\*\s*/, '') }); rainBlock = true; continue; }
+      if (rainBlock && /^-/.test(l)) { out.push({ k: 'amt2', t: l.replace(/^-+\s*/, '') }); continue; }
+      // 줄이 이어지는 글(앞 줄 끝에 쉼표 등)은 앞 줄에 붙임
+      if (out.length && !rainBlock && out[out.length - 1].k !== 'amt') out[out.length - 1].t += ' ' + l;
+    }
+    // 글피 뒤 줄은 너무 길어서 4줄(종합·오늘·내일·모레)까지 + 강수량은 이 지역(경로) 줄만
+    const days = out.filter(x => x.k === 'day').slice(0, 3);
+    const amt2 = out.filter(x => x.k === 'amt2' && (!re || re.test(x.t.split(':')[0])));
+    const amts = amt2.length ? [...out.filter(x => x.k === 'amt').slice(0, 1), ...amt2] : [];
+    return [...out.filter(x => x.k === 'sum'), ...days, ...amts];
+  }
+  // 육상예보 → [{ when: '내일 오전', wf, rn, ta }] (발표 시각에 따라 첫 칸이 오늘 오전·오후·밤)
+  function brfLandRows(items) {
+    if (!items || !items.length) return [];
+    const tm = String(items[0].announceTime || ''); if (tm.length < 10) return [];
+    const h = +tm.slice(8, 10), ann = new Date(+tm.slice(0, 4), +tm.slice(4, 6) - 1, +tm.slice(6, 8));
+    const slots = h < 11 ? [[0, '오전'], [0, '오후']] : h < 17 ? [[0, '오후']] : [[0, '밤']];
+    for (let d = 1; d <= 4; d++) slots.push([d, '오전'], [d, '오후']);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const shift = Math.round((today - ann) / 86400000), DAY = ['오늘', '내일', '모레', '글피'];
+    return items.slice().sort((a, b) => +a.numEf - +b.numEf).map(it => {
+      const s = slots[+it.numEf]; if (!s) return null;
+      const d = s[0] - shift; if (d < 0 || d > 3) return null; // 이미 지난 칸은 뺌
+      return { when: `${DAY[d]} ${s[1]}`, wf: String(it.wf || ''), rn: it.rnSt === '' || it.rnSt == null ? null : +it.rnSt, ta: it.ta === '' || it.ta == null ? null : +it.ta };
+    }).filter(Boolean).slice(0, 5);
+  }
+  // 예비특보 글 → 이 지역 줄만: ['강풍 예비특보 · 5일 오후 · 충청남도(태안, 당진…)']
+  function brfPwnLines(text, re) {
+    const out = []; let head = '';
+    for (const raw of String(text || '').split(/\r?\n/)) {
+      const l = raw.trim(); if (!l) continue;
+      const hm = l.match(/^\(\d+\)\s*(.+)$/); if (hm) { head = hm[1].trim(); continue; }
+      const m = l.match(/^o\s*(.+?)\s*:\s*(.+)$/); if (!m) continue;
+      // 바깥 쉼표로만 나눔 (괄호 안에 괄호가 또 있음: '충청남도(태안, 보령(도서제외), …)')
+      const parts = []; let depth = 0, cur = '';
+      for (const ch of m[2]) { if (ch === '(') depth++; if (ch === ')') depth--; if (ch === ',' && depth === 0) { parts.push(cur.trim()); cur = ''; } else cur += ch; }
+      if (cur.trim()) parts.push(cur.trim());
+      // 시·도 이름만 보고 고르고, 안쪽 지역은 5곳까지만 (전남은 20곳이 넘을 때가 있음)
+      const areas = parts.filter(a => re.test(a.split('(')[0])).map(a => {
+        const i = a.indexOf('('); if (i < 0) return a;
+        const subs = []; let d = 0, s = '';
+        for (const ch of a.slice(i + 1, -1)) { if (ch === '(') d++; if (ch === ')') d--; if (ch === ',' && d === 0) { subs.push(s.trim()); s = ''; } else s += ch; }
+        if (s.trim()) subs.push(s.trim());
+        const short = subs.map(x => x.replace(/\(.*\)$/, ''));
+        return `${a.slice(0, i)}(${short.slice(0, 5).join(', ')}${short.length > 5 ? ` 외 ${short.length - 5}곳` : ''})`;
+      });
+      if (areas.length) out.push(`${head} · ${m[1].replace(/^\d+월\s*0?/, '').replace(/\(\d+시~\d+시\)/, '')} · ${areas.join(', ')}`);
+    }
+    return out;
+  }
+  // 기상속보(안개·폭염 등): 12시간 안의 것 중 이 지역 이름이 들어간 것만 → [{ title, lines }]
+  //   (같은 제목은 가장 최근 것 하나만. 안개 속보는 새벽에 나와 그날 오전까지라 6시간 지난 것은 뺌)
+  function brfNewsItems(items, re) {
+    const out = [], since = Date.now() - 6 * 3600000, seen = new Set();
+    const list = (items || []).slice().sort((a, b) => String(b.tmFc || '').localeCompare(String(a.tmFc || '')));
+    for (const it of list) {
+      const tm = String(it.tmFc || ''); if (tm.length < 12 || baseMs(tm) < since) continue;
+      const text = String(it.ann || ''); if (!re.test(text)) continue;
+      const title = (text.match(/<([^>]+)>/) || [])[1] || '기상속보';
+      if (seen.has(title)) continue; seen.add(title);
+      // (전망) 줄과 그 뒤 '- 특히 …' 줄
+      const lines = text.split(/\r?\n/).map(s => s.trim()).filter(s => /^○\s*\(전망\)/.test(s) || /^-\s*특히/.test(s)).map(s => s.replace(/^○\s*\(전망\)\s*/, '').replace(/^-\s*/, ''));
+      out.push({ title, lines: lines.length ? lines : [] });
+      if (out.length >= 2) break;
+    }
+    return out;
+  }
+  const brfLandText = r => `${r.wf}${r.rn ? ` ${r.rn}%` : ''}${r.ta != null ? ` · ${r.ta}°` : ''}`;
+  // 브리핑 내용 (화면용 html, 읽기용 글)
+  function brfBuild(kind) {
+    const route = kind === 'route', c = route ? null : WC[kind];
+    const key = route ? null : c[3], re = route ? /서울|인천|경기|충청|충남|충북|대전|세종|전북|전라북도|광주|전남|전라남도/ : (BRF_PROV[key] || /./);
+    const sit = brfVal('sit' + (route ? 108 : (BRF_STN[key] || 108))), pwn = brfVal('pwn'), news = brfVal('news'), mid = brfVal('mid');
+    const lands = route ? BRF_ROUTE.map(([, city]) => [city, brfLandRows(brfVal('land' + WC[city][2]))]) : [[wxFavLabel(kind), brfLandRows(brfVal('land' + c[2]))]];
+    const sitL = sit ? brfSitLines(sit.text, route ? re : null) : [], pwnL = pwn ? brfPwnLines(pwn.text, re) : [], newsL = brfNewsItems(news, re);
+    const warnL = wx.warn ? wx.warn.lines.filter(l => re.test(l)) : [];
+    const office = route ? '기상청' : `${BRF_NAME[key] || ''} 기상청`;
+    let h = '', say = [];
+    // 0. 듣기 맨 앞: 이 도시 초단기예보 앞으로 6시간 요약 (화면에는 창 위쪽 띠에 이미 있음)
+    if (!route) { const us = wxUltraSummary(wxUltraHours(wxGrid(c[0], c[1]))); if (us) say.push(`${wxFavLabel(kind)}, ${us.say}`); }
+    // 1. 기상청 해설
+    if (sitL.length) {
+      h += `<div class="brf-sec"><div class="brf-h">📋 ${esc(office)} 해설 <small>${esc(brfTm(sit.tm))}</small></div>` + sitL.map(x => `<div class="brf-l ${x.k}">${esc(x.t)}</div>`).join('') + '</div>';
+      say.push(...sitL.map(x => x.t));
+    } else if (sit === undefined) h += '<div class="brf-sec muted">기상청 해설 받는 중…</div>';
+    // 2. 지역 예보 (육상예보)
+    const landRows = lands.filter(([, rows]) => rows.length);
+    if (landRows.length) {
+      h += `<div class="brf-sec"><div class="brf-h">🗺 ${route ? '경로 지역 예보' : esc(wxFavLabel(kind)) + ' 예보'}</div>` + landRows.map(([n, rows]) => route
+        ? `<div class="brf-land"><b>${esc(n)}</b><span>${rows.slice(0, 3).map(r => `${esc(r.when)} ${esc(brfLandText(r))}`).join(' → ')}</span></div>`
+        : rows.map(r => `<div class="brf-land"><b>${esc(r.when)}</b><span>${esc(brfLandText(r))}</span></div>`).join('')).join('') + '</div>';
+      for (const [n, rows] of landRows) say.push(`${n}, ${rows.slice(0, route ? 3 : 4).map(r => `${r.when} ${r.wf}${r.rn ? ', 강수확률 ' + r.rn + '퍼센트' : ''}`).join('. ')}`);
+    }
+    // 3. 특보·예비특보
+    if (warnL.length || pwnL.length) {
+      h += '<div class="brf-sec warn"><div class="brf-h">⚠ 특보</div>' + warnL.map(l => `<div class="brf-l">${esc(l)}</div>`).join('') + pwnL.map(l => `<div class="brf-l">${esc(l)}</div>`).join('') + '</div>';
+      say.push(...warnL.map(l => '발효 중, ' + l), ...pwnL);
+    }
+    // 4. 기상속보 (안개 등)
+    if (newsL.length) {
+      h += '<div class="brf-sec"><div class="brf-h">🌫 기상속보</div>' + newsL.map(n => `<div class="brf-l"><b>${esc(n.title)}</b>${n.lines.map(l => ' ' + esc(l)).join('')}</div>`).join('') + '</div>';
+      say.push(...newsL.map(n => `${n.title}. ${n.lines.join(' ')}`));
+    }
+    // 5. 이번 주 전망 (화면에만, 읽기는 길어서 뺌)
+    if (mid) h += '<div class="brf-sec"><div class="brf-h">📅 이번 주 전망</div>' + mid.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(s => `<div class="brf-l">${esc(s.replace(/^○\s*/, ''))}</div>`).join('') + '</div>';
+    if (!h) h = `<div class="brf-sec muted">${wx.brfErr ? '⚠ ' + esc(wx.brfErr) : '기상청 브리핑 받는 중…'}</div>`;
+    return { html: h, say: say.filter(Boolean) };
+  }
+  // 읽기용으로 다듬기: 기호·괄호 시간 빼고, 단위는 말로
+  function brfSpeakText(lines) {
+    return lines.map(t => String(t)
+      .replace(/[□○*]/g, '').replace(/\((종합|오늘|내일|모레|글피|그글피)[^)]*\)/g, '$1,')
+      .replace(/\(\d{1,2}~\d{1,2}시\)/g, '').replace(/\([^)]*\)/g, '')
+      .replace(/(\d+)\s*~\s*(\d+)\s*mm/g, '$1에서 $2밀리').replace(/(\d+)\s*mm/g, '$1밀리').replace(/(\d+)\s*cm/g, '$1센티')
+      .replace(/(-?\d+)\s*~\s*(-?\d+)\s*℃/g, '$1에서 $2도').replace(/℃/g, '도').replace(/~/g, '에서 ')
+      .replace(/([가-힣])\.([가-힣])/g, '$1, $2').replace(/\//g, ', ').replace(/·/g, ', ').replace(/\s*,\s*/g, ', ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  }
+  // 🔊 읽기: 휴대폰에 있는 한국어 목소리로. 다시 누르면 멈춤
+  // brfRun: 읽기 회차 번호 (멈춘 뒤 새로 읽을 때, 이전 회차의 '끝남' 알림이 새 읽기 표시를 끄지 않게)
+  let brfSpeaking = false, brfRun = 0;
+  const brfHomeLabel = () => brfSpeaking ? '⏹ 브리핑 읽기 그만' : '📋 기상청 경로 브리핑';
+  // 읽는 중 표시: 지도 창 버튼 + 메인 화면 카드 버튼
+  function brfUi() { mapWeatherPaint(); $$('.hw-brf').forEach(b => { b.textContent = brfHomeLabel(); b.classList.toggle('on', brfSpeaking); }); }
+  function brfSay(lines) {
+    const ss = window.speechSynthesis; if (!ss || !window.SpeechSynthesisUtterance) { mapToast('이 휴대폰은 읽어 주기를 지원하지 않아요'); return; }
+    if (brfSpeaking || ss.speaking) { brfRun++; ss.cancel(); brfSpeaking = false; brfUi(); return; }
+    const parts = brfSpeakText(lines); if (!parts.length) { mapToast('읽을 브리핑이 아직 없어요'); return; }
+    const voice = (ss.getVoices() || []).find(v => /^ko/i.test(v.lang)), run = ++brfRun;
+    brfSpeaking = true;
+    parts.forEach((p, i) => {
+      const u = new SpeechSynthesisUtterance(p); u.lang = 'ko-KR'; if (voice) u.voice = voice; u.rate = 1;
+      if (i === parts.length - 1) u.onend = u.onerror = () => { if (run !== brfRun) return; brfSpeaking = false; brfUi(); };
+      ss.speak(u);
+    });
+    brfUi();
+  }
+  const brfBar = (open) => `<div class="wx-brf-bar"><button data-brf class="${open ? 'on' : ''}">📋 기상청 브리핑</button><button data-say class="${brfSpeaking ? 'on' : ''}">${brfSpeaking ? '⏹ 그만' : '🔊 듣기'}</button></div>`;
+  // 경로 전체 브리핑 창 (메인 화면 날씨 카드에서): 지도 아래 창으로
+  function brfRouteOpen() {
+    mapSheetClose(true);
+    const el = document.createElement('div'); el.className = 'map-sheet wx-sheet';
+    $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.brf = true; histOverlay();
+    el.addEventListener('click', e => {
+      if (e.target.closest('.ms-x')) { mapSheetClose(); return; }
+      if (e.target.closest('[data-say]')) { if (brfSpeaking) { brfSay([]); return; } brfLoad('route').then(() => brfSay(brfBuild('route').say)); }
+    });
+    el.innerHTML = brfRouteHtml();
+    wxWarn().then(() => mapWeatherPaint(), () => {});
+    brfLoad('route');
+  }
+  const brfRouteHtml = () => `<div class="ms-head"><b>📋 경로 날씨 브리핑 <small>수도권 → 충청 → 전북 → 광주</small></b><button class="ms-x" title="닫기">✕</button></div>
+    <div class="wx-brf-bar"><button data-say class="${brfSpeaking ? 'on' : ''}">${brfSpeaking ? '⏹ 그만' : '🔊 듣기'}</button></div><div class="wx-body"><div class="wx-brf">${brfBuild('route').html}</div><div class="wx-src">기상청 기상개황·육상예보·기상특보·기상속보·중기예보</div></div>`;
+  // 🔊 날씨 브리핑 자동 읽기 (설정, 기본 끔): 하루 중 처음 화면을 누를 때 경로 브리핑을 읽음
+  //   (휴대폰 브라우저는 화면을 한 번 누르기 전에는 소리를 낼 수 없어서 '처음 누를 때')
+  let brfAuto = store.str('ui.brfAuto') === '1';
+  const paintBrfAuto = () => $$('#brfSeg button').forEach(b => b.classList.toggle('on', (b.dataset.brfauto === '1') === brfAuto));
+  $('#brfSeg').addEventListener('click', e => {
+    const b = e.target.closest('[data-brfauto]'); if (!b) return;
+    brfAuto = b.dataset.brfauto === '1'; store.set('ui.brfAuto', brfAuto ? '1' : '0'); paintBrfAuto();
+    // 켤 때는 오늘 이미 지나간 것으로 (설정을 누른 손가락에 바로 읽기 시작하지 않게, 내일 처음 누를 때부터)
+    if (brfAuto) store.set('brf.autoDay', ymdOf(new Date()));
+  });
+  paintBrfAuto();
+  document.addEventListener('pointerdown', e => {
+    if (!brfAuto || !navigator.onLine || brfSpeaking || (e.target.closest && e.target.closest('#brfSeg, [data-brfgo], [data-say]'))) return;
+    const today = ymdOf(new Date()); if (store.str('brf.autoDay') === today) return;
+    store.set('brf.autoDay', today);
+    brfLoad('route').then(() => { const s = brfBuild('route').say; if (s.length && !brfSpeaking) brfSay(s); });
+  }, { capture: true });
+
   // 값 읽기
   const wxAmt = s => { s = String(s == null ? '' : s); if (!s || /없음/.test(s)) return 0; const m = /[\d.]+/.exec(s); return !m ? 0 : /미만/.test(s) ? 0.5 : +m[0]; };
   const WX_RANK = { rain: 1, mix: 2, snow: 3 };
@@ -7111,6 +7362,46 @@
     const kind = ptyKind(h.PTY), rain = wxAmt(h.RN1);
     return { kind, rain, snow: 0, temp: h.T1H != null ? Math.round(+h.T1H) : null, icon: wxIcon(kind, h.SKY, +String(h.time).slice(0, 2)), reh: h.REH, wsd: h.WSD };
   }
+  // ---------- 초단기예보 앞으로 6시간 (1시간 간격): 도시 창 띠 + 한 줄 요약 ----------
+  // 지금 시각 줄부터 (지난 시간은 뺌). 기온(T1H)이 있는 줄만
+  function wxUltraHours(g) {
+    const u = wx.ultra.get(gkey(g)); if (!u || !u.hours) return [];
+    const key = hourKey(new Date());
+    return u.hours.filter(h => h.date + h.time >= key && h.T1H != null).slice(0, 6);
+  }
+  // 바람 9m/s 넘으면 💨 (화물차·SUV가 흔들리는 정도), 낙뢰(LGT)가 있으면 ⚡
+  const WX_WIND = 9;
+  const uHour = h => +String(h.time).slice(0, 2);
+  // 한 줄 요약: { html: 화면용(아이콘 포함), say: 읽기용 } / 자료가 없으면 null
+  function wxUltraSummary(hrs) {
+    if (!hrs.length) return null;
+    const kinds = hrs.map(h => ptyKind(h.PTY)), wetAmt = hrs.filter((h, i) => kinds[i]).map(h => wxAmt(h.RN1));
+    const maxAmt = wetAmt.length ? Math.max(...wetAmt) : 0;
+    const amt = maxAmt > 0 ? ` · 1시간 ${maxAmt < 1 ? '1mm 미만' : Math.round(maxAmt * 10) / 10 + 'mm'}` : '';
+    const amtSay = maxAmt > 0 ? `, 1시간에 ${maxAmt < 1 ? '1밀리 미만' : Math.round(maxAmt * 10) / 10 + '밀리'}` : '';
+    let icon, text, say;
+    if (kinds[0]) {
+      // 지금 오는 중: 그치는 시각 또는 계속
+      const k = kinds[0], i = kinds.findIndex(x => !x);
+      if (i > 0) { icon = '☂'; text = `${josa(KNAME[k], '은', '는')} ${uHour(hrs[i])}시쯤 그쳐요${amt}`; say = `${josa(KNAME[k], '은', '는')} ${uHour(hrs[i])}시쯤 그쳐요${amtSay}`; }
+      else { icon = k === 'snow' ? '❄' : '🌧'; text = `앞으로 6시간 계속 ${KNAME[k]}${amt}`; say = `앞으로 6시간 동안 계속 ${josa(KNAME[k], '이', '가')} 와요${amtSay}`; }
+    } else {
+      const i = kinds.findIndex(x => x);
+      if (i > 0) { const k = kinds[i]; icon = k === 'snow' ? '❄' : '🌧'; text = `${i}시간 뒤(${uHour(hrs[i])}시)부터 ${KNAME[k]}${amt}`; say = `${i}시간 뒤, ${uHour(hrs[i])}시부터 ${KNAME[k]}${amtSay}`; }
+      else { icon = '🌤'; text = '앞으로 6시간 비·눈 소식 없어요'; say = '앞으로 6시간 동안 비나 눈 소식은 없어요'; }
+    }
+    // 낙뢰·강풍은 뒤에 덧붙임
+    const lg = hrs.find(h => +h.LGT > 0), wmax = Math.max(...hrs.map(h => +h.WSD || 0));
+    if (lg) { text += ` · ⚡ 낙뢰 ${uHour(lg)}시`; say += `. ${uHour(lg)}시쯤 낙뢰`; }
+    if (wmax >= WX_WIND) { text += ` · 💨 바람 ${Math.round(wmax)}m/s`; say += `. 바람 초속 ${Math.round(wmax)}미터`; }
+    const wet = kinds.some(Boolean) || !!lg || wmax >= WX_WIND;
+    return { html: `<div class="wx-usum${wet ? ' wet' : ''}">${icon} ${esc(text)}</div>`, say };
+  }
+  // 띠 한 칸: 시각, 아이콘, 기온, 1시간 강수량(없으면 비움), ⚡·💨
+  const wxUltraStrip = hrs => hrs.map((h, i) => {
+    const k = ptyKind(h.PTY), a = amtText(wxAmt(h.RN1), 0), mark = (+h.LGT > 0 ? '⚡' : '') + (+h.WSD >= WX_WIND ? '💨' : '');
+    return `<div class="wx-h${k ? ' wet' : ''}"><small>${i === 0 ? '지금' : uHour(h) + '시'}</small><span class="ic">${wxIcon(k, h.SKY, uHour(h))}</span><b>${Math.round(+h.T1H)}°</b><small>${a || '&nbsp;'}${mark ? ' ' + mark : ''}</small></div>`;
+  }).join('');
   // 경로 띠·도시 표에 쓸 그 시간 날씨
   function wxAt(g, time) {
     if (time === 'now' || time === 'h3') return wxNow(g, time === 'h3' ? 3 : 0);
@@ -7197,6 +7488,8 @@
         el.innerHTML = wxCityHtml(mapSheet.wx, wxGrid(WC[mapSheet.wx][0], WC[mapSheet.wx][1]));
         el.classList.remove('wxswap'); el.style.minHeight = '';
       }
+      // 경로 브리핑 창
+      if (mapSheet.brf && mapSheet.el) mapSheet.el.innerHTML = brfRouteHtml();
     }, 250);
   }
   // 지도에 넘기는 날씨: 도시 표, 특보, 이전 발표 자료로 대신 보여 주는 중이면 그 발표 시각
@@ -7240,9 +7533,12 @@
       if (e.target.closest('.ms-x')) { mapSheetClose(); return; }
       const f = e.target.closest('.wx-fav');
       if (f) { wxFavToggle(name); const on = wxFavs.includes(name); f.classList.toggle('on', on); f.textContent = on ? '★' : '☆'; mapWeatherPaint(); return; }
-      const s = e.target.closest('[data-wsrc]'); if (s) wxCitySrc(name, s.dataset.wsrc); // 기상청 | 유럽 | 미국 | 일본 (이 창만 바뀜)
+      const s = e.target.closest('[data-wsrc]'); if (s) { wxCitySrc(name, s.dataset.wsrc); return; } // 기상청 | 유럽 | 미국 | 일본 (이 창만 바뀜)
+      // 📋 기상청 브리핑: 펼치고 접기 (펼칠 때 받음) / 🔊 듣기: 받은 뒤 읽기
+      if (e.target.closest('[data-brf]')) { wx.brfOpen = wx.brfOpen === name ? null : name; mapWeatherPaint(); if (wx.brfOpen) brfLoad(name); return; }
+      if (e.target.closest('[data-say]')) { if (brfSpeaking) { brfSay([]); return; } brfLoad(name).then(() => { if (mapSheet.wx === name) brfSay(brfBuild(name).say); }); }
     });
-    wx.cs = 'kma'; wx.cerr = ''; // 열 때마다 기상청부터
+    wx.cs = 'kma'; wx.cerr = ''; wx.brfOpen = null; // 열 때마다 기상청부터, 브리핑은 접은 채로
     el.innerHTML = wxCityHtml(name, g);
     wxCityLoad(name);
   }
@@ -7270,6 +7566,8 @@
     if (wx.cs !== 'kma') return !omRows(name, wx.cs);
     const c = WC[name], g = wxGrid(c[0], c[1]); return !vilUsable(wx.vil.get(gkey(g))) && !wxNow(g, 0);
   }
+  // 도시 창 브리핑: 버튼 줄 + 펼쳤으면 그 도시 지방청 글
+  const brfCity = name => brfBar(wx.brfOpen === name) + (wx.brfOpen === name ? `<div class="wx-brf">${brfBuild(name).html}<div class="wx-src">기상청 ${esc(BRF_NAME[WC[name][3]] || '')} 기상개황·육상예보·예비특보·기상속보</div></div>` : '');
   const wxSrcTabs = () => `<div class="wx-srcs">${WX_SRCS.map(([k, l]) => `<button data-wsrc="${k}" class="${wx.cs === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const PROV = { sudo: ['서울', '인천', '경기'], cn: ['충청남도', '대전', '세종'], jb: ['전라북도', '전북'], gj: ['광주', '전라남도'] }; // 이 도시가 속한 시·도 특보만
   const wxWarnLine = name => { const c = WC[name], warn = wx.warn && wx.warn.lines.filter(l => l.includes(name) || (PROV[c[3]] || []).some(p => l.includes(p))); return warn && warn.length ? `<div class="wx-warnline">⚠ ${esc(warn.join(' / '))}</div>` : ''; };
@@ -7283,7 +7581,7 @@
   // 유럽·미국·일본: 시간별 자료 하나로 지금 / 오늘~10일 오전·오후 / 3시간 간격을 모두 (기상청 중기예보 자리도 같은 표로)
   function omCityHtml(name) {
     const src = wx.cs, hs = omRows(name, src), M = OM_MODEL[src], c = wx.om.get(omKey(src, name));
-    const head = `<div class="ms-head"><b>${esc(wxFavLabel(name))} 날씨</b>${wxFavBtn(name)}<button class="ms-x" title="닫기">✕</button></div>${wxSrcTabs()}`;
+    const head = `<div class="ms-head"><b>${esc(wxFavLabel(name))} 날씨</b>${wxFavBtn(name)}<button class="ms-x" title="닫기">✕</button></div>${wxSrcTabs()}${brfCity(name)}`;
     if (!hs) return `${head}<div class="wx-body"><div class="muted">${wx.cerr ? '⚠ ' + esc(wx.cerr) : esc(M[1]) + ' 예보 받는 중…'}</div>${wxWarnLine(name)}</div>`;
     const NAMES = ['오늘', '내일', '모레', '글피'];
     const days = [];
@@ -7308,7 +7606,10 @@
     const dayN = [0, 1, 2, 3].filter(n => n < 3 || fullDay(dayAfter(n)));
     const lastShort = dayAfter(dayN[dayN.length - 1]);
     const days = dayN.map(n => { const d = dayAfter(n); return `<tr><th>${['오늘', '내일', '모레', '글피'][n]}<small>${dateLabel(d)}</small></th>${cell(v && wxPeriod(v.hours, d, false))}${cell(v && wxPeriod(v.hours, d, true))}</tr>`; }).join('');
-    const hrs = v ? v.hours.filter(h => +h.time % 300 === 0 && h.TMP != null && (h.date + h.time) >= ymdOf(new Date()) + p2(new Date().getHours()) + '00').slice(0, 30).map(h => {
+    // 초단기예보 앞으로 6시간(1시간 간격). 3시간 간격 띠는 그 뒤부터 (겹치지 않게)
+    const uh = wxUltraHours(g), usum = wxUltraSummary(uh);
+    const after3 = uh.length ? uh[uh.length - 1].date + uh[uh.length - 1].time : '';
+    const hrs = v ? v.hours.filter(h => +h.time % 300 === 0 && h.TMP != null && (h.date + h.time) >= ymdOf(new Date()) + p2(new Date().getHours()) + '00' && (h.date + h.time) > after3).slice(0, 30).map(h => {
       const k = ptyKind(h.PTY), a = amtText(wxAmt(h.PCP), wxAmt(h.SNO));
       return `<div class="wx-h"><small>${h.time === '0000' ? dateLabel(h.date).replace(/\(.\)/, '') : +h.time.slice(0, 2) + '시'}</small><span class="ic">${wxIcon(k, h.SKY, +h.time.slice(0, 2))}</span><b>${h.TMP}°</b><small>${a || (h.POP ? h.POP + '%' : '')}</small></div>`;
     }).join('') : '';
@@ -7322,13 +7623,14 @@
         mid += `<tr><th>${dateLabel(ymd)}</th><td><span class="ic">${wfIcon(am)}</span><small>${am || ''} ${ra != null ? ra + '%' : ''}</small></td><td><span class="ic">${wfIcon(pm)}</span><small>${pm || ''} ${rp != null ? rp + '%' : ''}</small></td><td><b>${m.ta['taMin' + n]}~${m.ta['taMax' + n]}°</b></td></tr>`;
       }
     }
-    return `<div class="ms-head"><b>${esc(wxFavLabel(name))} 날씨</b>${wxFavBtn(name)}<button class="ms-x" title="닫기">✕</button></div>${wxSrcTabs()}<div class="wx-body">
+    return `<div class="ms-head"><b>${esc(wxFavLabel(name))} 날씨</b>${wxFavBtn(name)}<button class="ms-x" title="닫기">✕</button></div>${wxSrcTabs()}${brfCity(name)}<div class="wx-body">
       ${wxNowLine(u)}
+      ${uh.length ? `<div class="wx-ublock"><div class="wx-utitle">앞으로 6시간 <small>1시간 간격 · 초단기예보</small></div>${usum ? usum.html : ''}<div class="wx-hours wx-u">${wxUltraStrip(uh)}</div></div>` : ''}
       <table class="wx-days"><tr><th></th><th>오전</th><th>오후</th></tr>${days}</table>
       ${hrs ? `<div class="wx-hours">${hrs}</div>` : v ? '' : '<div class="muted">시간별 예보 받는 중…</div>'}
       ${mid ? `<table class="wx-days wx-mid"><tr><th></th><th>오전</th><th>오후</th><th>기온</th></tr>${mid}</table>` : m ? '' : '<div class="muted">4~10일 예보 받는 중…</div>'}
       ${wxWarnLine(name)}
-      <div class="wx-src">기상청 ${v ? `단기예보 ${+v.baseTime.slice(0, 2)}시 발표${v.fallback ? '(최신 발표 대신)' : ''}` : ''}${m ? ` · 중기예보 ${+m.tmFc.slice(8, 10)}시 발표` : ''}${wx.cerr ? ` · ⚠ ${esc(wx.cerr)}` : ''}</div></div>`;
+      <div class="wx-src">기상청 ${[uh.length && wx.ultra.get(gkey(g)) ? `초단기예보 ${baseHM(wx.ultra.get(gkey(g)).base)} 발표` : '', v ? `단기예보 ${+v.baseTime.slice(0, 2)}시 발표${v.fallback ? '(최신 발표 대신)' : ''}` : '', m ? `중기예보 ${+m.tmFc.slice(8, 10)}시 발표` : '', wx.cerr ? `⚠ ${esc(wx.cerr)}` : ''].filter(Boolean).join(' · ')}</div></div>`;
   }
   // ---------- 메인 화면 날씨: 위 = 수도권(서울), 아래 = 광주. 충청(천안)·전북(전주)은 비·눈이 올 때만 한 줄 ----------
   // 저장해 둔 요약으로 바로 그리고, 1시간 넘었으면 뒤에서 새로 받음 (4곳 동시에 약 0.5초)
@@ -7471,7 +7773,8 @@
     }
     const card = $('.hw-card', el);
     card.innerHTML = `<div class="c1">당신을 지켜보는 수많은 사람들을 위해</div><div class="c2">오늘도, 안전운전.</div><div class="c3">${esc(d.tip)}</div>`
-      + (d.mid ? `<div class="cm">${esc(d.mid)}</div>` : '') + (d.tmr ? `<div class="cm">${esc(d.tmr)}</div>` : '') + (d.warn ? `<div class="cw">⚠ ${esc(d.warn)}</div>` : '');
+      + (d.mid ? `<div class="cm">${esc(d.mid)}</div>` : '') + (d.tmr ? `<div class="cm">${esc(d.tmr)}</div>` : '') + (d.warn ? `<div class="cw">⚠ ${esc(d.warn)}</div>` : '')
+      + `<button class="hw-brf${brfSpeaking ? ' on' : ''}" data-brfgo>${brfHomeLabel()}</button>`;
     card.classList.toggle('fresh', fresh);
     $$('.hw-dot[data-r]', el).forEach(x => x.classList.toggle('wet', (d.mids || []).includes(x.dataset.r)));
     el.classList.toggle('loading', status === 'updating');
@@ -7636,9 +7939,13 @@
   setInterval(() => { if (homeShown() && !carTrip.on) ddAlive(); }, 15000);
   ddEl.addEventListener('click', e => { e.stopPropagation(); ddAlive(); });
   // 메인 화면 날씨를 누르면: 날씨를 켠 지도로 (위 = 수도권, 아래 = 광주, 가운데 카드 = 전국)
-  let mapPendingRegion = null;
+  //   카드의 [📋 기상청 경로 브리핑]: 전국 지도 + 경로 브리핑 창
+  let mapPendingRegion = null, mapPendingBrf = false;
   $('#homeWx').addEventListener('click', e => {
     const b = e.target.closest('[data-go]'); if (!b) return;
+    mapPendingBrf = !!e.target.closest('[data-brfgo]');
+    // 자동 읽기 중이면 이 버튼은 '그만'
+    if (mapPendingBrf && brfSpeaking) { mapPendingBrf = false; brfSay([]); return; }
     wx.on = true; store.set('wx.on', '1'); mapPendingRegion = b.dataset.go;
     $('[data-mode=map]').click();
   });
@@ -7661,7 +7968,11 @@
     const box = $('#mapBox');
     wx.src = 'kma'; wx.err = ''; // 지도에 들어올 때마다 날씨는 기상청부터
     trafficTick(false); // 경로 정체 색칠용: 5분 넘은 자료면 새로 받음 (정체 화면과 같은 자료)
-    const pend = () => { if (mapPendingRegion && window.MapView.region) { window.MapView.region(mapPendingRegion); mapPendingRegion = null; } window.MapView.weather && window.MapView.weather(); };
+    const pend = () => {
+      if (mapPendingRegion && window.MapView.region) { window.MapView.region(mapPendingRegion); mapPendingRegion = null; }
+      window.MapView.weather && window.MapView.weather();
+      if (mapPendingBrf) { mapPendingBrf = false; brfRouteOpen(); }
+    };
     // 안내 글(불러오는 중·실패)만 지움: 이미 그려 둔 지도는 건드리지 않음
     const clearMsg = () => $$('.map-msg', box).forEach(x => x.remove());
     if (window.MapView) { clearMsg(); window.MapView.open(box, mapCtx); pend(); mapTrafficPaint(); mapQuick(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapFacLoad(); mapEvcStart(); return; }
