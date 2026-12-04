@@ -590,6 +590,15 @@
   .ord-slots .slot.free .fd b { color: var(--muted); font-weight: 700; }
   .ord-slots .nm small { display: block; max-width: 100%; margin-top: 2px; font-size: 10.5px; letter-spacing: -.3px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ord-slots .x { position: absolute; top: -7px; right: -6px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 11px; line-height: 18px; padding: 0; text-align: center; }
+  /* 자동차 아이콘 크게, 시간 뒤 '5분 전 기준' + ↻, [지금 출발 | 예약 출발] */
+  .ord-leg .car-ic { flex: none; align-self: flex-start; font-size: 30px; line-height: 1; margin-top: 2px; }
+  .ord-leg .v .age { font-size: 12px; color: var(--muted); margin-left: 2px; }
+  .car-re { margin-left: 4px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 15px; line-height: 26px; padding: 0; vertical-align: middle; cursor: pointer; }
+  .car-dep { margin-top: 8px; }
+  .car-dep .ord-seg span { padding: 4px 10px; font-size: 12.5px; }
+  /* 대중교통 단계: 색 동그라미 아이콘 + 알약 노선 이름 */
+  .ord-rt li .si { flex: none; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+  .ord-rt li .lp { display: inline-block; padding: 1px 8px; border-radius: 10px; color: #fff; font-weight: 800; font-size: 12.5px; margin-right: 2px; }
   /* 앱 안 팝업 (확인 창) */
   .ask-bg { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(0,0,0,0); transition: background .18s; }
   .ask-bg.on { background: rgba(0,0,0,.55); }
@@ -1053,9 +1062,11 @@
         done(v);
       };
       const ok = () => close(inp ? field.value : true), no = () => close(inp ? null : false);
-      const key = e => { if (e.key === 'Escape') { e.preventDefault(); no(); } else if (e.key === 'Enter' && inp) { e.preventDefault(); ok(); } };
+      // 바깥을 누르거나 Esc: 보통은 '아니오'와 같음. outside를 주면 그 값 (예: 업로드 취소는 null)
+      const out = () => 'outside' in o ? close(o.outside) : no();
+      const key = e => { if (e.key === 'Escape') { e.preventDefault(); out(); } else if (e.key === 'Enter' && inp) { e.preventDefault(); ok(); } };
       document.addEventListener('keydown', key, true);
-      wrap.addEventListener('click', e => { if (e.target === wrap) no(); });
+      wrap.addEventListener('click', e => { if (e.target === wrap) out(); });
       wrap.querySelector('.no').addEventListener('click', no);
       wrap.querySelector('.yes').addEventListener('click', ok);
     });
@@ -4632,7 +4643,8 @@
     dirty: false,
   };
   let ordSeq = Date.now();
-  const ordSave = () => store.set(ORD_LS, ord.list.map(o => ({ id: o.id, date: o.date || '', time: o.time || '', from: o.from, to: o.to })));
+  // dep: 'now'면 예약 시각이 있어도 지금 출발 기준으로
+  const ordSave = () => store.set(ORD_LS, ord.list.map(o => ({ id: o.id, date: o.date || '', time: o.time || '', dep: o.dep || '', from: o.from, to: o.to })));
   const ordUiSave = () => store.set(ORD_UI, { more: [...ord.more].slice(-30), busSort, slot: ord.slot, start: ord.start });
   // 자동차 시간도 휴대폰에 저장: 다시 켜면 바로 보이고, 20분 지난 것만 새로 받음
   const CAR_LS = 'order.car', CAR_KEEP = 12 * 3600000;
@@ -4813,11 +4825,8 @@
       const found = [];
       for (const f of files) { const { data } = await worker.recognize(await ordPrep(f)); found.push(...ordParse(data.text)); }
       if (!found.length) { ordMsg('⚠ 캡처에서 출발·도착 주소를 찾지 못했어요. 오더 목록이나 탁송 예약 확정 화면을 캡처했는지 확인하거나 📋 붙여넣기를 써 주세요.', true); return; }
-      // 오더가 이미 있으면 합칠지 물어봄 (비어 있으면 바로). 아니오면 지금 오더를 지우고 새로 읽은 것으로
-      const cur = ordFilled();
-      if (cur.length && !(await appAsk({ icon: '📂', title: '현재 내용과 합칠까요?', text: `지금 오더 ${cur.length}개가 있어요.\n아니오를 누르면 새로 읽은 오더로 바꿔요.` }))) {
-        ord.list = []; ord.more.clear(); ord.busAsk.clear(); ord.slot = -1; ordUiSave(); slotPaint();
-      }
+      // 업로드 버튼을 누를 때 '아니오'(바꾸기)를 골랐으면 지금 오더를 지우고 새로 읽은 것으로 (파일을 읽은 뒤에만 바꿈)
+      if (ord.upMode === 'replace') { ord.list = []; ord.more.clear(); ord.busAsk.clear(); ord.slot = -1; ordUiSave(); slotPaint(); }
       const n = ordImport(found);
       ordMsg(n ? `✅ 오더 ${n}개를 읽었어요. 주소가 틀리게 읽혔으면 칸을 눌러 고쳐 주세요.` : '이미 들어 있는 오더예요.');
     } catch (e) { ordMsg('⚠ ' + esc(e.message || '캡처를 읽지 못했어요'), true); }
@@ -4902,10 +4911,12 @@
   const carDiff = (x, best) => Object.keys(x.dist || {}).filter(n => !((best.dist || {})[n] > x.dist[n] * 0.5)).sort((p, q) => x.dist[q] - x.dist[p]).slice(0, 3);
   // 추천 길(+카카오가 주는 다른 길) · 최소시간 · 최단거리를 한꺼번에 물어보고 같은 길은 하나로.
   // 먼 거리는 카카오가 다른 길을 잘 안 줘서 최소시간·최단거리로 비교할 길을 채움
-  async function ordCar(a, b) {
+  // dep 'YYYYMMDDHHMM'을 주면 그 시각에 출발할 때의 예상 교통으로 (카카오 미래 운행 정보 길찾기)
+  async function ordCar(a, b, dep) {
     const key = ordKey('kakao');
+    const api = dep ? `future/directions?departure_time=${dep}&` : 'directions?';
     const ask = async pr => {
-      const { r, j } = await fetchJson(`https://apis-navi.kakaomobility.com/v1/directions?origin=${a.lng},${a.lat}&destination=${b.lng},${b.lat}&priority=${pr}${pr === 'RECOMMEND' ? '&alternatives=true' : ''}&summary=false`, { headers: { Authorization: 'KakaoAK ' + key } }, 20000);
+      const { r, j } = await fetchJson(`https://apis-navi.kakaomobility.com/v1/${api}origin=${a.lng},${a.lat}&destination=${b.lng},${b.lat}&priority=${pr}${pr === 'RECOMMEND' ? '&alternatives=true' : ''}&summary=false`, { headers: { Authorization: 'KakaoAK ' + key } }, 20000);
       if (!r.ok) throw new Error(r.status === 401 ? '카카오 REST API 키가 맞지 않아요' : (j && (j.msg || j.message)) || '카카오 길찾기 오류 ' + r.status);
       const rts = ((j && j.routes) || []).filter(rt => rt.result_code === 0 && rt.summary);
       if (!rts.length) { const rt = j && j.routes && j.routes[0]; throw new Error((rt && rt.result_msg) || '자동차 경로를 찾지 못했어요'); }
@@ -4949,12 +4960,24 @@
   // ---------- 구간 계산: 오더마다 🚗 출→도, 오더 사이 🚌 앞 도 → 다음 출 ----------
   const legKey = (kind, a, b) => `${kind}|${a.lat.toFixed(5)},${a.lng.toFixed(5)}|${b.lat.toFixed(5)},${b.lng.toFixed(5)}`;
   const LEG_TTL = { car: 20 * 60000, bus: BUS_KEEP }; // 자동차는 교통 따라 바뀌니 20분, 대중교통은 하루
+  const CAR_FUTURE_TTL = 60 * 60000; // 예약 시각 출발 예상은 천천히 바뀌니 1시간
+  // 예약 시각 출발: 오더에 날짜·시각이 있고 아직 5분 넘게 남았으면 'YYYYMMDDHHMM' (o.dep === 'now'면 지금 출발)
+  function rsvDep(o) {
+    if (!o.time) return '';
+    const [y, m, d] = ordDay(o).split('-').map(Number), [hh, mm] = o.time.split(':').map(Number);
+    const t = new Date(y, m - 1, d, hh, mm);
+    if (!(t - Date.now() > 5 * 60000)) return '';
+    return `${y}${String(m).padStart(2, '0')}${String(d).padStart(2, '0')}${o.time.replace(':', '')}`;
+  }
+  const carDep = o => o.dep === 'now' ? '' : rsvDep(o);
+  // 자동차 구간 키: 예약 시각 출발이면 뒤에 '@시각'
+  const carKey = (o, dep = carDep(o)) => legKey('car', o.from, o.to) + (dep ? '@' + dep : '');
   function ordLegs() {
     const legs = [];
     // 📍 내 위치 → 오더1 출발지 (버튼을 눌러 위치를 받았을 때만)
     const sp = startPt(); if (sp && ord.list[0] && isGwangju(ord.list[0].from)) legs.push({ kind: 'bus', a: sp, b: ord.list[0].from, i: -1 });
     ord.list.forEach((o, i) => {
-      legs.push({ kind: 'car', a: o.from, b: o.to, i });
+      legs.push({ kind: 'car', a: o.from, b: o.to, i, dep: carDep(o) });
       const nx = ord.list[i + 1];
       if (nx && !dayChange(o, nx)) legs.push({ kind: 'bus', a: o.to, b: nx.from, i }); // 날짜가 바뀌면 사이 대중교통은 필요 없음
     });
@@ -5002,8 +5025,9 @@
         for (const L of ordLegs()) {
           if (L.a.st !== 'ok' || L.b.st !== 'ok') continue;
           if (L.kind === 'bus' && Math.abs(L.a.lat - L.b.lat) < 1e-5 && Math.abs(L.a.lng - L.b.lng) < 1e-5) continue;
-          const k = legKey(L.kind, L.a, L.b), old = ord.legs.get(k);
-          if (old && (old.st === 'load' || ((old.st === 'ok' || old.st === 'nokey') && Date.now() - old.t < LEG_TTL[L.kind]))) continue;
+          const k = L.kind === 'car' ? legKey('car', L.a, L.b) + (L.dep ? '@' + L.dep : '') : legKey(L.kind, L.a, L.b), old = ord.legs.get(k);
+          const ttl = L.kind === 'car' && L.dep ? CAR_FUTURE_TTL : LEG_TTL[L.kind];
+          if (old && (old.st === 'load' || ((old.st === 'ok' || old.st === 'nokey') && Date.now() - old.t < ttl))) continue;
           // 오류: 자동차는 1분 뒤 다시, 대중교통은 한도가 적어서 '다시'를 누를 때만
           if (old && old.st === 'err' && (L.kind === 'bus' || Date.now() - old.t < 60000)) continue;
           if (L.kind === 'bus') {
@@ -5015,8 +5039,9 @@
             const kept = busCacheGet(k);
             if (kept) { ord.legs.set(k, { st: 'ok', data: kept.data, t: kept.t }); continue; }
           }
-          const rec = { st: 'load', t: Date.now() }; ord.legs.set(k, rec);
-          jobs.push((L.kind === 'car' ? ordCar(L.a, L.b) : ordBus(L.a, L.b))
+          // 새로 받는 동안 예전 시간은 그대로 보여 줌 (prev)
+          const rec = { st: 'load', t: Date.now(), prev: old && old.data && old.st === 'ok' ? { data: old.data, t: old.t } : null }; ord.legs.set(k, rec);
+          jobs.push((L.kind === 'car' ? ordCar(L.a, L.b, L.dep) : ordBus(L.a, L.b))
             .then(d => { rec.st = d.nokey ? 'nokey' : 'ok'; rec.data = d; if (!d.nokey) (L.kind === 'bus' ? busCacheSet : carCacheSet)(k, d); }, e => { rec.st = 'err'; rec.err = e.message; })
             .finally(() => { rec.t = Date.now(); ordPaintSoon(); }));
         }
@@ -5057,10 +5082,10 @@
     // ✕: 칸 비우기 (글자가 있을 때만 보임)
     return `<div class="ord-pt"><b>${label}</b><input data-pt="${which}" value="${esc(p.q)}" placeholder="${which === 'from' ? '출발: 상호나 주소' : '도착: 상호나 주소'}" enterkeyhint="search" autocomplete="off"><button type="button" class="ord-x" data-x="${which}" aria-label="지우기" ${p.q ? '' : 'hidden'}>✕</button>${st}</div>${sub}${note}`;
   }
-  function legState(kind, a, b) {
+  function legState(kind, a, b, key) {
     if (!a.q || !b.q) return { msg: '' };
     if (a.st !== 'ok' || b.st !== 'ok') return { msg: a.st === 'load' || b.st === 'load' || !a.st || !b.st ? '위치 찾는 중…' : '위치를 못 찾은 주소가 있어요' };
-    const k = legKey(kind, a, b);
+    const k = key || legKey(kind, a, b);
     // 대중교통은 [바로조회]를 누른 구간만 (하루 저장해 둔 것은 바로)
     return ord.legs.get(k) || (kind === 'bus' && !ord.busAsk.has(k) ? { st: 'ask' } : { st: 'load' });
   }
@@ -5071,35 +5096,60 @@
     const df = Math.round(x.min) - Math.round(best.min);
     return `<div class="ord-alt"><small>${esc(x.tag || '다른 길 ' + (i + 1))}</small> <b>${fmtMin(x.min)}</b> ${df ? `<span class="${df > 0 ? 'up' : 'dn'}">(${df > 0 ? '+' : '−'}${fmtMin(Math.abs(df))})</span>` : '(같음)'} · ${kmTxt(x.km)}${x.toll ? ` · 통행료 ${x.toll.toLocaleString()}원` : ''}${x.roads && x.roads.length ? `<br>${esc(x.roads.join(' → '))}` : ''}${(d => d.length ? `<br><small>추천 길과 다른 곳: ${esc(d.join(', '))}</small>` : '')(carDiff(x, best))}</div>`;
   }
+  // 받은 지 얼마나 됐는지: 방금 / 5분 전 / 1시간 전
+  const agoTxt = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? m + '분 전' : Math.floor(m / 60) + '시간 전'; };
   function carHtml(o) {
     if (!o.from.q || !o.to.q) return ''; // 출·도가 다 들어가야 시간 줄이 보임
-    const s = legState('car', o.from, o.to), k = o.from.st === 'ok' && o.to.st === 'ok' ? legKey('car', o.from, o.to) : '';
+    const dep = carDep(o), rsv = rsvDep(o);
+    const k = o.from.st === 'ok' && o.to.st === 'ok' ? carKey(o, dep) : '';
+    const s = legState('car', o.from, o.to, k);
+    // 예약 시각 표시: 오늘이면 '10:00', 다른 날이면 '12/5 10:00'
+    const rl = (o.date && o.date !== ymdDash(new Date()) ? o.date.slice(5).replace(/^0/, '').replace('-0', '-').replace('-', '/') + ' ' : '') + (o.time || '');
+    // [지금 출발 | 예약 시각 출발]: 예약 시각이 아직 안 지났을 때만
+    const depSeg = rsv && k ? `<div class="car-dep"><span class="ord-seg"><span class="${dep ? '' : 'on'}" data-dep="now">지금 출발</span><span class="${dep ? 'on' : ''}" data-dep="rsv">예약 ${esc(rl)} 출발</span></span></div>` : '';
+    // 새로 받는 동안에는 예전 시간을 그대로 (받는 중 표시)
+    const shown = s.st === 'ok' ? s : s.st === 'load' && s.prev ? { data: s.prev.data, t: s.prev.t, busy: true } : null;
     let v, more = '';
     if (s.msg) v = esc(s.msg);
-    else if (s.st === 'load') v = '자동차 시간 계산 중…';
     else if (s.st === 'err') v = `<span class="err">⚠ ${esc(s.err)}</span>${retryBtn(k)}`;
+    else if (!shown) v = dep ? `예약 ${esc(rl)} 출발 기준으로 계산 중…` : '자동차 시간 계산 중…';
     else {
-      const d = s.data, alts = d.alts || [d];
-      v = `<b>${fmtMin(d.min)}</b> · ${kmTxt(d.km)}${d.toll ? ` · 통행료 ${d.toll.toLocaleString()}원` : ''}${d.roads && d.roads.length ? `<span class="rd">${esc(d.roads.join(' → '))}</span>` : ''}`;
+      const d = shown.data, alts = d.alts || [d];
+      // 시간 바로 뒤: 언제 기준인지 + ↻ (이 구간만 새로)
+      const age = shown.busy ? '새로 받는 중…' : dep ? `예약 ${esc(rl)} 출발 기준` : (a => a === '방금' ? '지금 기준' : a + ' 기준')(agoTxt(shown.t));
+      v = `<b>${fmtMin(d.min)}</b> <span class="age">${age}</span>${shown.busy ? '' : `<button class="car-re" data-carre="${esc(k)}" aria-label="이 구간 새로고침">↻</button>`}`
+        + `<span class="rd">${kmTxt(d.km)}${d.toll ? ` · 통행료 ${d.toll.toLocaleString()}원` : ''}</span>${d.roads && d.roads.length ? `<span class="rd">${esc(d.roads.join(' → '))}</span>` : ''}`;
       if (alts.length > 1) {
         const open = ord.more.has(k);
         more = (open ? alts.slice(1).map((x, i) => altHtml(x, d, i)).join('') : '') + `<button class="ord-more" data-more="${esc(k)}">${open ? '접기 ▴' : `다른 길 ${alts.length - 1}개 ▾`}</button>`;
       }
     }
-    return `<div class="ord-leg"><span>🚗</span><div class="v">${v}</div>${k ? mapLinks('car', o.from, o.to) : ''}</div>${more}`;
+    return `${depSeg}<div class="ord-leg"><span class="car-ic">🚗</span><div class="v">${v}</div>${k ? mapLinks('car', o.from, o.to) : ''}</div>${more}`;
   }
   const lineName = s => s.replace(/^수도권\s*/, '');
+  // 지하철 노선 색 (모르는 노선은 파랑)
+  const SUBWAY_COLOR = [
+    [/광주.*1호선|광주도시철도/, '#009088'], [/인천\s*1호선/, '#7CA8D5'], [/인천\s*2호선/, '#ED8B00'],
+    [/수인|분당/, '#F5A200'], [/신분당/, '#D4003B'], [/경의|중앙/, '#77C4A3'], [/공항/, '#0090D2'], [/서해/, '#8FC31F'], [/GTX/, '#9A6292'], [/경춘/, '#0C8E72'],
+    [/^1호선/, '#0052A4'], [/^2호선/, '#00A84D'], [/^3호선/, '#EF7C1C'], [/^4호선/, '#00A5DE'], [/^5호선/, '#996CAC'],
+    [/^6호선/, '#CD7C2F'], [/^7호선/, '#747F00'], [/^8호선/, '#E6186C'], [/^9호선/, '#BDB092'],
+  ];
+  const subwayColor = n => (SUBWAY_COLOR.find(([re]) => re.test(n)) || [, '#2f7bff'])[1];
+  // 종류별 색: 버스 초록, 열차 남색, 고속·시외버스 보라, 비행기 하늘색
+  const KIND_COLOR = { 2: '#2F9E44', 4: '#1D3E8A', 5: '#7B4BD1', 6: '#7B4BD1', 7: '#0EA5E9' };
   function stepHtml(s) {
-    if (s.t === 3) return `<li class="walk"><span class="i">🚶</span><span>걸어서 ${s.min}분${s.m ? ` <small>${s.m >= 1000 ? (s.m / 1000).toFixed(1) + 'km' : s.m + 'm'}</small>` : ''}</span></li>`;
+    if (s.t === 3) return `<li class="walk"><span class="si" style="background:var(--panel2)">🚶</span><span>걸어서 ${s.min}분${s.m ? ` <small>${s.m >= 1000 ? (s.m / 1000).toFixed(1) + 'km' : s.m + 'm'}</small>` : ''}</span></li>`;
     const lanes = s.lanes.map(lineName);
     const ICON = { 1: '🚇', 2: '🚌', 4: '🚆', 5: '🚍', 6: '🚌', 7: '✈️' };
     const KIND = { 4: '열차', 5: '고속버스', 6: '시외버스', 7: '항공' };
     const name = s.t === 2 ? lanes.map(n => /\d$/.test(n) ? n + '번' : n).join(', ') : s.t === 1 ? lanes.join(', ') : KIND[s.t] + (lanes.length ? ' ' + lanes.join(', ') : '');
+    const color = s.t === 1 ? subwayColor(lanes[0] || '') : KIND_COLOR[s.t] || '#2F9E44';
     // 지하철역 이름 뒤에 '역' (서울역처럼 이미 '역'으로 끝나면 그대로)
     const stn = n => esc(n) + (/역$/.test(n) ? '' : '역');
     const where = s.t === 1 ? `${stn(s.from)} → ${stn(s.to)}` : `${esc(s.from)} → ${esc(s.to)}`;
     const cnt = s.n ? (s.t === 1 ? ` · ${s.n}개 역` : s.t === 2 ? ` · ${s.n}정거장` : '') : '';
-    return `<li><span class="i">${ICON[s.t] || '🚌'}</span><span><span class="l">${esc(name || '')}</span> ${where}<br><small>${s.way && s.t === 1 ? esc(s.way) + ' 방면 · ' : ''}${s.min}분${cnt}</small></span></li>`;
+    // 색 동그라미 아이콘 + 같은 색 알약 모양 노선 이름
+    return `<li><span class="si" style="background:${color}">${ICON[s.t] || '🚌'}</span><span><span class="lp" style="background:${color}">${esc(name || '')}</span> ${where}<br><small>${s.way && s.t === 1 ? esc(s.way) + ' 방면 · ' : ''}${s.min}분${cnt}</small></span></li>`;
   }
   function routeHtml(p, i) {
     return `<div class="ord-rt"><div class="hd">${i ? `<small>경로 ${i + 1}</small> ` : ''}<b>${fmtMin(p.min)}</b> · ${p.tr ? `환승 ${p.tr}번` : '환승 없음'}${p.pay ? ` · ${p.pay.toLocaleString()}원` : ''}${p.walk ? ` · 도보 ${p.walk}분` : ''}${p.far ? ' · 시외' : ''}</div><ol>${p.steps.map(stepHtml).join('')}</ol></div>`;
@@ -5213,7 +5263,17 @@
   const ordPaintSoon = () => { if (ordPaintT) return; ordPaintT = setTimeout(() => { ordPaintT = 0; if (state.mode === 'ord') ordPaint(); }, 60); };
   function ordOpen() { ordEnsure(); ordPaint(); ordRun(); }
   // 버튼들
-  $('#ordShotBtn').addEventListener('click', () => $('#ordShot').click());
+  // 파일 업로드: 오더가 있으면 먼저 '합칠까요?' → 답을 누르면 바로 파일 고르는 창 (비어 있으면 바로 창)
+  // 팝업 바깥을 누르면 업로드 취소
+  ord.upMode = 'merge';
+  $('#ordShotBtn').addEventListener('click', async () => {
+    const cur = ordFilled();
+    if (!cur.length) { ord.upMode = 'merge'; $('#ordShot').click(); return; }
+    const y = await appAsk({ icon: '📂', title: '현재 내용과 합칠까요?', text: `지금 오더 ${cur.length}개가 있어요.\n아니오를 누르면 새로 읽은 오더로 바꿔요.`, outside: null });
+    if (y == null) return;
+    ord.upMode = y ? 'merge' : 'replace';
+    $('#ordShot').click();
+  });
   $('#ordShot').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; ordReadShots(fs); });
   $('#ordPasteBtn').addEventListener('click', () => { const p = $('#ordPaste'); p.hidden = !p.hidden; if (!p.hidden) $('#ordPasteTx').focus(); });
   $('#ordPasteNo').addEventListener('click', () => { $('#ordPaste').hidden = true; });
@@ -5253,7 +5313,7 @@
   function slotSave(i) {
     const list = ordFilled();
     if (!list.length) { ordMsg('저장할 오더가 없어요. 주소를 넣은 뒤에 저장해 주세요.', true); return; }
-    const s = slotsGet(); s[i] = { t: Date.now(), list: JSON.parse(JSON.stringify(list.map(o => ({ id: o.id, date: o.date || '', time: o.time || '', from: o.from, to: o.to })))) };
+    const s = slotsGet(); s[i] = { t: Date.now(), list: JSON.parse(JSON.stringify(list.map(o => ({ id: o.id, date: o.date || '', time: o.time || '', dep: o.dep || '', from: o.from, to: o.to })))) };
     store.set(SLOT_LS, s); ord.slot = i; ordUiSave(); slotPaint();
     ordMsg(`💾 저장${i + 1}에 오더 ${list.length}개를 저장했어요.`);
   }
@@ -5288,6 +5348,8 @@
     if (slotsGet()[i]) slotLoad(i); else ordMsg(`${i + 1}번 칸은 비어 있어요. 저장은 파란 💾 저장 버튼으로 해 주세요.`);
   });
   slotPaint();
+  // 네비 화면을 보고 있는 동안 1분마다: '5분 전 기준' 글자를 고치고, 20분 지난 자동차 시간은 저절로 새로
+  setInterval(() => { if (state.mode === 'ord' && !document.hidden) { ordRun(); ordPaintSoon(); } }, 60000);
   const ordList = $('#ordList');
   // ---------- 주소 칸에 치면 카카오 후보 목록 (상호·주소) ----------
   let sugT = 0, sugSeq = 0;
@@ -5348,6 +5410,13 @@
   });
   ordList.addEventListener('click', e => {
     const sg = e.target.closest('[data-sug]'); if (sg) { sugPick(sg); return; }
+    // ↻ 자동차 시간: 이 구간만 바로 새로 (받는 동안 예전 시간은 그대로)
+    const cr = e.target.closest('[data-carre]'); if (cr) { const r = ord.legs.get(cr.dataset.carre); if (r && r.st !== 'load') r.t = 0; ordRun(); return; }
+    // [지금 출발 | 예약 시각 출발]
+    const dp = e.target.closest('[data-dep]'); if (dp) {
+      const card = dp.closest('.ord-card'), o = card && ord.list.find(x => x.id === card.dataset.id); if (!o) return;
+      o.dep = dp.dataset.dep === 'now' ? 'now' : ''; ordSave(); ordPaint(); ordRun(); return;
+    }
     const sr = e.target.closest('[data-src]'); if (sr) { ord.start = sr.dataset.src; ordUiSave(); ordPaint(); ordRun(); return; }
     if (e.target.closest('[data-me]')) {
       if (ord.start === 'home') {
