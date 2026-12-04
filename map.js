@@ -80,6 +80,9 @@
   .mv-wfav .wf-star { flex: none; width: 36px; height: 36px; border-radius: 50%; padding: 0; font-size: 17px; line-height: 1; background: var(--mv-glass); border: 1px solid var(--mv-glassln);
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
   .mv-wfav.open .wf-star { background: #f5b301; border-color: #f5b301; }
+  .mv-wfav .wf-me { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 12px 0 9px; border-radius: 999px; font-size: 13px; font-weight: 800; line-height: 1;
+    white-space: nowrap; color: #2f7bff; background: var(--mv-glass); border: 1px solid var(--mv-glassln); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .mv-wfav .wf-me svg { width: 17px; height: 17px; flex: none; }
   .mv-wfav .wf-list { display: none; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
   .mv-wfav .wf-list::-webkit-scrollbar { display: none; }
   .mv-wfav.open .wf-list { display: flex; animation: mvWfIn .22s ease-out; } @keyframes mvWfIn { from { opacity: 0; transform: translateX(-12px); } }
@@ -163,7 +166,9 @@
   .mv:not(.tlon) .mv-tog [data-tg="rad"], .mv:not(.tlon) .mv-tog [data-tg="dst"], .mv:not(.tlon) .mv-tog .rdx { display: none; }
   .mv.tlon .mv-tog button:not([data-tg="rad"]):not([data-tg="dst"]):not(.rdx),.mv.tlon .mv-fac, .mv.tlon .mv-facst, .mv.tlon .mv-dir { display: none; }
   .mv.tlon .mv-loc [data-l="follow"], .mv.tlon .mv-legend.tf, .mv.tlon .mv-legend span:has(.l-rest) { display: none; }
-  .mv.tlon .mv-tog { top: 98px; } .mv.tlon .mv-loc { top: 134px; }
+  /* 도구 화면에는 하행·상행 줄이 없으니 그 빈자리로 한 줄 올림 (장소·거리 창도 같이) */
+  .mv.tlon .mv-tog { top: 58px; } .mv.tlon .mv-loc { top: 94px; }
+  .mv.tlon .mv-pl { top: 72px; } .mv.tlon .mv-ds { top: 96px; }
   /* 도구 화면: 날씨처럼 경로선(정체 색) 자체를 숨김 */
   .mv.tlon .traffic { display: none; }
   .mv-loc button { color: #2f7bff; }
@@ -553,7 +558,7 @@
         <form data-s="b"><span class="ds-k">B</span><input type="search" placeholder="도착: 주소나 장소 이름" autocomplete="off" enterkeyhint="search"><button>검색</button></form><div class="pl-bd"></div></div>` : ''}
       <div class="mv-pc" hidden></div>
       <div class="mv-north"><span>N</span></div>
-      ${ctx.weather ? '<div class="mv-mode"' + (ctx.onView ? ' hidden' : '') + '><button data-v="traffic">교통</button><button data-v="weather">날씨</button><button data-v="tool">도구</button></div><div class="mv-wsrc" hidden></div><div class="mv-wfav" hidden><button class="wf-star" title="날씨 즐겨찾기">⭐</button><div class="wf-list"></div></div><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
+      ${ctx.weather ? '<div class="mv-mode"' + (ctx.onView ? ' hidden' : '') + '><button data-v="traffic">교통</button><button data-v="weather">날씨</button><button data-v="tool">도구</button></div><div class="mv-wsrc" hidden></div><div class="mv-wfav" hidden><button class="wf-star" title="날씨 즐겨찾기">⭐</button>' + (navigator.geolocation ? '<button class="wf-me" title="내 위치 날씨">' + icon('me') + '<span>내 위치</span></button>' : '') + '<div class="wf-list"></div></div><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
       <div class="mv-foot">${ctx.traffic ? '<div class="mv-legend tf"><span><i class="l-tf jam"></i>정체</span><span><i class="l-tf slow"></i>서행</span><span><i class="l-tf ok"></i>원활</span><span><i class="l-tf none"></i>정보 없음</span>' + (ctx.incidents ? '<span><i class="l-inc"></i>사고</span>' : '') + '<span class="mv-tfinfo"></span></div>' : ''}<div class="mv-legend"><span><i class="l-ic"></i>IC·JC</span><span class="lg-sudo"><i class="l-tw"></i>신도시</span>${ctx.rests ? `<span><i class="l-rest">${icon('rest')}</i>휴게소</span><span><i class="l-rest sh">${icon('zzz')}</i>졸음쉼터</span>` : ''}</div><div class="mv-scale"><span></span><b></b></div></div>
       <div class="mv-attr">경계 통계청(2018)<br>강·위치 © OpenStreetMap<br><span class="mv-ver"></span></div>
       <div class="mv-toast" hidden></div>
@@ -599,6 +604,8 @@
           try { localStorage.setItem('map.wxfav.open', on ? '1' : '0'); } catch {}
           return;
         }
+        // 내 위치: 맞는 지도로 가서 가장 가까운 날씨 창 열기
+        if (e.target.closest('.wf-me')) return goMe(layer => { if (me && ctx.onWxMe) ctx.onWxMe(me.lat, me.lng, layer); });
         const b = e.target.closest('[data-wf]'); if (!b) return;
         if (b.dataset.wm && b.dataset.wm !== cur) show(b.dataset.wm, true);
         ctx.onWx({ city: b.dataset.wf });
@@ -607,7 +614,7 @@
     }
     ui.querySelector('.mv-zoom').addEventListener('click', e => {
       const b = e.target.closest('[data-z]'); if (!b) return;
-      if (b.dataset.z === 'me') return goMe();
+      if (b.dataset.z === 'me') return goMe(null);
       if (b.dataset.z === 'fit') { stopFollow(); return flyTo(fits[cur]); }
       if (follow) return followZoom(b.dataset.z === 'in' ? 2 : 0.5); // 따라가기 중에는 내 위치를 중심으로 확대·축소
       zoomAt(W / 2, H / 2, b.dataset.z === 'in' ? 2 : 0.5, true);
@@ -909,6 +916,8 @@
     // 날씨를 켜고 끄는 건 index.html에 맡기되, 버튼·화면은 바로 바꿈 (날씨 자료는 뒤에 옴)
     if (want !== wxOn) { root.classList.toggle('wxon', want); if (ctx.onWx) ctx.onWx({ on: want }); }
     modeUi(); if (W) layout();
+    // 교통을 누르면 내 위치에 맞는 지도(서울·인천·수원·수도권·광주, 밖이면 전국)로 가서 내 위치로
+    if (m === 'traffic' && navigator.geolocation) goMe(null, true);
   }
   function facSync() {
     const g = facSel && facSel !== 'fav' ? facSel : null;
@@ -1337,17 +1346,21 @@
   }
   function locStop() { if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; } }
   // ◎ 버튼: 서울 안 → 서울, 수도권 → 수도권, 광주 일대 → 광주, 그 밖 → 전국 지도로 바꾸고 내 위치로
-  function goMe() {
+  // after(layer): 지도를 옮긴 뒤 할 일 (날씨 화면의 내 위치 → 가까운 날씨 창)
+  // region: 전국 지도를 보고 있어도 내 위치에 맞는 지역 지도로 (교통 버튼)
+  function goMe(after, region) {
     const go = () => {
       // 전국 지도를 보고 있으면 전국 지도 그대로 (내 위치로만 이동)
-      const layer = cur === 'korea' ? 'korea' : ['seoul', 'incheon', 'suwon', 'sudo', 'gwangju'].find(n => inRegion(n, me.lat, me.lng)) || 'korea';
+      const layer = cur === 'korea' && !region ? 'korea' : ['seoul', 'incheon', 'suwon', 'sudo', 'gwangju'].find(n => inRegion(n, me.lat, me.lng)) || 'korea';
       if (!W) return;
       if (layer !== cur) show(layer, false);
       const k = fits[layer].k * ({ seoul: 1.6, incheon: 1.6, suwon: 1.3, sudo: 2.4, gwangju: 1.6, korea: 3 }[layer]);
       flyTo({ k: Math.max(k, layer === cur ? cam.k : 0), tx: W / 2 - px(me.lng) * Math.max(k, cam.k), ty: H / 2 - py(me.lat) * Math.max(k, cam.k) });
+      if (after) after(layer);
     };
     if (!navigator.geolocation) return toast('이 기기에서는 위치를 쓸 수 없어요');
-    if (follow && me) return followGo(true); // 따라가기 중이면 따라가기 화면으로 바로
+    // 따라가기 중이면 따라가기 화면으로 바로
+    if (follow && me) { followGo(true); if (after) after(cur); return; }
     if (me) { go(); locStart(); return; }
     toast('내 위치 찾는 중…');
     navigator.geolocation.getCurrentPosition(p => { setMe(p); go(); locStart(); },

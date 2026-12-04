@@ -5419,6 +5419,12 @@
         // 방향: 탄 곳 바로 다음 역·정류장 (지나가는 목록의 두 번째), 버스는 정류장 번호(안내판의 5자리)도
         nx: (st => st && st[1] && st[1].stationName || '')(s.passStopList && s.passStopList.stations),
         ars: s.trafficType === 2 && s.startArsID && !/^[0\-\s]*$/.test(String(s.startArsID)) ? String(s.startArsID) : '',
+        // 지하철: 들어가는 출구(ex)·나가는 출구(en) 번호와 위치, 빠른 환승 위치(door). ODsay가 안 줄 때도 있음
+        ...(s.trafficType === 1 ? (() => {
+          const no = v => v != null && /\d/.test(String(v)) ? String(v).trim() : '';
+          const xy = (x, y) => isFinite(+x) && isFinite(+y) && +x && +y ? { x: +(+x).toFixed(6), y: +(+y).toFixed(6) } : null;
+          return { ex: no(s.startExitNo), exP: no(s.startExitNo) ? xy(s.startExitX, s.startExitY) : null, en: no(s.endExitNo), enP: no(s.endExitNo) ? xy(s.endExitX, s.endExitY) : null, door: no(s.door) };
+        })() : {}),
         lanes: [...new Set((s.lane || []).map(l => l.busNo || l.name).filter(Boolean))],
       })).filter(s => s.t !== 3 || s.min > 0);
       const rides = steps.filter(s => s.t !== 3).length, info = p.info || {};
@@ -5642,10 +5648,12 @@
     return `<div class="ord-leg"><span class="car-ic">🚗</span><div class="v">${v}</div>${k ? mapLinks('car', a, b) : ''}</div>${more}`;
   }
   const lineName = s => s.replace(/^수도권\s*/, '');
-  // 지하철 노선 색 (모르는 노선은 파랑)
+  // 지하철 노선 색 (모르는 노선은 파랑). 위에서부터 먼저 맞는 것: 신분당선은 '분당'보다 먼저 봐야 수인분당선 색이 안 됨
   const SUBWAY_COLOR = [
     [/광주.*1호선|광주도시철도/, '#009088'], [/인천\s*1호선/, '#7CA8D5'], [/인천\s*2호선/, '#ED8B00'],
-    [/수인|분당/, '#F5A200'], [/신분당/, '#D4003B'], [/경의|중앙/, '#77C4A3'], [/공항/, '#0090D2'], [/서해/, '#8FC31F'], [/GTX/, '#9A6292'], [/경춘/, '#0C8E72'],
+    [/신분당/, '#D4003B'], [/수인|분당/, '#F5A200'], [/경의|중앙/, '#77C4A3'], [/공항/, '#0090D2'], [/서해/, '#8FC31F'], [/GTX/, '#9A6292'], [/경춘/, '#0C8E72'],
+    // 경전철·경강선
+    [/우이|신설/, '#B0CE18'], [/신림/, '#6789CA'], [/의정부/, '#FDA600'], [/에버|용인/, '#509F22'], [/김포|골드/, '#A17800'], [/경강/, '#0054A6'],
     [/^1호선/, '#0052A4'], [/^2호선/, '#00A84D'], [/^3호선/, '#EF7C1C'], [/^4호선/, '#00A5DE'], [/^5호선/, '#996CAC'],
     [/^6호선/, '#CD7C2F'], [/^7호선/, '#747F00'], [/^8호선/, '#E6186C'], [/^9호선/, '#BDB092'],
   ];
@@ -5666,19 +5674,29 @@
   // dest = { name: '오더 2 출발지', pt } (이 구간 도착지)
   // 버스 정류장 번호 배지 (안내판의 번호: 길 건너 같은 이름 정류장과 구별)
   const arsTag = s => s && s.t === 2 && s.ars ? `<span class="ars" title="정류장 번호"><i>🚏</i>${esc(s.ars)}</span>` : '';
+  // 지하철 출구 번호 배지 ('3' → 3번 출구)
+  const exitTag = n => n ? `<span class="ars" title="지하철 출구"><i>🚇</i>${esc(n)}${/번/.test(n) ? '' : '번'} 출구</span>` : '';
   function walkHtml(s, prev, next, dest) {
     const dist = s.m ? ` · ${s.m >= 1000 ? (s.m / 1000).toFixed(1) + 'km' : s.m + 'm'}` : '';
-    let txt, to = null;
+    let txt, to = null, from = null;
+    // 지하철에서 내려 걷기 시작: 몇 번 출구로 나오는지 (네이버 도보도 그 출구에서 출발)
+    const outOf = prev && prev.t === 1 && prev.en ? `${esc(stnName(prev.to))}${exitTag(prev.en)}로 나와서 ` : '';
+    if (prev && prev.t === 1 && prev.en && prev.enP) from = { q: `${stnName(prev.to)} ${prev.en}번 출구`, lat: prev.enP.y, lng: prev.enP.x };
     if (next) {
       const nm = stepName(next).split(', ')[0];
-      if (prev && prev.t === 1 && next.t === 1 && prev.to === next.from) txt = `${esc(stnName(prev.to))}에서 ${esc(nm)}${ro(nm)} 갈아타기 · ${s.min}분`;
-      else txt = `${esc(next.t === 1 ? stnName(next.from) : next.t === 2 ? next.from + ' 정류장' : next.from)}${arsTag(next)}까지 걸어서 ${s.min}분${dist}`;
-      if (next.x) to = { q: next.t === 1 ? stnName(next.from) : next.from, lat: next.y, lng: next.x };
+      if (prev && prev.t === 1 && next.t === 1 && prev.to === next.from) { txt = `${esc(stnName(prev.to))}에서 ${esc(nm)}${ro(nm)} 갈아타기 · ${s.min}분`; from = null; }
+      else {
+        // 지하철 타러 갈 때: 들어갈 출구까지 (네이버 도보 목적지도 역 가운데 대신 그 출구)
+        const tag = next.t === 1 ? exitTag(next.ex) : arsTag(next);
+        txt = `${outOf}${esc(next.t === 1 ? stnName(next.from) : next.t === 2 ? next.from + ' 정류장' : next.from)}${tag}까지 걸어서 ${s.min}분${dist}`;
+        if (next.t === 1 && next.ex && next.exP) to = { q: `${stnName(next.from)} ${next.ex}번 출구`, lat: next.exP.y, lng: next.exP.x };
+        else if (next.x) to = { q: next.t === 1 ? stnName(next.from) : next.from, lat: next.y, lng: next.x };
+      }
     } else {
-      txt = `${esc(dest ? dest.name : '도착지')}까지 걸어서 ${s.min}분${dist}`;
+      txt = `${outOf}${esc(dest ? dest.name : '도착지')}까지 걸어서 ${s.min}분${dist}`;
       if (dest && dest.pt && dest.pt.st === 'ok') to = dest.pt;
     }
-    const nv = to ? `<a class="ord-a nv wk" href="${esc(naverLink('walk', null, to))}">네이버 도보</a>` : '';
+    const nv = to ? `<a class="ord-a nv wk" href="${esc(naverLink('walk', from, to))}">네이버 도보</a>` : '';
     return `<li class="walk"><span class="si" style="background:var(--panel2)">🚶</span><span>${txt}</span>${nv}</li>`;
   }
   // 탈 것 색: 지하철은 노선 색, 나머지는 종류별 색
@@ -5710,7 +5728,12 @@
     const where = s.t === 1 ? `${esc(stnName(s.from))} → ${esc(stnName(s.to))}` : `${esc(s.from)}${arsTag(s)} → ${esc(s.to)}`;
     const cnt = s.n ? (s.t === 1 ? ` · ${s.n}개 역` : s.t === 2 ? ` · ${s.n}정거장` : '') : '';
     // 방향: '다음 역·정류장' (ODsay의 way 값은 내릴 역과 같은 때가 있어 안 씀)
-    const dirTxt = s.nx ? `다음 ${s.t === 1 ? '역' : '정류장'}: <b>${esc(s.nx)}</b> · ` : '';
+    let dirTxt = s.nx ? `다음 ${s.t === 1 ? '역' : '정류장'}: <b>${esc(s.nx)}</b> · ` : '';
+    // 지하철: 빠른 환승 위치 (뒤에 갈아탈 것이 있을 때만), 내린 뒤 걷는 줄이 없으면 나갈 출구도 여기에
+    if (s.t === 1) {
+      if (s.door && steps.slice(j + 1).some(x => x.t !== 3)) dirTxt += `빠른 환승 <b>${esc(s.door)}</b> · `;
+      if (s.en && !(steps[j + 1] && steps[j + 1].t === 3)) dirTxt += `나가는 출구 <b>${esc(s.en)}${/번/.test(s.en) ? '' : '번'}</b> · `;
+    }
     // 색 동그라미 아이콘 + 같은 색 알약 모양 노선 이름
     return `<li><span class="si" style="background:${color}">${STEP_ICON[s.t] || '🚌'}</span><span><span class="lp" style="background:${color};color:${inkOn(color)}">${esc(name || '')}</span> ${where}<br><small>${dirTxt}${s.min}분${cnt}</small></span></li>`;
   }
@@ -6206,7 +6229,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1204-7'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
+  const MAP_VER = '1204-9'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -6938,6 +6961,13 @@
     mapWeatherPaint(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule();
     if (o.city) wxCityOpen(o.city);
   }
+  // 날씨 화면 [내 위치]: 지금 지도에 나오는 날씨 지점 중 가장 가까운 곳의 날씨 창
+  function wxNearOpen(lat, lng, layer) {
+    const list = (WX_CITIES[layer] || Object.keys(WC)).filter(n => WC[n]), cos = Math.cos(lat * Math.PI / 180);
+    const d = n => (WC[n][0] - lat) ** 2 + ((WC[n][1] - lng) * cos) ** 2;
+    const n = list.reduce((a, b) => d(b) < d(a) ? b : a, list[0]);
+    if (n) wxCityOpen(n);
+  }
   // 도시를 누르면: 지금 실황 + 오늘·내일·모레 오전/오후 + 3시간 간격 + 4~10일 (아래 창)
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const dateLabel = ymd => { const d = new Date(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8)); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; };
@@ -7354,7 +7384,7 @@
     $('[data-mode=map]').click();
   });
   const mapCtx = { needLayer: loadMapLayer, roads: ROAD_LINES, marks: TR_MARKS, traffic: mapTraffic, roadLines: mapRoadLines, cams: mapCams, onCam: mapOnCam, onIc: mapOnIc, onTap: mapSheetClose, onRegion: mapRegionSet,
-    weather: mapWeather, onWx: wxSet, onView: v => { if (mapView !== v) { mapView = v; if (state.mode === 'map') subSegPaint(); } },
+    weather: mapWeather, onWx: wxSet, onWxMe: wxNearOpen, onView: v => { if (mapView !== v) { mapView = v; if (state.mode === 'map') subSegPaint(); } },
     dir: () => listDir, onDir: d => { listDir = d; }, // 지도 하행/상행(손으로·자동)을 사고·정체 화면도 같이 씀
     rests: mapRests, restEv: mapRestEv, onRest: mapOnRest, incidents: mapIncidents, onInc: mapOnInc, big: () => mapBig,
     restInfo: mapRestInfo, restFac: mapRestFac, facLoad: mapFacLoad, favs: mapFavs, onFav: mapOnFav,
