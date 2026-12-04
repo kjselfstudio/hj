@@ -696,6 +696,9 @@
   .ord-rt .hd { font-size: 13px; color: var(--muted); line-height: 1.45; }
   .ord-rt .hd b { font-size: 16px; color: var(--text); margin-right: 2px; }
   .ord-rt ol { list-style: none; margin: 7px 0 0; padding: 0; }
+  /* 정류장 번호 배지: 노란 바탕 검은 굵은 숫자 (안내판 번호처럼) */
+  .ars { display: inline-flex; align-items: center; gap: 2px; margin: 0 2px 0 5px; padding: 1px 7px 1px 4px; border-radius: 6px; background: var(--accent); color: #000; font-size: 13.5px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .4px; line-height: 1.35; vertical-align: 1px; white-space: nowrap; box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+  .ars i { font-style: normal; font-size: 11px; }
   /* 시간 막대: 요약 줄 바로 밑에 붙여서 한 덩어리, 아래 단계 목록과는 줄로 나눔. 칸 길이는 시간 비율 */
   .ord-rt .ord-bar + ol { margin-top: 10px; padding-top: 4px; border-top: 1px solid var(--line); }
   /* 칸은 글자 길이보다 좁아지지 않고(max-content), 남는 폭을 시간 비율로 나눔 */
@@ -5661,13 +5664,15 @@
   const inkOn = hex => { const v = parseInt(hex.slice(1), 16), L = 0.299 * (v >> 16) + 0.587 * (v >> 8 & 255) + 0.114 * (v & 255); return L >= 160 ? '#1a1a1a' : '#fff'; };
   // 걷는 줄: 어디까지 걷는지 + [네이버 도보] (지금 내 위치 → 다음에 탈 곳, 마지막은 다음 오더 출발지)
   // dest = { name: '오더 2 출발지', pt } (이 구간 도착지)
+  // 버스 정류장 번호 배지 (안내판의 번호: 길 건너 같은 이름 정류장과 구별)
+  const arsTag = s => s && s.t === 2 && s.ars ? `<span class="ars" title="정류장 번호"><i>🚏</i>${esc(s.ars)}</span>` : '';
   function walkHtml(s, prev, next, dest) {
     const dist = s.m ? ` · ${s.m >= 1000 ? (s.m / 1000).toFixed(1) + 'km' : s.m + 'm'}` : '';
     let txt, to = null;
     if (next) {
       const nm = stepName(next).split(', ')[0];
       if (prev && prev.t === 1 && next.t === 1 && prev.to === next.from) txt = `${esc(stnName(prev.to))}에서 ${esc(nm)}${ro(nm)} 갈아타기 · ${s.min}분`;
-      else txt = `${esc(next.t === 1 ? stnName(next.from) : next.t === 2 ? next.from + ' 정류장' : next.from)}까지 걸어서 ${s.min}분${dist}`;
+      else txt = `${esc(next.t === 1 ? stnName(next.from) : next.t === 2 ? next.from + ' 정류장' : next.from)}${arsTag(next)}까지 걸어서 ${s.min}분${dist}`;
       if (next.x) to = { q: next.t === 1 ? stnName(next.from) : next.from, lat: next.y, lng: next.x };
     } else {
       txt = `${esc(dest ? dest.name : '도착지')}까지 걸어서 ${s.min}분${dist}`;
@@ -5701,10 +5706,11 @@
     if (s.t === 3) return walkHtml(s, steps[j - 1], steps[j + 1], dest);
     const name = stepName(s);
     const color = stepColor(s);
-    const where = s.t === 1 ? `${esc(stnName(s.from))} → ${esc(stnName(s.to))}` : `${esc(s.from)} → ${esc(s.to)}`;
+    // 버스는 타는 정류장 이름 바로 옆에 정류장 번호 배지
+    const where = s.t === 1 ? `${esc(stnName(s.from))} → ${esc(stnName(s.to))}` : `${esc(s.from)}${arsTag(s)} → ${esc(s.to)}`;
     const cnt = s.n ? (s.t === 1 ? ` · ${s.n}개 역` : s.t === 2 ? ` · ${s.n}정거장` : '') : '';
-    // 방향: 지하철은 '다음 역', 버스는 '정류장 번호 · 다음 정류장' (ODsay의 way 값은 내릴 역과 같은 때가 있어 안 씀)
-    const dirTxt = (s.ars ? `정류장 번호 <b>${esc(s.ars)}</b> · ` : '') + (s.nx ? `다음 ${s.t === 1 ? '역' : '정류장'}: <b>${esc(s.nx)}</b> · ` : '');
+    // 방향: '다음 역·정류장' (ODsay의 way 값은 내릴 역과 같은 때가 있어 안 씀)
+    const dirTxt = s.nx ? `다음 ${s.t === 1 ? '역' : '정류장'}: <b>${esc(s.nx)}</b> · ` : '';
     // 색 동그라미 아이콘 + 같은 색 알약 모양 노선 이름
     return `<li><span class="si" style="background:${color}">${STEP_ICON[s.t] || '🚌'}</span><span><span class="lp" style="background:${color};color:${inkOn(color)}">${esc(name || '')}</span> ${where}<br><small>${dirTxt}${s.min}분${cnt}</small></span></li>`;
   }
