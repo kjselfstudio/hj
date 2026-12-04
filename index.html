@@ -4745,10 +4745,11 @@
     const lines = String(text || '').split(/\r?\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
     const tidy = s => s.replace(/^[\s:：.,]+|[\s,，.]+$/g, '').trim();
     for (const l of lines) {
-      // 예약 줄: 날짜·(오늘)을 빼고 남은 '시:분' (글자 인식이 ':'를 다른 글자로 읽어 '11500'이 돼도 앞 두 자리·뒤 두 자리로)
+      // 예약 줄: 날짜·(오늘)을 빼고 남은 '시:분'
+      // 글자 인식이 ':'를 숫자로 읽은 다섯 자리('11000'·'11500')는 앞 두 자리·뒤 두 자리로 (가운데 네 자리 10:00·15:00이 아니게)
       if (/예\s*약/.test(l)) {
         const rem = l.replace(/\d{4}\s*[-./]\s*\d{1,2}\s*[-./]\s*\d{1,2}/, ' ').replace(/\([^)]*\)/g, ' ');
-        const tm = rem.match(/(\d{1,2})\s*[:;：]\s*(\d{2})/) || rem.match(/(\d{2})\D?(\d{2})(?!\d)/);
+        const tm = rem.match(/(\d{1,2})\s*[:;：]\s*(\d{2})/) || rem.match(/(?<!\d)(\d{2})\d(\d{2})(?!\d)/) || rem.match(/(?<!\d)(\d{2})\D?(\d{2})(?!\d)/);
         const ok = tm && +tm[1] < 24 && +tm[2] < 60;
         // 날짜: '2026-12-05' 그대로, 없으면 (오늘)·(내일)·(모레)로
         const dm = l.match(/(\d{4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})/), wd = l.match(/오늘|내일|모레/);
@@ -4770,10 +4771,11 @@
     const lines = String(text || '').split(/\r?\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
     // 주소가 아닌 줄 (운행거리·걸리는 시간·안내 글 등)
     const junk = /운행\s*거리|km|^\d+$|^[약분]$|예\s*약|확\s*정|취\s*소|발주처|요청\s*사항|탁송\s*시작|^[^가-힣]*$/;
-    // 줄 앞에 붙은 동그라미·네모 아이콘이 글자로 읽힌 것('_ ', '그 ', ': ')은 뗌
-    const tidy = s => s.replace(/^[^가-힣\d]+/, '').replace(/^[가-힣ㄱ-ㅎ]\s+(?=\S{2,})/, '').replace(/[\s,，.ㅁ]+$/, '').trim();
+    // 줄 앞에 붙은 동그라미·네모 아이콘이 글자로 읽힌 것('_ ', '그 ', ': ', '0 ')은 뗌
+    const tidy = s => s.replace(/^[0Oo]\s+(?=\S)/, '').replace(/^[^가-힣\d]+/, '').replace(/^[가-힣ㄱ-ㅎ]\s+(?=\S{2,})/, '').replace(/[\s,，.ㅁ]+$/, '').trim();
     for (const l of lines) {
-      const dt = l.match(/(\d{1,2})\s*[.\/]\s*(\d{1,2})\s*(?:\([^)]{0,3}\))?\s*(오전|오후)?\s*(\d{1,2})\s*[:;：]\s*(\d{2})/);
+      // 시각의 ':'를 숫자로 읽은 다섯 자리('10500')는 '10:00'으로 보고 날짜 줄을 찾음 (날짜 줄 찾기에만 씀)
+      const dt = l.replace(/(?<!\d)(\d{2})\d(\d{2})(?!\d)/, '$1:$2').match(/(\d{1,2})\s*[.\/]\s*(\d{1,2})\s*(?:\([^)]{0,3}\))?\s*(오전|오후)?\s*(\d{1,2})\s*[:;：]\s*(\d{2})/);
       if (dt && +dt[1] >= 1 && +dt[1] <= 12 && +dt[2] >= 1 && +dt[2] <= 31) {
         // 연도가 없으니 올해로 보고, 두 달 넘게 지난 날짜면 다음 해 (1월에 보는 12월 오더 등)
         const now = new Date(); let y = now.getFullYear();
@@ -4817,9 +4819,9 @@
     ordEnsure(); ordSort(); ordSave(); ordPaint(); ordRun();
     return n;
   }
-  // 날짜 → 시각 순 (여러 장을 올려도 하나로 합쳐 정렬). 시각을 모르는 오더는 맨 뒤, 그 안에서는 넣은 순서
+  // 날짜 → 시각 순 (여러 장을 올려도 하나로 합쳐 정렬). 시각을 모르는 오더는 그 날짜의 맨 뒤('99:99'), 그 안에서는 넣은 순서
   const ordSort = () => {
-    const key = o => o.time ? '0 ' + ordDay(o) + ' ' + o.time : '1';
+    const key = o => ordDay(o) + ' ' + (o.time || '99:99');
     ord.list = ord.list.map((o, i) => [o, i]).sort((a, b) => key(a[0]).localeCompare(key(b[0])) || a[1] - b[1]).map(x => x[0]);
   };
 
@@ -4862,15 +4864,13 @@
     ocrBusy = on;
     const b = $('#ordShotBtn'); b.disabled = on; b.textContent = on ? '📂 읽는 중…' : '📂 업로드';
   }
-  async function ordReadShots(files) {
-    if (!files.length || ocrBusy) return;
-    ocrBusySet(true);
-    ordMsg('📂 파일 글자 읽는 중… <small>(처음 한 번은 한글 글자 자료를 받느라 30초쯤 걸려요)</small>');
+  // 예전 방식 (Tesseract): PaddleOCR 자료를 못 받았을 때만
+  async function tessReadShots(files) {
     let worker = null;
     try {
       // 도구 받기 30초, 한글 자료 받기·준비 90초 (처음 한 번은 자료가 커서 넉넉히)
       const T = await within(tessLoad(), 30000, OCR_SLOW);
-      const wp = T.createWorker('kor', 1, { logger: m => { if (m.status === 'recognizing text') ordMsg(`📂 파일 글자 읽는 중… ${Math.round((m.progress || 0) * 100)}%`); } });
+      const wp = T.createWorker('kor', 1, { logger: m => { if (m.status === 'recognizing text') ordMsg(`📂 파일 글자 읽는 중 (예전 방식)… ${Math.round((m.progress || 0) * 100)}%`); } });
       // 시간이 지나 그만뒀는데 뒤늦게 준비된 작업은 바로 끔
       try { worker = await within(wp, 90000, OCR_SLOW); } catch (e) { wp.then(w => w.terminate()).catch(() => {}); throw e; }
       // 사진마다 따로 읽음 (형식이 다른 캡처를 섞어 올려도 각각 맞는 형식으로). 다 읽은 그림은 크기를 0으로 줄여 메모리 돌려줌
@@ -4880,13 +4880,206 @@
         try { const { data } = await worker.recognize(img); found.push(...ordParse(data.text)); }
         finally { if (img instanceof HTMLCanvasElement) img.width = img.height = 0; }
       }
+      return found;
+    } finally { if (worker) worker.terminate().catch(() => {}); }
+  }
+
+  // ---------- 📂 캡처 글자 읽기: PaddleOCR (한글 전용 모델, Tesseract보다 훨씬 정확). 휴대폰 안에서만 읽음 ----------
+  // 자료(모델 2개 + 사전, 약 18MB)는 처음 한 번 받아서 휴대폰(캐시 저장소)에 둠. 다음부터는 바로 시작
+  // 받는 곳: 이 앱과 같은 곳의 ocr 폴더 → 없으면 같은 파일이 있는 허깅페이스
+  const PAD_CACHE = 'ocr-v1';
+  const ORT_URL = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
+  const PAD_HF = 'https://huggingface.co/snowfluke/ppu-paddle-ocr-models/resolve/main/';
+  const PAD_FILES = [
+    ['ocr/det.onnx', PAD_HF + 'detection/PP-OCRv5_mobile_det_infer.onnx', 4748769],
+    ['ocr/rec-ko.onnx', PAD_HF + 'recognition/multi/korean/v5/korean_PP-OCRv5_mobile_rec_infer.onnx', 13443278],
+    ['ocr/dict-ko.txt', PAD_HF + 'recognition/multi/korean/v5/ppocrv5_korean_dict.txt', 47452],
+  ];
+  // 받기: 30초 동안 한 바이트도 안 오면 그만둠. onGot(받은 바이트)
+  async function padFetch(url, onGot) {
+    const ac = new AbortController();
+    let t = setTimeout(() => ac.abort(), 30000);
+    const poke = () => { clearTimeout(t); t = setTimeout(() => ac.abort(), 30000); };
+    try {
+      const r = await fetch(url, { signal: ac.signal });
+      if (!r.ok) throw new Error('자료 받기 실패 ' + r.status);
+      if (!r.body) { const b = await r.arrayBuffer(); onGot(b.byteLength); return b; }
+      const rd = r.body.getReader(), parts = [];
+      let n = 0;
+      for (;;) {
+        const { done, value } = await rd.read();
+        if (done) break;
+        parts.push(value); n += value.length; onGot(n); poke();
+      }
+      const out = new Uint8Array(n); let o = 0;
+      for (const p of parts) { out.set(p, o); o += p.length; }
+      return out.buffer;
+    } catch (e) { throw new Error(e.name === 'AbortError' ? '자료 받기가 멈췄어요 (인터넷 확인)' : e instanceof TypeError ? '자료를 받지 못했어요 (인터넷 확인)' : e.message); }
+    finally { clearTimeout(t); }
+  }
+  // 휴대폰에 저장해 둔 것 → 없으면 받아서 저장
+  async function padGet([own, alt], onGot) {
+    let cache = null;
+    try { cache = await caches.open(PAD_CACHE); } catch { cache = null; }
+    if (cache) {
+      const hit = await cache.match(own).catch(() => null);
+      if (hit) { const b = await hit.arrayBuffer(); onGot(b.byteLength); return b; }
+    }
+    let err = null;
+    for (const u of [own, alt]) {
+      try {
+        const b = await padFetch(u, onGot);
+        // ocr 폴더가 없으면 GitHub이 404 안내 쪽(HTML)을 주므로 크기로 한 번 더 확인
+        if (b.byteLength < 1000) throw new Error('자료 파일이 이상해요');
+        if (cache) cache.put(own, new Response(b)).catch(() => {});
+        return b;
+      } catch (e) { err = e; onGot(0); }
+    }
+    throw err;
+  }
+  let ortP = null;
+  function ortLoad() {
+    if (ortP) return ortP;
+    ortP = new Promise((ok, no) => {
+      if (window.ort) return ok(window.ort);
+      const s = document.createElement('script');
+      s.src = ORT_URL + 'ort.min.js';
+      s.onload = () => window.ort ? ok(window.ort) : no(new Error('글자 읽기 엔진을 불러오지 못했어요'));
+      s.onerror = () => no(new Error('글자 읽기 엔진을 받지 못했어요 (인터넷 확인)'));
+      document.head.appendChild(s);
+    }).then(ort => { ort.env.wasm.wasmPaths = ORT_URL; ort.env.wasm.numThreads = 1; return ort; });
+    ortP.catch(() => { ortP = null; });
+    return ortP;
+  }
+  // 엔진 + 모델 2개 + 사전 준비 (처음에는 받는 동안 진행률)
+  async function padOpen() {
+    const ort = await within(ortLoad(), 30000, OCR_SLOW);
+    const total = PAD_FILES.reduce((a, f) => a + f[2], 0), got = PAD_FILES.map(() => 0);
+    let shown = -1;
+    const prog = i => n => {
+      got[i] = n;
+      const pc = Math.min(99, Math.floor(got.reduce((a, b) => a + b, 0) / total * 100));
+      if (pc !== shown) { shown = pc; ordMsg(`📥 글자 읽기 자료 준비 중… ${pc}% <small>(처음 한 번만 약 18MB, 다음부터는 바로)</small>`); }
+    };
+    const [d, r, t] = await Promise.all(PAD_FILES.map((f, i) => padGet(f, prog(i))));
+    const opt = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
+    const det = await ort.InferenceSession.create(d, opt);
+    const rec = await ort.InferenceSession.create(r, opt).catch(e => { det.release(); throw e; });
+    // 사전: 모델 출력 번호 = 줄 번호 (파일 첫 줄이 비어 있어서 0번 = 빈칸), 맨 끝에 띄어쓰기
+    const dict = new TextDecoder().decode(t).split(/\r?\n/);
+    if (dict[dict.length - 1] === '') dict.pop();
+    dict.push(' ');
+    return { ort, det, rec, dict };
+  }
+  // 그림 → 모델 입력 (BGR 순서, mean/std로 맞춤)
+  function padTensor(ort, ctx, w, h, mean, std) {
+    const p = ctx.getImageData(0, 0, w, h).data, n = w * h, f = new Float32Array(3 * n);
+    for (let i = 0; i < n; i++) {
+      f[i] = (p[i * 4 + 2] / 255 - mean[0]) / std[0];
+      f[n + i] = (p[i * 4 + 1] / 255 - mean[1]) / std[1];
+      f[2 * n + i] = (p[i * 4] / 255 - mean[2]) / std[2];
+    }
+    return new ort.Tensor('float32', f, [1, 3, h, w]);
+  }
+  // 1) 글자가 있는 곳 찾기: 글자일 확률 지도 → 이어진 덩어리마다 네모 (조금 넓혀서)
+  async function padDetect(P, img) {
+    const W0 = img.width, H0 = img.height, s = Math.min(1, 2560 / Math.max(W0, H0));
+    const w = Math.max(32, Math.round(W0 * s / 32) * 32), h = Math.max(32, Math.round(H0 * s / 32) * 32);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
+    const input = padTensor(P.ort, x, w, h, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]);
+    c.width = c.height = 0;
+    const out = await P.det.run({ [P.det.inputNames[0]]: input });
+    const prob = out[P.det.outputNames[0]].data, lab = new Uint8Array(w * h), st = new Int32Array(w * h), boxes = [];
+    for (let i = 0; i < w * h; i++) {
+      if (prob[i] <= 0.3 || lab[i]) continue;
+      let sp = 0, x0 = w, x1 = 0, y0 = h, y1 = 0, sum = 0, cnt = 0;
+      st[sp++] = i; lab[i] = 1;
+      while (sp) {
+        const k = st[--sp], kx = k % w, ky = (k - kx) / w;
+        sum += prob[k]; cnt++;
+        if (kx < x0) x0 = kx; if (kx > x1) x1 = kx; if (ky < y0) y0 = ky; if (ky > y1) y1 = ky;
+        if (kx > 0 && !lab[k - 1] && prob[k - 1] > 0.3) { lab[k - 1] = 1; st[sp++] = k - 1; }
+        if (kx < w - 1 && !lab[k + 1] && prob[k + 1] > 0.3) { lab[k + 1] = 1; st[sp++] = k + 1; }
+        if (ky > 0 && !lab[k - w] && prob[k - w] > 0.3) { lab[k - w] = 1; st[sp++] = k - w; }
+        if (ky < h - 1 && !lab[k + w] && prob[k + w] > 0.3) { lab[k + w] = 1; st[sp++] = k + w; }
+      }
+      // 너무 작거나 확률이 낮은 덩어리는 버림
+      if (cnt < 10 || sum / cnt < 0.6) continue;
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1, d = bw * bh * 1.5 / (2 * (bw + bh));
+      boxes.push({
+        x0: Math.max(0, (x0 - d) * W0 / w), x1: Math.min(W0, (x1 + 1 + d) * W0 / w),
+        y0: Math.max(0, (y0 - d) * H0 / h), y1: Math.min(H0, (y1 + 1 + d) * H0 / h),
+      });
+    }
+    return boxes.filter(b => b.y1 - b.y0 >= 6 && b.x1 - b.x0 >= 4);
+  }
+  // 2) 네모 하나 글자 읽기: 높이 48로 맞춰 모델에 → 칸마다 가장 높은 글자, 같은 글자 연속·빈칸은 뺌
+  async function padRecog(P, img, b) {
+    const bw = b.x1 - b.x0, bh = b.y1 - b.y0, H = 48, W = Math.max(16, Math.min(3200, Math.ceil(H * bw / bh)));
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, b.x0, b.y0, bw, bh, 0, 0, W, H);
+    const input = padTensor(P.ort, x, W, H, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]);
+    const out = await P.rec.run({ [P.rec.inputNames[0]]: input });
+    const o = out[P.rec.outputNames[0]], T = o.dims[1], C = o.dims[2], d = o.data;
+    let s = '', prev = -1;
+    for (let t = 0; t < T; t++) {
+      let m = -Infinity, mi = 0;
+      for (let k = 0; k < C; k++) { const v = d[t * C + k]; if (v > m) { m = v; mi = k; } }
+      if (mi !== 0 && mi !== prev) s += P.dict[mi] || '';
+      prev = mi;
+    }
+    return s;
+  }
+  // 캡처 한 장 → 글자 (위에서 아래로 줄마다, 줄 안에서는 왼쪽부터)
+  async function padRead(P, file, onPc) {
+    const img = await createImageBitmap(file);
+    try {
+      const boxes = await padDetect(P, img), items = [];
+      for (let i = 0; i < boxes.length; i++) { items.push({ ...boxes[i], t: await padRecog(P, img, boxes[i]) }); onPc((i + 1) / boxes.length); }
+      items.sort((a, b) => (a.y0 + a.y1) - (b.y0 + b.y1));
+      const lines = [];
+      for (const it of items) {
+        const cy = (it.y0 + it.y1) / 2, L = lines.find(l => Math.abs(l.cy - cy) < (it.y1 - it.y0) * 0.5);
+        if (L) L.items.push(it); else lines.push({ cy, items: [it] });
+      }
+      return lines.map(l => l.items.sort((a, b) => a.x0 - b.x0).map(i => i.t).join(' ')).join('\n');
+    } finally { img.close(); }
+  }
+  async function padReadShots(files) {
+    const P = await padOpen();
+    try {
+      const found = [];
+      for (let n = 0; n < files.length; n++) {
+        const pre = files.length > 1 ? ` (${n + 1}/${files.length}장)` : '';
+        ordMsg(`📂 파일 글자 읽는 중${pre}…`);
+        const text = await within(padRead(P, files[n], f => ordMsg(`📂 파일 글자 읽는 중${pre}… ${Math.round(f * 100)}%`)), 180000, '글자 읽기가 너무 오래 걸려요');
+        found.push(...ordParse(text));
+      }
+      return found;
+    } finally { P.det.release().catch(() => {}); P.rec.release().catch(() => {}); }
+  }
+
+  async function ordReadShots(files) {
+    if (!files.length || ocrBusy) return;
+    ocrBusySet(true);
+    ordMsg('📂 파일 글자 읽는 중…');
+    try {
+      // PaddleOCR → 안 되면(자료를 못 받음 등) 예전 방식 Tesseract
+      let found;
+      try { found = await padReadShots(files); }
+      catch (e) {
+        console.warn('PaddleOCR', e);
+        ordMsg(`📂 예전 방식으로 읽는 중… <small>(${esc(e.message || '새 글자 읽기를 못 씀')})</small>`);
+        found = await tessReadShots(files);
+      }
       if (!found.length) { ordMsg('⚠ 캡처에서 출발·도착 주소를 찾지 못했어요. 오더 목록이나 탁송 예약 확정 화면을 캡처했는지 확인하거나 📋 붙여넣기를 써 주세요.', true); return; }
       // 업로드 버튼을 누를 때 '아니오'(바꾸기)를 골랐으면 지금 오더를 지우고 새로 읽은 것으로 (파일을 읽은 뒤에만 바꿈)
       if (ord.upMode === 'replace') { ord.list = []; ord.more.clear(); ord.busAsk.clear(); ord.slot = -1; ordUiSave(); slotPaint(); }
       const n = ordImport(found);
       ordMsg(n ? `✅ 오더 ${n}개를 읽었어요. 주소가 틀리게 읽혔으면 칸을 눌러 고쳐 주세요.` : '이미 들어 있는 오더예요.');
     } catch (e) { ordMsg('⚠ ' + esc(e.message || '캡처를 읽지 못했어요'), true); }
-    finally { if (worker) worker.terminate().catch(() => {}); ocrBusySet(false); }
+    finally { ocrBusySet(false); }
   }
 
   // ---------- 주소 → 위치 (카카오 주소 검색, 안 나오면 장소 이름 검색) ----------
