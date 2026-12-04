@@ -972,6 +972,8 @@
   // 카카오 지도 SDK(검색 기능만)는 📍 검색을 처음 할 때 받음
   let kkP = null;
   function kkLoad() {
+    // index.html의 오더 길찾기와 같은 SDK를 씀 (스크립트를 두 번 넣지 않게)
+    if (window.kkSdk) return window.kkSdk();
     if (kkP) return kkP;
     kkP = new Promise((ok, no) => {
       const k = window.kakao;
