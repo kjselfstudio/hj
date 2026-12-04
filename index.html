@@ -206,6 +206,15 @@
   .seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .seg button { flex: 1; background: none; border: 0; padding: 8px 14px; color: var(--muted); }
   .seg button.on { background: var(--panel2); color: var(--text); font-weight: 700; }
+  /* 설정 🧭 길찾기 버튼: 여러 개를 켤 수 있어서 칸 사이 줄과 켠 것은 ✓ */
+  .navrow { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .navrow > span { flex: none; width: 56px; font-size: 13px; color: var(--muted); }
+  .navrow .seg { flex: 1; }
+  .navrow .seg button { padding: 8px 4px; font-size: 13px; white-space: nowrap; }
+  .navrow .seg button + button { border-left: 1px solid var(--line); }
+  .navrow .seg button.on::before { content: '✓ '; color: var(--accent); }
+  #navNote.warn { color: var(--accent); animation: navWarn .4s; }
+  @keyframes navWarn { 25%, 75% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
   #q { width: 100%; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; outline: none; font-size: 16px; color: var(--text); }
   #q:focus { border-color: var(--accent); }
   #results { flex: 1; overflow-y: auto; }
@@ -1059,6 +1068,12 @@
   <h3>🔠 지도 글자 크기</h3>
   <div class="seg" id="bigSeg"><button data-big="0">보통</button><button data-big="1">크게</button></div>
   <p style="margin-top:8px;font-size:12px">'크게'는 지도의 이름표·아이콘을 1.3배, 지도 위 버튼·범례를 1.2배로 키워요. 운전 중에 보기 편해요.</p>
+  <h3>🧭 길찾기 버튼</h3>
+  <div id="navSet">
+    <div class="navrow"><span>자동차</span><div class="seg"><button data-nav="kakao">카카오</button><button data-nav="naver">네이버</button><button data-nav="tmap">티맵</button></div></div>
+    <div class="navrow"><span>대중교통</span><div class="seg"><button data-nav="kakaobus">카카오대중교통</button><button data-nav="naverbus">네이버대중교통</button></div></div>
+  </div>
+  <p id="navNote" style="margin-top:8px;font-size:12px">네비 오더에 보일 길찾기 앱만 켜 두세요. 누를 때마다 켜고 꺼져요. 묶음마다 하나는 남아야 해요.</p>
   <h3>🔧 관리</h3>
   <div class="tools">
     <button class="btn small" id="toolIndex">CCTV 목록 새로 받기</button>
@@ -4578,6 +4593,41 @@
   });
   paintBig();
 
+  // ---------- 화면 꺼짐 방지: 앱이 보이는 동안 늘 (설정 없음) ----------
+  // 다른 앱으로 가거나 화면을 끄면 휴대폰이 알아서 풀고, 돌아오면 다시 켬. 안 되는 휴대폰이면 그냥 지나감
+  let wakeLk = null, wakeBusy = false;
+  async function wakeOn() {
+    if (!('wakeLock' in navigator) || document.hidden || wakeLk || wakeBusy) return;
+    wakeBusy = true;
+    try { wakeLk = await navigator.wakeLock.request('screen'); wakeLk.addEventListener('release', () => { wakeLk = null; }); }
+    catch {}
+    finally { wakeBusy = false; }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeOn(); });
+  // 처음에 거절되는 휴대폰도 있어서 화면을 누를 때도 한 번 더 (이미 켜져 있으면 아무것도 안 함)
+  document.addEventListener('pointerdown', wakeOn, { passive: true });
+  wakeOn();
+
+  // ---------- 🧭 길찾기 버튼 (네비 오더): 켜 둔 앱만 보임. 묶음(자동차·대중교통)마다 하나는 남김 ----------
+  const NAV_GROUPS = [['kakao', 'naver', 'tmap'], ['kakaobus', 'naverbus']];
+  const navApps = new Set(store.get('ui.navApps', NAV_GROUPS.flat(), v => Array.isArray(v)));
+  // 저장값이 이상해서 한 묶음이 다 꺼져 있으면 그 묶음은 모두 켬
+  NAV_GROUPS.forEach(g => { if (!g.some(k => navApps.has(k))) g.forEach(k => navApps.add(k)); });
+  const navOn = k => navApps.has(k);
+  const paintNav = () => $$('#navSet [data-nav]').forEach(b => b.classList.toggle('on', navOn(b.dataset.nav)));
+  $('#navSet').addEventListener('click', e => {
+    const b = e.target.closest('[data-nav]'); if (!b) return;
+    const k = b.dataset.nav, g = NAV_GROUPS.find(x => x.includes(k));
+    if (navOn(k)) {
+      // 묶음의 마지막 하나는 못 끔
+      // 안내 글을 잠깐 흔들어 노랗게 (1.5초 뒤 원래대로)
+      if (g.filter(navOn).length <= 1) { const n = $('#navNote'); n.classList.remove('warn'); void n.offsetWidth; n.classList.add('warn'); clearTimeout(n._t); n._t = setTimeout(() => n.classList.remove('warn'), 1500); return; }
+      navApps.delete(k);
+    } else navApps.add(k);
+    store.set('ui.navApps', [...navApps]); paintNav(); ordPaintSoon(); // 누르는 즉시 적용
+  });
+  paintNav();
+
   // ⋯ 메뉴 밖을 누르면 닫기
   document.addEventListener('click', e => {
     if (!e.target.closest('.moremenu') && !e.target.closest('[data-act="more"]')) $$('.moremenu').forEach(x => { x.hidden = true; });
@@ -5621,9 +5671,15 @@
   }
   // 카드 아래 한 줄: 🚗 [카카오][네이버][티맵]  (띄고) [네이버대중교통] / 🚌 [카카오]  (띄고) [네이버대중교통]
   // 대중교통 구간의 카카오 버튼은 '카카오대중교통' (네이버대중교통과 이름을 맞춤)
-  const mapLinks = (kind, a, b) => `<div class="ord-as"><a class="ord-a" href="${kakaoLink(kind, a, b)}" target="_blank" rel="noopener">${kind === 'car' ? '카카오' : '카카오대중교통'}</a>`
-    + (kind === 'car' ? `<a class="ord-a nv" href="${esc(naverLink('car', a, b))}">네이버</a><a class="ord-a tm" href="${esc(tmapLink(a, b))}">티맵</a>` : '')
-    + `<a class="ord-a nv pub" href="${esc(naverLink('bus', a, b))}">네이버대중교통</a></div>`;
+  // 길찾기 버튼: ⚙ 설정 '🧭 길찾기 버튼'에서 켜 둔 앱만
+  const mapLinks = (kind, a, b) => {
+    const car = kind === 'car', h = [];
+    if (navOn(car ? 'kakao' : 'kakaobus')) h.push(`<a class="ord-a" href="${kakaoLink(kind, a, b)}" target="_blank" rel="noopener">${car ? '카카오' : '카카오대중교통'}</a>`);
+    if (car && navOn('naver')) h.push(`<a class="ord-a nv" href="${esc(naverLink('car', a, b))}">네이버</a>`);
+    if (car && navOn('tmap')) h.push(`<a class="ord-a tm" href="${esc(tmapLink(a, b))}">티맵</a>`);
+    if (navOn('naverbus')) h.push(`<a class="ord-a nv pub" href="${esc(naverLink('bus', a, b))}">네이버대중교통</a>`);
+    return `<div class="ord-as">${h.join('')}</div>`;
+  };
   function ptRow(o, which, label) {
     const p = o[which];
     const chk = p.st === 'ok' && p.chk;
@@ -5875,7 +5931,7 @@
       // 내 위치를 아직 안 받음: 누르면 위치를 받아서 바로 조회
       // [네이버대중교통]은 출발지를 비워 두면 네이버 앱이 지금 위치에서 출발
       const go = `<button class="btn small" data-me ${ord.meBusy ? 'disabled' : ''}>${ord.meBusy ? '📍 위치 받는 중…' : car ? '📍 내 위치 받기' : '🚌 대중교통 바로조회'}</button>`;
-      const nv = !car && f.st === 'ok' ? `<div class="ord-as"><a class="ord-a nv" href="${esc(naverLink('bus', null, f))}">네이버대중교통</a></div>` : '';
+      const nv = !car && f.st === 'ok' && navOn('naverbus') ? `<div class="ord-as"><a class="ord-a nv" href="${esc(naverLink('bus', null, f))}">네이버대중교통</a></div>` : '';
       body = `<div class="ord-leg"><div class="v ord-ask">${go}</div>${nv}</div>`;
     } else if (samePlace(sp, f)) body = '<div class="ord-leg"><div class="v">같은 곳이에요</div></div>';
     else body = gapBody(sp, f, car, fname);
