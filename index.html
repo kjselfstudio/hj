@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-// 카카오톡 위치 카드의 '정확한 자리 보기': 앱주소?pin=위도,경도 → 앱은 열지 않고 카카오맵 핀으로 바로 넘김
+// 카카오톡 위치 카드의 '정확 위치': 앱주소?pin=위도,경도 → 앱은 열지 않고 카카오맵 핀으로 바로 넘김
 // (카톡 카드 링크는 카카오에 등록한 앱 주소로만 걸 수 있어서 이렇게 한 번 거쳐 감)
 (function () {
   var m = /[?&]pin=(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)/.exec(location.search);
@@ -549,7 +549,8 @@
   .snd-card { border-radius: 12px; background: #fff; color: #191919; font-size: 13px; line-height: 1.5; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
   .snd-card > div:not(.snd-img):not(.snd-btns) { padding: 0 12px; }
   .snd-card .snd-t { padding-top: 8px !important; }
-  .snd-card .snd-addr { padding-bottom: 8px !important; color: #555; }
+  .snd-card .snd-addr { color: #555; }
+  .snd-card .snd-tip { padding-bottom: 8px !important; color: #555; font-size: 12px; }
   .snd-img { aspect-ratio: 2 / 1; background: #1a2336; }
   .snd-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .snd-imgmiss { display: none; padding: 10px 12px; font-size: 12px; font-weight: 700; color: #b45309; background: #fff7e6; }
@@ -6666,7 +6667,7 @@
 
   // =====================================================================
   // 📤 내 위치 보내기 (지도 도구 화면): 확인 창 → [카카오톡으로 보내기] → 카톡 위치 카드
-  //   카드: 제목(시각) + 고속도로 줄 + 주소, 버튼 '위치 보기'(카카오가 주소로 찾음) + '정확한 자리 보기'(우리 앱 주소 ?pin= → 카카오맵 핀)
+  //   카드: 제목(시각) + 고속도로 줄 + 주소 + 안내, 버튼 '정확 위치'(우리 앱 주소 ?pin= → 카카오맵 핀) + '위치 보기'(카카오가 주소로 찾음)
   //   카톡은 누른 손가락으로 바로 열어야 해서(휴대폰 브라우저 규칙) 위치·주소를 다 받은 뒤 한 번 더 누르게 함
   //   위치는 저장하지 않음. 주소 바꾸기에만 카카오로 좌표를 보냄
   // =====================================================================
@@ -6748,7 +6749,10 @@
     }
     return { road: best.road, line: [head, where].filter(Boolean).join(' · ') };
   }
-  // ?pin= 주소 (카톡 카드 '정확한 자리 보기'). 맨 위 스크립트가 카카오맵 핀으로 넘김
+  // 카톡 카드 버튼: 카카오가 [우리 버튼 | 위치 보기] 순서로 붙임. 우리 버튼 = GPS 좌표 그대로 찍은 핀
+  //   위치 보기는 주소로 찾아서 고속도로 위에서는 떨어질 수 있어 설명 끝에 안내 한 줄
+  const SND_BTN = '정확 위치', SND_TIP = '※ 고속도로는 정확 위치가 더 정확해요.';
+  // ?pin= 주소 (카톡 카드 '정확 위치'). 맨 위 스크립트가 카카오맵 핀으로 넘김
   const pinUrl = (lat, lng) => `${location.origin}${location.pathname}?pin=${lat.toFixed(5)},${lng.toFixed(5)}`;
   const snd = { p: null, addr: null, road: null, err: '', run: 0 };
   function sendText() {
@@ -6764,7 +6768,8 @@
           <div class="snd-t">📍 지금 제 위치 (${hhmm(p.t)})</div>
           ${snd.road ? `<div class="snd-road">🛣 ${esc(snd.road.line)}</div>` : ''}
           <div class="snd-addr">${!ready ? '주소 찾는 중…' : snd.addr ? esc(snd.addr.main) : `⚠ 주소를 찾지 못했어요${snd.err ? ` (${esc(snd.err)})` : ''} · 좌표로 보내요`}</div>
-          <div class="snd-btns"><span>${snd.addr && snd.addr.main ? '위치 보기' : '지도에서 보기'}</span>${snd.addr && snd.addr.main ? '<span>정확한 자리 보기</span>' : ''}</div></div>
+          <div class="snd-tip">${esc(SND_TIP)}</div>
+          <div class="snd-btns"><span>${esc(SND_BTN)}</span>${snd.addr && snd.addr.main ? '<span>위치 보기</span>' : ''}</div></div>
         <div class="snd-acc">↑ 카톡으로 가는 카드 모양 · GPS 정확도 약 ${p.acc < 1000 ? Math.round(p.acc) + 'm' : (p.acc / 1000).toFixed(1) + 'km'}${p.acc > 200 ? ' · ⚠ 오차가 커요. 하늘이 트인 곳에서 다시 눌러 보세요' : ''}</div>
         <button class="snd-go" data-sgo ${ready ? '' : 'disabled'}>💬 카카오톡으로 보내기</button>
         <button class="snd-copy" data-scopy ${ready ? '' : 'disabled'}>📋 글로 복사 (문자 등에 붙여 넣기)</button>
@@ -6798,13 +6803,13 @@
     if (!K || !K.Share) { mapToast('카카오톡 공유를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요'); kShareSdk().catch(e => mapToast('⚠ ' + e.message)); return; }
     const url = pinUrl(p.lat, p.lng), link = { mobileWebUrl: url, webUrl: url };
     const title = `📍 지금 제 위치 (${hhmm(p.t)})`;
-    const desc = [snd.road && snd.road.line, snd.addr && snd.addr.main].filter(Boolean).join('\n') || `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
+    const desc = [snd.road && snd.road.line, (snd.addr && snd.addr.main) || `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`, SND_TIP].filter(Boolean).join('\n');
     const imageUrl = new URL('share-pin.png', location.href).href;
     try {
       if (snd.addr && snd.addr.main) {
-        K.Share.sendDefault({ objectType: 'location', address: snd.addr.main, addressTitle: '보낸 위치', content: { title, description: desc, imageUrl, imageWidth: 800, imageHeight: 400, link }, buttons: [{ title: '정확한 자리 보기', link }] });
+        K.Share.sendDefault({ objectType: 'location', address: snd.addr.main, addressTitle: '보낸 위치', content: { title, description: desc, imageUrl, imageWidth: 800, imageHeight: 400, link }, buttons: [{ title: SND_BTN, link }] });
       } else {
-        K.Share.sendDefault({ objectType: 'feed', content: { title, description: desc, imageUrl, imageWidth: 800, imageHeight: 400, link }, buttons: [{ title: '지도에서 보기', link }] });
+        K.Share.sendDefault({ objectType: 'feed', content: { title, description: desc, imageUrl, imageWidth: 800, imageHeight: 400, link }, buttons: [{ title: SND_BTN, link }] });
       }
     } catch (e) { mapToast('⚠ 카카오톡을 열지 못했어요: ' + (e.message || e)); }
   }
