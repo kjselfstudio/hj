@@ -1238,13 +1238,21 @@
     meG.setAttribute('transform', `translate(${(px(me.lng) * cam.k + cam.tx).toFixed(1)} ${(py(me.lat) * cam.k + cam.ty).toFixed(1)})`);
     meAcc.setAttribute('r', Math.min(400, me.acc / 1000 * cam.k).toFixed(1)); // 정확도 범위 (km 좌표 × 배율)
   }
+  // 누른 곳이 파란 점·'내 위치' 이름표 근처면 점까지 거리(px, 0보다 큼), 아니면 0
+  // 손가락으로 누르기 쉽게 점 둘레 넉넉히 (좌우 28px, 위로 이름표까지 38px, 아래 18px)
+  function meTap(p) {
+    if (!me || !meG || meG.style.display === 'none') return 0;
+    const dx = p.x - (px(me.lng) * cam.k + cam.tx), dy = p.y - (py(me.lat) * cam.k + cam.ty);
+    if (Math.abs(dx) > 28 || dy < -38 || dy > 18) return 0;
+    return Math.max(0.1, Math.hypot(dx, dy));
+  }
   function toast(msg) {
     const t = root && root.querySelector('.mv-toast'); if (!t) return;
     t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600);
   }
   const GEO = { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 };
   const setMe = p => {
-    me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 0 }; drawMe();
+    me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 0, t: p.timestamp || Date.now() }; drawMe();
     autoDir(p); if (follow) followGo(false);
   };
   function locStart() {
@@ -2416,6 +2424,10 @@
           else lastTap = { t: performance.now(), x: p.x, y: p.y };
           return;
         }
+        // 🔵 내 위치 점(또는 '내 위치' 이름표)을 누르면 내 위치 카드
+        // 점 바로 위를 누르면 겹친 아이콘보다 먼저, 조금 떨어진 곳은 다른 아이콘이 없을 때만
+        const md = meTap(p);
+        if (md && (!hit || md < 15)) { plCard(null); lastTap = null; if (ctx.onMe) ctx.onMe({ ...me }); return; }
         plCard(hit && hit.place); // 다른 곳을 누르면 📍 카드 닫기
         if (hit) { lastTap = null; if (hit.place) return; if (hit.tap.dd) { ctx.dd.poke(ddWrap.firstChild); return; } if (hit.tap.lm) { lmTap(hit); return; } if (hit.tap.fav) { if (ctx.onFav) ctx.onFav(hit.tap.fav); } else if (hit.tap.wx) { if (ctx.onWx) ctx.onWx({ city: hit.tap.wx }); } else if (hit.tap.inc) { if (ctx.onInc) ctx.onInc(hit.tap.inc); } else if (hit.tap.rest) { if (ctx.onRest) ctx.onRest(hit.tap.rest); } else if (hit.tap.evc) { if (ctx.onEvc) ctx.onEvc(hit.tap.evc); } else if (hit.tap.cam) { if (ctx.onCam) ctx.onCam(hit.tap.cam); } else if (ctx.onIc) ctx.onIc(hit.tap.ic, hit.tap.lat, hit.tap.lng); return; }
         if (ctx.onTap) ctx.onTap();
@@ -2520,6 +2532,8 @@
     locStart() { if (built) locStart(); mapShown = true; wakeSync(); },
     locStop() { locStop(); finishAnim(); mapShown = false; wakeSync(); }, // 지도를 떠나거나 앱을 내림: 위치 받기·화면 켜 두기·지도 움직임 모두 멈춤
     setBig(v) { setBig(v); }, // 설정의 '지도 글자 크게'
+    // 내 위치 카드의 📤 위치 보내기: 도구 화면의 위치 보내기와 같음 (GPS 새로 받아 보내기 창)
+    sendMe() { if (built) sendMe(); },
     traffic() { drawTraffic(); }, // 정체 자료가 새로 오면 index.html이 부름
     weather() { drawWeather(); }, // 날씨 자료가 오거나 켜고 끌 때
     // 앱 위 메뉴 줄의 날씨 | 교통 | 도구 (지도 안 버튼을 누른 것과 같게 아래 상세 창은 닫음)

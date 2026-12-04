@@ -667,6 +667,14 @@
   .snd-copy { border: 1px solid var(--line); border-radius: 12px; padding: 9px 0; background: var(--panel2); color: inherit; font-weight: 700; font-size: 13px; }
   .snd-go:disabled, .snd-copy:disabled { opacity: .45; }
   .snd-note { font-size: 11px; color: var(--mv-muted, #8b94a3); }
+  /* 🔵 내 위치 카드: 고속도로 줄 + 주소(크게) + 좌표 + 복사 2개 + 보내기(노란색, 꽉 차게) */
+  .me-sheet .ms-head small { font-weight: 600; color: var(--mv-muted, #8b94a3); font-size: 12px; }
+  .me-body { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.45; }
+  .me-addr { font-size: 15px; font-weight: 800; }
+  .me-addr small { display: block; font-size: 11.5px; font-weight: 600; color: var(--mv-muted, #8b94a3); }
+  .me-xy { font-size: 12.5px; color: var(--mv-muted, #8b94a3); font-variant-numeric: tabular-nums; }
+  .me-btns { display: flex; gap: 8px; margin-top: 2px; }
+  .me-btns .snd-copy { flex: 1; }
   body.map-mode #favs, body.map-mode #route, body.map-mode #player, body.map-mode #feed, body.map-mode #menuTools, body.map-mode #bg, body.map-mode #banner { display: none !important; }
   body.map-mode { overflow: hidden; }
   body.food-mode #favs, body.food-mode #route, body.food-mode #player, body.food-mode #feed, body.food-mode #menuTools, body.food-mode #bg { display: none !important; }
@@ -6665,7 +6673,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1204-11'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-1'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -6755,7 +6763,7 @@
     const had = !!mapSheet.el;
     if (mapSheet.handle) { mapSheet.handle.destroy(); mapSheet.handle = null; }
     if (mapSheet.el) { mapSheet.el.remove(); mapSheet.el = null; }
-    mapSheet.wx = null; mapSheet.rest = null; mapSheet.playing = null; mapSheet.brf = false; mapSheet.snd = false; mapSheet.rdr = false; mapSheet.rdrBack = null;
+    mapSheet.wx = null; mapSheet.rest = null; mapSheet.playing = null; mapSheet.brf = false; mapSheet.snd = false; mapSheet.me = false; mapSheet.rdr = false; mapSheet.rdrBack = null;
     if (had && keepHist !== true) histOverlayClosed();
   }
   const camsNear = (lat, lng, maxM, n) => (indexList('ex') || []).map(c => ({ c, m: meters({ x: lng, y: lat }, c) })).filter(x => x.m <= maxM).sort((a, b) => a.m - b.m).slice(0, n);
@@ -6933,6 +6941,52 @@
         K.Share.sendDefault({ objectType: 'feed', content: { title, description: desc, imageUrl, imageWidth: 800, imageHeight: 400, link }, buttons: [{ title: SND_BTN, link }] });
       }
     } catch (e) { mapToast('⚠ 카카오톡을 열지 못했어요: ' + (e.message || e)); }
+  }
+  // =====================================================================
+  // 🔵 내 위치 카드 (지도의 파란 점을 누르면): 시각·정확도 + 고속도로 줄 + 주소 + 좌표
+  //   [주소 복사] [좌표 복사] [📤 위치 보내기 (카톡)] — 보내기는 도구 화면 📤 위치 보내기와 같음 (GPS 새로 받아 보내기 창)
+  //   주소는 누를 때 카카오에 한 번 물어봄. 같은 자리(약 10m 안)면 앞서 받은 주소를 그대로 씀
+  // =====================================================================
+  const meCard = { p: null, addr: undefined, err: '', road: null, run: 0, key: '', cache: null };
+  const meCoord = p => `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
+  const accText = a => a < 1000 ? `±${Math.round(a)}m` : `±${(a / 1000).toFixed(1)}km`;
+  function meCardHtml() {
+    const p = meCard.p, a = meCard.addr;
+    return `<div class="ms-head"><b>🔵 내 위치 <small>· ${hhmm(p.t)} · 정확도 ${accText(p.acc)}</small></b><button class="ms-x" title="닫기">✕</button></div>
+      <div class="me-body">
+        ${meCard.road ? `<div class="snd-road">🛣 ${esc(meCard.road.line)}</div>` : ''}
+        <div class="me-addr">${a === undefined ? '주소 찾는 중…' : a ? esc(a.main) + (a.road && a.jib ? `<small>지번 ${esc(a.jib)}</small>` : '') : `⚠ 주소를 찾지 못했어요${meCard.err ? ` (${esc(meCard.err)})` : ''}`}</div>
+        <div class="me-xy">${meCoord(p)}</div>
+        <div class="me-btns"><button class="snd-copy" data-mecopy="addr" ${a === undefined ? 'disabled' : ''}>📋 주소 복사</button><button class="snd-copy" data-mecopy="xy">📋 좌표 복사</button></div>
+        <button class="snd-go" data-mesend>📤 위치 보내기 (카톡)</button>
+      </div>`;
+  }
+  function meCardPaint() { if (mapSheet.me && mapSheet.el) mapSheet.el.innerHTML = meCardHtml(); }
+  function meCardCopy(t, msg) {
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => mapToast(msg), () => mapToast('복사하지 못했어요'));
+  }
+  function mapOnMe(p) {
+    mapSheetClose(true);
+    const run = ++meCard.run;
+    meCard.p = p; meCard.road = sendRoad(p); meCard.err = '';
+    // 약 10m 안에서 다시 누르면 주소를 또 묻지 않음
+    const key = `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
+    meCard.addr = meCard.key === key ? meCard.cache : undefined;
+    const el = document.createElement('div'); el.className = 'map-sheet me-sheet';
+    $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.me = true; histOverlay();
+    el.addEventListener('click', e => {
+      if (e.target.closest('.ms-x')) { mapSheetClose(); return; }
+      if (e.target.closest('[data-mesend]')) { if (window.MapView && window.MapView.sendMe) window.MapView.sendMe(); return; }
+      const c = e.target.closest('[data-mecopy]'); if (!c) return;
+      const a = meCard.addr, xy = meCoord(meCard.p);
+      if (c.dataset.mecopy === 'xy') meCardCopy(xy, '좌표를 복사했어요');
+      else if (a && a.main) meCardCopy(a.main, '주소를 복사했어요');
+      else meCardCopy(xy, '주소가 없어 좌표를 복사했어요');
+    });
+    meCardPaint();
+    if (meCard.addr !== undefined) return;
+    sendAddr(p.lat, p.lng).then(a => { if (run !== meCard.run) return; meCard.addr = a; meCard.key = key; meCard.cache = a; meCardPaint(); },
+      e => { if (run !== meCard.run) return; meCard.addr = null; meCard.err = e.message; meCardPaint(); });
   }
   function mapSheetOpen(title, list, none, info = '') { // info: 제목 아래에 넣을 안내 (사고 내용 등, 이미 안전하게 만든 HTML)
     mapSheetClose(true);
@@ -8432,6 +8486,7 @@
     restInfo: mapRestInfo, restFac: mapRestFac, facLoad: mapFacLoad, favs: mapFavs, onFav: mapOnFav,
     evCity: mapEvCity, evcText, onEvc: mapOnEvc, // 도심 급속 충전소
     onSendMe: sendMeOpen, // 도구 화면 📤 위치 보내기
+    onMe: mapOnMe, // 지도의 파란 점(내 위치)을 누르면 내 위치 카드
     dd: { make: ddClone, poke: el => ddAlive(undefined, el) } }; // 전국 지도의 도드람 건물
   // 도심 급속 충전소 목록(ev-city.js)은 지도를 열 때 받음. 즐겨찾기한 곳은 상태도 받아 ⭐ 아이콘 숫자를 채움. 실패해도 지도는 그대로
   function mapEvcStart() {
