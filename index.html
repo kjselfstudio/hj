@@ -4033,6 +4033,12 @@
   if (!/^(서울|인천|수원)\|(up|down)$/.test(food.trip)) food.trip = '서울|down';
   // 휴게소 즐겨찾기 (충전 즐겨찾기와는 따로): [{ code, name, road }]. favView: ⭐ 즐겨찾기 화면을 보고 있음
   food.favs = store.get('food.favs', [], isArr).filter(f => isObj(f) && typeof f.code === 'string' && typeof f.name === 'string');
+  // 기흥복합(000408)을 기흥(부산)(000005) 카드로 합쳐서 즐겨찾기도 옮김
+  if (food.favs.some(f => f.code === '000408')) {
+    const has = food.favs.some(f => f.code === '000005');
+    food.favs = food.favs.flatMap(f => f.code !== '000408' ? [f] : has ? [] : [{ ...f, code: '000005', name: '기흥(부산)휴게소', road: '경부선' }]);
+    store.set('food.favs', food.favs);
+  }
   food.favView = store.str('food.favView', '') === '1';
   const isFoodFav = code => food.favs.some(f => f.code === code);
   function toggleFoodFav(rest) {
@@ -4097,9 +4103,15 @@
     ['000610', '포항(포항)휴게소', '동해선', 129.37205, 36.26331], ['000609', '영덕(영덕)휴게소', '동해선', 129.36383, 36.28056],
     ['000592', '서부산(순천)휴게소', '남해2지선', 128.94876, 35.15729], ['000548', '김해금관가야휴게소', '부산외곽순환선', 129.00383, 35.26944],
   ];
+  // 문 닫은 것으로 보이는 휴게소: 목감(서울) (도로공사 최신 휴게소 자료·카카오맵에 없음, 2026-12 확인)
+  const REST_CLOSED = new Set(['000326']);
+  // 같은 자리 휴게소를 카드 하나로: 기흥복합(메뉴만 있음) → 기흥(부산)(편의시설·주유소). 메뉴는 합침
+  const REST_MERGE = { '000005': ['000408'] };
+  const REST_MERGED = new Set(Object.values(REST_MERGE).flat());
   // 받은 목록에 빠진 것만 덧붙임 (나중에 도로공사 목록에 생기면 코드나 이름이 같아 저절로 빠짐)
   function withRestExtra(list) {
     const nk = n => String(n || '').replace(/\s/g, '').replace(/휴게소$/, '');
+    list = list.filter(r => !REST_CLOSED.has(r.code) && !REST_MERGED.has(r.code));
     const codes = new Set(list.map(r => r.code)), names = new Set(list.map(r => nk(r.name)));
     return list.concat(REST_EXTRA.filter(([code, name]) => !codes.has(code) && !names.has(nk(name))).map(([code, name, road, x, y]) => ({ code, name, road, x, y })));
   }
@@ -4168,17 +4180,20 @@
   }
   function foodLoadMenu(code, signal, force) {
     const m = food.menus[code];
-    if (!force && m && Date.now() - m.t < FOOD_MENU_TTL) return Promise.resolve(m);
+    if (!force && m && Date.now() - m.t < FOOD_MENU_TTL && (!REST_MERGE[code] || m.mg)) return Promise.resolve(m);
     food.menuBusy.add(code);
     return foodLoadMenu1(code, signal).then(out => { food.menuBusy.delete(code); delete food.fail[code]; return out; },
       e => { food.menuBusy.delete(code); if (!isAbort(e)) food.fail[code] = Date.now(); throw e; });
   }
   function foodLoadMenu1(code, signal) {
     return shared(`food:menu:${code}`, sig => foodQueue.run(() => foodBusy(async () => {
-      const j = await foodGet('restinfo/restBestfoodList', { stdRestCd: code }, sig);
-      const items = (j.list || []).filter(x => x && x.foodNm).map(x => [String(x.foodNm).trim(), +x.foodCost || 0,
+      // 합친 휴게소(기흥)는 두 곳 메뉴를 함께 받음 (같은 이름 메뉴는 한 번만)
+      const lists = await Promise.all([code, ...(REST_MERGE[code] || [])].map(c => foodGet('restinfo/restBestfoodList', { stdRestCd: c }, sig)));
+      const seenNm = new Set();
+      const items = lists.flatMap(j => j.list || []).filter(x => x && x.foodNm && !seenNm.has(String(x.foodNm).trim()) && seenNm.add(String(x.foodNm).trim())).map(x => [String(x.foodNm).trim(), +x.foodCost || 0,
         (x.bestfoodyn === 'Y' ? 'B' : '') + (x.recommendyn === 'Y' ? 'R' : '') + (x.premiumyn === 'Y' ? 'P' : ''), String(x.etc || '').replace(/\s+/g, ' ').trim().slice(0, 120)]);
-      const out = { t: Date.now(), items };
+      // mg: 합친 메뉴라는 표시 (합치기 전에 저장한 기흥 메뉴는 새로 받게)
+      const out = { t: Date.now(), items, ...(REST_MERGE[code] ? { mg: 1 } : {}) };
       food.menus[code] = out;
       // 저장 공간 아끼기: 하루 지난 휴게소 메뉴는 지움
       for (const k of Object.keys(food.menus)) if (Date.now() - food.menus[k].t > FOOD_MENU_TTL) delete food.menus[k];
@@ -4261,12 +4276,21 @@
     for (const k of stationKeys(rest, oil)) list.push(...oil[k].map(x => [...x, 'oil']));
     return list;
   }
-  function lpgOf(rest) { const lpg = (food.fac.lpg || {}).data || {}, ks = stationKeys(rest, lpg); return ks.length ? (lpg[ks[0]] || 'LPG') : null; }
+  // 주유소·LPG 짝짓기: 휴게소와 주유소 이름이 다른 곳 (도로공사 자료끼리 이름이 다름)
+  const FUEL_ALIAS = { '마장': '마장복합', '의왕(일산)': '의왕청계(일산)', '기흥복합': '기흥(부산)' };
+  // 주유소 정보(정유사·가격·LPG)만: 방향 없는 이름(양방향 휴게소)은 같은 이름의 주유소를 방향과 상관없이 찾음
+  function fuelKeys(rest, table) {
+    const ks = stationKeys(rest, table); if (ks.length) return ks;
+    let k = facKey(rest.name); if (FUEL_ALIAS[k]) k = FUEL_ALIAS[k];
+    if (k in table) return [k];
+    return k.includes('(') ? [] : Object.keys(table).filter(x => x.replace(/\(.*\)/, '') === k);
+  }
+  function lpgOf(rest) { const lpg = (food.fac.lpg || {}).data || {}, ks = fuelKeys(rest, lpg); return ks.length ? (lpg[ks[0]] || 'LPG') : null; }
   // "1,813원" → 1813 (없거나 이상하면 0)
   function wonNum(s) { const n = +String(s || '').replace(/[^\d]/g, ''); return n > 0 && n < 10000 ? n : 0; }
   // 주유소 정유사 코드 → 보여 줄 이름 (AD는 도로공사 알뜰주유소 ex-OIL)
   const OIL_CO = { AD: '알뜰', SK: 'SK에너지', HD: 'HD현대오일뱅크', S: 'S-OIL', GS: 'GS칼텍스' };
-  function fuelOf(rest) { const t = (food.fac.fuel || {}).data || {}, ks = stationKeys(rest, t); return ks.length ? t[ks[0]] : null; }
+  function fuelOf(rest) { const t = (food.fac.fuel || {}).data || {}, ks = fuelKeys(rest, t); return ks.length ? t[ks[0]] : null; }
   // 가격 옆 날짜: 오늘 받은 자료가 아니면 (12/3) 처럼
   function fuelDay() { const s = food.fac.fuel; if (!s || !s.t) return ''; const d = new Date(s.t); return d.toDateString() === new Date().toDateString() ? '' : ` (${d.getMonth() + 1}/${d.getDate()})`; }
   const AIR_RE = /공기\s*(압|주입)|자동공기|에어건|에어\s*주입|타이어\s*공기/, VAC_RE = /진공\s*청소|매트\s*청소/;
@@ -4307,6 +4331,8 @@
     // 공기주입기·진공청소기는 주유소 설명 글에만 있어서 글에서 찾음
     if (list.some(x => AIR_RE.test(x[3] || ''))) items.push({ g: 'air', cls: 'l1', html: `${fdot('oil')}💨 공기주입기` });
     if (list.some(x => VAC_RE.test(x[3] || ''))) items.push({ g: '', cls: 'l2', html: `${fdot('oil')}🌀 진공청소기` });
+    // 편의시설 자료가 빈 휴게소에 카카오맵에서 찾아 넣은 편의점 (메뉴는 있어서 보통 카드로 나올 때)
+    const kx = privInfo(rest); if (kx && kx.cvs) items.push({ g: '', cls: 'l1', title: '카카오맵 정보', html: `<i class="fdot ok"></i>🏪 ${esc(kx.cvs)}` });
     const fsel = food.filter !== 'all' && food.filter !== 'pick' ? food.filter : '';
     if (fsel) items.sort((a, b) => (b.g === fsel) - (a.g === fsel));
     const chips = items.map(it => `<span class="fac ${it.cls} ${fsel ? (it.g === fsel ? 'match' : 'dim') : ''}"${it.title ? ` title="${esc(it.title)}"` : ''}>${it.html}</span>`);
@@ -4382,7 +4408,7 @@
     // 미설치로 확인된 곳도 숨김. 확인 불가(자료를 못 받음)인 곳은 숨기지 않고 '확인 불가'로 보여 줌
     if (f !== 'all' && f !== 'pick') {
       // 민자 휴게소도 카카오맵 정보로 LPG가 있다고 알면 LPG 거르기에 남김
-      if (ni === 'priv' && f === 'lpg' && (privInfo(c.rest) || {}).lpg) return true;
+      if (f === 'lpg' && (privInfo(c.rest) || {}).lpg) return true;
       if (ni) { foodHiddenNi++; return false; }
       if (facStatus(c.rest, f).s === 'no') { foodHiddenNo++; return false; }
     }
@@ -4439,7 +4465,7 @@
     for (const c of food.q.trim() ? all : cards.filter(c => foodMenuShown(c.rest.code))) {
       const code = c.rest.code;
       if (isPrivCode(code)) continue; // 민자 휴게소는 도로공사 메뉴 자료가 없음
-      if ((food.menus[code] && Date.now() - food.menus[code].t < FOOD_MENU_TTL) || Date.now() - (food.fail[code] || 0) < 60000) continue; // 실패한 곳은 1분 뒤에 다시
+      if ((food.menus[code] && Date.now() - food.menus[code].t < FOOD_MENU_TTL && (!REST_MERGE[code] || food.menus[code].mg)) || Date.now() - (food.fail[code] || 0) < 60000) continue; // 실패한 곳은 1분 뒤에 다시
       foodLoadMenu(code, signal).then(foodPaintSoon, e => { if (!isAbort(e)) { food.err = '메뉴: ' + e.message; foodPaintSoon(); } });
     }
   }
@@ -6692,9 +6718,12 @@
     'p:정안휴게소:up': { oil: 'S-OIL', lpg: 'HD현대오일뱅크', cvs: '편의점', shops: '특화한식 · 알리바바버거 · 꿀마니닭강정 · 한끼감자떡볶이 · 아리랑핫도그 · 스트릿츄러스 · 로봇카페 비트' },
     'p:정안알밤휴게소:down': { oil: 'S-OIL', lpg: 'HD현대오일뱅크', shops: '키다리식품(한식) · 로띠번 · 탐앤탐스' },
     'p:탄천휴게소:down': { oil: 'S-OIL', lpg: 'SK', shops: '탄천반상 · 면날며칠 · 야미레스토 · 우동규동 · 공주군밤 · 던킨 · 공차 · 탐앤탐스' },
+    // 도로공사 휴게소인데 편의시설 자료가 비어 있는 곳: 'c:휴게소 코드' (신풍은 주유소 없음)
+    'c:000379': { cvs: '이마트24' }, 'c:000380': { cvs: '이마트24' },
   };
   function privInfo(rest) {
-    if (!rest || !isPrivCode(rest.code)) return null;
+    if (!rest) return null;
+    if (!isPrivCode(rest.code)) return PRIV_INFO['c:' + rest.code] || null;
     return PRIV_INFO[rest.code] || PRIV_INFO[rest.code.split(':').slice(0, 2).join(':')] || null;
   }
   // 민자 휴게소 칸: 주유·LPG·편의점 (LPG 거르기면 LPG 칸 강조) + 매장 한 줄
@@ -6806,9 +6835,9 @@
     const rr = mapRestRest(o), ni = restNoInfo(rr);
     if (!food.rests) parts.push('<div class="rs-none">휴게소 정보 불러오는 중…</div>');
     else {
-      const fc = restFood(o), pi = ni === 'priv' && privInfo(rr);
-      // 민자 휴게소: 카카오맵에서 찾아 넣은 주유·LPG·편의점·매장
-      if (pi) parts.push(`<div class="rs-facs">${privFacHtml(pi, '')}</div><div class="rs-note">${privTag(rr)}<b class="noinfo-tag kk">카카오맵 정보</b> 도로공사 자료에 없는 휴게소라 메뉴·가격은 알 수 없어요.</div>`);
+      const fc = restFood(o), pi = ni && privInfo(rr);
+      // 민자 휴게소·편의시설 자료가 빈 휴게소: 카카오맵에서 찾아 넣은 주유·LPG·편의점·매장
+      if (pi) parts.push(`<div class="rs-facs">${privFacHtml(pi, '')}</div><div class="rs-note">${privTag(rr)}<b class="noinfo-tag kk">카카오맵 정보</b> ${ni === 'priv' ? '도로공사 자료에 없는 휴게소라 메뉴·가격은 알 수 없어요.' : '도로공사 자료에 이 휴게소의 메뉴·편의시설이 비어 있어요.'}</div>`);
       else if (!fc || ni) parts.push(`<div class="rs-none">${privTag(rr)}<b class="noinfo-tag">정보 제공 안 함</b><br>${ni === 'priv' ? '도로공사 자료에 없는 휴게소라 메뉴·편의시설을 알 수 없어요.' : '도로공사 자료에 이 휴게소의 메뉴·편의시설이 비어 있어요.'}</div>`);
       else {
         const rest = fc.rest, pick = foodPick(rest), m = food.menus[rest.code], fh = facHtml(rest);
