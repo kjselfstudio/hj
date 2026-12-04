@@ -4280,11 +4280,35 @@
   // 가격 옆 날짜: 오늘 받은 자료가 아니면 (12/3) 처럼
   function fuelDay() { const s = food.fac.fuel; if (!s || !s.t) return ''; const d = new Date(s.t); return d.toDateString() === new Date().toDateString() ? '' : ` (${d.getMonth() + 1}/${d.getDate()})`; }
   const AIR_RE = /공기\s*(압|주입)|자동공기|에어건|에어\s*주입|타이어\s*공기/, VAC_RE = /진공\s*청소|매트\s*청소/;
+  // 차량정비 장비: 도로공사 '휴게소 차량정비 시설 현황' (rest-info.js의 care, 업데이트.bat이 1년에 한 번 새로 받음)
+  //   { "휴게소 이름(방향)": [공기압 점검기, 진공청소기, 매트청소기, 에어건] 대수 }
+  const CARE_RI = riObj(RI.care), CARE = Object.fromEntries(Object.entries(riObj(CARE_RI.list)).filter(([, v]) => Array.isArray(v) && v.length >= 4).map(([k, v]) => [k, v.map(n => +n || 0)]));
+  const careBase = k => k.replace(/\(.*\)/, '');
+  // 이름 짝짓기: 그대로 → fuelAlias 이름 → (방향 없는 이름이면) 같은 이름의 양방향 → 이름이 더 긴 것(옥천만남 → 옥천만남의광장)
+  function careKeys(rest) {
+    let k = facKey(rest.name); if (k in CARE) return [k];
+    if (FUEL_ALIAS[k] in CARE) return [FUEL_ALIAS[k]];
+    if (k.includes('(')) return [];
+    const same = Object.keys(CARE).filter(x => careBase(x) === k); if (same.length) return same;
+    return k.length >= 3 ? Object.keys(CARE).filter(x => careBase(x).startsWith(k)) : [];
+  }
+  // 이 휴게소의 장비 대수 [공기압, 진공, 매트, 에어건]. 여러 곳이면 많은 쪽. 자료에 없으면 null
+  function careOf(rest) {
+    const ks = careKeys(rest); if (!ks.length) return null;
+    return [0, 1, 2, 3].map(i => Math.max(...ks.map(k => CARE[k][i])));
+  }
+  const careAir = c => !!c && (c[0] > 0 || c[3] > 0), careVac = c => !!c && (c[1] > 0 || c[2] > 0);
+  const careDay = () => { const v = String(CARE_RI.ver || ''); return /^\d{8}$/.test(v) ? `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6)}` : ''; };
   // 거르기 묶음별 자료 출처: 이 자료를 모두 받아야 '미설치'라고 말할 수 있음
   const FAC_SRC = { pharm: ['conv'], wash: ['conv', 'oil'], car: ['conv', 'oil'], air: ['oil'], lpg: ['lpg'], rest: ['conv', 'oil'], atm: ['conv', 'oil'] };
   // 상태: yes 이용 가능 / no 미설치 확인 / unknown 확인 불가.  old: 오래된 자료로 판단(갱신 필요)
   function facStatus(rest, g) {
     const list = facList(rest), srcs = FAC_SRC[g] || [], states = srcs.map(facState);
+    // 공기주입기: 차량정비 자료에 있는 휴게소는 그 자료로 '있음/없음'을 바로 판단
+    if (g === 'air') {
+      const c = careOf(rest);
+      if (c) return { s: careAir(c) || list.some(x => AIR_RE.test(x[3] || '')) ? 'yes' : 'no', old: false };
+    }
     const yes = g === 'air' ? list.some(x => AIR_RE.test(x[3] || '')) : g === 'lpg' ? lpgOf(rest) != null : FOOD_FAC.some(([nm, , , gg]) => gg === g && list.some(x => x[0] === nm));
     // 방향 없는 이름인데 공용 휴게소인지 모르면 주유소 쪽은 판단할 수 없음
     const shareUnknown = !facKey(rest.name).includes('(') && facState('share') === 'none' && srcs.some(s => s === 'oil' || s === 'lpg');
@@ -4314,9 +4338,12 @@
       const time = lvl === 1 && !allDay && f[1] ? ` ${f[1]}~${f[2]}` : '';
       items.push({ g, cls: `l${lvl} ${open === false ? 'closed' : ''}`, title: `${nm} ${f[1]}~${f[2]} ${f[3] || ''}`, html: `${fdot(f[4])}${label}${time}${open === false ? ' · 마감' : ''}` });
     }
-    // 공기주입기·진공청소기는 주유소 설명 글에만 있어서 글에서 찾음
-    if (list.some(x => AIR_RE.test(x[3] || ''))) items.push({ g: 'air', cls: 'l1', html: `${fdot('oil')}💨 공기주입기` });
-    if (list.some(x => VAC_RE.test(x[3] || ''))) items.push({ g: '', cls: 'l2', html: `${fdot('oil')}🌀 진공청소기` });
+    // 공기주입기·진공청소기: 차량정비 자료(care)가 먼저, 없으면 주유소 설명 글에서 찾음
+    const care = careOf(rest), cday = careDay(), csrc = `도로공사 차량정비 시설 현황${cday ? ` (${cday} 기준)` : ''}`;
+    if (careAir(care)) items.push({ g: 'air', cls: 'l1', title: `공기압 점검기 ${care[0]}대 · 에어건 ${care[3]}대 — ${csrc}`, html: `<i class="fdot ok"></i>💨 공기주입기${care[3] > 0 ? ' · 에어건' : ''}` });
+    else if (list.some(x => AIR_RE.test(x[3] || ''))) items.push({ g: 'air', cls: 'l1', html: `${fdot('oil')}💨 공기주입기` });
+    if (careVac(care)) items.push({ g: '', cls: 'l2', title: `진공청소기 ${care[1]}대 · 매트청소기 ${care[2]}대 — ${csrc}`, html: `<i class="fdot ok"></i>🌀 진공청소기${care[2] > 0 ? ' · 매트' : ''}` });
+    else if (list.some(x => VAC_RE.test(x[3] || ''))) items.push({ g: '', cls: 'l2', html: `${fdot('oil')}🌀 진공청소기` });
     // 편의시설 자료가 빈 휴게소에 카카오맵에서 찾아 넣은 편의점 (메뉴는 있어서 보통 카드로 나올 때)
     const kx = privInfo(rest); if (kx && kx.cvs) items.push({ g: '', cls: 'l1', title: '카카오맵 정보', html: `<i class="fdot ok"></i>🏪 ${esc(kx.cvs)}` });
     const fsel = food.filter !== 'all' && food.filter !== 'pick' ? food.filter : '';
