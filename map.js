@@ -524,7 +524,7 @@
         <form><input type="search" placeholder="주소나 장소 이름 (예: 안양역)" autocomplete="off" enterkeyhint="search"><button>검색</button></form><div class="pl-bd"></div></div>
       <div class="mv-pc" hidden></div>
       <div class="mv-north"><span>N</span></div>
-      ${ctx.weather ? '<div class="mv-mode"><button data-v="traffic">교통</button><button data-v="weather">날씨</button><button data-v="tool">도구</button></div><div class="mv-wsrc" hidden></div><div class="mv-wfav" hidden><button class="wf-star" title="날씨 즐겨찾기">⭐</button><div class="wf-list"></div></div><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
+      ${ctx.weather ? '<div class="mv-mode"' + (ctx.onView ? ' hidden' : '') + '><button data-v="traffic">교통</button><button data-v="weather">날씨</button><button data-v="tool">도구</button></div><div class="mv-wsrc" hidden></div><div class="mv-wfav" hidden><button class="wf-star" title="날씨 즐겨찾기">⭐</button><div class="wf-list"></div></div><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
       <div class="mv-foot">${ctx.traffic ? '<div class="mv-legend tf"><span><i class="l-tf jam"></i>정체</span><span><i class="l-tf slow"></i>서행</span><span><i class="l-tf ok"></i>원활</span><span><i class="l-tf none"></i>정보 없음</span>' + (ctx.incidents ? '<span><i class="l-inc"></i>사고</span>' : '') + '<span class="mv-tfinfo"></span></div>' : ''}<div class="mv-legend"><span><i class="l-ic"></i>IC·JC</span><span class="lg-sudo"><i class="l-tw"></i>신도시</span>${ctx.rests ? `<span><i class="l-rest">${icon('rest')}</i>휴게소</span><span><i class="l-rest sh">${icon('zzz')}</i>졸음쉼터</span>` : ''}</div><div class="mv-scale"><span></span><b></b></div></div>
       <div class="mv-attr">경계 통계청(2018)<br>강·위치 © OpenStreetMap<br><span class="mv-ver"></span></div>
       <div class="mv-toast" hidden></div>
@@ -863,7 +863,10 @@
     const wxOn = root.classList.contains('wxon');
     if (wxOn) tool = false;
     root.classList.toggle('tlon', tool);
-    if (wxBtn) wxBtn.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === (wxOn ? 'weather' : tool ? 'tool' : 'traffic')));
+    const v = wxOn ? 'weather' : tool ? 'tool' : 'traffic';
+    if (wxBtn) wxBtn.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    // 날씨 | 교통 | 도구 버튼이 앱 위 메뉴 줄에 있으면(index.html) 그쪽에 알림
+    if (ctx.onView) ctx.onView(v);
     if (!tool && radar) radarOff(); // 반경은 도구 화면에서만
     if (tool) stopFollow(); // 따라가기는 교통 화면에서만
     if (tool && facSel) setFac(null, true); // 도구 화면에는 시설·즐겨찾기 없음 (고른 것은 풀어 둠)
@@ -2262,6 +2265,8 @@
     setBig(v) { setBig(v); }, // 설정의 '지도 글자 크게'
     traffic() { drawTraffic(); }, // 정체 자료가 새로 오면 index.html이 부름
     weather() { drawWeather(); }, // 날씨 자료가 오거나 켜고 끌 때
+    // 앱 위 메뉴 줄의 날씨 | 교통 | 도구 (지도 안 버튼을 누른 것과 같게 아래 상세 창은 닫음)
+    view(m) { if (!built) return false; if (ctx.onTap) ctx.onTap(); setMode(m); return true; },
     restEv() { for (const o of labels) if (o.rest) restText(o); else if (o.evc) evcWn(o); if (facSel === 'fav') favSync(); if (W) layout(); }, // 충전 상태가 새로 오면 휴게소 ⚡ 숫자 다시 (도심 충전소도 10분 지난 숫자는 대수로)
     // 도심 급속 충전소: 목록이 처음 오면 지도에 올리고, 그 뒤로는 ⚡ 글자만 다시
     evCity() {

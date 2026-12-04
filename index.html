@@ -321,7 +321,8 @@
   .hw-place .w2 { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
   .hw-place .w2 .ic { font-size: 30px; line-height: 1; } .hw-place .w2 b { font-size: 34px; font-weight: 800; }
   .hw-place .w3 { font-size: 14px; font-weight: 700; margin-top: 2px; }
-  .hw-nt { top: 27%; } .hw-st { bottom: calc(26px + env(safe-area-inset-bottom)); }
+  /* 위 메뉴·즐겨찾기 칸 아래로 (위쪽 줄이 늘어도 가려지지 않게) */
+  .hw-nt { top: max(27%, calc(var(--toph, 0px) + var(--favh, 0px) + 14px)); } .hw-st { bottom: calc(26px + env(safe-area-inset-bottom)); }
   .hw-card { position: absolute; left: 16px; right: 16px; top: 52%; transform: translateY(-50%); padding: 12px 14px; border-radius: 16px; background: var(--homebox);
     border: 1px solid var(--homeline); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; cursor: pointer; color: var(--homecopy1); word-break: keep-all; }
   .hw-card .c1 { font-family: "Gowun Batang", "Nanum Myeongjo", serif; font-size: 13px; }
@@ -599,6 +600,13 @@
   .ord-as { flex: none; display: flex; flex-direction: column; gap: 5px; }
   .ord-row .ord-as { flex-direction: row; }
   .ord-a.nv { color: #03c75a; }
+  .ord-a.tm { color: #ef4b7d; }
+  /* 주소 칸 ✕ (칸 안 오른쪽 끝, 📍 표시 왼쪽) */
+  .ord-pt input { padding-right: 32px; }
+  .ord-x { position: absolute; right: 27px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 14px; padding: 0; }
+  .ord-day { margin: 14px 12px 4px; padding: 6px 10px; border-radius: 10px; background: var(--panel2); color: var(--accent); font-size: 13px; font-weight: 800; text-align: center; }
+  .ord-h .dt { font-size: 12px; font-weight: 800; color: var(--accent); }
+  .ord-ask { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .ord-a { flex: none; text-align: center; font-size: 12px; font-weight: 700; color: var(--accent); text-decoration: none; border: 1px solid var(--line); padding: 5px 8px; border-radius: 8px; white-space: nowrap; background: var(--panel); }
   .ord-gap { margin: 0 12px 0 26px; padding: 4px 0 4px 14px; border-left: 3px dashed var(--line); }
   .ord-gap .ord-leg { margin-top: 0; background: var(--panel); border: 1px solid var(--line); }
@@ -614,12 +622,41 @@
   .ord-rt li small { color: var(--muted); }
   .ord-rt li.walk { color: var(--muted); }
   .ord-more { margin-top: 6px; width: 100%; padding: 7px; border-radius: 10px; border: 1px dashed var(--line); background: none; color: var(--muted); font-size: 12.5px; font-weight: 700; }
-  .ord-keys { margin: 16px 12px 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); font-size: 13px; color: var(--muted); line-height: 1.55; }
-  .ord-keys summary { font-weight: 800; color: var(--text); cursor: pointer; }
-  .ord-keys label { display: block; margin-top: 10px; font-weight: 700; color: var(--text); }
-  .ord-keys input { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 13px; }
-  .ord-keys a { color: var(--accent); }
-  .ord-keys .ord-row { justify-content: flex-start; margin-top: 10px; }
+  /* 출·도 두 줄 + 오른쪽 ⇅ 바꾸기 */
+  .ord-pts { display: flex; align-items: center; gap: 6px; }
+  .ord-pts > .c { flex: 1; min-width: 0; }
+  .ord-sw { flex: none; width: 34px; height: 52px; margin-top: 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); font-size: 17px; padding: 0; }
+  .ord-addr { margin: 2px 0 0 32px; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 주소 칸 아래 카카오 후보 목록 */
+  .ord-pt { position: relative; }
+  .ord-sug { position: absolute; left: 32px; right: 0; top: 100%; z-index: 6; margin-top: 3px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+    box-shadow: 0 8px 24px rgba(0,0,0,.35); overflow: hidden; max-height: 320px; overflow-y: auto; }
+  .ord-sug button { display: block; width: 100%; text-align: left; padding: 9px 11px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font-size: 14px; line-height: 1.35; }
+  .ord-sug button:first-child { border-top: 0; }
+  .ord-sug button small { display: block; color: var(--muted); font-size: 12px; }
+  .ord-sug .cat { color: var(--muted); font-size: 12px; }
+  .ord-sug .none { padding: 10px 11px; color: var(--muted); font-size: 13px; }
+  .ord-add { display: block; width: calc(100% - 24px); margin: 10px 12px 0; padding: 11px; border-radius: 12px; border: 1px dashed var(--line); background: none; color: var(--accent); font-size: 14px; font-weight: 800; }
+  /* 🚗 다른 길, 🚌 정렬 */
+  .ord-leg .v .rd { display: block; font-size: 12px; color: var(--muted); }
+  .ord-alt { margin-top: 6px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .ord-alt b { color: var(--text); font-size: 14px; }
+  .ord-alt .up { color: var(--bad); font-weight: 700; } .ord-alt .dn { color: var(--good, #2fbf71); font-weight: 700; }
+  .ord-sort { display: flex; gap: 4px; margin-bottom: 6px; }
+  .ord-sort button { flex: 1; padding: 6px 2px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .ord-sort button.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+  /* 맨 위 메뉴 묶음 안쪽 전환: 휴게소 [휴게소|충전소], 도로 [정체|사고] (맨 위 줄과 함께 내려도 붙어 있음) */
+  .subseg { display: flex; gap: 3px; margin: 0 12px 8px; padding: 3px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); }
+  .subseg button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 6px; border: 0; border-radius: 9px;
+    background: none; color: var(--muted); font-size: 14px; font-weight: 700; }
+  .subseg button.on { background: var(--text); color: var(--bg); font-weight: 800; }
+  .subseg button small { font-size: 11px; font-weight: 500; opacity: .8; }  /* 지도: 날씨는 파랑, 도구는 초록 (지도 안 색과 같게) */
+  .subseg button[data-mv="weather"].on { background: #2f7bff; color: #fff; }
+  .subseg button[data-mv="tool"].on { background: #0f9a50; color: #fff; }
+  .subseg .n { min-width: 18px; padding: 1px 6px; border-radius: 999px; font-size: 11.5px; font-weight: 800; background: var(--line); color: var(--text); }
+  .subseg .n.zero { opacity: .45; }
+  .subseg button.hot .n { background: #e5484d; color: #fff; opacity: 1; }
+  .subseg button.hot:not(.on) { color: #e5484d; }
   /* 사고·정체 화면 위 하행·상행 고르기 (내려도 위에 붙어 있음) */
   .dirseg { position: sticky; top: var(--toph, 0px); z-index: 4; display: flex; gap: 6px; padding: 8px 12px; background: var(--bg); }
   .dirseg:empty { display: none; }
@@ -794,16 +831,16 @@
     <!-- 왼쪽 큰 쪽이 지금 화면. 오른쪽 작은 쪽을 누르면 둘이 자리를 바꾸며 화면이 바뀜 -->
     <div class="modes" id="modes">
       <button class="mode on" data-mode="cctv" title="CCTV"><span class="full">CCTV</span></button>
-      <button class="mode" data-mode="ev" title="전기차 충전"><span class="full">충전</span></button>
-      <button class="mode" data-mode="inc" title="사고"><span class="full">사고</span></button>
-      <button class="mode" data-mode="jam" title="정체"><span class="full">정체</span></button>
-      <button class="mode" data-mode="food" title="휴게소 맛집·편의시설"><span class="full">휴게소</span></button>
+      <button class="mode" data-mode="rest" title="휴게소 · 충전소"><span class="full">휴게소</span></button>
+      <button class="mode" data-mode="road" title="정체 · 사고"><span class="full">도로</span></button>
       <button class="mode" data-mode="map" title="지도"><span class="full">지도</span></button>
-      <button class="mode" data-mode="ord" title="오더 길찾기"><span class="full">오더</span></button>
+      <button class="mode" data-mode="ord" title="네비 (오더 길찾기)"><span class="full">네비</span></button>
     </div>
     <button class="icon" id="openSearch" title="검색해서 즐겨찾기">🔍</button>
     <button class="icon" id="openSettings" title="설정">⚙</button>
   </header>
+  <!-- 휴게소: [휴게소 | 충전소], 도로: [정체 | 사고] 안쪽 전환 -->
+  <nav class="subseg" id="subSeg" hidden></nav>
   <nav class="menus" id="menus"></nav>
   <nav class="menus sub" id="routeChips" hidden></nav>
   <nav class="menus" id="evTrips" hidden></nav>
@@ -867,11 +904,10 @@
 
   <!-- 🧾 오더 길찾기: 오더 캡처·주소 → 구간별 🚗 자동차 / 🚌 대중교통 소요시간 -->
   <section id="ord" hidden>
-    <div class="ev-info"><div>🧾 오더 화면을 <b>캡처</b>하거나 주소를 <b>붙여 넣으면</b> 오더마다 🚗 출→도 시간, 오더 사이에 🚌 대중교통 경로를 보여 줘요.</div></div>
+    <div class="ev-info"><div>🧾 주소 칸에 <b>상호나 주소</b>를 치면 카카오에서 찾아 줘요. 오더 캡처는 <b>파일 업로드</b>로 한꺼번에 넣을 수 있어요. 오더마다 🚗 출→도 시간, 오더 사이에 🚌 대중교통 경로가 나와요.</div></div>
     <div class="ord-tools">
-      <button class="btn primary" id="ordShotBtn">📷 캡처 읽기</button>
+      <button class="btn" id="ordShotBtn">📂 파일 업로드</button>
       <button class="btn" id="ordPasteBtn">📋 붙여넣기</button>
-      <button class="btn" id="ordAdd">＋ 직접</button>
       <button class="btn" id="ordRe" title="시간 다시 계산">↻</button>
       <button class="btn" id="ordClear" title="오더 모두 지우기">🗑</button>
       <input type="file" id="ordShot" accept="image/*" multiple hidden>
@@ -882,16 +918,6 @@
     </div>
     <div class="ord-msg" id="ordMsg" hidden></div>
     <div id="ordList"></div>
-    <details class="ord-keys" id="ordKeys">
-      <summary>🔑 길찾기 키</summary>
-      <div>여기 넣은 키는 이 휴대폰에만 저장돼요.</div>
-      <label>🚗 자동차 시간: 카카오 REST API 키
-        <input id="ordKakaoKey" placeholder="비워 두면 기본 키 (탁송지도 앱)" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <label>🚌 대중교통 경로: ODsay API 키
-        <input id="ordOdsayKey" placeholder="비워 두면 기본 키 (하루 30번)" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <div>기본 키가 들어 있어요. 받은 대중교통 경로는 하루 동안 휴대폰에 저장해서 같은 구간은 다시 조회하지 않아요. 다른 키로 바꿀 때만 넣으세요.</div>
-      <div class="ord-row"><button class="btn small primary" id="ordKeySave">키 저장</button></div>
-    </details>
   </section>
 </div>
 
@@ -1264,6 +1290,8 @@
   const saveMenus = () => store.set(LS.menus, state.menus);
   const saveStars = () => store.set(LS.stars, state.stars);
   const isMenuView = () => state.view.startsWith('m');
+  // 기본 '광주 · 호남고속도로' 메뉴 (광주영업소·산월·동림 등) 자리. 없으면 -1
+  const honamMenu = () => { const i = state.menus.findIndex(m => m.sub === '호남고속도로'); return i >= 0 ? i : state.menus.findIndex(m => m.name === '광주'); };
   const isHome = () => state.view === 'home';
   const menu = () => state.menus[+state.view.slice(1)];
   // CCTV 경로도 광주까지 전체 (전기차·사고정보와 같은 경로)
@@ -1651,12 +1679,15 @@
   // =====================================================================
   function renderMenus() {
     const cur = !isMenuView() && !isHome() ? route() : null;
-    const menuChips = state.menus.map((m, i) =>
+    // 광주(호남고속도로) 메뉴는 위 [호남고속도로] 버튼으로 옮겨서 아래 줄에서는 뺌. 직접 만든 메뉴만
+    const hi = honamMenu();
+    const menuChips = state.menus.map((m, i) => i === hi ? '' :
       `<button class="chip ${state.view === 'm' + i ? 'on' : ''}" data-view="m${i}">${esc(m.name)}${m.sub ? `<small>${esc(m.sub)}</small>` : ''}</button>`);
     // 하행 3개 먼저, 상행 3개 다음 (전기차충전·사고·정체 화면과 같은 순서)
     const trip = (o, d) => `<button class="chip ${cur && cur.from === o && cctvDir === d ? 'on' : ''}" data-trip="${o}|${d}">${d === 'up' ? `광주<span class="arrow">→</span>${esc(o)}` : `${esc(o)}<span class="arrow">→</span>광주`}<small>${d === 'up' ? '상행' : '하행'}</small></button>`;
-    $('#menus').innerHTML = menuChips.join('') + '<span class="gap"></span>' + ORIGINS.map(o => trip(o, 'down')).join('') + '<span class="gap"></span>'
-      + ORIGINS.map(o => trip(o, 'up')).join('') + `<button class="chip new" data-new="1">＋ 메뉴</button>`;
+    // 위 [하행 | 상행]을 고른 동안은 그 방향 출발지 셋만, 메인·광주 메뉴 화면에서는 내 메뉴들 + ＋ 메뉴
+    $('#menus').innerHTML = cur ? ORIGINS.map(o => trip(o, cctvDir)).join('')
+      : menuChips.join('') + `<button class="chip new" data-new="1">＋ 메뉴</button>`;
     const sub = $('#routeChips');
     sub.hidden = !cur;
     if (cur) {
@@ -1685,7 +1716,7 @@
   });
   function setView(v) {
     state.view = v;
-    if (v.startsWith('r:') && route()) { lastRoute[route().from] = route().id; store.set(LS.lastRoute, lastRoute); }
+    if (v.startsWith('r:') && route()) { lastRoute[route().from] = route().id; store.set(LS.lastRoute, lastRoute); store.set('cctv.org', route().from); }
     render();
     histSync(); // 뒤로 가기 기록 맞추기
   }
@@ -2749,11 +2780,11 @@
     const c = e.target.closest('[data-trip]'); if (!c) return;
     ev.trip = c.dataset.trip; store.set('ev.trip', ev.trip);
     if (!isEvFavView()) lastTrip = ev.trip;
-    evOpen();
+    tripShare(true); evOpen();
   });
   $('#evRoutes').addEventListener('click', e => {
     const c = e.target.closest('[data-route]'); if (!c) return;
-    ev.lastRoute[evOrigin()] = c.dataset.route; store.set('ev.lastRoute', ev.lastRoute); evOpen();
+    ev.lastRoute[evOrigin()] = c.dataset.route; store.set('ev.lastRoute', ev.lastRoute); tripShare(true); evOpen();
   });
   function evZonesOf(cards) { return [...new Set(cards.flatMap(c => c.stations.map(s => s.z)).filter(Boolean))]; }
   // 경로 화면이면 경로 위 휴게소, ⭐ 즐겨찾기 화면이면 즐겨찾기한 휴게소만
@@ -3242,6 +3273,7 @@
   }
   function incStopPlayer() { if (inc.player) { inc.player.handle.destroy(); inc.player.box.innerHTML = ''; inc.player = null; } }
   function incPaint() {
+    subSegPaint(); // 위 [정체 | 사고] 건수
     $('#incInfo').innerHTML = `<b>🚨 고속도로 사고</b> · 광주까지 전체 경로<br><span class="muted">교통사고 · 고장·장애물 · 기상·재난 (공사는 뺌)</span><br><span class="inc-age"></span>`;
     incAgeText();
     const list = incUsable();
@@ -3720,6 +3752,7 @@
     if (wx.on) wxLoad(name); // 날씨를 켜 두었으면 이 지도 도시 날씨도
   }
   function jamPaint() {
+    subSegPaint(); // 위 [정체 | 사고] 건수
     $('#jamInfo').innerHTML = jamInfoHtml();
     if (jam.player) return; // 영상을 보는 중이면 목록을 다시 그리지 않음
     // 정체가 있는 경로만 보여 줌 ('정체 없음'인 경로와 비어 버린 묶음 제목은 목록에서 뺌)
@@ -3838,6 +3871,15 @@
   const foodQueue = makeLimiter(4);
   const foodOrigin = () => food.trip.split('|')[0], foodDir = () => food.trip.split('|')[1];
   const foodRoute = () => { const o = foodOrigin(); return EV_ROUTES.find(r => r.id === food.lastRoute[o] && r.from === o) || EV_ROUTES.find(r => r.from === o); };
+  // 휴게소·충전소는 같은 경로를 봄: 한쪽에서 경로(⭐ 즐겨찾기 포함)를 고르면 다른 쪽도 같게
+  function tripShare(fromEv) {
+    if (fromEv) { food.trip = lastTrip; food.favView = isEvFavView(); Object.assign(food.lastRoute, ev.lastRoute); }
+    else { lastTrip = food.trip; ev.trip = food.favView ? 'fav' : food.trip; Object.assign(ev.lastRoute, food.lastRoute); }
+    store.set('food.trip', food.trip); store.set('food.favView', food.favView ? '1' : ''); store.set('food.lastRoute', food.lastRoute);
+    store.set('ev.trip', ev.trip); store.set('ev.lastRoute', ev.lastRoute);
+  }
+  // 예전에 따로 골라 둔 것은 충전소 쪽에 맞춤
+  tripShare(true);
 
   async function foodGet(path, params, signal) {
     const p = new URLSearchParams({ key: FOOD_KEY(), type: 'json', numOfRows: 99, pageNo: 1, ...params });
@@ -4183,11 +4225,11 @@
     const c = e.target.closest('[data-ftrip]'); if (!c) return;
     food.favView = c.dataset.ftrip === 'fav'; store.set('food.favView', food.favView ? '1' : '');
     if (!food.favView) { food.trip = c.dataset.ftrip; store.set('food.trip', food.trip); }
-    food.open.clear(); renderFoodMenus(); foodPaint(); window.scrollTo(0, 0);
+    tripShare(false); food.open.clear(); renderFoodMenus(); foodPaint(); window.scrollTo(0, 0);
   });
   $('#foodRoutes').addEventListener('click', e => {
     const c = e.target.closest('[data-froute]'); if (!c) return;
-    food.lastRoute[foodOrigin()] = c.dataset.froute; store.set('food.lastRoute', food.lastRoute); food.open.clear(); renderFoodMenus(); foodPaint(); window.scrollTo(0, 0);
+    food.lastRoute[foodOrigin()] = c.dataset.froute; store.set('food.lastRoute', food.lastRoute); tripShare(false); food.open.clear(); renderFoodMenus(); foodPaint(); window.scrollTo(0, 0);
   });
   $('#foodFilters').addEventListener('click', e => { const b = e.target.closest('[data-ff]'); if (!b) return; food.filter = b.dataset.ff; renderFoodMenus(); foodPaint(); });
   $('#foodQ').addEventListener('input', debounce(() => { food.q = $('#foodQ').value; foodPaint(); }, 250));
@@ -4486,18 +4528,37 @@
     // 구간 계산 결과: 'car|…' / 'bus|…' → { st: 'load' | 'ok' | 'err' | 'nokey', data, err, t }
     legs: new Map(),
     more: new Set(), // 다른 경로까지 펼친 구간
+    busAsk: new Set(), // [🚌 대중교통 바로조회]를 누른 구간 (ODsay는 누를 때만 부름)
     dirty: false,
   };
   let ordSeq = Date.now();
-  const ordSave = () => store.set(ORD_LS, ord.list.map(o => ({ id: o.id, time: o.time || '', from: o.from, to: o.to })));
+  const ordSave = () => store.set(ORD_LS, ord.list.map(o => ({ id: o.id, date: o.date || '', time: o.time || '', from: o.from, to: o.to })));
+  // 예약 날짜 'YYYY-MM-DD' (캡처에서 읽음). 없으면 오늘로 봄
+  const ymdDash = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const ordDay = o => o.date || ymdDash(new Date());
+  // 두 오더 모두 날짜를 읽었고 서로 다르면 '날짜가 바뀜'
+  const dayChange = (a, b) => !!(a.date && b.date && a.date !== b.date);
+  function dayLabel(ds) {
+    const [y, m, d] = ds.split('-').map(Number), t = new Date(y, m - 1, d), now = new Date();
+    const diff = Math.round((t - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+    const md = `${m}/${d} (${'일월화수목금토'[t.getDay()]})`;
+    return diff === 0 ? '오늘 ' + md : diff === 1 ? '내일 ' + md : diff === 2 ? '모레 ' + md : md;
+  }
+  // q: 칸에 보이는 글자(상호 또는 주소), addr: 후보에서 고른 곳의 주소(상호일 때 칸 아래 작게)
   const ordPt = q => ({ q: (q || '').trim(), lat: null, lng: null, st: '' });
+  const ordNew = () => ({ id: 'o' + (ordSeq++), time: '', from: ordPt(''), to: ordPt('') });
+  const ordBlank = o => !o.from.q && !o.to.q;
+  // 오더 칸은 늘 하나 이상 (처음 들어오면 빈 칸에 바로 주소를 칠 수 있게)
+  const ordEnsure = () => { if (!ord.list.length) ord.list.push(ordNew()); };
   // 앱을 열 때 위치를 못 찾았던 주소는 다시 찾음 (ordPt 아래에 있어야 함: 저장된 오더가 있을 때 앱이 멈추지 않게)
   ord.list.forEach(o => ['from', 'to'].forEach(w => { const p = o[w] = { ...ordPt(''), ...(o[w] || {}) }; if (p.st !== 'ok') p.st = ''; }));
   // ODsay 키는 기본으로 들어 있음 (ODsay에 등록한 도메인에서만 쓸 수 있는 웹 키). 🔑 칸에 새 키를 넣으면 그 키로
   const DEFAULT_ODSAY_KEY = '6xjyfBlgJvxIB5CfXE0Y/4RuB/R3pOx8PQ/Dlq++Dqw';
   // 카카오 REST API 키(탁송지도 앱)도 기본으로 (자동차 시간: 카카오모빌리티 길찾기)
   const DEFAULT_KAKAO_REST_KEY = '5d2333bb0c188b9f3b365651a14a3afe';
-  const ordKey = k => store.str('ord.' + k).trim() || (k === 'odsay' ? DEFAULT_ODSAY_KEY : k === 'kakao' ? DEFAULT_KAKAO_REST_KEY : '');
+  // 키 칸은 없앰: 늘 기본 키. 예전에 칸에 넣어 저장해 둔 키는 지움
+  store.del('ord.kakao'); store.del('ord.odsay');
+  const ordKey = k => k === 'odsay' ? DEFAULT_ODSAY_KEY : k === 'kakao' ? DEFAULT_KAKAO_REST_KEY : '';
   // ODsay 무료 한도가 하루 30번이라 아껴 씀: 받은 경로는 하루 동안 휴대폰에 저장, 오늘 몇 번 불렀는지 셈
   const ODSAY_DAY = 30;
   const odsayToday = () => { const v = store.get('order.odsayN', null); return v && v.d === ymdOf(new Date()) ? v.n : 0; };
@@ -4522,7 +4583,7 @@
     return t.join(' ') || q;
   }
   // 오더 화면 글자 → 오더 목록. '예약 … 11:00' 줄이 새 오더의 시작, [출]·[도] 줄이 주소 (캡처 글자 인식이 괄호·글자를 조금 틀려도 되게)
-  function ordParse(text) {
+  function ordParseA(text) {
     const out = []; let cur = null;
     const lines = String(text || '').split(/\r?\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
     const tidy = s => s.replace(/^[\s:：.,]+|[\s,，.]+$/g, '').trim();
@@ -4532,7 +4593,12 @@
         const rem = l.replace(/\d{4}\s*[-./]\s*\d{1,2}\s*[-./]\s*\d{1,2}/, ' ').replace(/\([^)]*\)/g, ' ');
         const tm = rem.match(/(\d{1,2})\s*[:;：]\s*(\d{2})/) || rem.match(/(\d{2})\D?(\d{2})(?!\d)/);
         const ok = tm && +tm[1] < 24 && +tm[2] < 60;
-        cur = { time: ok ? tm[1].padStart(2, '0') + ':' + tm[2] : '' }; out.push(cur); continue;
+        // 날짜: '2026-12-05' 그대로, 없으면 (오늘)·(내일)·(모레)로
+        const dm = l.match(/(\d{4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})/), wd = l.match(/오늘|내일|모레/);
+        let date = '';
+        if (dm && +dm[2] >= 1 && +dm[2] <= 12 && +dm[3] >= 1 && +dm[3] <= 31) date = `${dm[1]}-${dm[2].padStart(2, '0')}-${dm[3].padStart(2, '0')}`;
+        else if (wd) { const t = new Date(); t.setDate(t.getDate() + ['오늘', '내일', '모레'].indexOf(wd[0])); date = ymdDash(t); }
+        cur = { date, time: ok ? tm[1].padStart(2, '0') + ':' + tm[2] : '' }; out.push(cur); continue;
       }
       const f = l.match(/^[[(\{|Il1]?\s*[출줄춤촐]\s*[\])}|Il1:：]\s*(.+)$/);
       if (f) { if (!cur || cur.from) { cur = {}; out.push(cur); } cur.from = tidy(f[1]); continue; }
@@ -4541,17 +4607,64 @@
     }
     return out.filter(o => o.from || o.to);
   }
-  // 읽은 오더를 목록에 더함 (같은 출·도는 한 번만). 예약 시각이 있으면 시각 순으로
+  // 두 번째 형식: '탁송 예약 확정' 화면. '11.30 (월) 오전 10:00' 줄 + 주소 줄들 아래 '출발지' / '도착지' 글자
+  function ordParseB(text) {
+    const out = []; let cur = null, buf = [];
+    const lines = String(text || '').split(/\r?\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    // 주소가 아닌 줄 (운행거리·걸리는 시간·안내 글 등)
+    const junk = /운행\s*거리|km|^\d+$|^[약분]$|예\s*약|확\s*정|취\s*소|발주처|요청\s*사항|탁송\s*시작|^[^가-힣]*$/;
+    // 줄 앞에 붙은 동그라미·네모 아이콘이 글자로 읽힌 것('_ ', '그 ', ': ')은 뗌
+    const tidy = s => s.replace(/^[^가-힣\d]+/, '').replace(/^[가-힣ㄱ-ㅎ]\s+(?=\S{2,})/, '').replace(/[\s,，.ㅁ]+$/, '').trim();
+    for (const l of lines) {
+      const dt = l.match(/(\d{1,2})\s*[.\/]\s*(\d{1,2})\s*(?:\([^)]{0,3}\))?\s*(오전|오후)?\s*(\d{1,2})\s*[:;：]\s*(\d{2})/);
+      if (dt && +dt[1] >= 1 && +dt[1] <= 12 && +dt[2] >= 1 && +dt[2] <= 31) {
+        // 연도가 없으니 올해로 보고, 두 달 넘게 지난 날짜면 다음 해 (1월에 보는 12월 오더 등)
+        const now = new Date(); let y = now.getFullYear();
+        if (new Date(y, +dt[1] - 1, +dt[2]) < new Date(now.getFullYear(), now.getMonth() - 2, now.getDate())) y++;
+        let h = +dt[4]; if (dt[3] === '오후' && h < 12) h += 12; if (dt[3] === '오전' && h === 12) h = 0;
+        cur = { date: `${y}-${dt[1].padStart(2, '0')}-${dt[2].padStart(2, '0')}`, time: h < 24 && +dt[5] < 60 ? `${String(h).padStart(2, '0')}:${dt[5]}` : '' };
+        out.push(cur); buf = []; continue;
+      }
+      const isFrom = /출\s*발\s*지/.test(l), isTo = /도\s*착\s*지/.test(l);
+      if (isFrom || isTo) {
+        const w = isFrom ? 'from' : 'to';
+        if (!cur || cur[w]) { cur = {}; out.push(cur); }
+        cur[w] = buf.map(tidy).filter(Boolean).join(' '); buf = []; continue;
+      }
+      if (!junk.test(l)) buf.push(l);
+    }
+    return out.filter(o => o.from || o.to);
+  }
+  // 캡처 글자 인식이 손글씨 같은 글꼴에서 자주 틀리는 것 (번실→번길, 수원ㄴ1·특별41→시)
+  // (시 고치기는 앞 두 낱말(시·도, 시·군)에만: '대남대로41' 같은 번지는 건드리지 않게)
+  // 주소 앞에 붙은 아이콘 찌꺼기 글자 한 개('볼 전남…', '그 경기…')도 뺌
+  const ocrFix = s => String(s || '').trim()
+    .replace(/^[가-힣ㄱ-ㅎ]\s+(?=(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주))/, '')
+    .replace(/번\s*[실긴깋갈]/g, '번길').split(' ')
+    .map((t, i) => i < 2 ? t.replace(/([가-힣])(?:ㄴ1|ㄴl|41|시1|ㅅ1|사1)$/, '$1시') : t).join(' ');
+  // 두 형식 중 맞는 쪽으로 ([출]/[도] 형식을 먼저, 못 찾으면 탁송 예약 확정 형식)
+  function ordParse(text) {
+    const a = ordParseA(text), r = a.length ? a : ordParseB(text);
+    return r.map(o => ({ ...o, from: ocrFix(o.from), to: ocrFix(o.to) }));
+  }
+  // 같은 오더인지: 출·도가 같고, 시각이 같거나 한쪽이 시각을 모를 때 (같은 길을 다른 시각에 두 번 가는 오더는 따로)
+  const sameTime = (x, o) => !x.time || !o.time || (x.time === o.time && ordDay(x) === ordDay(o));
+  // 읽은 오더를 목록에 더함 (같은 오더는 한 번만). 예약 시각이 있으면 시각 순으로
   function ordImport(found) {
     let n = 0;
+    ord.list = ord.list.filter(o => !ordBlank(o)); // 비어 있는 칸은 치우고 읽은 오더로 채움
     for (const o of found) {
-      if (ord.list.some(x => ordClean(x.from.q) === ordClean(o.from) && ordClean(x.to.q) === ordClean(o.to))) continue;
-      ord.list.push({ id: 'o' + (ordSeq++), time: o.time || '', from: ordPt(o.from), to: ordPt(o.to) }); n++;
+      if (ord.list.some(x => ordClean(x.from.q) === ordClean(o.from) && ordClean(x.to.q) === ordClean(o.to) && sameTime(x, o))) continue;
+      ord.list.push({ id: 'o' + (ordSeq++), date: o.date || '', time: o.time || '', from: ordPt(o.from), to: ordPt(o.to) }); n++;
     }
-    ordSort(); ordSave(); ordPaint(); ordRun();
+    ordEnsure(); ordSort(); ordSave(); ordPaint(); ordRun();
     return n;
   }
-  const ordSort = () => { ord.list = ord.list.map((o, i) => [o, i]).sort((a, b) => (a[0].time && b[0].time ? a[0].time.localeCompare(b[0].time) : 0) || a[1] - b[1]).map(x => x[0]); };
+  // 날짜 → 시각 순 (여러 장을 올려도 하나로 합쳐 정렬). 시각을 모르는 오더는 맨 뒤, 그 안에서는 넣은 순서
+  const ordSort = () => {
+    const key = o => o.time ? '0 ' + ordDay(o) + ' ' + o.time : '1';
+    ord.list = ord.list.map((o, i) => [o, i]).sort((a, b) => key(a[0]).localeCompare(key(b[0])) || a[1] - b[1]).map(x => x[0]);
+  };
 
   // ---------- 📷 캡처 글자 읽기: 휴대폰 안에서 (Tesseract 한글). 고객 주소가 외부 AI 서버로 가지 않음 ----------
   let tessP = null;
@@ -4582,15 +4695,15 @@
   }
   async function ordReadShots(files) {
     if (!files.length) return;
-    ordMsg('📷 캡처 글자 읽는 중… <small>(처음 한 번은 한글 글자 자료를 받느라 30초쯤 걸려요)</small>');
+    ordMsg('📂 파일 글자 읽는 중… <small>(처음 한 번은 한글 글자 자료를 받느라 30초쯤 걸려요)</small>');
     let worker = null;
     try {
       const T = await tessLoad();
-      worker = await T.createWorker('kor', 1, { logger: m => { if (m.status === 'recognizing text') ordMsg(`📷 캡처 글자 읽는 중… ${Math.round((m.progress || 0) * 100)}%`); } });
-      let text = '';
-      for (const f of files) { const { data } = await worker.recognize(await ordPrep(f)); text += data.text + '\n'; }
-      const found = ordParse(text);
-      if (!found.length) { ordMsg('⚠ 캡처에서 [출]·[도] 주소를 찾지 못했어요. 오더 목록 화면을 캡처했는지 확인하거나 📋 붙여넣기를 써 주세요.', true); return; }
+      worker = await T.createWorker('kor', 1, { logger: m => { if (m.status === 'recognizing text') ordMsg(`📂 파일 글자 읽는 중… ${Math.round((m.progress || 0) * 100)}%`); } });
+      // 사진마다 따로 읽음 (형식이 다른 캡처를 섞어 올려도 각각 맞는 형식으로)
+      const found = [];
+      for (const f of files) { const { data } = await worker.recognize(await ordPrep(f)); found.push(...ordParse(data.text)); }
+      if (!found.length) { ordMsg('⚠ 캡처에서 출발·도착 주소를 찾지 못했어요. 오더 목록이나 탁송 예약 확정 화면을 캡처했는지 확인하거나 📋 붙여넣기를 써 주세요.', true); return; }
       const n = ordImport(found);
       ordMsg(n ? `✅ 오더 ${n}개를 읽었어요. 주소가 틀리게 읽혔으면 칸을 눌러 고쳐 주세요.` : '이미 들어 있는 오더예요.');
     } catch (e) { ordMsg('⚠ ' + esc(e.message || '캡처를 읽지 못했어요'), true); }
@@ -4605,13 +4718,33 @@
     if (!r.ok) throw new Error(r.status === 401 ? '카카오 REST API 키가 맞지 않아요' : `카카오 주소 검색 오류 ${r.status}${j && (j.message || j.msg) ? ': ' + (j.message || j.msg) : ''}`);
     return ((j && j.documents) || []).map(d => ({ y: d.y, x: d.x }));
   }
+  // 주소 칸 후보: 카카오 주소 검색(주소로 칠 때) + 장소 검색(상호로 칠 때)
+  async function kkSuggest(q) {
+    const get = async kind => {
+      const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/local/search/${kind}.json?size=${kind === 'address' ? 3 : 8}&query=${encodeURIComponent(q)}`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 8000);
+      if (!r.ok) throw new Error(`카카오 검색 오류 ${r.status}`);
+      return (j && j.documents) || [];
+    };
+    const [ad, kw] = await Promise.allSettled([get('address'), get('keyword')]);
+    if (ad.status === 'rejected' && kw.status === 'rejected') throw ad.reason;
+    const out = [];
+    for (const d of ad.value || []) {
+      const road = d.road_address && d.road_address.address_name, addr = road || d.address_name;
+      out.push({ q: addr, addr: road && d.address && d.address.address_name !== road ? '지번 ' + d.address.address_name : '', lat: +d.y, lng: +d.x });
+    }
+    for (const d of kw.value || []) out.push({ q: d.place_name, addr: d.road_address_name || d.address_name || '', cat: (d.category_name || '').split(' > ').pop(), lat: +d.y, lng: +d.x });
+    return out;
+  }
   async function ordGeocode(q) {
     const ask = async (kind, t) => kkLocal(kind, t);
-    const base = ordClean(q);
+    const base = ordClean(ocrFix(q));
     const tries = [base];
     // 2026.7.1 광주·전남 통합: 카카오가 새 이름을 모르면 옛 이름(구는 광주, 시·군은 전남)으로
     const m = base.match(/^(전남광주통합특별시|광주전남통합특별시|전남광주특별시|광주특별시)\s+(\S+)(.*)$/);
     if (m) tries.push((/구$/.test(m[2]) ? '광주 ' : '전남 ') + m[2] + m[3]);
+    // 도로명 + 번호만 (캡처 글자 인식이 시·구 이름을 틀렸거나 끝에 상호가 붙어 있어도 찾게: '매송고색로804번길 71')
+    const rn = [...base.matchAll(/([가-힣]+(?:\d+번?)?(?:로|길)(?:\d+번?길)?)\s+(\d+(?:-\d+)?)(?!\d)/g)].pop();
+    if (rn && rn[0] !== base) tries.push(rn[1] + ' ' + rn[2]);
     for (const t of tries) {
       const a = await ask('address', t);
       if (a.length) return { lat: +a[0].y, lng: +a[0].x };
@@ -4633,19 +4766,49 @@
     } catch (e) { throw new Error(e.name === 'AbortError' ? '응답이 없어요' : '인터넷 연결을 확인해 주세요'); }
     finally { clearTimeout(t); }
   }
+  // 다른 길(alternatives)까지 한 번에 받음. 길마다 주로 타는 고속도로 이름 (길게 탄 것부터 3개를 탄 순서대로)
+  function carRoads(rt) {
+    const seen = new Map(), order = [];
+    for (const sc of rt.sections || []) for (const rd of sc.roads || []) {
+      const n = (rd.name || '').trim(); if (!n) continue;
+      if (!seen.has(n)) { seen.set(n, 0); order.push(n); }
+      seen.set(n, seen.get(n) + (rd.distance || 0));
+    }
+    const total = (rt.summary && rt.summary.distance) || 1;
+    const hw = order.filter(n => /고속|순환|국도|자동차전용/.test(n) || seen.get(n) > total * 0.15);
+    const top = new Set([...hw].sort((x, y) => seen.get(y) - seen.get(x)).slice(0, 3));
+    // 익산평택고속도로(평택-부여) → 익산평택선
+    const nice = n => n.replace(/\s*\(.*\)\s*$/, '').replace(/고속도로$/, '선');
+    // dist: 3km 넘게 탄 도로별 거리(m) → 다른 길이 추천 길과 어디가 다른지 보여 줄 때 씀
+    const dist = {};
+    for (const n of order) if (seen.get(n) >= 3000) { const k = nice(n); dist[k] = (dist[k] || 0) + seen.get(n); }
+    return { main: order.filter(n => top.has(n)).map(nice), dist };
+  }
+  // 다른 길이 추천 길과 다른 곳: 추천 길에서는 거의 안 탄 도로 (길게 탄 것부터 3개)
+  const carDiff = (x, best) => Object.keys(x.dist || {}).filter(n => !((best.dist || {})[n] > x.dist[n] * 0.5)).sort((p, q) => x.dist[q] - x.dist[p]).slice(0, 3);
+  // 추천 길(+카카오가 주는 다른 길) · 최소시간 · 최단거리를 한꺼번에 물어보고 같은 길은 하나로.
+  // 먼 거리는 카카오가 다른 길을 잘 안 줘서 최소시간·최단거리로 비교할 길을 채움
   async function ordCar(a, b) {
-    const key = ordKey('kakao'); if (!key) return { nokey: true };
-    const { r, j } = await fetchJson(`https://apis-navi.kakaomobility.com/v1/directions?origin=${a.lng},${a.lat}&destination=${b.lng},${b.lat}&priority=RECOMMEND&summary=true`, { headers: { Authorization: 'KakaoAK ' + key } });
-    if (!r.ok) throw new Error(r.status === 401 ? '카카오 REST API 키가 맞지 않아요' : (j && (j.msg || j.message)) || '카카오 길찾기 오류 ' + r.status);
-    const rt = j && j.routes && j.routes[0];
-    if (!rt || rt.result_code !== 0) throw new Error((rt && rt.result_msg) || '자동차 경로를 찾지 못했어요');
-    return { min: rt.summary.duration / 60, km: rt.summary.distance / 1000, toll: (rt.summary.fare && rt.summary.fare.toll) || 0 };
+    const key = ordKey('kakao');
+    const ask = async pr => {
+      const { r, j } = await fetchJson(`https://apis-navi.kakaomobility.com/v1/directions?origin=${a.lng},${a.lat}&destination=${b.lng},${b.lat}&priority=${pr}${pr === 'RECOMMEND' ? '&alternatives=true' : ''}&summary=false`, { headers: { Authorization: 'KakaoAK ' + key } }, 20000);
+      if (!r.ok) throw new Error(r.status === 401 ? '카카오 REST API 키가 맞지 않아요' : (j && (j.msg || j.message)) || '카카오 길찾기 오류 ' + r.status);
+      const rts = ((j && j.routes) || []).filter(rt => rt.result_code === 0 && rt.summary);
+      if (!rts.length) { const rt = j && j.routes && j.routes[0]; throw new Error((rt && rt.result_msg) || '자동차 경로를 찾지 못했어요'); }
+      return rts.map((rt, i) => ({ tag: pr === 'TIME' ? '최소시간' : pr === 'DISTANCE' ? '최단거리' : i ? '다른 길' : '추천', min: rt.summary.duration / 60, km: rt.summary.distance / 1000, toll: (rt.summary.fare && rt.summary.fare.toll) || 0, ...(({ main, dist }) => ({ roads: main, dist }))(carRoads(rt)) }));
+    };
+    const [rec, ...more] = await Promise.allSettled(['RECOMMEND', 'TIME', 'DISTANCE'].map(ask));
+    if (rec.status === 'rejected') throw rec.reason;
+    const alts = [...rec.value];
+    for (const m of more) if (m.status === 'fulfilled') for (const x of m.value)
+      if (!alts.some(y => Math.abs(y.min - x.min) < 1 && Math.abs(y.km - x.km) < 1)) alts.push(x);
+    return { ...alts[0], alts };
   }
 
   // ---------- 🚌 대중교통 경로: ODsay (버스 번호·지하철 호선·타고 내리는 곳·환승·도보·요금, 먼 거리는 KTX·고속버스) ----------
   const ODSAY_ERR = { '-98': '두 곳이 700m 안이에요. 걸어가면 돼요', '-99': '대중교통 경로가 없어요', '3': '출발지 근처에 정류장이 없어요', '4': '도착지 근처에 정류장이 없어요', '5': '출발·도착지 근처에 정류장이 없어요', '6': '출발지와 도착지가 너무 가까워요' };
   async function ordBus(a, b) {
-    const key = ordKey('odsay'); if (!key) return { nokey: true };
+    const key = ordKey('odsay');
     if (key === DEFAULT_ODSAY_KEY && odsayToday() >= ODSAY_DAY) throw new Error(`오늘 대중교통 조회 ${ODSAY_DAY}번을 다 썼어요. 카카오맵 버튼으로 봐 주세요`);
     if (key === DEFAULT_ODSAY_KEY) odsayCount();
     const { r, j } = await fetchJson(`https://api.odsay.com/v1/api/searchPubTransPathT?lang=0&SX=${a.lng}&SY=${a.lat}&EX=${b.lng}&EY=${b.lat}&apiKey=${encodeURIComponent(key)}`);
@@ -4656,7 +4819,8 @@
       throw new Error(ODSAY_ERR[code] || (/apikey|auth|key/i.test(msg + code) ? 'ODsay 키가 맞지 않거나 이 주소(도메인)가 등록되지 않았어요' : 'ODsay 오류: ' + (msg || code)));
     }
     if (!r.ok || !j || !j.result) throw new Error('ODsay 응답이 이상해요 (' + r.status + ')');
-    const paths = (j.result.path || []).slice(0, 5).map(p => {
+    // 정렬(최소시간·최소환승·최소걷기)로 고를 수 있게 넉넉히 10개까지
+    const paths = (j.result.path || []).slice(0, 10).map(p => {
       const steps = (p.subPath || []).map(s => ({
         t: s.trafficType, min: s.sectionTime || 0, m: s.distance || 0, from: s.startName || '', to: s.endName || '', n: s.stationCount || 0, way: s.way || '',
         lanes: [...new Set((s.lane || []).map(l => l.busNo || l.name).filter(Boolean))],
@@ -4673,12 +4837,34 @@
   const LEG_TTL = { car: 20 * 60000, bus: BUS_KEEP }; // 자동차는 교통 따라 바뀌니 20분, 대중교통은 하루
   function ordLegs() {
     const legs = [];
+    // 📍 내 위치 → 오더1 출발지 (버튼을 눌러 위치를 받았을 때만)
+    if (ord.me && ord.list[0]) legs.push({ kind: 'bus', a: ord.me, b: ord.list[0].from, i: -1 });
     ord.list.forEach((o, i) => {
       legs.push({ kind: 'car', a: o.from, b: o.to, i });
       const nx = ord.list[i + 1];
-      if (nx) legs.push({ kind: 'bus', a: o.to, b: nx.from, i });
+      if (nx && !dayChange(o, nx)) legs.push({ kind: 'bus', a: o.to, b: nx.from, i }); // 날짜가 바뀌면 사이 대중교통은 필요 없음
     });
     return legs;
+  }
+  // 같은 오더 합치기: 주소 글자가 달라도(오더 목록 캡처 + 예약 확정 캡처) 출발·도착 위치가 같고 시각이 맞으면 하나로
+  const samePt = (a, b) => a.st === 'ok' && b.st === 'ok' && Math.abs(a.lat - b.lat) < 5e-4 && Math.abs(a.lng - b.lng) < 5e-4;
+  function ordMerge() {
+    let n = 0;
+    for (let i = 0; i < ord.list.length; i++) {
+      const x = ord.list[i];
+      for (let j = ord.list.length - 1; j > i; j--) {
+        const o = ord.list[j];
+        if (!samePt(x.from, o.from) || !samePt(x.to, o.to) || !sameTime(x, o)) continue;
+        if (!x.time && o.time) { x.time = o.time; x.date = o.date; }
+        if (!x.date && o.date) x.date = o.date;
+        ord.list.splice(j, 1); n++;
+      }
+    }
+    if (!n) return;
+    ordSort(); ordSave(); ordPaintSoon();
+    // 방금 띄운 '오더 n개를 읽었어요' 안내 밑에 덧붙임
+    const m = $('#ordMsg'), prev = !m.hidden && !m.classList.contains('err') ? m.innerHTML + '<br>' : '';
+    ordMsg(prev + `🔗 같은 오더 ${n}개는 위치가 같아서 하나로 합쳤어요.`);
   }
   let ordRunning = false;
   async function ordRun() {
@@ -4695,6 +4881,7 @@
           catch (e) { p.st = 'err'; p.err = e.message; }
           ordSave(); ordPaintSoon();
         }
+        if (pts.length) ordMerge();
         // 2) 구간 시간
         const jobs = [];
         for (const L of ordLegs()) {
@@ -4707,6 +4894,7 @@
           // 대중교통: 오늘 받아 둔 경로가 있으면 다시 부르지 않음
           const kept = L.kind === 'bus' && busCacheGet(k);
           if (kept) { ord.legs.set(k, { st: 'ok', data: kept.data, t: kept.t }); continue; }
+          if (L.kind === 'bus' && !ord.busAsk.has(k)) continue; // [바로조회]를 누른 구간만
           const rec = { st: 'load', t: Date.now() }; ord.legs.set(k, rec);
           jobs.push((L.kind === 'car' ? ordCar(L.a, L.b) : ordBus(L.a, L.b))
             .then(d => { rec.st = d.nokey ? 'nokey' : 'ok'; rec.data = d; if (L.kind === 'bus' && !d.nokey) busCacheSet(k, d); }, e => { rec.st = 'err'; rec.err = e.message; })
@@ -4721,34 +4909,68 @@
   // ---------- 화면 ----------
   const kakaoLink = (kind, a, b) => `https://map.kakao.com/link/by/${kind === 'car' ? 'car' : 'traffic'}/${encodeURIComponent(ordShort(a.q).replace(/[,/]/g, ' '))},${a.lat},${a.lng}/${encodeURIComponent(ordShort(b.q).replace(/[,/]/g, ' '))},${b.lat},${b.lng}`;
   // 네이버지도 앱으로 길찾기 (자동차 car / 대중교통 public). 안드로이드는 앱이 없으면 플레이스토어로
+  // a가 없으면 출발지를 비워서 네이버 앱이 지금 내 위치에서 출발하게 함
   function naverLink(kind, a, b) {
-    const q = `route/${kind === 'car' ? 'car' : 'public'}?slat=${a.lat}&slng=${a.lng}&sname=${encodeURIComponent(ordShort(a.q))}&dlat=${b.lat}&dlng=${b.lng}&dname=${encodeURIComponent(ordShort(b.q))}&appname=io.github.kjselfstudio`;
+    const s = a ? `slat=${a.lat}&slng=${a.lng}&sname=${encodeURIComponent(ordShort(a.q))}&` : '';
+    const q = `route/${kind === 'car' ? 'car' : 'public'}?${s}dlat=${b.lat}&dlng=${b.lng}&dname=${encodeURIComponent(ordShort(b.q))}&appname=io.github.kjselfstudio`;
     return /Android/i.test(navigator.userAgent)
       ? `intent://${q}#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;end`
       : `nmap://${q}`;
   }
-  const mapLinks = (kind, a, b) => `<span class="ord-as"><a class="ord-a" href="${kakaoLink(kind, a, b)}" target="_blank" rel="noopener">카카오맵</a><a class="ord-a nv" href="${esc(naverLink(kind, a, b))}">네이버지도</a></span>`;
+  // 티맵 앱 길안내 (시험용 두 방식: 출발지를 넘기는 공식 문서를 못 찾아서, 휴대폰에서 되는 쪽만 남길 예정)
+  // A: rSt·rGo 방식 / B: start·goal 방식. 안드로이드는 앱이 없으면 플레이스토어로
+  function tmapLink(v, a, b) {
+    const n = p => encodeURIComponent(ordShort(p.q));
+    const q = v === 'A'
+      ? `route?rStName=${n(a)}&rStX=${a.lng}&rStY=${a.lat}&rGoName=${n(b)}&rGoX=${b.lng}&rGoY=${b.lat}`
+      : `route?startname=${n(a)}&startx=${a.lng}&starty=${a.lat}&goalname=${n(b)}&goalx=${b.lng}&goaly=${b.lat}`;
+    return /Android/i.test(navigator.userAgent)
+      ? `intent://${q}#Intent;scheme=tmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.skt.tmap.ku;end`
+      : `tmap://${q}`;
+  }
+  // 🚗 줄: 카카오(자동차) · 네이버🚗 · 네이버🚌 · 티맵(시험) / 🚌 줄: 카카오(대중교통) · 네이버🚌
+  const mapLinks = (kind, a, b) => `<span class="ord-as"><a class="ord-a" href="${kakaoLink(kind, a, b)}" target="_blank" rel="noopener">카카오</a>`
+    + (kind === 'car' ? `<a class="ord-a nv" href="${esc(naverLink('car', a, b))}">네이버🚗</a>` : '')
+    + (kind === 'car' ? `<a class="ord-a tm" href="${esc(tmapLink('A', a, b))}">티맵A</a><a class="ord-a tm" href="${esc(tmapLink('B', a, b))}">티맵B</a>` : '')
+    + `<a class="ord-a nv" href="${esc(naverLink('bus', a, b))}">네이버🚌</a></span>`;
   function ptRow(o, which, label) {
     const p = o[which];
     const st = p.st === 'ok' ? '<span class="st" title="위치 찾음">📍</span>' : p.st === 'load' ? '<span class="st">…</span>' : p.st === 'none' || p.st === 'err' ? '<span class="st bad">⚠</span>' : '<span class="st"></span>';
-    const note = p.st === 'none' ? '<div class="ord-note">이 주소의 위치를 못 찾았어요. 도로명 + 번지까지만 남겨 보세요.</div>' : p.st === 'err' ? `<div class="ord-note">${esc(p.err || '주소 검색 오류')}</div>` : '';
-    return `<div class="ord-pt"><b>${label}</b><input data-pt="${which}" value="${esc(p.q)}" placeholder="${label === '[출]' ? '출발 주소' : '도착 주소'}" enterkeyhint="done">${st}</div>${note}`;
+    const note = p.st === 'none' ? '<div class="ord-note">이 주소의 위치를 못 찾았어요. 칸을 눌러 후보 목록에서 골라 주세요.</div>' : p.st === 'err' ? `<div class="ord-note">${esc(p.err || '주소 검색 오류')}</div>` : '';
+    const sub = p.addr && p.st === 'ok' ? `<div class="ord-addr">${esc(p.addr)}</div>` : '';
+    // ✕: 칸 비우기 (글자가 있을 때만 보임)
+    return `<div class="ord-pt"><b>${label}</b><input data-pt="${which}" value="${esc(p.q)}" placeholder="${which === 'from' ? '출발: 상호나 주소' : '도착: 상호나 주소'}" enterkeyhint="search" autocomplete="off"><button type="button" class="ord-x" data-x="${which}" aria-label="지우기" ${p.q ? '' : 'hidden'}>✕</button>${st}</div>${sub}${note}`;
   }
   function legState(kind, a, b) {
-    if (!a.q || !b.q) return { msg: '주소를 넣어 주세요' };
+    if (!a.q || !b.q) return { msg: '' };
     if (a.st !== 'ok' || b.st !== 'ok') return { msg: a.st === 'load' || b.st === 'load' || !a.st || !b.st ? '위치 찾는 중…' : '위치를 못 찾은 주소가 있어요' };
-    return ord.legs.get(legKey(kind, a, b)) || { st: 'load' };
+    const k = legKey(kind, a, b);
+    // 대중교통은 [바로조회]를 누른 구간만 (하루 저장해 둔 것은 바로)
+    return ord.legs.get(k) || (kind === 'bus' && !ord.busAsk.has(k) ? { st: 'ask' } : { st: 'load' });
   }
   const retryBtn = k => ` <button class="btn small" data-retry="${esc(k)}">다시</button>`;
+  const kmTxt = km => km.toFixed(km < 10 ? 1 : 0) + 'km';
+  // 🚗 다른 길 한 줄: 추천 길보다 몇 분 더/덜 걸리는지
+  function altHtml(x, best, i) {
+    const df = Math.round(x.min) - Math.round(best.min);
+    return `<div class="ord-alt"><small>${esc(x.tag || '다른 길 ' + (i + 1))}</small> <b>${fmtMin(x.min)}</b> ${df ? `<span class="${df > 0 ? 'up' : 'dn'}">(${df > 0 ? '+' : '−'}${fmtMin(Math.abs(df))})</span>` : '(같음)'} · ${kmTxt(x.km)}${x.toll ? ` · 통행료 ${x.toll.toLocaleString()}원` : ''}${x.roads && x.roads.length ? `<br>${esc(x.roads.join(' → '))}` : ''}${(d => d.length ? `<br><small>추천 길과 다른 곳: ${esc(d.join(', '))}</small>` : '')(carDiff(x, best))}</div>`;
+  }
   function carHtml(o) {
+    if (!o.from.q || !o.to.q) return ''; // 출·도가 다 들어가야 시간 줄이 보임
     const s = legState('car', o.from, o.to), k = o.from.st === 'ok' && o.to.st === 'ok' ? legKey('car', o.from, o.to) : '';
-    let v;
+    let v, more = '';
     if (s.msg) v = esc(s.msg);
     else if (s.st === 'load') v = '자동차 시간 계산 중…';
-    else if (s.st === 'nokey') v = '아래 🔑에 카카오 REST API 키를 넣으면 시간이 나와요';
     else if (s.st === 'err') v = `<span class="err">⚠ ${esc(s.err)}</span>${retryBtn(k)}`;
-    else v = `<b>${fmtMin(s.data.min)}</b> · ${s.data.km.toFixed(s.data.km < 10 ? 1 : 0)}km${s.data.toll ? ` · 통행료 ${s.data.toll.toLocaleString()}원` : ''} <small>(지금 교통)</small>`;
-    return `<div class="ord-leg"><span>🚗</span><div class="v">${v}</div>${k ? mapLinks('car', o.from, o.to) : ''}</div>`;
+    else {
+      const d = s.data, alts = d.alts || [d];
+      v = `<b>${fmtMin(d.min)}</b> · ${kmTxt(d.km)}${d.toll ? ` · 통행료 ${d.toll.toLocaleString()}원` : ''}${d.roads && d.roads.length ? `<span class="rd">${esc(d.roads.join(' → '))}</span>` : ''}`;
+      if (alts.length > 1) {
+        const open = ord.more.has(k);
+        more = (open ? alts.slice(1).map((x, i) => altHtml(x, d, i)).join('') : '') + `<button class="ord-more" data-more="${esc(k)}">${open ? '접기 ▴' : `다른 길 ${alts.length - 1}개 ▾`}</button>`;
+      }
+    }
+    return `<div class="ord-leg"><span>🚗</span><div class="v">${v}</div>${k ? mapLinks('car', o.from, o.to) : ''}</div>${more}`;
   }
   const lineName = s => s.replace(/^수도권\s*/, '');
   function stepHtml(s) {
@@ -4766,8 +4988,18 @@
   function routeHtml(p, i) {
     return `<div class="ord-rt"><div class="hd">${i ? `<small>경로 ${i + 1}</small> ` : ''}<b>${fmtMin(p.min)}</b> · ${p.tr ? `환승 ${p.tr}번` : '환승 없음'}${p.pay ? ` · ${p.pay.toLocaleString()}원` : ''}${p.walk ? ` · 도보 ${p.walk}분` : ''}${p.far ? ' · 시외' : ''}</div><ol>${p.steps.map(stepHtml).join('')}</ol></div>`;
   }
+  // 🚌 정렬: 받은 경로 안에서 순서만 바꿈 (다시 조회하지 않음). 처음은 최소시간, 앱을 켜 둔 동안 기억
+  const BUS_SORTS = [['rec', '추천'], ['time', '최소시간'], ['tr', '최소환승'], ['walk', '최소걷기']];
+  let busSort = 'time';
+  // 비행기 경로는 공항까지 가는 시간이 빠진 비행 시간만이라 정렬하면 맨 뒤로 (그것만 있으면 그대로)
+  const isAir = p => p.steps.some(s => s.t === 7);
+  const busSorted = ps => busSort === 'rec' ? ps : [...ps].sort((x, y) => isAir(x) - isAir(y) || (
+    busSort === 'time' ? (x, y) => x.min - y.min || x.tr - y.tr
+      : busSort === 'tr' ? (x, y) => x.tr - y.tr || x.min - y.min
+        : (x, y) => x.walk - y.walk || x.min - y.min)(x, y));
   function busHtml(o, nx) {
     const a = o.to, b = nx.from;
+    if (!a.q || !b.q) return ''; // 주소가 다 들어가야 보임
     const same = a.st === 'ok' && b.st === 'ok' && Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lng - b.lng) < 1e-5;
     const ttl = `<div class="ttl">🚌 대중교통 · ${esc(ordShort(a.q) || '?')} → ${esc(ordShort(b.q) || '?')}${ordKey('odsay') === DEFAULT_ODSAY_KEY ? ` <small>· 오늘 조회 ${odsayToday()}/${ODSAY_DAY}</small>` : ''}</div>`;
     if (same) return `<div class="ord-gap">${ttl}<div class="ord-leg"><div class="v">같은 곳이에요</div></div></div>`;
@@ -4775,43 +5007,68 @@
     const link = k ? mapLinks('bus', a, b) : '';
     let body;
     if (s.msg) body = `<div class="ord-leg"><div class="v">${esc(s.msg)}</div></div>`;
+    else if (s.st === 'ask') body = `<div class="ord-leg"><div class="v ord-ask"><button class="btn small" data-bus="${esc(k)}">🚌 대중교통 바로조회</button></div>${link}</div>`;
     else if (s.st === 'load') body = `<div class="ord-leg"><div class="v">대중교통 경로 찾는 중…</div>${link}</div>`;
-    else if (s.st === 'nokey') body = `<div class="ord-leg"><div class="v">아래 🔑에 ODsay 키를 넣으면 버스·지하철 경로가 나와요</div>${link}</div>`;
     else if (s.st === 'err') body = `<div class="ord-leg"><div class="v"><span class="err">⚠ ${esc(s.err)}</span>${retryBtn(k)}</div>${link}</div>`;
     else if (s.data.near) body = `<div class="ord-leg"><span>🚶</span><div class="v">700m 안이에요. 걸어가면 돼요</div>${link}</div>`;
     else {
-      const ps = s.data.paths, open = ord.more.has(k);
-      body = routeHtml(ps[0], 0) + (open ? ps.slice(1).map((p, i) => routeHtml(p, i + 1)).join('') : '')
+      const ps = busSorted(s.data.paths), open = ord.more.has(k);
+      const sort = ps.length > 1 ? `<div class="ord-sort">${BUS_SORTS.map(([v, l]) => `<button class="${busSort === v ? 'on' : ''}" data-bsort="${v}">${l}</button>`).join('')}</div>` : '';
+      body = sort + routeHtml(ps[0], 0) + (open ? ps.slice(1).map((p, i) => routeHtml(p, i + 1)).join('') : '')
         + `<div class="ord-row" style="justify-content:space-between">${ps.length > 1 ? `<button class="ord-more" data-more="${esc(k)}" style="flex:1">${open ? '접기 ▴' : `다른 경로 ${ps.length - 1}개 ▾`}</button>` : '<span></span>'}${link}</div>`;
     }
     return `<div class="ord-gap">${ttl}${body}</div>`;
+  }
+  // ---------- 📍 내 위치 → 오더1 출발지 대중교통 ----------
+  // 누를 때만 위치를 받음: 위치 권한 창이 갑자기 뜨지 않고, 대중교통 조회(하루 30번)도 아낌
+  ord.me = null; ord.meBusy = false; ord.meErr = '';
+  function ordMeGet() {
+    if (!navigator.geolocation) { ord.meErr = '이 휴대폰에서는 위치를 받을 수 없어요'; ordPaint(); return; }
+    ord.meBusy = true; ord.meErr = ''; ordPaint();
+    navigator.geolocation.getCurrentPosition(p => {
+      // 200m쯤 단위로 맞춤: 조금 움직여 다시 눌러도 받아 둔 경로를 그대로 씀
+      const r = v => Math.round(v * 500) / 500;
+      ord.me = { q: '내 위치', lat: r(p.coords.latitude), lng: r(p.coords.longitude), st: 'ok' };
+      // 바로보기를 누른 것이니 바로 조회
+      const f = ord.list[0] && ord.list[0].from; if (f && f.st === 'ok') ord.busAsk.add(legKey('bus', ord.me, f));
+      ord.meBusy = false; ordPaint(); ordRun();
+    }, e => { ord.meBusy = false; ord.meErr = e.code === 1 ? '위치 권한을 허용해 주세요' : '위치를 받지 못했어요'; ordPaint(); },
+    { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
+  }
+  function meHtml() {
+    const first = ord.list[0]; if (!first || !first.from.q) return '';
+    const btn = t => `<button class="ord-more" data-me>${t}</button>`;
+    const err = ord.meErr ? `<div class="ord-note" style="margin-left:0">⚠ ${esc(ord.meErr)}</div>` : '';
+    if (ord.meBusy) return `<div class="ord-gap">${btn('📍 위치 받는 중…')}</div>`;
+    // 옆 [네이버 대중교통으로 보기]: 출발지를 비워 두면 네이버 앱이 지금 위치에서 출발 (ODsay 안 씀)
+    const nv = first.from.st === 'ok' ? `<a class="ord-a nv" href="${esc(naverLink('bus', null, first.from))}">네이버 대중교통으로 보기</a>` : '';
+    if (!ord.me) return `<div class="ord-gap"><div class="ord-row" style="margin-top:0;align-items:stretch">${btn('📍 내 위치에서 오더 1 출발지까지 대중교통 바로보기').replace('class="ord-more"', 'class="ord-more" style="flex:1;margin-top:0"')}${nv.replace('class="ord-a nv"', 'class="ord-a nv" style="display:flex;align-items:center;white-space:normal;max-width:96px"')}</div>${err}</div>`;
+    return busHtml({ to: ord.me }, first).replace(/<\/div>$/, `${btn('📍 지금 위치로 다시')}${err}</div>`);
   }
   function ordPaint() {
     const box = $('#ordList'); if (!box) return;
     // 칸에 글자를 쓰는 중이면 다 쓰고(칸을 벗어나면) 다시 그림
     if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') { ord.dirty = true; return; }
     ord.dirty = false;
-    if (!ord.list.length) {
-      box.innerHTML = '<div class="ord-empty">아직 오더가 없어요.<br>📷 <b>캡처 읽기</b>: 오더 목록 화면을 캡처해서 골라 주세요 (여러 장 가능)<br>📋 <b>붙여넣기</b>: 오더 글자를 복사해 붙여 넣기<br>＋ <b>직접</b>: 출·도 주소를 직접 입력</div>';
-      return;
-    }
-    box.innerHTML = ord.list.map((o, i) => {
+    ordEnsure();
+    const today = ymdDash(new Date());
+    // 첫 오더가 오늘이 아니면 맨 위에도 날짜 줄
+    const top = ord.list[0] && ord.list[0].date && ord.list[0].date !== today ? `<div class="ord-day">📅 ${esc(dayLabel(ord.list[0].date))}</div>` : '';
+    box.innerHTML = meHtml() + top + ord.list.map((o, i) => {
       const nx = ord.list[i + 1];
+      // 날짜가 바뀌는 사이에는 대중교통 대신 날짜 구분 줄
+      const gap = !nx ? '' : dayChange(o, nx) ? `<div class="ord-day">📅 ${esc(dayLabel(nx.date))}</div>` : busHtml(o, nx);
+      const dt = o.date && o.date !== today ? `<span class="dt">${esc(dayLabel(o.date).replace(/ \(.\)$/, '').replace(/ .*$/, ''))}</span>` : '';
       return `<div class="ord-card" data-id="${esc(o.id)}">
-        <div class="ord-h">오더 ${i + 1}<input class="tm" data-tm value="${esc(o.time || '')}" placeholder="시각" inputmode="numeric"><span class="sp"></span>
+        <div class="ord-h">오더 ${i + 1}${dt}<input class="tm" data-tm value="${esc(o.time || '')}" placeholder="시각" inputmode="numeric"><span class="sp"></span>
           <button data-act="up" title="위로" ${i ? '' : 'disabled'}>▲</button><button data-act="down" title="아래로" ${nx ? '' : 'disabled'}>▼</button><button data-act="del" title="이 오더 지우기">✕</button></div>
-        ${ptRow(o, 'from', '[출]')}${ptRow(o, 'to', '[도]')}${carHtml(o)}</div>${nx ? busHtml(o, nx) : ''}`;
-    }).join('');
+        <div class="ord-pts"><div class="c">${ptRow(o, 'from', '[출]')}${ptRow(o, 'to', '[도]')}</div><button class="ord-sw" data-act="swap" title="출·도 바꾸기">⇅</button></div>
+        ${carHtml(o)}</div>${gap}`;
+    }).join('') + '<button class="ord-add" data-add>＋ 오더 추가</button>';
   }
   let ordPaintT = 0;
   const ordPaintSoon = () => { if (ordPaintT) return; ordPaintT = setTimeout(() => { ordPaintT = 0; if (state.mode === 'ord') ordPaint(); }, 60); };
-  function ordOpen() {
-    const ks = $('#ordKeys');
-    // 칸이 비어 있으면 기본 키
-    $('#ordKakaoKey').value = store.str('ord.kakao'); $('#ordOdsayKey').value = store.str('ord.odsay');
-    ks.open = false;
-    ordPaint(); ordRun();
-  }
+  function ordOpen() { ordEnsure(); ordPaint(); ordRun(); }
   // 버튼들
   $('#ordShotBtn').addEventListener('click', () => $('#ordShot').click());
   $('#ordShot').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; ordReadShots(fs); });
@@ -4823,10 +5080,6 @@
     const n = ordImport(found); $('#ordPasteTx').value = ''; $('#ordPaste').hidden = true;
     ordMsg(n ? `✅ 오더 ${n}개를 넣었어요.` : '이미 들어 있는 오더예요.');
   });
-  $('#ordAdd').addEventListener('click', () => {
-    ord.list.push({ id: 'o' + (ordSeq++), time: '', from: ordPt(''), to: ordPt('') }); ordSave(); ordPaint();
-    const inp = $$('#ordList .ord-card:last-child input[data-pt="from"]')[0]; if (inp) inp.focus();
-  });
   const legsDrop = kind => { for (const k of [...ord.legs.keys()]) if (k.startsWith(kind + '|')) ord.legs.delete(k); };
   // ↻: 자동차 시간과 못 찾은 주소만 다시 (대중교통은 하루 한도가 적어서 받아 둔 것 그대로, 오류는 '다시'로)
   $('#ordRe').addEventListener('click', () => {
@@ -4835,15 +5088,43 @@
   });
   $('#ordClear').addEventListener('click', () => {
     if (!ord.list.length || !confirm('오더를 모두 지울까요?')) return;
-    ord.list = []; ord.legs.clear(); ordSave(); ordMsg(''); ordPaint();
-  });
-  $('#ordKeySave').addEventListener('click', () => {
-    const k1 = $('#ordKakaoKey').value.trim(), k2 = $('#ordOdsayKey').value.trim();
-    if (k1 !== store.str('ord.kakao')) { if (k1) store.set('ord.kakao', k1); else store.del('ord.kakao'); legsDrop('car'); }
-    if (k2 !== store.str('ord.odsay')) { if (k2) store.set('ord.odsay', k2); else store.del('ord.odsay'); legsDrop('bus'); }
-    ordMsg('🔑 키를 저장했어요.'); ordPaint(); ordRun();
+    ord.list = []; ord.legs.clear(); ordEnsure(); ordSave(); ordMsg(''); ordPaint();
   });
   const ordList = $('#ordList');
+  // ---------- 주소 칸에 치면 카카오 후보 목록 (상호·주소) ----------
+  let sugT = 0, sugSeq = 0;
+  const sugClose = () => { clearTimeout(sugT); sugSeq++; $$('#ordList .ord-sug').forEach(x => x.remove()); };
+  ordList.addEventListener('input', e => {
+    const inp = e.target; if (!inp.dataset || !inp.dataset.pt) return;
+    const xb = inp.parentElement.querySelector('.ord-x'); if (xb) xb.hidden = !inp.value; // 글자가 있을 때만 ✕
+    clearTimeout(sugT); const q = inp.value.trim(), n = ++sugSeq;
+    $$('#ordList .ord-sug').forEach(x => x.remove());
+    if (q.length < 2) return;
+    sugT = setTimeout(async () => {
+      let list = [], err = '';
+      try { list = await kkSuggest(q); } catch (x) { err = x.message; }
+      if (n !== sugSeq || document.activeElement !== inp) return; // 그사이 더 쳤거나 칸을 벗어남
+      ord.sug = list;
+      const box = document.createElement('div'); box.className = 'ord-sug';
+      box.innerHTML = err ? `<div class="none">⚠ ${esc(err)}</div>` : list.length
+        ? list.map((s, i) => `<button type="button" data-sug="${i}">${esc(s.q)}${s.cat ? ` <span class="cat">· ${esc(s.cat)}</span>` : ''}${s.addr ? `<small>${esc(s.addr)}</small>` : ''}</button>`).join('')
+        : '<div class="none">찾은 곳이 없어요</div>';
+      inp.closest('.ord-pt').appendChild(box);
+    }, 300);
+  });
+  // 후보를 누르는 동안 칸에서 포커스가 빠지지 않게 (빠지면 목록이 먼저 사라짐)
+  ordList.addEventListener('mousedown', e => { if (e.target.closest('.ord-sug, .ord-x')) e.preventDefault(); });
+  function sugPick(btn) {
+    const s = ord.sug && ord.sug[+btn.dataset.sug], card = btn.closest('.ord-card'), inp = btn.closest('.ord-pt').querySelector('input[data-pt]');
+    const o = card && ord.list.find(x => x.id === card.dataset.id); if (!s || !o || !inp) return;
+    const w = inp.dataset.pt;
+    o[w] = { q: s.q, addr: s.addr && s.addr !== s.q ? s.addr : '', lat: s.lat, lng: s.lng, st: 'ok' };
+    inp.value = s.q; sugClose(); ordSave();
+    // 출을 골랐는데 도가 비어 있으면 도 칸으로 (아니면 키보드 내림)
+    const next = w === 'from' && !o.to.q ? card.querySelector('input[data-pt="to"]') : null;
+    if (next) next.focus(); else inp.blur();
+    ord.dirty = true; ordPaint(); ordRun();
+  }
   ordList.addEventListener('change', e => {
     const card = e.target.closest('.ord-card'), o = card && ord.list.find(x => x.id === card.dataset.id); if (!o) return;
     if (e.target.dataset.pt) {
@@ -4854,14 +5135,46 @@
       ordSort(); ordSave(); ordPaintSoon();
     }
   });
-  ordList.addEventListener('focusout', () => setTimeout(() => { if (ord.dirty) ordPaint(); }, 0));
-  ordList.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
+  // 칸을 벗어나면 후보 목록 닫고 미뤄 둔 화면 다시 그림 (후보를 누르는 틈을 조금 둠)
+  ordList.addEventListener('focusout', () => setTimeout(() => {
+    const a = document.activeElement;
+    if (!(a && a.dataset && a.dataset.pt && ordList.contains(a))) sugClose();
+    if (ord.dirty) ordPaint();
+  }, 200));
+  // Enter: 후보가 떠 있으면 맨 위 후보로, 아니면 키보드 내림
+  ordList.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+    const first = e.target.dataset.pt && e.target.closest('.ord-pt').querySelector('.ord-sug [data-sug]');
+    e.preventDefault();
+    if (first) sugPick(first); else e.target.blur();
+  });
   ordList.addEventListener('click', e => {
+    const sg = e.target.closest('[data-sug]'); if (sg) { sugPick(sg); return; }
+    if (e.target.closest('[data-me]')) { if (!ord.meBusy) ordMeGet(); return; }
+    const bq = e.target.closest('[data-bus]'); if (bq) { ord.busAsk.add(bq.dataset.bus); ordPaint(); ordRun(); return; }
+    // ✕: 그 칸 비우고 바로 다시 칠 수 있게
+    const x = e.target.closest('[data-x]');
+    if (x) {
+      const card = x.closest('.ord-card'), o = card && ord.list.find(y => y.id === card.dataset.id); if (!o) return;
+      o[x.dataset.x] = ordPt(''); ordSave(); sugClose();
+      const inp = x.parentElement.querySelector('input[data-pt]'); inp.value = ''; x.hidden = true;
+      ord.dirty = true; inp.focus();
+      return;
+    }
+    if (e.target.closest('[data-add]')) {
+      ord.list.push(ordNew()); ordSave(); ordPaint();
+      const inp = $$('#ordList .ord-card').pop().querySelector('input[data-pt="from"]'); if (inp) inp.focus();
+      return;
+    }
+    const bs = e.target.closest('[data-bsort]'); if (bs) { busSort = bs.dataset.bsort; ordPaint(); return; }
     const r = e.target.closest('[data-retry]'); if (r) { ord.legs.delete(r.dataset.retry); ordPaint(); ordRun(); return; }
     const m = e.target.closest('[data-more]'); if (m) { const k = m.dataset.more; if (ord.more.has(k)) ord.more.delete(k); else ord.more.add(k); ordPaint(); return; }
     const b = e.target.closest('[data-act]'), card = e.target.closest('.ord-card'); if (!b || !card) return;
     const i = ord.list.findIndex(x => x.id === card.dataset.id); if (i < 0) return;
-    if (b.dataset.act === 'del') { if (!confirm(`오더 ${i + 1}을 지울까요?`)) return; ord.list.splice(i, 1); }
+    const o = ord.list[i];
+    // ⇅ 출·도 바꾸기: 찾아 둔 위치도 같이 (시간만 새로)
+    if (b.dataset.act === 'swap') [o.from, o.to] = [o.to, o.from];
+    else if (b.dataset.act === 'del') { if (!ordBlank(o) && !confirm(`오더 ${i + 1}을 지울까요?`)) return; ord.list.splice(i, 1); ordEnsure(); }
     else { const j = b.dataset.act === 'up' ? i - 1 : i + 1; if (j < 0 || j >= ord.list.length) return; [ord.list[i], ord.list[j]] = [ord.list[j], ord.list[i]]; }
     ordSave(); ordPaint(); ordRun();
   });
@@ -4869,7 +5182,76 @@
   // =====================================================================
   // 화면 전환 · 시작
   // =====================================================================
+  // 맨 위 메뉴 묶음: 휴게소(휴게소·충전소), 도로(정체·사고). 안쪽 화면은 그대로 food·ev, jam·inc
+  const SUBS = { rest: [['food', '휴게소'], ['ev', '충전소']], road: [['jam', '정체'], ['inc', '사고']] };
+  const groupOf = m => Object.keys(SUBS).find(g => SUBS[g].some(s => s[0] === m)) || m;
+  // 묶음마다 마지막에 본 안쪽 화면 (처음엔 휴게소·정체, 앱을 켜 둔 동안만 기억)
+  const subLast = { rest: 'food', road: 'jam' };
+  // 도로 안쪽 버튼의 건수: 정체는 20분 넘게 늦어지는 경로 수(하행+상행), 사고는 경로 위 사고 수(겹치면 한 번). 모르면 null
+  function roadCounts() {
+    const out = { jam: null, inc: null }, list = incUsable();
+    if (list) {
+      const ids = new Set();
+      for (const r of EV_ROUTES) for (const it of incForRoute(r, list)) if (it.abs === 'down' || it.abs === 'up' || it.abs === 'both') ids.add(it.e.id);
+      out.inc = ids.size;
+    }
+    if (Object.keys(TR_CODES).some(jamData)) {
+      let n = 0;
+      for (const d of ['down', 'up']) for (const r of EV_ROUTES) { const x = jamForRoute(r, d); if (x.runs.length && Math.round(x.sum.delay) >= JAM_MIN_DELAY) n++; }
+      out.jam = n;
+    }
+    return out;
+  }
+  // 지도: [날씨 | 교통 | 도구]. 지금 화면은 지도(map.js)가 알려 줌. 앱을 새로 켜면 날씨부터 (wx.on 처음 값)
+  const MAP_VIEWS = [['weather', '날씨'], ['traffic', '교통'], ['tool', '도구']];
+  let mapView = null;
+  function subSegPaint() {
+    const g = groupOf(state.mode), el = $('#subSeg');
+    el.hidden = !SUBS[g] && g !== 'map' && g !== 'cctv';
+    // CCTV: [호남고속도로 | 하행 | 상행]. 호남고속도로 = 광주영업소·산월·동림 등이 든 광주 CCTV 화면. 처음(메인)은 모두 꺼짐
+    if (g === 'cctv') {
+      const hi = honamMenu(), on = !isMenuView() && !isHome() && route() ? cctvDir : hi >= 0 && state.view === 'm' + hi ? 'honam' : '';
+      el.innerHTML = (hi >= 0 ? [['honam', '호남고속도로']] : []).concat([['down', '하행 <small>→광주</small>'], ['up', '상행 <small>광주→</small>']])
+        .map(([d, l]) => `<button class="${on === d ? 'on' : ''}" data-cdir="${d}">${l}</button>`).join('');
+      return;
+    }
+    if (g === 'map') {
+      const now = mapView || (wx.on ? 'weather' : 'traffic');
+      el.innerHTML = MAP_VIEWS.map(([v, l]) => `<button class="${now === v ? 'on' : ''}" data-mv="${v}">${l}</button>`).join('');
+      return;
+    }
+    if (!SUBS[g]) { el.innerHTML = ''; return; }
+    const c = g === 'road' ? roadCounts() : {};
+    el.innerHTML = SUBS[g].map(([m, l]) => {
+      const n = c[m];
+      return `<button class="${state.mode === m ? 'on' : ''}${m === 'inc' && n ? ' hot' : ''}" data-sub="${m}">${l}${n == null ? '' : `<span class="n ${n ? '' : 'zero'}">${n}</span>`}</button>`;
+    }).join('');
+  }
+  $('#subSeg').addEventListener('click', e => {
+    const cd = e.target.closest('[data-cdir]');
+    if (cd) {
+      const d = cd.dataset.cdir, cur = !isMenuView() && !isHome() ? route() : null;
+      // 켜진 쪽을 다시 누르면 메인 화면으로
+      if (cd.classList.contains('on')) { setView('home'); window.scrollTo(0, 0); return; }
+      if (d === 'honam') { setView('m' + honamMenu()); window.scrollTo(0, 0); return; }
+      cctvDir = d; store.set('cctv.dir', d);
+      // 보던 출발지 그대로 (메인에서 누르면 마지막에 본 출발지), 그 출발지의 마지막 경로
+      const o = cur ? cur.from : ORIGINS.includes(store.str('cctv.org')) ? store.str('cctv.org') : ORIGINS[0];
+      const id = EV_ROUTES.some(r => r.id === lastRoute[o] && r.from === o) ? lastRoute[o] : EV_ROUTES.find(r => r.from === o).id;
+      setView('r:' + id); window.scrollTo(0, 0); return;
+    }
+    const v = e.target.closest('[data-mv]');
+    if (v) {
+      // 지도가 아직 안 떴으면 날씨 켜고 끄기만 (도구는 지도가 뜬 뒤에)
+      if (window.MapView && window.MapView.view && window.MapView.view(v.dataset.mv)) return;
+      if (v.dataset.mv !== 'tool') { wxSet({ on: v.dataset.mv === 'weather' }); mapView = v.dataset.mv; subSegPaint(); }
+      return;
+    }
+    const b = e.target.closest('[data-sub]'); if (b) { setMode(b.dataset.sub); window.scrollTo(0, 0); }
+  });
   function setMode(m) {
+    if (SUBS[m]) m = subLast[m]; // 묶음 버튼: 그 안에서 마지막에 본 화면으로
+    if (SUBS[groupOf(m)]) subLast[groupOf(m)] = m;
     if (state.mode === m) { if (m === 'cctv') setView('home'); return; }
     const btns = $$('.mode');
     const before = btns.map(b => b.getBoundingClientRect());
@@ -4910,7 +5292,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1204-2'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
+  const MAP_VER = '1204-3'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -6058,7 +6440,7 @@
     $('[data-mode=map]').click();
   });
   const mapCtx = { needLayer: loadMapLayer, roads: ROAD_LINES, marks: TR_MARKS, traffic: mapTraffic, roadLines: mapRoadLines, cams: mapCams, onCam: mapOnCam, onIc: mapOnIc, onTap: mapSheetClose, onRegion: mapRegionSet,
-    weather: mapWeather, onWx: wxSet,
+    weather: mapWeather, onWx: wxSet, onView: v => { if (mapView !== v) { mapView = v; if (state.mode === 'map') subSegPaint(); } },
     dir: () => listDir, onDir: d => { listDir = d; }, // 지도 하행/상행(손으로·자동)을 사고·정체 화면도 같이 씀
     rests: mapRests, restEv: mapRestEv, onRest: mapOnRest, incidents: mapIncidents, onInc: mapOnInc, big: () => mapBig,
     restInfo: mapRestInfo, restFac: mapRestFac, facLoad: mapFacLoad, favs: mapFavs, onFav: mapOnFav,
@@ -6096,7 +6478,8 @@
   }
   function render() {
     const evMode = state.mode === 'ev', incMode = state.mode === 'inc', jamMode = state.mode === 'jam', mapMode = state.mode === 'map', foodMode = state.mode === 'food', ordMode = state.mode === 'ord';
-    $$('.mode').forEach(b => b.classList.toggle('on', b.dataset.mode === state.mode));
+    $$('.mode').forEach(b => b.classList.toggle('on', b.dataset.mode === groupOf(state.mode)));
+    subSegPaint();
     document.body.classList.toggle('ev-mode', evMode);
     document.body.classList.toggle('inc-mode', incMode);
     document.body.classList.toggle('jam-mode', jamMode);
