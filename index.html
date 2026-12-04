@@ -680,17 +680,22 @@
   .ord-rt .hd { font-size: 13px; color: var(--muted); line-height: 1.45; }
   .ord-rt .hd b { font-size: 16px; color: var(--text); margin-right: 2px; }
   .ord-rt ol { list-style: none; margin: 7px 0 0; padding: 0; }
-  /* 시간 막대: 회색 바탕 위에 노선 색 칸, 칸 길이는 시간 비율 */
-  .ord-bar { display: flex; align-items: center; gap: 2px; height: 22px; margin-top: 7px; border-radius: 11px; background: var(--panel2); overflow: hidden; }
-  .ord-bar span { flex-basis: 0; flex-shrink: 1; display: flex; align-items: center; justify-content: center; gap: 2px; height: 100%; font-size: 11.5px; font-weight: 800; white-space: nowrap; overflow: hidden; }
-  .ord-bar .w { min-width: 26px; color: var(--muted); font-weight: 700; }
-  .ord-bar .r { min-width: 46px; border-radius: 11px; }
-  .ord-bar .w.f { min-width: 42px; }
-  .ord-bar i { font-style: normal; font-size: 11px; }
-  .ord-bar.sm span { font-size: 10.5px; }
-  .ord-bar.sm .w { min-width: 20px; }
-  .ord-bar.sm .w.f { min-width: 36px; }
-  .ord-bar.sm .r { min-width: 40px; }
+  /* 시간 막대: 요약 줄 바로 밑에 붙여서 한 덩어리, 아래 단계 목록과는 줄로 나눔. 칸 길이는 시간 비율 */
+  .ord-rt .ord-bar + ol { margin-top: 10px; padding-top: 4px; border-top: 1px solid var(--line); }
+  /* 칸은 글자 길이보다 좁아지지 않고(max-content), 남는 폭을 시간 비율로 나눔 */
+  .ord-bar { display: flex; align-items: center; gap: 1px; height: 30px; margin-top: 6px; overflow: hidden; }
+  .ord-bar span { flex-basis: 0; flex-shrink: 1; min-width: max-content; display: flex; align-items: center; justify-content: center; gap: 3px; height: 100%; font-size: 13.5px; font-weight: 800; white-space: nowrap; }
+  /* 탈 것: 노선 색 둥근 칸, 아이콘은 흰 동그라미 안 */
+  .ord-bar .r { padding: 0 5px 0 3px; border-radius: 15px; }
+  .ord-bar .r i { flex: none; width: 19px; height: 19px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 12px; line-height: 1; }
+  /* 걷기: 가운데 점선 위에 시간 (글자 뒤는 카드 색으로 가려 점선이 글자를 지나가지 않게) */
+  .ord-bar .w { background: radial-gradient(circle, var(--muted) 1.2px, transparent 1.6px) center / 6px 6px repeat-x; }
+  .ord-bar .w b { padding: 0 1px; background: var(--panel); color: var(--muted); font-size: 12px; font-weight: 800; }
+  /* 한 줄에 안 들어갈 때(barsFit): 아이콘 빼고 글자 작게 */
+  .ord-bar.sm span { font-size: 12px; }
+  .ord-bar.sm .r { padding: 0 4px; }
+  .ord-bar.sm .r i { display: none; }
+  .ord-bar.sm .w b { font-size: 11px; padding: 0; }
   .ord-rt li { display: flex; gap: 7px; padding: 4px 0; font-size: 13px; line-height: 1.45; border-top: 1px solid var(--line); }
   .ord-rt li:first-child { border-top: 0; }
   .ord-rt li .i { flex: none; width: 20px; text-align: center; }
@@ -5281,24 +5286,25 @@
   }
   // 탈 것 색: 지하철은 노선 색, 나머지는 종류별 색
   const stepColor = s => s.t === 1 ? subwayColor(lineName(s.lanes[0] || '')) : KIND_COLOR[s.t] || '#2F9E44';
-  // 경로 맨 위 시간 막대 (네이버 대중교통처럼): 칸 길이 = 걸리는 시간, 걷기는 회색 글씨, 탈 것은 노선 색 칸
+  // 경로 맨 위 시간 막대 (네이버 대중교통처럼): 칸 길이 = 걸리는 시간
+  // 탈 것: 노선 색 칸 + 흰 동그라미 아이콘 + 시간 / 걷기: 점선 위에 시간 (첫 걷기만 🚶)
   function barHtml(steps) {
     const ss = steps.filter(s => s.min > 0);
     if (!ss.length) return '';
     let walked = false;
     const seg = ss.map(s => {
       if (s.t === 3) {
-        // 첫 걷기 칸에만 🚶 (칸이 조금 넓어짐)
         const first = !walked;
         walked = true;
-        return `<span class="w${first ? ' f' : ''}" style="flex-grow:${s.min}">${first ? '<i>🚶</i>' : ''}${s.min}분</span>`;
+        return `<span class="w${first ? ' f' : ''}" style="flex-grow:${s.min}"><b>${first ? '🚶' : ''}${s.min}분</b></span>`;
       }
       const c = stepColor(s);
       return `<span class="r" style="flex-grow:${s.min};background:${c};color:${inkOn(c)}"><i>${STEP_ICON[s.t] || '🚌'}</i>${s.min}분</span>`;
     }).join('');
-    // 칸이 많으면(8개 이상) 최소 폭을 줄여 한 줄에 들어가게
-    return `<div class="ord-bar${ss.length > 7 ? ' sm' : ''}">${seg}</div>`;
+    return `<div class="ord-bar">${seg}</div>`;
   }
+  // 그린 뒤 한 줄에 안 들어가는 막대는 작은 모양으로 (아이콘 빼고 글자 작게)
+  const barsFit = box => $$('.ord-bar', box).forEach(b => { if (b.clientWidth && b.scrollWidth > b.clientWidth) b.classList.add('sm'); });
   function stepHtml(s, j, steps, dest) {
     if (s.t === 3) return walkHtml(s, steps[j - 1], steps[j + 1], dest);
     const name = stepName(s);
@@ -5430,6 +5436,7 @@
         <div class="ord-pts"><div class="c">${ptRow(o, 'from', '[출]')}${ptRow(o, 'to', '[도]')}</div><button class="ord-sw" data-act="swap" title="출·도 바꾸기">⇅</button></div>
         ${carHtml(o)}</div>${gap}`;
     }).join('') + '<button class="ord-add" data-add>＋ 오더 추가</button>';
+    barsFit(box);
   }
   let ordPaintT = 0;
   const ordPaintSoon = () => { if (ordPaintT) return; ordPaintT = setTimeout(() => { ordPaintT = 0; if (state.mode === 'ord') ordPaint(); }, 60); };
