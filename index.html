@@ -24,7 +24,8 @@
   var app = android && !inKakao
     ? 'intent://look?p=' + lat + ',' + lng + '#Intent;scheme=kakaomap;package=net.daum.android.map;S.browser_fallback_url=' + encodeURIComponent(web) + ';end'
     : scheme;
-  var timer = null, sec = 3, tick = null, away = false, awayAt = 0, back = false;
+  // tapped: 버튼을 직접 누름 (그 뒤로는 자동으로 웹 지도로 넘기지 않음), back: 앱에 다녀옴
+  var timer = null, sec = 3, tick = null, away = false, awayAt = 0, back = false, tapped = false;
   var html = document.documentElement;
   html.style.cssText = 'background:#0f1216;color:#e8edf3;font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif';
   var body = document.body || html.appendChild(document.createElement('body'));
@@ -43,10 +44,17 @@
       + '<a href="' + web + '" style="' + BTN2 + '">웹 지도로 보기</a>'
       + '<div id="pinNote" style="font-size:12.5px;color:#8b94a3;margin-top:16px">' + (returned ? '' : '카카오맵 앱을 여는 중… 3초 뒤 웹 지도로 넘어가요.') + '</div></div>';
     // 버튼을 직접 누르면 자동으로 웹 지도로 넘기지 않음
-    document.getElementById('pinApp').addEventListener('click', stopAuto);
+    document.getElementById('pinApp').addEventListener('click', function () { tapped = true; stopAuto(); });
     var c = document.getElementById('pinClose'); if (c) c.addEventListener('click', function () { closeNow(true); });
   }
   function stopAuto() { clearTimeout(timer); clearInterval(tick); if (!back) note('앱이 안 열리면 아래 [웹 지도로 보기]를 눌러 주세요.'); }
+  // 3초 뒤 웹 지도로 (처음, 그리고 잠깐 가려졌다 돌아왔을 때 처음부터 다시)
+  function startAuto() {
+    clearTimeout(timer); clearInterval(tick); sec = 3;
+    note('카카오맵 앱을 여는 중… 3초 뒤 웹 지도로 넘어가요.');
+    tick = setInterval(function () { sec--; if (sec > 0) note('카카오맵 앱을 여는 중… ' + sec + '초 뒤 웹 지도로 넘어가요.'); }, 1000);
+    timer = setTimeout(function () { clearInterval(tick); if (!document.hidden && !away) location.replace(web); }, 3000);
+  }
   // 이 창 닫기: 카톡이면 카톡 브라우저 닫기 주소, 아니면 창 닫기. byHand: [닫기]를 눌렀는데도 남아 있으면 뒤로 가기
   function closeNow(byHand) {
     if (inKakao) { location.href = 'kakaotalk://inappbrowser/close'; return; }
@@ -55,11 +63,12 @@
   }
   // 앱이 열려 이 화면이 가려짐 → 웹 지도로 넘기지 않음
   function goneOut() { if (!away) { away = true; awayAt = Date.now(); } stopAuto(); }
-  // 다시 보임: 1.2초 넘게 가려졌으면 앱에 다녀온 것 (앱 고르기 창 같은 잠깐 가림은 빼고) → 창을 닫고, 안 닫히면 '돌아왔어요' 화면
+  // 다시 보임: 1.2초 넘게 가려졌으면 앱에 다녀온 것 → 창을 닫고, 안 닫히면 '돌아왔어요' 화면
+  //   그보다 짧으면(앱 열기 확인창이 잠깐 떴다 사라짐 등) 앱이 안 열린 것일 수 있어서 3초 자동 전환을 처음부터 다시
   function cameBack() {
     if (!away) return;
     away = false;
-    if (Date.now() - awayAt < 1200) return;
+    if (Date.now() - awayAt < 1200) { if (!back && !tapped) startAuto(); return; }
     back = true; paint(true); closeNow(false);
   }
   document.addEventListener('visibilitychange', function () { if (document.hidden) goneOut(); else cameBack(); });
@@ -67,8 +76,7 @@
   window.addEventListener('blur', goneOut);
   window.addEventListener('focus', cameBack);
   paint(false);
-  tick = setInterval(function () { sec--; if (sec > 0) note('카카오맵 앱을 여는 중… ' + sec + '초 뒤 웹 지도로 넘어가요.'); }, 1000);
-  timer = setTimeout(function () { clearInterval(tick); if (!document.hidden && !away) location.replace(web); }, 3000);
+  startAuto();
   try { location.replace(app); } catch (e) {}
 })();
 </script>
@@ -596,6 +604,8 @@
   .rdr-layer img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; }
   .rdr-layer img.base { opacity: 1; z-index: 0; }
   .rdr-layer img.on { opacity: 1; z-index: 1; }
+  /* 고른 그림을 아직 못 받음: 밑의 최근 그림도 가림 (회색 바탕 + 도시 점만) */
+  .rdr-pic.wait .rdr-layer img { opacity: 0; }
   /* 경로 확대: 그림 안 x 140~440, y 110~420 (서해 ~ 서울 ~ 광주). 너비 635/300, 왼쪽 -140/300, 위 -110/310 */
   .rdr-pic.crop { aspect-ratio: 300 / 310; }
   .rdr-pic.crop .rdr-layer { width: 211.67%; left: -46.67%; top: -35.48%; }
@@ -7671,7 +7681,9 @@
     })());
   }
   function rdrHtml(frames, err) {
-    const head = `<div class="ms-head"><b>📡 레이더영상 <small>기상청 · 지난 1시간</small></b><button class="ms-x" title="닫기">✕</button></div>`
+    // 제목 옆: 실제로 받은 범위와 장 수 (기상청 쪽에 빠진 시각이 있으면 7장보다 적고 범위도 짧음)
+    const span = frames && frames.length ? ` · ${frames.length > 1 ? rdrHM(frames[0].time) + '~' : ''}${rdrHM(frames[frames.length - 1].time)} · ${frames.length}장` : '';
+    const head = `<div class="ms-head"><b>📡 레이더영상 <small>기상청${span}</small></b><button class="ms-x" title="닫기">✕</button></div>`
       + `<div class="wx-srcs"><button data-rview="route" class="${rdrView === 'route' ? 'on' : ''}">경로 확대</button><button data-rview="all" class="${rdrView === 'all' ? 'on' : ''}">전국</button></div>`;
     if (!frames) return `${head}<div class="wx-body"><div class="muted">${err ? '⚠ ' + esc(err) : '레이더 그림 받는 중…'}</div></div>`;
     // 가장 최근 그림(base)은 늘 밑에 깔아 둠: 아직 못 받은 장면 차례에도 빈칸이 되지 않게
@@ -7682,17 +7694,23 @@
       <div class="rdr-leg"><span><i style="background:#00b4ff"></i>~1</span><span><i style="background:#00c800"></i>1~5</span><span><i style="background:#ffd200"></i>5~10</span><span><i style="background:#ee0000"></i>10~30</span><span><i style="background:#9a00ff"></i>30~</span><small>mm/시간</small></div>
       <div class="wx-src">기상청 레이더 합성영상 · 10분 간격 · 비·눈이 오는 곳만 색으로 보여요 (구름만 낀 곳은 안 보임)</div></div>`;
   }
+  // 다 받은 그림인지 (받는 중이거나 받지 못한 그림은 false)
+  const rdrOk = im => !!im && im.complete && im.naturalWidth > 0;
   // 고른 장면만 보이게 + 시각·몇 분 전·재생 버튼·막대
+  //   고른 그림을 아직 못 받았으면 밑에 깐 최근 그림도 가림 (다른 시각 그림이 그 시각인 척 보이지 않게) + '받는 중…'
   function rdrPaint(el) {
     const fr = wx.rdr && wx.rdr.frames, pic = $('.rdr-pic', el); if (!fr || !fr.length || !pic) return;
     const f = fr[rdrIdx] || fr[fr.length - 1], ago = Math.round((Date.now() - baseMs(f.time)) / 60000);
-    $$('img', pic).forEach(im => im.classList.toggle('on', +im.dataset.i === rdrIdx));
-    $('.rdr-time', el).textContent = rdrHM(f.time);
+    const im = $(`img[data-i="${rdrIdx}"]`, pic), ok = rdrOk(im);
+    $$('img', pic).forEach(x => x.classList.toggle('on', +x.dataset.i === rdrIdx));
+    pic.classList.toggle('wait', !ok);
+    $('.rdr-time', el).textContent = rdrHM(f.time) + (ok ? '' : im && im.dataset.bad ? ' 못 받음' : ' 받는 중…');
     $('.rdr-ago', el).textContent = rdrIdx === fr.length - 1 ? `가장 최근 · ${ago}분 전` : `${ago}분 전`;
     $('.rdr-range', el).value = rdrIdx;
     $('[data-rplay]', el).textContent = rdrPlay ? '⏸' : '▶';
   }
-  // 0.7초마다 다음 장, 가장 최근 장에서는 1.8초 멈춤. 받지 못한 그림은 건너뜀. 창을 닫으면 멈춤
+  // 0.7초마다 다음 장, 가장 최근 장에서는 1.8초 멈춤. 다 받은 그림만 (받는 중·실패한 그림은 건너뜀, 받는 대로 끼워 넣음)
+  //   다른 장을 하나도 못 받았으면 지금 장에 머묾. 창을 닫으면 멈춤
   function rdrTick(el) {
     clearTimeout(rdrTimer);
     const fr = wx.rdr && wx.rdr.frames; if (!rdrPlay || mapSheet.el !== el || !fr || fr.length < 2) return;
@@ -7700,8 +7718,9 @@
     rdrTimer = setTimeout(() => {
       if (mapSheet.el !== el || !rdrPlay) return;
       let i = rdrIdx;
-      for (let n = 0; n <= last; n++) { i = i >= last ? 0 : i + 1; const im = $(`img[data-i="${i}"]`, el); if (im && !im.dataset.bad) break; }
-      rdrIdx = i; rdrPaint(el); rdrTick(el);
+      for (let n = 0; n < last; n++) { const j = i >= last ? 0 : i + 1; i = j; if (rdrOk($(`img[data-i="${j}"]`, el))) break; }
+      if (rdrOk($(`img[data-i="${i}"]`, el))) rdrIdx = i;
+      rdrPaint(el); rdrTick(el);
     }, rdrIdx === last ? 1800 : 700);
   }
   // back: 레이더를 연 창 (✕·뒤로 가기 때 그 창으로 돌아감). { wx: 도시, cs: 출처, brf: 브리핑 펼침 } / { route: true } / 없음(메인 화면에서) = 그냥 닫힘
@@ -7723,7 +7742,9 @@
     });
     // 막대를 움직이면 멈추고 그 장면
     el.addEventListener('input', e => { if (e.target.classList.contains('rdr-range')) { rdrPlay = false; rdrIdx = +e.target.value; rdrPaint(el); rdrTick(el); } });
-    el.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.dataset.bad = '1'; }, true);
+    // 그림이 다 오거나 실패하면: 지금 고른 장이면 '받는 중…'을 바로 바꿈
+    el.addEventListener('error', e => { if (e.target.tagName === 'IMG') { e.target.dataset.bad = '1'; if (+e.target.dataset.i === rdrIdx) rdrPaint(el); } }, true);
+    el.addEventListener('load', e => { if (e.target.tagName === 'IMG' && +e.target.dataset.i === rdrIdx) rdrPaint(el); }, true);
     el.innerHTML = rdrHtml(null);
     rdrLoad().then(r => {
       if (mapSheet.el !== el) return;
