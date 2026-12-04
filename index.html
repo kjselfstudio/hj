@@ -910,8 +910,9 @@
   .ord-rt li small { color: var(--muted); }
   .ord-rt li.walk { color: var(--muted); align-items: center; }
   .ord-busre { width: 100%; margin: 2px 0 6px; }
-  /* 걷는 줄 오른쪽 [네이버 도보] */
-  .ord-rt li .ord-a.wk { flex: none; margin-left: auto; padding: 5px 9px; font-size: 12px; white-space: nowrap; }
+  /* 걷는 줄 오른쪽 [카카오 도보] [네이버 도보]: 둘이면 위아래로 (글 칸이 너무 좁아지지 않게) */
+  .ord-rt li .wkbs { flex: none; margin-left: auto; display: flex; flex-direction: column; gap: 4px; }
+  .ord-rt li .ord-a.wk { flex: none; padding: 5px 9px; font-size: 12px; white-space: nowrap; text-align: center; }
   .ord-more { margin-top: 6px; width: 100%; padding: 7px; border-radius: 10px; border: 1px dashed var(--line); background: none; color: var(--muted); font-size: 12.5px; font-weight: 700; }
   /* 출·도 두 줄 + 오른쪽 ⇅ 바꾸기 */
   .ord-pts { display: flex; align-items: center; gap: 6px; }
@@ -1245,6 +1246,7 @@
   <div id="navSet">
     <div class="navrow"><span>자동차</span><div class="seg"><button data-nav="kakao">카카오</button><button data-nav="naver">네이버</button><button data-nav="tmap">티맵</button></div></div>
     <div class="navrow"><span>대중교통</span><div class="seg"><button data-nav="kakaobus">카카오대중교통</button><button data-nav="naverbus">네이버대중교통</button></div></div>
+    <div class="navrow"><span>도보</span><div class="seg"><button data-nav="kakaowalk">카카오도보</button><button data-nav="naverwalk">네이버도보</button></div></div>
   </div>
   <p id="navNote" style="margin-top:8px;font-size:12px">네비 오더에 보일 길찾기 앱만 켜 두세요. 누를 때마다 켜고 꺼져요. 묶음마다 하나는 남아야 해요.</p>
   <h3>⛽ 주유소 가격 정보 표시</h3>
@@ -4902,10 +4904,11 @@
   document.addEventListener('pointerdown', wakeOn, { passive: true });
   wakeOn();
 
-  // ---------- 🧭 길찾기 버튼 (네비 오더): 켜 둔 앱만 보임. 묶음(자동차·대중교통)마다 하나는 남김 ----------
-  const NAV_GROUPS = [['kakao', 'naver', 'tmap'], ['kakaobus', 'naverbus']];
+  // ---------- 🧭 길찾기 버튼 (네비 오더): 켜 둔 앱만 보임. 묶음(자동차·대중교통·도보)마다 하나는 남김 ----------
+  const NAV_GROUPS = [['kakao', 'naver', 'tmap'], ['kakaobus', 'naverbus'], ['kakaowalk', 'naverwalk']];
   const navApps = new Set(store.get('ui.navApps', NAV_GROUPS.flat(), v => Array.isArray(v)));
   // 저장값이 이상해서 한 묶음이 다 꺼져 있으면 그 묶음은 모두 켬
+  //   (도보 묶음은 2026-12에 생겨서 예전 저장값에는 없음 → 처음엔 카카오도보·네이버도보 둘 다 켜짐)
   NAV_GROUPS.forEach(g => { if (!g.some(k => navApps.has(k))) g.forEach(k => navApps.add(k)); });
   const navOn = k => navApps.has(k);
   const paintNav = () => $$('#navSet [data-nav]').forEach(b => b.classList.toggle('on', navOn(b.dataset.nav)));
@@ -5966,6 +5969,14 @@
       ? `intent://${q}#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;end`
       : `nmap://${q}`;
   }
+  // 카카오맵 앱 도보 길찾기: kakaomap://route?sp=출발&ep=도착&by=FOOT (카카오 공식 앱 주소). 안드로이드는 앱이 없으면 플레이스토어로
+  //   a가 없으면 출발지(sp)를 비움 → 카카오맵이 지금 내 위치에서 출발하기를 기대 (휴대폰에서 확인 필요)
+  function kakaoWalkLink(a, b) {
+    const q = `route?${a ? `sp=${a.lat},${a.lng}&` : ''}ep=${b.lat},${b.lng}&by=FOOT`;
+    return /Android/i.test(navigator.userAgent)
+      ? `intent://${q}#Intent;scheme=kakaomap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=net.daum.android.map;end`
+      : `kakaomap://${q}`;
+  }
   // 티맵 앱 길안내: start·goal 방식 (휴대폰에서 출발지까지 잘 넘어가는 것 확인). 안드로이드는 앱이 없으면 플레이스토어로
   function tmapLink(a, b) {
     const n = p => encodeURIComponent(ordShort(p.q));
@@ -6101,8 +6112,10 @@
       txt = `${outOf}${esc(dest ? dest.name : '도착지')}까지 걸어서 ${s.min}분${dist}`;
       if (dest && dest.pt && dest.pt.st === 'ok') to = dest.pt;
     }
-    const nv = to ? `<a class="ord-a nv wk" href="${esc(naverLink('walk', from, to))}">네이버 도보</a>` : '';
-    return `<li class="walk"><span class="si" style="background:var(--panel2)">🚶</span><span>${txt}</span>${nv}</li>`;
+    // ⚙ 설정 '🧭 길찾기 버튼' 도보 줄에서 켜 둔 것만: [카카오 도보] [네이버 도보]
+    const btns = !to ? '' : (navOn('kakaowalk') ? `<a class="ord-a wk" href="${esc(kakaoWalkLink(from, to))}">카카오 도보</a>` : '')
+      + (navOn('naverwalk') ? `<a class="ord-a nv wk" href="${esc(naverLink('walk', from, to))}">네이버 도보</a>` : '');
+    return `<li class="walk"><span class="si" style="background:var(--panel2)">🚶</span><span>${txt}</span>${btns ? `<span class="wkbs">${btns}</span>` : ''}</li>`;
   }
   // 탈 것 색: 지하철은 노선 색, 나머지는 종류별 색
   const stepColor = s => s.t === 1 ? subwayColor(lineName(s.lanes[0] || '')) : KIND_COLOR[s.t] || '#2F9E44';
