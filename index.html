@@ -598,7 +598,14 @@
   .wx-h.wx-obs { box-shadow: inset 0 0 0 2px #16a34a; }
   .wx-h.wx-obs small:first-child { color: #16a34a; font-weight: 800; }
   /* 시간별 칸을 누르면: 고른 칸 파란 테두리 + 그 줄 아래 자세히 상자 */
-  .wx-h[data-wxd] { cursor: pointer; }
+  .wx-h[data-wxd], .wx-days [data-wxd] { cursor: pointer; }
+  .wx-days td.sel { box-shadow: inset 0 0 0 2px #2f7bff; border-radius: 8px; }
+  .wx-days tr.sel > * { background: rgba(47,123,255,.14); }
+  .wx-days + .wx-det { margin-top: 2px; }
+  .wxd-sv { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(127,127,127,.25); font-size: 12.5px; }
+  .wxd-svt { font-weight: 800; margin-bottom: 2px; }
+  .wxd-hit { font-weight: 700; color: #2f7bff; }
+  .wxd-svt small { font-weight: 500; font-size: 10.5px; color: var(--mv-muted, #8b94a3); margin-left: 4px; }
   .wx-h.sel { box-shadow: inset 0 0 0 2px #2f7bff; }
   .wx-h.wx-obs.sel { box-shadow: inset 0 0 0 2px #2f7bff, 0 0 0 2px #16a34a; }
   .wx-det { margin: -4px 0 10px; padding: 8px 10px; border-radius: 10px; background: rgba(127,127,127,.12); font-size: 13px; line-height: 1.55; }
@@ -7958,6 +7965,8 @@
   // 자세히 상자 HTML. 자료가 없으면 ''
   function wxDetHtml(name, k) {
     const c = WC[name]; if (!c) return '';
+    if (k.startsWith('p:')) return wxPerDetHtml(name, k.slice(2, 10), k.endsWith(':pm'));
+    if (k.startsWith('m:')) return wxMidDetHtml(name, k.slice(2));
     const g = wxGrid(c[0], c[1]), kma = wx.cs === 'kma';
     let h = null, title = '', temp, rain = 0, snow = 0, note = '';
     if (k === 'o') {
@@ -7990,6 +7999,107 @@
     const lgt = +h.LGT > 0 ? '<div class="wxd-warn">⚡ 낙뢰 가능성 있어요</div>' : '';
     return `<div class="wx-det"><div class="wxd-t">${title}</div>${rows.map(([a, b]) => `<div class="wxd-r"><span>${a}</span><span>${b}</span></div>`).join('')}${lgt}${note ? `<div class="wxd-note">${note}</div>` : ''}</div>`;
   }
+  // ---------- 오늘·내일… 오전/오후 칸 자세히: 그 반나절의 1시간(뒤 날은 3시간) 자료로 ----------
+  const DAY_WORD = ['오늘', '내일', '모레', '글피', '그글피'];
+  const dayWord = ymd => { const i = [0, 1, 2, 3, 4].find(n => dayAfter(n) === ymd); return i != null ? `${DAY_WORD[i]} ${dateLabel(ymd)}` : dateLabel(ymd); };
+  const hMs = h => new Date(+h.date.slice(0, 4), +h.date.slice(4, 6) - 1, +h.date.slice(6, 8), +h.time.slice(0, 2)).getTime();
+  // 시각 글자: 끝 시각이 0시면 '자정' (22시~자정), 시작이면 0시
+  const hLbl = (ms, end) => { const d = new Date(ms); return end && d.getHours() === 0 ? '자정' : d.getHours() + '시'; };
+  // 이어지는 시간끼리 묶기: [{ a: 첫 시각 ms, b: 끝 시각 ms(마지막 칸 + 간격), hs }]
+  function hourSpans(hs, test) {
+    const out = []; let cur = null;
+    hs.forEach((h, i) => {
+      if (!test(h, i)) { cur = null; return; }
+      const step = (hs[i + 1] ? hMs(hs[i + 1]) - hMs(h) : i ? hMs(h) - hMs(hs[i - 1]) : 3600000) || 3600000;
+      if (!cur) { cur = { a: hMs(h), b: 0, hs: [] }; out.push(cur); }
+      cur.hs.push(h); cur.b = hMs(h) + step;
+    });
+    return out;
+  }
+  const spanText = s => `${hLbl(s.a)}~${hLbl(s.b, true)}`;
+  // 가장 큰 값과 그 시각
+  const peakOf = (hs, f) => hs.reduce((best, h) => { const v = f(h); return v != null && !isNaN(v) && (!best || v > best.v) ? { v, h } : best; }, null);
+  function wxPerDetHtml(name, ymd, pm) {
+    const c = WC[name], g = wxGrid(c[0], c[1]), kma = wx.cs === 'kma', v = kma && wx.vil.get(gkey(g));
+    const all = kma ? (vilUsable(v) ? v.hours : null) : omRows(name, wx.cs); if (!all) return '';
+    const full = all.filter(h => h.TMP != null && h.TMP !== '');
+    const hs = full.filter(h => h.date === ymd && (pm ? +h.time >= 1200 : +h.time < 1200)); if (!hs.length) return '';
+    const T = h => +h.TMP, rows = [];
+    // 기온: 낮은 → 높은 (그 시각), 겨울 바람이면 체감 최저
+    const lo = hs.reduce((a, h) => T(h) < T(a) ? h : a), hi = hs.reduce((a, h) => T(h) > T(a) ? h : a);
+    const fls = hs.map(h => feelsLike(h.TMP, h.WSD)).filter(x => x != null), fmin = fls.length ? Math.min(...fls) : null;
+    rows.push(['기온', lo === hi ? `<b>${num1(T(lo))}°</b>` : `최저 <b>${num1(T(lo))}°</b> (${hLbl(hMs(lo))}) · 최고 <b>${num1(T(hi))}°</b> (${hLbl(hMs(hi))})${fmin != null && fmin < T(lo) - 0.5 ? `<br><span class="wxd-sub" style="margin-left:0">체감 최저 ${fmin}°</span>` : ''}`]);
+    // 비·눈: 오는 시간대 + 합계
+    const wetS = hourSpans(hs, h => ptyKind(h.PTY));
+    const rain = hs.reduce((a, h) => a + wxAmt(h.PCP), 0), snow = hs.reduce((a, h) => a + wxAmt(h.SNO), 0), amt = amtText(rain, snow);
+    rows.push(['비·눈', wetS.length ? `☔ ${wetS.map(s => `${spanText(s)} ${KNAME[worstKind(s.hs)]}`).join(', ')}${amt ? ` · 합계 약 ${amt}` : ''}` : '없음']);
+    const pop = peakOf(hs, h => h.POP === '' || h.POP == null ? null : +h.POP);
+    if (pop) rows.push(['강수확률', `최고 ${pop.v}%${pop.v > 0 ? ` (${hLbl(hMs(pop.h))})` : ''}`]);
+    const wind = peakOf(hs, h => h.WSD === '' || h.WSD == null ? null : +h.WSD);
+    if (wind) rows.push(['바람', `${[windDir(wind.h.VEC), `최대 ${num1(wind.v)}m/s`].filter(Boolean).join(' ')} (${hLbl(hMs(wind.h))})${wind.v >= WX_WIND ? ' 💨 강한 바람' : ''}`]);
+    const rh = hs.map(h => +h.REH).filter(x => !isNaN(x) && x > 0);
+    if (rh.length) rows.push(['습도', Math.min(...rh) === Math.max(...rh) ? `${rh[0]}%` : `${Math.min(...rh)}~${Math.max(...rh)}%`]);
+    // 하늘 흐름: 바뀌는 시각만 (세 번까지)
+    const sk = []; for (const h of hs) { const n = SKY_NAME[+h.SKY]; if (n && (!sk.length || sk[sk.length - 1].n !== n)) sk.push({ n, h }); }
+    if (sk.length) rows.push(['하늘', sk.slice(0, 3).map((s, i) => i ? `${hLbl(hMs(s.h))}부터 ${s.n}` : s.n).join(' → ')]);
+    // 도로 결빙: 0° 이하인데 그 시간이나 3시간 안에 비·눈이 온 때
+    const wetMs = full.filter(h => ptyKind(h.PTY)).map(hMs);
+    const ice = hourSpans(hs, h => T(h) <= 0 && wetMs.some(t => t <= hMs(h) && hMs(h) - t <= 3 * 3600000));
+    const snowy = ice.some(s => s.hs.some(h => ptyKind(h.PTY) === 'snow' || ptyKind(h.PTY) === 'mix'));
+    const warn = ice.length ? `<div class="wxd-warn">❄ ${ice.map(spanText).join(', ')} 0° 이하 + ${snowy ? '눈·' : ''}젖은 노면 → 도로 결빙 주의</div>` : '';
+    const src = kma ? `기상청 단기예보 · ${+v.baseTime.slice(0, 2)}시 발표` : `${esc(OM_MODEL[wx.cs][1])} 모델`;
+    const note = ice.length ? '<div class="wxd-note">※ 결빙 주의는 기온과 비·눈 예보로 앱이 판단한 안내예요</div>' : '';
+    return `<div class="wx-det"><div class="wxd-t">📅 ${dayWord(ymd)} ${pm ? '오후' : '오전'} <small>${src}</small></div>${rows.map(([a, b]) => `<div class="wxd-r"><span>${a}</span><span>${b}</span></div>`).join('')}${warn}${note}</div>`;
+  }
+  // ---------- 4~10일 줄 자세히: 중기예보 오전·오후 + 기온 범위 + 지방청 중기 전망 글 ----------
+  //   전망 글(getMidFcst)은 줄을 누를 때 지역마다 한 번 받음 (06시·18시 발표, 30분 동안 다시 받지 않음)
+  wx.msvErr = {};
+  const MSV_NAME = { 109: '서울·인천·경기', 133: '대전·세종·충남', 146: '전북', 156: '광주·전남' };
+  const midSvStn = name => BRF_STN[WC[name][3]] || 108;
+  const midSv = stn => brfGet('msv' + stn, async sig => {
+    const now = new Date();
+    for (let back = 0; back < 2; back++) for (const hh of ['18', '06']) {
+      const d = new Date(now); d.setDate(d.getDate() - back); d.setHours(+hh, 30, 0, 0); if (d > now) continue;
+      const tm = ymdOf(d) + hh + '00';
+      try { const [it] = await wxGet('MidFcstInfoService/getMidFcst', { numOfRows: 1, stnId: stn, tmFc: tm }, sig); if (it && it.wfSv) return { tm, text: String(it.wfSv) }; }
+      catch (e) { if (isAbort(e) || e.fatal) throw e; }
+    }
+    return { tm: '', text: '' };
+  });
+  function wxMidDetHtml(name, ymd) {
+    const c = WC[name], m = wx.cs === 'kma' && wx.mid.get(c[2] + '|' + c[3]); if (!m) return '';
+    const base = new Date(+m.tmFc.slice(0, 4), +m.tmFc.slice(4, 6) - 1, +m.tmFc.slice(6, 8));
+    const n = Math.round((new Date(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8)) - base) / 86400000);
+    const L = m.ld, A = m.ta; if (A['taMin' + n] == null) return '';
+    const wfL = (wf, rn) => `${wf ? esc(wf) : '-'}${rn != null && rn !== '' ? ` · 강수확률 ${rn}%` : ''}`;
+    const rows = [];
+    if (L['wf' + n + 'Am'] || L['rnSt' + n + 'Am'] != null) { rows.push(['오전', wfL(L['wf' + n + 'Am'], L['rnSt' + n + 'Am'])]); rows.push(['오후', wfL(L['wf' + n + 'Pm'], L['rnSt' + n + 'Pm'])]); }
+    else rows.push(['날씨', wfL(L['wf' + n], L['rnSt' + n])]);
+    // 기온: 기상청이 함께 주는 범위(예상 폭)가 있으면 괄호로
+    //   Low·High는 기온 그 자체(예: 4° → 3~5°). 8일 뒤부터는 비어 0으로 와서 7일 뒤까지만, 값을 감싸는 범위일 때만
+    const rng = (k, v) => { const a = +A[k + 'Low'], b = +A[k + 'High']; v = +v; return n <= 7 && !isNaN(a) && !isNaN(b) && a <= v && v <= b && a < b ? ` (${a}~${b}°)` : ''; };
+    rows.push(['기온', `최저 <b>${A['taMin' + n]}°</b>${rng('taMin' + n, A['taMin' + n])} · 최고 <b>${A['taMax' + n]}°</b>${rng('taMax' + n, A['taMax' + n])}`]);
+    // 전망 글: 이 날짜가 나오는 줄만 (없으면 글 전체)
+    const stn = midSvStn(name), sv = brfVal('msv' + stn);
+    let out = '';
+    if (sv === undefined) out = wx.msvErr[stn] ? `⚠ 전망 글을 받지 못했어요 (${esc(wx.msvErr[stn])})` : '전망 글 받는 중…';
+    else if (!sv.text) out = '전망 글이 아직 없어요';
+    else {
+      const lines = sv.text.split(/\r?\n|(?=○)/).map(s => s.trim()).filter(Boolean);
+      // 이 날짜가 나오는 줄 + 날짜 없이 기간 전체를 말하는 줄 (다른 날짜만 말하는 줄은 뺌)
+      const day = +ymd.slice(6, 8), re = new RegExp(`(^|[^\\d])${day}일`);
+      const hit = lines.filter(l => re.test(l) || !/\d+일/.test(l));
+      out = (hit.length ? hit : lines).map(l => `<div${re.test(l) ? ' class="wxd-hit"' : ''}>${esc(l)}</div>`).join('') + (hit.length ? '' : '<div class="wxd-note">(이 날짜만 따로 나온 줄이 없어 전체 글)</div>');
+    }
+    return `<div class="wx-det"><div class="wxd-t">📅 ${dateLabel(ymd)} <small>기상청 중기예보 · ${+m.tmFc.slice(8, 10)}시 발표</small></div>${rows.map(([a, b]) => `<div class="wxd-r"><span>${a}</span><span>${b}</span></div>`).join('')}
+      <div class="wxd-sv"><div class="wxd-svt">📝 중기 전망 · ${MSV_NAME[stn] || '전국'}${sv && sv.tm ? ` <small>${brfTm(sv.tm)}</small>` : ''}</div>${out}</div></div>`;
+  }
+  // 중기 줄을 누르면 전망 글을 받고, 오면 상자만 다시
+  function wxMidSvLoad(el, name) {
+    const stn = midSvStn(name); delete wx.msvErr[stn];
+    midSv(stn).then(() => {}, e => { if (!isAbort(e)) wx.msvErr[stn] = e.message || '오류'; })
+      .then(() => { if (mapSheet.el === el && mapSheet.wx === name && wx.det && wx.det.k.startsWith('m:')) wxDetPlace(el, name); });
+  }
   // 도시 창 다시 그리기: 시간별 띠의 옆으로 넘긴 자리·창 스크롤은 그대로, 고른 칸이 있으면 그 줄 아래에 자세히
   function wxCityRender(el, name) {
     const strips = [...el.querySelectorAll('.wx-hours')].map(s => s.scrollLeft), top = el.scrollTop;
@@ -8003,12 +8113,13 @@
   }
   function wxDetPlace(el, name) {
     const old = el.querySelector('.wx-det'); if (old) old.remove();
-    el.querySelectorAll('.wx-h.sel').forEach(x => x.classList.remove('sel'));
+    el.querySelectorAll('[data-wxd].sel').forEach(x => x.classList.remove('sel'));
     const d = wx.det; if (!d || d.city !== name) return;
     const cell = el.querySelector(`[data-wxd="${d.k}"]`), html = cell && wxDetHtml(name, d.k);
     if (!html) { wx.det = null; return; } // 그 시간이 지나 칸이 없어지면 접음
     cell.classList.add('sel');
-    cell.closest('.wx-hours').insertAdjacentHTML('afterend', html);
+    // 시간별 칸은 그 띠 아래, 오전·오후 칸과 4~10일 줄은 그 표 아래
+    cell.closest('.wx-hours, table').insertAdjacentHTML('afterend', html);
   }
   // 경로 띠·도시 표에 쓸 그 시간 날씨
   function wxAt(g, time) {
@@ -8144,7 +8255,11 @@
       const s = e.target.closest('[data-wsrc]'); if (s) { wxCitySrc(name, s.dataset.wsrc); return; } // 기상청 | 유럽 | 미국 | 일본 (이 창만 바뀜)
       // 시간별 칸: 그 줄 아래에 자세히 (같은 칸을 다시 누르면 접기). 창 전체를 다시 그리지 않고 상자만
       const hc = e.target.closest('[data-wxd]');
-      if (hc) { const k = hc.dataset.wxd; wx.det = wx.det && wx.det.city === name && wx.det.k === k ? null : { city: name, k }; wxDetPlace(el, name); return; }
+      if (hc) {
+        const k = hc.dataset.wxd; wx.det = wx.det && wx.det.city === name && wx.det.k === k ? null : { city: name, k }; wxDetPlace(el, name);
+        if (wx.det && k.startsWith('m:')) wxMidSvLoad(el, name); // 중기 전망 글은 누를 때 받음 (30분 안에 받은 글이면 그대로)
+        return;
+      }
       // 📋 기상청 브리핑: 펼치고 접기 (펼칠 때 받음) / 🔊 듣기: 받은 뒤 읽기
       if (e.target.closest('[data-rdr]')) { rdrOpen({ wx: name, cs: wx.cs, brf: wx.brfOpen === name }); return; }
       if (e.target.closest('[data-brf]')) { wx.brfOpen = wx.brfOpen === name ? null : name; mapWeatherPaint(); if (wx.brfOpen) brfLoad(name); return; }
@@ -8184,7 +8299,8 @@
   const PROV = { sudo: ['서울', '인천', '경기'], cn: ['충청남도', '대전', '세종'], jb: ['전라북도', '전북'], gj: ['광주', '전라남도'] }; // 이 도시가 속한 시·도 특보만
   const wxWarnLine = name => { const c = WC[name], warn = wx.warn && wx.warn.lines.filter(l => l.includes(name) || (PROV[c[3]] || []).some(p => l.includes(p))); return warn && warn.length ? `<div class="wx-warnline">⚠ ${esc(warn.join(' / '))}</div>` : ''; };
   const wxPopText = p => p.pop == null ? '–' : p.pop + '%';
-  const wxCell = p => !p ? '<td class="none">-</td>' : `<td><span class="ic">${p.icon}</span><b>${isFinite(p.tmin) ? (p.tmin === p.tmax ? Math.round(p.tmin) : Math.round(p.tmin) + '~' + Math.round(p.tmax)) + '°' : ''}</b><small>${wxPopText(p)}${amtText(p.rain, p.snow) ? ' · ' + amtText(p.rain, p.snow) : ''}</small></td>`;
+  // k: 누르면 자세히 볼 칸 이름 ('p:날짜:am|pm')
+  const wxCell = (p, k) => !p ? '<td class="none">-</td>' : `<td${k ? ` data-wxd="${k}"` : ''}><span class="ic">${p.icon}</span><b>${isFinite(p.tmin) ? (p.tmin === p.tmax ? Math.round(p.tmin) : Math.round(p.tmin) + '~' + Math.round(p.tmax)) + '°' : ''}</b><small>${wxPopText(p)}${amtText(p.rain, p.snow) ? ' · ' + amtText(p.rain, p.snow) : ''}</small></td>`;
   const wxHourStrip = hours => hours.filter(h => +h.time % 300 === 0 && h.TMP != null && (h.date + h.time) >= ymdOf(new Date()) + p2(new Date().getHours()) + '00').slice(0, 30).map(h => {
     const k = ptyKind(h.PTY), a = amtText(wxAmt(h.PCP), wxAmt(h.SNO));
     return `<div class="wx-h" data-wxd="v:${h.date + h.time}"><small>${h.time === '0000' ? dateLabel(h.date).replace(/\(.\)/, '') : +h.time.slice(0, 2) + '시'}</small><span class="ic">${wxIcon(k, h.SKY, +h.time.slice(0, 2))}</span><b>${Math.round(+h.TMP)}°</b><small>${a || (h.POP ? h.POP + '%' : '')}</small></div>`;
@@ -8199,7 +8315,7 @@
     const days = [];
     for (let n = 0; n < 10; n++) {
       const d = dayAfter(n); if (hs.filter(h => h.date === d).length < (n ? 20 : 1)) continue; // 오늘은 남은 시간만 있어도
-      days.push(`<tr><th>${n < 4 ? `${NAMES[n]}<small>${dateLabel(d)}</small>` : dateLabel(d)}</th>${wxCell(wxPeriod(hs, d, false))}${wxCell(wxPeriod(hs, d, true))}</tr>`);
+      days.push(`<tr><th>${n < 4 ? `${NAMES[n]}<small>${dateLabel(d)}</small>` : dateLabel(d)}</th>${wxCell(wxPeriod(hs, d, false), `p:${d}:am`)}${wxCell(wxPeriod(hs, d, true), `p:${d}:pm`)}</tr>`);
     }
     const hrs = wxHourStrip(hs), at = new Date(c.t);
     return `${head}<div class="wx-body">${wxNowLine(omNow(name, 0, src))}
@@ -8219,7 +8335,7 @@
     const fullDay = d => { if (!v) return false; const hs = v.hours.filter(h => h.date === d && h.TMP != null); return hs.length >= 8 && hs.some(h => +h.time <= 300) && hs.some(h => +h.time >= 2100); };
     const dayN = [0, 1, 2, 3, 4].filter(n => n < 3 || fullDay(dayAfter(n)));
     const lastShort = dayAfter(dayN[dayN.length - 1]);
-    const days = dayN.map(n => { const d = dayAfter(n); return `<tr><th>${['오늘', '내일', '모레', '글피', '그글피'][n]}<small>${dateLabel(d)}</small></th>${cell(v && wxPeriod(v.hours, d, false))}${cell(v && wxPeriod(v.hours, d, true))}</tr>`; }).join('');
+    const days = dayN.map(n => { const d = dayAfter(n); return `<tr><th>${['오늘', '내일', '모레', '글피', '그글피'][n]}<small>${dateLabel(d)}</small></th>${cell(v && wxPeriod(v.hours, d, false), `p:${d}:am`)}${cell(v && wxPeriod(v.hours, d, true), `p:${d}:pm`)}</tr>`; }).join('');
     // 초단기예보 앞으로 6시간(1시간 간격). 3시간 간격 띠는 그 뒤부터 (겹치지 않게)
     const uh = wxUltraHours(g), usum = wxUltraSummary(uh), obs = uh.length ? wxNcstCell(g) : '', nc = obs && wx.ncst.get(gkey(g));
     const after3 = uh.length ? uh[uh.length - 1].date + uh[uh.length - 1].time : '';
@@ -8234,7 +8350,7 @@
         const d = new Date(base); d.setDate(d.getDate() + n); const ymd = ymdOf(d);
         if (ymd <= last || m.ta['taMin' + n] == null) continue;
         const L = m.ld, am = L['wf' + n + 'Am'] || L['wf' + n], pm = L['wf' + n + 'Pm'] || L['wf' + n], ra = L['rnSt' + n + 'Am'] ?? L['rnSt' + n], rp = L['rnSt' + n + 'Pm'] ?? L['rnSt' + n];
-        mid += `<tr><th>${dateLabel(ymd)}</th><td><span class="ic">${wfIcon(am)}</span><small>${am || ''} ${ra != null ? ra + '%' : ''}</small></td><td><span class="ic">${wfIcon(pm)}</span><small>${pm || ''} ${rp != null ? rp + '%' : ''}</small></td><td><b>${m.ta['taMin' + n]}~${m.ta['taMax' + n]}°</b></td></tr>`;
+        mid += `<tr data-wxd="m:${ymd}"><th>${dateLabel(ymd)}</th><td><span class="ic">${wfIcon(am)}</span><small>${am || ''} ${ra != null ? ra + '%' : ''}</small></td><td><span class="ic">${wfIcon(pm)}</span><small>${pm || ''} ${rp != null ? rp + '%' : ''}</small></td><td><b>${m.ta['taMin' + n]}~${m.ta['taMax' + n]}°</b></td></tr>`;
       }
     }
     return `<div class="ms-head"><b>${esc(wxFavLabel(name))} 날씨</b>${wxFavBtn(name)}<button class="ms-x" title="닫기">✕</button></div>${wxSrcTabs()}${brfCity(name)}<div class="wx-body">
