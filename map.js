@@ -484,7 +484,8 @@
   // 가운데 빨간 점은 따로 이름표·랜드마크보다 위층에 (rTop)
   let rTopG = null, rTop = null;
   // 📏 거리: dsA·dsB = 고른 두 곳 { name, addr, lat, lng }, dsOn = 지도에 그리는 중, dsSlot = 다음에 넣을 칸('a'|'b', 칸을 눌렀을 때)
-  let dsA = null, dsB = null, dsOn = false, dsSlot = null, dsRes = null, dsMsg = '', dsBusy = false, dsEl = null;
+  // dsResSlot = 지금 보이는 검색 결과를 검색한 칸
+  let dsA = null, dsB = null, dsOn = false, dsSlot = null, dsRes = null, dsResSlot = null, dsMsg = '', dsBusy = false, dsEl = null;
   let dsG = null, dsLh = null, dsL = null, dsT = null, dsPA = null, dsPB = null;
   // 광주 지도 표시 지점 [이름, 위도, 경도, 아이콘] (집·자동차매매단지는 아래 랜드마크로)
   const GJ_POI = [['광주시청', 35.1601, 126.8515, '🏛']];
@@ -1026,7 +1027,10 @@
   async function plSearch(q) {
     const sv = await kkLoad();
     const ask = f => new Promise(r => { try { f((d, st) => r(st === sv.Status.OK ? d : st === sv.Status.ZERO_RESULT ? [] : null)); } catch { r(null); } });
-    const [a, b] = await Promise.all([ask(cb => new sv.Geocoder().addressSearch(q, cb, { size: 5 })), ask(cb => new sv.Places().keywordSearch(q, cb, { size: 15 }))]);
+    // 두 검색을 같이 보내되, 12초 안에 답이 없으면 '검색이 안 돼요' (계속 '검색 중…'으로 남지 않게)
+    let to = 0;
+    const late = new Promise((_, no) => { to = setTimeout(() => no(new Error('timeout')), 12000); });
+    const [a, b] = await Promise.race([Promise.all([ask(cb => new sv.Geocoder().addressSearch(q, cb, { size: 5 })), ask(cb => new sv.Places().keywordSearch(q, cb, { size: 15 }))]), late]).finally(() => clearTimeout(to));
     if (a == null && b == null) throw new Error('search');
     const out = [];
     for (const d of a || []) { const ra = d.road_address; out.push({ name: (ra && ra.building_name) || d.address_name, addr: ra ? ra.address_name : d.address_name, lat: +d.y, lng: +d.x }); }
@@ -1042,7 +1046,7 @@
       e.preventDefault();
       const q = inp.value.trim(); if (!q || plBusy) return;
       inp.blur(); plBusy = true; plRes = null; plMsg = '검색 중…'; plRender();
-      try { plRes = await plSearch(q); plMsg = plRes.length ? '' : `"${q}" 검색 결과가 없어요`; }
+      try { plRes = await plSearch(q); plMsg = plRes.length ? '' : `"${escH(q)}" 검색 결과가 없어요`; }
       catch { plRes = null; plMsg = 'ERR검색이 안 돼요. 인터넷 연결을 확인하거나 잠시 뒤 다시 해 보세요.<br><small>(계속 안 되면 카카오 개발자 사이트에 이 앱 주소가 등록됐는지 확인)</small>'; }
       plBusy = false; plRender();
     });
@@ -1890,7 +1894,7 @@
     const q = { name: p.name, addr: p.addr || '', lat: +(+p.lat).toFixed(6), lng: +(+p.lng).toFixed(6) };
     dsPut(s, q);
     if (keep) { dsRecent = [q, ...dsRecent.filter(r => !(r.name === q.name && r.addr === q.addr))].slice(0, DS_MAX); dsSave(); }
-    dsRes = null; dsMsg = ''; dsSlot = null;
+    dsRes = null; dsResSlot = null; dsMsg = ''; dsSlot = null;
     if (dsA && dsB) { dsOpen(false); dsShow(); } else dsRender();
   }
   // 📍 내 위치: 받아 둔 위치가 없으면 한 번 받음
@@ -1923,12 +1927,12 @@
   function dsBtnUi() {
     if (!togEl) return;
     const b = togEl.querySelector('[data-tg="dst"]'), x = togEl.querySelector('.dsx'); if (!b) return;
-    b.classList.toggle('on', dsOn); b.lastChild.textContent = dsOn ? `${fmtKm(llKm(dsA, dsB))}km` : '거리';
+    b.classList.toggle('on', dsOn); b.lastChild.textContent = dsOn && dsA && dsB ? `${fmtKm(llKm(dsA, dsB))}km` : '거리';
     x.hidden = !dsOn;
   }
   function dsOpen(on) {
     if (!dsEl) return;
-    if (on) { plOpen(false); plCard(null); dsRes = null; dsMsg = ''; dsSlot = null; dsRender(); }
+    if (on) { plOpen(false); plCard(null); dsRes = null; dsResSlot = null; dsMsg = ''; dsSlot = null; dsRender(); }
     else dsEl.querySelectorAll('input').forEach(i => i.blur());
     dsEl.hidden = !on;
   }
@@ -1937,7 +1941,7 @@
     const to = (dsSlot || (!dsA ? 'a' : 'b')).toUpperCase();
     let h = `<div class="ds-q"><span>빠른 선택</span><button type="button" data-dme>📍 내 위치</button></div>`;
     if (dsMsg) h += `<div class="pl-msg${dsMsg.startsWith('ERR') ? ' err' : ''}">${dsMsg.replace(/^ERR/, '')}</div>`;
-    if (dsRes && dsRes.length) h += `<div class="pl-sub">검색 결과 · 눌러서 ${to}에 넣기</div>` + dsRes.map((r, i) => { const out = !plIn(r); return `<div class="pl-row${out ? ' out' : ''}"><button type="button" class="pl-it" data-dr="${i}"><b>${escH(r.name)}</b><small>${out ? '<i>지도 범위 밖</i> · ' : r.cat ? `<i>${escH(r.cat)}</i> · ` : ''}${escH(r.addr)}</small></button></div>`; }).join('');
+    if (dsRes && dsRes.length) h += `<div class="pl-sub">검색 결과 · 눌러서 ${(dsResSlot || to).toUpperCase()}에 넣기</div>` + dsRes.map((r, i) => { const out = !plIn(r); return `<div class="pl-row${out ? ' out' : ''}"><button type="button" class="pl-it" data-dr="${i}"><b>${escH(r.name)}</b><small>${out ? '<i>지도 범위 밖</i> · ' : r.cat ? `<i>${escH(r.cat)}</i> · ` : ''}${escH(r.addr)}</small></button></div>`; }).join('');
     h += `<div class="pl-sub">최근 검색${dsRecent.length ? ` · 눌러서 ${to}에 넣기` : ''}</div>`;
     h += dsRecent.length ? dsRecent.map((p, i) => `<div class="pl-row"><button type="button" class="pl-it" data-dh="${i}"><b>${escH(p.name)}</b><small>${escH(p.addr)}</small></button><button type="button" class="pl-ic" data-dhx="${i}" aria-label="지우기">✕</button></div>`).join('')
       : '<div class="pl-msg">아직 없어요.<br>위에서 검색해서 고르면 여기에 남아요.</div>';
@@ -1952,14 +1956,20 @@
       // 고른 곳 이름을 고치면 그 칸은 다시 골라야 함
       inp.addEventListener('input', () => {
         const p = s === 'a' ? dsA : dsB;
-        if (p && inp.value !== p.name) { if (s === 'a') dsA = null; else dsB = null; inp.classList.remove('set'); }
-        if (!inp.value.trim() && (dsRes || dsMsg)) { dsRes = null; dsMsg = ''; dsRender(); }
+        if (p && inp.value !== p.name) {
+          if (s === 'a') dsA = null; else dsB = null;
+          inp.classList.remove('set');
+          // 지도에 그리던 거리는 숨김 (두 곳이 다시 정해지면 다시 그림). 고치지 않은 칸은 그대로
+          if (dsOn) { dsOn = false; if (dsG) dsG.style.display = 'none'; dsBtnUi(); }
+        }
+        if (!inp.value.trim() && (dsRes || dsMsg)) { dsRes = null; dsResSlot = null; dsMsg = ''; dsRender(); }
       });
       f.addEventListener('submit', async e => {
         e.preventDefault();
         const q = inp.value.trim(); if (!q || dsBusy) return;
-        dsSlot = s; inp.blur(); dsBusy = true; dsRes = null; dsMsg = '검색 중…'; dsRender();
-        try { dsRes = await plSearch(q); dsMsg = dsRes.length ? '' : `"${q}" 검색 결과가 없어요`; }
+        // 검색 결과는 검색한 칸(dsResSlot)에 넣음 (기다리는 동안 다른 칸을 눌러도)
+        dsSlot = s; dsResSlot = s; inp.blur(); dsBusy = true; dsRes = null; dsMsg = '검색 중…'; dsRender();
+        try { dsRes = await plSearch(q); dsMsg = dsRes.length ? '' : `"${escH(q)}" 검색 결과가 없어요`; }
         catch { dsRes = null; dsMsg = 'ERR검색이 안 돼요. 인터넷 연결을 확인하거나 잠시 뒤 다시 해 보세요.'; }
         dsBusy = false; dsRender();
       });
@@ -1969,13 +1979,14 @@
       const d = b.dataset;
       if (d.q === 'x') return dsOpen(false);
       if ('dme' in d) return dsMe();
-      if (d.dr != null) return dsPick(dsRes && dsRes[+d.dr], true);
+      if (d.dr != null) { if (dsResSlot) dsSlot = dsResSlot; return dsPick(dsRes && dsRes[+d.dr], true); }
       if (d.dh != null) return dsPick(dsRecent[+d.dh], true);
       if (d.dhx != null) { dsRecent.splice(+d.dhx, 1); dsSave(); dsRender(); }
     });
   }
   // 두 곳이 다 들어가는 가장 작은 지도로 가서, 둘이 화면에 다 보이게 (위 버튼 줄·아래 범례는 피함)
   function dsFit() {
+    if (!dsA || !dsB) return;
     const L = ['seoul', 'incheon', 'suwon', 'gwangju', 'sudo'].find(n => inBox(n, dsA.lat, dsA.lng, 0) && inBox(n, dsB.lat, dsB.lng, 0)) || 'korea';
     if (!ensureLayer(L)) {
       if (ctx.needLayer) { toast(`${LNAME[L]} 지도 받는 중…`); ctx.needLayer(L).then(() => { if (dsOn && ensureLayer(L)) dsFit(); }, () => toast(`${LNAME[L]} 지도를 받지 못했어요`)); }
