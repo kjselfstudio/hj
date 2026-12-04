@@ -574,8 +574,9 @@
   /* ===== 🧾 오더 길찾기 ===== */
   body.ord-mode #favs, body.ord-mode #route, body.ord-mode #player, body.ord-mode #feed, body.ord-mode #menuTools, body.ord-mode #bg { display: none !important; }
   #ord { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
-  .ord-tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
-  .ord-tools .btn { padding: 9px 13px; font-size: 14px; }
+  .ord-tools { display: flex; gap: 5px; padding: 8px 10px; }
+  .ord-tools .btn { flex: 1 1 auto; min-width: 0; padding: 9px 4px; font-size: 13px; white-space: nowrap; letter-spacing: -.3px; }
+  .ord-tools #ordRe { flex: 0 0 auto; padding: 9px 10px; }
   .ord-tools .btn.danger { color: var(--live); font-weight: 700; }
   /* 저장칸: 노란 폴더 안에 번호, 아래에 날짜·건수. ✕는 오른쪽 위 모서리 */
   .ord-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; padding: 12px 12px 2px; }
@@ -968,10 +969,11 @@
     <!-- 저장칸 5개: 저장된 칸을 누르면 불러오기, ✕는 그 칸 지우기 (저장은 💾 저장 버튼으로만) -->
     <div class="ord-slots" id="ordSlots"></div>
     <div class="ord-tools">
-      <button class="btn" id="ordShotBtn">📂 파일 업로드</button>
+      <!-- 한 줄: [📂 업로드][📋 붙여넣기][💾 저장][↻][전체삭제] (전체삭제는 실수로 안 누르게 맨 끝) -->
+      <button class="btn" id="ordShotBtn" title="파일 업로드">📂 업로드</button>
       <button class="btn" id="ordPasteBtn">📋 붙여넣기</button>
-      <button class="btn" id="ordRe" title="시간 다시 계산">↻</button>
       <button class="btn save" id="ordSaveBtn" title="지금 오더를 빈 저장칸에">💾 저장</button>
+      <button class="btn" id="ordRe" title="시간 다시 계산">↻</button>
       <button class="btn danger" id="ordClear" title="오더 모두 지우기">전체삭제</button>
       <input type="file" id="ordShot" accept="image/*" multiple hidden>
     </div>
@@ -4656,7 +4658,7 @@
   // off: 예약 출발 시각을 옮긴 분, gap: 다음 오더까지 'car'면 차량
   const ordKeep = o => ({ id: o.id, date: o.date || '', time: o.time || '', dep: o.dep || '', off: o.off || 0, gap: o.gap || '', from: o.from, to: o.to });
   const ordSave = () => store.set(ORD_LS, ord.list.map(ordKeep));
-  const ordUiSave = () => store.set(ORD_UI, { more: [...ord.more].slice(-30), busSort, slot: ord.slot, start: ord.start, meMode: ord.meMode });
+  const ordUiSave = () => store.set(ORD_UI, { more: [...ord.more].slice(-30), busSort, slot: ord.slot, src: ord.start, meMode: ord.meMode });
   // 자동차 시간도 휴대폰에 저장: 다시 켜면 바로 보이고, 20분 지난 것만 새로 받음
   const CAR_LS = 'order.car', CAR_KEEP = 12 * 3600000;
   function carCacheSet(k, data) {
@@ -5244,7 +5246,8 @@
   }
   // 🏠 집: 지도(광주)의 HOME 자리 (삼능아파트). [📍 내 위치 | 🏠 집]으로 번갈아 고름, 고른 쪽은 기억
   const HOME = { q: '집', lat: 35.18663, lng: 126.83777, st: 'ok' };
-  ord.start = ordUi0.start === 'home' ? 'home' : 'me';
+  // 처음은 🏠 집, 고른 쪽은 기억 (예전 'start' 값은 그때 기본이 내 위치였어서 안 씀)
+  ord.start = ordUi0.src === 'me' ? 'me' : 'home';
   // 내 위치/집 → 오더 1 출발지: 'bus' 대중교통 / 'car' 차량 (기억)
   ord.meMode = ordUi0.meMode === 'car' ? 'car' : 'bus';
   const startPt = () => ord.start === 'home' ? HOME : ord.me;
@@ -5257,7 +5260,7 @@
     const first = ord.list[0]; if (!first || !first.from.q || !isGwangju(first.from)) return '';
     const home = ord.start === 'home';
     // 문장 맨 앞 [📍 내 위치 | 🏠 집]: 둘 다 보이고 고른 쪽만 파랗게. 누르는 쪽으로 왔다 갔다
-    const seg = `<span class="ord-seg"><span class="${home ? '' : 'on'}" data-src="me">📍 내 위치</span><span class="${home ? 'on' : ''}" data-src="home">🏠 집</span></span>`;
+    const seg = `<span class="ord-seg"><span class="${home ? 'on' : ''}" data-src="home">🏠 집</span><span class="${home ? '' : 'on'}" data-src="me">📍 내 위치</span></span>`;
     const car = ord.meMode === 'car', f = first.from, sp = startPt();
     const err = ord.meErr && !home ? `<div class="ord-note" style="margin-left:0">⚠ ${esc(ord.meErr)}</div>` : '';
     // 대중교통·차량 모두 같은 모양: 맨 위 [🚌 대중교통 | 🚗 차량] / 그 밑 [📍 내 위치 | 🏠 집]에서 오더 1 출발지까지 / 그 아래 내용만 바뀜
