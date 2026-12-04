@@ -1052,10 +1052,12 @@
     plEl.querySelector('.pl-bd').innerHTML = h;
   }
   const plIn = r => inBox('korea', r.lat, r.lng, 0);
-  function plAdd(r) {
+  // 확인 창: 앱 안 팝업(index.html의 appAsk)으로. 없으면 휴대폰 기본 창
+  const ask = o => window.appAsk ? window.appAsk(o) : Promise.resolve(o.input != null ? prompt(o.title, o.input) : confirm(o.title));
+  async function plAdd(r) {
     if (!r) return;
     if (!plIn(r)) return toast('지도에 없는 곳이에요 (서울·인천·수원 ~ 광주 구간만)');
-    let name = prompt('지도에 보일 이름', r.name);
+    let name = await ask({ icon: '📍', title: '지도에 보일 이름', input: r.name });
     if (name == null) return;
     name = name.trim().slice(0, 30) || r.name;
     const p = { id: 'p' + Date.now().toString(36), name, addr: r.addr, lat: +r.lat.toFixed(6), lng: +r.lng.toFixed(6) };
@@ -1063,14 +1065,14 @@
     plRes = null; plMsg = ''; plEl.querySelector('input').value = ''; plRender();
     toast(`📍 ${name} 추가했어요`);
   }
-  function plRename(p) {
-    const name = prompt('이름 바꾸기', p.name);
+  async function plRename(p) {
+    const name = await ask({ icon: '✏️', title: '이름 바꾸기', input: p.name });
     if (name == null || !name.trim()) return;
     p.name = name.trim().slice(0, 30); plSave(); placeSync(); plRender();
     if (pcPlace === p) plCard(p);
   }
-  function plDel(p) {
-    if (!confirm(`📍 "${p.name}"을(를) 지울까요?`)) return;
+  async function plDel(p) {
+    if (!(await ask({ icon: '🗑️', danger: true, title: `"${p.name}"을(를) 지울까요?` }))) return;
     places = places.filter(q => q !== p); plSave(); placeSync(); plRender();
     if (pcPlace === p) plCard(null);
     toast(`📍 ${p.name} 지웠어요`);
