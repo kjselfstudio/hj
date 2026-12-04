@@ -101,6 +101,8 @@
   .chip .arrow { color: var(--ev); margin: 0 3px; }
   #evTrips .chip.on { background: var(--ev); border-color: var(--ev); color: #04210f; }
   #evTrips .chip.on .arrow { color: #0a6b35; }
+  /* 즐겨찾기 버튼은 개수가 몇이든(0개면 숫자 없음) 폭이 같게: 휴게소·충전소 탭을 바꿔도 뒤 버튼들이 같은 자리 */
+  .chip.fav-chip small { display: inline-block; min-width: 2ch; font-variant-numeric: tabular-nums; text-align: left; }
   #evTrips .chip.fav-chip.on, #foodTrips .chip.fav-chip.on { background: var(--accent); border-color: var(--accent); color: #000; }
   .menus .gap { flex: none; width: 1px; background: var(--line); margin: 4px 2px; }
   #evRoutes .chip.on { background: var(--text); border-color: var(--text); color: var(--bg); }
@@ -2920,7 +2922,7 @@
 
   function renderEvMenus() {
     const trip = (o, d) => `<button class="chip ${ev.trip === o + '|' + d ? 'on' : ''}" data-trip="${o}|${d}">${d === 'up' ? `광주<span class="arrow">→</span>${o}` : `${o}<span class="arrow">→</span>광주`} <small>${d === 'up' ? '상행' : '하행'}</small></button>`;
-    const favChip = `<button class="chip fav-chip ${isEvFavView() ? 'on' : ''}" data-trip="fav">⭐ 즐겨찾기${evFavCount() ? `<small>${evFavCount()}</small>` : ''}</button>`;
+    const favChip = `<button class="chip fav-chip ${isEvFavView() ? 'on' : ''}" data-trip="fav">⭐ 즐겨찾기<small>${evFavCount() || ''}</small></button>`;
     $('#evTrips').innerHTML = favChip + '<span class="gap"></span>' + ORIGINS.map(o => trip(o, 'down')).join('') + '<span class="gap"></span>' + ORIGINS.map(o => trip(o, 'up')).join('');
     $('#evRoutes').hidden = isEvFavView();
     const cur = evRoute(), up = evDir() === 'up';
@@ -4325,7 +4327,7 @@
   }
   function renderFoodMenus() {
     const trip = (o, d) => `<button class="chip ${!food.favView && food.trip === o + '|' + d ? 'on' : ''}" data-ftrip="${o}|${d}">${d === 'up' ? `광주<span class="arrow">→</span>${o}` : `${o}<span class="arrow">→</span>광주`} <small>${d === 'up' ? '상행' : '하행'}</small></button>`;
-    const favChip = `<button class="chip fav-chip ${food.favView ? 'on' : ''}" data-ftrip="fav">⭐ 즐겨찾기${food.favs.length ? `<small>${food.favs.length}</small>` : ''}</button>`;
+    const favChip = `<button class="chip fav-chip ${food.favView ? 'on' : ''}" data-ftrip="fav">⭐ 즐겨찾기<small>${food.favs.length || ''}</small></button>`;
     $('#foodTrips').innerHTML = favChip + '<span class="gap"></span>' + ORIGINS.map(o => trip(o, 'down')).join('') + '<span class="gap"></span>' + ORIGINS.map(o => trip(o, 'up')).join('');
     const cur = foodRoute(), d = foodDir();
     $('#foodRoutes').hidden = food.favView || state.mode !== 'food'; // 즐겨찾기 화면에는 경로 고르기가 필요 없음
@@ -5565,7 +5567,8 @@
       : `tmap://${q}`;
   }
   // 카드 아래 한 줄: 🚗 [카카오][네이버][티맵]  (띄고) [네이버대중교통] / 🚌 [카카오]  (띄고) [네이버대중교통]
-  const mapLinks = (kind, a, b) => `<div class="ord-as"><a class="ord-a" href="${kakaoLink(kind, a, b)}" target="_blank" rel="noopener">카카오</a>`
+  // 대중교통 구간의 카카오 버튼은 '카카오대중교통' (네이버대중교통과 이름을 맞춤)
+  const mapLinks = (kind, a, b) => `<div class="ord-as"><a class="ord-a" href="${kakaoLink(kind, a, b)}" target="_blank" rel="noopener">${kind === 'car' ? '카카오' : '카카오대중교통'}</a>`
     + (kind === 'car' ? `<a class="ord-a nv" href="${esc(naverLink('car', a, b))}">네이버</a><a class="ord-a tm" href="${esc(tmapLink(a, b))}">티맵</a>` : '')
     + `<a class="ord-a nv pub" href="${esc(naverLink('bus', a, b))}">네이버대중교통</a></div>`;
   function ptRow(o, which, label) {
