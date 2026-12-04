@@ -577,15 +577,20 @@
   .ord-tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
   .ord-tools .btn { padding: 9px 13px; font-size: 14px; }
   .ord-tools .btn.danger { color: var(--live); font-weight: 700; }
-  .ord-slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; padding: 8px 12px 0; }
-  .ord-slots .slot { display: flex; align-items: stretch; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); overflow: hidden; }
-  .ord-slots .slot.free { border-style: dashed; opacity: .5; }
+  /* 저장칸: 노란 폴더 안에 번호, 아래에 날짜·건수. ✕는 오른쪽 위 모서리 */
+  .ord-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; padding: 12px 12px 2px; }
+  .ord-slots .slot { position: relative; min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); }
+  .ord-slots .slot.free { border-style: dashed; background: none; }
   .ord-slots .slot.cur { border-color: #2f7bff; box-shadow: 0 0 0 1px #2f7bff inset; }
   .ord-slots button { background: none; border: 0; color: var(--text); font: inherit; cursor: pointer; }
-  .ord-slots .nm { flex: 1; min-width: 0; padding: 6px 2px 5px 6px; text-align: left; font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
-  .ord-slots .nm small { display: block; font-size: 10px; letter-spacing: -.3px; font-weight: 400; color: var(--muted, #8a93a6); overflow: hidden; text-overflow: ellipsis; }
-  .ord-slots .slot.free .nm { text-align: center; padding: 9px 2px; }
-  .ord-slots .x { padding: 0 5px 0 1px; font-size: 12px; color: var(--muted, #8a93a6); }
+  .ord-slots .nm { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 7px 2px 5px; }
+  .ord-slots .fd { position: relative; width: 44px; height: 34px; }
+  .ord-slots .fd svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ord-slots .fd b { position: absolute; left: 0; right: 0; top: 9px; text-align: center; font-size: 17px; font-weight: 900; color: #633806; }
+  .ord-slots .slot.free .fd b { color: var(--muted); font-weight: 700; }
+  .ord-slots .nm small { display: block; max-width: 100%; margin-top: 2px; font-size: 10.5px; letter-spacing: -.3px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ord-slots .x { position: absolute; top: -7px; right: -6px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 11px; line-height: 18px; padding: 0; text-align: center; }
+  .ord-tools .btn.save { background: #2f7bff; border-color: #2f7bff; color: #fff; font-weight: 700; }
   .ord-paste { padding: 0 12px 8px; }
   .ord-paste textarea { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 14px; line-height: 1.45; resize: vertical; }
   .ord-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
@@ -918,14 +923,13 @@
 
   <!-- 🧾 오더 길찾기: 오더 캡처·주소 → 구간별 🚗 자동차 / 🚌 대중교통 소요시간 -->
   <section id="ord" hidden>
-    <div class="ev-info"><div>🧾 주소 칸에 <b>상호나 주소</b>를 치면 카카오에서 찾아 줘요. 오더 캡처는 <b>파일 업로드</b>로 한꺼번에 넣을 수 있어요. 오더마다 🚗 출→도 시간, 오더 사이에 🚌 대중교통 경로가 나와요.</div></div>
-    <!-- 저장칸 5개: 빈 칸을 누르면 지금 오더를 저장, 저장된 칸을 누르면 불러오기, ✕는 그 칸 지우기 -->
+    <!-- 저장칸 5개: 저장된 칸을 누르면 불러오기, ✕는 그 칸 지우기 (저장은 💾 저장 버튼으로만) -->
     <div class="ord-slots" id="ordSlots"></div>
     <div class="ord-tools">
       <button class="btn" id="ordShotBtn">📂 파일 업로드</button>
       <button class="btn" id="ordPasteBtn">📋 붙여넣기</button>
       <button class="btn" id="ordRe" title="시간 다시 계산">↻</button>
-      <button class="btn" id="ordSaveBtn" title="지금 오더를 빈 저장칸에">💾 저장</button>
+      <button class="btn save" id="ordSaveBtn" title="지금 오더를 빈 저장칸에">💾 저장</button>
       <button class="btn danger" id="ordClear" title="오더 모두 지우기">전체삭제</button>
       <input type="file" id="ordShot" accept="image/*" multiple hidden>
     </div>
@@ -4554,7 +4558,7 @@
   };
   let ordSeq = Date.now();
   const ordSave = () => store.set(ORD_LS, ord.list.map(o => ({ id: o.id, date: o.date || '', time: o.time || '', from: o.from, to: o.to })));
-  const ordUiSave = () => store.set(ORD_UI, { more: [...ord.more].slice(-30), busAsk: [...ord.busAsk].slice(-30), busSort, slot: ord.slot });
+  const ordUiSave = () => store.set(ORD_UI, { more: [...ord.more].slice(-30), busAsk: [...ord.busAsk].slice(-30), busSort, slot: ord.slot, start: ord.start });
   // 자동차 시간도 휴대폰에 저장: 다시 켜면 바로 보이고, 20분 지난 것만 새로 받음
   const CAR_LS = 'order.car', CAR_KEEP = 12 * 3600000;
   function carCacheSet(k, data) {
@@ -4875,7 +4879,7 @@
   function ordLegs() {
     const legs = [];
     // 📍 내 위치 → 오더1 출발지 (버튼을 눌러 위치를 받았을 때만)
-    if (ord.me && ord.list[0]) legs.push({ kind: 'bus', a: ord.me, b: ord.list[0].from, i: -1 });
+    const sp = startPt(); if (sp && ord.list[0]) legs.push({ kind: 'bus', a: sp, b: ord.list[0].from, i: -1 });
     ord.list.forEach((o, i) => {
       legs.push({ kind: 'car', a: o.from, b: o.to, i });
       const nx = ord.list[i + 1];
@@ -5069,16 +5073,31 @@
     }, e => { ord.meBusy = false; ord.meErr = e.code === 1 ? '위치 권한을 허용해 주세요' : '위치를 받지 못했어요'; ordPaint(); },
     { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
   }
+  // 🏠 집: 지도(광주)의 HOME 자리 (삼능아파트). [📍 내 위치 | 🏠 집]으로 번갈아 고름, 고른 쪽은 기억
+  const HOME = { q: '집', lat: 35.18663, lng: 126.83777, st: 'ok' };
+  ord.start = ordUi0.start === 'home' ? 'home' : 'me';
+  const startPt = () => ord.start === 'home' ? HOME : ord.me;
   function meHtml() {
     const first = ord.list[0]; if (!first || !first.from.q) return '';
+    const home = ord.start === 'home';
+    const src = `<div class="ord-sort"><button class="${home ? '' : 'on'}" data-src="me">📍 내 위치</button><button class="${home ? 'on' : ''}" data-src="home">🏠 집</button></div>`;
     const btn = t => `<button class="ord-more" data-me>${t}</button>`;
-    const err = ord.meErr ? `<div class="ord-note" style="margin-left:0">⚠ ${esc(ord.meErr)}</div>` : '';
-    if (ord.meBusy) return `<div class="ord-gap">${btn('📍 위치 받는 중…')}</div>`;
-    // 옆 [네이버 대중교통으로 보기]: 출발지를 비워 두면 네이버 앱이 지금 위치에서 출발 (ODsay 안 씀)
+    const err = ord.meErr && !home ? `<div class="ord-note" style="margin-left:0">⚠ ${esc(ord.meErr)}</div>` : '';
+    if (ord.meBusy && !home) return `<div class="ord-gap">${src}${btn('📍 위치 받는 중…')}</div>`;
+    // 바로보기 버튼 + 옆 [네이버 대중교통으로 보기] (내 위치: 출발지를 비워 두면 네이버 앱이 지금 위치에서 출발 / 집: 집에서 출발)
     // 두 버튼 모두 정한 자리에서 두 줄로 (낱말 중간에서 끊기지 않게)
-    const nv = first.from.st === 'ok' ? `<a class="ord-a nv" href="${esc(naverLink('bus', null, first.from))}">네이버 대중교통<br>으로 보기</a>` : '';
-    if (!ord.me) return `<div class="ord-gap"><div class="ord-row" style="margin-top:0;align-items:stretch">${btn('📍 내 위치에서 오더 1 출발지까지<br>대중교통 바로보기').replace('class="ord-more"', 'class="ord-more" style="flex:1;margin-top:0;white-space:nowrap;line-height:1.45"')}${nv.replace('class="ord-a nv"', 'class="ord-a nv" style="display:flex;align-items:center;justify-content:center;line-height:1.35"')}</div>${err}</div>`;
-    return busHtml({ to: ord.me }, first).replace(/<\/div>$/, `${btn('📍 지금 위치로 다시')}${err}</div>`);
+    const ask = label => {
+      const nv = first.from.st === 'ok' ? `<a class="ord-a nv" href="${esc(naverLink('bus', home ? HOME : null, first.from))}" style="display:flex;align-items:center;justify-content:center;line-height:1.35">네이버 대중교통<br>으로 보기</a>` : '';
+      return `<div class="ord-gap">${src}<div class="ord-row" style="margin-top:0;align-items:stretch">${btn(label).replace('class="ord-more"', 'class="ord-more" style="flex:1;margin-top:0;white-space:nowrap;line-height:1.45"')}${nv}</div>${err}</div>`;
+    };
+    if (home) {
+      // 집: 아직 조회 안 한 구간이면 바로보기 버튼, 조회했거나 하루 저장해 둔 게 있으면 경로
+      const s = first.from.st === 'ok' ? legState('bus', HOME, first.from) : { st: 'ask' };
+      if (s.st === 'ask') return ask('🏠 집에서 오더 1 출발지까지<br>대중교통 바로보기');
+      return busHtml({ to: HOME }, first).replace('<div class="ord-gap">', `<div class="ord-gap">${src}`);
+    }
+    if (!ord.me) return ask('📍 내 위치에서 오더 1 출발지까지<br>대중교통 바로보기');
+    return busHtml({ to: ord.me }, first).replace('<div class="ord-gap">', `<div class="ord-gap">${src}`).replace(/<\/div>$/, `${btn('📍 지금 위치로 다시')}${err}</div>`);
   }
   function ordPaint() {
     const box = $('#ordList'); if (!box) return;
@@ -5132,12 +5151,14 @@
   const ordFilled = () => ord.list.filter(o => !ordBlank(o));
   // 저장해 둔 것과 같은 오더인지 (불러올 때 '지금 것이 사라져요' 물을지 정하려고)
   const ordSig = list => JSON.stringify(list.map(o => [o.date || '', o.time || '', o.from.q, o.to.q]));
+  // 폴더 그림 (저장된 칸은 노랑, 빈 칸은 점선)
+  const FOLDER = full => `<svg viewBox="0 0 44 34" aria-hidden="true"><path d="M2.5 6.5a3 3 0 0 1 3-3h10l3.5 4h19.5a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3h-33a3 3 0 0 1-3-3z" ${full ? 'fill="#FAC775" stroke="#BA7517"' : 'fill="none" stroke="currentColor" stroke-dasharray="3 2.5" opacity=".55"'} stroke-width="1.5"/></svg>`;
   function slotPaint() {
     const s = slotsGet();
     $('#ordSlots').innerHTML = s.map((v, i) => {
-      if (!v) return `<div class="slot free"><button class="nm" data-slot="${i}" title="지금 오더를 여기에 저장">저장${i + 1}</button></div>`;
+      if (!v) return `<div class="slot free"><button class="nm" data-slot="${i}" title="빈 칸"><span class="fd">${FOLDER(false)}<b>${i + 1}</b></span><small>비어 있음</small></button></div>`;
       const d = v.list.find(o => o.date), md = d ? d.date.slice(5).replace(/^0/, '').replace('-0', '-').replace('-', '/') : '';
-      return `<div class="slot${i === ord.slot ? ' cur' : ''}"><button class="nm" data-slot="${i}" title="불러오기">저장${i + 1}<small>${esc(md ? md + '·' : '')}${v.list.length}건</small></button><button class="x" data-slotx="${i}" title="저장${i + 1} 지우기">✕</button></div>`;
+      return `<div class="slot${i === ord.slot ? ' cur' : ''}"><button class="nm" data-slot="${i}" title="저장${i + 1} 불러오기"><span class="fd">${FOLDER(true)}<b>${i + 1}</b></span><small>${esc(md ? md + '·' : '')}${v.list.length}건</small></button><button class="x" data-slotx="${i}" title="저장${i + 1} 지우기">✕</button></div>`;
     }).join('');
   }
   function slotSave(i) {
@@ -5174,7 +5195,8 @@
     }
     const b = e.target.closest('[data-slot]'); if (!b) return;
     const i = +b.dataset.slot;
-    if (slotsGet()[i]) slotLoad(i); else slotSave(i);
+    // 저장칸은 불러오기·지우기만. 저장은 💾 저장 버튼으로
+    if (slotsGet()[i]) slotLoad(i); else ordMsg(`${i + 1}번 칸은 비어 있어요. 저장은 파란 💾 저장 버튼으로 해 주세요.`);
   });
   slotPaint();
   const ordList = $('#ordList');
@@ -5237,7 +5259,16 @@
   });
   ordList.addEventListener('click', e => {
     const sg = e.target.closest('[data-sug]'); if (sg) { sugPick(sg); return; }
-    if (e.target.closest('[data-me]')) { if (!ord.meBusy) ordMeGet(); return; }
+    const sr = e.target.closest('[data-src]'); if (sr) { ord.start = sr.dataset.src; ordUiSave(); ordPaint(); ordRun(); return; }
+    if (e.target.closest('[data-me]')) {
+      if (ord.start === 'home') {
+        // 집 → 오더1 출발지: 위치를 받을 필요 없이 바로 조회
+        const f = ord.list[0] && ord.list[0].from;
+        if (!f || f.st !== 'ok') { ordMsg('오더 1 출발지 위치를 아직 못 찾았어요.', true); return; }
+        ord.busAsk.add(legKey('bus', HOME, f)); ordUiSave(); ordPaint(); ordRun(); return;
+      }
+      if (!ord.meBusy) ordMeGet(); return;
+    }
     const bq = e.target.closest('[data-bus]'); if (bq) { ord.busAsk.add(bq.dataset.bus); ordUiSave(); ordPaint(); ordRun(); return; }
     // ✕: 그 칸 비우고 바로 다시 칠 수 있게
     const x = e.target.closest('[data-x]');
