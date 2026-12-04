@@ -176,6 +176,9 @@
   /* 📍 내 장소: 버튼(내 위치 줄 끝)·검색 창·지도 핀·핀을 눌렀을 때 카드 */
   .mv-loc button.plb { color: #db2777; }
   .mv-loc button.plb.on { background: #db2777; border-color: #db2777; color: #fff; }
+  /* 📤 위치 보내기: 도구 화면에서만 (카카오톡 노란색) */
+  .mv-loc button.sndb { color: #3c1e1e; background: #fee500; border-color: #e6cf00; }
+  .mv:not(.tlon) .mv-loc button.sndb { display: none; }
   .mv-pl { position: absolute; left: 10px; right: 10px; top: 112px; max-height: calc(100% - 250px); display: flex; flex-direction: column; border-radius: 16px; overflow: hidden;
     background: var(--mv-halo); border: 1px solid var(--mv-glassln); box-shadow: 0 8px 28px rgba(0, 0, 0, .45); color: var(--mv-text); touch-action: pan-y; user-select: text; -webkit-user-select: text; }
   .mv-pl[hidden], .mv-pc[hidden] { display: none; }
@@ -550,7 +553,7 @@
       ${ctx.traffic ? `<div class="mv-dir"><button data-d="down" class="${dir === 'down' ? 'on' : ''}">하행</button><button data-d="up" class="${dir === 'up' ? 'on' : ''}">상행</button></div>` : ''}
       ${ctx.traffic ? `<div class="mv-tog"><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}${ctx.restFac ? '<button data-tg="fc">🔧<span>시설</span></button>' : ''}<button data-tg="rad">📡<span>반경</span></button><button data-tg="radx" class="rdx" hidden aria-label="반경 끄기">✕</button><button data-tg="dst">📏<span>거리</span></button><button data-tg="dstx" class="rdx dsx" hidden aria-label="거리 끄기">✕</button></div>` : ''}
       ${ctx.traffic && ctx.restFac ? `<div class="mv-fac">${FACS.map(([k, e, t]) => `<button data-fc="${k}">${e} ${t}</button>`).join('')}</div><div class="mv-facst" hidden></div>` : ''}
-      ${ctx.traffic ? `<div class="mv-loc">${navigator.geolocation ? `<button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button>` : ''}<button data-l="pl" class="plb">📍<span>장소</span></button></div>` : ''}
+      ${ctx.traffic ? `<div class="mv-loc">${navigator.geolocation ? `<button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button>` : ''}<button data-l="pl" class="plb">📍<span>장소</span></button>${navigator.geolocation && ctx.onSendMe ? '<button data-l="send" class="sndb">📤<span>위치 보내기</span></button>' : ''}</div>` : ''}
       <div class="mv-pl" hidden><div class="pl-h"><b>📍 내 장소</b><button type="button" data-p="x" aria-label="닫기">✕</button></div>
         <form><input type="search" placeholder="주소나 장소 이름 (예: 안양역)" autocomplete="off" enterkeyhint="search"><button>검색</button></form><div class="pl-bd"></div></div>
       ${ctx.traffic ? `<div class="mv-pl mv-ds" hidden><div class="pl-h"><b>📏 두 곳 사이 직선거리</b><button type="button" data-q="x" aria-label="닫기">✕</button></div>
@@ -586,7 +589,7 @@
     facEl = ui.querySelector('.mv-fac'); facStEl = ui.querySelector('.mv-facst');
     if (facEl) facEl.addEventListener('click', e => { const b = e.target.closest('[data-fc]'); if (b) setFac(facSel === b.dataset.fc ? null : b.dataset.fc); });
     locEl = ui.querySelector('.mv-loc');
-    if (locEl) locEl.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; if (b.dataset.l === 'pl') plOpen(plEl.hidden); else if (b.dataset.l === 'me') goMe(); else toggleFollow(); });
+    if (locEl) locEl.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; if (b.dataset.l === 'pl') plOpen(plEl.hidden); else if (b.dataset.l === 'me') goMe(); else if (b.dataset.l === 'send') sendMe(); else toggleFollow(); });
     plUi(ui); dsUi(ui);
     drawTraffic();
     if (ctx.weather) {
@@ -1348,6 +1351,18 @@
     navigator.geolocation.getCurrentPosition(setMe, e => { stopFollow(); toast(e.code === 1 ? '위치 권한이 꺼져 있어요 (크롬 설정에서 허용)' : '위치를 찾지 못했어요'); }, GEO);
   }
   function locStop() { if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; } }
+  // 📤 위치 보내기 (도구 화면): 지금 위치를 새로 한 번 받아(30초 안 것은 그대로) 지도에 내 위치를 보여 주고 앱에 넘김
+  //   넘기는 것: 위도·경도·정확도, 달리는 중이면 속도(m/s)·진행 방향(북쪽 0°, 시계 방향)
+  function sendMe() {
+    if (!navigator.geolocation) return toast('이 기기에서는 위치를 쓸 수 없어요');
+    toast('내 위치 찾는 중…');
+    navigator.geolocation.getCurrentPosition(p => {
+      // ◎ 내 위치와 같이: 내 위치가 있는 지역 지도로 바꿔 그 자리로
+      setMe(p); goMe(null, true);
+      const c = p.coords;
+      ctx.onSendMe({ lat: c.latitude, lng: c.longitude, acc: c.accuracy || 0, speed: c.speed, heading: c.heading, dir, t: p.timestamp || Date.now() });
+    }, e => toast(e.code === 1 ? '위치 권한이 꺼져 있어요 (크롬 설정에서 허용)' : '위치를 찾지 못했어요'), { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
+  }
   // ◎ 버튼: 서울 안 → 서울, 수도권 → 수도권, 광주 일대 → 광주, 그 밖 → 전국 지도로 바꾸고 내 위치로
   // after(layer): 지도를 옮긴 뒤 할 일 (날씨 화면의 내 위치 → 가까운 날씨 창)
   // region: 전국 지도를 보고 있어도 내 위치에 맞는 지역 지도로 (교통 버튼)
