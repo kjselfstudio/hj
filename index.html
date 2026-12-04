@@ -1074,6 +1074,9 @@
     <div class="navrow"><span>대중교통</span><div class="seg"><button data-nav="kakaobus">카카오대중교통</button><button data-nav="naverbus">네이버대중교통</button></div></div>
   </div>
   <p id="navNote" style="margin-top:8px;font-size:12px">네비 오더에 보일 길찾기 앱만 켜 두세요. 누를 때마다 켜고 꺼져요. 묶음마다 하나는 남아야 해요.</p>
+  <h3>⛽ 주유소 가격 정보 표시</h3>
+  <div class="seg" id="fuelSeg"><button data-fuel="0">끄기</button><button data-fuel="1">켜기</button></div>
+  <p style="margin-top:8px;font-size:12px">켜면 휴게소 카드의 주유소 칸에 휘발유·경유 값, LPG 칸에 LPG 값이 나와요. 값은 하루에 한 번 새로 받고, 오늘 받은 값이 아니면 날짜가 붙어요.</p>
   <h3>🔧 관리</h3>
   <div class="tools">
     <button class="btn small" id="toolIndex">CCTV 목록 새로 받기</button>
@@ -4091,7 +4094,15 @@
     share: { label: '공용 휴게소 정보', path: 'business/serviceAreaRoute', build: rows => {
       const by = {}; for (const r of rows) if (r && r.serviceAreaCode2 && r.serviceAreaName) (by[r.serviceAreaCode2] = by[r.serviceAreaCode2] || { k: facKey(r.serviceAreaName), d: new Set() }).d.add(String(r.direction || ''));
       const m = {}; for (const v of Object.values(by)) if (v.d.size >= 2) m[v.k] = 1; return m; } },
+    // 휴게소 주유소 정유사·기름값: { 이름: [회사 코드, 휘발유, 경유, LPG(없으면 0)] }
+    // 가격을 보이게 켜 두면 하루에 한 번, 아니면 다른 자료처럼 일주일에 한 번 받음
+    fuel: { label: '주유소 정보', path: 'business/curStateStation', ttl: () => fuelPrice ? FOOD_MENU_TTL : FOOD_REST_TTL, build: rows => {
+      const m = {}; for (const r of rows) if (r && r.serviceAreaName) m[facKey(r.serviceAreaName)] = [String(r.oilCompany || '').trim(), wonNum(r.gasolinePrice), wonNum(r.diselPrice), r.lpgYn === 'Y' ? wonNum(r.lpgPrice) : 0];
+      return m; } },
   };
+  // 설정 '⛽ 주유소 가격 정보 표시' (처음에는 꺼짐)
+  let fuelPrice = store.str('ui.fuelPrice') === '1';
+  const facTtl = p => FAC_PARTS[p].ttl ? FAC_PARTS[p].ttl() : FOOD_REST_TTL;
   const FAC_RETRY = 3600 * 1000; // 실패한 자료는 1시간 뒤 다시
   store.del('food.conv'); // 예전에 한 덩어리로 저장하던 자료
   food.fac = {};
@@ -4100,7 +4111,7 @@
   const facState = p => { const s = food.fac[p]; return !s || !s.data ? 'none' : Date.now() - s.t > FOOD_REST_TTL ? 'old' : 'ok'; };
   function facLoadPart(p, signal, force) {
     const s = food.fac[p] || (food.fac[p] = {});
-    if (!force && s.data && Date.now() - s.t < FOOD_REST_TTL) return Promise.resolve(s.data);
+    if (!force && s.data && Date.now() - s.t < facTtl(p)) return Promise.resolve(s.data);
     if (!force && s.err && Date.now() < (s.tryAt || 0)) return Promise.reject(new Error(s.err)); // 실패 후 1시간 안에는 다시 받지 않음
     return shared('food:fac:' + p, sig => foodBusy(async () => {
       try {
@@ -4216,6 +4227,13 @@
     return list;
   }
   function lpgOf(rest) { const lpg = (food.fac.lpg || {}).data || {}, ks = stationKeys(rest, lpg); return ks.length ? (lpg[ks[0]] || 'LPG') : null; }
+  // "1,813원" → 1813 (없거나 이상하면 0)
+  function wonNum(s) { const n = +String(s || '').replace(/[^\d]/g, ''); return n > 0 && n < 10000 ? n : 0; }
+  // 주유소 정유사 코드 → 보여 줄 이름 (AD는 도로공사 알뜰주유소 ex-OIL)
+  const OIL_CO = { AD: '알뜰', SK: 'SK에너지', HD: 'HD현대오일뱅크', S: 'S-OIL', GS: 'GS칼텍스' };
+  function fuelOf(rest) { const t = (food.fac.fuel || {}).data || {}, ks = stationKeys(rest, t); return ks.length ? t[ks[0]] : null; }
+  // 가격 옆 날짜: 오늘 받은 자료가 아니면 (12/3) 처럼
+  function fuelDay() { const s = food.fac.fuel; if (!s || !s.t) return ''; const d = new Date(s.t); return d.toDateString() === new Date().toDateString() ? '' : ` (${d.getMonth() + 1}/${d.getDate()})`; }
   const AIR_RE = /공기\s*(압|주입)|자동공기|에어건|에어\s*주입|타이어\s*공기/, VAC_RE = /진공\s*청소|매트\s*청소/;
   // 거르기 묶음별 자료 출처: 이 자료를 모두 받아야 '미설치'라고 말할 수 있음
   const FAC_SRC = { pharm: ['conv'], wash: ['conv', 'oil'], car: ['conv', 'oil'], air: ['oil'], lpg: ['lpg'], rest: ['conv', 'oil'], atm: ['conv', 'oil'] };
@@ -4235,7 +4253,15 @@
   function facHtml(rest) {
     const list = facList(rest), items = [];
     // 시설 칸: { g 거르기 묶음, cls, html }. 거르기를 고르면 그 시설만 초록 테두리로 강조하고 맨 앞으로
-    const lpg = lpgOf(rest); if (lpg != null) items.push({ g: 'lpg', cls: 'l1', html: `${fdot('lpg')}⛽ LPG${lpg && lpg !== 'LPG' ? ' ' + esc(lpg) : ''}` });
+    // 일반 주유소: 정유사 (설정에서 켜면 휘발유·경유 값도)
+    const fu = fuelOf(rest);
+    if (fu) {
+      const co = OIL_CO[fu[0]] || fu[0] || '주유소', pr = fuelPrice && (fu[1] || fu[2]) ? `${fu[1] ? ` · 휘 ${fu[1].toLocaleString()}` : ''}${fu[2] ? ` · 경 ${fu[2].toLocaleString()}` : ''}${fuelDay()}` : '';
+      items.push({ g: '', cls: 'l1', title: `${co} 주유소${fu[1] ? ` 휘발유 ${fu[1].toLocaleString()}원` : ''}${fu[2] ? ` 경유 ${fu[2].toLocaleString()}원` : ''}`, html: `${fdot('fuel')}⛽ 주유 ${esc(co)}${pr}` });
+    }
+    // LPG: 업체 (가격 표시를 켜면 주유소 자료의 LPG 값도)
+    const lpg = lpgOf(rest), lp = fuelPrice && fu && fu[3] ? ` · ${fu[3].toLocaleString()}${fuelDay()}` : '';
+    if (lpg != null) items.push({ g: 'lpg', cls: 'l1', html: `${fdot('lpg')}⛽ LPG${lpg && lpg !== 'LPG' ? ' ' + esc(lpg) : ''}${lp}` });
     for (const [nm, label, lvl, g] of FOOD_FAC) {
       const f = list.find(x => x[0] === nm); if (!f) continue;
       const allDay = f[1] === '00:00' && /^24:00|^23:59/.test(f[2]);
@@ -4627,6 +4653,17 @@
     store.set('ui.navApps', [...navApps]); paintNav(); ordPaintSoon(); // 누르는 즉시 적용
   });
   paintNav();
+
+  // ---------- ⛽ 주유소 가격 정보 표시 (끄기 / 켜기): 누르는 즉시 적용 ----------
+  const paintFuel = () => $$('#fuelSeg button').forEach(b => b.classList.toggle('on', (b.dataset.fuel === '1') === fuelPrice));
+  $('#fuelSeg').addEventListener('click', e => {
+    const b = e.target.closest('[data-fuel]'); if (!b) return;
+    fuelPrice = b.dataset.fuel === '1'; store.set('ui.fuelPrice', fuelPrice ? '1' : '0'); paintFuel();
+    // 켰는데 하루 지난 값이면 새로 받기
+    if (fuelPrice) facLoadPart('fuel').then(foodPaintSoon, () => {});
+    foodPaintSoon();
+  });
+  paintFuel();
 
   // ⋯ 메뉴 밖을 누르면 닫기
   document.addEventListener('click', e => {
