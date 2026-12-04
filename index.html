@@ -639,6 +639,20 @@
   .ord-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
   .ord-msg { margin: 2px 12px 6px; padding: 8px 12px; border-radius: 10px; background: var(--panel2); color: var(--muted); font-size: 13px; line-height: 1.5; }
   .ord-msg.err { color: var(--bad); }
+  /* 캡처 글자 읽기 진행 막대 (퍼센트를 모르는 준비 단계는 흐르는 막대) */
+  .ocr-prog { display: grid; gap: 7px; padding: 2px 0 1px; }
+  .ocr-prog .op-top { display: flex; align-items: baseline; gap: 10px; }
+  .ocr-prog .op-t { flex: 1; min-width: 0; color: var(--text); font-size: 13.5px; font-weight: 700; }
+  .ocr-prog .op-pc { color: var(--accent); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .ocr-prog .op-bar { position: relative; height: 10px; border-radius: 99px; background: var(--panel3); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+  .ocr-prog .op-bar i { position: absolute; top: 0; bottom: 0; left: 0; width: 0; border-radius: inherit; overflow: hidden; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #fff)); box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 45%, transparent); transition: width .35s ease; }
+  .ocr-prog .op-bar i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent); transform: translateX(-100%); animation: opShine 1.8s ease-in-out infinite; }
+  .ocr-prog.busy .op-pc { display: none; }
+  .ocr-prog.busy .op-bar i { width: 38%; transition: none; animation: opSlide 1.4s ease-in-out infinite; }
+  .ocr-prog .op-sub { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+  @keyframes opShine { to { transform: translateX(100%); } }
+  @keyframes opSlide { from { left: -38%; } to { left: 100%; } }
+  @media (prefers-reduced-motion: reduce) { .ocr-prog .op-bar i::after { animation: none; } .ocr-prog.busy .op-bar i { animation-duration: 3s; } }
   .ord-empty { margin: 14px 12px; color: var(--muted); font-size: 13px; line-height: 1.6; }
   .ord-card { margin: 8px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
   .ord-h { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 14px; }
@@ -4671,7 +4685,8 @@
     // 구간 계산 결과: 'car|…' / 'bus|…' → { st: 'load' | 'ok' | 'err' | 'nokey', data, err, t }
     legs: new Map(),
     more: new Set(ordUi0.more || []), // 다른 경로까지 펼친 구간
-    busAsk: new Set(), // [🚌 대중교통 바로조회]를 방금 누른 구간 (조회하면 바로 지움. ODsay는 누를 때만 부름)
+    busAsk: new Set(), // [🚌 대중교통 바로조회]를 방금 누른 구간 (조회하면 바로 지움. ODsay는 누를 때와 오더를 막 넣었을 때만 부름)
+    busAuto: false, // 캡처·붙여넣기로 오더를 막 넣었음: 이번 계산에서 대중교통 구간을 버튼 없이 바로 조회
     moreY: new Map(), // [다른 길 ▾]을 펼칠 때 그 버튼의 화면 높이 (접으면 그 화면으로 돌아감)
     slot: Number.isInteger(ordUi0.slot) ? ordUi0.slot : -1, // 마지막으로 저장하거나 불러온 저장칸 (파랗게)
     dirty: false,
@@ -4718,6 +4733,8 @@
   const ordKey = k => k === 'odsay' ? DEFAULT_ODSAY_KEY : k === 'kakao' ? DEFAULT_KAKAO_REST_KEY : '';
   // ODsay 무료 한도가 하루 30번이라 아껴 씀: 받은 경로는 하루 동안 휴대폰에 저장, 오늘 몇 번 불렀는지 셈
   const ODSAY_DAY = 30;
+  // 오더를 넣자마자 저절로 하는 조회는 여기까지 (나머지는 [바로조회] 버튼으로 직접)
+  const BUS_AUTO_MAX = 25;
   const odsayToday = () => { const v = store.get('order.odsayN', null); return v && v.d === ymdOf(new Date()) ? v.n : 0; };
   const odsayCount = () => store.set('order.odsayN', { d: ymdOf(new Date()), n: odsayToday() + 1 });
   const BUS_LS = 'order.bus', BUS_KEEP = 24 * 3600000;
@@ -4729,6 +4746,22 @@
     store.set(BUS_LS, Object.fromEntries(ks.map(x => [x, c[x]])));
   }
   const ordMsg = (t, err) => { const m = $('#ordMsg'); m.hidden = !t; m.innerHTML = t || ''; m.classList.toggle('err', !!err); };
+  // 진행 막대: pc는 0~1, 없으면(null) 흐르는 막대. sub는 아래 작은 글. 막대는 한 번 만들고 고쳐 씀 (부드럽게 차오르게)
+  function ordProg(t, pc, sub) {
+    const m = $('#ordMsg');
+    let p = m.querySelector('.ocr-prog');
+    if (!p) {
+      m.hidden = false; m.classList.remove('err');
+      m.innerHTML = '<div class="ocr-prog"><div class="op-top"><span class="op-t"></span><b class="op-pc"></b></div><div class="op-bar"><i></i></div><small class="op-sub"></small></div>';
+      p = m.querySelector('.ocr-prog');
+    }
+    const busy = pc == null, v = busy ? 0 : Math.max(0, Math.min(1, pc));
+    p.classList.toggle('busy', busy);
+    p.querySelector('.op-t').innerHTML = t;
+    p.querySelector('.op-pc').textContent = busy ? '' : Math.round(v * 100) + '%';
+    p.querySelector('.op-bar i').style.width = busy ? '' : (v * 100).toFixed(1) + '%';
+    const s = p.querySelector('.op-sub'); s.innerHTML = sub || ''; s.hidden = !sub;
+  }
   const fmtMin = m => { m = Math.max(1, Math.round(m)); return m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}` : m + '분'; };
   // 길찾기에 쓰는 주소: 쉼표 뒤(층·상호·동)는 뺌
   const ordClean = q => String(q || '').replace(/\s+/g, ' ').split(/[,，]/)[0].replace(/\s*\(.*$/, '').trim();
@@ -4918,6 +4951,8 @@
       if (ord.list.some(x => ordClean(x.from.q) === ordClean(o.from) && ordClean(x.to.q) === ordClean(o.to) && sameTime(x, o))) continue;
       ord.list.push({ id: 'o' + (ordSeq++), date: o.date || '', time: o.time || '', from: ordPt(o.from), to: ordPt(o.to) }); n++;
     }
+    // 캡처·붙여넣기로 넣었으면 대중교통도 바로 조회 (오늘 받아 둔 경로는 한도를 안 씀)
+    if (found.length) ord.busAuto = true;
     ordEnsure(); ordSort(); ordSave(); ordPaint(); ordRun();
     return n;
   }
@@ -4967,21 +5002,29 @@
     const b = $('#ordShotBtn'); b.disabled = on; b.textContent = on ? '📂 읽는 중…' : '📂 업로드';
   }
   // 예전 방식 (Tesseract): PaddleOCR 자료를 못 받았을 때만
-  async function tessReadShots(files) {
-    let worker = null;
+  // 여러 장일 때 몇 번째 장인지 (한 장이면 안 붙임)
+  const shotNo = (n, len) => len > 1 ? ` (${n + 1}/${len}장)` : '';
+  // title: 막대 위 글 ('예전 방식으로 읽는 중' 등), sub: 막대 아래 작은 글 (넘어온 이유)
+  async function tessReadShots(files, title = '📂 예전 방식으로 읽는 중', sub = '') {
+    let worker = null, idx = 0;
     try {
+      ordProg(title, null, sub);
       // 도구 받기 30초, 한글 자료 받기·준비 90초 (처음 한 번은 자료가 커서 넉넉히)
       const T = await within(tessLoad(), 30000, OCR_SLOW);
-      const wp = T.createWorker('kor', 1, { logger: m => { if (m.status === 'recognizing text') ordMsg(`📂 파일 글자 읽는 중 (예전 방식)… ${Math.round((m.progress || 0) * 100)}%`); } });
+      // 진행률은 전체 장 수로 나눠 한 막대로 (장마다 0%로 돌아가지 않게)
+      const wp = T.createWorker('kor', 1, { logger: m => { if (m.status === 'recognizing text') ordProg(title + shotNo(idx, files.length), (idx + (m.progress || 0)) / files.length, sub); } });
       // 시간이 지나 그만뒀는데 뒤늦게 준비된 작업은 바로 끔
       try { worker = await within(wp, 90000, OCR_SLOW); } catch (e) { wp.then(w => w.terminate()).catch(() => {}); throw e; }
       // 사진마다 따로 읽음 (형식이 다른 캡처를 섞어 올려도 각각 맞는 형식으로). 다 읽은 그림은 크기를 0으로 줄여 메모리 돌려줌
       const found = [];
       for (const f of files) {
+        ordProg(title + shotNo(idx, files.length), idx / files.length, sub);
         const img = await ordPrep(f);
         try { const { data } = await worker.recognize(img); found.push(...ordParse(data.text)); }
         finally { if (img instanceof HTMLCanvasElement) img.width = img.height = 0; }
+        idx++;
       }
+      ordProg(title, 1, sub);
       return found;
     } finally { if (worker) worker.terminate().catch(() => {}); }
   }
@@ -5028,7 +5071,7 @@
       const hit = await cache.match(own).catch(() => null);
       if (hit) {
         const b = await hit.arrayBuffer();
-        if (b.byteLength === size) { onGot(b.byteLength); return { buf: b, kept: true }; }
+        if (b.byteLength === size) { onGot(b.byteLength, true); return { buf: b, kept: true }; }
         cache.delete(own).catch(() => {});
       }
     }
@@ -5065,11 +5108,12 @@
   // 자료 3개 (처음에는 받는 동안 진행률)
   async function padFiles(fresh) {
     const total = PAD_FILES.reduce((a, f) => a + f[2], 0), got = PAD_FILES.map(() => 0);
-    let shown = -1;
-    const prog = i => n => {
-      got[i] = n;
+    let shown = -1, net = false;
+    // 휴대폰에 저장해 둔 것(hit)만 쓸 때는 막대를 안 보임 (받는 게 있을 때만)
+    const prog = i => (n, hit) => {
+      got[i] = n; if (!hit) net = true;
       const pc = Math.min(99, Math.floor(got.reduce((a, b) => a + b, 0) / total * 100));
-      if (pc !== shown) { shown = pc; ordMsg(`📥 글자 읽기 자료 준비 중… ${pc}% <small>(처음 한 번만 약 18MB, 다음부터는 바로)</small>`); }
+      if (net && pc !== shown) { shown = pc; ordProg('📥 글자 읽기 자료 받는 중', pc / 100, `처음 한 번만 받아요 (약 ${Math.round(total / 1e6)}MB) · 다음부터는 바로 시작`); }
     };
     return Promise.all(PAD_FILES.map((f, i) => padGet(f, prog(i), fresh)));
   }
@@ -5090,6 +5134,7 @@
     const ort = await within(ortLoad(), 30000, OCR_SLOW);
     for (let again = false; ; again = true) {
       const got = await padFiles(again);
+      ordProg('📂 읽을 준비 중', null);
       let s;
       try { s = await padSessions(ort, got[0].buf, got[1].buf); }
       catch (e) {
@@ -5186,13 +5231,15 @@
     const P = await padOpen();
     try {
       const found = [];
-      for (let n = 0; n < files.length; n++) {
-        const pre = files.length > 1 ? ` (${n + 1}/${files.length}장)` : '';
-        ordMsg(`📂 파일 글자 읽는 중${pre}…`);
+      // 막대는 전체 장 수로 나눠 하나로 (2장이면 첫 장을 다 읽었을 때 50%)
+      const len = files.length, t = n => '📂 캡처 읽는 중' + shotNo(n, len);
+      for (let n = 0; n < len; n++) {
+        ordProg(t(n), n / len);
         // 한 장에 3분까지 (경주가 아니라 읽는 쪽이 스스로 멈추므로, 멈춘 뒤에 모델을 정리함)
-        const text = await padRead(P, files[n], f => ordMsg(`📂 파일 글자 읽는 중${pre}… ${Math.round(f * 100)}%`), Date.now() + 180000);
+        const text = await padRead(P, files[n], f => ordProg(t(n), (n + f) / len), Date.now() + 180000);
         found.push(...ordParse(text));
       }
+      ordProg(t(len - 1), 1);
       return found;
     } finally { P.det.release().catch(() => {}); P.rec.release().catch(() => {}); }
   }
@@ -5200,19 +5247,16 @@
   async function ordReadShots(files) {
     if (!files.length || ocrBusy) return;
     ocrBusySet(true);
-    ordMsg('📂 파일 글자 읽는 중…');
+    ordProg('📂 읽을 준비 중', null);
     try {
       // PaddleOCR → 안 되면(자료를 못 받음·시간 초과 등) 예전 방식 Tesseract
       // PaddleOCR이 오더를 하나도 못 찾았을 때도 Tesseract로 한 번 더 (이때 Tesseract 오류는 '못 찾음'으로)
       let found = null, why = '';
       try { found = await padReadShots(files); }
       catch (e) { console.warn('PaddleOCR', e); why = e.message || '새 글자 읽기를 못 씀'; }
-      if (!found) {
-        ordMsg(`📂 예전 방식으로 읽는 중… <small>(${esc(why)})</small>`);
-        found = await tessReadShots(files);
-      } else if (!found.length) {
-        ordMsg('📂 다른 방식으로 한 번 더 읽는 중…');
-        found = await tessReadShots(files).catch(e => { console.warn('Tesseract', e); return []; });
+      if (!found) found = await tessReadShots(files, '📂 예전 방식으로 읽는 중', esc(why));
+      else if (!found.length) {
+        found = await tessReadShots(files, '📂 다른 방식으로 한 번 더 읽는 중', '오더를 못 찾아서 다시 읽어 봐요').catch(e => { console.warn('Tesseract', e); return []; });
       }
       if (!found.length) { ordMsg('⚠ 캡처에서 출발·도착 주소를 찾지 못했어요. 오더 목록이나 탁송 예약 확정 화면을 캡처했는지 확인하거나 📋 붙여넣기를 써 주세요.', true); return; }
       // 업로드 버튼을 누를 때 '아니오'(바꾸기)를 골랐으면 지금 오더를 지우고 새로 읽은 것으로 (파일을 읽은 뒤에만 바꿈)
@@ -5439,6 +5483,7 @@
   async function ordRun() {
     if (ordRunning) { ord.again = true; return; }
     ordRunning = true;
+    let autoCut = false;
     try {
       do {
         ord.again = false;
@@ -5471,12 +5516,16 @@
           if (old && old.st === 'err' && (L.kind === 'bus' || Date.now() - old.t < 60000)) continue;
           if (L.kind === 'bus') {
             // 대중교통은 [바로조회]를 누른 구간만 (받아 둔 경로가 있어도 누르기 전에는 펼치지 않음)
-            if (!ord.busAsk.has(k)) continue;
+            // 캡처·붙여넣기로 오더를 막 넣었을 때는 오늘·앞날 오더 사이 구간을 저절로 (지난 날짜는 한도만 써서 뺌)
+            const asked = ord.busAsk.has(k), auto = !asked && ord.busAuto && ordDay(ord.list[L.i + 1] || {}) >= ymdDash(new Date());
+            if (!asked && !auto) continue;
             // 누른 기록은 이번 한 번만 씀: 하루 지나 저절로 다시 조회되지 않게
             ord.busAsk.delete(k);
             // 오늘 받아 둔 경로가 있으면 그걸 보여 줌 (ODsay를 다시 부르지 않아 한도가 줄지 않음)
             const kept = busCacheGet(k);
             if (kept) { ord.legs.set(k, { st: 'ok', data: kept.data, t: kept.t }); continue; }
+            // 저절로 조회는 오늘 25번까지: 남은 5번은 직접 누를 수 있게 버튼으로 남김
+            if (auto && ordKey('odsay') === DEFAULT_ODSAY_KEY && odsayToday() >= BUS_AUTO_MAX) { autoCut = true; continue; }
           }
           // 새로 받는 동안 예전 시간은 그대로 보여 줌 (prev)
           const rec = { st: 'load', t: Date.now(), prev: old && old.data && old.st === 'ok' ? { data: old.data, t: old.t } : null }; ord.legs.set(k, rec);
@@ -5487,6 +5536,12 @@
         ordPaintSoon();
         await Promise.all(jobs);
       } while (ord.again);
+      // 저절로 조회는 오더를 넣은 직후 한 번만 (뒤에 주소를 고치거나 순서를 바꾸면 버튼으로)
+      ord.busAuto = false;
+      if (autoCut) {
+        const m = $('#ordMsg'), prev = !m.hidden && !m.classList.contains('err') ? m.innerHTML + '<br>' : '';
+        ordMsg(prev + `🚌 오늘 대중교통 조회가 ${BUS_AUTO_MAX}번을 넘어서 나머지는 [바로조회] 버튼으로 조회해 주세요.`);
+      }
     } finally { ordRunning = false; }
   }
 
@@ -5793,7 +5848,7 @@
   $('#ordPasteNo').addEventListener('click', () => { $('#ordPaste').hidden = true; });
   $('#ordPasteGo').addEventListener('click', () => {
     const found = ordParse($('#ordPasteTx').value);
-    if (!found.length) { ordMsg('⚠ [출]·[도] 주소를 찾지 못했어요. "[출] 주소", "[도] 주소" 줄이 있는지 확인해 주세요.', true); return; }
+    if (!found.length) { ordMsg('⚠ 출발·도착 주소를 찾지 못했어요. "출발지: 주소", "도착지: 주소"나 "[출] 주소", "[도] 주소" 줄이 있는지 확인해 주세요.', true); return; }
     const n = ordImport(found); $('#ordPasteTx').value = ''; $('#ordPaste').hidden = true;
     ordMsg(n ? `✅ 오더 ${n}개를 넣었어요.` : '이미 들어 있는 오더예요.');
   });
