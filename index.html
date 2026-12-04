@@ -4965,6 +4965,9 @@
         t: s.trafficType, min: s.sectionTime || 0, m: s.distance || 0, from: s.startName || '', to: s.endName || '', n: s.stationCount || 0, way: s.way || '',
         // 타는 곳 위치 (걷는 줄의 [네이버 도보] 목적지)
         ...(isFinite(+s.startX) && isFinite(+s.startY) && s.startX ? { x: +(+s.startX).toFixed(6), y: +(+s.startY).toFixed(6) } : {}),
+        // 방향: 탄 곳 바로 다음 역·정류장 (지나가는 목록의 두 번째), 버스는 정류장 번호(안내판의 5자리)도
+        nx: (st => st && st[1] && st[1].stationName || '')(s.passStopList && s.passStopList.stations),
+        ars: s.trafficType === 2 && s.startArsID && !/^[0\-\s]*$/.test(String(s.startArsID)) ? String(s.startArsID) : '',
         lanes: [...new Set((s.lane || []).map(l => l.busNo || l.name).filter(Boolean))],
       })).filter(s => s.t !== 3 || s.min > 0);
       const rides = steps.filter(s => s.t !== 3).length, info = p.info || {};
@@ -5205,8 +5208,10 @@
     const color = s.t === 1 ? subwayColor(lineName(s.lanes[0] || '')) : KIND_COLOR[s.t] || '#2F9E44';
     const where = s.t === 1 ? `${esc(stnName(s.from))} → ${esc(stnName(s.to))}` : `${esc(s.from)} → ${esc(s.to)}`;
     const cnt = s.n ? (s.t === 1 ? ` · ${s.n}개 역` : s.t === 2 ? ` · ${s.n}정거장` : '') : '';
+    // 방향: 지하철은 '다음 역', 버스는 '정류장 번호 · 다음 정류장' (ODsay의 way 값은 내릴 역과 같은 때가 있어 안 씀)
+    const dirTxt = (s.ars ? `정류장 번호 <b>${esc(s.ars)}</b> · ` : '') + (s.nx ? `다음 ${s.t === 1 ? '역' : '정류장'}: <b>${esc(s.nx)}</b> · ` : '');
     // 색 동그라미 아이콘 + 같은 색 알약 모양 노선 이름
-    return `<li><span class="si" style="background:${color}">${STEP_ICON[s.t] || '🚌'}</span><span><span class="lp" style="background:${color};color:${inkOn(color)}">${esc(name || '')}</span> ${where}<br><small>${s.way && s.t === 1 ? esc(s.way) + ' 방면 · ' : ''}${s.min}분${cnt}</small></span></li>`;
+    return `<li><span class="si" style="background:${color}">${STEP_ICON[s.t] || '🚌'}</span><span><span class="lp" style="background:${color};color:${inkOn(color)}">${esc(name || '')}</span> ${where}<br><small>${dirTxt}${s.min}분${cnt}</small></span></li>`;
   }
   function routeHtml(p, i, dest) {
     return `<div class="ord-rt"><div class="hd">${i ? `<small>경로 ${i + 1}</small> ` : ''}<b>${fmtMin(p.min)}</b> · ${p.tr ? `환승 ${p.tr}번` : '환승 없음'}${p.pay ? ` · ${p.pay.toLocaleString()}원` : ''}${p.walk ? ` · 도보 ${p.walk}분` : ''}${p.far ? ' · 시외' : ''}</div><ol>${p.steps.map((s, j) => stepHtml(s, j, p.steps, dest)).join('')}</ol></div>`;
