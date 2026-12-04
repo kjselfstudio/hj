@@ -7248,7 +7248,7 @@
     const k = gkey(g), c = wx.vil.get(k), base = vilBase(), want = base.base_date + base.base_time;
     if (wxFresh(c, want, vilUsable)) return Promise.resolve(c);
     return shared(`wxv:${k}:${want}`, sig => wxQueue.run(() => wxBusy(() => wxFetchBase(base, baseShift(base, 3, 0),
-      b => wxGet('VilageFcstInfoService_2.0/getVilageFcst', { numOfRows: 1300, ...b, nx: g.nx, ny: g.ny }, sig).then(wxHours), c, // 글피까지 약 1,050줄
+      b => wxGet('VilageFcstInfoService_2.0/getVilageFcst', { numOfRows: 1600, ...b, nx: g.nx, ny: g.ny }, sig).then(wxHours), c, // 17·20·23시 발표는 그글피까지 약 1,020줄 (4일째부터 3시간 간격), 여유 있게
       (b, hours, extra) => { const out = { base: b.base_date + b.base_time, baseTime: b.base_time, hours, ...extra }; wx.vil.set(k, out); return out; },
       { usable: vilUsable })), sig));
   }
@@ -7785,11 +7785,13 @@
     // 단기예보는 지도와 같은 검사 (발표 24시간 넘은 자료는 쓰지 않음)
     const c = WC[name], u = wxNow(g, 0), v0 = wx.vil.get(gkey(g)), v = vilUsable(v0) ? v0 : null, m = wx.mid.get(c[2] + '|' + c[3]);
     const cell = wxCell;
-    // 단기예보가 하루 종일(20시간 넘게) 있는 날까지 오전/오후로 (보통 글피까지), 그 뒤는 중기예보
-    const fullDay = d => v && v.hours.filter(h => h.date === d && h.TMP != null).length >= 20;
-    const dayN = [0, 1, 2, 3].filter(n => n < 3 || fullDay(dayAfter(n)));
+    // 단기예보가 하루 종일 있는 날까지 오전/오후로 (발표 시각에 따라 글피 또는 그글피까지), 그 뒤는 중기예보
+    //   기상청 단기예보는 앞 3일은 1시간 간격, 그 뒤 날은 3시간 간격(하루 8줄)이라 '새벽 3시 전 줄과 밤 21시 줄이 다 있으면' 하루 종일로 봄
+    //   (18시 중기예보는 5일 뒤부터라서, 그글피(4일 뒤)는 단기예보로 채워야 빠지지 않음)
+    const fullDay = d => { if (!v) return false; const hs = v.hours.filter(h => h.date === d && h.TMP != null); return hs.length >= 8 && hs.some(h => +h.time <= 300) && hs.some(h => +h.time >= 2100); };
+    const dayN = [0, 1, 2, 3, 4].filter(n => n < 3 || fullDay(dayAfter(n)));
     const lastShort = dayAfter(dayN[dayN.length - 1]);
-    const days = dayN.map(n => { const d = dayAfter(n); return `<tr><th>${['오늘', '내일', '모레', '글피'][n]}<small>${dateLabel(d)}</small></th>${cell(v && wxPeriod(v.hours, d, false))}${cell(v && wxPeriod(v.hours, d, true))}</tr>`; }).join('');
+    const days = dayN.map(n => { const d = dayAfter(n); return `<tr><th>${['오늘', '내일', '모레', '글피', '그글피'][n]}<small>${dateLabel(d)}</small></th>${cell(v && wxPeriod(v.hours, d, false))}${cell(v && wxPeriod(v.hours, d, true))}</tr>`; }).join('');
     // 초단기예보 앞으로 6시간(1시간 간격). 3시간 간격 띠는 그 뒤부터 (겹치지 않게)
     const uh = wxUltraHours(g), usum = wxUltraSummary(uh);
     const after3 = uh.length ? uh[uh.length - 1].date + uh[uh.length - 1].time : '';
