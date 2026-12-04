@@ -683,6 +683,7 @@
   .ord-rt li .l { font-weight: 800; color: var(--text); }
   .ord-rt li small { color: var(--muted); }
   .ord-rt li.walk { color: var(--muted); align-items: center; }
+  .ord-busre { width: 100%; margin: 2px 0 6px; }
   /* 걷는 줄 오른쪽 [네이버 도보] */
   .ord-rt li .ord-a.wk { flex: none; margin-left: auto; padding: 5px 9px; font-size: 12px; white-space: nowrap; }
   .ord-more { margin-top: 6px; width: 100%; padding: 7px; border-radius: 10px; border: 1px dashed var(--line); background: none; color: var(--muted); font-size: 12.5px; font-weight: 700; }
@@ -5253,7 +5254,10 @@
       const ps = busSorted(s.data.paths), open = ord.more.has(k);
       const sort = ps.length > 1 ? `<div class="ord-sort">${BUS_SORTS.map(([v, l]) => `<button class="${busSort === v ? 'on' : ''}" data-bsort="${v}">${l}</button>`).join('')}</div>` : '';
       const dest = { name: dname, pt: b };
-      body = sort + routeHtml(ps[0], 0, dest) + (open ? ps.slice(1).map((p, i) => routeHtml(p, i + 1, dest)).join('') : '')
+      // 업데이트 전에 저장된 경로(역·정류장 위치, 다음 역이 없음)에만: 그 구간만 새로 조회하는 버튼
+      const oldFmt = ps.some(p => p.steps.some(x => x.t !== 3 && !('nx' in x)));
+      const re = oldFmt ? `<button class="btn small ord-busre" data-busre="${esc(k)}">↻ 새 정보로 다시 조회${ordKey('odsay') === DEFAULT_ODSAY_KEY ? ` (오늘 ${odsayToday()}/${ODSAY_DAY})` : ''}</button>` : '';
+      body = re + sort + routeHtml(ps[0], 0, dest) + (open ? ps.slice(1).map((p, i) => routeHtml(p, i + 1, dest)).join('') : '')
         + (ps.length > 1 ? `<button class="ord-more" data-more="${esc(k)}">${open ? '접기 ▴' : `다른 경로 ${ps.length - 1}개 ▾`}</button>` : '')
         + `<div class="ord-links">${link}</div>`;
     }
@@ -5521,6 +5525,11 @@
         ord.busAsk.add(legKey('bus', HOME, f)); ordUiSave(); ordPaint(); ordRun(); return;
       }
       if (!ord.meBusy) ordMeGet(); return;
+    }
+    // ↻ 새 정보로 다시 조회: 저장해 둔 경로를 지우고 이 구간만 다시 (하루 30번 중 1번)
+    const br = e.target.closest('[data-busre]'); if (br) {
+      const k = br.dataset.busre, c = store.get(BUS_LS, {}); delete c[k]; store.set(BUS_LS, c);
+      ord.legs.delete(k); ord.busAsk.add(k); ordPaint(); ordRun(); return;
     }
     const bq = e.target.closest('[data-bus]'); if (bq) { ord.busAsk.add(bq.dataset.bus); ordUiSave(); ordPaint(); ordRun(); return; }
     // ✕: 그 칸 비우고 바로 다시 칠 수 있게
