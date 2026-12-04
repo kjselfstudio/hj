@@ -106,7 +106,7 @@
   .mv .lbl.wx rect { fill: var(--mv-halo); fill-opacity: .96; stroke: #2f7bff; stroke-width: 1.4px; }
   .mv .lbl.wx text { stroke: none; font-size: 15px; font-weight: 900; fill: var(--mv-text); text-anchor: middle; dominant-baseline: central; letter-spacing: -.2px; }
   .mv .lbl.wx text.amt { font-size: 11px; font-weight: 800; fill: #2f7bff; }
-  .mv .lbl.wx text.nm { font-size: 9.5px; font-weight: 600; fill: var(--mv-muted); }
+  .mv .lbl.wx text.nm { font-size: 12px; font-weight: 900; fill: var(--mv-text); paint-order: stroke; stroke: var(--mv-halo); stroke-width: 3px; stroke-linejoin: round; }
   /* 내 위치 */
   .mv .me { pointer-events: none; }
   .mv .me .acc { fill: rgba(47,123,255,.13); stroke: rgba(47,123,255,.45); stroke-width: 1px; }
@@ -779,12 +779,15 @@
       // 크기: 아이콘 + 기온(15px 굵게), 강수·적설은 아래 줄 (이모지는 글자 수로 세면 실제보다 길게 나와서 따로)
       const main = `${c.icon} ${c.temp || ''}`.trim(), h = c.amt ? 36 : 24;
       const wid = Math.round(Math.max(48, 20 + 4 + (c.temp || '').length * 8.8 + 14, (c.amt || '').replace(/❄/g, 'xx').length * 6.6 + 14));
-      const o = addLabel({ layer: cur, x: px(c.lng), y: py(c.lat), cls: 'wx', pri: 6.8, minK: 0, tap: { wx: c.id }, anchor }); o.wx = true;
-      el('rect', { x: -wid / 2, y: -h / 2, width: wid, height: h, rx: 10 }, o.g);
-      el('text', { x: 0, y: c.amt ? -7 : 0.5 }, o.g).textContent = main;
-      if (c.amt) el('text', { x: 0, y: 9.5, class: 'amt' }, o.g).textContent = c.amt;
-      if (!anchor) el('text', { x: 0, y: -h / 2 - 7, class: 'nm' }, o.g).textContent = c.name; // 이름표를 못 찾았을 때만 이름
-      o.w = wid; o.h = h + (anchor ? 0 : 12);
+      // 이름표 없이 놓는 표(서울·인천·수원 지도의 메인 지점)는 구 이름보다 먼저 자리 잡기
+      const o = addLabel({ layer: cur, x: px(c.lng), y: py(c.lat), cls: 'wx', pri: anchor ? 6.8 : 7.5, minK: 0, tap: { wx: c.id }, anchor }); o.wx = true;
+      // 이름을 위에 얹는 표는 이름까지 합쳐 가운데가 맞게 조금 내림 (겹침 검사 상자에 이름도 들어가게)
+      const oy = anchor ? 0 : 7;
+      el('rect', { x: -wid / 2, y: -h / 2 + oy, width: wid, height: h, rx: 10 }, o.g);
+      el('text', { x: 0, y: (c.amt ? -7 : 0.5) + oy }, o.g).textContent = main;
+      if (c.amt) el('text', { x: 0, y: 9.5 + oy, class: 'amt' }, o.g).textContent = c.amt;
+      if (!anchor) el('text', { x: 0, y: -h / 2 - 7 + oy, class: 'nm' }, o.g).textContent = c.name; // 이름표를 못 찾았을 때만 이름
+      o.w = wid; o.h = h + (anchor ? 0 : 14);
     }
     labels.sort((a, b) => b.pri - a.pri);
     wxSides(); // 날씨 표 자리 고정 (처음 크기 기준)
@@ -2052,6 +2055,20 @@
     const names = labels.filter(o => o.layer === cur && !o.wx && (o.always || /kcity/.test(o.cls))).map(o => ({ o, b: boxAt(o) }));
     const taken = [], hitAny = (b, skip) => names.some(n => n.o !== skip && b.x0 < n.b.x1 && b.x1 > n.b.x0 && b.y0 < n.b.y1 && b.y1 > n.b.y0) || taken.some(t => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0);
     const inside = b => b.x0 >= 4 && b.x1 <= W - 4 && b.y0 >= 100 && b.y1 <= H - 70; // 위 버튼 줄·아래 범례 피함
+    // 이름표 없이 놓는 메인 지점(서울·인천·수원 지도): 먼저 자리를 정함. 제자리 → 위·아래·옆 → 대각선 → 조금 더 멀리
+    // 구 이름·랜드마크 건물과 안 겹치는 첫 자리. 다른 날씨 표는 그다음에 이 자리를 피함
+    const lms = labels.filter(o => o.layer === cur && o.lm && o.bx && f0.k >= o.kMin && f0.k < o.kMax).map(o => {
+      const x = o.x * f0.k + f0.tx, y = o.y * f0.k + f0.ty; return { x0: x + o.bx.x0 * LS, x1: x + o.bx.x1 * LS, y0: y + o.bx.y0 * LS, y1: y + o.bx.y1 * LS }; });
+    const onLm = b => lms.some(t => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0);
+    for (const o of labels) {
+      if (!o.wx || o.layer !== cur || o.anchor) continue;
+      const ww = o.w * LS, hh = o.h * LS, cx = o.x * f0.k + f0.tx, cy = o.y * f0.k + f0.ty;
+      const at = ([dx, dy]) => ({ x0: cx + dx - ww / 2, x1: cx + dx + ww / 2, y0: cy + dy - hh / 2, y1: cy + dy + hh / 2, dx, dy });
+      const tries = [[0, 0]];
+      for (const k of [0.6, 1.1]) tries.push([0, -hh * k], [0, hh * k], [-ww * k, 0], [ww * k, 0], [-ww * k, -hh * k], [ww * k, -hh * k], [-ww * k, hh * k], [ww * k, hh * k]);
+      const b = tries.map(at).find(b => inside(b) && !hitAny(b) && !onLm(b)) || at([0, 0]);
+      o.fdx = b.dx; o.fdy = b.dy; taken.push(b);
+    }
     for (const o of labels) {
       if (!o.wx || o.layer !== cur || !o.anchor) continue;
       const A = boxAt(o.anchor);
@@ -2179,6 +2196,11 @@
           // 날씨 화면에서 날씨 표가 붙은 이름(wxA)은 숨기지 않고 제자리에
           if (!free && !(wxA && wxA.has(o)) && (o.pri < 9 || o.lmHide) && (LS > 1 && !o.lmHide || onLm(box(0, 0)))) ok = false;
           else { const b = free || box(0, 0); o.dx = b.dx; o.dy = b.dy; place(b); o.box = b; }
+        } else if (o.wx) {
+          // 이름표 없이 놓는 날씨 표: wxSides가 처음 크기에서 정한 자리에 고정 (메인 지점이라 숨기지 않음)
+          if (o.fdx == null) wxSides();
+          const b = box(o.fdx || 0, o.fdy || 0);
+          o.dx = b.dx; o.dy = b.dy; place(b); o.box = b;
         } else { const b = box(0, 0); if (hit(b)) ok = false; else { place(b); o.box = b; } }
       }
       o.vis = ok; if (ok) ensureG(o); // 처음 보일 때 SVG 만들기

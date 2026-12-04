@@ -661,6 +661,12 @@
   .ord-h .sp { flex: 1; }
   .ord-h input.tm { width: 66px; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 13px; text-align: center; }
   .ord-h button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); font-size: 13px; padding: 0; }
+  .ord-h button.hd { width: auto; padding: 0 7px; font-size: 12px; font-weight: 700; }
+  /* 감춘 오더: 한 줄로 작게 (점선) + 되살리기 */
+  .ord-card.ord-hid { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-style: dashed; background: transparent; }
+  .ord-hid .hn { flex: none; font-size: 12.5px; font-weight: 800; color: var(--muted); }
+  .ord-hid small { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ord-hid button { flex: none; height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--accent); font-size: 12.5px; font-weight: 800; }
   .ord-pt { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
   .ord-pt > b { flex: none; width: 26px; color: var(--muted); font-size: 13px; }
   .ord-pt input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 14px; }
@@ -4699,7 +4705,10 @@
   let ordSeq = Date.now();
   // dep: 'now'면 예약 시각이 있어도 지금 출발 기준으로
   // off: 예약 출발 시각을 옮긴 분, gap: 다음 오더까지 'car'면 차량
-  const ordKeep = o => ({ id: o.id, date: o.date || '', time: o.time || '', dep: o.dep || '', off: o.off || 0, gap: o.gap || '', from: o.from, to: o.to });
+  // hide: 감춘 오더 (한 줄로 접히고, 사이 대중교통은 앞뒤 남은 오더끼리 이음)
+  const ordKeep = o => ({ id: o.id, date: o.date || '', time: o.time || '', dep: o.dep || '', off: o.off || 0, gap: o.gap || '', hide: o.hide ? 1 : 0, from: o.from, to: o.to });
+  // 감추지 않은 오더만 [오더, ord.list 안 번호]로
+  const ordVis = () => ord.list.map((o, i) => [o, i]).filter(([o]) => !o.hide);
   const ordSave = () => store.set(ORD_LS, ord.list.map(ordKeep));
   const ordUiSave = () => store.set(ORD_UI, { more: [...ord.more].slice(-30), busSort, slot: ord.slot, src: ord.start, meMode: ord.meMode });
   // 자동차 시간도 휴대폰에 저장: 다시 켜면 바로 보이고, 20분 지난 것만 새로 받음
@@ -4968,17 +4977,23 @@
   };
 
   // ---------- 📷 캡처 글자 읽기: 휴대폰 안에서 (Tesseract 한글). 고객 주소가 외부 AI 서버로 가지 않음 ----------
+  // 스크립트 받기: 30초 안에 안 오면 그 받기를 정리하고 오류 (다음 업로드 때 멈춘 받기를 또 기다리지 않고 새로 받게)
+  // 정리한 뒤에 늦게 도착해도 window에 남으므로 다음에 바로 씀
+  function scriptLoad(src, name, msgLoad, msgNet) {
+    return new Promise((ok, no) => {
+      if (window[name]) return ok(window[name]);
+      const s = document.createElement('script');
+      const t = setTimeout(() => { s.onload = s.onerror = null; s.remove(); no(new Error(OCR_SLOW)); }, 30000);
+      s.src = src;
+      s.onload = () => { clearTimeout(t); window[name] ? ok(window[name]) : no(new Error(msgLoad)); };
+      s.onerror = () => { clearTimeout(t); s.remove(); no(new Error(msgNet)); };
+      document.head.appendChild(s);
+    });
+  }
   let tessP = null;
   function tessLoad() {
     if (tessP) return tessP;
-    tessP = new Promise((ok, no) => {
-      if (window.Tesseract) return ok(window.Tesseract);
-      const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-      s.onload = () => window.Tesseract ? ok(window.Tesseract) : no(new Error('글자 읽기 도구를 불러오지 못했어요'));
-      s.onerror = () => no(new Error('글자 읽기 도구를 받지 못했어요 (인터넷 확인)'));
-      document.head.appendChild(s);
-    });
+    tessP = scriptLoad('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js', 'Tesseract', '글자 읽기 도구를 불러오지 못했어요', '글자 읽기 도구를 받지 못했어요 (인터넷 확인)');
     tessP.catch(() => { tessP = null; });
     return tessP;
   }
@@ -5010,27 +5025,33 @@
   // 여러 장일 때 몇 번째 장인지 (한 장이면 안 붙임)
   const shotNo = (n, len) => len > 1 ? ` (${n + 1}/${len}장)` : '';
   // title: 막대 위 글 ('예전 방식으로 읽는 중' 등), sub: 막대 아래 작은 글 (넘어온 이유)
-  async function tessReadShots(files, title = '📂 예전 방식으로 읽는 중', sub = '') {
+  // base·of: 올린 사진 중 몇 번째부터인지와 전체 장 수 (PaddleOCR이 앞 사진을 읽고 뒤 사진만 넘겼을 때 '3/4장'처럼)
+  // 돌려줌: { found: 오더들, failed: 못 읽은 사진 번호(1부터) }. 한 장이 안 돼도 나머지는 계속, 모두 안 될 때만 오류
+  async function tessReadShots(files, title = '📂 예전 방식으로 읽는 중', sub = '', base = 0, of = files.length) {
     let worker = null, idx = 0;
     try {
       ordProg(title, null, sub);
       // 도구 받기 30초, 한글 자료 받기·준비 90초 (처음 한 번은 자료가 커서 넉넉히)
       const T = await within(tessLoad(), 30000, OCR_SLOW);
-      // 진행률은 전체 장 수로 나눠 한 막대로 (장마다 0%로 돌아가지 않게)
-      const wp = T.createWorker('kor', 1, { logger: m => { if (m.status === 'recognizing text') ordProg(title + shotNo(idx, files.length), (idx + (m.progress || 0)) / files.length, sub); } });
+      // 진행률은 이번에 읽을 장 수로 나눠 한 막대로 (장마다 0%로 돌아가지 않게)
+      const lbl = () => title + shotNo(base + idx, of);
+      const wp = T.createWorker('kor', 1, { logger: m => { if (m.status === 'recognizing text') ordProg(lbl(), (idx + (m.progress || 0)) / files.length, sub); } });
       // 시간이 지나 그만뒀는데 뒤늦게 준비된 작업은 바로 끔
       try { worker = await within(wp, 90000, OCR_SLOW); } catch (e) { wp.then(w => w.terminate()).catch(() => {}); throw e; }
       // 사진마다 따로 읽음 (형식이 다른 캡처를 섞어 올려도 각각 맞는 형식으로). 다 읽은 그림은 크기를 0으로 줄여 메모리 돌려줌
-      const found = [];
+      const found = [], failed = [];
+      let lastErr = null;
       for (const f of files) {
-        ordProg(title + shotNo(idx, files.length), idx / files.length, sub);
-        const img = await ordPrep(f);
-        try { const { data } = await worker.recognize(img); found.push(...ordParse(data.text)); }
+        ordProg(lbl(), idx / files.length, sub);
+        let img = null;
+        try { img = await ordPrep(f); const { data } = await worker.recognize(img); found.push(...ordParse(data.text)); }
+        catch (e) { console.warn('Tesseract', base + idx + 1, e); failed.push(base + idx + 1); lastErr = e; }
         finally { if (img instanceof HTMLCanvasElement) img.width = img.height = 0; }
         idx++;
       }
+      if (failed.length === files.length) throw lastErr || new Error('캡처를 읽지 못했어요');
       ordProg(title, 1, sub);
-      return found;
+      return { found, failed };
     } finally { if (worker) worker.terminate().catch(() => {}); }
   }
 
@@ -5098,29 +5119,34 @@
   let ortP = null;
   function ortLoad() {
     if (ortP) return ortP;
-    ortP = new Promise((ok, no) => {
-      if (window.ort) return ok(window.ort);
-      const s = document.createElement('script');
-      s.src = ORT_URL + 'ort.min.js';
-      s.onload = () => window.ort ? ok(window.ort) : no(new Error('글자 읽기 엔진을 불러오지 못했어요'));
-      s.onerror = () => no(new Error('글자 읽기 엔진을 받지 못했어요 (인터넷 확인)'));
-      document.head.appendChild(s);
-    }).then(ort => { ort.env.wasm.wasmPaths = ORT_URL; ort.env.wasm.numThreads = 1; return ort; });
+    ortP = scriptLoad(ORT_URL + 'ort.min.js', 'ort', '글자 읽기 엔진을 불러오지 못했어요', '글자 읽기 엔진을 받지 못했어요 (인터넷 확인)')
+      .then(ort => { ort.env.wasm.wasmPaths = ORT_URL; ort.env.wasm.numThreads = 1; return ort; });
     ortP.catch(() => { ortP = null; });
     return ortP;
   }
   const PAD_SLOW = '글자 읽기 준비가 너무 오래 걸려요';
   // 자료 3개 (처음에는 받는 동안 진행률)
-  async function padFiles(fresh) {
+  // have: 지난번 시도에서 이미 받은 것 (다시 받지 않음). 하나라도 못 받으면 오류에 받은 것(e.got)을 실어 보냄
+  async function padFiles(fresh, have = [], title = '📥 글자 읽기 자료 받는 중') {
     const total = PAD_FILES.reduce((a, f) => a + f[2], 0), got = PAD_FILES.map(() => 0);
     let shown = -1, net = false;
     // 휴대폰에 저장해 둔 것(hit)만 쓸 때는 막대를 안 보임 (받는 게 있을 때만)
     const prog = i => (n, hit) => {
       got[i] = n; if (!hit) net = true;
       const pc = Math.min(99, Math.floor(got.reduce((a, b) => a + b, 0) / total * 100));
-      if (net && pc !== shown) { shown = pc; ordProg('📥 글자 읽기 자료 받는 중', pc / 100, `처음 한 번만 받아요 (약 ${Math.round(total / 1e6)}MB) · 다음부터는 바로 시작`); }
+      if (net && pc !== shown) { shown = pc; ordProg(title, pc / 100, `처음 한 번만 받아요 (약 ${Math.round(total / 1e6)}MB) · 다음부터는 바로 시작`); }
     };
-    return Promise.all(PAD_FILES.map((f, i) => padGet(f, prog(i), fresh)));
+    const res = await Promise.allSettled(PAD_FILES.map((f, i) => {
+      if (have[i]) { prog(i)(f[2], true); return have[i]; }
+      return padGet(f, prog(i), fresh);
+    }));
+    const bad = res.find(r => r.status === 'rejected');
+    if (bad) {
+      const e = bad.reason instanceof Error ? bad.reason : new Error(String(bad.reason));
+      e.net = true; e.got = res.map(r => r.status === 'fulfilled' ? r.value : null);
+      throw e;
+    }
+    return res.map(r => r.value);
   }
   // 모델 2개 준비: 90초 제한 (처음에는 엔진 본체도 이때 받음). 시간이 지나 그만뒀는데 뒤늦게 준비된 모델은 바로 정리
   async function padSessions(ort, d, r) {
@@ -5135,10 +5161,27 @@
   }
   // 엔진 + 모델 2개 + 사전 준비
   // 저장해 둔 자료로 모델 준비가 실패하면(파일이 상했을 수 있음) 저장분을 지우고 한 번만 새로 받아서 다시
+  // 인터넷 탓으로 실패하면(엔진·자료를 못 받음, 받다 멈춤) 3초 쉬고 한 번만 더. 이미 받은 자료는 다시 받지 않음
+  // 모델 준비 시간 초과(PAD_SLOW)는 휴대폰이 느린 것이라 다시 하지 않음 (또 90초를 기다리게 되므로)
   async function padOpen() {
-    const ort = await within(ortLoad(), 30000, OCR_SLOW);
+    let have = [];
+    for (let n = 0; ; n++) {
+      try { return await padOpenOnce(have, n > 0); }
+      catch (e) {
+        if (n || !e.net) throw e;
+        console.warn('PaddleOCR 다시 시도', e);
+        if (e.got) have = e.got;
+        ordProg('📥 다시 받아 보는 중', null, '인터넷이 잠깐 끊긴 것 같아요');
+        await new Promise(r => setTimeout(r, 3000));
+      }
+    }
+  }
+  async function padOpenOnce(have, retry) {
+    let ort;
+    try { ort = await within(ortLoad(), 30000, OCR_SLOW); } catch (e) { e.net = true; throw e; }
     for (let again = false; ; again = true) {
-      const got = await padFiles(again);
+      // 상한 저장분을 지우고 새로 받을 때(again)는 지난번 받은 것도 안 씀
+      const got = await padFiles(again, again ? [] : have, retry ? '📥 다시 받아 보는 중' : undefined);
       ordProg('📂 읽을 준비 중', null);
       let s;
       try { s = await padSessions(ort, got[0].buf, got[1].buf); }
@@ -5232,13 +5275,16 @@
       return lines.map(l => l.items.sort((a, b) => a.x0 - b.x0).map(i => i.t).join(' ')).join('\n');
     } finally { img.close(); }
   }
+  // 중간 사진에서 오류가 나면 앞에서 읽은 오더(e.found)와 다 읽은 장 수(e.done)를 오류에 실어 보냄
+  // → 뒤 사진만 예전 방식으로 읽음 (앞 사진을 다시 읽지 않게)
   async function padReadShots(files) {
     const P = await padOpen();
+    const found = [];
+    let n = 0;
     try {
-      const found = [];
       // 막대는 전체 장 수로 나눠 하나로 (2장이면 첫 장을 다 읽었을 때 50%)
-      const len = files.length, t = n => '📂 캡처 읽는 중' + shotNo(n, len);
-      for (let n = 0; n < len; n++) {
+      const len = files.length, t = k => '📂 캡처 읽는 중' + shotNo(k, len);
+      for (; n < len; n++) {
         ordProg(t(n), n / len);
         // 한 장에 3분까지 (경주가 아니라 읽는 쪽이 스스로 멈추므로, 멈춘 뒤에 모델을 정리함)
         const text = await padRead(P, files[n], f => ordProg(t(n), (n + f) / len), Date.now() + 180000);
@@ -5246,7 +5292,8 @@
       }
       ordProg(t(len - 1), 1);
       return found;
-    } finally { P.det.release().catch(() => {}); P.rec.release().catch(() => {}); }
+    } catch (e) { const er = e instanceof Error ? e : new Error(String(e)); er.found = found; er.done = n; throw er; }
+    finally { P.det.release().catch(() => {}); P.rec.release().catch(() => {}); }
   }
 
   async function ordReadShots(files) {
@@ -5255,19 +5302,31 @@
     ordProg('📂 읽을 준비 중', null);
     try {
       // PaddleOCR → 안 되면(자료를 못 받음·시간 초과 등) 예전 방식 Tesseract
-      // PaddleOCR이 오더를 하나도 못 찾았을 때도 Tesseract로 한 번 더 (이때 Tesseract 오류는 '못 찾음'으로)
-      let found = null, why = '';
-      try { found = await padReadShots(files); }
-      catch (e) { console.warn('PaddleOCR', e); why = e.message || '새 글자 읽기를 못 씀'; }
-      if (!found) found = await tessReadShots(files, '📂 예전 방식으로 읽는 중', esc(why));
-      else if (!found.length) {
-        found = await tessReadShots(files, '📂 다른 방식으로 한 번 더 읽는 중', '오더를 못 찾아서 다시 읽어 봐요').catch(e => { console.warn('Tesseract', e); return []; });
+      // 중간 사진에서 안 되면 앞 사진 결과는 그대로 두고, 남은 사진만 Tesseract로 (done = PaddleOCR이 다 읽은 장 수)
+      let found = [], done = 0, why = '', failed = [];
+      try { found = await padReadShots(files); done = files.length; }
+      catch (e) { console.warn('PaddleOCR', e); why = e.message || '새 글자 읽기를 못 씀'; found = e.found || []; done = e.done || 0; }
+      if (done < files.length) {
+        const rest = files.slice(done);
+        try { const t = await tessReadShots(rest, '📂 예전 방식으로 읽는 중', esc(why), done, files.length); found = [...found, ...t.found]; failed = t.failed; }
+        catch (e) {
+          // 앞 사진을 읽어 둔 게 있으면 그건 살리고, 남은 사진은 못 읽었다고만 알림
+          if (!done) throw e;
+          console.warn('Tesseract', e); failed = rest.map((_, i) => done + i + 1);
+        }
       }
-      if (!found.length) { ordMsg('⚠ 캡처에서 출발·도착 주소를 찾지 못했어요. 오더 목록이나 탁송 예약 확정 화면을 캡처했는지 확인하거나 📋 붙여넣기를 써 주세요.', true); return; }
+      // PaddleOCR이 읽은 사진에서 오더를 하나도 못 찾았으면 그 사진들을 Tesseract로 한 번 더 (이때 Tesseract 오류는 '못 찾음'으로)
+      if (!found.length && done) {
+        const t = await tessReadShots(files.slice(0, done), '📂 다른 방식으로 한 번 더 읽는 중', '오더를 못 찾아서 다시 읽어 봐요', 0, files.length)
+          .catch(e => { console.warn('Tesseract', e); return { found: [] }; });
+        found = t.found;
+      }
+      const miss = failed.length ? `<br>⚠ ${failed.join('·')}번째 사진은 읽지 못했어요. 그 사진만 다시 올려 주세요.` : '';
+      if (!found.length) { ordMsg('⚠ 캡처에서 출발·도착 주소를 찾지 못했어요. 오더 목록이나 탁송 예약 확정 화면을 캡처했는지 확인하거나 📋 붙여넣기를 써 주세요.' + miss, true); return; }
       // 업로드 버튼을 누를 때 '아니오'(바꾸기)를 골랐으면 지금 오더를 지우고 새로 읽은 것으로 (파일을 읽은 뒤에만 바꿈)
       if (ord.upMode === 'replace') { ord.list = []; ord.more.clear(); ord.busAsk.clear(); ord.slot = -1; ordUiSave(); slotPaint(); }
       const n = ordImport(found);
-      ordMsg(n ? `✅ 오더 ${n}개를 읽었어요. 주소가 틀리게 읽혔으면 칸을 눌러 고쳐 주세요.` : '이미 들어 있는 오더예요.');
+      ordMsg((n ? `✅ 오더 ${n}개를 읽었어요. 주소가 틀리게 읽혔으면 칸을 눌러 고쳐 주세요.` : '이미 들어 있는 오더예요.') + miss);
     } catch (e) { ordMsg('⚠ ' + esc(e.message || '캡처를 읽지 못했어요'), true); }
     finally { ocrBusySet(false); }
   }
@@ -5462,11 +5521,13 @@
     const legs = [];
     // 📍 내 위치 → 오더1 출발지 (버튼을 눌러 위치를 받았을 때만)
     // 사이 구간은 [🚌 대중교통 | 🚗 차량] 고른 쪽만 (차량은 지금 출발 기준)
-    const sp = startPt(); if (sp && ord.list[0] && isGwangju(ord.list[0].from)) legs.push({ kind: ord.meMode === 'car' ? 'car' : 'bus', a: sp, b: ord.list[0].from, i: -1, gap: true });
-    ord.list.forEach((o, i) => {
+    // 감춘 오더는 빼고 남은 오더끼리 이음 (nx = 다음 오더의 ord.list 안 번호)
+    const vis = ordVis(), f = vis[0];
+    const sp = startPt(); if (sp && f && isGwangju(f[0].from)) legs.push({ kind: ord.meMode === 'car' ? 'car' : 'bus', a: sp, b: f[0].from, i: -1, nx: f[1], gap: true });
+    vis.forEach(([o, i], k) => {
       legs.push({ kind: 'car', a: o.from, b: o.to, i, dep: carDep(o) });
-      const nx = ord.list[i + 1];
-      if (nx && !dayChange(o, nx)) legs.push({ kind: o.gap === 'car' ? 'car' : 'bus', a: o.to, b: nx.from, i, gap: true }); // 날짜가 바뀌면 사이 구간은 필요 없음
+      const n = vis[k + 1];
+      if (n && !dayChange(o, n[0])) legs.push({ kind: o.gap === 'car' ? 'car' : 'bus', a: o.to, b: n[0].from, i, nx: n[1], gap: true }); // 날짜가 바뀌면 사이 구간은 필요 없음
     });
     return legs;
   }
@@ -5528,7 +5589,7 @@
           if (L.kind === 'bus') {
             // 대중교통은 [바로조회]를 누른 구간만 (받아 둔 경로가 있어도 누르기 전에는 펼치지 않음)
             // 캡처·붙여넣기로 오더를 막 넣었을 때는 오늘·앞날 오더 사이 구간을 저절로 (지난 날짜는 한도만 써서 뺌)
-            const asked = ord.busAsk.has(k), auto = !asked && ord.busAuto && ordDay(ord.list[L.i + 1] || {}) >= ymdDash(new Date());
+            const asked = ord.busAsk.has(k), auto = !asked && ord.busAuto && ordDay(ord.list[L.nx] || {}) >= ymdDash(new Date());
             if (!asked && !auto) continue;
             // 누른 기록은 이번 한 번만 씀: 하루 지나 저절로 다시 조회되지 않게
             ord.busAsk.delete(k);
@@ -5798,7 +5859,7 @@
       ord.me = { q: '내 위치', lat: r(p.coords.latitude), lng: r(p.coords.longitude), st: 'ok' };
       // 바로보기를 누른 것이니 바로 조회
       // (차량을 고른 때는 대중교통 조회 안 함)
-      const f = ord.list[0] && ord.list[0].from; if (f && f.st === 'ok' && ord.meMode !== 'car') ord.busAsk.add(legKey('bus', ord.me, f));
+      const fv = ordVis()[0], f = fv && fv[0].from; if (f && f.st === 'ok' && ord.meMode !== 'car') ord.busAsk.add(legKey('bus', ord.me, f));
       ord.meBusy = false; ordPaint(); ordRun();
     }, e => { ord.meBusy = false; ord.meErr = e.code === 1 ? '위치 권한을 허용해 주세요' : '위치를 받지 못했어요'; ordPaint(); },
     { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
@@ -5816,14 +5877,16 @@
     return /광주/.test(s.replace(/경기(?:도)?\s*광주(?:시)?/g, ''));
   };
   function meHtml() {
-    const first = ord.list[0]; if (!first || !first.from.q || !isGwangju(first.from)) return '';
+    // 첫 오더: 감춘 오더는 건너뜀 (오더 1을 감추면 집 → 오더 2)
+    const fv = ordVis()[0], first = fv && fv[0]; if (!first || !first.from.q || !isGwangju(first.from)) return '';
+    const fname = `오더 ${fv[1] + 1} 출발지`;
     const home = ord.start === 'home';
     // 문장 맨 앞 [📍 내 위치 | 🏠 집]: 둘 다 보이고 고른 쪽만 파랗게. 누르는 쪽으로 왔다 갔다
     const seg = `<span class="ord-seg"><span class="${home ? 'on' : ''}" data-src="home">🏠 집</span><span class="${home ? '' : 'on'}" data-src="me">📍 내 위치</span></span>`;
     const car = ord.meMode === 'car', f = first.from, sp = startPt();
     const err = ord.meErr && !home ? `<div class="ord-note" style="margin-left:0">⚠ ${esc(ord.meErr)}</div>` : '';
     // 대중교통·차량 모두 같은 모양: 맨 위 [🚌 대중교통 | 🚗 차량] / 그 밑 [📍 내 위치 | 🏠 집]에서 오더 1 출발지까지 / 그 아래 내용만 바뀜
-    const top = `<div class="ttl">${gapSeg('me', car)}${odsayCnt(car)}</div><div class="ord-mehd">${seg}에서 오더 1 출발지까지</div>`;
+    const top = `<div class="ttl">${gapSeg('me', car)}${odsayCnt(car)}</div><div class="ord-mehd">${seg}에서 ${fname}까지</div>`;
     let body;
     if (!sp) {
       // 내 위치를 아직 안 받음: 누르면 위치를 받아서 바로 조회
@@ -5832,7 +5895,7 @@
       const nv = !car && f.st === 'ok' ? `<div class="ord-as"><a class="ord-a nv" href="${esc(naverLink('bus', null, f))}">네이버대중교통</a></div>` : '';
       body = `<div class="ord-leg"><div class="v ord-ask">${go}</div>${nv}</div>`;
     } else if (samePlace(sp, f)) body = '<div class="ord-leg"><div class="v">같은 곳이에요</div></div>';
-    else body = gapBody(sp, f, car, '오더 1 출발지');
+    else body = gapBody(sp, f, car, fname);
     // 내 위치를 받은 뒤에는 맨 아래 [📍 지금 위치로 다시]
     const again = !home && ord.me ? `<button class="ord-more" data-me ${ord.meBusy ? 'disabled' : ''}>${ord.meBusy ? '📍 위치 받는 중…' : '📍 지금 위치로 다시'}</button>` : '';
     return `<div class="ord-gap">${top}${body}${again}${err}</div>`;
@@ -5846,16 +5909,23 @@
     const today = ymdDash(new Date());
     // 첫 오더가 오늘이 아니면 맨 위에도 날짜 줄
     const top = ord.list[0] && ord.list[0].date && ord.list[0].date !== today ? `<div class="ord-day">📅 ${esc(dayLabel(ord.list[0].date))}</div>` : '';
+    // 사이 구간은 감춘 오더를 건너뛰고 앞뒤 남은 오더끼리: 다음 오더 카드 바로 위에 (감춘 오더 줄 아래)
+    let pv = null;
     box.innerHTML = meHtml() + top + ord.list.map((o, i) => {
       const nx = ord.list[i + 1];
+      if (o.hide) {
+        const rt = [ordShort(o.from.q), ordShort(o.to.q)].filter(Boolean).join(' → ');
+        return `<div class="ord-card ord-hid" data-id="${esc(o.id)}"><span class="hn">오더 ${i + 1} 감춰짐</span><small>${esc(rt)}</small><button data-act="show">되살리기</button></div>`;
+      }
       // 날짜가 바뀌는 사이에는 대중교통 대신 날짜 구분 줄
-      const gap = !nx ? '' : dayChange(o, nx) ? `<div class="ord-day">📅 ${esc(dayLabel(nx.date))}</div>` : busHtml(o, nx);
+      const gap = !pv ? '' : dayChange(pv, o) ? `<div class="ord-day">📅 ${esc(dayLabel(o.date))}</div>` : busHtml(pv, o);
+      pv = o;
       const dt = o.date && o.date !== today ? `<span class="dt">${esc(dayLabel(o.date).replace(/ \(.\)$/, '').replace(/ .*$/, ''))}</span>` : '';
-      return `<div class="ord-card" data-id="${esc(o.id)}">
+      return `${gap}<div class="ord-card" data-id="${esc(o.id)}">
         <div class="ord-h">오더 ${i + 1}${dt}<input class="tm" data-tm value="${esc(o.time || '')}" placeholder="시각" inputmode="numeric"><span class="sp"></span>
-          <button data-act="up" title="위로" ${i ? '' : 'disabled'}>▲</button><button data-act="down" title="아래로" ${nx ? '' : 'disabled'}>▼</button><button data-act="del" title="이 오더 지우기">✕</button></div>
+          <button class="hd" data-act="hide" title="이 오더 감추기 (사이 대중교통은 앞뒤 오더끼리)">감추기</button><button data-act="up" title="위로" ${i ? '' : 'disabled'}>▲</button><button data-act="down" title="아래로" ${nx ? '' : 'disabled'}>▼</button><button data-act="del" title="이 오더 지우기">✕</button></div>
         <div class="ord-pts"><div class="c">${ptRow(o, 'from', '[출]')}${ptRow(o, 'to', '[도]')}</div><button class="ord-sw" data-act="swap" title="출·도 바꾸기">⇅</button></div>
-        ${carHtml(o)}</div>${gap}`;
+        ${carHtml(o)}</div>`;
     }).join('') + '<button class="ord-add" data-add>＋ 오더 추가</button>';
     barsFit(box);
   }
@@ -6050,8 +6120,8 @@
     if (e.target.closest('[data-me]')) {
       if (ord.start === 'home') {
         // 집 → 오더1 출발지: 위치를 받을 필요 없이 바로 조회
-        const f = ord.list[0] && ord.list[0].from;
-        if (!f || f.st !== 'ok') { ordMsg('오더 1 출발지 위치를 아직 못 찾았어요.', true); return; }
+        const fv = ordVis()[0], f = fv && fv[0].from;
+        if (!f || f.st !== 'ok') { ordMsg(`오더 ${fv ? fv[1] + 1 : 1} 출발지 위치를 아직 못 찾았어요.`, true); return; }
         ord.busAsk.add(legKey('bus', HOME, f)); ordUiSave(); ordPaint(); ordRun(); return;
       }
       if (!ord.meBusy) ordMeGet(); return;
@@ -6097,8 +6167,10 @@
     const b = e.target.closest('[data-act]'), card = e.target.closest('.ord-card'); if (!b || !card) return;
     const i = ord.list.findIndex(x => x.id === card.dataset.id); if (i < 0) return;
     const o = ord.list[i];
+    // 감추기·되살리기: 사이 대중교통이 앞뒤 남은 오더끼리 다시 이어짐 (새 구간은 [바로조회]로)
+    if (b.dataset.act === 'hide' || b.dataset.act === 'show') o.hide = b.dataset.act === 'hide' ? 1 : 0;
     // ⇅ 출·도 바꾸기: 찾아 둔 위치도 같이 (시간만 새로)
-    if (b.dataset.act === 'swap') [o.from, o.to] = [o.to, o.from];
+    else if (b.dataset.act === 'swap') [o.from, o.to] = [o.to, o.from];
     else if (b.dataset.act === 'del') {
       if (!ordBlank(o)) {
         // 주소가 들어 있는 오더는 팝업으로 한 번 물어봄
@@ -6229,7 +6301,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1204-9'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
+  const MAP_VER = '1204-10'; // 지도 파일(map.js·map-data-*.js·ev-city.js) 버전
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -6671,17 +6743,24 @@
     부평: [37.5070, 126.7219, '11B20201', 'sudo'], 남동: [37.4473, 126.7314, '11B20201', 'sudo'], 연수: [37.4101, 126.6783, '11B20201', 'sudo'],
     장안: [37.3040, 127.0101, '11B20601', 'sudo'], 권선: [37.2577, 126.9717, '11B20601', 'sudo'], 팔달: [37.2827, 127.0196, '11B20601', 'sudo'], 영통: [37.2596, 127.0464, '11B20601', 'sudo'] };
   const WX_CITIES = { korea: ['서울', '인천', '수원', '평택', '천안', '당진', '서산', '보령', '대전', '논산', '군산', '전주', '정읍', '광주'],
-    sudo: ['서울', '인천', '수원', '고양', '성남', '평택'], seoul: ['종로', '마포', '구로', '강남', '송파', '노원'],
-    incheon: ['영종', '서구', '계양', '부평', '남동', '연수'], suwon: ['장안', '권선', '팔달', '영통'], gwangju: ['광주', '광산', '나주', '장성', '담양'] };
+    sudo: ['서울', '인천', '수원', '고양', '성남', '평택'],
+    // 서울·인천·수원 지도에도 광주처럼 시청 자리 메인 지점 (이름표 없이 '서울'·'인천'·'수원'으로)
+    seoul: ['서울', '종로', '마포', '구로', '강남', '송파', '노원'],
+    incheon: ['인천', '영종', '서구', '계양', '부평', '남동', '연수'], suwon: ['수원', '장안', '권선', '팔달', '영통'], gwangju: ['광주', '광산', '나주', '장성', '담양'] };
   // 날씨 표를 붙일 지도 이름표 (지도에 원래 있는 지역 이름 옆에 날씨만)
   const WX_ANCHOR = { sudo: { 서울: '서울특별시', 인천: '인천광역시', 수원: '수원시', 고양: '고양시', 성남: '성남시', 평택: '평택시' },
     seoul: { 종로: '종로구', 마포: '마포구', 구로: '구로구', 강남: '강남구', 송파: '송파구', 노원: '노원구' },
     incheon: { 영종: '중구', 서구: '서구', 계양: '계양구', 부평: '부평구', 남동: '남동구', 연수: '연수구' },
     suwon: { 장안: '장안구', 권선: '권선구', 팔달: '팔달구', 영통: '영통구' },
     gwangju: { 광주: '서구', 광산: '광산구', 나주: '나주시', 장성: '장성군', 담양: '담양군' } };
-  // 날씨 즐겨찾기: 지도 날씨 화면 ⭐ 줄에 보임 (휴대폰에 저장, 도시 창의 ☆로 넣고 뺌). 처음엔 광산구·인천 서구·수원 권선구
-  const WX_FAV_KEY = 'wx.favs';
-  let wxFavs = store.get(WX_FAV_KEY, ['광산', '서구', '권선'], v => Array.isArray(v)).filter(n => WC[n]);
+  // 날씨 즐겨찾기: 지도 날씨 화면 ⭐ 줄에 보임 (휴대폰에 저장, 도시 창의 ☆로 넣고 뺌). 처음엔 광주·서울·인천·수원
+  const WX_FAV_KEY = 'wx.favs', WX_FAV_DEF = ['광주', '서울', '인천', '수원'];
+  let wxFavs = store.get(WX_FAV_KEY, WX_FAV_DEF, v => Array.isArray(v)).filter(n => WC[n]);
+  // 휴대폰마다 한 번만: 예전 기본(광산구·인천 서구·수원 권선구)을 빼고 광주·서울·인천·수원을 앞에. 직접 넣은 곳은 뒤에 그대로
+  if (store.get('wx.favs.v2', '') !== '1') {
+    wxFavs = [...WX_FAV_DEF, ...wxFavs.filter(n => !WX_FAV_DEF.includes(n) && !['광산', '서구', '권선'].includes(n))];
+    store.set(WX_FAV_KEY, wxFavs); store.set('wx.favs.v2', '1');
+  }
   const WX_CITY_OF = { seoul: '서울', incheon: '인천', suwon: '수원' };
   // 이 도시를 가장 자세히 보여 주는 지도 (구 지도 → 수도권 → 전국)
   const wxFavMap = n => ['seoul', 'incheon', 'suwon', 'gwangju', 'sudo', 'korea'].find(m => (WX_CITIES[m] || []).includes(n)) || 'korea';
