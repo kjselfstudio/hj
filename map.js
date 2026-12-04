@@ -152,13 +152,16 @@
   .mv-tog [data-tg="rad"]:not(.on) span { text-decoration: none; opacity: 1; }
   .mv-tog button[hidden] { display: none; }
   .mv-tog .rdx { padding: 0 11px; color: var(--mv-text); }
-  .mv.rdon .mv-tog button:not([data-tg="rad"]):not(.rdx), .mv.rdon .mv-fac, .mv.rdon .mv-facst { display: none; }
+  .mv.rdon .mv-tog button:not([data-tg="rad"]):not([data-tg="dst"]):not(.rdx), .mv.rdon .mv-fac, .mv.rdon .mv-facst { display: none; }
+  /* 📏 거리 버튼 (📏 거리 → 📏 123km) + 켰을 때만 ✕. 도구 화면에서만 */
+  .mv-tog [data-tg="dst"] { --fg: #7c3aed; --tint: rgba(124,58,237,.16); --line: rgba(124,58,237,.6); }
+  .mv-tog [data-tg="dst"]:not(.on) span { text-decoration: none; opacity: 1; }
   .mv.facon .mv-tog [data-tg="rad"], .mv.facon .mv-tog [data-tg="fc"] { opacity: 1; pointer-events: auto; }
   .mv-tog [data-tg="fc"] { --fg: #ea580c; --tint: rgba(234,88,12,.15); --line: rgba(234,88,12,.55); }
   /* 화면 세 가지: 교통(정체·CCTV·사고·휴게소·시설·따라가기) / 날씨 / 도구(tlon: 📡 반경만. 경로선 없음) */
   .mv-mode button[data-v="tool"].on { background: #0f9a50; color: #fff; }
-  .mv:not(.tlon) .mv-tog [data-tg="rad"], .mv:not(.tlon) .mv-tog .rdx { display: none; }
-  .mv.tlon .mv-tog button:not([data-tg="rad"]):not(.rdx), .mv.tlon .mv-fac, .mv.tlon .mv-facst, .mv.tlon .mv-dir { display: none; }
+  .mv:not(.tlon) .mv-tog [data-tg="rad"], .mv:not(.tlon) .mv-tog [data-tg="dst"], .mv:not(.tlon) .mv-tog .rdx { display: none; }
+  .mv.tlon .mv-tog button:not([data-tg="rad"]):not([data-tg="dst"]):not(.rdx),.mv.tlon .mv-fac, .mv.tlon .mv-facst, .mv.tlon .mv-dir { display: none; }
   .mv.tlon .mv-loc [data-l="follow"], .mv.tlon .mv-legend.tf, .mv.tlon .mv-legend span:has(.l-rest) { display: none; }
   .mv.tlon .mv-tog { top: 98px; } .mv.tlon .mv-loc { top: 134px; }
   /* 도구 화면: 날씨처럼 경로선(정체 색) 자체를 숨김 */
@@ -188,6 +191,14 @@
   .mv-pl .pl-ic { flex: none; width: 42px; border: 0; background: none; font-size: 17px; }
   .mv-pl .pl-msg { padding: 14px 10px; font-size: 13px; line-height: 1.5; color: var(--mv-muted); text-align: center; }
   .mv-pl .pl-msg.err { color: #ef4444; }
+  /* 📏 거리 창: 📍 내 장소 창과 같은 모양 (A·B 검색 칸 두 줄 + 빠른 선택 + 최근 검색) */
+  .mv-ds { top: 136px; }
+  .mv-ds form { align-items: center; padding: 2px 10px 6px; }
+  .mv-ds form button { background: #7c3aed; }
+  .mv-ds .ds-k { flex: none; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #7c3aed; color: #fff; font-size: 13px; font-weight: 900; }
+  .mv-ds input.set { border-color: #7c3aed; box-shadow: inset 0 0 0 1px #7c3aed; font-weight: 800; }
+  .mv-ds .ds-q { display: flex; align-items: center; gap: 8px; padding: 4px 8px 6px; font-size: 11.5px; font-weight: 800; color: var(--mv-muted); }
+  .mv-ds .ds-q button { height: 32px; padding: 0 12px; border-radius: 10px; border: 1.5px solid #2f7bff; background: none; color: #2f7bff; font-size: 13px; font-weight: 800; }
   .mv-pc { position: absolute; left: 12px; right: 12px; bottom: calc(196px + env(safe-area-inset-bottom)); padding: 11px 12px 10px; border-radius: 16px; background: var(--mv-halo);
     border: 1px solid rgba(219, 39, 119, .6); box-shadow: 0 8px 24px rgba(0, 0, 0, .45); color: var(--mv-text); }
   .mv-pc b { display: block; font-size: 15px; font-weight: 900; } .mv-pc small { display: block; margin-top: 2px; font-size: 12px; color: var(--mv-muted); }
@@ -318,6 +329,14 @@
   .mv .mv-radar .ping { fill: none; stroke: #ef4444; stroke-width: 3px; transform-box: fill-box; transform-origin: 50% 50%; opacity: 0; animation: mvPing 1.6s ease-out 6; } @keyframes mvPing { from { transform: scale(.4); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
   .mv .mv-radar .ml { stroke: #fff; stroke-width: 2px; stroke-dasharray: 5 4; }
   .mv .mv-radar .mp { fill: #3fdc8a; stroke: #fff; stroke-width: 2px; } .mv .mv-radar .mp.out { fill: #ef4444; }
+  /* 📏 거리: 흰 테두리 보라 점선 + A·B 핀(이름) + 가운데 '직선 ○○km' */
+  .mv .mv-dist { pointer-events: none; }
+  .mv .mv-dist .dlh { stroke: #fff; stroke-width: 6px; stroke-linecap: round; opacity: .85; }
+  .mv .mv-dist .dl { stroke: #7c3aed; stroke-width: 3px; stroke-dasharray: 9 6; stroke-linecap: round; }
+  .mv .mv-dist .dp circle { fill: #7c3aed; stroke: #fff; stroke-width: 2.5px; }
+  .mv .mv-dist .dp .k { font-size: 12px; font-weight: 900; fill: #fff; text-anchor: middle; dominant-baseline: central; }
+  .mv .mv-dist .dp .nm { font-size: 12.5px; font-weight: 800; fill: var(--mv-text); dominant-baseline: central; paint-order: stroke; stroke: var(--mv-halo); stroke-width: 4px; stroke-linejoin: round; }
+  .mv .mv-dist .dt { font-size: 16px; font-weight: 900; fill: #fff; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: #7c3aed; stroke-width: 7px; stroke-linejoin: round; }
   .mv .mv-radar .mt { font-size: 13px; font-weight: 900; text-anchor: middle; fill: #8af5bd; paint-order: stroke; stroke: rgba(0, 0, 0, .7); stroke-width: 4px; } .mv .mv-radar .mt.out { fill: #ff8a8a; }
   .mv .mv-radar .rt { font-size: 10px; font-weight: 800; fill: #8af5bd; paint-order: stroke; stroke: rgba(0, 0, 0, .55); stroke-width: 3px; }
   /* 옛집(강아지)은 건물을 흔들지 않고 강아지 꼬리만 살랑살랑 */
@@ -464,6 +483,9 @@
   let radar = null, rMeas = null, radarG = null, rPos = null, rSc = null, rRings = null, rTxtG = null, rTxt = [], rMl = null, rMp = null, rMt = null;
   // 가운데 빨간 점은 따로 이름표·랜드마크보다 위층에 (rTop)
   let rTopG = null, rTop = null;
+  // 📏 거리: dsA·dsB = 고른 두 곳 { name, addr, lat, lng }, dsOn = 지도에 그리는 중, dsSlot = 다음에 넣을 칸('a'|'b', 칸을 눌렀을 때)
+  let dsA = null, dsB = null, dsOn = false, dsSlot = null, dsRes = null, dsMsg = '', dsBusy = false, dsEl = null;
+  let dsG = null, dsLh = null, dsL = null, dsT = null, dsPA = null, dsPB = null;
   // 광주 지도 표시 지점 [이름, 위도, 경도, 아이콘] (집·자동차매매단지는 아래 랜드마크로)
   const GJ_POI = [['광주시청', 35.1601, 126.8515, '🏛']];
   // 랜드마크: 친구가 자주 가는 곳·추억의 장소. 도드람처럼 입체 건물(그보다 작게) + 이름 리본, 누르면 흔들리며 한마디.
@@ -511,6 +533,7 @@
     buildLabels();
     placeSync(); // 📍 내 장소 핀 (폰에 저장해 둔 것)
     radarTopBuild();
+    dsBuild(); // 📏 거리 선·핀 (이름표 위)
     // 내 위치 (이름표들보다 위, 화면 좌표)
     meG = el('g', { class: 'me', style: 'display:none' }, svg);
     meAcc = el('circle', { class: 'acc', r: 0 }, meG); el('circle', { class: 'halo', r: 11 }, meG); el('circle', { class: 'dot', r: 6.5 }, meG);
@@ -519,11 +542,14 @@
     const ui = document.createElement('div'); ui.className = 'mv-ui'; root.appendChild(ui);
     ui.innerHTML = `<div class="mv-seg">${LAYERS.map(n => `<button data-m="${n}">${LNAME[n]}</button>`).join('')}</div>
       ${ctx.traffic ? `<div class="mv-dir"><button data-d="down" class="${dir === 'down' ? 'on' : ''}">하행</button><button data-d="up" class="${dir === 'up' ? 'on' : ''}">상행</button></div>` : ''}
-      ${ctx.traffic ? `<div class="mv-tog"><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}${ctx.restFac ? '<button data-tg="fc">🔧<span>시설</span></button>' : ''}<button data-tg="rad">📡<span>반경</span></button><button data-tg="radx" class="rdx" hidden aria-label="반경 끄기">✕</button></div>` : ''}
+      ${ctx.traffic ? `<div class="mv-tog"><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}${ctx.restFac ? '<button data-tg="fc">🔧<span>시설</span></button>' : ''}<button data-tg="rad">📡<span>반경</span></button><button data-tg="radx" class="rdx" hidden aria-label="반경 끄기">✕</button><button data-tg="dst">📏<span>거리</span></button><button data-tg="dstx" class="rdx dsx" hidden aria-label="거리 끄기">✕</button></div>` : ''}
       ${ctx.traffic && ctx.restFac ? `<div class="mv-fac">${FACS.map(([k, e, t]) => `<button data-fc="${k}">${e} ${t}</button>`).join('')}</div><div class="mv-facst" hidden></div>` : ''}
       ${ctx.traffic ? `<div class="mv-loc">${navigator.geolocation ? `<button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button>` : ''}<button data-l="pl" class="plb">📍<span>장소</span></button></div>` : ''}
       <div class="mv-pl" hidden><div class="pl-h"><b>📍 내 장소</b><button type="button" data-p="x" aria-label="닫기">✕</button></div>
         <form><input type="search" placeholder="주소나 장소 이름 (예: 안양역)" autocomplete="off" enterkeyhint="search"><button>검색</button></form><div class="pl-bd"></div></div>
+      ${ctx.traffic ? `<div class="mv-pl mv-ds" hidden><div class="pl-h"><b>📏 두 곳 사이 직선거리</b><button type="button" data-q="x" aria-label="닫기">✕</button></div>
+        <form data-s="a"><span class="ds-k">A</span><input type="search" placeholder="출발: 주소나 장소 이름" autocomplete="off" enterkeyhint="search"><button>검색</button></form>
+        <form data-s="b"><span class="ds-k">B</span><input type="search" placeholder="도착: 주소나 장소 이름" autocomplete="off" enterkeyhint="search"><button>검색</button></form><div class="pl-bd"></div></div>` : ''}
       <div class="mv-pc" hidden></div>
       <div class="mv-north"><span>N</span></div>
       ${ctx.weather ? '<div class="mv-mode"' + (ctx.onView ? ' hidden' : '') + '><button data-v="traffic">교통</button><button data-v="weather">날씨</button><button data-v="tool">도구</button></div><div class="mv-wsrc" hidden></div><div class="mv-wfav" hidden><button class="wf-star" title="날씨 즐겨찾기">⭐</button><div class="wf-list"></div></div><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
@@ -543,6 +569,7 @@
       const k = b.dataset.tg;
       // 반경 도구·🔧 시설 줄 열기는 언제나. 나머지는 시설·즐겨찾기를 고른 동안·반경을 켠 동안 동작 안 함
       if (k === 'rad' || k === 'radx') { radarBtn(k); return; }
+      if (k === 'dst' || k === 'dstx') { dsBtn(k); return; }
       if (k === 'fc') { facOpen(!root.classList.contains('fcopen')); return; }
       if (facSel || radar) return;
       showOn[k] = !showOn[k]; b.classList.toggle('on', showOn[k]);
@@ -554,7 +581,7 @@
     if (facEl) facEl.addEventListener('click', e => { const b = e.target.closest('[data-fc]'); if (b) setFac(facSel === b.dataset.fc ? null : b.dataset.fc); });
     locEl = ui.querySelector('.mv-loc');
     if (locEl) locEl.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; if (b.dataset.l === 'pl') plOpen(plEl.hidden); else if (b.dataset.l === 'me') goMe(); else toggleFollow(); });
-    plUi(ui);
+    plUi(ui); dsUi(ui);
     drawTraffic();
     if (ctx.weather) {
       wxBtn = ui.querySelector('.mv-mode'); wxBar = ui.querySelector('.mv-wxbar'); wxWarnEl = ui.querySelector('.mv-warn'); wxSrcEl = ui.querySelector('.mv-wsrc');
@@ -870,6 +897,8 @@
     // 날씨 | 교통 | 도구 버튼이 앱 위 메뉴 줄에 있으면(index.html) 그쪽에 알림
     if (ctx.onView) ctx.onView(v);
     if (!tool && radar) radarOff(); // 반경은 도구 화면에서만
+    // 📏 거리도 도구 화면에서만
+    if (!tool) { if (dsOn) dsOff(true); dsOpen(false); }
     if (tool) stopFollow(); // 따라가기는 교통 화면에서만
     if (tool && facSel) setFac(null, true); // 도구 화면에는 시설·즐겨찾기 없음 (고른 것은 풀어 둠)
   }
@@ -1039,7 +1068,7 @@
     if (!plEl) return;
     plEl.hidden = !on;
     const b = locEl && locEl.querySelector('[data-l="pl"]'); if (b) b.classList.toggle('on', on);
-    if (on) { plCard(null); plRender(); if (!places.length) plEl.querySelector('input').focus(); }
+    if (on) { dsOpen(false); plCard(null); plRender(); if (!places.length) plEl.querySelector('input').focus(); }
     else plEl.querySelector('input').blur();
   }
   function plRender() {
@@ -1766,6 +1795,8 @@
   // 켜기·반경 바꾸기 (x, y = 가운데 지도 좌표). 빔·깜빡임은 다시 처음부터. 원이 화면에 다 안 들어오면 축소
   function radarSet(x, y, km, name) {
     const was = !!radar;
+    // 반경과 📏 거리는 따로: 반경을 켜면 거리는 끔
+    if (dsOn) dsOff(true); dsOpen(false);
     radar = { x, y, km, name: name || null };
     if (facSel) setFac(null);
     radarRings();
@@ -1819,6 +1850,143 @@
     radarDraw();
     toast(`${rMeas.name ? rMeas.name + ' · ' : ''}직선 ${fmtKm(d)}km · ${radar.km}km ${d <= radar.km ? '안 ✅' : '밖 ❌'}`);
   }
+  // ---------- 📏 거리: 두 곳을 검색해 고르면 지도에 A·B 핀 + 점선 + 직선거리 (도구 화면에서만, 반경과 따로) ----------
+  // 최근 검색: 검색·최근 목록에서 고른 곳 10개까지 (폰에 저장, ✕로 지움)
+  const DS_KEY = 'map.distRecent', DS_MAX = 10;
+  let dsRecent = (() => { try { const a = JSON.parse(localStorage.getItem(DS_KEY) || '[]'); return Array.isArray(a) ? a.filter(p => p && isFinite(p.lat) && isFinite(p.lng)).slice(0, DS_MAX) : []; } catch { return []; } })();
+  const dsSave = () => { try { localStorage.setItem(DS_KEY, JSON.stringify(dsRecent)); } catch {} };
+  // 위도·경도 두 곳 사이 직선거리(km)
+  const llKm = (a, b) => { const r = Math.PI / 180, h = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lng - a.lng) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
+  // 선·핀·글자: 지도 그림과 이름표 위, 화면 좌표 (draw()마다 자리만 옮김)
+  function dsBuild() {
+    dsG = el('g', { class: 'mv-dist', style: 'display:none' }, svg);
+    dsLh = el('line', { class: 'dlh' }, dsG); dsL = el('line', { class: 'dl' }, dsG);
+    const pin = t => { const g = el('g', { class: 'dp' }, dsG); el('circle', { r: 11 }, g); el('text', { class: 'k' }, g).textContent = t; g.nm = el('text', { class: 'nm' }, g); return g; };
+    dsPA = pin('A'); dsPB = pin('B');
+    dsT = el('text', { class: 'dt' }, dsG);
+  }
+  function dsDraw() {
+    if (!dsG || !dsA || !dsB) return;
+    const s = p => ({ x: px(p.lng) * cam.k + cam.tx, y: py(p.lat) * cam.k + cam.ty }), a = s(dsA), b = s(dsB);
+    for (const l of [dsLh, dsL]) { l.setAttribute('x1', a.x.toFixed(1)); l.setAttribute('y1', a.y.toFixed(1)); l.setAttribute('x2', b.x.toFixed(1)); l.setAttribute('y2', b.y.toFixed(1)); }
+    // 이름은 다른 핀 반대쪽에 (선과 겹치지 않게)
+    for (const [g, p, o] of [[dsPA, a, b], [dsPB, b, a]]) {
+      g.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
+      const left = p.x < o.x; g.nm.setAttribute('x', left ? -16 : 16); g.nm.style.textAnchor = left ? 'end' : 'start';
+    }
+    dsT.setAttribute('x', ((a.x + b.x) / 2).toFixed(1)); dsT.setAttribute('y', ((a.y + b.y) / 2 - 16).toFixed(1));
+  }
+  // 칸에 넣기 (p = null이면 비움)
+  function dsPut(s, p) {
+    if (s === 'a') dsA = p; else dsB = p;
+    const i = dsEl && dsEl.querySelector(`form[data-s="${s}"] input`);
+    if (i) { i.value = p ? p.name : ''; i.classList.toggle('set', !!p); }
+  }
+  // 고르기: 칸을 눌러 뒀으면 그 칸, 아니면 A가 비었으면 A, 차 있으면 B. 둘 다 차면 창을 닫고 지도에
+  function dsPick(p, keep) {
+    if (!p) return;
+    if (!inBox('korea', p.lat, p.lng, 0)) return toast('지도에 없는 곳이에요 (서울·인천·수원 ~ 광주 구간만)');
+    const s = dsSlot || (!dsA ? 'a' : 'b');
+    const q = { name: p.name, addr: p.addr || '', lat: +(+p.lat).toFixed(6), lng: +(+p.lng).toFixed(6) };
+    dsPut(s, q);
+    if (keep) { dsRecent = [q, ...dsRecent.filter(r => !(r.name === q.name && r.addr === q.addr))].slice(0, DS_MAX); dsSave(); }
+    dsRes = null; dsMsg = ''; dsSlot = null;
+    if (dsA && dsB) { dsOpen(false); dsShow(); } else dsRender();
+  }
+  // 📍 내 위치: 받아 둔 위치가 없으면 한 번 받음
+  function dsMe() {
+    const s = dsSlot, put = () => { dsSlot = s; dsPick({ name: '내 위치', addr: '지금 있는 곳', lat: me.lat, lng: me.lng }, false); };
+    if (me) return put();
+    if (!navigator.geolocation) return toast('이 기기에서는 위치를 쓸 수 없어요');
+    toast('내 위치 찾는 중…');
+    navigator.geolocation.getCurrentPosition(p => { setMe(p); locStart(); put(); },
+      e => toast(e.code === 1 ? '위치 권한이 꺼져 있어요 (크롬 설정에서 허용)' : '위치를 찾지 못했어요'), GEO);
+  }
+  function dsShow() {
+    if (radar) radarOff();
+    dsOn = true;
+    const d = llKm(dsA, dsB);
+    dsPA.nm.textContent = dsA.name; dsPB.nm.textContent = dsB.name; dsT.textContent = `직선 ${fmtKm(d)}km`;
+    dsG.style.display = ''; dsBtnUi(); dsDraw(); dsFit();
+    toast(`${dsA.name} ↔ ${dsB.name} 직선 ${fmtKm(d)}km`);
+  }
+  function dsOff(quiet) {
+    dsOn = false; dsSlot = null; dsPut('a', null); dsPut('b', null);
+    if (dsG) dsG.style.display = 'none';
+    dsBtnUi(); if (!quiet) toast('거리 끔');
+  }
+  // 버튼: 창 열기·닫기 (켜져 있을 때 열면 A·B 그대로 보이고 하나만 바꿀 수 있음). 끄기는 ✕로
+  function dsBtn(k) {
+    if (k === 'dstx') return dsOff();
+    if (dsEl) dsOpen(dsEl.hidden);
+  }
+  function dsBtnUi() {
+    if (!togEl) return;
+    const b = togEl.querySelector('[data-tg="dst"]'), x = togEl.querySelector('.dsx'); if (!b) return;
+    b.classList.toggle('on', dsOn); b.lastChild.textContent = dsOn ? `${fmtKm(llKm(dsA, dsB))}km` : '거리';
+    x.hidden = !dsOn;
+  }
+  function dsOpen(on) {
+    if (!dsEl) return;
+    if (on) { plOpen(false); plCard(null); dsRes = null; dsMsg = ''; dsSlot = null; dsRender(); }
+    else dsEl.querySelectorAll('input').forEach(i => i.blur());
+    dsEl.hidden = !on;
+  }
+  function dsRender() {
+    if (!dsEl) return;
+    const to = (dsSlot || (!dsA ? 'a' : 'b')).toUpperCase();
+    let h = `<div class="ds-q"><span>빠른 선택</span><button type="button" data-dme>📍 내 위치</button></div>`;
+    if (dsMsg) h += `<div class="pl-msg${dsMsg.startsWith('ERR') ? ' err' : ''}">${dsMsg.replace(/^ERR/, '')}</div>`;
+    if (dsRes && dsRes.length) h += `<div class="pl-sub">검색 결과 · 눌러서 ${to}에 넣기</div>` + dsRes.map((r, i) => { const out = !plIn(r); return `<div class="pl-row${out ? ' out' : ''}"><button type="button" class="pl-it" data-dr="${i}"><b>${escH(r.name)}</b><small>${out ? '<i>지도 범위 밖</i> · ' : r.cat ? `<i>${escH(r.cat)}</i> · ` : ''}${escH(r.addr)}</small></button></div>`; }).join('');
+    h += `<div class="pl-sub">최근 검색${dsRecent.length ? ` · 눌러서 ${to}에 넣기` : ''}</div>`;
+    h += dsRecent.length ? dsRecent.map((p, i) => `<div class="pl-row"><button type="button" class="pl-it" data-dh="${i}"><b>${escH(p.name)}</b><small>${escH(p.addr)}</small></button><button type="button" class="pl-ic" data-dhx="${i}" aria-label="지우기">✕</button></div>`).join('')
+      : '<div class="pl-msg">아직 없어요.<br>위에서 검색해서 고르면 여기에 남아요.</div>';
+    dsEl.querySelector('.pl-bd').innerHTML = h;
+  }
+  function dsUi(ui) {
+    dsEl = ui.querySelector('.mv-ds'); if (!dsEl) return;
+    dsEl.querySelectorAll('form').forEach(f => {
+      const s = f.dataset.s, inp = f.querySelector('input');
+      // 칸을 누르면 그다음 고르는 곳은 이 칸으로
+      inp.addEventListener('focus', () => { if (dsSlot !== s) { dsSlot = s; dsRender(); } });
+      // 고른 곳 이름을 고치면 그 칸은 다시 골라야 함
+      inp.addEventListener('input', () => {
+        const p = s === 'a' ? dsA : dsB;
+        if (p && inp.value !== p.name) { if (s === 'a') dsA = null; else dsB = null; inp.classList.remove('set'); }
+        if (!inp.value.trim() && (dsRes || dsMsg)) { dsRes = null; dsMsg = ''; dsRender(); }
+      });
+      f.addEventListener('submit', async e => {
+        e.preventDefault();
+        const q = inp.value.trim(); if (!q || dsBusy) return;
+        dsSlot = s; inp.blur(); dsBusy = true; dsRes = null; dsMsg = '검색 중…'; dsRender();
+        try { dsRes = await plSearch(q); dsMsg = dsRes.length ? '' : `"${q}" 검색 결과가 없어요`; }
+        catch { dsRes = null; dsMsg = 'ERR검색이 안 돼요. 인터넷 연결을 확인하거나 잠시 뒤 다시 해 보세요.'; }
+        dsBusy = false; dsRender();
+      });
+    });
+    dsEl.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b || b.closest('form')) return;
+      const d = b.dataset;
+      if (d.q === 'x') return dsOpen(false);
+      if ('dme' in d) return dsMe();
+      if (d.dr != null) return dsPick(dsRes && dsRes[+d.dr], true);
+      if (d.dh != null) return dsPick(dsRecent[+d.dh], true);
+      if (d.dhx != null) { dsRecent.splice(+d.dhx, 1); dsSave(); dsRender(); }
+    });
+  }
+  // 두 곳이 다 들어가는 가장 작은 지도로 가서, 둘이 화면에 다 보이게 (위 버튼 줄·아래 범례는 피함)
+  function dsFit() {
+    const L = ['seoul', 'incheon', 'suwon', 'gwangju', 'sudo'].find(n => inBox(n, dsA.lat, dsA.lng, 0) && inBox(n, dsB.lat, dsB.lng, 0)) || 'korea';
+    if (!ensureLayer(L)) {
+      if (ctx.needLayer) { toast(`${LNAME[L]} 지도 받는 중…`); ctx.needLayer(L).then(() => { if (dsOn && ensureLayer(L)) dsFit(); }, () => toast(`${LNAME[L]} 지도를 받지 못했어요`)); }
+      return;
+    }
+    if (L !== cur) show(L, false, 'keep');
+    const ax = px(dsA.lng), ay = py(dsA.lat), bx = px(dsB.lng), by = py(dsB.lat), top = 190, bot = 110;
+    const w = Math.max(Math.abs(ax - bx), 1e-6), h = Math.max(Math.abs(ay - by), 1e-6);
+    const k = Math.max(fits[L].k * 0.86, Math.min(kMax(L), (W - 110) / w, (H - top - bot) / h));
+    flyTo({ k, tx: W / 2 - (ax + bx) / 2 * k, ty: (top + H - bot) / 2 - (ay + by) / 2 * k }, 600, () => autoSwitch());
+  }
   // 도드람 건물을 점 자리에 맞춤. 전국 지도에서 처음 보일 때(도착할 때) 돼지가 한 번 살아남
   function ddDraw(sc) {
     const on = ddLbl.vis && cur === 'korea';
@@ -1836,6 +2004,7 @@
       for (const o of labels) if (o.vis) o.g.setAttribute('transform', `translate(${(o.x * cam.k + cam.tx + (o.dx || 0)).toFixed(1)} ${(o.y * cam.k + cam.ty + (o.dy || 0) + (o.oy || 0)).toFixed(1)})${sc}`);
       if (ddWrap) ddDraw(sc);
       if (radar) radarDraw();
+      if (dsOn) dsDraw();
       drawMe();
       // 축척 막대: 70px 안에 들어가는 깔끔한 거리
       const km = 70 / cam.k, nice = [0.2, 0.5, 1, 2, 5, 10, 20, 50].filter(v => v <= km).pop() || 0.2;
