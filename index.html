@@ -680,6 +680,17 @@
   .ord-rt .hd { font-size: 13px; color: var(--muted); line-height: 1.45; }
   .ord-rt .hd b { font-size: 16px; color: var(--text); margin-right: 2px; }
   .ord-rt ol { list-style: none; margin: 7px 0 0; padding: 0; }
+  /* 시간 막대: 회색 바탕 위에 노선 색 칸, 칸 길이는 시간 비율 */
+  .ord-bar { display: flex; align-items: center; gap: 2px; height: 22px; margin-top: 7px; border-radius: 11px; background: var(--panel2); overflow: hidden; }
+  .ord-bar span { flex-basis: 0; flex-shrink: 1; display: flex; align-items: center; justify-content: center; gap: 2px; height: 100%; font-size: 11.5px; font-weight: 800; white-space: nowrap; overflow: hidden; }
+  .ord-bar .w { min-width: 26px; color: var(--muted); font-weight: 700; }
+  .ord-bar .r { min-width: 46px; border-radius: 11px; }
+  .ord-bar .w.f { min-width: 42px; }
+  .ord-bar i { font-style: normal; font-size: 11px; }
+  .ord-bar.sm span { font-size: 10.5px; }
+  .ord-bar.sm .w { min-width: 20px; }
+  .ord-bar.sm .w.f { min-width: 36px; }
+  .ord-bar.sm .r { min-width: 40px; }
   .ord-rt li { display: flex; gap: 7px; padding: 4px 0; font-size: 13px; line-height: 1.45; border-top: 1px solid var(--line); }
   .ord-rt li:first-child { border-top: 0; }
   .ord-rt li .i { flex: none; width: 20px; text-align: center; }
@@ -5268,10 +5279,30 @@
     const nv = to ? `<a class="ord-a nv wk" href="${esc(naverLink('walk', null, to))}">네이버 도보</a>` : '';
     return `<li class="walk"><span class="si" style="background:var(--panel2)">🚶</span><span>${txt}</span>${nv}</li>`;
   }
+  // 탈 것 색: 지하철은 노선 색, 나머지는 종류별 색
+  const stepColor = s => s.t === 1 ? subwayColor(lineName(s.lanes[0] || '')) : KIND_COLOR[s.t] || '#2F9E44';
+  // 경로 맨 위 시간 막대 (네이버 대중교통처럼): 칸 길이 = 걸리는 시간, 걷기는 회색 글씨, 탈 것은 노선 색 칸
+  function barHtml(steps) {
+    const ss = steps.filter(s => s.min > 0);
+    if (!ss.length) return '';
+    let walked = false;
+    const seg = ss.map(s => {
+      if (s.t === 3) {
+        // 첫 걷기 칸에만 🚶 (칸이 조금 넓어짐)
+        const first = !walked;
+        walked = true;
+        return `<span class="w${first ? ' f' : ''}" style="flex-grow:${s.min}">${first ? '<i>🚶</i>' : ''}${s.min}분</span>`;
+      }
+      const c = stepColor(s);
+      return `<span class="r" style="flex-grow:${s.min};background:${c};color:${inkOn(c)}"><i>${STEP_ICON[s.t] || '🚌'}</i>${s.min}분</span>`;
+    }).join('');
+    // 칸이 많으면(8개 이상) 최소 폭을 줄여 한 줄에 들어가게
+    return `<div class="ord-bar${ss.length > 7 ? ' sm' : ''}">${seg}</div>`;
+  }
   function stepHtml(s, j, steps, dest) {
     if (s.t === 3) return walkHtml(s, steps[j - 1], steps[j + 1], dest);
     const name = stepName(s);
-    const color = s.t === 1 ? subwayColor(lineName(s.lanes[0] || '')) : KIND_COLOR[s.t] || '#2F9E44';
+    const color = stepColor(s);
     const where = s.t === 1 ? `${esc(stnName(s.from))} → ${esc(stnName(s.to))}` : `${esc(s.from)} → ${esc(s.to)}`;
     const cnt = s.n ? (s.t === 1 ? ` · ${s.n}개 역` : s.t === 2 ? ` · ${s.n}정거장` : '') : '';
     // 방향: 지하철은 '다음 역', 버스는 '정류장 번호 · 다음 정류장' (ODsay의 way 값은 내릴 역과 같은 때가 있어 안 씀)
@@ -5280,7 +5311,7 @@
     return `<li><span class="si" style="background:${color}">${STEP_ICON[s.t] || '🚌'}</span><span><span class="lp" style="background:${color};color:${inkOn(color)}">${esc(name || '')}</span> ${where}<br><small>${dirTxt}${s.min}분${cnt}</small></span></li>`;
   }
   function routeHtml(p, i, dest) {
-    return `<div class="ord-rt"><div class="hd">${i ? `<small>경로 ${i + 1}</small> ` : ''}<b>${fmtMin(p.min)}</b> · ${p.tr ? `환승 ${p.tr}번` : '환승 없음'}${p.pay ? ` · ${p.pay.toLocaleString()}원` : ''}${p.walk ? ` · 도보 ${p.walk}분` : ''}${p.far ? ' · 시외' : ''}</div><ol>${p.steps.map((s, j) => stepHtml(s, j, p.steps, dest)).join('')}</ol></div>`;
+    return `<div class="ord-rt"><div class="hd">${i ? `<small>경로 ${i + 1}</small> ` : ''}<b>${fmtMin(p.min)}</b> · ${p.tr ? `환승 ${p.tr}번` : '환승 없음'}${p.pay ? ` · ${p.pay.toLocaleString()}원` : ''}${p.walk ? ` · 도보 ${p.walk}분` : ''}${p.far ? ' · 시외' : ''}</div>${barHtml(p.steps)}<ol>${p.steps.map((s, j) => stepHtml(s, j, p.steps, dest)).join('')}</ol></div>`;
   }
   // 🚌 정렬: 받은 경로 안에서 순서만 바꿈 (다시 조회하지 않음). 처음은 최소시간, 앱을 켜 둔 동안 기억
   const BUS_SORTS = [['rec', '추천'], ['time', '최소시간'], ['tr', '최소환승'], ['walk', '최소걷기']];
