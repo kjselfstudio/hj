@@ -590,6 +590,13 @@
   .ord-slots .slot.free .fd b { color: var(--muted); font-weight: 700; }
   .ord-slots .nm small { display: block; max-width: 100%; margin-top: 2px; font-size: 10.5px; letter-spacing: -.3px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ord-slots .x { position: absolute; top: -7px; right: -6px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 11px; line-height: 18px; padding: 0; text-align: center; }
+  /* 내 위치·집 고르기 (바로보기 문장 맨 앞) */
+  .ord-me { flex: 1; margin-top: 0; line-height: 1.6; text-align: center; white-space: nowrap; cursor: default; }
+  .ord-me .go { margin-top: 6px; }
+  .ord-seg { display: inline-flex; vertical-align: middle; margin: 0 2px 2px 0; border: 1.5px solid #2f7bff; border-radius: 8px; overflow: hidden; }
+  .ord-seg span { padding: 2px 7px; color: #2f7bff; font-size: 12px; font-weight: 800; line-height: 1.5; cursor: pointer; white-space: nowrap; }
+  .ord-seg span.on { background: #2f7bff; color: #fff; }
+  .ord-mehd { margin-bottom: 6px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
   .ord-tools .btn.save { background: #2f7bff; border-color: #2f7bff; color: #fff; font-weight: 700; }
   .ord-paste { padding: 0 12px 8px; }
   .ord-paste textarea { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 14px; line-height: 1.45; resize: vertical; }
@@ -5080,24 +5087,29 @@
   function meHtml() {
     const first = ord.list[0]; if (!first || !first.from.q) return '';
     const home = ord.start === 'home';
-    const src = `<div class="ord-sort"><button class="${home ? '' : 'on'}" data-src="me">📍 내 위치</button><button class="${home ? 'on' : ''}" data-src="home">🏠 집</button></div>`;
+    // 문장 맨 앞 [📍 내 위치 | 🏠 집]: 둘 다 보이고 고른 쪽만 파랗게. 누르는 쪽으로 왔다 갔다
+    const seg = `<span class="ord-seg"><span class="${home ? '' : 'on'}" data-src="me">📍 내 위치</span><span class="${home ? 'on' : ''}" data-src="home">🏠 집</span></span>`;
+    const head = `${seg}에서 오더 1 출발지까지`;
     const btn = t => `<button class="ord-more" data-me>${t}</button>`;
     const err = ord.meErr && !home ? `<div class="ord-note" style="margin-left:0">⚠ ${esc(ord.meErr)}</div>` : '';
-    if (ord.meBusy && !home) return `<div class="ord-gap">${src}${btn('📍 위치 받는 중…')}</div>`;
-    // 바로보기 버튼 + 옆 [네이버 대중교통으로 보기] (내 위치: 출발지를 비워 두면 네이버 앱이 지금 위치에서 출발 / 집: 집에서 출발)
-    // 두 버튼 모두 정한 자리에서 두 줄로 (낱말 중간에서 끊기지 않게)
-    const ask = label => {
+    // [내 위치|집]에서 / 오더 1 출발지까지 + 오더 사이와 같은 [🚌 대중교통 바로조회] 버튼 (이 버튼을 누를 때만 조회)
+    // 옆 [네이버 대중교통으로 보기]: 내 위치는 출발지를 비워 두면 네이버 앱이 지금 위치에서 출발 / 집은 집에서 출발
+    const ask = busy => {
       const nv = first.from.st === 'ok' ? `<a class="ord-a nv" href="${esc(naverLink('bus', home ? HOME : null, first.from))}" style="display:flex;align-items:center;justify-content:center;line-height:1.35">네이버 대중교통<br>으로 보기</a>` : '';
-      return `<div class="ord-gap">${src}<div class="ord-row" style="margin-top:0;align-items:stretch">${btn(label).replace('class="ord-more"', 'class="ord-more" style="flex:1;margin-top:0;white-space:nowrap;line-height:1.45"')}${nv}</div>${err}</div>`;
+      const go = `<button class="btn small" data-me ${busy ? 'disabled' : ''}>${busy ? '📍 위치 받는 중…' : '🚌 대중교통 바로조회'}</button>`;
+      return `<div class="ord-gap"><div class="ord-row" style="margin-top:0;align-items:stretch"><div class="ord-more ord-me">${seg}에서<br>오더 1 출발지까지<div class="go">${go}</div></div>${nv}</div>${err}</div>`;
     };
+    if (ord.meBusy && !home) return ask(true);
+    // 조회한 뒤 경로 화면에도 맨 위에 같은 버튼 줄
+    const withHead = html => html.replace('<div class="ord-gap">', `<div class="ord-gap"><div class="ord-mehd">${head}</div>`);
     if (home) {
-      // 집: 아직 조회 안 한 구간이면 바로보기 버튼, 조회했거나 하루 저장해 둔 게 있으면 경로
+      // 집: 아직 조회 안 한 구간이면 바로보기, 조회했거나 하루 저장해 둔 게 있으면 경로
       const s = first.from.st === 'ok' ? legState('bus', HOME, first.from) : { st: 'ask' };
-      if (s.st === 'ask') return ask('🏠 집에서 오더 1 출발지까지<br>대중교통 바로보기');
-      return busHtml({ to: HOME }, first).replace('<div class="ord-gap">', `<div class="ord-gap">${src}`);
+      if (s.st === 'ask') return ask(false);
+      return withHead(busHtml({ to: HOME }, first));
     }
-    if (!ord.me) return ask('📍 내 위치에서 오더 1 출발지까지<br>대중교통 바로보기');
-    return busHtml({ to: ord.me }, first).replace('<div class="ord-gap">', `<div class="ord-gap">${src}`).replace(/<\/div>$/, `${btn('📍 지금 위치로 다시')}${err}</div>`);
+    if (!ord.me) return ask(false);
+    return withHead(busHtml({ to: ord.me }, first)).replace(/<\/div>$/, `${btn('📍 지금 위치로 다시')}${err}</div>`);
   }
   function ordPaint() {
     const box = $('#ordList'); if (!box) return;
