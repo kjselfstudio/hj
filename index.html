@@ -4794,6 +4794,102 @@
     }
     return out.filter(o => o.from || o.to);
   }
+  // 세 번째: 처음 보는 업체 화면. 출발·도착 표시(출·출발·출발지·상차 / 도·도착·도착지·하차)와 시각만 보고 읽음
+  // 주소는 표시 줄 뒤 → 표시 위에 남은 주소 → 표시 아래 주소 순으로 찾음. 출발·도착이 다 있는 오더만 냄
+  // 주소처럼 생긴 줄: 시·군·구 낱말, 또는 로·길·동·읍·면·리 뒤에 번지
+  const ordIsAddr = s => /[가-힣]/.test(s) && !/\d\s*[:：]\s*\d{2}/.test(s)
+    && (/[가-힣]+(?:시|군|구)(?:\s+[가-힣]|$)/.test(s) || /[가-힣\d]+(?:로|길)\s*\d/.test(s) || /[가-힣]+(?:동|읍|면|리)\s+\d/.test(s));
+  // 줄에서 날짜·시각 찾기 ('12.05 오후 2:30', '2026-12-05 11:00', '12월 5일 10시 30분', '(내일) 09:00')
+  function ordWhen(l) {
+    // 글자 인식이 날짜와 시각을 붙여 읽은 것('12/0709:00')은 띄움
+    l = l.replace(/(\d{1,2}\s*[.\/]\s*\d{2})(?=\d{1,2}\s*[:;：]\s*\d{2})/, '$1 ');
+    const ymd = l.match(/(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/);
+    let rem = ymd ? l.replace(ymd[0], ' ') : l;
+    const md = ymd ? null : rem.match(/(?<![\d.])(\d{1,2})\s*(?:[.\/]|월)\s*(\d{1,2})\s*일?(?!\d|\s*km)/);
+    if (md) rem = rem.replace(md[0], ' ');
+    rem = rem.replace(/\([^)]{0,3}\)/g, ' ');
+    // '3시간'(걸리는 시간)은 시각이 아님
+    const tm = rem.match(/(오전|오후)?\s*(\d{1,2})\s*[:;：]\s*(\d{2})(?!\d)/) || rem.match(/(오전|오후)?\s*(\d{1,2})\s*시(?!간)\s*(?:(\d{1,2})\s*분)?/);
+    if (!tm) return null;
+    let h = +tm[2]; const mi = +(tm[3] || 0);
+    if (tm[1] === '오후' && h < 12) h += 12; if (tm[1] === '오전' && h === 12) h = 0;
+    if (h > 23 || mi > 59) return null;
+    let date = '';
+    const now = new Date(), wd = l.match(/오늘|내일|모레/);
+    if (ymd && +ymd[2] >= 1 && +ymd[2] <= 12 && +ymd[3] >= 1 && +ymd[3] <= 31) date = `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
+    else if (md && +md[1] >= 1 && +md[1] <= 12 && +md[2] >= 1 && +md[2] <= 31) {
+      // 연도가 없으면 올해, 두 달 넘게 지난 날짜면 다음 해
+      let y = now.getFullYear();
+      if (new Date(y, +md[1] - 1, +md[2]) < new Date(y, now.getMonth() - 2, now.getDate())) y++;
+      date = `${y}-${md[1].padStart(2, '0')}-${md[2].padStart(2, '0')}`;
+    } else if (wd) { const t = new Date(); t.setDate(t.getDate() + ['오늘', '내일', '모레'].indexOf(wd[0])); date = ymdDash(t); }
+    return { date, time: String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0') };
+  }
+  function ordParseC(text) {
+    // '출발: … 도착: …'처럼 한 줄에 둘 다 있으면 두 줄로 나눔
+    const lines = String(text || '').split(/\r?\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean)
+      .flatMap(l => l.split(/\s+(?=(?:도\s*착\s*지?|하\s*차\s*지?)\s*[:：])/));
+    // 주소가 아닌 줄 (안내 글·요금·전화 등)
+    const junk = /요청\s*사항|인수증|입금|송금|고객님|운행\s*거리|km|탁송\s*시작|전화|연락처|010-|요금|운임|금액|메모|발주처|\d원/;
+    const tidy = s => s.replace(/^[^가-힣\d]+/, '').replace(/^(?:주소|정보)\s*[:：]?\s*/, '').replace(/[\s,，.ㅁ]+$/, '').trim();
+    // 표시: 두 글자 넘는 것(출발·도착지·상차…)은 띄어쓰기로도, 한 글자(출·도)는 괄호나 ':'가 있을 때만 ('경기도'·'도로' 등과 헷갈리지 않게)
+    const lab = l => {
+      let m = l.match(/^[^가-힣\d]{0,3}(출\s*발\s*지?|상\s*차\s*지?|도\s*착\s*지?|하\s*차\s*지?)(?:\s*[\])}>|:：ㅁ]|\s|$)\s*(.*)$/);
+      if (m) return { w: /^[출상]/.test(m[1]) ? 'from' : 'to', rest: m[2] };
+      m = l.match(/^[^가-힣\d]{0,2}[[(\{<]\s*([출도])\s*[\])}>]\s*(.*)$/) || l.match(/^([출도])\s*[:：]\s*(.*)$/);
+      return m ? { w: m[1] === '출' ? 'from' : 'to', rest: m[2] } : null;
+    };
+    const it = lines.map((l, i) => {
+      const L = lab(l);
+      if (L) {
+        const rest = tidy(L.rest);
+        if (ordIsAddr(rest)) return { k: 'lab', w: L.w, a: rest };
+        // '출발 10:00'·'도착 예정 13:00'은 시각 줄 (도착 시각은 오더 시각으로 안 씀)
+        const t = ordWhen(l); if (t) return { k: 'time', ...t, skip: L.w === 'to' };
+        return { k: 'lab', w: L.w, a: '' };
+      }
+      const t = ordWhen(l);
+      // 맨 윗줄 '12:12 …'은 휴대폰 시계
+      if (t && !ordIsAddr(l)) return { k: 'time', ...t, skip: (i === 0 && /^\d{1,2}:\d{2}/.test(l)) || /도\s*착|하\s*차/.test(l) };
+      if (junk.test(l)) return { k: '' };
+      if (ordIsAddr(l)) return { k: 'addr', a: tidy(l) };
+      // 줄이 넘어가 번지·상호만 남은 줄 ('71 서아 성능장', '26-5')
+      if (/^\d[\d-]*(?:\s|$)/.test(l) && l.length <= 25 && !/[:：]/.test(l)) return { k: 'cont', a: l };
+      return { k: '' };
+    });
+    const out = []; let cur = null, open = null, want = null, last = null;
+    const put = (w, a, s, i, below) => {
+      if (!cur || cur[w]) { cur = { s, e: s }; out.push(cur); }
+      cur[w] = a; cur.e = Math.max(cur.e, i); last = { o: cur, w, i, below };
+    };
+    it.forEach((x, i) => {
+      if (x.k === 'time') { open = want = last = null; return; }
+      if (x.k === 'lab') {
+        if (x.a) { put(x.w, x.a, i, i, false); open = want = null; }
+        else if (open) { put(x.w, open.a.join(' '), i, i, false); open = want = null; }
+        else { want = { w: x.w, i }; last = null; }
+        return;
+      }
+      if (x.k === 'addr' || x.k === 'cont') {
+        // 바로 윗줄에 이어서 (주소가 두 줄로 넘어간 것)
+        if (last && last.i === i - 1 && (last.below || x.k === 'cont')) { last.o[last.w] += ' ' + x.a; last.i = i; last.o.e = i; return; }
+        if (open && open.i === i - 1) { open.a.push(x.a); open.i = i; return; }
+        if (x.k === 'cont') return;
+        if (want) { put(want.w, x.a, want.i, i, true); want = null; open = null; return; }
+        open = { a: [x.a], i };
+      }
+    });
+    // 시각: 오더 바로 위(앞 오더 뒤)에 있는 것, 또는 오더 바로 아래(다음 오더 앞)에 있는 것
+    // 한 화면은 모양이 같으므로 첫 오더를 보고 정함: 위에 시각이 없고 아래에 있으면 모든 오더를 아래 시각으로
+    const times = it.map((x, i) => x.k === 'time' && !x.skip ? { i, date: x.date, time: x.time } : null).filter(Boolean), used = new Set();
+    const above = k => times.filter(t => t.i > (k ? out[k - 1].e : -1) && t.i < out[k].s).pop();
+    const below = k => times.find(t => t.i > out[k].e && t.i < (k < out.length - 1 ? out[k + 1].s : Infinity));
+    const down = out.length && !above(0) && !!below(0);
+    const take = (o, t) => { if (t && !used.has(t)) { o.date = t.date; o.time = t.time; used.add(t); } };
+    out.forEach((o, k) => take(o, down ? below(k) : above(k)));
+    out.forEach((o, k) => { if (!o.time) take(o, down ? above(k) : below(k)); });
+    return out.filter(o => o.from && o.to).map(o => ({ date: o.date || '', time: o.time || '', from: o.from, to: o.to }));
+  }
   // 캡처 글자 인식이 손글씨 같은 글꼴에서 자주 틀리는 것 (번실→번길, 수원ㄴ1·특별41→시)
   // (시 고치기는 앞 두 낱말(시·도, 시·군)에만: '대남대로41' 같은 번지는 건드리지 않게)
   // 주소 앞에 붙은 아이콘 찌꺼기 글자 한 개('볼 전남…', '그 경기…')도 뺌
@@ -4801,9 +4897,15 @@
     .replace(/^[가-힣ㄱ-ㅎ]\s+(?=(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주))/, '')
     .replace(/번\s*[실긴깋갈]/g, '번길').split(' ')
     .map((t, i) => i < 2 ? t.replace(/([가-힣])(?:ㄴ1|ㄴl|41|시1|ㅅ1|사1)$/, '$1시') : t).join(' ');
-  // 두 형식 중 맞는 쪽으로 ([출]/[도] 형식을 먼저, 못 찾으면 탁송 예약 확정 형식)
+  // 세 형식([출]/[도] 오더 목록, 탁송 예약 확정, 처음 보는 업체)으로 다 읽어 보고
+  // 출발·도착이 다 찬 오더가 가장 많은 쪽을 씀 (같으면 앞 형식). 다 찬 게 없으면 조금이라도 읽은 쪽
   function ordParse(text) {
-    const a = ordParseA(text), r = a.length ? a : ordParseB(text);
+    const c = ordParseC(text), all = [ordParseA(text), ordParseB(text), c];
+    const full = x => x.filter(o => o.from && o.to).length;
+    let r = all.reduce((best, x) => full(x) > full(best) ? x : best);
+    if (!r.length) r = all.find(x => x.length) || [];
+    // 시각을 못 찾은 오더는 세 번째 방식이 같은 오더에서 찾은 시각으로 채움
+    if (r !== c) r = r.map(o => { if (o.time) return o; const m = c.find(x => x.from === o.from && x.to === o.to && x.time); return m ? { ...o, date: m.date, time: m.time } : o; });
     return r.map(o => ({ ...o, from: ocrFix(o.from), to: ocrFix(o.to) }));
   }
   // 같은 오더인지: 출·도가 같고, 시각이 같거나 한쪽이 시각을 모를 때 (같은 길을 다른 시각에 두 번 가는 오더는 따로)
