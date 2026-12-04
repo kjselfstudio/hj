@@ -438,6 +438,8 @@
     if (W) { wxSides(); layout(); }
   }
   let locEl = null, follow = false, followK = 0, manualAt = 0; // 따라가기, 손으로 방향을 고른 때 (10분 동안 자동 맞춤 안 함)
+  // 따라가기 잠시 멈춤 (지도를 끌었을 때), 다시 켤 타이머, 지금 지도에 닿아 있는 손가락 수
+  let followPaused = false, followPauseT = 0, touching = 0;
   const LAYERS = ['sudo', 'seoul', 'incheon', 'suwon', 'gwangju', 'korea']; // 자료(D[이름])는 지도마다 따로 와서 처음엔 일부만 있을 수 있음
   // 처음 보이는 범위 [서경, 남위, 동경, 북위]: 수도권은 파주~평택·안성, 김포·인천~이천 / 서울은 25개 구 / 인천은 8개 구(영종도 포함, 강화·옹진 제외) /
   // 수원은 4개 구 / 전국은 인천~광주 경로 전체
@@ -1251,18 +1253,36 @@
     flyTo(t, first ? 450 : 700);
   }
   function followZoom(f) { followK = (followK || cam.k) * f; followGo(true); }
-  function followBtn() { const b = locEl && locEl.querySelector('[data-l="follow"]'); if (b) { b.classList.toggle('on', follow); b.querySelector('span').textContent = follow ? '따라가는 중' : '따라가기'; } }
+  function followBtn() { const b = locEl && locEl.querySelector('[data-l="follow"]'); if (b) { b.classList.toggle('on', follow || followPaused); b.querySelector('span').textContent = followPaused ? '⏸ 잠시 멈춤' : follow ? '따라가는 중' : '따라가기'; } }
+  // 따라가기 중에 지도를 끌면 끄지 않고 잠시 멈춤 → 5초 동안 아무 동작이 없으면 다시 내 위치로 따라감
+  // (멈춘 동안 follow는 false라서 확대·축소·끌기는 보통 지도처럼. 화면 켜 두기는 그대로)
+  const FOLLOW_IDLE = 5000;
+  function pauseFollow() {
+    if (!follow) return;
+    follow = false; followPaused = true; followBtn(); bumpFollow();
+  }
+  // 동작이 있을 때마다 5초를 처음부터 다시 셈 (손가락이 닿아 있는 동안은 기다림)
+  function bumpFollow() {
+    if (!followPaused) return;
+    clearTimeout(followPauseT);
+    followPauseT = setTimeout(() => { if (touching) bumpFollow(); else resumeFollow(); }, FOLLOW_IDLE);
+  }
+  function resumeFollow() {
+    if (!followPaused) return;
+    clearTimeout(followPauseT); followPaused = false; follow = true; followBtn(); wakeSync();
+    if (me) followGo(true);
+  }
   // 따라가기를 켠 동안은 휴대폰 화면이 꺼지지 않게 (지도를 떠나거나 앱을 내리면 풀림, 돌아오면 다시 잡음)
   // wakePending: 요청을 보내고 답을 기다리는 중 (그동안은 또 보내지 않음). wakeAsk: 방금 따라가기를 켜서 결과를 알려 줘야 함
   let wake = null, wakePending = false, wakeAsk = false, mapShown = true;
   function wakeSync() {
-    const want = follow && mapShown && !document.hidden;
+    const want = (follow || followPaused) && mapShown && !document.hidden;
     if (want && !wake && !wakePending && navigator.wakeLock) {
       wakePending = true;
       navigator.wakeLock.request('screen').then(w => {
         wakePending = false;
         // 답이 오는 사이에 따라가기를 껐거나 지도를 떠났거나 앱을 내렸으면 바로 풂. 다시 필요해졌으면 한 번 더 맞춤
-        if (!(follow && mapShown) || document.hidden || wake) { w.release().catch(() => {}); wakeSync(); return; }
+        if (!((follow || followPaused) && mapShown) || document.hidden || wake) { w.release().catch(() => {}); wakeSync(); return; }
         wake = w; w.addEventListener('release', () => { if (wake === w) wake = null; });
         if (wakeAsk) { wakeAsk = false; toast('따라가기 켬 · 화면이 꺼지지 않아요'); } // 실제로 잡힌 뒤에만 안내 (바로 앞의 '따라가기를 켰어요'를 대신함)
       }, () => {
@@ -1273,8 +1293,9 @@
     } else if (!want && wake) { const w = wake; wake = null; w.release().catch(() => {}); }
   }
   document.addEventListener('visibilitychange', wakeSync);
-  function stopFollow(msg) { if (!follow) return; follow = false; wakeAsk = false; followBtn(); wakeSync(); if (msg) toast('따라가기를 껐어요'); }
+  function stopFollow(msg) { if (!follow && !followPaused) return; follow = false; followPaused = false; clearTimeout(followPauseT); wakeAsk = false; followBtn(); wakeSync(); if (msg) toast('따라가기를 껐어요'); }
   function toggleFollow() {
+    if (followPaused) return resumeFollow(); // 잠시 멈춤: 5초 기다리지 않고 바로 다시 따라가기
     if (follow) return stopFollow(true);
     if (!navigator.geolocation) return toast('이 기기에서는 위치를 쓸 수 없어요');
     follow = true; followK = W / 20; followBtn(); locStart(); toast('따라가기를 켰어요'); wakeAsk = true; wakeSync();
@@ -2110,8 +2131,11 @@
     let rdDrag = false, lpT = 0, lpDone = false;
     const pos = e => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     const state = () => { const a = [...pts.values()]; if (a.length === 1) return { x: a[0].x, y: a[0].y, d: 0 }; return { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) }; };
+    // 따라가기 잠시 멈춤 중: 지도 위 어떤 버튼을 눌러도 5초를 다시 셈
+    root.addEventListener('pointerdown', bumpFollow, true);
     svg.addEventListener('pointerdown', e => {
       svg.setPointerCapture(e.pointerId); pts.set(e.pointerId, pos(e));
+      touching = pts.size; bumpFollow();
       stopAnim();
       last = state(); if (pts.size === 1) { moved = false; pinched = false; downAt = performance.now(); }
       root.classList.add('moving');
@@ -2125,7 +2149,7 @@
     });
     svg.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId) || !fits[cur]) return;
-      pts.set(e.pointerId, pos(e));
+      pts.set(e.pointerId, pos(e)); bumpFollow();
       // 가운데 점 끌기 (두 손가락이 되면 그만두고 보통 확대·축소)
       if (rdDrag && radar) {
         if (pts.size === 1) { const p = pos(e); radar.x = (p.x - cam.tx) / cam.k; radar.y = (p.y - cam.ty) / cam.k; radar.name = null; moved = true; last = state(); draw(); return; }
@@ -2136,13 +2160,14 @@
       else { cam.tx += s.x - last.x; cam.ty += s.y - last.y; }
       if (Math.hypot(s.x - last.x, s.y - last.y) > 0.5 || pts.size > 1) moved = moved || Math.hypot(s.x - last.x, s.y - last.y) > 3 || pts.size > 1;
       if (pts.size > 1) pinched = true;
-      else if (follow && !pinched && moved) stopFollow(true); // 한 손가락으로 끌면 따라가기 끔 (두 손가락 확대·축소는 유지)
+      else if (follow && !pinched && moved) pauseFollow(); // 한 손가락으로 끌면 따라가기 잠시 멈춤 (5초 가만히 있으면 다시). 두 손가락 확대·축소는 유지
       last = s; clampCam(); draw();
       autoSwitch(true); // 계속 확대·축소하거나 지도 밖으로 끌면 다른 지도로
     });
     const up = e => {
       if (!pts.has(e.pointerId)) return;
       const p = pos(e); pts.delete(e.pointerId); last = pts.size ? state() : null;
+      touching = pts.size; bumpFollow(); // 손을 뗀 때부터 5초
       if (pts.size) return;
       root.classList.remove('moving'); layout();
       clearTimeout(lpT);
@@ -2170,7 +2195,7 @@
     };
     svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
     svg.addEventListener('wheel', e => {
-      e.preventDefault(); const p = pos(e);
+      e.preventDefault(); const p = pos(e); bumpFollow();
       stopAnim(); // 지도 바꾸는 중이면 거기서 멈추고 휠로 바꾼 배율을 그대로 (손가락으로 만질 때와 같음)
       root.classList.add('moving'); zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0018), false); autoSwitch(true);
       clearTimeout(idle); idle = setTimeout(() => { root.classList.remove('moving'); layout(); if (follow) { followK = cam.k; followGo(true); } }, 160);
