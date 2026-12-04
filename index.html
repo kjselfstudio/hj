@@ -5,40 +5,71 @@
 <script>
 // 카카오톡 위치 카드의 '정확 위치': 앱주소?pin=위도,경도 → 우리 앱은 열지 않고 카카오맵 앱으로 바로 (그 좌표에 마커)
 // (카톡 카드 링크는 카카오에 등록한 앱 주소로만 걸 수 있어서 이렇게 한 번 거쳐 감)
-//   카카오맵 앱 주소: kakaomap://look?p=위도,경도 (카카오 공식 안내). 안드로이드는 intent 주소로 열어서 앱이 없으면 웹 지도로
-//   휴대폰·카톡 안 브라우저가 자동 열기를 막을 때를 위해 [카카오맵 앱으로 열기] 버튼 화면을 띄우고,
+//   카카오맵 앱 주소: kakaomap://look?p=위도,경도 (카카오 공식 안내)
+//   - 카톡 안 브라우저: kakaomap:// 그대로 (intent 주소로 열면 카톡이 앱을 띄운 뒤 이 화면을 흰 화면으로 바꿔 버림, 2026-12 휴대폰 확인)
+//   - 그 밖의 안드로이드: intent 주소 (앱이 없으면 크롬이 바로 웹 지도로)
+//   휴대폰·브라우저가 자동 열기를 막을 때를 위해 [카카오맵 앱으로 열기] 버튼 화면을 띄우고,
 //   3초 안에 앱이 열리지 않으면(화면이 그대로 보이면) 예전처럼 카카오맵 웹 지도로 넘김
+//   앱이 열렸다가 돌아오면: 카톡이면 카톡 브라우저를 닫아 대화방으로 (kakaotalk://inappbrowser/close),
+//   안 닫히면 '돌아왔어요' 화면 + [닫기]. 앱 열기는 replace로 해서 뒤로 가기에 앱이 다시 열리지 않게
 (function () {
   var m = /[?&]pin=(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)/.exec(location.search);
   if (!m) return;
   // 아래 앱 스크립트·파일은 받지 않게 여기서 멈춤
   try { window.stop(); } catch (e) {}
-  var lat = m[1], lng = m[2];
+  var lat = m[1], lng = m[2], ua = navigator.userAgent;
   var web = 'https://map.kakao.com/link/map/' + encodeURIComponent('보낸 위치') + ',' + lat + ',' + lng;
-  var android = /Android/i.test(navigator.userAgent);
-  var app = android
+  var inKakao = /KAKAOTALK/i.test(ua), android = /Android/i.test(ua);
+  var scheme = 'kakaomap://look?p=' + lat + ',' + lng;
+  var app = android && !inKakao
     ? 'intent://look?p=' + lat + ',' + lng + '#Intent;scheme=kakaomap;package=net.daum.android.map;S.browser_fallback_url=' + encodeURIComponent(web) + ';end'
-    : 'kakaomap://look?p=' + lat + ',' + lng;
-  var timer = null, left = 3, tick = null;
-  function stopAuto() { clearTimeout(timer); clearInterval(tick); var n = document.getElementById('pinNote'); if (n) n.textContent = '앱이 안 열리면 아래 [웹 지도로 보기]를 눌러 주세요.'; }
-  // 앱이 열려서 이 화면이 가려지면 웹 지도로 넘기지 않음 (앱에서 돌아오면 버튼 화면 그대로)
-  document.addEventListener('visibilitychange', function () { if (document.hidden) stopAuto(); });
+    : scheme;
+  var timer = null, sec = 3, tick = null, away = false, awayAt = 0, back = false;
   var html = document.documentElement;
   html.style.cssText = 'background:#0f1216;color:#e8edf3;font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif';
   var body = document.body || html.appendChild(document.createElement('body'));
   body.style.cssText = 'margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;text-align:center';
-  body.innerHTML = '<div style="max-width:340px;width:100%">'
-    + '<div style="font-size:44px">📍</div>'
-    + '<div style="font-size:20px;font-weight:800;margin:8px 0 4px">보낸 위치</div>'
-    + '<div style="font-size:13px;color:#8b94a3;margin-bottom:22px">' + lat + ', ' + lng + '</div>'
-    + '<a id="pinApp" href="' + app.replace(/"/g, '&quot;') + '" style="display:block;padding:16px;border-radius:14px;background:#fee500;color:#191600;font-size:17px;font-weight:800;text-decoration:none">카카오맵 앱으로 열기</a>'
-    + '<a href="' + web + '" style="display:block;margin-top:10px;padding:14px;border-radius:14px;border:1px solid #2a3340;color:#e8edf3;font-size:15px;font-weight:700;text-decoration:none">웹 지도로 보기</a>'
-    + '<div id="pinNote" style="font-size:12.5px;color:#8b94a3;margin-top:16px">카카오맵 앱을 여는 중… 3초 뒤 웹 지도로 넘어가요.</div></div>';
-  // 버튼을 직접 누르면 자동으로 넘기지 않음
-  document.getElementById('pinApp').addEventListener('click', stopAuto);
-  tick = setInterval(function () { left--; var n = document.getElementById('pinNote'); if (n && left > 0) n.textContent = '카카오맵 앱을 여는 중… ' + left + '초 뒤 웹 지도로 넘어가요.'; }, 1000);
-  timer = setTimeout(function () { clearInterval(tick); if (!document.hidden) location.replace(web); }, 3000);
-  try { location.href = app; } catch (e) {}
+  var BTN = 'display:block;width:100%;box-sizing:border-box;padding:16px;border-radius:14px;font-size:17px;font-weight:800;text-decoration:none;border:0;font-family:inherit';
+  var BTN2 = 'display:block;width:100%;box-sizing:border-box;margin-top:10px;padding:14px;border-radius:14px;border:1px solid #2a3340;background:none;color:#e8edf3;font-size:15px;font-weight:700;text-decoration:none;font-family:inherit';
+  function note(t) { var n = document.getElementById('pinNote'); if (n) n.textContent = t; }
+  // returned: 앱에서 돌아온 뒤 화면 ([닫기]가 맨 위)
+  function paint(returned) {
+    body.innerHTML = '<div style="max-width:340px;width:100%">'
+      + '<div style="font-size:44px">📍</div>'
+      + '<div style="font-size:20px;font-weight:800;margin:8px 0 4px">' + (returned ? '카카오맵에서 돌아왔어요' : '보낸 위치') + '</div>'
+      + '<div style="font-size:13px;color:#8b94a3;margin-bottom:22px">' + lat + ', ' + lng + '</div>'
+      + (returned ? '<button id="pinClose" style="' + BTN + ';background:#2f7bff;color:#fff;margin-bottom:10px">닫기</button>' : '')
+      + '<a id="pinApp" href="' + app.replace(/"/g, '&quot;') + '" style="' + BTN + ';background:#fee500;color:#191600">' + (returned ? '카카오맵 다시 열기' : '카카오맵 앱으로 열기') + '</a>'
+      + '<a href="' + web + '" style="' + BTN2 + '">웹 지도로 보기</a>'
+      + '<div id="pinNote" style="font-size:12.5px;color:#8b94a3;margin-top:16px">' + (returned ? '' : '카카오맵 앱을 여는 중… 3초 뒤 웹 지도로 넘어가요.') + '</div></div>';
+    // 버튼을 직접 누르면 자동으로 웹 지도로 넘기지 않음
+    document.getElementById('pinApp').addEventListener('click', stopAuto);
+    var c = document.getElementById('pinClose'); if (c) c.addEventListener('click', function () { closeNow(true); });
+  }
+  function stopAuto() { clearTimeout(timer); clearInterval(tick); if (!back) note('앱이 안 열리면 아래 [웹 지도로 보기]를 눌러 주세요.'); }
+  // 이 창 닫기: 카톡이면 카톡 브라우저 닫기 주소, 아니면 창 닫기. byHand: [닫기]를 눌렀는데도 남아 있으면 뒤로 가기
+  function closeNow(byHand) {
+    if (inKakao) { location.href = 'kakaotalk://inappbrowser/close'; return; }
+    try { window.close(); } catch (e) {}
+    if (byHand) setTimeout(function () { if (!document.hidden) history.back(); }, 300);
+  }
+  // 앱이 열려 이 화면이 가려짐 → 웹 지도로 넘기지 않음
+  function goneOut() { if (!away) { away = true; awayAt = Date.now(); } stopAuto(); }
+  // 다시 보임: 1.2초 넘게 가려졌으면 앱에 다녀온 것 (앱 고르기 창 같은 잠깐 가림은 빼고) → 창을 닫고, 안 닫히면 '돌아왔어요' 화면
+  function cameBack() {
+    if (!away) return;
+    away = false;
+    if (Date.now() - awayAt < 1200) return;
+    back = true; paint(true); closeNow(false);
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) goneOut(); else cameBack(); });
+  // 보임 알림이 없는 브라우저를 위해 창 포커스도 같이 봄
+  window.addEventListener('blur', goneOut);
+  window.addEventListener('focus', cameBack);
+  paint(false);
+  tick = setInterval(function () { sec--; if (sec > 0) note('카카오맵 앱을 여는 중… ' + sec + '초 뒤 웹 지도로 넘어가요.'); }, 1000);
+  timer = setTimeout(function () { clearInterval(tick); if (!document.hidden && !away) location.replace(web); }, 3000);
+  try { location.replace(app); } catch (e) {}
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
