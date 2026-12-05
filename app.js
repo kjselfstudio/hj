@@ -5250,8 +5250,8 @@
     mic.textContent = bb.mic && !bb.noMic ? '🎤' : '🔇'; mic.classList.toggle('off', !bb.mic || bb.noMic); mic.disabled = bb.noMic;
     mic.title = bb.noMic ? '마이크 권한이 없어 소리 없이 녹화해요' : bb.mic ? '소리 녹음 켜짐 (누르면 끔)' : '소리 녹음 꺼짐 (누르면 켬)';
     $('#bbFull').hidden = !!document.fullscreenElement;
-    const fmt = bb.ext ? bb.ext.toUpperCase() : '', snd = bb.noMic ? '소리 없음' : bb.mic ? '소리 켬' : '소리 끔', ov = bbOv();
-    const ovT = ov === 2 ? ' · 시간·속도·위치 넣음' : ov === 1 ? ' · 시간·속도 넣음' : '';
+    const fmt = bb.ext ? bb.ext.toUpperCase() : '', snd = bb.noMic ? '소리 없음' : bb.mic ? '음성 포함' : '음성 제외', ov = bbOv();
+    const ovT = ov === 2 ? ' · 시간·속도·위치 기록 중' : ov === 1 ? ' · 시간·속도 기록 중' : '';
     const gpsT = !ov ? '' : bbGpsFresh() ? ` · GPS ${bbSpd() != null ? bbSpd() + ' km/h' : '잡힘'}` : bb.gpsDenied ? ' · 위치 권한 없음' : ' · GPS 찾는 중';
     $('#bbSt').innerHTML = (on ? `<b class="rec">녹화 중 ${bbClock(Date.now() - bb.t0)}</b>` : bb.saveErr ? (bb.busy ? '<b class="err">⚠ 저장 실패 · 다시 하는 중</b>' : '<b class="err">⚠ 저장 실패 · 녹화 멈춤</b>') : '<b class="idle">⏸ 녹화 안 함</b>')
       + `<small>${fmt ? fmt + ' · ' : ''}${bbResNow()}p · ${snd}${ovT}${gpsT}</small>`;
@@ -7412,7 +7412,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-37'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-2'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
