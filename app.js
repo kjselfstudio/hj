@@ -787,7 +787,40 @@
   // 메인 화면: 위 날씨(수도권) 글자 높이와 안전운전 카드 높이 → 카드가 날씨 글자를 가리지 않게 (index.html .hw-card)
   {
     const nt = $('.hw-nt'), hc = $('.hw-card');
-    if (nt && hc) new ResizeObserver(() => { rootCss.setProperty('--hwnt', nt.offsetHeight + 'px'); rootCss.setProperty('--hwcard', hc.offsetHeight + 'px'); }).observe(nt), new ResizeObserver(() => rootCss.setProperty('--hwcard', hc.offsetHeight + 'px')).observe(hc);
+    if (nt && hc) new ResizeObserver(() => { rootCss.setProperty('--hwnt', nt.offsetHeight + 'px'); rootCss.setProperty('--hwcard', hc.offsetHeight + 'px'); hwFitSoon(); }).observe(nt), new ResizeObserver(() => { rootCss.setProperty('--hwcard', hc.offsetHeight + 'px'); hwFitSoon(); }).observe(hc);
+    const wx = $('#homeWx'), as = $('.hw-as');
+    if (wx) new ResizeObserver(hwFitSoon).observe(wx);
+    if (as) new MutationObserver(hwFitSoon).observe(as, { childList: true });
+    new ResizeObserver(hwFitSoon).observe($('#favs'));
+  }
+  // 메인 화면 차·도드람 건물이 안전운전 카드를 가리지 않게: 카드 아래 ~ 광주 날씨 위 빈 자리에 맞춰 차를 내리고(모자라면 조금 작게), 건물도 작게
+  function hwFitSoon() { cancelAnimationFrame(hwFitSoon.f); hwFitSoon.f = requestAnimationFrame(hwFit); }
+  function hwFit() {
+    const car = $('#homeWx .hw-car'), dd = $('#homeWx .hw-dd'), hc = $('.hw-card'), st = $('.hw-st'), as = $('.hw-as');
+    if (!car || !dd || !hc) return;
+    car.classList.remove('nofit'); dd.classList.remove('nofit'); // 숨겼던 것도 다시 재 봄
+    if (!hc.offsetHeight || !car.offsetParent) return; // 메인 화면이 숨어 있으면 다음에
+    const pt = car.offsetParent.getBoundingClientRect().top, top = cb => cb.getBoundingClientRect().top - pt;
+    const lo = hc.getBoundingClientRect().bottom - pt + 6; // 카드 바로 아래
+    // 차: 원래 자리·크기(CSS)에서 시작
+    car.style.top = car.style.width = car.style.marginLeft = '';
+    const r = car.getBoundingClientRect(), k = r.height / r.width, cx = r.left + r.width / 2; let w = r.width, y = r.top - pt + r.height / 2;
+    // 광주 날씨 글자·그림 바로 위까지 (차와 옆으로 겹치는 것만 따짐: 오른쪽 그림은 차 폭이 좁으면 옆으로 비켜 있음)
+    const fit = hi => (hi - lo < r.height ? Math.max(96, (hi - lo) / k) : r.width);
+    const over = (el, w) => { if (!el) return false; const b = el.getBoundingClientRect(); return b.left < cx + w / 2 && b.right > cx - w / 2; };
+    let hi = (st ? top(st) : 1e9) - 4;
+    if (as && as.childElementCount && over(as, fit(hi))) hi = Math.min(hi, top(as) - 4);
+    if (hi - lo < 56) car.classList.add('nofit'); // 자리가 거의 없는 작은 화면: 차는 숨김 (카드·글자를 가리느니)
+    else if (r.top - pt < lo || r.bottom - pt > hi) {
+      w = fit(hi); // 자리가 모자라면 작게 (너무 작아지지는 않게)
+      const h = w * k; y = Math.max(lo + h / 2, Math.min(y, hi - h / 2));
+      car.style.top = y.toFixed(1) + 'px'; car.style.width = w.toFixed(1) + 'px'; car.style.marginLeft = (-w / 2).toFixed(1) + 'px';
+    }
+    // 건물: 아래는 그대로 두고, 위가 카드에 닿으면 작게
+    dd.style.transition = 'none'; dd.style.width = '';
+    const d = dd.getBoundingClientRect();
+    if (d.width && d.top - pt < lo) { const dw = (d.bottom - pt - lo) / (d.height / d.width); if (dw < 64) dd.classList.add('nofit'); else dd.style.width = dw.toFixed(1) + 'px'; } // 너무 작아지면 숨김
+    void dd.offsetWidth; dd.style.transition = '';
   }
   function fitFavRows() { // 버튼 한 줄 높이를 재서 2줄 높이로
     const b = $('#favs .cam'); if (!b || !b.offsetHeight) return; // 숨겨져 있으면 다음에
@@ -5237,6 +5270,7 @@
   function bbClose() {
     if (!bb.open) return;
     bb.open = false; bb.want = false;
+    if (bb.seg) bbSay('녹화를 중지합니다'); // 녹화 중에 블박을 나가도 알려 줌
     bbRecStop().then(bbCamStop); bbCamStop();
     bbWakeOff(); bbUnfull(); bbPlayClose(); $('#bbList').hidden = true; bb.sel = null; bbMsg(''); bbDimOff(); bbIntroEnd();
     bbGpsOff(); clearInterval(bb.ui); bb.ui = null;
@@ -5321,7 +5355,7 @@
   $('#bb').addEventListener('click', async e => {
     const b = e.target.closest('[data-bb]'); if (!b) return;
     const a = b.dataset.bb, row = b.closest('.bb-row'), name = row && row.dataset.name;
-    if (a === 'rec') { if (bb.seg) bbRecStop(); else bbRecStart(); }
+    if (a === 'rec') { if (bb.seg) { bbRecStop(); bbSay('녹화를 중지합니다'); } else bbRecStart(); }
     else if (a === 'mic') { bb.mic = !bb.mic; store.set('bb.mic', bb.mic ? '1' : '0'); bbMicApply(); bbPaint(); bbMsg(bb.mic ? '🎤 소리도 녹음해요' : '🔇 소리는 녹음하지 않아요', 1500); }
     else if (a === 'list') bbListOpen();
     else if (a === 'listx') { $('#bbList').hidden = true; bb.sel = null; }
@@ -7264,7 +7298,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-27'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-28'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

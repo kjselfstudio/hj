@@ -623,6 +623,7 @@
   .hw-dd { position: absolute; right: 8px; bottom: calc(18px + env(safe-area-inset-bottom)); width: 132px; pointer-events: auto; cursor: pointer; transform-origin: 50% 100%;
     filter: drop-shadow(0 3px 6px rgba(0,0,0,.22)); transition: bottom .4s, width .4s; -webkit-tap-highlight-color: transparent; }
   .hw-dd svg { width: 100%; display: block; overflow: visible; }
+  .hw-car.nofit, .hw-dd.nofit { display: none; } /* 작은 화면에서 안전운전 카드를 가릴 자리밖에 없으면 숨김 (app.js hwFit) */
   .hw-dd.night svg { filter: brightness(.78) saturate(.85); }
   .hw-as:not(:empty) ~ .hw-dd { bottom: calc(146px + env(safe-area-inset-bottom)); width: 96px; } /* 작게: 차 오른쪽과 겹치지 않게 */
   .hw-dd.wig { animation: ddWig .5s ease-in-out 2; } @keyframes ddWig { 30% { transform: rotate(-2.5deg); } 65% { transform: rotate(2deg); } }
@@ -1603,6 +1604,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1205-27" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1205-28" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
