@@ -5315,10 +5315,11 @@
     : appAsk({ icon: '⏹', title: '녹화를 멈출까요?', text: '다른 화면으로 가면 블박 녹화가 멈춰요.', yes: '멈추고 이동', no: '계속 녹화' });
   // 녹화 목록
   // 녹화 목록 (최신이 위). bb.sel: 고르는 중이면 고른 파일 이름들
-  const bbLH = (info, tools) => `<div class="bb-lh"><b>📂 녹화 목록</b>${info ? `<small>${info}</small>` : ''}<span class="bb-lt">${tools || ''}</span><button class="bb-sm" data-bb="listx" title="닫기">✕</button></div>`;
+  const bbLH = (info, tools, free = '') => `<div class="bb-lh"><b>📂 녹화 목록</b>${info ? `<small>${info}</small>` : ''}${free}<span class="bb-lt">${tools || ''}</span><button class="bb-sm" data-bb="listx" title="닫기">✕</button></div>`;
   async function bbListOpen() {
     const box = $('#bbList'); box.hidden = false;
     if (!bb.listFiles) box.innerHTML = bbLH() + '<div class="bb-none">불러오는 중…</div>';
+    try { const est = await navigator.storage.estimate(); bb.listFree = Math.max(0, est.quota - est.usage); } catch { bb.listFree = null; } // 남은 공간 (모르면 안 보여 줌)
     try { bb.listFiles = (await bbFiles()).reverse(); } catch (e) { box.innerHTML = bbLH() + `<div class="bb-none">⚠ 저장공간을 열지 못했어요 (${esc(bbErrText(e))})</div>`; return; }
     if (box.hidden) return;
     if (bb.sel) bb.sel = new Set([...bb.sel].filter(n => bb.listFiles.some(f => f.name === n)));
@@ -5338,7 +5339,10 @@
       const kept = bb.kept.has(f.name);
       return `<div class="bb-row" data-name="${esc(f.name)}">${info}<button data-bb="play">▶ 재생</button><button data-bb="save" class="${kept ? 'kept' : ''}">${kept ? '✓ 갤러리에 있음' : '🖼 갤러리로 이동'}</button><button data-bb="delone" class="del" title="지우기">🗑</button></div>`;
     });
-    box.innerHTML = bbLH(sel ? '지울 영상을 눌러 고르세요' : `${files.length}개 · ${bbSize(total)} · 최근 ${keep}개(${keep / 6}시간)까지`, tools)
+    // 남은 공간: 지금 화질의 10분 영상이 몇 개 더 들어가는지. 5개보다 적으면 주황색 (곧 오래된 영상부터 지워짐)
+    const fr = bb.listFree, segB = bbSegMB() * 1e6, more = fr == null ? 0 : Math.floor(fr / segB);
+    const free = sel || fr == null ? '' : `<small class="bb-free${more < 5 ? ' low' : ''}">남은 공간 약 ${bbSize(fr)} · ${bbRes()}p 10분 영상 약 ${more}개 더${more < 5 ? ' · 공간이 모자라면 오래된 영상부터 지워져요' : ''}</small>`;
+    box.innerHTML = bbLH(sel ? '지울 영상을 눌러 고르세요' : `${files.length}개 · ${bbSize(total)} · 최근 ${keep}개(${keep / 6}시간)까지`, tools, free)
       + (rows.length ? rows.join('') : '<div class="bb-none">아직 녹화한 영상이 없어요.<br>빨간 버튼을 누르면 녹화를 시작해요.</div>');
   }
   // 지우기 (녹화 중인 파일은 빼고). kind: one 하나 / sel 고른 것 / all 전체
@@ -7328,7 +7332,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-29'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-30'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
