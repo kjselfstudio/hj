@@ -5304,6 +5304,29 @@
     Promise.race([turning, new Promise(r => setTimeout(r, 900))]).then(() => requestAnimationFrame(() => requestAnimationFrame(go)));
   }
   function bbIntroEnd() { clearTimeout(bb.introT); bb.introT = null; const el = $('#bbIntro'); if (el) el.hidden = true; }
+  // 세로로 열었으면 '가로로 사용하시길 추천드려요' (인트로가 끝난 뒤, 5-4-3-2-1 세고 사라짐)
+  //   화면을 누르거나 폰을 가로로 돌리면 바로 사라짐. 녹화는 막지 않음
+  const bbPortrait = window.matchMedia ? matchMedia('(orientation: portrait)') : null;
+  function bbRotHint(turning) {
+    clearTimeout(bb.rotW);
+    const wait = () => {
+      if (!bb.open) return;
+      if (!$('#bbIntro').hidden) { bb.rotW = setTimeout(wait, 200); return; } // 인트로가 끝날 때까지
+      if (bbPortrait && bbPortrait.matches) bbRotOn();
+    };
+    Promise.resolve(turning).then(() => { bb.rotW = setTimeout(wait, 400); });
+  }
+  function bbRotOn() {
+    const p = $('#bbRot'); if (!p) return;
+    clearInterval(bb.rotT);
+    let n = 5; $('#bbRotN').textContent = n; p.hidden = false;
+    bb.rotT = setInterval(() => { n--; if (n > 0) $('#bbRotN').textContent = n; else bbRotOff(); }, 1000);
+  }
+  function bbRotOff() {
+    clearTimeout(bb.rotW); clearInterval(bb.rotT); bb.rotT = null;
+    const p = $('#bbRot'); if (p) p.hidden = true;
+  }
+  if (bbPortrait) (bbPortrait.addEventListener ? bbPortrait.addEventListener('change', e => { if (!e.matches) bbRotOff(); }) : bbPortrait.addListener(e => { if (!e.matches) bbRotOff(); }));
   // 화면 켜 둠 (녹화 중 화면이 꺼지면 녹화도 멈추므로)
   async function bbWakeOn() { try { if (!bb.wake && 'wakeLock' in navigator && !document.hidden) { const w = await navigator.wakeLock.request('screen'); bb.wake = w; w.addEventListener('release', () => { if (bb.wake === w) bb.wake = null; }); } } catch {} }
   function bbWakeOff() { const w = bb.wake; bb.wake = null; if (w) w.release().catch(() => {}); }
@@ -5323,6 +5346,7 @@
     if (!bb.open) {
       bb.open = true; const turning = bbLand(); bb.touch = Date.now();
       if (!bb.want) bbIntro(turning); // 음성 '블박 녹화'·다시 돌아올 때는 인트로 없이 바로
+      bbRotHint(turning);
       // 블박 중엔 뒤에서 하던 일(사고·정체·충전소 받기, 위치 따라가기)을 모두 쉼 → 배터리·열·데이터 아낌
       trafficStop(); evBgStop(); trkStop();
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // 브라우저가 공간이 모자랄 때 멋대로 지우지 않게
@@ -5338,7 +5362,7 @@
     bb.open = false; bb.want = false; bb.saveErr = false;
     if (bb.seg) bbSay('녹화를 중지합니다'); // 녹화 중에 블박을 나가도 알려 줌
     bbRecStop().then(bbCamStop); bbCamStop();
-    bbWakeOff(); bbUnfull(); bbPlayClose(); $('#bbList').hidden = true; bb.sel = null; bbMsg(''); bbDimOff(); bbIntroEnd();
+    bbWakeOff(); bbUnfull(); bbPlayClose(); $('#bbList').hidden = true; bb.sel = null; bbMsg(''); bbDimOff(); bbIntroEnd(); bbRotOff();
     bbGpsOff(); clearInterval(bb.ui); bb.ui = null;
     // 쉬던 일 다시 시작 (충전소는 render가 evBgKick으로 깨움)
     trkStart(); setTimeout(() => trafficTick(false), 0);
@@ -5491,6 +5515,8 @@
   });
   // 화면 보호·인트로: 누르면 그것만 닫힘 (아래 버튼이 같이 눌리지 않게)
   $('#bbDim').addEventListener('click', e => { e.stopPropagation(); bbDimOff(); bbPaint(); });
+  // 가로 추천 창: 블박 화면 어디를 눌러도 닫힘 (누른 버튼은 그대로 눌림)
+  $('#bb').addEventListener('pointerdown', () => { if (bb.rotT) bbRotOff(); }, true);
   // 팝업을 눌러도: 화면 보호 중이면 풀고, 아니면 팝업만 닫음
   $('#bbDimPop').addEventListener('click', e => { e.stopPropagation(); if (bb.dim) { bbDimOff(); bbPaint(); } else { clearInterval(bb.dimPopT); bb.dimPopT = null; $('#bbDimPop').hidden = true; } });
   $('#bbIntro').addEventListener('click', e => { e.stopPropagation(); bbIntroEnd(); });
@@ -7402,7 +7428,8 @@
     // 블박 녹화 중에 다른 메뉴를 누르면 먼저 물어봄
     if (state.mode === 'bb' && b.dataset.mode !== 'bb' && !(await bbLeaveOk())) return;
     // 위 메뉴의 날씨: 전국 지도부터 (메인 화면 날씨 카드로 들어올 때는 그 카드가 고른 지도 그대로)
-    if (b.dataset.mode === 'wx' && state.mode !== 'wx' && !mapPendingRegion) mapPendingRegion = 'korea';
+    //   지도 ↔ 날씨를 오갈 때는 보던 화면(지역·확대·위치) 그대로
+    if (b.dataset.mode === 'wx' && state.mode !== 'wx' && state.mode !== 'map' && !mapPendingRegion) mapPendingRegion = 'korea';
     setMode(b.dataset.mode);
   });
 
@@ -7430,7 +7457,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-12'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-15'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

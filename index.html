@@ -1078,6 +1078,11 @@
   .bb-dimpop { position: absolute; z-index: 7; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(86%, 380px); box-sizing: border-box; padding: 20px 18px 18px; border-radius: 16px; background: #15181d; border: 1px solid rgba(255,255,255,.16); text-align: center; color: #e8ecf1; }
   .bb-dimpop b { display: block; font-size: 18px; }
   .bb-dimpop { word-break: keep-all; } /* 줄이 바뀌어도 낱말 중간에서 안 끊김 */
+  /* 세로로 열었을 때 가로 추천 창: 폰 그림이 가로로 돎 (애니메이션 줄이기가 켜져 있어도) */
+  .bb-rot { background: rgba(21,24,29,.9); }
+  #bbRot p { color: #b8c0ca; font-weight: 400; }
+  .bb-rot .rot-ph { display: inline-block; margin-bottom: 8px; font-size: 46px; line-height: 1; animation: rotPh 1.8s ease-in-out infinite; }
+  @keyframes rotPh { 0%, 15% { transform: rotate(0); } 45%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
   .bb-dimpop p { margin: 8px 0 0; font-size: 15px; line-height: 1.4; color: #b8c0ca; }
   .bb-dimpop p.ok { color: #4cd964; font-weight: 700; }
   .bb-dimpop p:not(.ok):first-of-type { color: #ffb020; font-weight: 700; } /* 녹화 전: '녹화 시작 후 실행해 주세요' */
@@ -1505,8 +1510,8 @@
     <!-- 왼쪽 큰 쪽이 지금 화면. 오른쪽 작은 쪽을 누르면 둘이 자리를 바꾸며 화면이 바뀜 -->
     <div class="modes" id="modes">
       <button class="mode on" data-mode="cctv" title="CCTV"><span class="full">CCTV</span></button>
-      <button class="mode" data-mode="wx" title="날씨"><span class="full">날씨</span></button>
       <button class="mode" data-mode="rest" title="휴게소 · 충전소"><span class="full">휴게소</span></button>
+      <button class="mode" data-mode="wx" title="날씨"><span class="full">날씨</span></button>
       <button class="mode" data-mode="map" title="지도 (교통 · 도구)"><span class="full">지도</span></button>
       <button class="mode" data-mode="road" title="정체 · 사고"><span class="full">도로</span></button>
       <button class="mode" data-mode="ord" title="네비 (오더 길찾기)"><span class="full">네비</span></button>
@@ -1659,6 +1664,7 @@
   </div>
   <div class="bb-msg" id="bbMsg" hidden></div>
   <div class="bb-dim" id="bbDim" hidden><span id="bbDimT"></span></div>
+  <div class="bb-dimpop bb-rot" id="bbRot" hidden><span class="rot-ph">📱</span><b>가로로 사용하시길 추천드려요</b><p>더 넓게 찍히고 버튼도 옆으로 비켜나요</p><i id="bbRotN">5</i></div>
   <div class="bb-dimpop" id="bbDimPop" hidden><b id="bbDimPopT">🌙 화면 보호 실행 중입니다</b><p class="ok" id="bbDimPopR">녹화는 정상 진행됩니다</p><p id="bbDimPopH">화면 보호 중지는 아무 곳이나 터치해 주세요</p><i id="bbDimPopN">5</i></div>
   <div class="bb-intro" id="bbIntro" hidden><div class="w"><i class="ln"></i><i class="bar"></i><i class="bar2"></i></div><div class="tx"><b>BLACKBOX</b><span id="bbIntroSub">● REC READY · 1080p</span></div></div>
   <div class="bb-list" id="bbList" hidden></div>
@@ -1715,6 +1721,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-12" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-15" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
