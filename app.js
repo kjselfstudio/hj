@@ -4914,8 +4914,11 @@
   const BB_SEG_MS = 10 * 60 * 1000, BB_KEEPS = [6, 12, 24, 36], BB_RE = /^bb-(\d{8})-(\d{6})\.(mp4|webm)$/;
   // want: 녹화를 켜 둔 상태 (앱을 내렸다 돌아오면 다시 녹화), active: 아직 쓰는 중인 파일 이름
   const bb = { open: false, stream: null, seg: null, want: false, busy: false, timer: null, tick: null, t0: 0, wake: null, ext: '', noMic: false,
-    mic: store.str('bb.mic', '1') !== '0', active: new Set(), kept: new Set(store.get('bb.kept', [], Array.isArray)), playUrl: null, msgT: null };
+    mic: store.str('bb.mic', '1') !== '0', active: new Set(), kept: new Set(store.get('bb.kept', [], Array.isArray)), playUrl: null, msgT: null,
+    gps: null, gpsW: null, gpsDenied: false, locked: false, ui: null };
   const bbKeep = () => { const n = +store.str('bb.keep', '36'); return BB_KEEPS.includes(n) ? n : 36; };
+  // 영상 글자: 0 = 안 넣음, 1 = 날짜·시간·속도, 2 = 날짜·시간·속도·위치 좌표 (기본)
+  const bbOv = () => { const v = +store.str('bb.ov', '2'); return [0, 1, 2].includes(v) ? v : 2; };
   const bb2 = n => String(n).padStart(2, '0');
   const bbStamp = d => `${d.getFullYear()}${bb2(d.getMonth() + 1)}${bb2(d.getDate())}-${bb2(d.getHours())}${bb2(d.getMinutes())}${bb2(d.getSeconds())}`;
   const bbStart = name => { const m = BB_RE.exec(name); return m ? new Date(+m[1].slice(0, 4), +m[1].slice(4, 6) - 1, +m[1].slice(6), +m[2].slice(0, 2), +m[2].slice(2, 4), +m[2].slice(4)).getTime() : 0; };
@@ -4980,7 +4983,58 @@
     if (!bb.open) { s.getTracks().forEach(t => t.stop()); return null; } // 기다리는 사이 화면을 나감
     bb.stream = s; bbMicApply();
     const v = $('#bbVid'); v.srcObject = s; v.play().catch(() => {});
+    // 영상 크기를 알아야 글자 넣을 그림판 크기를 정함
+    if (!v.videoWidth) await new Promise(r => { v.addEventListener('loadedmetadata', r, { once: true }); setTimeout(r, 3000); });
     return s;
+  }
+  // GPS: 블박 화면이 열려 있는 동안만 (속도는 GPS가 주는 값, 없으면 두 위치 사이 거리 ÷ 시간)
+  function bbGpsOn() {
+    if (bb.gpsW != null || !navigator.geolocation || !bbOv()) return;
+    bb.gpsW = navigator.geolocation.watchPosition(p => {
+      const c = p.coords, pt = p.timestamp || Date.now(), o = bb.gps;
+      let spd = c.speed != null && isFinite(c.speed) && c.speed >= 0 ? c.speed * 3.6 : null;
+      if (spd == null && o && pt - o.pt >= 1000 && pt - o.pt < 15000 && (c.accuracy || 0) < 60) spd = kmBetween(o.lat, o.lng, c.latitude, c.longitude) / ((pt - o.pt) / 3600000);
+      bb.gps = { lat: c.latitude, lng: c.longitude, spd, pt, t: Date.now() }; bb.gpsDenied = false;
+    }, e => { if (e.code === 1) { bb.gpsDenied = true; bbGpsOff(); } }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  }
+  function bbGpsOff() { if (bb.gpsW != null) { navigator.geolocation.clearWatch(bb.gpsW); bb.gpsW = null; } }
+  const bbGpsFresh = () => bb.gps && Date.now() - bb.gps.t < 10000;
+  // 영상 아래에 새길 글자: 2026-12-05 21:30:15   87 km/h   N35.15950 E126.85260
+  function bbOvText() {
+    const d = new Date(), g = bb.gps;
+    const parts = [`${d.getFullYear()}-${bb2(d.getMonth() + 1)}-${bb2(d.getDate())} ${bb2(d.getHours())}:${bb2(d.getMinutes())}:${bb2(d.getSeconds())}`,
+      bbGpsFresh() && g.spd != null ? `${Math.round(g.spd)} km/h` : '-- km/h'];
+    if (bbOv() === 2) parts.push(g ? `${g.lat >= 0 ? 'N' : 'S'}${Math.abs(g.lat).toFixed(5)} ${g.lng >= 0 ? 'E' : 'W'}${Math.abs(g.lng).toFixed(5)}` : bb.gpsDenied ? '위치 권한 없음' : 'GPS 찾는 중');
+    return parts.join('   ');
+  }
+  // 카메라 화면을 그림판에 옮겨 그리고 아래에 글자를 새긴 뒤, 그 그림판을 녹화 (소리는 카메라 것 그대로)
+  //   크기는 파일 하나 동안 고정. 중간에 카메라 크기가 바뀌면 검은 여백을 두고 맞춰 그림
+  function bbComp(cam) {
+    const v = $('#bbVid'), w = v.videoWidth, h = v.videoHeight;
+    if (!w || !h || !HTMLCanvasElement.prototype.captureStream) return null;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d', { alpha: false });
+    const sh = Math.round(Math.min(w, h) * 0.065), pad = Math.round(sh * 0.4);
+    const font = s => `bold ${s}px ui-monospace, "Roboto Mono", "Droid Sans Mono", monospace`;
+    let fs = Math.round(sh * 0.62); g.font = font(fs);
+    const wide = g.measureText('2026-12-05 21:30:15   188 km/h   N35.15950 E126.85260').width;
+    if (wide > w - pad * 2) fs = Math.max(10, Math.floor(fs * (w - pad * 2) / wide));
+    let on = true, txt = '', txtAt = 0;
+    const next = () => { if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(draw); else requestAnimationFrame(draw); };
+    function draw() {
+      if (!on) return;
+      const vw = v.videoWidth, vh = v.videoHeight;
+      if (vw === w && vh === h) g.drawImage(v, 0, 0, w, h);
+      else if (vw && vh) { const k = Math.min(w / vw, h / vh), dw = vw * k, dh = vh * k; g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.drawImage(v, (w - dw) / 2, (h - dh) / 2, dw, dh); }
+      const now = Date.now(); if (now - txtAt > 250) { txt = bbOvText(); txtAt = now; }
+      g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, h - sh, w, sh);
+      g.font = font(fs); g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(txt, pad, h - sh / 2);
+      next();
+    }
+    draw();
+    const out = cv.captureStream(30);
+    cam.getAudioTracks().forEach(t => out.addTrack(t));
+    return { stream: out, stop() { on = false; out.getVideoTracks().forEach(t => t.stop()); } };
   }
   function bbCamStop() {
     if (bb.stream) bb.stream.getTracks().forEach(t => t.stop());
@@ -4996,12 +5050,17 @@
     bb.active.add(name);
     let out;
     try { out = await bbWriter(name); } catch (e) { bb.active.delete(name); throw e; }
-    // 720p 약 1.3Mbps + 소리 64kbps ≈ 1분 10MB, 10분 약 100MB
-    const rec = new MediaRecorder(s, { mimeType: m.type, videoBitsPerSecond: 1300000, audioBitsPerSecond: 64000 });
-    const seg = { name, rec, q: Promise.resolve(), t0: Date.now() };
+    // 글자 넣기를 켰으면 글자를 새긴 그림판을 녹화 (못 하면 카메라 그대로)
+    let ov = null, rec;
+    try {
+      ov = bbOv() ? bbComp(s) : null;
+      // 720p 약 1.3Mbps + 소리 64kbps ≈ 1분 10MB, 10분 약 100MB
+      rec = new MediaRecorder(ov ? ov.stream : s, { mimeType: m.type, videoBitsPerSecond: 1300000, audioBitsPerSecond: 64000 });
+    } catch (e) { if (ov) ov.stop(); bb.active.delete(name); out.close().catch(() => {}); throw e; }
+    const seg = { name, rec, ov: !!ov, q: Promise.resolve(), t0: Date.now() };
     rec.ondataavailable = e => { if (e.data && e.data.size) seg.q = seg.q.then(() => out.write(e.data)).catch(err => { seg.err = err; bbMsg('⚠ 저장하지 못했어요: ' + ((err && err.message) || err)); }); };
-    seg.done = new Promise(res => { rec.onstop = () => { seg.q = seg.q.then(() => out.close()).catch(() => {}).then(() => { bb.active.delete(name); res(); }); }; });
-    rec.start(1000); // 1초마다 파일에 씀
+    seg.done = new Promise(res => { rec.onstop = () => { if (ov) ov.stop(); seg.q = seg.q.then(() => out.close()).catch(() => {}).then(() => { bb.active.delete(name); res(); }); }; });
+    rec.start(1000); // 받는 대로 파일에 씀 (webm은 1초마다, mp4는 브라우저가 약 5초마다 내줌 → 앱이 갑자기 꺼져도 마지막 몇 초만 잃음)
     bb.seg = seg;
     clearTimeout(bb.timer); bb.timer = setTimeout(bbRotate, BB_SEG_MS);
     bbPrune();
@@ -5043,9 +5102,10 @@
     if (bbPruning) return bbPruning;
     return bbPruning = (async () => {
       try {
-        const files = (await bbFiles()).filter(f => !bb.active.has(f.name));
+        // 녹화 시작 몇 초 만에 앱이 꺼져 영상 없이 머리말만 남은 파일(8KB 미만)은 볼 수 없으니 지움
+        const all = (await bbFiles()).filter(f => !bb.active.has(f.name)), junk = all.filter(f => f.size < 8000), files = all.filter(f => f.size >= 8000);
         const room = Math.max(0, bbKeep() - bb.active.size);
-        const del = files.slice(0, Math.max(0, files.length - room)), rest = files.slice(del.length);
+        const del = junk.concat(files.slice(0, Math.max(0, files.length - room))), rest = files.slice(Math.max(0, files.length - room));
         try { const est = await navigator.storage.estimate(); let free = est.quota - est.usage; while (free < 300e6 && rest.length) { const f = rest.shift(); del.push(f); free += f.size; } } catch {}
         const dir = await bbDir();
         for (const f of del) await dir.removeEntry(f.name).catch(() => {});
@@ -5066,25 +5126,36 @@
     if (!$('#bb')) return;
     const on = !!bb.seg, r = $('#bbRec');
     r.classList.toggle('on', on); r.disabled = bb.busy; r.title = on ? '녹화 정지' : '녹화 시작';
+    // 녹화 중이면 화면 테두리 전체가 빨갛게 깜빡임 + 버튼 아래 글자
+    $('#bb').classList.toggle('rec', on);
+    $('#bbRecL').textContent = on ? '녹화 정지' : '녹화 시작'; $('#bbRecL').classList.toggle('on', on);
     const mic = $('#bbMic');
     mic.textContent = bb.mic && !bb.noMic ? '🎤' : '🔇'; mic.classList.toggle('off', !bb.mic || bb.noMic); mic.disabled = bb.noMic;
     mic.title = bb.noMic ? '마이크 권한이 없어 소리 없이 녹화해요' : bb.mic ? '소리 녹음 켜짐 (누르면 끔)' : '소리 녹음 꺼짐 (누르면 켬)';
-    $('#bbFull').hidden = !!document.fullscreenElement;
-    const keep = bbKeep(), fmt = bb.ext ? bb.ext.toUpperCase() : '', snd = bb.noMic ? '소리 없음' : bb.mic ? '소리 켬' : '소리 끔';
-    $('#bbSt').innerHTML = (on ? `<span class="rec">REC ${bbClock(Date.now() - bb.t0)}</span>` : '<span>대기 중</span>')
-      + `<small>${fmt ? fmt + ' · ' : ''}720p · ${snd} · 10분 단위 · 최근 ${keep / 6}시간 보관</small>`;
+    $('#bbFull').hidden = !!document.fullscreenElement || bb.locked;
+    const fmt = bb.ext ? bb.ext.toUpperCase() : '', snd = bb.noMic ? '소리 없음' : bb.mic ? '소리 켬' : '소리 끔', ov = bbOv();
+    const ovT = ov === 2 ? ' · 시간·속도·위치 넣음' : ov === 1 ? ' · 시간·속도 넣음' : '';
+    const gpsT = !ov ? '' : bbGpsFresh() ? ` · GPS ${bb.gps.spd != null ? Math.round(bb.gps.spd) + ' km/h' : '잡힘'}` : bb.gpsDenied ? ' · 위치 권한 없음' : ' · GPS 찾는 중';
+    $('#bbSt').innerHTML = (on ? `<b class="rec">녹화 중 ${bbClock(Date.now() - bb.t0)}</b>` : '<b class="idle">⏸ 녹화 안 함</b>')
+      + `<small>${fmt ? fmt + ' · ' : ''}720p · ${snd}${ovT}${gpsT}</small>`;
   }
   // 화면 켜 둠 (녹화 중 화면이 꺼지면 녹화도 멈추므로)
   async function bbWakeOn() { try { if (!bb.wake && 'wakeLock' in navigator && !document.hidden) { const w = await navigator.wakeLock.request('screen'); bb.wake = w; w.addEventListener('release', () => { if (bb.wake === w) bb.wake = null; }); } } catch {} }
   function bbWakeOff() { const w = bb.wake; bb.wake = null; if (w) w.release().catch(() => {}); }
   // 가로 전체 화면 (전체 화면이어야 가로 고정이 됨. 버튼을 누른 직후에만 가능)
+  //   홈 화면에 설치한 앱이면 전체 화면 없이 가로로만 고정 → 크롬의 '전체 화면 종료' 안내창이 안 뜸 (위 상태 줄은 보임)
+  const bbInstalled = () => { try { return matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches; } catch { return false; } };
   async function bbFull() {
-    const el = $('#bb');
+    const el = $('#bb'), canLock = screen.orientation && screen.orientation.lock;
+    if (bbInstalled() && canLock && !document.fullscreenElement) {
+      try { await screen.orientation.lock('landscape'); bb.locked = true; bbPaint(); return; } catch {}
+    }
     try { if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' }); } catch {}
-    try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch {}
+    try { if (canLock) { await screen.orientation.lock('landscape'); bb.locked = bbInstalled(); } } catch {}
     bbPaint();
   }
   function bbUnfull() {
+    bb.locked = false;
     try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch {}
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
@@ -5095,7 +5166,8 @@
       bb.open = true; bbFull();
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // 브라우저가 공간이 모자랄 때 멋대로 지우지 않게
     }
-    bbWakeOn(); bbPaint();
+    bbWakeOn(); bbGpsOn(); bbPaint();
+    clearInterval(bb.ui); bb.ui = setInterval(bbPaint, 1000); // GPS 상태 등 1초마다 새로
     try { if (!(await bbCam())) return; if (!bb.seg && !bb.want) bbMsg(''); }
     catch (e) { bbMsg('⚠ ' + bbErrText(e)); return; }
     if (bb.want && !bb.seg) bbRecStart(); // 앱을 내렸다 돌아오면 이어서 녹화
@@ -5105,9 +5177,10 @@
     bb.open = false; bb.want = false;
     bbRecStop().then(bbCamStop); bbCamStop();
     bbWakeOff(); bbUnfull(); bbPlayClose(); $('#bbList').hidden = true; bbMsg('');
+    bbGpsOff(); clearInterval(bb.ui); bb.ui = null;
   }
-  // 앱을 내리면: 지금 파일을 닫아 두고 카메라 끔 (돌아오면 새 파일로 이어서)
-  function bbHidden() { if (!bb.open) return; bbRecStop(true); bbCamStop(); }
+  // 앱을 내리면: 지금 파일을 닫아 두고 카메라·GPS 끔 (돌아오면 새 파일로 이어서)
+  function bbHidden() { if (!bb.open) return; bbRecStop(true); bbCamStop(); bbGpsOff(); clearInterval(bb.ui); bb.ui = null; }
   const bbRecording = () => !!bb.seg;
   // 녹화 중에 다른 화면으로 가려고 하면 물어봄
   const bbLeaveOk = () => !bbRecording() ? Promise.resolve(true)
@@ -5171,6 +5244,7 @@
   // 설정 → 🎥 블박: 저장 용량 · 지난 영상 지우기
   let bbDelDays = 1;
   function bbSetPaint() {
+    $$('#bbOvSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbov === bbOv()));
     $$('#bbKeepSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbkeep === bbKeep()));
     $$('#bbDelSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbdel === bbDelDays));
     if (!navigator.storage || !navigator.storage.getDirectory) return;
@@ -5180,6 +5254,7 @@
     const b = e.target.closest('[data-bbkeep]'); if (!b) return;
     store.set('bb.keep', b.dataset.bbkeep); bbSetPaint(); bbPaint(); bbPrune().then(bbSetPaint);
   });
+  $('#bbOvSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbov]'); if (!b) return; store.set('bb.ov', b.dataset.bbov); bbSetPaint(); });
   $('#bbDelSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbdel]'); if (!b) return; bbDelDays = +b.dataset.bbdel; bbSetPaint(); });
   $('#bbDelGo').addEventListener('click', async () => {
     let files;
@@ -7081,7 +7156,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-21'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-22'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

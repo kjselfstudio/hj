@@ -959,16 +959,25 @@
   .ord-rt li .lp { display: inline-block; padding: 1px 8px; border-radius: 10px; color: #fff; font-weight: 800; font-size: 12.5px; margin-right: 2px; }
   /* 앱 안 팝업 (확인 창) */
   /* ===== 🎥 블박: 위 메뉴 아래를 꽉 채운 검은 화면. 전체 화면(가로 고정)이면 화면 전체 ===== */
-  #bb { position: fixed; left: 0; right: 0; top: var(--toph, 0px); bottom: 0; z-index: 30; background: #000; color: #fff; overflow: hidden; }
+  #bb { position: fixed; inset: 0; z-index: 60; background: #000; color: #fff; overflow: hidden; }
   #bb[hidden] { display: none; }
-  #bb:fullscreen { top: 0; }
-  #bbVid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
-  .bb-st { position: absolute; left: 12px; top: 10px; right: 96px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 14px; font-weight: 800; text-shadow: 0 1px 3px #000, 0 0 6px #000; pointer-events: none; }
-  .bb-st .rec { color: #ff4d4f; font-size: 17px; }
-  .bb-st .rec::before { content: '●'; margin-right: 4px; animation: bbBlink 1s steps(2) infinite; }
+  /* 미리보기는 화면을 꽉 채움 (위아래가 조금 잘려 보여도 저장되는 영상은 그대로) */
+  #bbVid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+  /* 녹화 중: 화면 테두리 전체가 빨갛게 천천히 깜빡임 */
+  #bb.rec::after { content: ''; position: absolute; inset: 0; z-index: 1; border: 6px solid #ff3b30; pointer-events: none; animation: bbEdge 1.6s ease-in-out infinite; }
+  @keyframes bbEdge { 50% { border-color: rgba(255,59,48,.3); } }
+  /* 왼쪽 위 상태: 반투명 검은 띠 위에 글자 (밝은 배경에서도 잘 보이게) */
+  .bb-st { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); max-width: calc(100% - 130px - env(safe-area-inset-left) - env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 3px; padding: 8px 14px; border-radius: 12px; background: rgba(0,0,0,.62); font-weight: 800; pointer-events: none; }
+  .bb-st b { font-size: 21px; line-height: 1.2; }
+  .bb-st .rec { color: #ff4d4f; }
+  .bb-st .rec::before { content: '●'; margin-right: 6px; animation: bbBlink 1s steps(2) infinite; }
+  .bb-st .idle { color: #c9d0d9; }
   @keyframes bbBlink { 50% { opacity: .15; } }
-  .bb-st small { font-size: 12px; font-weight: 600; opacity: .85; }
-  .bb-ctl { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .bb-st small { font-size: 12px; font-weight: 600; color: #dfe4ea; }
+  .bb-ctl { position: absolute; right: calc(12px + env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .bb-recw { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .bb-recl { font-size: 12px; font-weight: 800; white-space: nowrap; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+  .bb-recl.on { color: #ff4d4f; }
   .bb-ctl button, .bb-sm { width: 52px; height: 52px; border-radius: 50%; border: 2px solid rgba(255,255,255,.65); background: rgba(0,0,0,.5); color: #fff; font-size: 21px; line-height: 1; padding: 0; cursor: pointer; font-family: inherit; }
   .bb-ctl button[hidden] { display: none; }
   .bb-ctl button.off { opacity: .55; }
@@ -978,8 +987,8 @@
   .bb-rec span { width: 54px; height: 54px; border-radius: 50%; background: #e5383b; transition: all .2s; }
   .bb-rec.on span { width: 30px; height: 30px; border-radius: 6px; }
   /* 세로로 들고 있으면(가로 고정이 안 될 때) 버튼을 아래 가운데에 가로로 */
-  @media (orientation: landscape) and (max-height: 480px) { .bb-ctl { gap: 6px; } .bb-ctl button, .bb-ctl .bb-sm { width: 44px; height: 44px; font-size: 18px; } .bb-ctl .bb-rec { width: 64px; height: 64px; } .bb-rec span { width: 44px; height: 44px; } .bb-rec.on span { width: 26px; height: 26px; } }
-  @media (orientation: portrait) { .bb-ctl { right: 50%; top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(50%); flex-direction: row; } .bb-st { right: 12px; } }
+  @media (orientation: landscape) and (max-height: 480px) { .bb-ctl { gap: 6px; } .bb-ctl button, .bb-ctl .bb-sm { width: 44px; height: 44px; font-size: 18px; } .bb-ctl .bb-rec { width: 64px; height: 64px; } .bb-rec span { width: 44px; height: 44px; } .bb-rec.on span { width: 26px; height: 26px; } .bb-recl { font-size: 11px; } .bb-st b { font-size: 18px; } }
+  @media (orientation: portrait) { .bb-ctl { right: 50%; top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(50%); flex-direction: row; } .bb-st { max-width: calc(100% - 24px); } }
   .bb-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 80%; padding: 14px 18px; border-radius: 12px; background: rgba(0,0,0,.75); font-size: 15px; line-height: 1.5; text-align: center; white-space: pre-line; }
   .bb-msg[hidden], .bb-list[hidden], .bb-play[hidden] { display: none; }
   .bb-list { position: absolute; inset: 0; z-index: 2; overflow-y: auto; padding: 12px 14px calc(20px + env(safe-area-inset-bottom)); background: rgba(12,14,18,.97); }
@@ -1485,7 +1494,7 @@
   <div class="bb-ctl">
     <button class="bb-sm" data-bb="exit" title="나가기">✕</button>
     <button class="bb-sm" data-bb="mic" id="bbMic" title="소리 녹음 켜기·끄기">🎤</button>
-    <button class="bb-rec" data-bb="rec" id="bbRec" title="녹화 시작·정지"><span></span></button>
+    <div class="bb-recw"><button class="bb-rec" data-bb="rec" id="bbRec" title="녹화 시작·정지"><span></span></button><b class="bb-recl" id="bbRecL">녹화 시작</b></div>
     <button class="bb-sm" data-bb="list" title="녹화 목록">📂</button>
     <button class="bb-sm" data-bb="full" id="bbFull" title="가로 전체 화면">⛶</button>
   </div>
@@ -1522,6 +1531,8 @@
   <div class="seg" id="brfSeg"><button data-brfauto="0">끄기</button><button data-brfauto="1">켜기</button></div>
   <p style="margin-top:8px;font-size:12px">켜면 하루 중 처음 화면을 누를 때 경로(수도권 → 충청 → 전북 → 광주) 기상청 브리핑을 소리로 읽어 줘요. 휴대폰 브라우저는 화면을 한 번 누르기 전에는 소리를 낼 수 없어서, 앱을 열자마자가 아니라 처음 누를 때 읽어요. 읽는 중에 그만두려면 지도 날씨 창의 ⏹ 그만을 누르세요.</p>
   <h3>🎥 블박</h3>
+  <div class="navrow"><span style="white-space:nowrap">영상 글자</span><div class="seg" id="bbOvSeg"><button data-bbov="0">끄기</button><button data-bbov="1">시간·속도</button><button data-bbov="2">위치까지</button></div></div>
+  <p style="margin-top:8px;font-size:12px">녹화 영상 아래쪽에 날짜·시간, GPS 속도(km/h), '위치까지'를 고르면 위치 좌표도 글자로 새겨 넣어요. 갤러리에서 틀거나 다른 사람에게 보내도 보여요. 속도는 GPS로 재서 계기판과 몇 km/h 다를 수 있고, 터널에서는 -- 로 나와요. 폰이 많이 뜨거워지면 끄기를 고르세요.</p>
   <div class="navrow"><span style="white-space:nowrap">저장 용량</span><div class="seg" id="bbKeepSeg"><button data-bbkeep="6">1시간</button><button data-bbkeep="12">2시간</button><button data-bbkeep="24">4시간</button><button data-bbkeep="36">6시간</button></div></div>
   <p style="margin-top:8px;font-size:12px">10분짜리 영상을 6·12·24·36개(약 0.6·1.2·2.4·3.6GB)까지 남기고, 넘으면 가장 오래된 것부터 지워요. 휴대폰 저장공간이 모자라면 그 전에 오래된 것부터 지워요. 📥 보관한 영상은 다운로드 폴더에 따로 있어서 지워지지 않아요.</p>
   <div class="navrow"><span style="white-space:nowrap">지난 영상</span><div class="seg" id="bbDelSeg"><button data-bbdel="1">1일</button><button data-bbdel="2">2일</button><button data-bbdel="3">3일</button><button data-bbdel="7">7일</button><button data-bbdel="0">전체</button></div></div>
@@ -1541,6 +1552,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1205-21" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1205-22" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
