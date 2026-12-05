@@ -1568,7 +1568,7 @@
 
   const ev = {
     key: DEFAULT_EV_KEY, // 앱 안의 키만
-    car: store.str('ev.car', 'other') === 'tesla' ? 'tesla' : 'other',
+    car: 'other', // 탁송이라 차가 계속 바뀜: 차 종류 설정은 없앰. 테슬라 전용 충전기는 흐리게 + '테슬라 전용 N/N'으로 따로 보여 줌
     trip: store.str('ev.trip', '서울|down'),
     lastRoute: store.get('ev.lastRoute', {}, isObj),
     filter: (() => { const v = store.get('ev.filter', {}, isObj); return { kw: [100, 200, 300].includes(v.kw) ? v.kw : 0, free: v.free === true, tesla: v.tesla === true }; })(),
@@ -4833,7 +4833,7 @@
   // 설정
   // =====================================================================
   const dlg = $('#settings');
-  function paintCar() { $$('#carType button').forEach(b => b.classList.toggle('on', b.dataset.car === ev.car)); }
+
   // ---------- 화면 테마 (자동 / 다크 / 라이트) ----------
   const THEMES = ['auto', 'dark', 'light'];
   let uiTheme = THEMES.includes(store.str('ui.theme')) ? store.str('ui.theme') : 'auto';
@@ -5259,14 +5259,25 @@
     if (bb.dim) { if (bb.dimRec && !on && !bb.busy) bbDimOff(); else bbDimPaint(); }
     else { const a = bbDimAuto(); if (a && on && Date.now() - bb.touch > a * 1000 && $('#bbList').hidden && $('#bbPlay').hidden && $('#bbIntro').hidden) bbDimOn(); }
   }
-  function bbDimOn() {
+  // pop: 🌙 버튼으로 켰을 때만 안내 팝업 (5-4-3-2-1 세고 사라짐). 저절로 켜질 때는 안 띄움
+  function bbDimOn(pop) {
     if (bb.dim) return;
     bb.dim = true; bb.dimRec = !!bb.seg; bb.dimMoved = 0;
     $('#bbDim').hidden = false; bbDimPaint();
+    if (pop) bbDimPop();
+  }
+  function bbDimPop() {
+    const p = $('#bbDimPop'); if (!p) return;
+    clearInterval(bb.dimPopT);
+    $('#bbDimPopR').textContent = bb.seg ? '녹화는 정상 진행됩니다' : '지금은 녹화하지 않고 있어요'; $('#bbDimPopR').classList.toggle('ok', !!bb.seg);
+    let n = 5; $('#bbDimPopN').textContent = n; p.hidden = false;
+    bb.dimPopT = setInterval(() => { n--; if (n > 0) $('#bbDimPopN').textContent = n; else { clearInterval(bb.dimPopT); bb.dimPopT = null; p.hidden = true; } }, 1000);
   }
   function bbDimOff() {
     bb.dim = false; bb.touch = Date.now();
+    clearInterval(bb.dimPopT); bb.dimPopT = null;
     const el = $('#bbDim'); if (el) el.hidden = true;
+    const p = $('#bbDimPop'); if (p) p.hidden = true;
   }
   function bbDimPaint() {
     const t = $('#bbDimT'), on = !!bb.seg;
@@ -5467,7 +5478,7 @@
     else if (a === 'delsel' && bb.sel) bbDelete([...bb.sel], 'sel');
     else if (a === 'delall') bbDelete((bb.listFiles || []).map(f => f.name), 'all');
     else if (a === 'full') bbFull();
-    else if (a === 'dim') bbDimOn();
+    else if (a === 'dim') bbDimOn(true);
     else if (a === 'play' && name) bbPlayOpen(name);
     else if (a === 'playx') bbPlayClose();
     else if (a === 'save' && name) bbSave(name);
@@ -5526,15 +5537,15 @@
   });
 
   function openSettings() {
-    paintCar(); bbSetPaint();
+    bbSetPaint();
     $('#toolOut').textContent = diag.segDur ? `CCTV 영상 조각 길이: ${diag.segDur}초 (실시간과 약 ${diag.segDur * 3}초 차이)` : '';
     dlg.showModal();
   }
-  $('#carType').addEventListener('click', e => { const b = e.target.closest('[data-car]'); if (!b) return; ev.car = b.dataset.car; paintCar(); });
+
   $('#openSettings').addEventListener('click', openSettings);
   $('#cancelKey').addEventListener('click', () => dlg.close());
   $('#saveKey').addEventListener('click', () => {
-    store.set('ev.car', ev.car);
+
     dlg.close(); render();
   });
   const toolOut = t => { $('#toolOut').textContent = t; };
@@ -7412,7 +7423,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-2'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-4'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

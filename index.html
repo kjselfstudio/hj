@@ -1005,6 +1005,13 @@
   .bb-dim { position: absolute; inset: 0; z-index: 6; background: #000; cursor: pointer; }
   .bb-dim span { position: absolute; font-size: 13px; font-weight: 700; color: rgba(200,205,212,.4); white-space: nowrap; transition: left 1s, top 1s; }
   .bb-dim span.rec { color: rgba(255,77,79,.5); }
+  /* 🌙 눌렀을 때 안내 팝업 (5초 세고 사라짐) */
+  .bb-dimpop { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(86%, 380px); box-sizing: border-box; padding: 20px 18px 18px; border-radius: 16px; background: #15181d; border: 1px solid rgba(255,255,255,.16); text-align: center; color: #e8ecf1; }
+  .bb-dimpop b { display: block; font-size: 18px; }
+  .bb-dimpop p { margin: 8px 0 0; font-size: 15px; line-height: 1.4; color: #b8c0ca; }
+  .bb-dimpop p.ok { color: #4cd964; font-weight: 700; }
+  .bb-dimpop i { display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; margin-top: 14px; border-radius: 50%; border: 2px solid #ffb020; color: #ffb020; font-style: normal; font-size: 22px; font-weight: 800; }
+  .bb-dimpop[hidden] { display: none; }
   /* 블박 인트로 (약 2초, 누르면 건너뜀): 흰 선 → 빨간 띠 → BLACKBOX → REC READY → 카메라 화면으로 */
   .bb-intro { --h: min(20vh, 14vw); position: absolute; inset: 0; z-index: 8; background: #000; overflow: hidden; animation: bbiOut .45s 1.6s forwards; }
   .bb-intro[hidden], .bb-dim[hidden] { display: none; }
@@ -1558,7 +1565,7 @@
     <button class="bb-sm" data-bb="full" id="bbFull" title="가로 전체 화면">⛶</button>
   </div>
   <div class="bb-msg" id="bbMsg" hidden></div>
-  <div class="bb-dim" id="bbDim" hidden><span id="bbDimT"></span></div>
+  <div class="bb-dim" id="bbDim" hidden><span id="bbDimT"></span><div class="bb-dimpop" id="bbDimPop" hidden><b>🌙 화면 보호 실행 중입니다</b><p class="ok" id="bbDimPopR">녹화는 정상 진행됩니다</p><p>화면 보호 중지는 아무 곳이나 터치해 주세요</p><i id="bbDimPopN">5</i></div></div>
   <div class="bb-intro" id="bbIntro" hidden><div class="w"><i class="ln"></i><i class="bar"></i><i class="bar2"></i></div><div class="tx"><b>BLACKBOX</b><span id="bbIntroSub">● REC READY · 1080p</span></div></div>
   <div class="bb-list" id="bbList" hidden></div>
   <div class="bb-play" id="bbPlay" hidden><video controls playsinline></video><button class="bb-sm bb-px" data-bb="playx" title="닫기">✕</button></div>
@@ -1566,10 +1573,7 @@
 
 <dialog id="settings">
   <!-- 인증키는 앱 안에 들어 있는 것만 씀 (설정에서 보이지 않게 뺌) -->
-  <h3 style="margin-top:0">🚗 내 차</h3>
-  <div class="seg" id="carType"><button data-car="other">다른 전기차</button><button data-car="tesla">테슬라</button></div>
-  <p style="margin-top:8px;font-size:12px">'다른 전기차'면 테슬라 전용 충전기는 흐리게 보이고 사용 가능 숫자에서 빠져요. (지금 환경부 자료에는 테슬라 슈퍼차저가 없어요. 테슬라 단자(NACS) 지원 충전기는 따로 표시해요.)</p>
-  <h3>🎨 화면 테마</h3>
+  <h3 style="margin-top:0">🎨 화면 테마</h3>
   <div class="seg" id="themeSeg"><button data-theme="auto">자동</button><button data-theme="dark">다크</button><button data-theme="light">라이트</button></div>
   <p style="margin-top:8px;font-size:12px">'자동'은 휴대폰의 다크/라이트 설정을 따라가요. 시작 화면도 밤·낮 그림으로 바뀌어요. 영상 화면은 항상 어둡게 보여요.</p>
   <h3>🔠 지도 글자 크기</h3>
@@ -1617,6 +1621,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-2" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-4" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
