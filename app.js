@@ -4927,7 +4927,9 @@
   // want: 녹화를 켜 둔 상태 (앱을 내렸다 돌아오면 다시 녹화), active: 아직 쓰는 중인 파일 이름
   const bb = { open: false, stream: null, seg: null, want: false, busy: false, timer: null, tick: null, t0: 0, wake: null, ext: '', noMic: false,
     mic: store.str('bb.mic', '1') !== '0', active: new Set(), kept: new Set(store.get('bb.kept', [], Array.isArray)), playUrl: null, msgT: null,
-    gps: null, gpsW: null, gpsDenied: false, locked: false, ui: null };
+    gps: null, gpsW: null, gpsDenied: false, locked: false, ui: null, dim: false, dimRec: false, dimMoved: 0, touch: 0, introT: null };
+  // 화면 보호 자동: 0 = 끄기(기본), 60 = 1분, 180 = 3분 동안 안 만지면
+  const bbDimAuto = () => { const v = +store.str('bb.dim', '0'); return [0, 60, 180].includes(v) ? v : 0; };
   const bbKeep = () => { const n = +store.str('bb.keep', '36'); return BB_KEEPS.includes(n) ? n : 36; };
   // 영상 글자: 0 = 안 넣음, 1 = 날짜·시간·속도, 2 = 날짜·시간·속도·위치 좌표 (기본)
   const bbOv = () => { const v = +store.str('bb.ov', '2'); return [0, 1, 2].includes(v) ? v : 2; };
@@ -4951,6 +4953,7 @@
   }
   function bbMsg(t, ms) {
     const el = $('#bbMsg'); clearTimeout(bb.msgT);
+    if (t && t.startsWith('⚠')) bbDimOff(); // 문제가 생기면 화면 보호를 풀어 바로 보이게
     el.textContent = t || ''; el.hidden = !t;
     if (t && ms) bb.msgT = setTimeout(() => { el.hidden = true; }, ms);
   }
@@ -5100,7 +5103,7 @@
     try {
       if (!(await bbCam())) return;
       await bbSegStart();
-      bb.want = true; bb.t0 = Date.now();
+      bb.want = true; bb.t0 = Date.now(); bb.touch = Date.now();
       clearInterval(bb.tick); bb.tick = setInterval(bbPaint, 1000);
       bbMsg('');
       bbSay('녹화를 시작합니다');
@@ -5165,7 +5168,33 @@
     const gpsT = !ov ? '' : bbGpsFresh() ? ` · GPS ${bb.gps.spd != null ? Math.round(bb.gps.spd) + ' km/h' : '잡힘'}` : bb.gpsDenied ? ' · 위치 권한 없음' : ' · GPS 찾는 중';
     $('#bbSt').innerHTML = (on ? `<b class="rec">녹화 중 ${bbClock(Date.now() - bb.t0)}</b>` : '<b class="idle">⏸ 녹화 안 함</b>')
       + `<small>${fmt ? fmt + ' · ' : ''}${bbResNow()}p · ${snd}${ovT}${gpsT}</small>`;
+    // 화면 보호: 녹화 중에 켰는데 녹화가 멈추면 풀어서 알림 / 설정한 시간 동안 안 만지면 저절로 켬
+    if (bb.dim) { if (bb.dimRec && !on && !bb.busy) bbDimOff(); else bbDimPaint(); }
+    else { const a = bbDimAuto(); if (a && on && Date.now() - bb.touch > a * 1000 && $('#bbList').hidden && $('#bbPlay').hidden && $('#bbIntro').hidden) bbDimOn(); }
   }
+  function bbDimOn() {
+    if (bb.dim) return;
+    bb.dim = true; bb.dimRec = !!bb.seg; bb.dimMoved = 0;
+    $('#bbDim').hidden = false; bbDimPaint();
+  }
+  function bbDimOff() {
+    bb.dim = false; bb.touch = Date.now();
+    const el = $('#bbDim'); if (el) el.hidden = true;
+  }
+  function bbDimPaint() {
+    const t = $('#bbDimT'), on = !!bb.seg;
+    t.textContent = on ? `● REC ${bbClock(Date.now() - bb.t0)}` : '⏸ 녹화 안 함'; t.classList.toggle('rec', on);
+    // 1분마다 자리를 조금씩 옮김 (오래 같은 자리에 있으면 화면에 자국이 남을 수 있어서)
+    if (Date.now() - bb.dimMoved > 60000) { bb.dimMoved = Date.now(); t.style.left = (6 + Math.random() * 70) + '%'; t.style.top = (6 + Math.random() * 80) + '%'; }
+  }
+  // 인트로 (처음 들어갈 때만, 약 2초): 그동안 뒤에서 카메라가 켜짐. 누르면 건너뜀
+  function bbIntro() {
+    try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch {}
+    $('#bbIntroSub').textContent = `● REC READY · ${bbRes()}p`;
+    $('#bbIntro').hidden = false; // 숨겨 있다가 보이면 애니메이션이 처음부터 다시 돌아감
+    clearTimeout(bb.introT); bb.introT = setTimeout(bbIntroEnd, 2100);
+  }
+  function bbIntroEnd() { clearTimeout(bb.introT); bb.introT = null; const el = $('#bbIntro'); if (el) el.hidden = true; }
   // 화면 켜 둠 (녹화 중 화면이 꺼지면 녹화도 멈추므로)
   async function bbWakeOn() { try { if (!bb.wake && 'wakeLock' in navigator && !document.hidden) { const w = await navigator.wakeLock.request('screen'); bb.wake = w; w.addEventListener('release', () => { if (bb.wake === w) bb.wake = null; }); } } catch {} }
   function bbWakeOff() { const w = bb.wake; bb.wake = null; if (w) w.release().catch(() => {}); }
@@ -5190,7 +5219,8 @@
   // 블박 화면 열기 (render가 부름. 여러 번 불려도 됨)
   async function bbOpen() {
     if (!bb.open) {
-      bb.open = true; bbLand();
+      bb.open = true; bbLand(); bb.touch = Date.now();
+      if (!bb.want) bbIntro(); // 음성 '블박 녹화'·다시 돌아올 때는 인트로 없이 바로
       // 블박 중엔 뒤에서 하던 일(사고·정체·충전소 받기, 위치 따라가기)을 모두 쉼 → 배터리·열·데이터 아낌
       trafficStop(); evBgStop(); trkStop();
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // 브라우저가 공간이 모자랄 때 멋대로 지우지 않게
@@ -5205,13 +5235,13 @@
     if (!bb.open) return;
     bb.open = false; bb.want = false;
     bbRecStop().then(bbCamStop); bbCamStop();
-    bbWakeOff(); bbUnfull(); bbPlayClose(); $('#bbList').hidden = true; bb.sel = null; bbMsg('');
+    bbWakeOff(); bbUnfull(); bbPlayClose(); $('#bbList').hidden = true; bb.sel = null; bbMsg(''); bbDimOff(); bbIntroEnd();
     bbGpsOff(); clearInterval(bb.ui); bb.ui = null;
     // 쉬던 일 다시 시작 (충전소는 render가 evBgKick으로 깨움)
     trkStart(); setTimeout(() => trafficTick(false), 0);
   }
   // 앱을 내리면: 지금 파일을 닫아 두고 카메라·GPS 끔 (돌아오면 새 파일로 이어서)
-  function bbHidden() { if (!bb.open) return; bbRecStop(true); bbCamStop(); bbGpsOff(); clearInterval(bb.ui); bb.ui = null; }
+  function bbHidden() { if (!bb.open) return; bbRecStop(true); bbCamStop(); bbGpsOff(); clearInterval(bb.ui); bb.ui = null; bbDimOff(); bbIntroEnd(); }
   const bbRecording = () => !!bb.seg;
   // 녹화 중에 다른 화면으로 가려고 하면 물어봄
   const bbLeaveOk = () => !bbRecording() ? Promise.resolve(true)
@@ -5299,15 +5329,21 @@
     else if (a === 'delsel' && bb.sel) bbDelete([...bb.sel], 'sel');
     else if (a === 'delall') bbDelete((bb.listFiles || []).map(f => f.name), 'all');
     else if (a === 'full') bbFull();
+    else if (a === 'dim') bbDimOn();
     else if (a === 'play' && name) bbPlayOpen(name);
     else if (a === 'playx') bbPlayClose();
     else if (a === 'save' && name) bbSave(name, b);
     else if (a === 'exit') { if (await bbLeaveOk()) setMode('cctv'); }
   });
+  // 화면 보호·인트로: 누르면 그것만 닫힘 (아래 버튼이 같이 눌리지 않게)
+  $('#bbDim').addEventListener('click', e => { e.stopPropagation(); bbDimOff(); bbPaint(); });
+  $('#bbIntro').addEventListener('click', e => { e.stopPropagation(); bbIntroEnd(); });
+  $('#bb').addEventListener('pointerdown', () => { bb.touch = Date.now(); }, true); // 마지막으로 만진 때 (자동 화면 보호)
   // 설정 → 🎥 블박: 저장 용량 · 지난 영상 지우기
   let bbDelDays = 1;
   function bbSetPaint() {
     $$('#bbResSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbres === bbRes()));
+    $$('#bbDimSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbdim === bbDimAuto()));
     $$('#bbOvSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbov === bbOv()));
     // 저장 용량 설명: 고른 화질에 맞춘 GB
     const gb = BB_KEEPS.map(k => (k * bbSegMB() / 1000).toFixed(1)).join('·');
@@ -5321,6 +5357,7 @@
     const b = e.target.closest('[data-bbkeep]'); if (!b) return;
     store.set('bb.keep', b.dataset.bbkeep); bbSetPaint(); bbPaint(); bbPrune().then(bbSetPaint);
   });
+  $('#bbDimSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbdim]'); if (!b) return; store.set('bb.dim', b.dataset.bbdim); bbSetPaint(); });
   $('#bbResSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbres]'); if (!b) return; store.set('bb.res', b.dataset.bbres); bbSetPaint(); });
   $('#bbOvSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbov]'); if (!b) return; store.set('bb.ov', b.dataset.bbov); bbSetPaint(); });
   $('#bbDelSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbdel]'); if (!b) return; bbDelDays = +b.dataset.bbdel; bbSetPaint(); });
@@ -7224,7 +7261,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-24'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-25'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
