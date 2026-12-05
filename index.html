@@ -296,8 +296,20 @@
   #navNote.warn { color: var(--accent); animation: navWarn .4s; }
   @keyframes navWarn { 25%, 75% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
   #q { width: 100%; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; outline: none; font-size: 16px; color: var(--text); }
+  /* 🎤 말로 검색: 검색 칸 안 오른쪽. 듣는 동안 빨갛게 깜빡임 */
+  .q-wrap { position: relative; }
+  .q-wrap.has-mic #q { padding-right: 48px; }
+  .mic { border: 0; background: none; font-size: 20px; line-height: 1; padding: 0; width: 40px; height: 40px; border-radius: 50%; color: var(--muted); }
+  .q-wrap .mic { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+  .mic.on { background: rgba(239,68,68,.2); animation: micPulse 1s ease-in-out infinite; }
+  @keyframes micPulse { 50% { background: rgba(239,68,68,.45); } }
+  /* 네비 주소 칸 🎤: 칸이 비어 있을 때 ✕ 자리에 */
+  .ord-mic { position: absolute; right: 25px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; font-size: 16px; }
   #q:focus { border-color: var(--accent); }
   #results { flex: 1; overflow-y: auto; }
+  /* 휴게소·충전소 검색: 결과를 화면과 같은 카드로 (번호는 숨김) */
+  #results .sr-cards { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; }
+  #results .sr-cards .seq { display: none; }
   .hint { color: var(--muted); padding: 24px 16px; text-align: center; line-height: 1.7; font-size: 14px; }
   .row { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
   .title { flex: 1; min-width: 0; }
@@ -1253,7 +1265,7 @@
       <button data-type="ex" class="on">고속도로</button>
       <button data-type="its">국도</button>
     </div>
-    <input id="q" type="search" placeholder="이름 검색" autocomplete="off" enterkeyhint="search">
+    <div class="q-wrap"><input id="q" type="search" placeholder="이름 검색" autocomplete="off" enterkeyhint="search"><button type="button" class="mic" id="qMic" title="말로 검색" hidden>🎤</button></div>
   </div>
   <div id="results"></div>
 </div>
@@ -4740,9 +4752,71 @@
   // =====================================================================
   // 검색 화면 (CCTV: 즐겨찾기·메뉴 추가 / 전기차: 휴게소 즐겨찾기)
   // =====================================================================
+  // ---------- 🎤 말로 입력 (검색 칸·네비 주소 칸) ----------
+  //   크롬의 음성 인식(구글 서버에서 글자로 바꿈). 카톡 안 브라우저 같은 앱 속 브라우저(WebView)는 지원하지 않아 버튼을 숨김
+  //   → 거기서는 휴대폰 키보드의 🎤로
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const VOICE_OK = !!SpeechRec && !/KAKAOTALK|; wv\)/i.test(navigator.userAgent);
+  let voiceNow = null; // { rec, btn, inp }
+  // btn: 누른 🎤, inp: 글자를 넣을 칸, done(글자): 다 말한 뒤 할 일, clean(글자): 넣기 전에 다듬기
+  function voiceListen(btn, inp, done, clean = s => s) {
+    // 듣는 중에 같은 🎤를 다시 누르면: 거기까지 들은 말로 끝냄. 다른 🎤면 앞의 것은 취소하고 새로
+    if (voiceNow) {
+      if (voiceNow.btn === btn) { try { voiceNow.rec.stop(); } catch {} return; }
+      voiceCancel();
+    }
+    const rec = new SpeechRec();
+    rec.lang = 'ko-KR'; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false;
+    const ph = inp.placeholder, old = inp.value;
+    voiceNow = { rec, btn, inp, ph, old };
+    btn.classList.add('on'); inp.value = ''; inp.placeholder = '듣고 있어요… 말해 주세요';
+    let final = '';
+    rec.onresult = e => {
+      let t = ''; for (const r of e.results) { t += r[0].transcript; if (r.isFinal) final = t; }
+      inp.value = clean(t); // 말하는 동안 글자가 바로 보임
+    };
+    rec.onerror = e => {
+      const msg = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? '⚠ 마이크 권한을 허용해 주세요 (크롬 설정)'
+        : e.error === 'no-speech' ? '말소리를 못 들었어요. 🎤를 다시 눌러 주세요' : e.error === 'aborted' ? '' : e.error === 'network' ? '⚠ 음성 인식 연결 오류예요' : '⚠ 음성 인식이 안 됐어요';
+      if (msg && voiceNow && voiceNow.rec === rec) voiceNow.err = msg;
+    };
+    rec.onend = () => {
+      const v = voiceNow && voiceNow.rec === rec ? voiceNow : null; if (!v) return;
+      const text = clean(final || inp.value).trim();
+      voiceEnd();
+      if (text) { inp.value = text; done(text); }
+      // 못 알아들음: 칸을 비우고 칸 안에 이유를 잠깐 보여 줌 (글자가 있으면 안내가 안 보여서)
+      else if (v.err) { inp.value = ''; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.placeholder = v.err; setTimeout(() => { if (inp.placeholder === v.err) inp.placeholder = ph; }, 3500); }
+      else inp.value = old;
+    };
+    try { rec.start(); } catch { voiceEnd(); }
+  }
+  function voiceEnd() {
+    if (!voiceNow) return;
+    voiceNow.btn.classList.remove('on'); voiceNow.inp.placeholder = voiceNow.ph; voiceNow = null;
+  }
+  // 취소 (검색 창을 닫거나 다른 🎤를 누름): 칸은 원래 글자로
+  function voiceCancel() {
+    if (!voiceNow) return;
+    const v = voiceNow; voiceEnd(); v.inp.value = v.old;
+    try { v.rec.abort(); } catch {}
+  }
+  // 검색용으로 다듬기: 끝 문장부호와 '휴게소·충전소·찾아 줘' 같은 말은 뺌 (이름에 다 들어 있어서 남기면 오히려 안 찾아짐)
+  const voiceSearchClean = s => s.replace(/[.,?!。]/g, ' ').replace(/휴게소|충전소|씨씨티비|cctv|찾아\s*줘|찾아\s*봐|검색(해\s*줘)?|보여\s*줘|알려\s*줘/gi, ' ').replace(/\s+/g, ' ').trim();
+  // 주소용: 끝 문장부호만
+  const voiceAddrClean = s => s.replace(/[.?!。]+$/g, '').trim();
+  if (VOICE_OK) {
+    $('#qMic').hidden = false; $('.q-wrap').classList.add('has-mic');
+    $('#qMic').addEventListener('click', () => voiceListen($('#qMic'), $('#q'), () => renderResults(), voiceSearchClean));
+  }
   let sheetMode = 'star';
-  const inTarget = id => sheetMode === 'star' ? isStar(id) : menu().items.some(f => f.id === id);
+  const inTarget =id => sheetMode === 'star' ? isStar(id) : menu().items.some(f => f.id === id);
   let evSearchCards = [], foodSearchPriv = []; // 휴게소 검색에 넣은 '도로공사 자료에 없는 휴게소' (☆ 누를 때 찾기용)
+  // 휴게소·충전소 검색 결과 카드 (☆·메뉴 보기·↻를 누를 때 찾기용)
+  let searchFoodCards = [], searchEvCards = [], searchFacAsked = false;
+  const searchZAsked = new Set(); // 이 검색 창에서 받아 본 충전소 지역
+  const SEARCH_CARDS = 20;
+  const searchMore = total => total > SEARCH_CARDS ? `<div class="hint">결과가 많아요 — ${SEARCH_CARDS}곳까지만 보여요. 검색어를 더 입력해 보세요 (${total}곳)</div>` : '';
   async function renderResults() {
     const { n, signal } = begin('search');
     const box = $('#results');
@@ -4766,13 +4840,14 @@
       const text = r => (r.name + ' ' + r.road + (r.priv ? ' ' + roadName(r.road) : '')).toLowerCase();
       const rows = all.filter(r => { const t = text(r); return words.every(w => t.includes(w)); }).sort((a, b) => a.name.localeCompare(b.name, 'ko') || (a.priv ? a.priv.dir : '').localeCompare(b.priv ? b.priv.dir : ''));
       if (!rows.length) { box.innerHTML = `<div class="hint">"${esc(q)}" 검색 결과가 없어요</div>`; return; }
-      box.innerHTML = rows.slice(0, 80).map(r => {
-        const on = isFoodFav(r.code), rn = restName(r.name);
-        const road = r.priv ? [roadName(r.road), r.priv.dir === 'up' ? '상행' : '하행'] : [r.road, rn.dir];
-        const tag = r.priv ? ` <span class="noinfo-tag ${privInfo(r) ? 'kk' : ''}">${esc(privTag(r))}${privInfo(r) ? '카카오맵 정보' : '정보 제공 안 함'}</span>` : '';
-        return `<div class="row ${on ? 'on' : ''}" data-foodcode="${esc(r.code)}"><div class="title"><div class="place">${esc(r.priv ? r.priv.base.replace(/휴게소$/, '') : rn.base)}${tag}</div>
-          <div class="road">${esc(road.filter(Boolean).join(' · ') || '노선 정보 없음')}</div></div><span class="check">${on ? '★' : '☆'}</span></div>`;
-      }).join('');
+      // 휴게소 화면과 같은 카드로 (편의시설·🍴 메뉴 보기·☆). 많으면 20곳까지만
+      searchFoodCards = rows.slice(0, SEARCH_CARDS).map((r, i) => ({ rest: r, pos: i, road: r.priv ? r.road : roadKeyOf(r.road) }));
+      // 휴게소 화면의 맛집 거르기·음식 검색과 상관없이: 메뉴는 🍴 메뉴 보기를 누른 카드만
+      const keep = [food.q, food.filter]; food.q = ''; food.filter = 'all';
+      try { box.innerHTML = `<div class="sr-cards">${searchFoodCards.map((c, k) => foodCardHtml(c, k)).join('')}</div>` + searchMore(rows.length); }
+      finally { [food.q, food.filter] = keep; }
+      // 편의시설 자료가 아직 없으면 받고 다시 그림 (한 번만)
+      if (!searchFacAsked) { searchFacAsked = true; foodLoadFac().then(() => { if (sheetMode === 'food' && $('#sheet').classList.contains('show')) renderResultsSoon(); }); }
       return;
     }
     if (sheetMode === 'ev') {
@@ -4783,12 +4858,18 @@
       const rows = evSearchCards.filter(c => { const t = (c.base + ' ' + c.dir + ' ' + (c.road || '') + ' ' + c.stations.map(s => s.name).join(' ')).toLowerCase(); return words.every(w => t.includes(w)); })
         .sort((a, b) => a.base.localeCompare(b.base, 'ko') || a.abs.localeCompare(b.abs));
       if (!rows.length) { box.innerHTML = `<div class="hint">"${esc(q)}" 검색 결과가 없어요</div>`; return; }
-      box.innerHTML = rows.slice(0, 80).map(c => {
-        const on = isEvFav(c);
-        const tag = c.abs !== 'none' ? DIRTAG[c.abs] : (c.dir ? '' : DIRTAG.none);
-        return `<div class="row ${on ? 'on' : ''}" data-evkey="${esc(c.key)}"><div class="title"><div class="place">${esc(c.base)}${tag}</div>
-          <div class="road">${esc([c.road ? roadName(c.road) : '', c.dir].filter(Boolean).join(' · ') || '노선 정보 없음')}</div></div><span class="check">${on ? '★' : '☆'}</span></div>`;
-      }).join('');
+      // 전기차 화면과 같은 카드로 (출력별 사용 가능 대수·↻·☆). 많으면 20곳까지만
+      //   방향 표시는 즐겨찾기 카드처럼 (검색은 노선과 상관없어서 상행·하행을 꼭 보여 줌)
+      const cards = rows.slice(0, SEARCH_CARDS).map(c => ({ ...c, fav: true }));
+      searchEvCards = cards;
+      box.innerHTML = `<div class="sr-cards">${cards.map(c => restCardHtml(c, null)).join('')}</div>` + searchMore(rows.length);
+      // 이 카드들 지역의 충전기 자료가 없으면 받고 다시 그림
+      //   (못 받은 지역은 이 검색 창에서 한 번만 다시 시도. 그다음은 카드 ↻로)
+      const need = evZonesOf(cards).filter(z => !ev.regions[z] && !searchZAsked.has(z));
+      need.forEach(z => searchZAsked.add(z));
+      //   검색어를 더 쳐도 받기는 끝까지 (끝나면 그때 보이는 결과를 다시 그림)
+      if (need.length) Promise.allSettled(need.map(z => evLoadRegion(z).then(() => { delete ev.regionErr[z]; }, err => { if (!isAbort(err)) ev.regionErr[z] = err.message; throw err; })))
+        .then(() => { if (sheetMode === 'ev' && $('#sheet').classList.contains('show')) renderResultsSoon(); });
       return;
     }
     const type = state.searchType;
@@ -4811,15 +4892,35 @@
   }
   const renderResultsSoon = debounce(renderResults, 200);
   $('#results').addEventListener('click', e => {
-    const foodRow = e.target.closest('[data-foodcode]');
-    if (foodRow) {
-      const r = (food.rests || []).concat(foodSearchPriv).find(x => x.code === foodRow.dataset.foodcode); if (!r) return;
-      toggleFoodFav(r); const on = isFoodFav(r.code); foodRow.classList.toggle('on', on); $('.check', foodRow).textContent = on ? '★' : '☆'; return;
+    // 휴게소 카드 ☆: 즐겨찾기 넣고 빼기
+    const ff = e.target.closest('[data-foodfav]');
+    if (ff) {
+      const c = searchFoodCards.find(x => x.rest.code === ff.dataset.foodfav); if (!c) return;
+      toggleFoodFav(c.rest); const on = isFoodFav(c.rest.code); ff.classList.toggle('on', on); ff.textContent = on ? '★' : '☆'; return;
     }
-    const evRow = e.target.closest('[data-evkey]');
-    if (evRow) {
-      const c = evSearchCards.find(x => x.key === evRow.dataset.evkey); if (!c) return;
-      toggleEvFav(c); const on = isEvFav(c); evRow.classList.toggle('on', on); $('.check', evRow).textContent = on ? '★' : '☆'; return;
+    // 휴게소 카드 🍴 메뉴 보기 / 전체 보기 / 접기: 메뉴가 없으면 받아서 다시 그림
+    const fo = e.target.closest('[data-foodopen]');
+    if (fo) {
+      const k = fo.dataset.foodopen; food.open.has(k) ? food.open.delete(k) : food.open.add(k);
+      if (food.open.has(k) && !isPrivCode(k)) foodLoadMenu(k).then(renderResultsSoon, renderResultsSoon);
+      renderResults(); return;
+    }
+    // 충전소 카드 ☆
+    const es = e.target.closest('[data-evstar]');
+    if (es) {
+      const c = searchEvCards.find(x => x.key === es.dataset.evstar); if (!c) return;
+      toggleEvFav(c); const on = isEvFav(c); es.classList.toggle('on', on); es.textContent = on ? '★' : '☆'; return;
+    }
+    // 충전소 카드 ↻: 이 휴게소가 있는 지역만 새로 받기
+    const er = e.target.closest('[data-evref]');
+    if (er) {
+      if (er.classList.contains('spin')) return;
+      const c = searchEvCards.find(x => x.key === er.dataset.evref); if (!c) return;
+      er.classList.add('spin');
+      Promise.allSettled(evZonesOf([c]).map(z => (ev.regions[z] ? evPollRegion(z) : evLoadRegion(z))
+        .then(() => { delete ev.regionErr[z]; }, err => { if (!isAbort(err)) ev.regionErr[z] = err.message; })))
+        .then(() => { if (sheetMode === 'ev' && $('#sheet').classList.contains('show')) renderResults(); });
+      return;
     }
     const row = e.target.closest('.row[data-id]'); if (!row) return;
     const id = row.dataset.id;
@@ -4840,7 +4941,7 @@
   function openSheet(mode, prefill) {
     const side = mode === 'ev' || mode === 'food'; // CCTV가 아닌 검색 (ITS 인증키·영상과 상관없음)
     if (!side && !state.key) { openSettings(); return; }
-    sheetMode = mode;
+    sheetMode = mode; searchZAsked.clear();
     if (!side) { stopFeed(); if (player.handle) { player.handle.destroy(); player.handle = null; } }
     $('#sheetTitle').textContent = mode === 'food' ? '🍴 휴게소 즐겨찾기' : mode === 'ev' ? '⚡ 충전소 즐겨찾기' : mode === 'star' ? '⭐ CCTV 즐겨찾기에 추가' : mode === 'pick' ? `'${menu().items[pickFor].find}' 대신 고르기` : `'${menu().name}'에 추가`;
     $('#roadType').hidden = side;
@@ -4851,8 +4952,9 @@
   function closeSheet(fromHistory) {
     if (!$('#sheet').classList.contains('show')) return;
     $('#sheet').classList.remove('show'); pickFor = null; cancel('search');
+    if (voiceNow && voiceNow.inp === $('#q')) voiceCancel(); // 듣는 중에 닫으면 그만
     if (sheetMode === 'ev') { if (state.mode === 'ev') evOpen(); }
-    else if (sheetMode === 'food') { if (state.mode === 'food') { renderFoodMenus(); foodPaint(); } } // 바뀐 즐겨찾기(★·개수)를 화면에
+    else if (sheetMode === 'food') { food.open.clear(); if (state.mode === 'food') { renderFoodMenus(); foodPaint(); } } // 바뀐 즐겨찾기(★·개수)를 화면에 (검색에서 펼친 메뉴는 접음)
     else {
       renderFavs();
       if (isMenuView()) renderFeed(); else refreshStars();
@@ -6041,7 +6143,7 @@
     const sa = p.addr || (p.gaddr && p.gaddr !== p.q ? p.gaddr : '');
     const sub = sa && p.st === 'ok' && !chk ? `<div class="ord-addr">${esc(sa)}</div>` : '';
     // ✕: 칸 비우기 (글자가 있을 때만 보임)
-    return `<div class="ord-pt"><b>${label}</b><input data-pt="${which}" value="${esc(p.q)}" placeholder="${which === 'from' ? '출발: 상호나 주소' : '도착: 상호나 주소'}" enterkeyhint="search" autocomplete="off"><button type="button" class="ord-x" data-x="${which}" aria-label="지우기" ${p.q ? '' : 'hidden'}>✕</button>${st}</div>${sub}${note}`;
+    return `<div class="ord-pt"><b>${label}</b><input data-pt="${which}" value="${esc(p.q)}" placeholder="${which === 'from' ? '출발: 상호나 주소' : '도착: 상호나 주소'}" enterkeyhint="search" autocomplete="off"><button type="button" class="ord-x" data-x="${which}" aria-label="지우기" ${p.q ? '' : 'hidden'}>✕</button>${VOICE_OK ? `<button type="button" class="mic ord-mic" data-mic="${which}" title="말로 입력" ${p.q ? 'hidden' : ''}>🎤</button>` : ''}${st}</div>${sub}${note}`;
   }
   function legState(kind, a, b, key) {
     if (!a.q || !b.q) return { msg: '' };
@@ -6419,6 +6521,7 @@
   ordList.addEventListener('input', e => {
     const inp = e.target; if (!inp.dataset || !inp.dataset.pt) return;
     const xb = inp.parentElement.querySelector('.ord-x'); if (xb) xb.hidden = !inp.value; // 글자가 있을 때만 ✕
+    const mb = inp.parentElement.querySelector('.ord-mic'); if (mb && !mb.classList.contains('on')) mb.hidden = !!inp.value; // 빈 칸일 때만 🎤
     clearTimeout(sugT); const q = inp.value.trim(), n = ++sugSeq;
     $$('#ordList .ord-sug').forEach(x => x.remove());
     if (q.length < 2) return;
@@ -6435,7 +6538,7 @@
     }, 300);
   });
   // 후보를 누르는 동안 칸에서 포커스가 빠지지 않게 (빠지면 목록이 먼저 사라짐)
-  ordList.addEventListener('mousedown', e => { if (e.target.closest('.ord-sug, .ord-x')) e.preventDefault(); });
+  ordList.addEventListener('mousedown', e => { if (e.target.closest('.ord-sug, .ord-x, .ord-mic')) e.preventDefault(); });
   function sugPick(btn) {
     const s = ord.sug && ord.sug[+btn.dataset.sug], card = btn.closest('.ord-card'), inp = btn.closest('.ord-pt').querySelector('input[data-pt]');
     const o = card && ord.list.find(x => x.id === card.dataset.id); if (!s || !o || !inp) return;
@@ -6529,7 +6632,20 @@
       const card = x.closest('.ord-card'), o = card && ord.list.find(y => y.id === card.dataset.id); if (!o) return;
       o[x.dataset.x] = ordPt(''); ordSave(); sugClose();
       const inp = x.parentElement.querySelector('input[data-pt]'); inp.value = ''; x.hidden = true;
+      const mb = x.parentElement.querySelector('.ord-mic'); if (mb) mb.hidden = false;
       ord.dirty = true; inp.focus();
+      return;
+    }
+    // 🎤 주소 칸에 말로: 다 말하면 친 것처럼 카카오 후보 목록이 뜸 (후보를 눌러 고름)
+    //   듣는 사이 화면을 다시 그렸을 수 있어서 끝난 뒤 그 오더의 그 칸을 다시 찾음
+    const mc = e.target.closest('[data-mic]');
+    if (mc) {
+      const card = mc.closest('.ord-card'), id = card && card.dataset.id, w = mc.dataset.mic;
+      const inp = mc.parentElement.querySelector('input[data-pt]'); if (!inp) return;
+      voiceListen(mc, inp, text => {
+        const cur = [...$$('#ordList .ord-card')].find(c => c.dataset.id === id), el = cur && cur.querySelector(`input[data-pt="${w}"]`); if (!el) return;
+        el.value = text; el.focus({ preventScroll: true }); el.dispatchEvent(new Event('input', { bubbles: true }));
+      }, voiceAddrClean);
       return;
     }
     if (e.target.closest('[data-add]')) {
