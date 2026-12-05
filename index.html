@@ -5084,25 +5084,27 @@
     return [NEAR_ALIAS[k], roadOfHint(k), roadOfHint(r)].find(x => x && EV_ENDS[x]) || '';
   };
   const nearEnds = road => EV_ENDS[nearKey(road)] || null;
-  // 휴게소 방향: 민자는 지도 자료의 방향 → 이름(○○방향·상행) → 그래도 모르면 경로 위 휴게소 목록에서 (양쪽에 다 있으면 모름)
+  // 📍 내 주변은 앱에 정해 둔 경로(서울·인천·수원 ↔ 광주) 위에 있는 곳만: 경로 밖이면 null, 경로 위면 방향
+  // 휴게소: 휴게소 화면 경로 목록에 나오는 곳 (하행·상행 목록 중 한쪽에만 있으면 그 방향, 양쪽이면 이름으로)
+  //   지도 자료의 휴게소(도로공사 자료에 없는 민자 등)는 모두 경로 위라서 그 방향 그대로
   let nearDirMemo = { rests: null, m: null };
-  function nearFoodDir(rest) {
+  function nearFoodRoute(rest) {
     if (rest.priv) return rest.priv.dir;
-    // 방향 이름을 모르는 노선은 이름으로 짐작하지 않음 ('?'는 표에 없는 노선)
-    const a = absDirOf(rest.name, nearKey(rest.road) || '?'); if (a !== 'none') return a;
     if (nearDirMemo.rests !== food.rests) {
       const m = new Map();
       for (const r of EV_ROUTES) for (const d of ['down', 'up']) for (const c of foodCardsFor(r, d)) { const x = m.get(c.rest.code); m.set(c.rest.code, x && x !== d ? 'none' : d); }
       nearDirMemo = { rests: food.rests, m };
     }
-    return nearDirMemo.m.get(rest.code) || 'none';
+    const r = nearDirMemo.m.get(rest.code); if (!r) return null;
+    // 방향 이름을 모르는 노선은 이름으로 짐작하지 않음 ('?'는 표에 없는 노선)
+    return r !== 'none' ? r : absDirOf(rest.name, nearKey(rest.road) || '?');
   }
-  // 충전소 방향: 이름으로 → 모르면 경로 위 충전소 묶음 중 같은 휴게소(2km 안)의 방향
-  function nearEvDir(c) {
-    if (c.abs !== 'none') return c.abs;
+  // 충전소: 충전소 화면 경로 목록에 같은 휴게소(2km 안)가 있는 곳. 방향은 이름으로, 모르면 경로 목록에서 (양쪽이면 모름)
+  function nearEvRoute(c) {
     let best = null, bd = 0.02 ** 2;
-    for (const m of mapEvCards()) { if (m.bk !== c.bk || m.dirs.size !== 1) continue; const d = sq([m.lat, m.lng], [c.lat, c.lng]); if (d < bd) { bd = d; best = m; } }
-    return best ? [...best.dirs][0] : 'none';
+    for (const m of mapEvCards()) { if (m.bk !== c.bk) continue; const d = sq([m.lat, m.lng], [c.lat, c.lng]); if (d < bd) { bd = d; best = m; } }
+    if (!best) return null;
+    return c.abs !== 'none' ? c.abs : best.dirs.size === 1 ? [...best.dirs][0] : 'none';
   }
   // CCTV 방향: 카메라는 양쪽 차로를 다 비춤 → 내 위치에서 그 노선의 하행 끝(부산·광주·목포 쪽)으로 가는 쪽에 있으면 하행, 반대면 상행
   function nearCamDir(cam) {
@@ -5128,11 +5130,11 @@
     const all = g.down.length + g.up.length + g.none.length;
     const go = my ? `🚗 지금 <b>${my === 'down' ? '하행' : '상행'}</b> 중 · ${esc(roadName(trk.road))}`
       : trk.denied ? '🚗 위치 권한이 없어 가는 방향을 몰라요' : '🚗 가는 방향은 아직 몰라요 <span class="muted">(1km쯤 달리면 알아요)</span>';
-    return `<div class="near-info">📍 내 위치 반경 <b>${near.km}km</b> · ${what} ${all}${what === 'CCTV' ? '개' : '곳'} <span class="muted">· 직선거리${near.acc > 300 ? ` · GPS 오차 약 ${Math.round(near.acc)}m` : ''}</span><div class="near-go">${go}</div></div>`
+    return `<div class="near-info">📍 내 위치 반경 <b>${near.km}km</b> · 경로 위 ${what} ${all}${what === 'CCTV' ? '개' : '곳'} <span class="muted">· 직선거리${near.acc > 300 ? ` · GPS 오차 약 ${Math.round(near.acc)}m` : ''}</span><div class="near-go">${go}</div></div>`
       + `<div class="dirseg near-tabs">${b('down', '하행')}${b('up', '상행')}${g.none.length ? b('none', '방향 모름') : ''}</div>`;
   }
   const nearMore = (total, max) => total > max ? `<div class="hint">가까운 ${max}${max === NEAR_ROWS ? '개' : '곳'}까지만 보여요 (이 방향 ${total}${max === NEAR_ROWS ? '개' : '곳'}). 반경을 줄이거나 검색어를 넣어 보세요</div>` : '';
-  const nearEmpty = q => `<div class="hint">${q ? `"${esc(q)}" — ` : ''}이 방향에는 반경 ${near.km}km 안에 없어요</div>`;
+  const nearEmpty = q => `<div class="hint">${q ? `"${esc(q)}" — ` : ''}이 방향에는 반경 ${near.km}km 안 경로 위에 없어요</div>`;
   // 카드 오른쪽(노선 이름 위)에 거리
   const withKm = (html, d) => html.replace('<div class="side">', `<div class="side"><span class="near-km">${kmText(d)}</span>`);
   // 충전소 검색 카드들 지역의 충전기 자료가 없으면 받고 다시 그림
@@ -5169,7 +5171,7 @@
       const text = r => (r.name + ' ' + r.road + (r.priv ? ' ' + roadName(r.road) : '')).toLowerCase();
       const match = r => { const t = text(r); return words.every(w => t.includes(w)); };
       if (near.km) {
-        const g = nearGroups(all.filter(match).map(r => ({ r, d: kmBetween(near.lat, near.lng, r.y, r.x) })).filter(it => it.d <= near.km).map(it => ({ ...it, dir: nearFoodDir(it.r) })));
+        const g = nearGroups(all.filter(match).map(r => ({ r, d: kmBetween(near.lat, near.lng, r.y, r.x) })).filter(it => it.d <= near.km).map(it => ({ ...it, dir: nearFoodRoute(it.r) })).filter(it => it.dir));
         const list = g[near.tab], sp = nearSplit(list, it => [it.r.y, it.r.x]);
         const toCard = (it, i) => ({ rest: it.r, pos: i, road: it.r.priv ? it.r.road : roadKeyOf(it.r.road), d: it.d });
         const front = sp.ahead.slice(0, NEAR_CARDS).map(toCard), back = sp.passed.slice(0, NEAR_PASSED).map(toCard);
@@ -5204,7 +5206,7 @@
       const words = q ? q.split(/\s+/) : [];
       const match = c => { const t = (c.base + ' ' + c.dir + ' ' + (c.road || '') + ' ' + c.stations.map(s => s.name).join(' ')).toLowerCase(); return words.every(w => t.includes(w)); };
       if (near.km) {
-        const g = nearGroups(evSearchCards.filter(match).map(c => ({ c, d: kmBetween(near.lat, near.lng, c.lat, c.lng) })).filter(it => it.d <= near.km).map(it => ({ ...it, dir: nearEvDir(it.c) })));
+        const g = nearGroups(evSearchCards.filter(match).map(c => ({ c, d: kmBetween(near.lat, near.lng, c.lat, c.lng) })).filter(it => it.d <= near.km).map(it => ({ ...it, dir: nearEvRoute(it.c) })).filter(it => it.dir));
         const list = g[near.tab], sp = nearSplit(list, it => [it.c.lat, it.c.lng]);
         const toCard = it => ({ ...it.c, fav: true, d: it.d });
         const front = sp.ahead.slice(0, NEAR_CARDS).map(toCard), back = sp.passed.slice(0, NEAR_PASSED).map(toCard);
@@ -5245,7 +5247,10 @@
         ${d != null ? `<span class="near-km">${kmText(d)}</span>` : ''}<button type="button" class="check" data-camtog title="${sheetMode === 'star' ? '즐겨찾기' : sheetMode === 'pick' ? '이것으로 고르기' : '메뉴에 넣기·빼기'}">${sheetMode === 'star' ? (on ? '★' : '☆') : '✓'}</button></div>`;
     };
     if (near.km) {
-      const g = nearGroups(all.filter(match).map(c => ({ c, d: kmBetween(near.lat, near.lng, c.y, c.x) })).filter(it => it.d <= near.km).map(it => ({ ...it, dir: nearCamDir(it.c) })));
+      // 경로 위 CCTV만 (지도에 나오는 경로선 약 600m 안의 고속도로 CCTV). 국도에는 정해 둔 경로가 없음
+      if (type !== 'ex') { srPut('<div class="hint">📍 내 주변은 정해 둔 경로 위 CCTV만 보여요.<br>위의 <b>고속도로</b>를 눌러 주세요.</div>'); return; }
+      const onRoute = new Set((mapCams() || []).map(c => c.id));
+      const g = nearGroups(all.filter(c => onRoute.has(c.id) && match(c)).map(c => ({ c, d: kmBetween(near.lat, near.lng, c.y, c.x) })).filter(it => it.d <= near.km).map(it => ({ ...it, dir: nearCamDir(it.c) })));
       const list = g[near.tab];
       srPut(nearHead(g, 'CCTV') + (list.length ? list.slice(0, NEAR_ROWS).map(it => camRow(it.c, it.d)).join('') + nearMore(list.length, NEAR_ROWS) : nearEmpty(q)));
       return;
