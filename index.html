@@ -5123,8 +5123,8 @@
   const NEAR_ALL = 1000; // 광주시내 '전체' (광주 시내 CCTV 모두)
   const cctvSheet = () => sheetMode !== 'food' && sheetMode !== 'ev';
   const nearFlat = () => cctvSheet() && (state.searchType === 'gj' || state.searchType === 'its');
-  // 반경 버튼: 광주시내는 10km·20km·전체, 나머지는 20·30·50km
-  const nearKms = () => cctvSheet() && state.searchType === 'gj' ? [10, 20, NEAR_ALL] : [20, 30, 50];
+  // 반경 버튼: 광주시내는 5km·10km·전체 (광주 시내는 20km면 전체와 같음), 나머지는 20·30·50km
+  const nearKms = () => cctvSheet() && state.searchType === 'gj' ? [5, 10, NEAR_ALL] : [20, 30, 50];
   function nearBarSet() {
     const bar = $('#nearBar'), kms = nearKms();
     if (bar.dataset.kms !== kms.join()) {
