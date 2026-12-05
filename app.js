@@ -4966,8 +4966,8 @@
   // 화면 보호 자동: 0 = 끄기(기본), 60 = 1분, 180 = 3분 동안 안 만지면
   const bbDimAuto = () => { const v = +store.str('bb.dim', '0'); return [0, 60, 180].includes(v) ? v : 0; };
   const bbKeep = () => { const n = +store.str('bb.keep', '36'); return BB_KEEPS.includes(n) ? n : 36; };
-  // 영상 글자: 0 = 안 넣음, 1 = 날짜·시간·속도, 2 = 날짜·시간·속도·위치 좌표 (기본)
-  const bbOv = () => { const v = +store.str('bb.ov', '2'); return [0, 1, 2].includes(v) ? v : 2; };
+  // 영상 글자: 늘 날짜·시간·속도·위치 좌표 (블랙박스 증거로 꼭 필요해서 끄는 설정은 없앰. 예전 값 0·1 = 안 넣음·위치 빼고, 지금은 늘 2)
+  const bbOv = () => 2;
   // 화질: 1080 (기본, 약 3Mbps → 10분 약 230MB) / 720 (약 1.3Mbps → 10분 약 100MB)
   const bbRes = () => store.str('bb.res', '1080') === '720' ? 720 : 1080;
   const bbSegMB = () => bbRes() === 1080 ? 230 : 100;
@@ -5466,11 +5466,11 @@
   $('#bbIntro').addEventListener('click', e => { e.stopPropagation(); bbIntroEnd(); });
   $('#bb').addEventListener('pointerdown', () => { bb.touch = Date.now(); }, true); // 마지막으로 만진 때 (자동 화면 보호)
   // 설정 → 🎥 블박: 저장 용량 · 지난 영상 지우기
-  let bbDelDays = 1;
+  let bbDelDays = 3; // 지난 영상 지우기: 기본 3일보다 오래된 것
   function bbSetPaint() {
     $$('#bbResSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbres === bbRes()));
     $$('#bbDimSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbdim === bbDimAuto()));
-    $$('#bbOvSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbov === bbOv()));
+
     if (document.activeElement !== $('#bbSpdK')) $('#bbSpdK').value = bbSpdK();
     // 저장 용량 설명: 고른 화질에 맞춘 GB
     const gb = BB_KEEPS.map(k => (k * bbSegMB() / 1000).toFixed(1)).join('·');
@@ -5486,7 +5486,7 @@
   });
   $('#bbDimSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbdim]'); if (!b) return; store.set('bb.dim', b.dataset.bbdim); bbSetPaint(); });
   $('#bbResSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbres]'); if (!b) return; store.set('bb.res', b.dataset.bbres); bbSetPaint(); });
-  $('#bbOvSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbov]'); if (!b) return; store.set('bb.ov', b.dataset.bbov); bbSetPaint(); });
+
   // 속도 보정 %: 직접 입력 (50~150, 벗어나면 끝값으로. 비우거나 숫자가 아니면 원래 값으로)
   $('#bbSpdK').addEventListener('change', e => {
     const n = Math.round(parseFloat(e.target.value));
@@ -7396,7 +7396,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-33'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-34'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

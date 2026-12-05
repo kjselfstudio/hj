@@ -1591,10 +1591,8 @@
   <h3>🎥 블박</h3>
   <div class="navrow"><span style="white-space:nowrap">화질</span><div class="seg" id="bbResSeg"><button data-bbres="1080">1080p</button><button data-bbres="720">720p</button></div></div>
   <p style="margin-top:8px;font-size:12px">1080p가 더 선명해요(번호판 등). 720p는 용량이 반도 안 되고 폰이 덜 뜨거워져요. 다음에 블박을 열 때부터 적용돼요.</p>
-  <div class="navrow"><span style="white-space:nowrap">영상 글자</span><div class="seg" id="bbOvSeg"><button data-bbov="0">끄기</button><button data-bbov="1">시간·속도</button><button data-bbov="2">위치까지</button></div></div>
-  <p style="margin-top:8px;font-size:12px">녹화 영상 아래쪽에 날짜·시간, GPS 속도(km/h), '위치까지'를 고르면 위치 좌표도 글자로 새겨 넣어요. 갤러리에서 틀거나 다른 사람에게 보내도 보여요. 속도는 GPS로 재서 계기판과 몇 km/h 다를 수 있고, 터널에서는 -- 로 나와요. 폰이 많이 뜨거워지면 끄기를 고르세요.</p>
   <div class="navrow"><span style="white-space:nowrap">속도 보정</span><span class="bb-spdk"><input id="bbSpdK" type="number" inputmode="numeric" min="50" max="150" step="1" value="90" aria-label="GPS 속도 보정 퍼센트"> %</span></div>
-  <p style="margin-top:8px;font-size:12px">블박 화면과 영상에 나오는 GPS 속도에 이 비율을 곱해요(100% = 보정 없음, 50~150%). 계기판 속도와 비교해서 맞추세요. 예: 계기판 100일 때 블박이 110이면 91%. 블박에만 적용돼요.</p>
+  <p style="margin-top:8px;font-size:12px">녹화 영상 아래쪽에는 늘 날짜·시간, GPS 속도(km/h), 위치 좌표가 글자로 새겨져요(갤러리에서 틀거나 다른 사람에게 보내도 보여요. 터널에서는 속도가 -- 로 나와요). 이 칸의 비율은 블박 화면과 영상에 나오는 GPS 속도에 곱해요(100% = 보정 없음, 50~150%). 계기판 속도와 비교해서 맞추세요. 예: 계기판 100일 때 블박이 110이면 91%. 블박에만 적용돼요.</p>
   <div class="navrow"><span style="white-space:nowrap">화면 보호</span><div class="seg" id="bbDimSeg"><button data-bbdim="0">끄기</button><button data-bbdim="60">1분</button><button data-bbdim="180">3분</button></div></div>
   <p style="margin-top:8px;font-size:12px">녹화 중에 고른 시간 동안 화면을 안 만지면 화면이 검게 바뀌고 작은 ● REC만 남아요(녹화는 계속). 화면을 한 번 누르면 돌아와요. 끄기면 저절로는 안 바뀌고, 블박 화면의 🌙 버튼으로 언제든 켤 수 있어요.</p>
   <div class="navrow"><span style="white-space:nowrap">저장 용량</span><div class="seg" id="bbKeepSeg"><button data-bbkeep="6">1시간</button><button data-bbkeep="12">2시간</button><button data-bbkeep="24">4시간</button><button data-bbkeep="36">6시간</button></div></div>
@@ -1616,6 +1614,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1205-33" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1205-34" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
