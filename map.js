@@ -1341,6 +1341,15 @@
     return rs;
   };
   // 이 지도의 주요 지역 안인지: 서울 지도는 서울 25개 구, 수도권은 서울·인천·경기 25개 시, 광주는 광주와 맞닿은 시·군, 전국은 전국
+  // 점(지도 좌표)이 경계 고리들 안인지
+  const inRings = (rings, x, y) => {
+    let c = false;
+    for (const ring of rings) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i], b = ring[j];
+      if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
+    }
+    return c;
+  };
   function inRegion(layer, lat, lng) {
     if (!D[layer]) return false;
     // 전국은 국내 어디든 (전국 지도 자료는 작은 구·섬을 줄여 빼서 경계로 판단하면 서울 도심 등이 빠짐)
@@ -1612,6 +1621,7 @@
       if (name === 'korea') { // 전국: 도 이름만 (특별시·광역시는 아래 도시 점으로)
         if (/(특별시|광역시|특별자치시)$/.test(r0.n)) continue;
         const o = addLabel({ layer: name, x: r0.x, y: r0.y, cls: 'prov', pri: 7, minK: 0, always: true });
+        o.rd0 = r0.d; // 도 경계 (이름표가 비켜날 때 자기 도 밖으로 나가지 않게)
         // 지도 경계 자료는 예전 이름 그대로라 보이는 이름만 바꿈 (2026.7.1 광주·전남 통합)
         const nm = PROV_NOW[r0.n] || r0.n;
         el('text', {}, o.g).textContent = nm; o.w = nm.length * 22 + 6; o.h = 24;
@@ -2526,7 +2536,13 @@
           // 전국 도 이름은 글자가 커서 더 멀리까지 비켜 봄 (도 안 아무 데나 있어도 되니까)
           if (o.cls === 'prov') for (const k of [2.4, 3.2]) for (const s of [-1, 1]) tries.push([0, s * h * k], [-w * .5, s * h * k], [w * .5, s * h * k]);
           // 비켜 간 자리가 화면 밖으로 잘리면 안 씀 (도 이름이 제자리에서 원래 걸쳐 있는 건 그대로)
-          const free = tries.map(([dx, dy]) => box(dx, dy)).find((b, i) => !hit(b) && (o.cls !== 'prov' || i === 0 || (b.x0 >= 0 && b.x1 <= W)));
+          // 도 이름은 비켜 가도 자기 도 안에서만 (글자 가운데와 양쪽이 도 안). 자리가 없으면 숨김 (전북이 경북·충청 쪽으로 가 버리지 않게)
+          const prov = o.cls === 'prov';
+          if (prov && !o.rings && o.rd0) o.rings = parseRings(o.rd0);
+          const inProv = b => { const m = (x, y) => inRings(o.rings, (x - cam.tx) / cam.k, (y - cam.ty) / cam.k), cy = (b.y0 + b.y1) / 2, q = (b.x1 - b.x0) / 4;
+            return m((b.x0 + b.x1) / 2, cy) && m(b.x0 + q, cy) && m(b.x1 - q, cy); };
+          const free = tries.map(([dx, dy]) => box(dx, dy)).find((b, i) => !hit(b) && (!prov || i === 0 || (b.x0 >= 0 && b.x1 <= W && (!o.rings || inProv(b)))));
+          if (prov && !free) ok = false; else
           // 큰 글자에서는 자리가 없는 작은 시·구 이름은 숨김 (겹쳐서 못 읽는 것보다 나음. 확대하면 나옴)
           // 랜드마크 건물에 겹칠 수밖에 없는 작은 구 이름도 숨김 (건물 이름 리본을 가리지 않게. 확대하면 나옴)
           // 날씨 화면에서 날씨 표가 붙은 이름(wxA)은 숨기지 않고 제자리에
