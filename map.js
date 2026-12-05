@@ -335,9 +335,10 @@
   .mv .mv-radar .beam { stroke: #8af5bd; stroke-width: 2px; }
   .mv .mv-radar .sw { animation: mvRadarSw 2.4s linear 4, mvRadarOff .8s ease-out 9.6s forwards; } @keyframes mvRadarSw { to { transform: rotate(360deg); } } @keyframes mvRadarOff { to { opacity: 0; } }
   /* 가운데 점: 빨간 큰 점 + 흰 테두리 + 가운데 흰 점 (지도 위에서 잘 보이게) */
-  .mv .mv-radar .dot { fill: #ef4444; stroke: #fff; stroke-width: 3px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .55)); }
-  .mv .mv-radar .dotc { fill: #fff; }
-  .mv .mv-radar .ping { fill: none; stroke: #ef4444; stroke-width: 3px; transform-box: fill-box; transform-origin: 50% 50%; opacity: 0; animation: mvPing 1.6s ease-out 6; } @keyframes mvPing { from { transform: scale(.4); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
+  .mv .mv-radar .chh { fill: none; stroke: rgba(10,14,22,.85); stroke-width: 5.5px; stroke-linecap: round; }
+  .mv .mv-radar .chl { fill: none; stroke: #3fdc8a; stroke-width: 2.8px; stroke-linecap: round; }
+  .mv .mv-radar .dotc { fill: #3fdc8a; stroke: rgba(10,14,22,.85); stroke-width: 1.5px; }
+  .mv .mv-radar .ping { fill: none; stroke: #3fdc8a; stroke-width: 3px; transform-box: fill-box; transform-origin: 50% 50%; opacity: 0; animation: mvPing 1.6s ease-out 6; } @keyframes mvPing { from { transform: scale(.4); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
   .mv .mv-radar .ml { stroke: #fff; stroke-width: 2px; stroke-dasharray: 5 4; }
   .mv .mv-radar .mp { fill: #3fdc8a; stroke: #fff; stroke-width: 2px; } .mv .mv-radar .mp.out { fill: #ef4444; }
   /* 📏 거리: 흰 테두리 보라 점선 + A·B 핀(이름) + 가운데 '직선 ○○km' */
@@ -496,7 +497,7 @@
   let ddLbl = null, ddWrap = null, ddShown = false;
   // 반경 도구 (레이더): radar = { x, y, km, name } (켜져 있을 때). 지도를 바꿔도 같은 자리에 남음 (지도들 좌표가 같음). rMeas = 거리를 잰 곳
   let radar = null, rMeas = null, radarG = null, rPos = null, rSc = null, rRings = null, rTxtG = null, rTxt = [], rMl = null, rMp = null, rMt = null;
-  // 가운데 빨간 점은 따로 이름표·랜드마크보다 위층에 (rTop)
+  // 가운데 조준점은 따로 이름표·랜드마크보다 위층에 (rTop)
   let rTopG = null, rTop = null;
   // 📏 거리: dsA·dsB = 고른 두 곳 { name, addr, lat, lng }, dsOn = 지도에 그리는 중, dsSlot = 다음에 넣을 칸('a'|'b', 칸을 눌렀을 때)
   // dsResSlot = 지금 보이는 검색 결과를 검색한 칸
@@ -1991,7 +1992,12 @@
   // 가운데 점(퍼지는 고리 + 빨간 점): 이름표 층(labelG) 다음에 만들어서 랜드마크 건물·이름 위에 보이게
   function radarTopBuild() {
     rTopG = el('g', { class: 'mv-radar', style: 'display:none' }, svg); rTop = el('g', {}, rTopG);
-    el('circle', { r: 14, class: 'ping' }, rTop); el('circle', { r: 11, class: 'dot' }, rTop); el('circle', { r: 3.5, class: 'dotc' }, rTop);
+    // 초록 조준점 (속 빈 고리 + 십자선): 📍 내 장소 핀(꽉 찬 분홍 원)과 헷갈리지 않게. 어두운 테두리를 먼저 깔고 초록 선을 위에
+    const ch = 'M0 -16V-7M0 7V16M-16 0H-7M7 0H16';
+    el('circle', { r: 14, class: 'ping' }, rTop);
+    el('circle', { r: 9, class: 'chh' }, rTop); el('path', { d: ch, class: 'chh' }, rTop);
+    el('circle', { r: 9, class: 'chl' }, rTop); el('path', { d: ch, class: 'chl' }, rTop);
+    el('circle', { r: 2.4, class: 'dotc' }, rTop);
   }
   // 고리·숫자를 지금 반경에 맞게 (10km마다)
   function radarRings() {
