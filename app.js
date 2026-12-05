@@ -5047,23 +5047,37 @@
     if (!v.videoWidth) await new Promise(r => { v.addEventListener('loadedmetadata', r, { once: true }); setTimeout(r, 3000); });
     return s;
   }
-  // GPS: 블박 화면이 열려 있는 동안만 (속도는 GPS가 주는 값, 없으면 두 위치 사이 거리 ÷ 시간)
+  // GPS: 블박 화면이 열려 있는 동안만
+  //   속도: 폰이 주는 GPS 속도(가장 정확). 없으면 3초 이상 떨어진 정확한 두 위치 사이 거리 ÷ 시간
+  //   (1초 간격으로 재면 위치가 몇 m만 튀어도 속도가 수십 km/h씩 튐) → 최근 2.5초 평균으로 보여 줌
   function bbGpsOn() {
     if (bb.gpsW != null || !navigator.geolocation || !bbOv()) return;
+    bb.gpsH = []; bb.spdH = [];
     bb.gpsW = navigator.geolocation.watchPosition(p => {
-      const c = p.coords, pt = p.timestamp || Date.now(), o = bb.gps;
-      let spd = c.speed != null && isFinite(c.speed) && c.speed >= 0 ? c.speed * 3.6 : null;
-      if (spd == null && o && pt - o.pt >= 1000 && pt - o.pt < 15000 && (c.accuracy || 0) < 60) spd = kmBetween(o.lat, o.lng, c.latitude, c.longitude) / ((pt - o.pt) / 3600000);
-      bb.gps = { lat: c.latitude, lng: c.longitude, spd, pt, t: Date.now() }; bb.gpsDenied = false;
+      const c = p.coords, pt = p.timestamp || Date.now(), acc = c.accuracy || 0, lat = c.latitude, lng = c.longitude;
+      const H = bb.gpsH, S = bb.spdH;
+      H.push({ lat, lng, pt, acc }); while (H.length && pt - H[0].pt > 8000) H.shift();
+      let v = c.speed != null && isFinite(c.speed) && c.speed >= 0 ? c.speed * 3.6 : null;
+      if (v == null && acc <= 25) {
+        let o = null; for (let k = H.length - 1; k >= 0; k--) if (pt - H[k].pt >= 3000 && H[k].acc <= 25) { o = H[k]; break; } // 3초 이상 전 정확한 위치 중 가장 최근 것 (멈추면 빨리 0으로)
+        if (o) { const m = kmBetween(o.lat, o.lng, lat, lng) * 1000; v = m < (o.acc + acc) / 2 ? 0 : m / 1000 / ((pt - o.pt) / 3600000); } // 오차보다 덜 움직였으면 멈춘 것
+      }
+      if (v != null) S.push({ pt, v });
+      while (S.length && pt - S[0].pt > 2500) S.shift();
+      const spd = S.length ? S.reduce((a, s) => a + s.v, 0) / S.length : null;
+      bb.gps = { lat, lng, spd, pt, t: Date.now() }; bb.gpsDenied = false;
     }, e => { if (e.code === 1) { bb.gpsDenied = true; bbGpsOff(); } }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   }
-  function bbGpsOff() { if (bb.gpsW != null) { navigator.geolocation.clearWatch(bb.gpsW); bb.gpsW = null; } }
+  function bbGpsOff() { if (bb.gpsW != null) { navigator.geolocation.clearWatch(bb.gpsW); bb.gpsW = null; } bb.gpsH = []; bb.spdH = []; }
+  // GPS 속도 보정 (설정 🎥 블박, 기본 90%): 블박 화면과 영상 글자의 속도에만 곱함
+  const bbSpdK = () => { const v = Math.round(+store.str('bb.spdk', '90')); return v >= 50 && v <= 150 ? v : 90; };
+  const bbSpd = () => !bbGpsFresh() || bb.gps.spd == null ? null : bb.gps.spd < 4 ? 0 : Math.round(bb.gps.spd * bbSpdK() / 100); // 4km/h 미만은 멈춘 것으로 (위치 흔들림)
   const bbGpsFresh = () => bb.gps && Date.now() - bb.gps.t < 10000;
   // 영상 아래에 새길 글자: 2026-12-05 21:30:15   87 km/h   N35.15950 E126.85260
   function bbOvText() {
     const d = new Date(), g = bb.gps;
     const parts = [`${d.getFullYear()}-${bb2(d.getMonth() + 1)}-${bb2(d.getDate())} ${bb2(d.getHours())}:${bb2(d.getMinutes())}:${bb2(d.getSeconds())}`,
-      bbGpsFresh() && g.spd != null ? `${Math.round(g.spd)} km/h` : '-- km/h'];
+      bbSpd() != null ? `${bbSpd()} km/h` : '-- km/h'];
     if (bbOv() === 2) parts.push(g ? `${g.lat >= 0 ? 'N' : 'S'}${Math.abs(g.lat).toFixed(5)} ${g.lng >= 0 ? 'E' : 'W'}${Math.abs(g.lng).toFixed(5)}` : bb.gpsDenied ? '위치 권한 없음' : 'GPS 찾는 중');
     return parts.join('   ');
   }
@@ -5235,7 +5249,7 @@
     $('#bbFull').hidden = !!document.fullscreenElement;
     const fmt = bb.ext ? bb.ext.toUpperCase() : '', snd = bb.noMic ? '소리 없음' : bb.mic ? '소리 켬' : '소리 끔', ov = bbOv();
     const ovT = ov === 2 ? ' · 시간·속도·위치 넣음' : ov === 1 ? ' · 시간·속도 넣음' : '';
-    const gpsT = !ov ? '' : bbGpsFresh() ? ` · GPS ${bb.gps.spd != null ? Math.round(bb.gps.spd) + ' km/h' : '잡힘'}` : bb.gpsDenied ? ' · 위치 권한 없음' : ' · GPS 찾는 중';
+    const gpsT = !ov ? '' : bbGpsFresh() ? ` · GPS ${bbSpd() != null ? bbSpd() + ' km/h' : '잡힘'}` : bb.gpsDenied ? ' · 위치 권한 없음' : ' · GPS 찾는 중';
     $('#bbSt').innerHTML = (on ? `<b class="rec">녹화 중 ${bbClock(Date.now() - bb.t0)}</b>` : bb.saveErr ? (bb.busy ? '<b class="err">⚠ 저장 실패 · 다시 하는 중</b>' : '<b class="err">⚠ 저장 실패 · 녹화 멈춤</b>') : '<b class="idle">⏸ 녹화 안 함</b>')
       + `<small>${fmt ? fmt + ' · ' : ''}${bbResNow()}p · ${snd}${ovT}${gpsT}</small>`;
     // 화면 보호: 녹화 중에 켰는데 녹화가 멈추면 풀어서 알림 / 설정한 시간 동안 안 만지면 저절로 켬
@@ -5457,6 +5471,7 @@
     $$('#bbResSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbres === bbRes()));
     $$('#bbDimSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbdim === bbDimAuto()));
     $$('#bbOvSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbov === bbOv()));
+    if (document.activeElement !== $('#bbSpdK')) $('#bbSpdK').value = bbSpdK();
     // 저장 용량 설명: 고른 화질에 맞춘 GB
     const gb = BB_KEEPS.map(k => (k * bbSegMB() / 1000).toFixed(1)).join('·');
     $('#bbKeepTxt').textContent = `10분짜리 영상을 6·12·24·36개(${bbRes()}p로 약 ${gb}GB)까지 남기고, 넘으면 가장 오래된 것부터 지워요. 휴대폰 저장공간이 모자라면 그 전에 오래된 것부터 지워요. 목록에서 🖼 갤러리로 이동한 영상은 다운로드 폴더(갤러리)에 따로 있어서 지워지지 않아요. (앱 안의 원본은 보낸 지 30분 뒤 지워요)`;
@@ -5472,6 +5487,13 @@
   $('#bbDimSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbdim]'); if (!b) return; store.set('bb.dim', b.dataset.bbdim); bbSetPaint(); });
   $('#bbResSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbres]'); if (!b) return; store.set('bb.res', b.dataset.bbres); bbSetPaint(); });
   $('#bbOvSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbov]'); if (!b) return; store.set('bb.ov', b.dataset.bbov); bbSetPaint(); });
+  // 속도 보정 %: 직접 입력 (50~150, 벗어나면 끝값으로. 비우거나 숫자가 아니면 원래 값으로)
+  $('#bbSpdK').addEventListener('change', e => {
+    const n = Math.round(parseFloat(e.target.value));
+    if (isFinite(n)) store.set('bb.spdk', String(Math.min(150, Math.max(50, n))));
+    e.target.value = bbSpdK(); bbPaint();
+  });
+  $('#bbSpdK').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
   $('#bbDelSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbdel]'); if (!b) return; bbDelDays = +b.dataset.bbdel; bbSetPaint(); });
   $('#bbDelGo').addEventListener('click', async () => {
     let files;
@@ -7374,7 +7396,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-32'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-33'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
