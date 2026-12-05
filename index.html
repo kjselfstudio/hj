@@ -5119,6 +5119,22 @@
   }
   const kmText = d => d < 10 ? d.toFixed(1) + 'km' : Math.round(d) + 'km';
   const nearBarPaint = () => $$('#nearBar [data-km]').forEach(b => b.classList.toggle('on', +b.dataset.km === near.km));
+  // 광주시내·국도 CCTV: 하행·상행 탭 없이 가까운 순 한 목록, 전국검색 칸 없음 (광주시내는 늘 광주 전체, 국도는 늘 전국)
+  const NEAR_ALL = 1000; // 광주시내 '전체' (광주 시내 CCTV 모두)
+  const cctvSheet = () => sheetMode !== 'food' && sheetMode !== 'ev';
+  const nearFlat = () => cctvSheet() && (state.searchType === 'gj' || state.searchType === 'its');
+  // 반경 버튼: 광주시내는 10km·20km·전체, 나머지는 20·30·50km
+  const nearKms = () => cctvSheet() && state.searchType === 'gj' ? [10, 20, NEAR_ALL] : [20, 30, 50];
+  function nearBarSet() {
+    const bar = $('#nearBar'), kms = nearKms();
+    if (bar.dataset.kms !== kms.join()) {
+      bar.dataset.kms = kms.join();
+      $$('[data-km]', bar).forEach(b => b.remove());
+      $('.lbl', bar).insertAdjacentHTML('afterend', kms.map(k => `<button data-km="${k}">${k === NEAR_ALL ? '전체' : k + 'km'}</button>`).join(''));
+    }
+    $('.near-all', bar).hidden = nearFlat();
+    nearBarPaint();
+  }
   function nearReset() { near.km = 0; near.st = ''; near.tab = ''; near.tabUser = false; near.run++; nearBarPaint(); }
   // 버튼: 같은 버튼을 다시 누르면 끔 (실패했을 때는 다시 찾기)
   //   위치: 앱이 쌓아 둔 위치가 1분 안이면 그것, 아니면 버튼으로 받은 위치를 2분 동안, 둘 다 없으면 GPS를 새로 받음
@@ -5526,9 +5542,8 @@
       return;
     }
     const type = state.searchType;
-    // 전국검색을 끄면 정해 둔 경로 위 CCTV만 (지도에 나오는 경로선 약 600m 안의 고속도로 CCTV). 국도에는 정해 둔 경로가 없음
-    // 광주시내(광주교통정보센터)는 전국검색과 상관없이 광주 시내 CCTV 전체
-    if (!srAll && type === 'its') { srPut('<div class="hint">국도에는 정해 둔 경로가 없어요.<br>국도 CCTV는 ☑ <b>전국검색</b>을 켜 주세요.</div>'); return; }
+    // 고속도로: 전국검색을 끄면 정해 둔 경로 위 CCTV만 (지도에 나오는 경로선 약 600m 안)
+    // 국도는 정해 둔 경로가 없어서 늘 전국, 광주시내(광주교통정보센터)는 늘 광주 시내 CCTV 전체
     if (!indexList(type)) {
       box.innerHTML = `<div class="hint">목록 불러오는 중…</div>`;
       try { await loadIndex(type, { signal }); }
@@ -5537,12 +5552,14 @@
     }
     const wide = indexList(type);
     const gjType = type === 'gj';
-    const onRoute = srAll || gjType ? null : new Set((mapCams() || []).map(c => c.id));
+    const onRoute = type === 'ex' && !srAll ? new Set((mapCams() || []).map(c => c.id)) : null;
     const all = onRoute ? wide.filter(c => onRoute.has(c.id)) : wide;
     if (!q && !near.km) {
       box.innerHTML = gjType
         ? `<div class="hint">광주 시내 CCTV ${all.length.toLocaleString()}개 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>효덕</b>, <b>풍암</b>, <b>제2순환도로</b><br><br><span class="muted">영상: ${GJ_SRC}</span></div>`
-        : `<div class="hint">${srAll ? (type === 'ex' ? '전국 고속도로' : '전국 국도') : '경로 위 고속도로'} CCTV ${all.length.toLocaleString()}개 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>판교</b>, <b>호남선 산월</b>, <b>터널</b>${srAll ? '' : '<br><br><span class="muted">다른 지역·국도 CCTV는 ☑ 전국검색을 켜 주세요.</span>'}</div>`;
+        : type === 'its'
+        ? `<div class="hint">전국 국도 CCTV ${all.length.toLocaleString()}개 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>너릿재</b>, <b>터널</b>, <b>교차로</b></div>`
+        : `<div class="hint">${srAll ? '전국 고속도로' : '경로 위 고속도로'} CCTV ${all.length.toLocaleString()}개 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>판교</b>, <b>호남선 산월</b>, <b>터널</b>${srAll ? '' : '<br><br><span class="muted">다른 지역 고속도로 CCTV는 ☑ 전국검색을 켜 주세요.<br>국도 CCTV는 위 국도 탭에서 찾아요.</span>'}</div>`;
       return;
     }
     const words = q ? q.split(/\s+/) : [];
@@ -5553,6 +5570,16 @@
       return `<div class="row ${on ? 'on' : ''}" data-id="${esc(c.id)}"><div class="title"><div class="place">${esc(nm.place)}</div>${nm.road ? `<div class="road">${esc(nm.road)}</div>` : ''}</div>
         ${d != null ? `<span class="near-km">${kmText(d)}</span>` : ''}<button type="button" class="check" data-camtog title="${sheetMode === 'star' ? '즐겨찾기' : sheetMode === 'pick' ? '이것으로 고르기' : '메뉴에 넣기·빼기'}">${sheetMode === 'star' ? (on ? '★' : '☆') : '✓'}</button></div>`;
     };
+    // 광주시내·국도: 방향 탭 없이 가까운 순 한 목록 (광주시내는 124개라 다 보여 줌)
+    if (near.km && nearFlat()) {
+      const list = all.filter(match).map(c => ({ c, d: kmBetween(near.lat, near.lng, c.y, c.x) })).filter(it => it.d <= near.km).sort((a, b) => a.d - b.d);
+      const max = gjType ? list.length : NEAR_ROWS, what = gjType ? '광주 시내' : '국도';
+      const head = `<div class="near-info">📍 내 위치${near.km === NEAR_ALL ? '에서' : ` 반경 <b>${near.km}km</b> ·`} ${what} CCTV ${list.length}개 <span class="muted">· 가까운 순 · 직선거리${near.acc > 300 ? ` · GPS 오차 약 ${Math.round(near.acc)}m` : ''}</span></div>`;
+      const more = list.length > max ? `<div class="hint">가까운 ${max}개까지만 보여요 (${list.length}개). 반경을 줄이거나 검색어를 넣어 보세요</div>` : '';
+      const none = `<div class="hint">${q ? `"${esc(q)}" — ` : ''}반경 ${near.km}km 안에 ${what} CCTV가 없어요</div>`;
+      srPut(head + (list.length ? list.slice(0, max).map(it => camRow(it.c, it.d)).join('') + more : none));
+      return;
+    }
     if (near.km) {
       const g = nearGroups(all.filter(match).map(c => ({ c, d: kmBetween(near.lat, near.lng, c.y, c.x) })).filter(it => it.d <= near.km).map(it => ({ ...it, dir: nearCamDir(it.c) })));
       const list = g[near.tab];
@@ -5649,6 +5676,9 @@
     const b = e.target.closest('button'); if (!b) return;
     state.searchType = b.dataset.type;
     $$('#roadType button').forEach(x => x.classList.toggle('on', x === b));
+    // 고른 반경이 이 탭에 없으면(예: 30km → 광주시내) 반경은 끄고 시작
+    if (near.km && !nearKms().includes(near.km)) nearReset();
+    near.tab = ''; nearBarSet();
     renderResults();
   });
   function openSheet(mode, prefill) {
@@ -5659,6 +5689,7 @@
     if (!side) { stopFeed(); if (player.handle) { player.handle.destroy(); player.handle = null; } }
     $('#sheetTitle').textContent = mode === 'food' ? '🍴 휴게소 즐겨찾기' : mode === 'ev' ? '⚡ 충전소 즐겨찾기' : mode === 'star' ? '⭐ CCTV 즐겨찾기에 추가' : mode === 'pick' ? `'${menu().items[pickFor].find}' 대신 고르기` : `'${menu().name}'에 추가`;
     $('#roadType').hidden = side;
+    nearBarSet();
     $('#q').placeholder = mode === 'food' ? '휴게소 이름 (예: 안성, 정읍, 호남선)' : mode === 'ev' ? '휴게소 이름 (예: 안성, 행담도, 백양사)' : '이름 검색 (예: 판교, 호남선 산월, 터널)';
     $('#sheet').classList.add('show'); $('#q').value = prefill || ''; renderResults();
     histOverlay();
