@@ -2538,6 +2538,14 @@
     weather() { drawWeather(); }, // 날씨 자료가 오거나 켜고 끌 때
     // 앱 위 메뉴 줄의 날씨 | 교통 | 도구 (지도 안 버튼을 누른 것과 같게 아래 상세 창은 닫음)
     view(m) { if (!built) return false; if (ctx.onTap) ctx.onTap(); setMode(m); return true; },
+    // 🎤 "내 반경 50km": 도구 화면에서 (위도, 경도) 가운데 반경 km
+    radarAt(lat, lng, km, name) {
+      if (!built) return false;
+      if (ctx.onTap) ctx.onTap();
+      if (!tool) setMode('tool');
+      radarSet(px(lng), py(lat), km, name);
+      return true;
+    },
     restEv() { for (const o of labels) if (o.rest) restText(o); else if (o.evc) evcWn(o); if (facSel === 'fav') favSync(); if (W) layout(); }, // 충전 상태가 새로 오면 휴게소 ⚡ 숫자 다시 (도심 충전소도 10분 지난 숫자는 대수로)
     // 도심 급속 충전소: 목록이 처음 오면 지도에 올리고, 그 뒤로는 ⚡ 글자만 다시
     evCity() {
