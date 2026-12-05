@@ -1077,6 +1077,14 @@
   .subseg .n.zero { opacity: .45; }
   .subseg button.hot .n { background: #e5484d; color: #fff; opacity: 1; }
   .subseg button.hot:not(.on) { color: #e5484d; }
+  /* 🧭 따라가기 (휴게소·충전소 탭 옆): 켜짐은 강조색, 잠시 멈춤은 주황, 꺼짐은 흐리게 */
+  .subseg button.flw-btn { flex: none; padding: 7px 10px; color: var(--muted); white-space: nowrap; }
+  .subseg button.flw-btn.fon { color: var(--accent); font-weight: 800; }
+  .subseg button.flw-btn.paused { color: #f5a524; font-weight: 800; }
+  .flw-info { margin: -2px 14px 8px; font-size: 13px; color: var(--muted); }
+  .flw-info b { color: var(--accent); }
+  .flw-info.paused b { color: #f5a524; }
+  .flw-passed { display: block; margin: 12px auto 4px; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 13px; font-weight: 700; }
   /* 사고·정체 화면 위 하행·상행 고르기 (내려도 위에 붙어 있음) */
   .dirseg { position: sticky; top: var(--toph, 0px); z-index: 4; display: flex; gap: 6px; padding: 8px 12px; background: var(--bg); }
   .dirseg:empty { display: none; }
@@ -1262,6 +1270,7 @@
   </header>
   <!-- 휴게소: [휴게소 | 충전소], 도로: [정체 | 사고] 안쪽 전환 -->
   <nav class="subseg" id="subSeg" hidden></nav>
+  <div class="flw-info" id="flwInfo" hidden></div>
   <nav class="menus" id="menus"></nav>
   <nav class="menus sub" id="routeChips" hidden></nav>
   <nav class="menus" id="evTrips" hidden></nav>
@@ -1321,6 +1330,7 @@
     <div id="evFavWrap" hidden><div class="ev-sec">⭐ 즐겨찾기 휴게소</div><div class="ev-list" id="evFavs"></div></div>
     <div class="ev-sec" id="evListTitle">경로 위 휴게소</div>
     <div class="ev-list" id="evList"></div>
+    <div class="ev-list" id="evPassed"></div>
   </section>
 
   <!-- 🧾 오더 길찾기: 오더 캡처·주소 → 구간별 🚗 자동차 / 🚌 대중교통 소요시간 -->
@@ -3231,7 +3241,7 @@
     return `<div class="rest ${card.abs === 'none' && !card.city ? 'nodir' : ''}" data-key="${esc(card.key)}">
       <div class="top-row">${k != null ? `<span class="seq">${k + 1}</span>` : ''}
         <div class="who"><div class="name">${esc(card.base)}${card.dir ? `<small>${esc(card.dir)}</small>` : ''}${tag}</div><div class="maxkw">${maxText(s)}</div></div>
-        <div class="side"><span class="avail ${s.hasData && !s.stale && !s.free ? 'zero' : ''}">${availText(s)}</span><span class="road">${card.city ? esc(card.area) : card.road ? esc(roadName(card.road)) : ''}</span></div>
+        <div class="side">${card.flwKm != null ? flwKmHtml(card.flwKm) : ''}<span class="avail ${s.hasData && !s.stale && !s.free ? 'zero' : ''}">${availText(s)}</span><span class="road">${card.city ? esc(card.area) : card.road ? esc(roadName(card.road)) : ''}</span></div>
         <button class="evr" data-evref="${esc(card.key)}" title="${card.city ? '이 충전소' : '이 휴게소'} 새로고침">↻</button>
         <button class="star ${fav ? 'on' : ''}" data-evstar="${esc(card.key)}" title="즐겨찾기">${fav ? '★' : '☆'}</button></div>
       <div class="tiers">${tiersHtml(s)}</div>
@@ -3243,11 +3253,13 @@
   const shownCards = { evList: [], evFavs: [] };
   function paintCards(containerId, cards, numbered) {
     const box = document.getElementById(containerId);
-    const same = shownCards[containerId].length === cards.length && shownCards[containerId].every((c, i) => c.key === cards[i].key);
+    // 🧭 앞 거리 표시가 생기거나 없어져도 다시 그림
+    const same = shownCards[containerId].length === cards.length && shownCards[containerId].every((c, i) => c.key === cards[i].key && (c.flwKm == null) === (cards[i].flwKm == null));
     shownCards[containerId] = cards;
     if (!same) { box.innerHTML = cards.map((c, k) => restCardHtml(c, numbered ? k : null)).join(''); return; }
     cards.forEach(card => {
       const el = box.querySelector(`.rest[data-key="${CSS.escape(card.key)}"]`); if (!el) return;
+      const km = $('.near-km', el); if (km && card.flwKm != null) km.outerHTML = flwKmHtml(card.flwKm);
       const s = cardStats(card);
       const tiersEl = $('.tiers', el);
       const cells = $$('.tier', tiersEl).map(x => x.dataset.t);
@@ -3282,6 +3294,7 @@
       return `<button class="chip ${r === cur ? 'on' : ''}" data-route="${r.id}">${r.area ? `<span class="from">${esc(r.area)}</span>` : ''}${esc(label)}</button>`;
     }).join('');
     ['#evTrips', '#evRoutes'].forEach(s => { const on = $(s + ' .chip.on'); if (on) on.scrollIntoView({ inline: 'nearest', block: 'nearest' }); });
+    flwInfoPaint(); // ⭐ 즐겨찾기 화면이면 🧭 안내 숨김
   }
   $('#evTrips').addEventListener('click', e => {
     const c = e.target.closest('[data-trip]'); if (!c) return;
@@ -3301,16 +3314,23 @@
     const favView = isEvFavView();
     $('#evListTitle').textContent = favView ? '⭐ 즐겨찾기 충전소' : '경로 위 휴게소';
     const all = favView ? [...favCards(), ...evcFavCards()] : evCardsFor(evRoute(), evDir()); // 즐겨찾기: 휴게소 + 지도에서 고른 도심 급속 충전소
-    const { cards, hidden } = applyEvFilter(all);
+    // 🧭 따라가는 중: 앞에 있는 곳만 목록에, 지나친 곳은 맨 아래 접어서
+    const sp = favView ? null : flwSplit(all, evRoute(), evDir(), c => c.key);
+    const { cards, hidden } = applyEvFilter(sp ? sp.ahead : all);
     $('#evListTitle').textContent += hidden ? ` · 필터로 ${hidden}곳 숨김` : '';
     if (!cards.length) {
       shownCards.evList = [];
-      $('#evList').innerHTML = all.length && hidden
+      $('#evList').innerHTML = (sp ? sp.ahead : all).length && hidden
         ? `<div class="empty">필터에 맞는 휴게소가 없어요.<br><button class="btn" data-f="all">필터 풀기</button></div>`
         : favView
           ? `<div class="empty">아직 즐겨찾기한 충전소가 없어요.<br>경로 화면의 휴게소 카드나 지도의 도심 충전소(⚡)에서 ☆를 누르거나,<br>위 🔍로 검색해서 추가하세요.</div>`
+          : sp && sp.passed.length ? `<div class="empty">🧭 이 경로에 앞으로 남은 휴게소 충전소가 없어요.</div>`
           : `<div class="empty">이 경로에서 찾은 휴게소 충전소가 없어요.</div>`;
     } else paintCards('evList', cards, !favView);
+    // 지나친 곳 (☆·↻도 되게 shownCards.evPassed에)
+    const passed = sp ? applyEvFilter(sp.passed).cards : [];
+    shownCards.evPassed = flw.showPassed ? passed : [];
+    $('#evPassed').innerHTML = passed.length ? flwPassedHtml(passed.length) + (flw.showPassed ? `<div class="near-passed">${passed.map(c => restCardHtml(c, null)).join('')}</div>` : '') : '';
     // 화면에서 숨긴 카드의 지역도 계속 갱신해야 필터가 풀릴 때 최신 숫자가 나오므로 전체를 돌려줌
     shownCards.evAll = all;
     return all;
@@ -3344,6 +3364,7 @@
     const { n, signal } = begin('ev');
     clearTimeout(ev.timer);
     setRefreshBusy(false); evRetry = 0;
+    if (flwLive()) flwUpdate(); // 🧭 따라가는 중이면 지금 달리는 경로로 먼저
     renderEvMenus(); renderEvFilters();
     const r = evRoute(), dir = evDir();
     const place = `${r.from}${r.area ? ' ' + r.area : ''}`;
@@ -3441,7 +3462,7 @@
     const rf = e.target.closest('[data-evref]');
     if (rf) { // 카드 ↻: 이 휴게소가 있는 지역만 바로 새로 받기 (충전소 API가 지역 단위로만 줌)
       if (rf.classList.contains('spin')) return;
-      const card = [...shownCards.evList, ...shownCards.evFavs].find(c => c.key === rf.dataset.evref); if (!card) return;
+      const card = [...shownCards.evList, ...shownCards.evFavs, ...(shownCards.evPassed || [])].find(c => c.key === rf.dataset.evref); if (!card) return;
       const zs = evZonesOf([card]), n = areas.ev && areas.ev.n, signal = areas.ev && areas.ev.ctl && areas.ev.ctl.signal;
       rf.classList.add('spin');
       if (card.city) { // 도심 충전소: 이 충전소만 다시 받기
@@ -3461,7 +3482,7 @@
     }
     const s = e.target.closest('[data-evstar]'); if (!s) return;
     const key = s.dataset.evstar;
-    const card = [...shownCards.evList, ...shownCards.evFavs].find(c => c.key === key); if (!card) return;
+    const card = [...shownCards.evList, ...shownCards.evFavs, ...(shownCards.evPassed || [])].find(c => c.key === key); if (!card) return;
     if (card.city) { const st = evcById(card.id); if (st) toggleEvcFav(st); } else toggleEvFav(card);
     renderEvMenus(); evPaint();
     if (isEvFavView()) { const b = $('#evInfo b'); if (b && b.nextSibling) b.nextSibling.textContent = ` · ${evFavCount()}곳`; }
@@ -4703,7 +4724,7 @@
     const info = privInfo(rest), sel = food.filter !== 'all' && food.filter !== 'pick' ? food.filter : '';
     const tag = info ? '<span class="noinfo-tag kk">카카오맵 정보</span>' : `<span class="noinfo-tag">${fsel ? '정보 없음' : '정보 제공 안 함'}</span>`;
     return `<div class="rest food-card noinfo ${info ? 'pinfo' : fsel ? 'fdim' : ''}" data-code="${esc(rest.code)}">
-      <div class="top-row"><span class="seq">${k + 1}</span>
+      <div class="top-row">${k != null ? `<span class="seq">${k + 1}</span>` : ''}
         <div class="who"><div class="name">${esc(rn.base)}${dtag ? `<small>${esc(dtag)}</small>` : ''}</div>
           <div class="ni-sub">${privTag(rest)}${tag}</div></div>
         <div class="side">${evTxt}<span class="road">${c.road ? esc(roadName(c.road)) : ''}</span></div>
@@ -4734,7 +4755,7 @@
       body = shown.map(it => menuRow(it, pick)).join('') + (items.length > shown.length || open ? `<button class="fm-more" data-foodopen="${code}">${open ? '접기 ▲' : `메뉴 ${items.length}개 전체 보기 ▼`}</button>` : '');
     }
     return `<div class="rest food-card" data-code="${esc(rest.code)}">
-      <div class="top-row"><span class="seq">${k + 1}</span>
+      <div class="top-row">${k != null ? `<span class="seq">${k + 1}</span>` : ''}
         <div class="who"><div class="name">${esc(rn.base)}${rn.dir ? `<small>${esc(rn.dir)}</small>` : ''}</div>
           ${pick ? `<div class="pick ${pick[4]}">${pick[4] === 'hot' ? '🔥 맛집' : '👍 추천'} · ${esc(pick[2])}${pick[3] ? ` <a href="${esc(pick[3])}" target="_blank" rel="noopener">출처</a>` : ''}</div>` : ''}</div>
         <div class="side"><span class="road">${c.road ? esc(roadName(c.road)) : ''}</span></div>
@@ -4794,6 +4815,7 @@
     // 맨 앞: ⛽ 알뜰 제외 (켜고 끄는 버튼, 뒤의 거르기 하나와 함께 씀)
     $('#foodFilters').innerHTML = `<button class="fchip noad ${food.noAd ? 'on' : ''}" data-noad>🚫 알뜰 제외</button><span class="fsep"></span>` + FOOD_FILTERS.map(([k, l]) => `<button class="fchip ${food.filter === k ? 'on' : ''}" data-ff="${k}">${l}</button>`).join('');
     const on = $('#foodTrips .chip.on'); if (on) on.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    flwInfoPaint(); // ⭐ 즐겨찾기 화면이면 🧭 안내 숨김
   }
   let foodShown = [], foodHiddenNo = 0, foodHiddenNi = 0, foodHiddenAd = 0;
   function foodPaint() {
@@ -4801,8 +4823,11 @@
     const box = $('#foodList');
     const fav = food.favView;
     if (!food.rests && !(fav && food.favs.length)) { box.innerHTML = `<div class="empty">${food.err ? '⚠ ' + esc(food.err) : '휴게소 목록 불러오는 중…'}</div>`; return; }
-    const r = foodRoute(), all = fav ? foodFavCards() : foodRouteCards(r, foodDir());
-    foodShown = all;
+    const r = foodRoute(), full = fav ? foodFavCards() : foodRouteCards(r, foodDir());
+    // 🧭 따라가는 중: 앞에 있는 곳만 목록에, 지나친 곳은 맨 아래 접어서
+    const sp = fav ? null : flwSplit(full, r, foodDir(), c => c.rest.code);
+    const all = sp ? sp.ahead : full;
+    foodShown = full;
     foodHiddenNo = 0; foodHiddenNi = 0; foodHiddenAd = 0;
     const cards = all.filter(foodPass);
     const fLabel = (FOOD_FILTERS.find(x => x[0] === food.filter) || [])[1] || '';
@@ -4810,11 +4835,13 @@
       + (foodHiddenNi ? `<div class="none">편의시설 정보를 주지 않는 휴게소 ${foodHiddenNi}곳도 숨겼어요.</div>` : '');
     // 실패한 편의시설 자료는 1시간 지나면 다시 받기
     if (Object.keys(FAC_PARTS).some(p => (food.fac[p] || {}).err && Date.now() >= (food.fac[p].tryAt || 0))) foodLoadFac().then(foodPaintSoon);
-    box.innerHTML = (cards.length ? cards.map((c, k) => foodCardHtml(c, all.indexOf(c))).join('') : `<div class="empty">${all.length ? '조건에 맞는 휴게소가 없어요' : fav ? '즐겨찾기한 휴게소가 없어요.<br>휴게소 카드의 ☆를 누르거나, 위 🔍로 검색해서 추가하세요.' : '이 경로에서 찾은 휴게소가 없어요'}</div>`) + note;
+    const passed = sp ? sp.passed.filter(foodPass) : [], passedShown = flw.showPassed ? passed : [];
+    box.innerHTML = (cards.length ? cards.map(c => flwKmPut(foodCardHtml(c, all.indexOf(c)), c.flwKm)).join('') : `<div class="empty">${sp && !all.length && sp.passed.length ? '🧭 이 경로에 앞으로 남은 휴게소가 없어요' : all.length ? '조건에 맞는 휴게소가 없어요' : fav ? '즐겨찾기한 휴게소가 없어요.<br>휴게소 카드의 ☆를 누르거나, 위 🔍로 검색해서 추가하세요.' : '이 경로에서 찾은 휴게소가 없어요'}</div>`) + note
+      + (passed.length ? flwPassedHtml(passed.length) + (passedShown.length ? `<div class="near-passed">${passedShown.map(c => foodCardHtml(c, null)).join('')}</div>` : '') : '');
     // 휴게소 메뉴 받기 (하루 저장): 메뉴를 펼쳐 보여 주는 카드만 (맛집 거르기·메뉴 보기 누름).
     // 음식 이름으로 찾는 중에는 아직 메뉴를 모르는 곳에 그 음식이 있을 수 있어 전체
     const { signal } = areas.food && areas.food.ctl ? areas.food.ctl : { signal: undefined };
-    for (const c of food.q.trim() ? all : cards.filter(c => foodMenuShown(c.rest.code))) {
+    for (const c of food.q.trim() ? all.concat(passedShown) : cards.concat(passedShown).filter(c => foodMenuShown(c.rest.code))) {
       const code = c.rest.code;
       if (isPrivCode(code)) continue; // 민자 휴게소는 도로공사 메뉴 자료가 없음
       if ((food.menus[code] && Date.now() - food.menus[code].t < FOOD_MENU_TTL && (!REST_MERGE[code] || food.menus[code].mg)) || Date.now() - (food.fail[code] || 0) < 60000) continue; // 실패한 곳은 1분 뒤에 다시
@@ -4826,6 +4853,7 @@
   async function foodOpen(force) {
     const { n, signal } = begin('food');
     food.err = '';
+    if (flwLive()) flwUpdate(); // 🧭 따라가는 중이면 지금 달리는 경로로 먼저
     renderFoodMenus(); foodPaint();
     const fac = foodLoadFac(signal, force).then(() => { if (current('food', n)) foodPaintSoon(); }); // 편의시설은 따로따로, 실패해도 목록은 그림
     try { await foodLoadRests(signal, force); }
@@ -5036,6 +5064,8 @@
     if (near.km && near.lat != null && !near.st && $('#sheet').classList.contains('show') && kmBetween(near.lat, near.lng, P.lat, P.lng) >= 0.5) {
       Object.assign(near, { lat: P.lat, lng: P.lng, acc: P.acc, t: P.t }); renderResultsSoon();
     }
+    // 🧭 휴게소·충전소 따라가기
+    flwTick();
   }
   // 지금 위치와 1km 이상 떨어진 가장 최근 위치를 비교: 두 점이 같은 경로 구간 위(약 1km 안)면 그 노선의 하행 끝 쪽으로 가는지로 판단
   //   (서 있거나 정체로 1km를 못 가면 판단하지 않음 → 마지막 판단을 10분 동안 씀)
@@ -5085,6 +5115,135 @@
   const NEAR_PASSED = 5;
   const nearPassedHead = n => `<div class="near-sec">지나친 곳 ${n}곳${n > NEAR_PASSED ? ` <small>(가까운 ${NEAR_PASSED}곳만)</small>` : ''}</div>`;
   trkStart();
+  // ---------- 🧭 따라가기 (휴게소·충전소 경로 목록) ----------
+  //   쌓아 둔 GPS로 경로 위 내 위치를 찾아 지나친 곳은 아래로 빼고, 다른 경로·방향으로 달리면 그 경로로 바꿈
+  //   on 켜고 끄기 (기억, 기본 켜짐) / until 직접 드래그하거나 경로를 고르면 30초 멈춤 / cur 마지막으로 찾은 내 위치 { r, dir, pos, road }
+  //   st 'on' 따라가는 중 · 'wait' 아직 모름 · 'off' 경로 밖 · 'denied' 위치 권한 없음
+  //   dir·dirAt 경로를 따라 움직인 쪽 ('down' 출발지→광주, 'up' 광주→출발지), 30분 동안 기억 (휴게소에 서 있어도 그대로)
+  //   key 마지막으로 그린 상태 / first 맨 위 카드 (바뀌면 맨 위로 올림) / showPassed 지나친 곳 펼침
+  const flw = { on: store.str('ui.follow', '1') !== '0', until: 0, cur: null, st: '', dir: null, dirAt: 0, key: '', first: null, showPassed: false, timer: null };
+  // FLW_NEAR 경로선에서 약 3km 안이면 경로 위 (경로선은 IC·JC를 이은 선이라 실제 도로와 조금 떨어짐)
+  // FLW_PASS 약 500m 넘게 지나면 지나친 곳 (휴게소에 들어가 서 있는 동안은 그대로 앞에)
+  const FLW_PAUSE = 30000, FLW_NEAR = 0.03, FLW_PASS = 0.005, FLW_DIR_KEEP = 1800000;
+  const flwScreen = () => (state.mode === 'food' && !food.favView) || (state.mode === 'ev' && !isEvFavView());
+  const flwPaused = () => Date.now() < flw.until;
+  const flwLive = () => flw.on && flwScreen() && !flwPaused();
+  // 이 경로 위 위치: 경로 출발지에서의 거리 pos (경로선 밖이면 null)
+  function flwPlace(r, lat, lng) {
+    const offs = routeOffsets(r); let best = null;
+    r.segs.forEach((s, i) => {
+      const p = placeOnPath(s.path, { x: lng, y: lat });
+      if (p.d > FLW_NEAR || p.along < -EDGE || p.along > p.total + EDGE) return;
+      if (!best || p.d < best.d) best = { d: p.d, pos: offs[i] + p.along, road: s.road };
+    });
+    return best;
+  }
+  // 지금 위치가 어느 경로의 어디인지
+  //   지금 고른 경로 위면 그대로 (여러 경로가 같은 길을 지남), 아니면 같은 출발지 경로 먼저
+  //   다른 경로로 바꾸는 건 시속 30km 넘게 달려서 가는 쪽을 알 때만 (시내·정체·휴게소에서는 그대로)
+  function flwLocate() {
+    if (trk.denied) return { st: 'denied' };
+    const pts = trk.pts, P = pts[pts.length - 1];
+    if (!P || Date.now() - P.t > 60000) return { st: 'wait' };
+    let Q = null;
+    for (let i = pts.length - 2; i >= 0; i--) if (kmBetween(pts[i].lat, pts[i].lng, P.lat, P.lng) >= 1) { Q = pts[i]; break; }
+    const fast = Q && kmBetween(Q.lat, Q.lng, P.lat, P.lng) / ((P.t - Q.t) / 3600000) >= 30;
+    const cands = [];
+    for (const r of EV_ROUTES) {
+      const a = flwPlace(r, P.lat, P.lng); if (!a) continue;
+      const b = fast ? flwPlace(r, Q.lat, Q.lng) : null, mv = b ? a.pos - b.pos : 0;
+      cands.push({ r, a, dir: Math.abs(mv) >= 0.004 ? (mv > 0 ? 'down' : 'up') : null });
+    }
+    if (!cands.length) return { st: 'off' };
+    // 거의 같은 거리(500m 안)의 경로들 중에서: 지금 경로 → 같은 출발지 → 나머지 (나란히 가는 다른 고속도로와 헷갈리지 않게)
+    const bestD = Math.min(...cands.map(c => c.a.d)), ok = cands.filter(c => c.a.d <= bestD + 0.005);
+    const cur = foodRoute(), o = foodOrigin();
+    const pick = ok.find(c => c.r === cur) || ok.find(c => c.r.from === o && c.dir) || ok.find(c => c.dir);
+    if (!pick) return { st: 'wait' };
+    if (pick.dir) { flw.dir = pick.dir; flw.dirAt = P.t; }
+    else if (!flw.dir || P.t - flw.dirAt > FLW_DIR_KEEP) return { st: 'wait' };
+    return { st: 'on', r: pick.r, dir: pick.dir || flw.dir, pos: pick.a.pos, road: pick.a.road };
+  }
+  // 내 위치를 새로 찾고, 다른 경로·방향이면 휴게소·충전소 화면 경로를 바꿈 (바꿨으면 true)
+  //   GPS가 잠깐 끊기면(터널 등) 마지막 위치 그대로
+  function flwUpdate() {
+    const f = flwLocate(); flw.st = f.st;
+    if (f.st === 'on') flw.cur = f; else if (f.st === 'off' || f.st === 'denied') flw.cur = null;
+    if (f.st !== 'on' || (f.r === foodRoute() && f.dir === foodDir())) return false;
+    food.trip = `${f.r.from}|${f.dir}`; food.lastRoute[f.r.from] = f.r.id; food.favView = false;
+    tripShare(false); food.open.clear();
+    return true;
+  }
+  // 목록 카드를 앞 / 지나친 곳으로 나눔 (지나친 곳은 가까운 순서). 따라가는 중이 아니면 null
+  //   cards[].pos 경로 출발지에서의 거리, id(card) 카드 이름표
+  function flwSplit(cards, r, dir, id) {
+    const c = flw.cur;
+    if (!flw.on || !c || c.r !== r || c.dir !== dir) { flw.first = null; return null; }
+    const sg = dir === 'down' ? 1 : -1, ahead = [], passed = [];
+    // 앞에 있는 곳만 남은 거리 (경로선 위 거리, 1 = 약 111km)
+    for (const x of cards) { const k = (x.pos - c.pos) * sg; if (k > -FLW_PASS) ahead.push({ ...x, flwKm: Math.max(0, k) * 111 }); else passed.push(x); }
+    passed.reverse();
+    flw.first = ahead.length ? id(ahead[0]) : '';
+    return { ahead, passed };
+  }
+  const flwKmHtml = km => `<span class="near-km">앞 ${kmText(km)}</span>`;
+  const flwKmPut = (html, km) => km == null ? html : html.replace('<div class="side">', '<div class="side">' + flwKmHtml(km));
+  const flwPassedHtml = n => `<button type="button" class="flw-passed" data-flwpassed>지나친 곳 ${n}곳 ${flw.showPassed ? '접기 ▲' : '보기 ▼'}</button>`;
+  const flwRepaint = () => { if (state.mode === 'food') foodPaint(); else if (state.mode === 'ev') evPaint(); };
+  // 새 위치가 올 때마다 (3초에 한 번): 경로가 바뀌면 화면을 다시 열고, 500m 움직일 때마다 거리·지나친 곳을 새로
+  //   맨 위 카드가 바뀌면(휴게소를 지나침) 목록 맨 위로
+  function flwTick() {
+    if (!flwLive() || document.hidden) { flwInfoPaint(); return; }
+    if (flwUpdate()) { flw.key = ''; if (state.mode === 'food') foodOpen(); else evOpen(); window.scrollTo(0, 0); return; }
+    const c = flw.cur, key = c ? `${c.r.id}|${c.dir}|${Math.round(c.pos * 111 / 0.5)}` : flw.st;
+    if (key === flw.key) { flwInfoPaint(); return; }
+    const was = flw.first;
+    flw.key = key; flwRepaint(); flwInfoPaint();
+    if (flw.first !== was && was != null) window.scrollTo(0, 0);
+  }
+  const flwBtnHtml = () => {
+    const p = flw.on && flwPaused();
+    return `<button type="button" class="flw-btn ${flw.on ? 'fon' : ''} ${p ? 'paused' : ''}" data-flw title="따라가기 켜기·끄기">${!flw.on ? '🧭 꺼짐' : p ? `⏸ ${Math.ceil((flw.until - Date.now()) / 1000)}초` : '🧭 따라가기'}</button>`;
+  };
+  // 탭 옆 버튼과 그 아래 한 줄 안내
+  function flwInfoPaint() {
+    const b = $('#subSeg [data-flw]'); if (b) b.outerHTML = flwBtnHtml();
+    const el = $('#flwInfo'), show = flw.on && flwScreen();
+    el.hidden = !show; if (!show) return;
+    const c = flw.cur, p = flwPaused();
+    el.classList.toggle('paused', p);
+    el.innerHTML = p ? `⏸ 직접 움직여서 잠시 멈췄어요 · <b>${Math.ceil((flw.until - Date.now()) / 1000)}초</b> 뒤 다시 따라가요 <span class="muted">(🧭 누르면 바로)</span>`
+      : flw.st === 'denied' ? '🧭 위치 권한이 없어 따라갈 수 없어요'
+      : flw.st === 'off' ? '🧭 정해 둔 경로 밖이에요 (경로에 들어서면 따라가요)'
+      : c ? `🧭 <b>${esc(roadName(c.road))}</b> ${c.dir === 'down' ? '광주' : esc(c.r.from)} 쪽으로 따라가는 중`
+      : '🧭 1km쯤 달리면 따라가요';
+  }
+  // 직접 드래그하거나 경로를 고르면 30초 멈춤 (1초마다 남은 시간, 끝나면 다시 따라감)
+  function flwPause() {
+    if (!flw.on || !flwScreen()) return;
+    flw.until = Date.now() + FLW_PAUSE; flwInfoPaint();
+    if (!flw.timer) flw.timer = setInterval(() => {
+      if (flwPaused()) { flwInfoPaint(); return; }
+      clearInterval(flw.timer); flw.timer = null; flw.key = ''; flwTick();
+    }, 1000);
+  }
+  function flwResume() { flw.until = 0; if (flw.timer) { clearInterval(flw.timer); flw.timer = null; } flw.key = ''; flwTick(); }
+  // 🧭 버튼: 켜짐 → 끔 / 꺼짐 → 켬 / 멈춘 동안 → 바로 다시 따라감
+  function flwToggle() {
+    if (flw.on && flwPaused()) { flwResume(); return; }
+    flw.on = !flw.on; store.set('ui.follow', flw.on ? '1' : '0');
+    if (flw.on) flwResume();
+    else { flw.until = 0; flwRepaint(); flwInfoPaint(); }
+  }
+  // 🧭 버튼 줄과 검색 창 안에서 움직인 건 빼고
+  const flwDrag = e => { if (!(e.target && e.target.closest && e.target.closest('#subSeg, #sheet'))) flwPause(); };
+  window.addEventListener('touchmove', flwDrag, { passive: true });
+  window.addEventListener('wheel', flwDrag, { passive: true });
+  // 경로·방향 칩을 직접 누름 (그 칩 처리보다 먼저)
+  ['#foodTrips', '#foodRoutes', '#evTrips', '#evRoutes'].forEach(s => $(s).addEventListener('click', e => {
+    if (e.target.closest('[data-ftrip], [data-froute], [data-trip], [data-route]')) flwPause();
+  }, true));
+  document.addEventListener('click', e => { if (e.target.closest('[data-flwpassed]')) { flw.showPassed = !flw.showPassed; flwRepaint(); } });
   // 도로공사 노선 이름 → 방향 표의 노선 ('경부선' → '경부', '호남지선' → '호남지선')
   //   괄호 구간 이름은 뺌 ('서부내륙선(평택부여)' → '서부내륙'), 당진청주선은 당진영덕선의 한 구간
   const NEAR_ALIAS = { '당진청주': '당진영덕', '당진대전': '당진영덕', '청주영덕': '당진영덕' };
@@ -7551,6 +7710,7 @@
   function subSegPaint() {
     const g = groupOf(state.mode), el = $('#subSeg');
     el.hidden = !SUBS[g] && g !== 'map' && g !== 'cctv';
+    $('#flwInfo').hidden = !(flw.on && flwScreen()); // 🧭 안내 줄은 휴게소·충전소 경로 화면에서만
     // CCTV: [호남고속도로 | 하행 | 상행]. 호남고속도로 = 광주영업소·산월·동림 등이 든 광주 CCTV 화면. 처음(메인)은 모두 꺼짐
     if (g === 'cctv') {
       const hi = honamMenu(), on = !isMenuView() && !isHome() && route() ? cctvDir : hi >= 0 && state.view === 'm' + hi ? 'honam' : '';
@@ -7568,7 +7728,8 @@
     el.innerHTML = SUBS[g].map(([m, l]) => {
       const n = c[m];
       return `<button class="${state.mode === m ? 'on' : ''}${m === 'inc' && n ? ' hot' : ''}" data-sub="${m}">${l}${n == null ? '' : `<span class="n ${n ? '' : 'zero'}">${n}</span>`}</button>`;
-    }).join('');
+    }).join('') + (g === 'rest' ? flwBtnHtml() : ''); // 휴게소·충전소: 옆에 🧭 따라가기
+    flwInfoPaint();
   }
   $('#subSeg').addEventListener('click', e => {
     const cd = e.target.closest('[data-cdir]');
@@ -7590,6 +7751,7 @@
       if (v.dataset.mv !== 'tool') { wxSet({ on: v.dataset.mv === 'weather' }); mapView = v.dataset.mv; subSegPaint(); }
       return;
     }
+    if (e.target.closest('[data-flw]')) { flwToggle(); return; }
     const b = e.target.closest('[data-sub]'); if (b) { setMode(b.dataset.sub); window.scrollTo(0, 0); }
   });
   function setMode(m) {
