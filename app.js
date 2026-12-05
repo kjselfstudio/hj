@@ -6759,7 +6759,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-17'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-19'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -6858,7 +6858,8 @@
       if (!gjRingCams) gjRingCams = gj.filter(c => GJ_MAP_CAMS[splitName(c.name).place]);
       gjRingCams.forEach(c => add(c, GJ_MAP_CAMS[splitName(c.name).place]));
     } else if (!gjMapAsk) { gjMapAsk = true; loadIndex('gj').then(() => mapCamsPaint(), () => {}); } // 목록이 오면(휴대폰에 저장된 것 포함) 아이콘 다시
-    state.stars.forEach(add);
+    // forEach(add)로 넘기면 순번(0,1,2…)이 이름 자리(n)로 들어가 두 번째 즐겨찾기부터 이름이 '1','2'가 됐음 → 하나씩 넘김
+    state.stars.forEach(c => add(c));
     // 즐겨찾기한 CCTV는 표시(fav): 지도에서 다른 CCTV보다 먼저 자리를 잡아 이름까지 나오게 (원래 목록은 그대로 두고 복사본에 표시)
     const favIds = new Set(state.stars.map(s => s.id));
     return out.map(c => favIds.has(c.id) ? Object.assign({}, c, { fav: true }) : c);
@@ -7302,6 +7303,19 @@
   }
   function mapFacPaint() { if (mapOn() && window.MapView && window.MapView.facData) window.MapView.facData(); }
   // 지도 ⭐즐겨찾기: CCTV 즐겨찾기(고속도로·국도), 경로 위 휴게소 중 휴게소·충전 즐겨찾기 (둘 다면 하나로)
+  // 교통 지도용 즐겨찾기 표시: 즐겨찾기한 휴게소(먹거리 ☆ 또는 충전 ☆)·도심 충전소 id
+  // 충전기 상태·충전소 짝짓기는 하지 않고 저장한 위치만 봄 (가볍게. 충전 ☆ 휴게소는 저장한 충전소 위치에서 약 1km 안)
+  function mapFavIds() {
+    const rest = new Set(), evcIds = new Set(evc.favs.map(f => f.id));
+    for (const o of mapRestList || []) {
+      if (o.kind !== 'r') continue;
+      const r = mapRestRest(o);
+      const ff = r ? isFoodFav(r.code) : food.favs.some(f => f.name === o.name);
+      const ef = ev.favs.some(f => finite(f.lat) && finite(f.lng) && sq([+f.lat, +f.lng], [o.lat, o.lng]) < 0.01 ** 2);
+      if (ff || ef) rest.add(o.id);
+    }
+    return { rest, evc: evcIds };
+  }
   function mapFavs() {
     const out = [];
     for (const s of state.stars) if (finite(s.x) && finite(s.y)) out.push({ kind: 'cam', id: s.id, name: splitName(s.name).place, lat: +s.y, lng: +s.x });
@@ -8789,7 +8803,7 @@
     rests: mapRests, restEv: mapRestEv, onRest: mapOnRest, incidents: mapIncidents, onInc: mapOnInc, big: () => mapBig,
     // 지도 ⚡충전 버튼: 켜 둔 동안만 충전기 상태를 받음
     onShow: (k, on) => { if (k === 'ev') { evMapOn = on; if (on) evNeed(); } },
-    restInfo: mapRestInfo, restFac: mapRestFac, facLoad: mapFacLoad, favs: mapFavs, onFav: mapOnFav,
+    restInfo: mapRestInfo, restFac: mapRestFac, facLoad: mapFacLoad, favs: mapFavs, favIds: mapFavIds, onFav: mapOnFav,
     evCity: mapEvCity, evcText, onEvc: mapOnEvc, // 도심 급속 충전소
     onSendMe: sendMeOpen, // 도구 화면 📤 위치 보내기
     onMe: mapOnMe, // 지도의 파란 점(내 위치)을 누르면 내 위치 카드

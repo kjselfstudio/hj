@@ -245,7 +245,7 @@
   @keyframes mvRing { from { transform: scale(.4); opacity: 1; } to { transform: scale(7); opacity: 0; } }
   .mv-fly.out > :not(.ring) { opacity: 0 !important; transition: opacity .35s; }
   .mv .lbl.cam text { font-size: 10.5px; font-weight: 700; fill: var(--mv-text); text-anchor: start; stroke-width: 3px; }
-  .mv .lbl.cam text.l { text-anchor: end; }
+  .mv .lbl.cam text.l, .mv .lbl.rest text.nm.l, .mv .lbl.evc text.nm.l { text-anchor: end; }
   /* 사고 마크: 교통사고 큰 빨강, 고장·장애물 작은 주황. 사고 난 구간이 정체·서행 중이면 둘레가 퍼짐 */
   .mv .lbl.inc .dot { fill: #e5383b; stroke: #fff; stroke-width: 2.5px; }
   .mv .lbl.inc.brk .dot { fill: #f08c00; }
@@ -928,6 +928,7 @@
       o.w = 20; o.h = 20; restText(o);
     }
     labels.sort((a, b) => b.pri - a.pri);
+    favMark();
     if (W) layout();
   }
   function makeRest(o) {
@@ -935,7 +936,8 @@
     el('rect', { class: 'ic', x: -9, y: -9, width: 18, height: 18, rx: sh ? 9 : 5 }, o.g);
     el('g', { class: 'gl', transform: 'translate(-6 -6) scale(.5)' }, o.g).innerHTML = ICON[sh ? 'zzz' : 'rest']; // 버튼과 같은 아이콘
     if (!sh) { const g = el('g', { class: 'evic' }, o.g); el('rect', { x: -9, y: -9, width: 18, height: 18, rx: 5 }, g); el('path', { d: BOLT }, g); }
-    o.nameEl = el('text', { class: 'nm', x: 13, y: 0.5 }, o.g); o.domKey = null; restDom(o); restFlags(o);
+    // 이름 자리(오른쪽/왼쪽)는 layout이 정해 둔 o.nmL을 따름
+    o.nx = 13; o.nameEl = el('text', { class: 'nm' + (o.nmL ? ' l' : ''), x: o.nmL ? -o.nx : o.nx, y: 0.5 }, o.g); o.domKey = null; restDom(o); restFlags(o);
   }
   // 이름 뒤에 붙는 글자 [글자, 모양]: 시설을 고르면 그 시설 표시(마감·?·정보 없음), 아니면 ⚡ 충전 가능 대수(⚡충전을 켰을 때)
   function restSuffix(o) {
@@ -971,6 +973,27 @@
     o.g.classList.toggle('noinfo', !!o.ni);
   }
   const restAll = () => { for (const o of labels) if (o.rest) restWn(o); };
+  // 교통 화면의 즐겨찾기 휴게소·도심 충전소(o.mfav): 다른 휴게소·CCTV보다 먼저 자리 잡고(pri 5.6), 처음 화면부터 이름, 숨지 않음
+  // (시설을 고른 동안의 순서는 facSync가 정함)
+  function favPri(o) {
+    if (o.pri0 == null) o.pri0 = o.pri;
+    return o.fs && o.fs.s === 'yes' ? 25 : o.fs ? 12 : o.mfav ? 5.6 : o.pri0;
+  }
+  function favMark() {
+    const F = ctx.favIds ? ctx.favIds() : null;
+    let ch = false;
+    for (const o of labels) {
+      if (!o.rest && !o.evc) continue;
+      const on = !!F && (o.rest ? F.rest.has(o.rest.id) : F.evc.has(o.evc.id));
+      if (!!o.mfav === on) continue;
+      o.mfav = on; ch = true;
+      if (o.nameK0 == null) o.nameK0 = o.nameK;
+      o.nameK = on ? 0 : o.nameK0;
+      o.pri = favPri(o);
+    }
+    if (ch) labels.sort((a, b) => b.pri - a.pri);
+    return ch;
+  }
   // 시설·즐겨찾기 고르기. 고른 동안은 CCTV·졸음쉼터·IC·사고 마크와 그 시설이 없는 휴게소를 숨기고, 휴게소·쉼터·CCTV·충전 버튼은 흐리게
   function setFac(k, quiet) {
     facSel = k;
@@ -1022,8 +1045,7 @@
       if (o.fs && o.fs.s === 'load') load = true;
       if (o.fs && o.fs.s === 'yes' && o.rdir === dir) yes++;
       // 시설이 있는 휴게소는 도시 이름표보다 먼저 자리를 잡음 (처음 화면에서 이름표에 밀려 사라지지 않게)
-      if (o.pri0 == null) o.pri0 = o.pri;
-      o.pri = o.fs && o.fs.s === 'yes' ? 25 : o.fs ? 12 : o.pri0;
+      o.pri = favPri(o);
       restWn(o);
     }
     labels.sort((a, b) => b.pri - a.pri);
@@ -1243,8 +1265,8 @@
   function makeCam(o) {
     el('circle', { r: 8.5 }, o.g);
     el('path', { d: 'M-4.8 -3h5.6a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-5.6a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM2.4 -0.9l2.8 -1.9v5.6l-2.8 -1.9z' }, o.g);
-    // 이름 자리(오른쪽/왼쪽)는 layout이 정해 둔 o.camL을 따름
-    o.nameEl = el('text', { x: o.camL ? -12 : 12, y: 0.5, class: o.camL ? 'l' : '' }, o.g); o.nameEl.textContent = o.cn;
+    // 이름 자리(오른쪽/왼쪽)는 layout이 정해 둔 o.nmL을 따름
+    o.nx = 12; o.nameEl = el('text', { x: o.nmL ? -o.nx : o.nx, y: 0.5, class: o.nmL ? 'l' : '' }, o.g); o.nameEl.textContent = o.cn;
   }
   function addCamLabels(list) {
     for (const c of list) for (const layer of LAYERS) {
@@ -1288,7 +1310,8 @@
   }
   function makeEvc(o) {
     el('rect', { class: 'ic', x: -8, y: -8, width: 16, height: 16, rx: 4 }, o.g); el('path', { d: BOLT }, o.g);
-    o.nameEl = el('text', { class: 'nm', x: 12, y: 0.5 }, o.g); o.domKey = null; evcDom(o);
+    // 이름 자리(오른쪽/왼쪽)는 layout이 정해 둔 o.nmL을 따름
+    o.nx = 12; o.nameEl = el('text', { class: 'nm' + (o.nmL ? ' l' : ''), x: o.nmL ? -o.nx : o.nx, y: 0.5 }, o.g); o.domKey = null; evcDom(o);
   }
   function addEvcLabels(list) {
     for (const s of list) for (const layer of EVC_LAYERS) {
@@ -1298,6 +1321,7 @@
       o.evc = s; o.nameK = minK * 1.5; o.w = 20; o.h = 20; evcWn(o);
     }
     labels.sort((a, b) => b.pri - a.pri);
+    favMark();
     if (W) layout();
   }
   // ---------- 내 위치: 지도를 보는 동안만 GPS를 받고, 지금 보는 지도 지역 안에 있을 때만 파란 점 ----------
@@ -2373,12 +2397,12 @@
     if (o.dd) return !!facSel; // 도드람: 시설 화면에서는 휴게소를 가리지 않게 숨김 (날씨 화면에서는 보임)
     // 랜드마크: 날씨 화면에서도 보임 (도드람만 숨김). 배율에 따라 핀↔건물, 합친 이름↔둘
     if (o.lm) return (o.lm.ddLike && !!facSel) || cam.k < o.kMin || cam.k >= o.kMax; // 방앗간은 도드람처럼 시설 화면에서만 숨김 (날씨 화면에서는 보임)
-    if (o.evc) return wxOn || !!facSel || !showOn.ev || r < o.minK; // 도심 충전소: ⚡충전 버튼으로 켜고 끔
+    if (o.evc) return wxOn || !!facSel || !showOn.ev || (r < o.minK && !o.mfav); // 도심 충전소: ⚡충전 버튼으로 켜고 끔
     if (o.rest) {
       if (wxOn || (o.rdir && o.rdir !== dir)) return true;
       const sh = o.rest.kind === 's';
       if (facSel) return facSel === 'fav' || sh || !o.fs || o.fs.s === 'no' || o.fs.s === 'none'; // 시설: 있는 곳 + 확인 못 한 곳(흐리게)만, 처음 화면부터. 정보를 주지 않는 휴게소(민자 포함)는 숨김
-      if (r < o.minK) return true;
+      if (r < o.minK && !o.mfav) return true;
       return !(showOn[sh ? 'sh' : 'rest'] || (!sh && showOn.ev && o.ev)); // 휴게소를 꺼도 충전소가 있으면 ⚡로 남김
     }
     if (r < o.minK || (o.rdir && o.rdir !== dir)) return true;
@@ -2513,37 +2537,41 @@
           if (o.fdx == null) wxSides();
           const b = box(o.fdx || 0, o.fdy || 0);
           o.dx = b.dx; o.dy = b.dy; place(b); o.box = b; wxBoxes.push(b);
-        } else if (o.tap && o.tap.cam) {
-          // CCTV 아이콘
+        } else if (o.tap && (o.tap.cam || o.tap.rest || o.tap.evc)) {
+          // CCTV·휴게소·졸음쉼터·도심 충전소 아이콘 (모두 같은 규칙)
           // · 광주 제2순환도로 CCTV(o.ring)는 랜드마크 건물에 가리지 않음 (산월IC·유덕IC·서창IC가 HOME 건물 밑에 있음. 건물은 맨 아래층이라 아이콘이 위에 보임)
           // · 이름은 오른쪽 → 막히면 왼쪽 → 그래도 막히면 아이콘만
           // · 다른 CCTV 아이콘에만 막히면, 확대했을 때(처음 크기의 4배부터) 아이콘을 위·아래·옆으로 조금 비켜 놓음 (이름도 같이 → 안 되면 아이콘만)
           //   (산월: 호남선 CCTV와 순환도로 CCTV가 약 120m 떨어져 있어 둘 다 이름까지 보이게. 처음 크기에서는 지저분해지므로 비키지 않음)
-          const skipLm = o.ring ? p => p.lm : null;
+          // 즐겨찾기한 곳도 순환도로 CCTV처럼 건물 그림 위에는 올라가도 됨 (건물 이름 리본은 가리지 않음)
+          const skipLm = o.ring || o.cfav || o.mfav ? p => p.lm : null;
           // nm: 이름 같이, left: 이름을 왼쪽에
           const cb = (nm, left, dx, dy) => {
             const ww = (nm ? o.wn : 20) * LS, ox = nm ? (left ? 10 - o.wn / 2 : o.wn / 2 - 10) * LS : 0, cx = sx + ox + dx, cy = sy + dy;
             return { x0: cx - ww / 2, x1: cx + ww / 2, y0: cy - 10 * LS, y1: cy + 10 * LS, dx, dy, nm, left };
           };
-          // · 즐겨찾기한 CCTV(o.cfav)는 숨기지 않음: 어느 배율에서든 비켜 보고(19px → 38px), 그래도 자리가 없으면 아이콘만 제자리에 겹쳐서라도
-          const free = q => !hit(q, skipLm);
+          // · 즐겨찾기한 곳(CCTV o.cfav, 휴게소·충전소 o.mfav)은 숨기지 않음: 어느 배율에서든 비켜 보고(19px → 38px), 그래도 자리가 없으면 아이콘만 제자리에 겹쳐서라도
+          const fav = o.cfav || o.mfav, isCam = !!o.tap.cam;
+          // 왼쪽 이름은 화면 안에 다 들어갈 때만 (화면 왼쪽 끝에서 잘린 이름은 못 읽으므로 그때는 아이콘만)
+          const free = q => !hit(q, skipLm) && !(q.nm && q.left && q.x0 < 0);
           const ring8 = s => [[0, -s], [0, s], [s, 0], [-s, 0], [s, -s], [-s, -s], [s, s], [-s, s]];
-          const nudge = o.cfav ? ring8(19 * LS).concat(ring8(38 * LS)) : ring8(19 * LS);
-          const canNudge = o.cfav || r >= 4 && !hit(cb(false, false, 0, 0), p => p.cam || (o.ring && p.lm));
+          const nudge = fav ? ring8(19 * LS).concat(ring8(38 * LS)) : ring8(19 * LS);
+          // 즐겨찾기가 아니면 CCTV끼리만 비켜 줌 (휴게소·충전소는 제자리 → 이름 왼쪽 → 아이콘만)
+          const canNudge = fav || isCam && r >= 4 && !hit(cb(false, false, 0, 0), p => p.cam || (o.ring && p.lm));
           const tries = [];
           if (o.named) tries.push(cb(true, false, 0, 0), cb(true, true, 0, 0));
           if (o.named && canNudge) for (const [dx, dy] of nudge) tries.push(cb(true, false, dx, dy), cb(true, true, dx, dy));
           tries.push(cb(false, false, 0, 0));
           if (canNudge) for (const [dx, dy] of nudge) tries.push(cb(false, false, dx, dy));
-          const b = tries.find(free) || (o.cfav ? cb(false, false, 0, 0) : null);
+          const b = tries.find(free) || (fav ? cb(false, false, 0, 0) : null);
           if (!b) ok = false;
           else {
             if (o.named !== b.nm) { o.named = b.nm; if (o.nameEl) o.nameEl.style.display = b.nm ? '' : 'none'; }
             o.w = b.nm ? o.wn : 20; o.ox = b.nm ? (b.left ? 10 - o.wn / 2 : o.wn / 2 - 10) : 0;
             // 왼쪽 이름: 글자를 아이콘 왼쪽 끝에 맞춤 (바뀔 때만 건드림)
             const L = !!(b.nm && b.left);
-            if (o.camL !== L) { o.camL = L; if (o.nameEl) { o.nameEl.setAttribute('x', L ? -12 : 12); o.nameEl.classList.toggle('l', L); } }
-            o.dx = b.dx; o.dy = b.dy; b.cam = true; place(b); o.box = b;
+            if (o.nmL !== L) { o.nmL = L; if (o.nameEl) { o.nameEl.setAttribute('x', L ? -o.nx : o.nx); o.nameEl.classList.toggle('l', L); } }
+            o.dx = b.dx; o.dy = b.dy; if (isCam) b.cam = true; place(b); o.box = b;
           }
         } else { const b = box(0, 0); if (hit(b)) ok = false; else { place(b); o.box = b; } }
       }
@@ -2890,8 +2918,9 @@
       if (W) layout();
     },
     // 휴게소 목록·편의시설 자료가 오면: 정보 없음 표시·시설 고르기 결과 다시
-    facData() { if (!built) return; for (const o of labels) if (o.rest) restText(o); if (facSel && facSel !== 'fav') facSync(); else if (facSel === 'fav') favSync(); if (W) layout(); },
-    favs() { if (built && facSel === 'fav') { favSync(); if (W) layout(); } }, // 즐겨찾기를 넣거나 빼면
+    facData() { if (!built) return; favMark(); for (const o of labels) if (o.rest) restText(o); if (facSel && facSel !== 'fav') facSync(); else if (facSel === 'fav') favSync(); if (W) layout(); },
+    // 즐겨찾기를 넣거나 빼면: ⭐ 화면 다시, 교통 화면의 즐겨찾기 휴게소·충전소 표시도 다시
+    favs() { if (!built) return; const ch = favMark(); if (facSel === 'fav') favSync(); if (W && (ch || facSel === 'fav')) layout(); },
     cams() { if (built) camsRefresh(); }, // CCTV 아이콘 다시 (광주 순환도로 CCTV 목록이 왔을 때·즐겨찾기를 바꿨을 때)
     region(n) { if (built && LAYERS.includes(n) && n !== cur) { stopFollow(); show(n, false); } }, // 메인 화면 날씨를 눌렀을 때 그 지도로
     dataReady() { if (built) idleBuild(); }, // 다른 지도 자료가 뒤에서 도착하면 한가할 때 미리 그려 둠
