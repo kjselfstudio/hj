@@ -317,6 +317,9 @@
   .mv .lbl.shield rect { fill: var(--mv-road); }
   .mv .lbl.shield text { font-size: 9.5px; font-weight: 800; fill: #1b1206; stroke: none; }
   .mv .lbl.road text { font-size: 11px; font-weight: 800; fill: var(--mv-ictx); letter-spacing: -.2px; stroke-width: 3.5px; }
+  /* 방향 화살표: 흰색 + 어두운 테두리 (초록·주황·빨강 정체 선 위에서도 보이게), 누를 수 없음 */
+  .mv .lbl.arw { pointer-events: none; }
+  .mv .lbl.arw path { fill: #fff; stroke: rgba(10,14,22,.8); stroke-width: 1.6px; stroke-linejoin: round; paint-order: stroke; }
   .mv .lbl.off { display: none; }
   .mv .lbl.ddp circle.dot { fill: #e14a32; stroke: #fff; stroke-width: 1.6px; } .mv .lbl.ddp circle.halo { fill: #e14a32; opacity: .3; }
   .mv .lbl.ddp path { fill: none; stroke: #e14a32; stroke-width: 1.6px; stroke-dasharray: 3 2.5; }
@@ -680,6 +683,7 @@
     if (!camsDone && ctx.cams) { const list = ctx.cams(); if (list) { camsDone = true; addCamLabels(list); } } // CCTV 목록은 늦게 올 수 있음
     if (!restsDone && ctx.rests) { restsDone = true; addRestLabels(ctx.rests() || []); }
     if (!roadsDone && ctx.roadLines) { roadsDone = true; addRoadLabels(ctx.roadLines() || []); }
+    if (!arrowsDone && ctx.arrowLines) { arrowsDone = true; addArrowLabels(ctx.arrowLines() || []); }
     syncIncidents();
   }
   // ---------- 노선 이름(호남선·경부선…): 확대했을 때만, 경로선을 따라 기울여서. 가장 낮은 순위라 다른 이름표와 겹치면 숨김, 누를 수 없음 ----------
@@ -721,6 +725,39 @@
           o.ln = ln; o.s = s; o.hw = S * 0.3; o.tw = name.length * 11 + 4; o.th = 14;
           const p = roadAt(o, s); o.ang = o.ang0 = p.ang; o.w = o.w0 = p.w; o.h = o.h0 = p.h;
         }
+      }
+    }
+    labels.sort((a, b) => b.pri - a.pri);
+    if (W) layout();
+  }
+  // ---------- 방향 화살표 (지금은 광주 제2순환도로만): 고른 하행/상행 쪽을 가리킴 ----------
+  // 선을 따라 가장 촘촘한 간격(AR_STEP km)으로 자리를 찍고, 노선 이름처럼 확대할수록 촘촘하게 (화면에서 약 AR_GAP px 간격).
+  // 가장 낮은 순위라 CCTV·IC 등과 겹치면 숨김, 누를 수 없음. 하행/상행을 바꾸면 layout에서 뒤집음
+  let arrowsDone = false;
+  const AR_STEP = 0.25, AR_GAP = 70;
+  // 막혔을 때 비켜 보는 거리 (화면 px, 선을 따라)
+  const AR_TRY = [0, 14, -14, 28, -28, 42, -42];
+  function makeArrow(o) { el('path', { d: 'M-5,-5L5,0L-5,5L-2.2,0Z', transform: `rotate(${o.ang.toFixed(1)})` }, o.g); o.angSet = o.ang; }
+  function addArrowLabels(list) {
+    for (const { pts, layer } of list) {
+      const q = []; for (const [lat, lng] of pts) { const x = px(lng), y = py(lat), l = q[q.length - 1]; if (!l || Math.abs(l[0] - x) + Math.abs(l[1] - y) > 0.01) q.push([x, y]); }
+      if (q.length < 2) continue;
+      const cum = [0]; for (let i = 1; i < q.length; i++) cum.push(cum[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
+      const L = cum[cum.length - 1];
+      const at = s => {
+        s = Math.max(0, Math.min(L, s)); let lo = 1, hi = q.length - 1;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < s) lo = mid + 1; else hi = mid; }
+        const i = lo, t = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
+        return [q[i - 1][0] + (q[i][0] - q[i - 1][0]) * t, q[i - 1][1] + (q[i][1] - q[i - 1][1]) * t];
+      };
+      for (let m = 0, s0 = AR_STEP; s0 + m * AR_STEP < L - AR_STEP / 2; m++) {
+        const s = s0 + m * AR_STEP, [x, y] = at(s), [ax, ay] = at(s - 0.15), [bx, by] = at(s + 0.15);
+        let lv = 0; while (lv < 7 && m % (2 << lv) === 0) lv++; // m이 2^lv로 나뉠수록 넓은 간격의 자리 (0번은 가장 넓음)
+        // ang0: 선을 그린 순서(하행) 쪽. 상행이면 180도 돌림
+        const o = addLabel({ layer, x, y, cls: 'arw', pri: 0.4, minK: 0, kAbs: AR_GAP / (AR_STEP * (1 << lv)), arw: true, make: makeArrow });
+        o.ang0 = Math.atan2(by - ay, bx - ax) * 180 / Math.PI; o.ang = o.ang0; o.w = 14; o.h = 14;
+        // 제자리가 CCTV 등에 막히면 선을 따라 조금씩 비켜 볼 때 씀
+        o.at = at; o.s = s; o.L = L;
       }
     }
     labels.sort((a, b) => b.pri - a.pri);
@@ -2119,6 +2156,7 @@
     // 도구 화면(반경만): CCTV·사고·휴게소·졸음쉼터·충전소 숨김
     if (tool && (o.inc || o.rest || o.evc || (o.tap && o.tap.cam))) return true;
     if (o.rd) return wxOn || tool || !!facSel || r < o.minK || cam.k < o.kAbs; // 노선 이름: 날씨·도구·시설·즐겨찾기 화면에서는 숨김 (경로선이 없으므로)
+    if (o.arw) return wxOn || tool || !!facSel || cam.k < o.kAbs; // 방향 화살표도 경로선과 같이
     if (o.fav) return wxOn || facSel !== 'fav';
     if (o.place) return false; // 📍 내 장소: 교통·날씨·반경·시설 화면 모두에서 보임
 
@@ -2204,6 +2242,18 @@
           near.push([ex, ey]); rdAt.set(o.rd, near); return true;
         });
         if (!got) ok = false;
+      } else if (ok && o.arw) {
+        // 방향 화살표: 제자리가 막히면 선을 따라 앞뒤로 조금씩 비켜 봄 (기울기도 그 자리에 맞춤)
+        const got = AR_TRY.some(d => {
+          const s = o.s + d / cam.k; if (s < 0.1 || s > o.L - 0.1) return false;
+          const [x, y] = o.at(s), ex = x * cam.k + cam.tx, ey = y * cam.k + cam.ty, hw = 7 * LS;
+          const b = { x0: ex - hw, x1: ex + hw, y0: ey - hw, y1: ey + hw };
+          if (hit(b)) return false;
+          const [ax, ay] = o.at(s - 0.15), [bx, by] = o.at(s + 0.15);
+          place(b); o.box = b; o.dx = ex - sx; o.dy = ey - sy; o.ang0 = Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
+          return true;
+        });
+        if (!got) ok = false;
       } else if (ok) {
         const f = (small ? (o.sf || SF[o.cls.split(' ')[0]] || 1) : 1) * LS, w = o.w * f, h = o.h * f;
         const box = (dx, dy) => { const cx = sx + (o.ox || 0) * LS + dx, cy = sy + dy; return { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2, dx, dy }; };
@@ -2238,6 +2288,7 @@
       }
       o.vis = ok; if (ok) ensureG(o); // 처음 보일 때 SVG 만들기
       if (ok && o.rd && o.angSet !== o.ang) { o.g.firstChild.setAttribute('transform', `rotate(${o.ang.toFixed(1)})`); o.angSet = o.ang; } // 비켜 선 자리의 기울기
+      if (ok && o.arw) { o.ang = o.ang0 + (dir === 'up' ? 180 : 0); if (o.angSet !== o.ang) { o.g.firstChild.setAttribute('transform', `rotate(${o.ang.toFixed(1)})`); o.angSet = o.ang; } } // 하행/상행 쪽으로
       if (o.g && o.offSet !== !ok) { o.g.classList.toggle('off', !ok); o.offSet = !ok; }
     }
     draw();

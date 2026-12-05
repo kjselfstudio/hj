@@ -5174,6 +5174,8 @@
   const cctvSheet = () => sheetMode !== 'food' && sheetMode !== 'ev';
   const nearFlat = () => cctvSheet() && (state.searchType === 'gj' || state.searchType === 'its');
   // 반경 버튼: 광주시내는 5km·10km·전체 (광주 시내는 20km면 전체와 같음), 나머지는 20·30·50km
+  // 광주시내 '전체'를 고른 상태 (위치 없이 가나다순)
+  const gjAll = () => near.km === NEAR_ALL && cctvSheet() && state.searchType === 'gj';
   const nearKms = () => cctvSheet() && state.searchType === 'gj' ? [5, 10, NEAR_ALL] : [20, 30, 50];
   function nearBarSet() {
     const bar = $('#nearBar'), kms = nearKms();
@@ -5191,6 +5193,8 @@
   function nearPick(km) {
     if (near.km === km && !near.st.startsWith('⚠')) { nearReset(); renderResults(); return; }
     near.km = km; near.tab = ''; near.tabUser = false; nearBarPaint(); $('#results').scrollTop = 0;
+    // 광주시내 '전체'는 내 위치가 필요 없음: 찾지 않고 바로 가나다순
+    if (gjAll()) { near.st = ''; near.run++; renderResults(); return; }
     const P = trk.pts[trk.pts.length - 1];
     if (P && Date.now() - P.t < 60000) { Object.assign(near, { lat: P.lat, lng: P.lng, acc: P.acc, t: P.t, st: '' }); renderResults(); return; }
     if (near.lat != null && Date.now() - near.t < 120000) { near.st = ''; renderResults(); return; }
@@ -5504,10 +5508,10 @@
     const { n, signal } = begin('search');
     const box = $('#results');
     const q = $('#q').value.trim().toLowerCase();
-    // 광주시내 '전체'는 내 위치를 못 받아도 가나다순으로 보여 줌
-    const allNoPos = near.km === NEAR_ALL && cctvSheet() && state.searchType === 'gj' && near.st.startsWith('⚠');
+    // 광주시내 '전체'는 내 위치 없이 바로 가나다순
+    const allList = gjAll();
     // 📍 내 주변: 위치를 찾는 중이거나 못 찾았으면 그 안내만
-    if (near.km && !allNoPos && (near.st || near.lat == null)) { box.innerHTML = `<div class="hint">${near.st.startsWith('⚠') ? esc(near.st) : '📍 내 위치 찾는 중…'}</div>`; return; }
+    if (near.km && !allList && (near.st || near.lat == null)) { box.innerHTML = `<div class="hint">${near.st.startsWith('⚠') ? esc(near.st) : '📍 내 위치 찾는 중…'}</div>`; return; }
     if (sheetMode === 'food') {
       // 휴게소 즐겨찾기: 이름·노선으로 찾기 (기본은 경로 위, ☑ 전국검색이면 도로공사 휴게소 전체)
       if (!food.rests) {
@@ -5623,9 +5627,9 @@
         ${d != null ? `<span class="near-km">${kmText(d)}</span>` : ''}<button type="button" class="check" data-camtog title="${sheetMode === 'star' ? '즐겨찾기' : sheetMode === 'pick' ? '이것으로 고르기' : '메뉴에 넣기·빼기'}">${sheetMode === 'star' ? (on ? '★' : '☆') : '✓'}</button></div>`;
     };
     // 광주시내·국도: 방향 탭 없이 가까운 순 한 목록 (광주시내는 124개라 다 보여 줌)
-    if (allNoPos) {
+    if (allList) {
       const list = all.filter(match).sort((a, b) => splitName(a.name).place.localeCompare(splitName(b.name).place, 'ko'));
-      const head = `<div class="near-info">📍 내 위치를 몰라 <b>가나다순</b>이에요 · 광주 시내 CCTV ${list.length}개 <span class="muted">· ${esc(near.st.replace(/^⚠\s*/, ''))}</span></div>`;
+      const head = `<div class="near-info">광주 시내 CCTV <b>전체</b> ${list.length}개 <span class="muted">· 가나다순</span></div>`;
       srPut(head + (list.length ? list.map(c => camRow(c)).join('') : `<div class="hint">"${esc(q)}" 광주 시내 CCTV가 없어요</div>`));
       return;
     }
@@ -8020,7 +8024,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-5'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-6'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -10036,7 +10040,9 @@
     mapPendingRegion = b.dataset.go;
     $('[data-mode=wx]').click();
   });
-  const mapCtx = { needLayer: loadMapLayer, roads: ROAD_LINES, marks: TR_MARKS, traffic: mapTraffic, roadLines: mapRoadLines, cams: mapCamsAll, onCam: mapOnCam, onIc: mapOnIc, onTap: mapSheetClose, onRegion: mapRegionSet,
+  const mapCtx = { needLayer: loadMapLayer, roads: ROAD_LINES, marks: TR_MARKS, traffic: mapTraffic, roadLines: mapRoadLines,
+    arrowLines: () => [{ pts: GJ_RING, layer: 'gwangju' }], // 방향 화살표: 광주 제2순환도로만 (GJ_RING 순서 = 하행 쪽)
+    cams: mapCamsAll, onCam: mapOnCam, onIc: mapOnIc, onTap: mapSheetClose, onRegion: mapRegionSet,
     weather: mapWeather, onWx: wxSet, onWxMe: wxNearOpen, onView: v => { if (state.mode === 'map' && v !== 'weather') mapTabView = v; if (mapView !== v) { mapView = v; if (mapOn()) subSegPaint(); } },
     dir: () => listDir, onDir: d => { listDir = d; }, // 지도 하행/상행(손으로·자동)을 사고·정체 화면도 같이 씀
     rests: mapRests, restEv: mapRestEv, onRest: mapOnRest, incidents: mapIncidents, onInc: mapOnInc, big: () => mapBig,
