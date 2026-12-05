@@ -973,7 +973,7 @@
   #bbVid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
 
   /* 왼쪽 위 상태: 반투명 검은 띠 위에 글자 (밝은 배경에서도 잘 보이게) */
-  .bb-st { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); max-width: calc(100% - 130px - env(safe-area-inset-left) - env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 3px; padding: 8px 14px; border-radius: 12px; background: rgba(0,0,0,.62); font-weight: 800; pointer-events: none; }
+  .bb-st { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); max-width: calc(100% - 150px - env(safe-area-inset-left) - env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 3px; padding: 8px 14px; border-radius: 12px; background: rgba(0,0,0,.62); font-weight: 800; pointer-events: none; }
   .bb-st b { font-size: 21px; line-height: 1.2; }
   .bb-st .rec { color: #ff4d4f; }
   .bb-st .rec::before { content: '●'; margin-right: 6px; } /* 깜빡이지 않음 (운전 중 거슬리지 않게) */
@@ -981,7 +981,11 @@
   .bb-st .err { color: #ffb020; } /* 저장 실패 (app.js bbSaveFail) */
 
   .bb-st small { font-size: 12px; font-weight: 600; color: #dfe4ea; }
-  .bb-ctl { position: absolute; right: calc(12px + env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  /* 닫기: 가로·세로 상관없이 늘 오른쪽 위 */
+  .bb-exit { position: absolute; z-index: 1; right: calc(12px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); height: 46px; padding: 0 18px; border-radius: 23px; border: 2px solid rgba(255,255,255,.65); background: rgba(0,0,0,.55); color: #fff; font-size: 16px; font-weight: 800; font-family: inherit; white-space: nowrap; cursor: pointer; }
+  .bb-exit:active { transform: scale(.95); }
+  /* 가로: 오른쪽 세로 줄 (닫기 버튼 아래 남은 높이의 가운데) */
+  .bb-ctl { position: absolute; right: calc(12px + env(safe-area-inset-right)); top: calc(50% + 28px); transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 12px; }
   .bb-recw { display: flex; flex-direction: column; align-items: center; gap: 3px; }
   .bb-recl { font-size: 12px; font-weight: 800; white-space: nowrap; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
   .bb-recl.on { color: #ff4d4f; }
@@ -1021,8 +1025,8 @@
   .bb-intro.wait, .bb-intro.wait * { animation-play-state: paused !important; }
   /* 폰의 '애니메이션 줄이기'가 켜져 있어도 인트로는 보여줌 (글자가 날아오는 대신 제자리에서 나타남) */
   @media (prefers-reduced-motion: reduce) { .bb-intro b { animation-name: bbiIn; } }
-  @media (orientation: portrait) { .bb-ctl { right: 50%; top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(50%); flex-direction: row; } .bb-st { max-width: calc(100% - 24px); } }
-  .bb-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 80%; padding: 14px 18px; border-radius: 12px; background: rgba(0,0,0,.75); font-size: 15px; line-height: 1.5; text-align: center; white-space: pre-line; }
+  @media (orientation: portrait) { .bb-ctl { right: 50%; top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(50%); flex-direction: row; } .bb-st { max-width: calc(100% - 118px - env(safe-area-inset-right)); } }
+  .bb-msg { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 80%; padding: 14px 18px; border-radius: 12px; background: rgba(0,0,0,.75); font-size: 15px; line-height: 1.5; text-align: center; white-space: pre-line; }
   .bb-msg[hidden], .bb-list[hidden], .bb-play[hidden] { display: none; }
   .bb-list { position: absolute; inset: 0; z-index: 2; overflow-y: auto; padding: 12px 14px calc(20px + env(safe-area-inset-bottom)); background: rgba(12,14,18,.97); }
   .bb-lh { position: sticky; top: -12px; display: flex; align-items: center; gap: 8px; padding: 6px 0 10px; background: rgba(12,14,18,.97); font-size: 17px; }
@@ -1037,6 +1041,8 @@
   .bb-tb { height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.08); color: #fff; font-size: 14px; font-weight: 700; font-family: inherit; white-space: nowrap; cursor: pointer; }
   .bb-tb.danger, .bb-row button.del { color: #ff6b6b; border-color: rgba(255,107,107,.45); }
   .bb-tb:disabled { opacity: .4; }
+  .bb-lt { display: flex; flex-wrap: wrap; gap: 6px; } /* 버튼이 많으면 줄을 바꿈 */
+  .bb-row.sent .t { opacity: .55; } .bb-row button:disabled { opacity: .45; } /* 갤러리로 보낸 영상 (30분 뒤 앱에서 지워짐) */
   .bb-row.pick { cursor: pointer; }
   .bb-row.pick.on { background: rgba(255,77,79,.12); }
   .bb-ck { flex: none; width: 28px; height: 28px; border-radius: 8px; border: 2px solid rgba(255,255,255,.55); display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 900; color: transparent; }
@@ -1538,8 +1544,8 @@
 <section id="bb" hidden>
   <video id="bbVid" muted playsinline autoplay></video>
   <div class="bb-st" id="bbSt"></div>
+  <button class="bb-exit" data-bb="exit" title="블박 닫기">닫기</button>
   <div class="bb-ctl">
-    <button class="bb-sm" data-bb="exit" title="나가기">✕</button>
     <button class="bb-sm" data-bb="mic" id="bbMic" title="소리 녹음 켜기·끄기">🎤</button>
     <div class="bb-recw"><button class="bb-rec" data-bb="rec" id="bbRec" title="녹화 시작·정지"><span></span></button><b class="bb-recl" id="bbRecL">녹화 시작</b></div>
     <button class="bb-sm" data-bb="list" title="녹화 목록">📂</button>
@@ -1606,6 +1612,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1205-30" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1205-31" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

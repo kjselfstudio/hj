@@ -4960,7 +4960,9 @@
   // want: 녹화를 켜 둔 상태 (앱을 내렸다 돌아오면 다시 녹화), active: 아직 쓰는 중인 파일 이름
   const bb = { open: false, stream: null, seg: null, want: false, busy: false, timer: null, tick: null, t0: 0, wake: null, ext: '', noMic: false,
     mic: store.str('bb.mic', '1') !== '0', active: new Set(), kept: new Set(store.get('bb.kept', [], Array.isArray)), playUrl: null, msgT: null,
-    gps: null, gpsW: null, gpsDenied: false, locked: false, ui: null, dim: false, dimRec: false, dimMoved: 0, touch: 0, introT: null, saveErr: false, failAt: 0 };
+    gps: null, gpsW: null, gpsDenied: false, locked: false, ui: null, dim: false, dimRec: false, dimMoved: 0, touch: 0, introT: null, saveErr: false, failAt: 0,
+    sent: store.get('bb.sent', {}, v => v && typeof v === 'object' && !Array.isArray(v)), saving: false, sentT: null }; // sent: 갤러리로 보낸 때 {파일 이름: 시각}
+  const BB_SENT_MS = 30 * 60000; // 갤러리로 보낸 영상의 앱 안 원본은 30분 뒤 지움 (그 사이 갤러리에 들어왔는지 확인할 수 있게)
   // 화면 보호 자동: 0 = 끄기(기본), 60 = 1분, 180 = 3분 동안 안 만지면
   const bbDimAuto = () => { const v = +store.str('bb.dim', '0'); return [0, 60, 180].includes(v) ? v : 0; };
   const bbKeep = () => { const n = +store.str('bb.keep', '36'); return BB_KEEPS.includes(n) ? n : 36; };
@@ -5196,12 +5198,17 @@
       try {
         // 녹화 시작 몇 초 만에 앱이 꺼져 영상 없이 머리말만 남은 파일(8KB 미만)은 볼 수 없으니 지움
         const all = (await bbFiles()).filter(f => !bb.active.has(f.name)), junk = all.filter(f => f.size < 8000), files = all.filter(f => f.size >= 8000);
+        // 갤러리로 보낸 지 30분 지난 원본은 지움. 공간이 모자랄 때도 갤러리로 보낸 것부터 (안 보낸 영상을 지키려고)
+        const now = Date.now(), sentAt = n => bb.sent[n] || 0, due = files.filter(f => sentAt(f.name) && now - sentAt(f.name) >= BB_SENT_MS), live = files.filter(f => !due.includes(f));
         const room = Math.max(0, bbKeep() - bb.active.size);
-        const del = junk.concat(files.slice(0, Math.max(0, files.length - room))), rest = files.slice(Math.max(0, files.length - room));
+        const del = junk.concat(due, live.slice(0, Math.max(0, live.length - room))), keepL = live.slice(Math.max(0, live.length - room));
+        const rest = keepL.filter(f => sentAt(f.name)).concat(keepL.filter(f => !sentAt(f.name)));
         try { const est = await navigator.storage.estimate(); let free = est.quota - est.usage; while (free < bbSegMB() * segs * 1e6 && rest.length) { const f = rest.shift(); del.push(f); free += f.size; } } catch {}
         const dir = await bbDir();
-        for (const f of del) await dir.removeEntry(f.name).catch(() => {});
-      } catch {} finally { bbPruning = null; }
+        for (const f of del) await dir.removeEntry(f.name).then(() => { delete bb.sent[f.name]; bb.kept.delete(f.name); }).catch(() => {});
+        for (const n of Object.keys(bb.sent)) if (!all.some(f => f.name === n) && !bb.active.has(n)) delete bb.sent[n]; // 이미 없는 파일
+        store.set('bb.sent', bb.sent); store.set('bb.kept', [...bb.kept].slice(-200));
+      } catch {} finally { bbPruning = null; bbSentSched(); }
     })();
   }
   // 저장된 파일 목록 (오래된 것부터). 쓰는 중인 파일은 크기를 못 읽을 수 있음
@@ -5329,15 +5336,18 @@
   function bbListRender() {
     const box = $('#bbList'), files = bb.listFiles || [], sel = bb.sel, keep = bbKeep();
     const total = files.reduce((s, f) => s + f.size, 0), can = files.filter(f => !bb.active.has(f.name)).length;
-    const tools = sel ? `<button class="bb-tb danger" data-bb="delsel"${sel.size ? '' : ' disabled'}>🗑 선택 삭제 (${sel.size})</button><button class="bb-tb" data-bb="selx">취소</button>`
-      : can ? '<button class="bb-tb" data-bb="sel">☑ 선택</button><button class="bb-tb danger" data-bb="delall">🗑 전체 삭제</button>' : '';
+    const dis = n => n && !bb.saving ? '' : ' disabled';
+    const tools = sel ? `<button class="bb-tb" data-bb="savesel"${dis(sel.size)}>🖼 선택 이동 (${sel.size})</button><button class="bb-tb danger" data-bb="delsel"${dis(sel.size)}>🗑 선택 삭제 (${sel.size})</button><button class="bb-tb" data-bb="selx">취소</button>`
+      : can ? `<button class="bb-tb" data-bb="sel"${dis(1)}>☑ 선택</button><button class="bb-tb" data-bb="saveall"${dis(1)}>🖼 전체 이동</button><button class="bb-tb danger" data-bb="delall"${dis(1)}>🗑 전체 삭제</button>` : '';
     const rows = files.map(f => {
       const s = bbSpan(f), min = Math.max(0, Math.round((s.end - f.start) / 60000)), on = sel && sel.has(f.name);
       const info = `<div class="t"><b>${s.txt}</b><small>${min}분${f.size ? ' · ' + bbSize(f.size) : ''} · ${f.name.endsWith('.mp4') ? 'MP4' : 'WEBM'}</small></div>`;
       if (s.now) return `<div class="bb-row" data-name="${esc(f.name)}">${sel ? '<span class="bb-ck off"></span>' : ''}${info}<span class="now">● 녹화 중</span></div>`;
       if (sel) return `<div class="bb-row pick${on ? ' on' : ''}" data-bb="pick" data-name="${esc(f.name)}"><span class="bb-ck">✓</span>${info}</div>`;
-      const kept = bb.kept.has(f.name);
-      return `<div class="bb-row" data-name="${esc(f.name)}">${info}<button data-bb="play">▶ 재생</button><button data-bb="save" class="${kept ? 'kept' : ''}">${kept ? '✓ 갤러리에 있음' : '🖼 갤러리로 이동'}</button><button data-bb="delone" class="del" title="지우기">🗑</button></div>`;
+      // 보낸 영상: 흐리게 + 몇 분 뒤 앱에서 지워지는지 (누르면 다시 보냄)
+      const kept = bb.kept.has(f.name), at = bb.sent[f.name], left = at ? Math.max(1, Math.ceil((at + BB_SENT_MS - Date.now()) / 60000)) : 0;
+      const sv = at ? `✓ 보냄 · ${left}분 뒤 앱에서 지움` : kept ? '✓ 갤러리에 있음' : '🖼 갤러리로 이동';
+      return `<div class="bb-row${at ? ' sent' : ''}" data-name="${esc(f.name)}">${info}<button data-bb="play">▶ 재생</button><button data-bb="save" class="${kept ? 'kept' : ''}"${bb.saving ? ' disabled' : ''}>${sv}</button><button data-bb="delone" class="del" title="지우기">🗑</button></div>`;
     });
     // 남은 공간: 지금 화질의 10분 영상이 몇 개 더 들어가는지. 5개보다 적으면 주황색 (곧 오래된 영상부터 지워짐)
     const fr = bb.listFree, segB = bbSegMB() * 1e6, more = fr == null ? 0 : Math.floor(fr / segB);
@@ -5355,8 +5365,8 @@
     if (!(await appAsk({ icon: '🗑️', danger: true, title, text, yes: '지우기', no: '취소' }))) return;
     bbPlayClose();
     const dir = await bbDir(); let n = 0;
-    for (const f of fs) { try { await dir.removeEntry(f.name); n++; bb.kept.delete(f.name); } catch {} }
-    store.set('bb.kept', [...bb.kept].slice(-200));
+    for (const f of fs) { try { await dir.removeEntry(f.name); n++; bb.kept.delete(f.name); delete bb.sent[f.name]; } catch {} }
+    store.set('bb.kept', [...bb.kept].slice(-200)); store.set('bb.sent', bb.sent);
     bb.sel = null; await bbListOpen();
     bbMsg(`🗑️ ${n}개를 지웠어요`, 2000);
   }
@@ -5375,17 +5385,46 @@
     if (bb.playUrl) { URL.revokeObjectURL(bb.playUrl); bb.playUrl = null; }
   }
   // 🖼 갤러리로 이동: 다운로드 폴더로 내보냄 → 갤러리에서 보임 (이름: 블박_20261205_213000.mp4)
-  async function bbSave(name, btn) {
+  //   앱 안의 원본은 30분 뒤 지움 (크롬은 다운로드가 끝났는지 알려 주지 않아서, 바로 지우면 실패했을 때 영상이 사라질 수 있음)
+  async function bbSave(name, many) {
     try {
       const f = await bbFileOf(name), url = URL.createObjectURL(f);
       const a = document.createElement('a'); a.href = url; a.download = name.replace(BB_RE, '블박_$1_$2.$3');
       document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      setTimeout(() => URL.revokeObjectURL(url), 120000);
       bb.kept.add(name); store.set('bb.kept', [...bb.kept].slice(-200));
-      if (btn) { btn.textContent = '✓ 갤러리에 있음'; btn.classList.add('kept'); }
-      bbMsg('🖼 갤러리로 보냈어요 (다운로드 폴더)', 2500);
-    } catch (e) { bbMsg('⚠ 갤러리로 보내지 못했어요: ' + bbErrText(e), 5000); }
+      bb.sent[name] = Date.now(); store.set('bb.sent', bb.sent); bbSentSched();
+      if (!many) { bbListRender(); bbMsg('🖼 갤러리로 보냈어요 (다운로드 폴더)\n앱 안의 원본은 30분 뒤 지워져요', 4000); }
+      return true;
+    } catch (e) { if (!many) bbMsg('⚠ 갤러리로 보내지 못했어요: ' + bbErrText(e), 5000); return false; }
   }
+  // 선택 이동 · 전체 이동: 하나씩 차례로 (한꺼번에 보내면 크롬이 막을 수 있음)
+  async function bbSaveMany(names, kind) {
+    if (bb.saving) return;
+    const fs = (bb.listFiles || []).filter(f => names.includes(f.name) && !bb.active.has(f.name) && (kind === 'sel' || !bb.kept.has(f.name)));
+    if (!fs.length) { bbMsg(kind === 'all' ? '보낼 영상이 없어요 (모두 갤러리로 보냈어요)' : '보낼 영상을 골라 주세요', 2500); return; }
+    const size = bbSize(fs.reduce((t, f) => t + f.size, 0));
+    if (!(await appAsk({ icon: '🖼', title: `영상 ${fs.length}개를 갤러리로 보낼까요?`, yes: '보내기', no: '취소',
+      text: `약 ${size}이에요. 하나씩 차례로 보내요.${fs.length > 1 ? '\n크롬이 "여러 파일 다운로드"를 물으면 [허용]을 눌러 주세요.' : ''}\n보낸 영상은 30분 뒤 앱 안에서 지워져요. 그 전에 갤러리에 들어왔는지 확인해 주세요.` }))) return;
+    bb.saving = true; bb.sel = null; bbListRender();
+    let ok = 0;
+    try {
+      for (let i = 0; i < fs.length; i++) {
+        bbMsg(`🖼 갤러리로 보내는 중 ${i + 1}/${fs.length}…`);
+        if (await bbSave(fs[i].name, true)) ok++;
+        if (i < fs.length - 1) await new Promise(r => setTimeout(r, 1200));
+      }
+    } finally { bb.saving = false; bbListRender(); }
+    bbMsg(ok === fs.length ? `🖼 ${ok}개를 갤러리로 보냈어요 (다운로드 폴더)\n앱 안의 원본은 30분 뒤 지워져요` : `⚠ ${fs.length}개 중 ${ok}개만 보냈어요. 나머지는 다시 보내 주세요`, 5000);
+  }
+  // 보낸 지 30분이 되는 때에 맞춰 원본 지우기 예약 (앱을 껐다 켜도 이어서)
+  function bbSentSched() {
+    clearTimeout(bb.sentT); bb.sentT = null;
+    const ts = Object.values(bb.sent).filter(t => typeof t === 'number'); if (!ts.length) return;
+    const wait = Math.max(5000, Math.min(...ts) + BB_SENT_MS - Date.now() + 1000);
+    bb.sentT = setTimeout(async () => { bb.sentT = null; await bbPrune(); if (!$('#bbList').hidden && !bb.saving) bbListOpen(); }, Math.min(wait, 2 ** 31 - 1));
+  }
+  bbSentSched();
   $('#bb').addEventListener('click', async e => {
     const b = e.target.closest('[data-bb]'); if (!b) return;
     const a = b.dataset.bb, row = b.closest('.bb-row'), name = row && row.dataset.name;
@@ -5403,7 +5442,9 @@
     else if (a === 'dim') bbDimOn();
     else if (a === 'play' && name) bbPlayOpen(name);
     else if (a === 'playx') bbPlayClose();
-    else if (a === 'save' && name) bbSave(name, b);
+    else if (a === 'save' && name) bbSave(name);
+    else if (a === 'savesel' && bb.sel) bbSaveMany([...bb.sel], 'sel');
+    else if (a === 'saveall') bbSaveMany((bb.listFiles || []).map(f => f.name), 'all');
     else if (a === 'exit') { if (await bbLeaveOk()) setMode('cctv'); }
   });
   // 화면 보호·인트로: 누르면 그것만 닫힘 (아래 버튼이 같이 눌리지 않게)
@@ -5418,7 +5459,7 @@
     $$('#bbOvSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbov === bbOv()));
     // 저장 용량 설명: 고른 화질에 맞춘 GB
     const gb = BB_KEEPS.map(k => (k * bbSegMB() / 1000).toFixed(1)).join('·');
-    $('#bbKeepTxt').textContent = `10분짜리 영상을 6·12·24·36개(${bbRes()}p로 약 ${gb}GB)까지 남기고, 넘으면 가장 오래된 것부터 지워요. 휴대폰 저장공간이 모자라면 그 전에 오래된 것부터 지워요. 목록에서 🖼 갤러리로 이동한 영상은 다운로드 폴더(갤러리)에 따로 있어서 지워지지 않아요.`;
+    $('#bbKeepTxt').textContent = `10분짜리 영상을 6·12·24·36개(${bbRes()}p로 약 ${gb}GB)까지 남기고, 넘으면 가장 오래된 것부터 지워요. 휴대폰 저장공간이 모자라면 그 전에 오래된 것부터 지워요. 목록에서 🖼 갤러리로 이동한 영상은 다운로드 폴더(갤러리)에 따로 있어서 지워지지 않아요. (앱 안의 원본은 보낸 지 30분 뒤 지워요)`;
     $$('#bbKeepSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbkeep === bbKeep()));
     $$('#bbDelSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbdel === bbDelDays));
     if (!navigator.storage || !navigator.storage.getDirectory) return;
@@ -7332,7 +7373,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-30'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-31'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
