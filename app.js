@@ -5188,11 +5188,14 @@
     if (Date.now() - bb.dimMoved > 60000) { bb.dimMoved = Date.now(); t.style.left = (6 + Math.random() * 70) + '%'; t.style.top = (6 + Math.random() * 80) + '%'; }
   }
   // 인트로 (처음 들어갈 때만, 약 2초): 그동안 뒤에서 카메라가 켜짐. 누르면 건너뜀
-  function bbIntro() {
-    try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch {}
+  //   폰의 '애니메이션 줄이기'가 켜져 있어도 보여줌. 화면이 가로로 도는 동안은 검은 화면으로 멈춰 있다가 다 돌면 시작
+  function bbIntro(turning) {
+    const el = $('#bbIntro');
     $('#bbIntroSub').textContent = `● REC READY · ${bbRes()}p`;
-    $('#bbIntro').hidden = false; // 숨겨 있다가 보이면 애니메이션이 처음부터 다시 돌아감
-    clearTimeout(bb.introT); bb.introT = setTimeout(bbIntroEnd, 2100);
+    el.classList.add('wait'); el.hidden = false; // 숨겨 있다가 보이면 애니메이션이 처음부터 다시 돌아감
+    clearTimeout(bb.introT); bb.introT = setTimeout(bbIntroEnd, 3500); // 혹시 못 넘어가도 끝나게
+    const go = () => { if (el.hidden || !el.classList.contains('wait')) return; el.classList.remove('wait'); clearTimeout(bb.introT); bb.introT = setTimeout(bbIntroEnd, 2100); };
+    Promise.race([turning, new Promise(r => setTimeout(r, 900))]).then(() => requestAnimationFrame(() => requestAnimationFrame(go)));
   }
   function bbIntroEnd() { clearTimeout(bb.introT); bb.introT = null; const el = $('#bbIntro'); if (el) el.hidden = true; }
   // 화면 켜 둠 (녹화 중 화면이 꺼지면 녹화도 멈추므로)
@@ -5219,8 +5222,8 @@
   // 블박 화면 열기 (render가 부름. 여러 번 불려도 됨)
   async function bbOpen() {
     if (!bb.open) {
-      bb.open = true; bbLand(); bb.touch = Date.now();
-      if (!bb.want) bbIntro(); // 음성 '블박 녹화'·다시 돌아올 때는 인트로 없이 바로
+      bb.open = true; const turning = bbLand(); bb.touch = Date.now();
+      if (!bb.want) bbIntro(turning); // 음성 '블박 녹화'·다시 돌아올 때는 인트로 없이 바로
       // 블박 중엔 뒤에서 하던 일(사고·정체·충전소 받기, 위치 따라가기)을 모두 쉼 → 배터리·열·데이터 아낌
       trafficStop(); evBgStop(); trkStop();
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // 브라우저가 공간이 모자랄 때 멋대로 지우지 않게
@@ -7261,7 +7264,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-25'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-27'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
