@@ -211,6 +211,16 @@
   #player, #feed .card, #cams { scroll-margin-top: calc(var(--toph, 0px) + var(--favh, 0px) + 8px); } /* 고정된 즐겨찾기에 가려지지 않게 */
   .sec-title { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
   .sec-title small { color: var(--muted); font-weight: 500; }
+  /* 메인 즐겨찾기 제목 = 버튼: 크게, 누르면 ⭐ 즐겨찾기 화면에서 모두 재생 */
+  .sec-title.fav-all { width: 100%; min-height: 40px; padding: 6px 12px; margin-bottom: 8px; font-size: 16px; font-weight: 800; font-family: inherit;
+    background: rgba(245, 179, 1, .14); border: 1px solid rgba(245, 179, 1, .45); border-radius: 10px; cursor: pointer; text-align: left; }
+  .sec-title.fav-all small { font-size: 13px; }
+  .sec-title.fav-all .go { margin-left: auto; font-size: 14px; font-weight: 800; color: var(--accent); white-space: nowrap; }
+  .sec-title.fav-all:active { transform: scale(.98); }
+  /* ⭐ 즐겨찾기 화면: 위 즐겨찾기 줄은 숨기고, 카드 위에 제목 줄 */
+  body.favview #favs { display: none; }
+  .feed-head { padding: 4px 4px 2px; font-size: 16px; font-weight: 800; color: var(--accent); }
+  .feed-head small { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 4px; }
   .favs-empty { color: var(--muted); font-size: 13px; line-height: 1.5; }
 
   /* ===== 영상 카드: 영상 위에 반투명 표시 ===== */
@@ -538,7 +548,8 @@
   .hw-place .w3 { font-size: 14px; font-weight: 700; margin-top: 2px; }
   /* 위 메뉴·즐겨찾기 칸 아래로 (위쪽 줄이 늘어도 가려지지 않게) */
   .hw-nt { top: max(27%, calc(var(--toph, 0px) + var(--favh, 0px) + 14px)); } .hw-st { bottom: calc(26px + env(safe-area-inset-bottom)); }
-  .hw-card { position: absolute; left: 16px; right: 16px; top: 52%; transform: translateY(-50%); padding: 12px 14px; border-radius: 16px; background: var(--homebox);
+  /* 가운데 안전운전 카드: 52% 높이에 가운데 맞춤. 위 날씨(수도권) 글자와 겹치면 그 아래로 (높이는 app.js가 재서 --hwnt·--hwcard) */
+  .hw-card { position: absolute; left: 16px; right: 16px; top: max(calc(52% - var(--hwcard, 0px) / 2), calc(max(27%, calc(var(--toph, 0px) + var(--favh, 0px) + 14px)) + var(--hwnt, 0px) + 8px)); padding: 12px 14px; border-radius: 16px; background: var(--homebox);
     border: 1px solid var(--homeline); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; cursor: pointer; color: var(--homecopy1); word-break: keep-all; }
   .hw-card .c1 { font-family: "Gowun Batang", "Nanum Myeongjo", serif; font-size: 13px; }
   .hw-card .c2 { font-family: "Gowun Batang", "Nanum Myeongjo", serif; font-size: 23px; font-weight: 700; color: var(--homecopy2); margin-top: 2px; }
@@ -1468,6 +1479,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1205-19" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1205-20" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

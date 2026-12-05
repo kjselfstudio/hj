@@ -375,13 +375,16 @@
   const lastRoute = store.get(LS.lastRoute, {}, isObj);
   const saveMenus = () => store.set(LS.menus, state.menus);
   const saveStars = () => store.set(LS.stars, state.stars);
-  const isMenuView = () => state.view.startsWith('m');
+  // 메뉴 화면 = 광주 메뉴처럼 영상 카드가 늘어서서 같이 재생되는 화면 ('m0'… 내 메뉴, 'fav' ⭐ 즐겨찾기)
+  const isMenuView = () => state.view.startsWith('m') || state.view === 'fav';
   // 기본 '광주 · 호남고속도로' 메뉴 (광주영업소·산월·동림 등) 자리. 없으면 -1
   const honamMenu = () => { const i = state.menus.findIndex(m => m.sub === '호남고속도로'); return i >= 0 ? i : state.menus.findIndex(m => m.name === '광주' && m.sub !== '순환도로'); };
   // '광주 · 순환도로' 메뉴 (산월IC·서창IC·서광주역교차로·풍암IC) 자리. 없으면 -1
   const ringMenu = () => state.menus.findIndex(m => m.sub === '순환도로');
   const isHome = () => state.view === 'home';
-  const menu = () => state.menus[+state.view.slice(1)];
+  // ⭐ 즐겨찾기 화면의 목록은 CCTV 즐겨찾기 그대로 (순서 바꾸기·빼기도 즐겨찾기에 바로)
+  const FAV_MENU = { name: '⭐ 즐겨찾기', fav: true, get items() { return state.stars; }, set items(v) { state.stars = v; } };
+  const menu = () => state.view === 'fav' ? FAV_MENU : state.menus[+state.view.slice(1)];
   // CCTV 경로도 광주까지 전체 (전기차·사고정보와 같은 경로)
   const route = () => EV_ROUTES.find(r => r.id === state.view.slice(2));
   // CCTV 경로 방향: 'down' 하행(서울·인천·수원 → 광주) / 'up' 상행(광주 → 서울·인천·수원)
@@ -755,6 +758,8 @@
     else state.stars.push(slim(cam));
     saveStars();
     renderFavs(); refreshStars(); updatePlayerHead(); mapFavPaint();
+    // ⭐ 즐겨찾기 화면이면 카드도 다시 (빼면 카드가 사라짐)
+    if (state.mode === 'cctv' && state.view === 'fav') { renderMenuTools(); renderFeed(); }
   }
   function refreshStars() {
     $$('.cam[data-id]').forEach(el => {
@@ -777,13 +782,21 @@
     rootCss.setProperty('--favh', $('#favs').offsetHeight + 'px');
   }).observe($('.top'));
   new ResizeObserver(() => rootCss.setProperty('--favh', $('#favs').offsetHeight + 'px')).observe($('#favs'));
+  // 메인 화면: 위 날씨(수도권) 글자 높이와 안전운전 카드 높이 → 카드가 날씨 글자를 가리지 않게 (index.html .hw-card)
+  {
+    const nt = $('.hw-nt'), hc = $('.hw-card');
+    if (nt && hc) new ResizeObserver(() => { rootCss.setProperty('--hwnt', nt.offsetHeight + 'px'); rootCss.setProperty('--hwcard', hc.offsetHeight + 'px'); }).observe(nt), new ResizeObserver(() => rootCss.setProperty('--hwcard', hc.offsetHeight + 'px')).observe(hc);
+  }
   function fitFavRows() { // 버튼 한 줄 높이를 재서 2줄 높이로
     const b = $('#favs .cam'); if (!b || !b.offsetHeight) return; // 숨겨져 있으면 다음에
     rootCss.setProperty('--fav2', (b.offsetHeight * 2 + 6 + 2) + 'px');
   }
   function renderFavs() {
     const n = state.stars.length;
-    $('#favs').innerHTML = `<div class="sec-title">⭐ 즐겨찾기 ${n ? `<small>${n}개</small>` : ''}</div>` + (n
+    // 즐겨찾기가 있으면 제목이 버튼: 누르면 ⭐ 즐겨찾기 화면에서 모두 재생
+    $('#favs').innerHTML = (n
+      ? `<button class="sec-title fav-all" data-favall title="즐겨찾기 모두 재생">⭐ 즐겨찾기 <small>${n}개</small><span class="go">▶ 모두 보기</span></button>`
+      : `<div class="sec-title">⭐ 즐겨찾기</div>`) + (n
       ? `<div class="btn-wrap">${state.stars.map(c => camBtn(c, 'favs')).join('')}</div>`
       : `<div class="favs-empty">CCTV 버튼의 ☆를 누르거나, 위 🔍로 검색해서 추가하세요.</div>`);
     markPlaying(); fitFavRows();
@@ -849,6 +862,7 @@
     if (a === 'star' && player.cam) toggleStar(player.cam);
     if (a === 'close') { if (bigEl && $('#player').contains(bigEl)) bigClose(); stopOne(true); $('#player').hidden = true; observeFeed(); }
   });
+  $('#favs').addEventListener('click', e => { if (e.target.closest('[data-favall]')) setView('fav'); });
   document.addEventListener('click', e => {
     const wrap = e.target.closest('.cam[data-id]'); if (!wrap) return;
     const list = wrap.dataset.list, id = wrap.dataset.id;
@@ -940,14 +954,16 @@
       }
       if (!current('feed', n)) return;
     }
-    if (!m.items.length) { feed.innerHTML = `<div class="empty">'${esc(m.name)}' 메뉴가 비어 있어요.<br><button class="btn primary" data-act="add">＋ CCTV 추가</button></div>`; return; }
+    if (!m.items.length) { feed.innerHTML = m.fav ? `<div class="empty">즐겨찾기한 CCTV가 없어요.<br><button class="btn primary" data-act="add">＋ 즐겨찾기 추가</button></div>` : `<div class="empty">'${esc(m.name)}' 메뉴가 비어 있어요.<br><button class="btn primary" data-act="add">＋ CCTV 추가</button></div>`; return; }
     // 영상 위에 반투명 표시: 왼쪽 위 상태·이름, 오른쪽 위 ☆, 왼쪽 아래 노선, 오른쪽 아래 ⋯(위로·아래로·빼기)
-    feed.innerHTML = m.items.map((f, i) => {
+    // ⭐ 즐겨찾기 화면은 맨 위에 제목 줄 (어느 화면인지 알 수 있게)
+    const head = m.fav ? `<div class="feed-head">⭐ 즐겨찾기 <small>${m.items.length}개 · 화면에 보이는 영상이 모두 재생돼요</small></div>` : '';
+    feed.innerHTML = head + m.items.map((f, i) => {
       const more = `<button class="ov br obtn" data-act="more" title="더보기">⋯</button>
         <div class="moremenu" hidden>
           <button data-act="up" ${i === 0 ? 'disabled' : ''}>▲ 위로</button>
           <button data-act="down" ${i === m.items.length - 1 ? 'disabled' : ''}>▼ 아래로</button>
-          <button class="danger" data-act="remove">✕ 빼기</button>
+          <button class="danger" data-act="remove">${m.fav ? '☆ 즐겨찾기에서 빼기' : '✕ 빼기'}</button>
         </div>`;
       if (!f.id) {
         return `<div class="card" data-i="${i}"><div class="screen">
@@ -965,12 +981,13 @@
     observeFeed();
   }
   function renderMenuTools() {
+    if (menu().fav) { $('#menuTools').innerHTML = `<button class="btn primary" data-tool="add">＋ 즐겨찾기 추가</button>`; return; }
     $('#menuTools').innerHTML = `<button class="btn primary" data-tool="add">＋ CCTV 추가</button><button class="btn" data-tool="rename">메뉴 이름 바꾸기</button>` + (state.menus.length > 1 ? `<button class="btn danger" data-tool="delete">메뉴 삭제</button>` : '');
   }
   $('#menuTools').addEventListener('click', e => {
     const t = e.target.closest('[data-tool]'); if (!t) return;
     const m = menu();
-    if (t.dataset.tool === 'add') { openSheet('menu'); return; } // 검색해서 누르면 ✓ 추가, 다시 누르면 빠짐
+    if (t.dataset.tool === 'add') { openSheet(m.fav ? 'star' : 'menu'); return; } // 검색해서 누르면 ✓ 추가, 다시 누르면 빠짐
     if (t.dataset.tool === 'rename') {
       appAsk({ icon: '✏️', title: '메뉴 이름', input: m.name }).then(v => {
         const name = (v || '').trim(); if (!name) return;
@@ -1001,7 +1018,7 @@
     const btn = e.target.closest('[data-act]'); if (!btn) return;
     const act = btn.dataset.act;
     if (act === 'reconnect') return; // 영상 안 '다시 연결'은 플레이어가 처리
-    if (act === 'add') { openSheet('menu'); return; }
+    if (act === 'add') { openSheet(menu().fav ? 'star' : 'menu'); return; }
     if (act === 'reload') { renderFeed(); return; }
     const card = btn.closest('.card'); if (!card) return;
     if (act === 'close') { // ✕: 이 카드 영상만 끔 (스크롤해서 다시 보여도 저절로 안 켬)
@@ -1017,11 +1034,14 @@
       mm.hidden = !open; return;
     }
     if (act === 'star') { toggleStar(items[i]); return; }
+    // ⭐ 즐겨찾기 화면: 빼기 = 즐겨찾기 해제 (카드는 toggleStar가 다시 그림)
+    if (act === 'remove' && menu().fav) { toggleStar(items[i]); return; }
     if (act === 'pick') { pickFor = i; openSheet('pick', items[i].find); return; }
     if (act === 'remove') items.splice(i, 1);
     if (act === 'up' && i > 0) [items[i - 1], items[i]] = [items[i], items[i - 1]];
     if (act === 'down' && i < items.length - 1) [items[i + 1], items[i]] = [items[i], items[i + 1]];
-    saveMenus(); renderFeed();
+    if (menu().fav) { saveStars(); renderFavs(); mapFavPaint(); } else saveMenus();
+    renderFeed();
   });
 
   // ---------- CCTV 경로 화면 ----------
@@ -6759,7 +6779,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-19'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-20'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -8876,7 +8896,7 @@
       $('#routeChips').hidden = true;
       showBanner('');
       stopFeed(); stopOne(true); cancel('route'); cancel('feed'); stopRouteIncidents();
-      document.body.classList.remove('home'); applyTheme();
+      document.body.classList.remove('home', 'favview'); applyTheme();
       if (evMode) evOpen(); else { evStop(); evBgKick(); if (incMode) incOpen(); else if (jamMode) jamOpen(); else if (foodMode) foodOpen(); else if (ordMode) ordOpen(); else mapOpen(); }
       return;
     }
@@ -8885,6 +8905,8 @@
     renderMenus();
     const menuMode = isMenuView(), home = isHome();
     document.body.classList.toggle('home', home); applyTheme();
+    // ⭐ 즐겨찾기 화면: 위 즐겨찾기 줄은 숨김 (아래 카드에 다 있으므로)
+    document.body.classList.toggle('favview', state.view === 'fav');
     if (home) homeWx(); // 메인 화면 날씨 (저장된 것으로 바로, 오래됐으면 새로)
     if (home && carNew.ready && !carNew.home) carNew(); carNew.home = home; // 메인 화면에 들어올 때마다 새 차
     stopOne(true);
