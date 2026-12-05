@@ -282,7 +282,10 @@
   .sheet-top { padding: 10px 12px; padding-top: calc(10px + env(safe-area-inset-top)); border-bottom: 1px solid var(--line);
     display: flex; flex-direction: column; gap: 10px; }
   .sheet-row { display: flex; gap: 8px; align-items: center; }
-  .sheet-row h2 { flex: 1; margin: 0; font-size: 17px; }
+  .sheet-row h2 { flex: 1; min-width: 0; margin: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 검색 창 ‹ 뒤로: 완료와 같이 창을 닫음 (즐겨찾기는 누를 때 이미 저장됨) */
+  .sheet-row .btn.back { flex: none; padding: 9px 10px 9px 8px; font-weight: 700; }
+  .sheet-row #closeSheet { flex: none; }
   .seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .seg button { flex: 1; background: none; border: 0; padding: 8px 14px; color: var(--muted); }
   .seg button.on { background: var(--panel2); color: var(--text); font-weight: 700; }
@@ -1379,6 +1382,7 @@
 <div class="sheet" id="sheet">
   <div class="sheet-top">
     <div class="sheet-row">
+      <button class="btn back" id="backSheet" title="뒤로 (들어오기 전 화면으로)">‹ 뒤로</button>
       <h2 id="sheetTitle">검색</h2>
       <button class="btn primary" id="closeSheet">완료</button>
     </div>
@@ -5687,7 +5691,7 @@
     // 📍 내 주변은 열 때마다 꺼진 채로
     sheetMode = mode; searchZAsked.clear(); nearReset();
     if (!side) { stopFeed(); if (player.handle) { player.handle.destroy(); player.handle = null; } }
-    $('#sheetTitle').textContent = mode === 'food' ? '🍴 휴게소 즐겨찾기' : mode === 'ev' ? '⚡ 충전소 즐겨찾기' : mode === 'star' ? '⭐ CCTV 즐겨찾기에 추가' : mode === 'pick' ? `'${menu().items[pickFor].find}' 대신 고르기` : `'${menu().name}'에 추가`;
+    $('#sheetTitle').textContent = mode === 'food' ? '🍴 휴게소 즐겨찾기' : mode === 'ev' ? '⚡ 충전소 즐겨찾기' : mode === 'star' ? '⭐ CCTV 즐겨찾기' : mode === 'pick' ? `'${menu().items[pickFor].find}' 대신 고르기` : `'${menu().name}'에 추가`;
     $('#roadType').hidden = side;
     nearBarSet();
     $('#q').placeholder = mode === 'food' ? '휴게소 이름 (예: 안성, 정읍, 호남선)' : mode === 'ev' ? '휴게소 이름 (예: 안성, 행담도, 백양사)' : '이름 검색 (예: 판교, 호남선 산월, 터널)';
@@ -5710,6 +5714,7 @@
   }
   $('#openSearch').addEventListener('click', () => openSheet(state.mode === 'ev' ? 'ev' : state.mode === 'food' ? 'food' : 'star'));
   $('#closeSheet').addEventListener('click', () => closeSheet(false));
+  $('#backSheet').addEventListener('click', () => closeSheet(false));
   // ---------- 휴대폰 뒤로 가기 ----------
   // 열린 창(검색 창·지도 아래 창) 닫기 → 메인 화면으로 → 그다음에 앱이 닫힘.
   // 방법: 앱 안에서 되돌아갈 것이 있는 동안만 기록에 '덫' 한 칸을 올려 둠. 뒤로 가기가 그 칸을 지나가면 앱이 한 단계 되돌리고,
