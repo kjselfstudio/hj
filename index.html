@@ -432,6 +432,7 @@
   .vc-mic { position: relative; width: 104px; height: 104px; margin: 6px auto 14px; }
   .vc-mic button { position: relative; z-index: 1; width: 104px; height: 104px; border-radius: 50%; border: 0; font-size: 44px; line-height: 1;
     background: radial-gradient(circle at 35% 30%, #2c9cbd, #0e6684 62%, #0a4d64); box-shadow: 0 8px 24px rgba(14,102,132,.4); transition: background .25s, transform .25s; }
+  .vc-mic button { display: flex; align-items: center; justify-content: center; padding: 0; } /* 마이크 그림을 가운데로 */
   .vc-mic button .vc-ic { width: 48px; height: 48px; }
   .vc-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #1d8db0; opacity: 0; }
   .vc-ov.listen .vc-ring { animation: vcRing 1.8s ease-out infinite; }
@@ -1714,6 +1715,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-11" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-12" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
