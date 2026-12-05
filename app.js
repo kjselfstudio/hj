@@ -5357,8 +5357,9 @@
     const tools = sel ? `<button class="bb-tb" data-bb="locksel"${dis(sel.size)}>🔒 선택 보호 (${sel.size})</button><button class="bb-tb" data-bb="savesel"${dis(sel.size)}>🖼 선택 이동 (${sel.size})</button><button class="bb-tb danger" data-bb="delsel"${dis(sel.size)}>🗑 선택 삭제 (${sel.size})</button><button class="bb-tb" data-bb="selx">취소</button>`
       : can ? `<button class="bb-tb" data-bb="sel"${dis(1)}>☑ 선택</button><button class="bb-tb" data-bb="saveall"${dis(1)}>🖼 전체 이동</button><button class="bb-tb danger" data-bb="delall"${dis(1)}>🗑 전체 삭제</button>` : '';
     const rows = files.map(f => {
-      const s = bbSpan(f), min = Math.max(0, Math.round((s.end - f.start) / 60000)), on = sel && sel.has(f.name);
-      const info = `<div class="t"><b>${s.txt}</b><small>${min}분${f.size ? ' · ' + bbSize(f.size) : ''} · ${f.name.endsWith('.mp4') ? 'MP4' : 'WEBM'}</small></div>`;
+      // 길이: 1분 안 되면 초로 (9초짜리가 '0분'으로 나오던 것), 그 위로는 분
+      const s = bbSpan(f), sec = Math.max(0, Math.round((s.end - f.start) / 1000)), len = sec < 60 ? `${sec}초` : `${Math.round(sec / 60)}분`, on = sel && sel.has(f.name);
+      const info = `<div class="t"><b>${s.txt}</b><small>${len}${f.size ? ' · ' + bbSize(f.size) : ''} · ${f.name.endsWith('.mp4') ? 'MP4' : 'WEBM'}</small></div>`;
       const lk = bb.lock.has(f.name), lkBtn = `<button data-bb="lock" class="lk${lk ? ' on' : ''}" title="${lk ? '보호 풀기' : '보호 (지워지지 않게)'}">${lk ? '🔒 보호 중' : '🔓 보호'}</button>`;
       if (s.now) return `<div class="bb-row${lk ? ' locked' : ''}" data-name="${esc(f.name)}">${sel ? '<span class="bb-ck off"></span>' : ''}${info}<span class="now">● 녹화 중</span>${sel ? '' : lkBtn}</div>`; // 녹화 중인 파일도 보호 가능 (사고 났을 때)
       if (sel) return `<div class="bb-row pick${on ? ' on' : ''}${lk ? ' locked' : ''}" data-bb="pick" data-name="${esc(f.name)}"><span class="bb-ck">✓</span>${info}${lk ? '<span class="lkb">🔒</span>' : ''}</div>`;
@@ -7411,7 +7412,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-36'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-37'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
