@@ -360,6 +360,10 @@
     48% { transform: translate(-46px, 2px); } 52% { transform: translate(-46px, 2px) scaleX(-1); } 78% { transform: translate(-20px, 4px) scaleX(-1); }
     94% { transform: translate(0, 0) scaleX(-1); } 100% { transform: translate(0, 0); } }
   .mv .lbl.lm.alive .lm-hop { animation: mvDogHop .15s ease-in-out 14 alternate; } @keyframes mvDogHop { to { transform: translateY(-2.5px); } }
+  .mv .lbl.lm .lm-wh { animation: mvLmWh 9s linear infinite; } @keyframes mvLmWh { to { transform: rotate(360deg); } }
+  .mv .lbl.lm.alive .lm-wh { animation-duration: 1.1s; }
+  .mv .lbl.lm .lm-sp { animation: mvSpHop 3.4s ease-in-out infinite; } @keyframes mvSpHop { 0%, 70%, 86%, 100% { transform: translateY(0); } 78% { transform: translateY(-3px); } 92% { transform: translateY(-1.8px); } }
+  .mv .lbl.lm.alive .lm-sp { animation: mvSpHop2 .42s ease-in-out 6; } @keyframes mvSpHop2 { 50% { transform: translateY(-4px); } }
   .mv .lbl.lm .lm-bub { opacity: 0; pointer-events: none; } .mv .lbl.lm .lm-bub text { font-size: 12px; }
   .mv .lbl.lm.alive .lm-bub { animation: mvLmBub 2.6s ease-out forwards; } @keyframes mvLmBub { 0% { opacity: 0; } 12%, 80% { opacity: 1; } 100% { opacity: 0; } }
   .mv-ddw { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; animation: mvDdIn .35s ease-out; }
@@ -501,7 +505,9 @@
   // 광주 지도 표시 지점 [이름, 위도, 경도, 아이콘] (집·자동차매매단지는 아래 랜드마크로)
   const GJ_POI = [['광주시청', 35.1601, 126.8515, '🏛']];
   // 랜드마크: 친구가 자주 가는 곳·추억의 장소. 도드람처럼 입체 건물(그보다 작게) + 이름 리본, 누르면 흔들리며 한마디.
-  // k = 건물 모양 (LM_KIND), on = 넣을 지도. 수도권·전국 지도에는 넣지 않음 (넓은 지도에 다 모이면 복잡해서. 전국은 도드람만)
+  // k = 건물 모양 (LM_KIND), on = 넣을 지도. 수도권 지도에는 넣지 않음 (넓은 지도에 다 모이면 복잡해서)
+  // 전국 지도는 도드람과 방앗간 두 곳만. 방앗간은 도드람처럼 점에서 점선을 빼고 건물은 옆 빈 곳(서해 쪽)에:
+  //   off = 점에서 건물(앞 모서리 바닥)까지 화면 px, lead = 점선 끝. ddLike = 시설 화면에서는 도드람처럼 숨김 (날씨 화면에서는 보임)
   // pinK: 그 지도에서 1km가 pinK px보다 작게 보일 때(멀리 볼 때)는 작은 핀, 확대하면 입체 건물
   // grp: 600m밖에 안 떨어진 엠파크·테크베이 M2는 멀리 볼 때 whole(합친 이름) 하나만, 두 건물이 겹치지 않을 만큼 확대하면 둘로
   const LM = [
@@ -514,13 +520,21 @@
     { n: '고마운 병원', at: [37.54253, 126.83997], k: 'hosp', on: ['seoul'] }, // 강서구 강서로 178
     { n: '추억의 응암동', at: [37.59633, 126.92411], k: 'house', on: ['seoul'] }, // 은평구 응암동 가운데
     { n: 'HOME', at: [35.18663, 126.83777], k: 'home', on: ['gwangju'] },
-    { n: '자동차매매단지', at: [35.1139, 126.8545], k: 'car', on: ['gwangju'], pinK: { gwangju: 12 } } // 회재유통길 78. 집과 8km라 처음 화면에선 핀
+    { n: '자동차매매단지', at: [35.1139, 126.8545], k: 'car', on: ['gwangju'], pinK: { gwangju: 12 } }, // 회재유통길 78. 집과 8km라 처음 화면에선 핀
+    // 방앗간 ("참새가 방앗간을 그냥 지나치랴": 지날 때마다 꼭 들러 볼일 보고 씻고 가는 졸음쉼터)
+    // 장성졸음쉼터: 호남고속도로 장성읍 유탕리 (천안·순천 방향 같은 자리). 건물은 왼쪽 아래 (영광·고창 쪽 빈 땅)
+    { n: '장성 방앗간', at: [35.3157, 126.7936], k: 'mill', on: ['korea'], off: [-60, 22], lead: [-30, 12], ddLike: true },
+    // 서김제졸음쉼터: 서해안고속도로 김제시 청하면 (서울·목포 방향 가운데). 건물은 왼쪽 위 (새만금 바다 위, 군산 이름 왼쪽)
+    { n: '서김제 방앗간', at: [35.8724, 126.8422], k: 'giwa', on: ['korea'], off: [-74, -16], lead: [-34, -14], ddLike: true }
   ];
   // 모양별 [리본 색, 글자 색, 누르면 하는 말, 핀 아이콘, 건물 높이(px, 말풍선 자리)]
   const LM_KIND = { car: ['#EF9F27', '#412402', '오늘은 몇 대? 🚗', '🚗', 70], wh: ['#888780', '#fff', '오늘도 물류 풀가동 🚚', '🚚', 50],
     port: ['#378ADD', '#fff', '바다 건너 잘 가라 🚢', '🚢', 54], hosp: ['#1D9E75', '#fff', '허리 튼튼, 감사합니다 💪', '🏥', 62],
     stn: ['#0052A4', '#fff', '여기서 반경 50km 📡', '🚉', 46],
-    home: ['#D4537E', '#fff', '오늘도 수고했어요 🏡', '🏠', 84], house: ['#FAC775', '#633806', ['그 시절 그 골목 🌳', '보고 싶다, 우리 강아지 🐾', '거기선 아프지 말고 뛰어놀아 🐶'], '🏡', 50] };
+    home: ['#D4537E', '#fff', '오늘도 수고했어요 🏡', '🏠', 84],
+    mill: ['#EF9F27', '#412402', ['참새가 방앗간을 그냥 지나칠쏘냐 🐦', '아~ 시원하다 😌', '볼일 보고 세수하고, 다시 출발! 🚗'], '🐦', 50],
+    giwa: ['#5F5E5A', '#fff', ['참새가 방앗간을 그냥 지나칠쏘냐 🐦', '시원하게 씻고 가요 💦', '짹짹! 쉬었다 가요 😴'], '🐦', 52],
+    house: ['#FAC775', '#633806', ['그 시절 그 골목 🌳', '보고 싶다, 우리 강아지 🐾', '거기선 아프지 말고 뛰어놀아 🐶'], '🏡', 50] };
   const LM_3D = 8;
   const layers = {}, fits = {}, bounds = {};
   let labels = [];
@@ -683,7 +697,8 @@
     if (!camsDone && ctx.cams) { const list = ctx.cams(); if (list) { camsDone = true; addCamLabels(list); } } // CCTV 목록은 늦게 올 수 있음
     if (!restsDone && ctx.rests) { restsDone = true; addRestLabels(ctx.rests() || []); }
     if (!roadsDone && ctx.roadLines) { roadsDone = true; addRoadLabels(ctx.roadLines() || []); }
-    if (!arrowsDone && ctx.arrowLines) { arrowsDone = true; addArrowLabels(ctx.arrowLines() || []); }
+    // 방향 화살표: 처음 한 번, 그리고 도로 모양이 다시 계산되면(CCTV 목록이 와서) 새로
+    if (ctx.arrowLines) { const ak = ctx.arrowKey ? ctx.arrowKey() : 1; if (ak !== arrowsKey) { arrowsKey = ak; clearArrows(); addArrowLabels(ctx.arrowLines() || []); } }
     syncIncidents();
   }
   // ---------- 노선 이름(호남선·경부선…): 확대했을 때만, 경로선을 따라 기울여서. 가장 낮은 순위라 다른 이름표와 겹치면 숨김, 누를 수 없음 ----------
@@ -730,16 +745,29 @@
     labels.sort((a, b) => b.pri - a.pri);
     if (W) layout();
   }
-  // ---------- 방향 화살표 (지금은 광주 제2순환도로만): 고른 하행/상행 쪽을 가리킴 ----------
-  // 선을 따라 가장 촘촘한 간격(AR_STEP km)으로 자리를 찍고, 노선 이름처럼 확대할수록 촘촘하게 (화면에서 약 AR_GAP px 간격).
-  // 가장 낮은 순위라 CCTV·IC 등과 겹치면 숨김, 누를 수 없음. 하행/상행을 바꾸면 layout에서 뒤집음
-  let arrowsDone = false;
-  const AR_STEP = 0.25, AR_GAP = 70;
+  // ---------- 방향 화살표 (모든 경로선 + 광주 제2순환도로): 고른 하행/상행 쪽을 가리킴 ----------
+  // 선을 따라 지도마다 가장 촘촘한 간격(AR_STEP km)으로 자리를 찍고, 노선 이름처럼 확대할수록 촘촘하게 (화면에서 약 AR_GAP px 간격).
+  // 가장 낮은 순위라 CCTV·IC 등과 겹치면 숨김, 누를 수 없음. 하행/상행을 바꾸면 layout에서 뒤집음.
+  // 선 목록(ctx.arrowLines)의 점 순서 = 하행(광주 쪽). 도로 모양이 다시 계산되면(ctx.arrowKey가 바뀌면) 화살표도 다시 만듦
+  let arrowsKey = null;
+  const AR_STEP = { korea: 2.5, sudo: 0.7, seoul: 0.35, incheon: 0.35, suwon: 0.35, gwangju: 0.25 }, AR_GAP = 70;
   // 막혔을 때 비켜 보는 거리 (화면 px, 선을 따라)
   const AR_TRY = [0, 14, -14, 28, -28, 42, -42];
   function makeArrow(o) { el('path', { d: 'M-5,-5L5,0L-5,5L-2.2,0Z', transform: `rotate(${o.ang.toFixed(1)})` }, o.g); o.angSet = o.ang; }
+  function clearArrows() {
+    for (const o of labels) if (o.arw && o.g) o.g.remove();
+    labels = labels.filter(o => !o.arw);
+  }
   function addArrowLabels(list) {
-    for (const { pts, layer } of list) {
+    // 여러 경로가 같은 도로를 지나면(서해안선 등) 먼저 넣은 선의 화살표만: 지도마다 반 칸 안에 이미 화살표 자리가 있으면 건너뜀
+    const grids = {};
+    const taken = (layer, x, y, S) => {
+      const g = grids[layer] || (grids[layer] = new Map()), gx = Math.floor(x / S), gy = Math.floor(y / S);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [qx, qy] of g.get((gx + i) * 100003 + gy + j) || []) if (Math.hypot(qx - x, qy - y) < S * 0.5) return true;
+      return false;
+    };
+    const mark = (layer, x, y, S) => { const g = grids[layer], k = Math.floor(x / S) * 100003 + Math.floor(y / S); if (g.has(k)) g.get(k).push([x, y]); else g.set(k, [[x, y]]); };
+    for (const { pts, layers: only } of list) {
       const q = []; for (const [lat, lng] of pts) { const x = px(lng), y = py(lat), l = q[q.length - 1]; if (!l || Math.abs(l[0] - x) + Math.abs(l[1] - y) > 0.01) q.push([x, y]); }
       if (q.length < 2) continue;
       const cum = [0]; for (let i = 1; i < q.length; i++) cum.push(cum[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
@@ -750,14 +778,21 @@
         const i = lo, t = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
         return [q[i - 1][0] + (q[i][0] - q[i - 1][0]) * t, q[i - 1][1] + (q[i][1] - q[i - 1][1]) * t];
       };
-      for (let m = 0, s0 = AR_STEP; s0 + m * AR_STEP < L - AR_STEP / 2; m++) {
-        const s = s0 + m * AR_STEP, [x, y] = at(s), [ax, ay] = at(s - 0.15), [bx, by] = at(s + 0.15);
-        let lv = 0; while (lv < 7 && m % (2 << lv) === 0) lv++; // m이 2^lv로 나뉠수록 넓은 간격의 자리 (0번은 가장 넓음)
-        // ang0: 선을 그린 순서(하행) 쪽. 상행이면 180도 돌림
-        const o = addLabel({ layer, x, y, cls: 'arw', pri: 0.4, minK: 0, kAbs: AR_GAP / (AR_STEP * (1 << lv)), arw: true, make: makeArrow });
-        o.ang0 = Math.atan2(by - ay, bx - ax) * 180 / Math.PI; o.ang = o.ang0; o.w = 14; o.h = 14;
-        // 제자리가 CCTV 등에 막히면 선을 따라 조금씩 비켜 볼 때 씀
-        o.at = at; o.s = s; o.L = L;
+      for (const layer of only || LAYERS) {
+        // 그 지도 범위(조금 넉넉히) 밖의 자리는 만들지 않음 (전국은 모두)
+        const S = AR_STEP[layer], b = BOX[layer], m0 = 0.1, x0 = px(b[0] - m0), x1 = px(b[2] + m0), y0 = py(b[3] + m0), y1 = py(b[1] - m0);
+        for (let m = 0, s0 = S; s0 + m * S < L - S / 2; m++) {
+          const s = s0 + m * S, [x, y] = at(s);
+          if (x < x0 || x > x1 || y < y0 || y > y1 || taken(layer, x, y, S)) continue;
+          mark(layer, x, y, S);
+          const [ax, ay] = at(s - 0.15), [bx, by] = at(s + 0.15);
+          let lv = 0; while (lv < 7 && m % (2 << lv) === 0) lv++; // m이 2^lv로 나뉠수록 넓은 간격의 자리 (0번은 가장 넓음)
+          // ang0: 선을 그린 순서(하행) 쪽. 상행이면 180도 돌림
+          const o = addLabel({ layer, x, y, cls: 'arw', pri: 0.4, minK: 0, kAbs: AR_GAP / (S * (1 << lv)), arw: true, make: makeArrow });
+          o.ang0 = Math.atan2(by - ay, bx - ax) * 180 / Math.PI; o.ang = o.ang0; o.w = 14; o.h = 14;
+          // 제자리가 CCTV 등에 막히면 선을 따라 조금씩 비켜 볼 때 씀
+          o.at = at; o.s = s; o.L = L;
+        }
       }
     }
     labels.sort((a, b) => b.pri - a.pri);
@@ -1644,16 +1679,128 @@
       el('ellipse', { cx: 32.8, cy: -10.2, rx: 1.4, ry: 2.7, fill: '#C98A4B' }, d);
       el('circle', { cx: 29.9, cy: -10.7, r: 0.65, fill: '#2C2C2A' }, d);
       el('circle', { cx: 26.9, cy: -9.4, r: 0.75, fill: '#2C2C2A' }, d);
+    },
+    mill: g => {
+      // 장성 방앗간: 초가집 (둥글게 부푼 볏짚 지붕) + 왼쪽 벽 옆에 도는 물레방아 + 지붕 위 참새
+      // (물레방아를 왼쪽에 둬서 오른쪽으로 오는 점선과 겹치지 않게)
+      const a = 26, b = 18, h = 16;
+      lmBox(g, 0, 0, a, b, h, '#FBF1DD', '#E6CFA2');
+      // 문·창 (오른쪽 면), 작은 창 (왼쪽 면)
+      lmPoly(g, '#8A5A1E', 5, -2.5, 11, -5.5, 11, -15, 5, -12);
+      lmPoly(g, '#B5D4F4', 15, -10.5, 22, -14, 22, -20, 15, -16.5).setAttribute('stroke', '#8A5A1E');
+      lmPoly(g, '#B5D4F4', -5, -7.5, -12, -11, -12, -16, -5, -12.5).setAttribute('stroke', '#8A5A1E');
+      lmRoof(g, a, b, h, 14, 1.3, 0.2, ['#A8742A', '#C9923A', '#E8B44F'], 0.14);
+      // 볏짚 결 (앞 지붕) + 용마름 (꼭대기 새끼줄)
+      const R = lmRoof.last;
+      for (const t of [0.35, 0.65]) lmPath(g, `M${lerp2(R.F, R.R1, t)}Q${lerp2(lerp2(R.F, R.Rt, 0.5), lerp2(R.R1, R.R2, 0.5), t)} ${lerp2(R.Rt, R.R2, t)}`, '#C48A2E', 0.9);
+      lmPath(g, `M${R.R1}L${R.R2}`, '#8A5A1E', 2.4, { 'stroke-linecap': 'round' });
+      // 물레방아: 왼쪽 면과 같은 비스듬한 면에 세운 바퀴 (뒤 테두리를 살짝 비켜 그려 두께), 안쪽 바퀴만 돎
+      // 위에서 물이 들어오는 나무 홈통, 아래 물웅덩이
+      el('path', { d: 'M-46 -1Q-40 -9 -28 -8Q-20 -4 -24 1Q-34 5 -46 -1Z', fill: '#85B7EB' }, g);
+      const wheel = (cx, cy, back) => {
+        const p = el('g', { transform: `matrix(1 0.5 0 1 ${cx} ${cy})` }, g), w = back ? p : el('g', { class: 'lm-wh' }, p), c = back ? '#5A3A12' : '#7A4E1A';
+        el('circle', { r: 11, fill: 'none', stroke: c, 'stroke-width': 2.6 }, w);
+        if (back) return;
+        el('circle', { r: 6.5, fill: 'none', stroke: '#A8722C', 'stroke-width': 1.2 }, w);
+        let d = ''; for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4, cs = Math.cos(q), sn = Math.sin(q); d += `M${(2.5 * cs).toFixed(1)} ${(2.5 * sn).toFixed(1)}L${(12.5 * cs).toFixed(1)} ${(12.5 * sn).toFixed(1)}`; }
+        lmPath(w, d, '#7A4E1A', 1.6, { 'stroke-linecap': 'round' });
+        el('circle', { r: 2.4, fill: '#5A3A12' }, w);
+      };
+      wheel(-31.5, -16.5, true); wheel(-34, -15.5);
+      lmPath(g, 'M-48 -40L-38 -31', '#7A4E1A', 3, { 'stroke-linecap': 'round' });
+      lmSparrow(g, lerp2(R.R1, R.R2, 0.45, true), false, 0);
+    },
+    giwa: g => {
+      // 서김제 방앗간: 돌 기단 위 기와집 (처마 끝이 살짝 들린 지붕) + 앞에 쌀가마니 + 용마루 위 참새 두 마리
+      const a = 28, b = 18;
+      lmBox(g, 0, 0, a, b, 3, '#B4B2A9', '#888780');
+      lmBox(g, 0, -3, a, b, 13, '#FBF3E4', '#E3D3B5');
+      // 기둥 (나무색 세로줄)
+      lmPath(g, `M1 -4V-16M${a - 1} ${-a / 2 - 3.5}V${-a / 2 - 15.5}M-17 -12V-24`, '#8A5A1E', 1.4);
+      // 두 짝 나무문 + 창살 창
+      lmPoly(g, '#8A5A1E', 6, -6, 14, -10, 14, -18.5, 6, -14.5);
+      lmPath(g, 'M10 -8V-16.5', '#5A3A12', 0.8);
+      lmPoly(g, '#F1E6CF', 17.5, -11.5, 24, -14.7, 24, -20.5, 17.5, -17.3).setAttribute('stroke', '#8A5A1E');
+      lmPath(g, 'M20.7 -13.1V-18.9M17.5 -14.4L24 -17.6', '#8A5A1E', 0.6);
+      lmPoly(g, '#F1E6CF', -5, -9.5, -12, -13, -12, -18, -5, -14.5).setAttribute('stroke', '#8A5A1E');
+      lmRoof(g, a, b, 16, 13, 1.35, 0.22, ['#3F3E3B', '#55544F', '#6B6A66'], -0.08);
+      // 기왓골 (앞 지붕) + 처마선 + 용마루 (양 끝이 살짝 들림)
+      const R = lmRoof.last;
+      let d = ''; for (let t = 0.12; t < 0.95; t += 0.11) d += `M${lerp2(R.F, R.Rt, t)}L${lerp2(R.R1, R.R2, t)}`;
+      lmPath(g, d, '#4A4946', 0.9);
+      lmPath(g, `M${R.F}Q${lerp2(R.F, R.Rt, 0.5, true).map((v, i) => i ? v + 3 : v).join(' ')} ${R.Rt}`, '#9A9993', 1.2);
+      const [x1, y1] = R.R1.split(' ').map(Number), [x2, y2] = R.R2.split(' ').map(Number);
+      lmPath(g, `M${x1 - 3} ${y1 - 3}Q${x1} ${y1 + 0.5} ${x1 + 3} ${y1 - 1.5}L${x2 - 3} ${y2 + 1.5}Q${x2} ${y2 - 0.5} ${x2 + 3} ${y2 - 4}`, '#2C2C2A', 2.8, { 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+      // 쌀가마니 셋 (왼쪽 앞, 두 개 위에 하나)
+      const sack = (cx, cy) => {
+        el('path', { d: `M${cx - 4.5} ${cy}Q${cx - 5.5} ${cy - 7} ${cx - 2.5} ${cy - 8.5}L${cx + 2.5} ${cy - 8.5}Q${cx + 5.5} ${cy - 7} ${cx + 4.5} ${cy}Q${cx} ${cy + 1.6} ${cx - 4.5} ${cy}Z`, fill: '#F1EFE8', stroke: '#B4B2A9', 'stroke-width': 0.7 }, g);
+        lmPath(g, `M${cx - 2.6} ${cy - 7}L${cx + 2.6} ${cy - 7}`, '#BA7517', 1);
+        el('circle', { cx, cy: cy - 3.5, r: 1.3, fill: '#E24B4A', opacity: 0.8 }, g);
+      };
+      sack(-24, 4); sack(-15, 5); sack(-19.5, -3);
+      // 용마루 양 끝에 한 마리씩 (서로 마주 봄)
+      lmSparrow(g, lerp2(R.R1, R.R2, -0.05, true), false, 0);
+      lmSparrow(g, lerp2(R.R1, R.R2, 1.05, true), true, 0.7);
     }
   };
+  // 두 점 사이 t 자리 ('x y' 글자 또는 arr=true면 [x, y])
+  function lerp2(p, q, t, arr) {
+    const [px0, py0] = typeof p === 'string' ? p.split(' ').map(Number) : p, [qx, qy] = typeof q === 'string' ? q.split(' ').map(Number) : q;
+    const x = px0 + (qx - px0) * t, y = py0 + (qy - py0) * t;
+    return arr ? [x, y] : `${x.toFixed(1)} ${y.toFixed(1)}`;
+  }
+  // 방앗간 지붕: 벽 꼭대기 네 모서리를 ex배 밖으로 넓혀 처마를 만들고, 용마루는 rise만큼 위 (양 끝을 cut만큼 안으로 → 우진각)
+  // 색 C = [뒤쪽, 왼쪽 끝 면, 앞 지붕], puff = 면 가장자리를 바깥으로 부풀림(+ 초가) / 안으로 휨(- 기와 처마)
+  function lmRoof(g, a, b, h, rise, ex, cut, C, puff) {
+    const F = [0, -h], Rt = [a, -a / 2 - h], Bk = [a - b, -a / 2 - b / 2 - h], Lt = [-b, -b / 2 - h];
+    const cx = (F[0] + Bk[0]) / 2, cy = (F[1] + Bk[1]) / 2;
+    const out = p => [cx + (p[0] - cx) * ex, cy + (p[1] - cy) * ex + 2];
+    const f = out(F), rt = out(Rt), bk = out(Bk), lt = out(Lt);
+    const m1 = [(f[0] + lt[0]) / 2, (f[1] + lt[1]) / 2 - rise], m2 = [(rt[0] + bk[0]) / 2, (rt[1] + bk[1]) / 2 - rise];
+    const r1 = [m1[0] + (m2[0] - m1[0]) * cut, m1[1] + (m2[1] - m1[1]) * cut], r2 = [m1[0] + (m2[0] - m1[0]) * (1 - cut), m1[1] + (m2[1] - m1[1]) * (1 - cut)];
+    const face = (pts, fill) => {
+      const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length, my = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+      let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i], q = pts[(i + 1) % pts.length], hx = (p[0] + q[0]) / 2, hy = (p[1] + q[1]) / 2;
+        d += `Q${(hx + (hx - mx) * puff).toFixed(1)} ${(hy + (hy - my) * puff).toFixed(1)} ${q[0].toFixed(1)} ${q[1].toFixed(1)}`;
+      }
+      el('path', { d: d + 'Z', fill }, g);
+    };
+    face([lt, r1, r2, bk], C[0]); face([bk, r2, rt], C[0]);
+    face([lt, f, r1], C[1]); face([f, rt, r2, r1], C[2]);
+    const s = p => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+    lmRoof.last = { F: s(f), Rt: s(rt), Lt: s(lt), Bk: s(bk), R1: s(r1), R2: s(r2) };
+  }
+  // 참새 (발이 [x, y]에 닿게). flip = 왼쪽을 봄, delay = 콩콩 뛰는 박자 늦춤(초)
+  function lmSparrow(g, [x, y], flip, delay) {
+    const p = el('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})${flip ? ' scale(-1 1)' : ''}` }, g);
+    const s = el('g', { class: 'lm-sp' }, p);
+    if (delay) s.style.animationDelay = `${delay}s`;
+    el('path', { d: 'M-4 -3.5L-7.5 -5.5L-6.8 -2.6Z', fill: '#7A3E1E' }, s);
+    el('ellipse', { cx: 0, cy: -3.6, rx: 4.4, ry: 3.4, fill: '#C2703A' }, s);
+    el('ellipse', { cx: 0.8, cy: -2.6, rx: 2.8, ry: 1.9, fill: '#F5D9B8' }, s);
+    el('path', { d: 'M-2.6 -4.6Q0 -6 1.8 -4.4', stroke: '#7A3E1E', 'stroke-width': 0.9, fill: 'none' }, s);
+    el('circle', { cx: 3.4, cy: -6.6, r: 2.7, fill: '#7A3E1E' }, s);
+    el('circle', { cx: 3.9, cy: -5.6, r: 1.1, fill: '#fff' }, s);
+    el('circle', { cx: 4.2, cy: -7.2, r: 0.65, fill: '#1a1a1a' }, s);
+    el('path', { d: 'M5.8 -6.9L8 -6.3L5.8 -5.6Z', fill: '#EF9F27' }, s);
+  }
   // 이름표 그리기 (처음 보일 때). 핀 = 색 동그라미 아이콘 + 오른쪽 이름 리본, 건물 = 그림 + 아래 이름 리본 + (숨은) 말풍선
   function lmDraw(o) {
-    const m = o.lm, [bg, fg, , icon, top] = LM_KIND[m.k], g = o.g;
+    const m = o.lm, [bg, fg, , icon, top] = LM_KIND[m.k];
+    let g = o.g;
+    // 방앗간: 실제 자리에는 점 + 점선, 건물·리본·말풍선은 off만큼 옆 빈 곳에 (도드람처럼)
+    if (m.off) {
+      lmPath(g, `M0 0L${m.lead[0]} ${m.lead[1]}`, bg, 1.6, { 'stroke-dasharray': '3 2.5' });
+      el('circle', { r: 7.5, fill: bg, opacity: 0.3 }, g); el('circle', { r: 3.8, fill: bg, stroke: '#fff', 'stroke-width': 1.6 }, g);
+      g = el('g', { transform: `translate(${m.off[0]} ${m.off[1]})` }, g);
+    }
     const ribbon = (x, y) => { const rb = el('g', { class: 'lm-rb' }, g); el('rect', { x, y, width: o.w, height: 18, rx: 9, fill: bg, stroke: '#fff', 'stroke-width': 1.5 }, rb); el('text', { x: x + o.w / 2, y: y + 9.5, style: `fill:${fg}` }, rb).textContent = m.n; };
     if (o.pin) { el('circle', { class: 'pc', r: 9.5, fill: bg }, g); el('text', { class: 'pi', y: 0.5 }, g).textContent = icon; ribbon(13, -9); return; }
     const b = el('g', { class: 'lm-b' }, g);
     if (m.k === 'house') g.classList.add('calm');
-    el('ellipse', { cx: 2, cy: 1, rx: m.k === 'home' ? 32 : 26, ry: 4, fill: 'rgba(0,0,0,.28)' }, b);
+    el('ellipse', { cx: m.off ? 6 : 2, cy: 1, rx: m.k === 'home' || m.off ? 32 : 26, ry: 4, fill: 'rgba(0,0,0,.28)' }, b);
     LM_DRAW[m.k](b);
     ribbon(-o.w / 2, 5);
     const bub = el('g', { class: 'lm-bub', transform: `translate(0 ${-top - 16})` }, g);
@@ -1661,7 +1808,8 @@
   }
   // 누름: 핀이면 그 자리로 확대(입체 건물이 보이게), 건물이면 흔들리며 한마디 (말풍선은 화면 밖으로 나가지 않게 옆으로 비킴)
   function lmTap(o) {
-    const sx = o.x * cam.k + cam.tx + (o.dx || 0), sy = o.y * cam.k + cam.ty + (o.dy || 0);
+    // 방앗간은 건물이 점에서 off만큼 옆에 있음 (말풍선이 화면 밖으로 나가는지 볼 때)
+    const sx = o.x * cam.k + cam.tx + (o.dx || 0) + (o.lm.off ? o.lm.off[0] * LS : 0), sy = o.y * cam.k + cam.ty + (o.dy || 0);
     // 레이더 랜드마크(안양역): 핀이든 건물이든 누르면 그 자리 가운데로 반경 도구 켜기 (핀도 확대하지 않음)
     // (반경 도구가 켜져 있을 때 누르면 여기까지 오지 않고 거리 재기)
     if (o.lm.radar) { radarSet(o.x, o.y, o.lm.radar, o.lm.n); if (o.pin) return; }
@@ -1722,6 +1870,8 @@
         if (dkm) { if (m.whole) kMax = Math.min(kMax, sep); else kMin = Math.max(kMin, sep); }
         if (kMin >= kMax) continue;
         const half = Math.max(34, w / 2), bx = pin ? { x0: -11, x1: 14 + w, y0: -11, y1: 11 } : { x0: -half, x1: half, y0: -top - 2, y1: 24 };
+        // 방앗간: 건물 자리(off만큼 옆, 왼쪽 물레방아·쌀가마니까지)
+        if (m.off) Object.assign(bx, { x0: m.off[0] - Math.max(50, w / 2), x1: m.off[0] + Math.max(40, w / 2), y0: m.off[1] - top - 2, y1: m.off[1] + 24 });
         addLabel({ layer, x: px(m.at[1]), y: py(m.at[0]), cls: 'lm', pri: 25, minK: 0, lm: m, pin, kMin, kMax, bx, w, tap: { lm: m }, make: lmDraw });
         }
       }
@@ -2129,7 +2279,11 @@
     // 구 이름·랜드마크 건물과 안 겹치는 첫 자리. 다른 날씨 표는 그다음에 이 자리를 피함
     const lms = labels.filter(o => o.layer === cur && o.lm && o.bx && f0.k >= o.kMin && f0.k < o.kMax).map(o => {
       const x = o.x * f0.k + f0.tx, y = o.y * f0.k + f0.ty; return { x0: x + o.bx.x0 * LS, x1: x + o.bx.x1 * LS, y0: y + o.bx.y0 * LS, y1: y + o.bx.y1 * LS }; });
+    // 전국 지도의 도드람 건물도 랜드마크처럼 피함 (날씨 화면에서도 도드람·방앗간이 보이므로)
+    if (cur === 'korea' && ddLbl) { const x = ddLbl.x * f0.k + f0.tx, y = ddLbl.y * f0.k + f0.ty; lms.push({ x0: x + DD_BOX.x0 * LS, x1: x + DD_BOX.x1 * LS, y0: y + DD_BOX.y0 * LS, y1: y + DD_BOX.y1 * LS }); }
     const onLm = b => lms.some(t => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0);
+    // 시·구 이름에 붙는 날씨 표도 랜드마크 건물 자리를 피해 다른 쪽에 붙게
+    taken.push(...lms);
     for (const o of labels) {
       if (!o.wx || o.layer !== cur || o.anchor) continue;
       const ww = o.w * LS, hh = o.h * LS, cx = o.x * f0.k + f0.tx, cy = o.y * f0.k + f0.ty;
@@ -2160,9 +2314,9 @@
     if (o.fav) return wxOn || facSel !== 'fav';
     if (o.place) return false; // 📍 내 장소: 교통·날씨·반경·시설 화면 모두에서 보임
 
-    if (o.dd) return wxOn || !!facSel; // 도드람: 날씨·시설 화면에서는 날씨 표·휴게소를 가리지 않게 숨김
+    if (o.dd) return !!facSel; // 도드람: 시설 화면에서는 휴게소를 가리지 않게 숨김 (날씨 화면에서는 보임)
     // 랜드마크: 날씨 화면에서도 보임 (도드람만 숨김). 배율에 따라 핀↔건물, 합친 이름↔둘
-    if (o.lm) return cam.k < o.kMin || cam.k >= o.kMax;
+    if (o.lm) return (o.lm.ddLike && !!facSel) || cam.k < o.kMin || cam.k >= o.kMax; // 방앗간은 도드람처럼 시설 화면에서만 숨김 (날씨 화면에서는 보임)
     if (o.evc) return wxOn || !!facSel || !showOn.ev || r < o.minK; // 도심 충전소: ⚡충전 버튼으로 켜고 끔
     if (o.rest) {
       if (wxOn || (o.rdir && o.rdir !== dir)) return true;
