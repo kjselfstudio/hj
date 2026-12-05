@@ -390,6 +390,10 @@
   .mv-legend .l-tf { width: 14px; height: 4px; border-radius: 2px; }
   .mv-legend .l-tf.jam { background: var(--mv-tfjam); } .mv-legend .l-tf.slow { background: var(--mv-tfslow); } .mv-legend .l-tf.ok { background: var(--mv-tfok); } .mv-legend .l-tf.none { background: var(--mv-tfnone); }
   .mv-legend, .mv-legend.tf { flex-wrap: wrap; row-gap: 3px; max-width: calc(100vw - 90px); }
+  /* 정체 자료 시각("17:10 기준"): 축척 옆 작은 알약 (범례는 한 줄로 맨 아래). 날씨·도구 화면에서는 숨김 */
+  .mv-frow { display: flex; align-items: flex-end; gap: 10px; }
+  .mv-tfinfo { font-size: 10.5px; color: var(--mv-muted); padding: 2px 7px; border-radius: 6px; background: var(--mv-glass); border: 1px solid var(--mv-glassln); white-space: nowrap; }
+  .mv.wxon .mv-tfinfo, .mv.tlon .mv-tfinfo { display: none; }
   .mv-tfinfo:empty { display: none; }
   .mv-tfinfo.loading { color: var(--mv-tfjam); font-weight: 800; animation: mvBlink 1s ease-in-out infinite; }
   @keyframes mvBlink { 50% { opacity: .35; } }
@@ -399,7 +403,7 @@
   .mv-north { position: absolute; right: 12px; top: 12px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--mv-glass); border: 1px solid var(--mv-glassln); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--mv-text); font-size: 11px; font-weight: 800; pointer-events: none; }
   .mv-north::before { content: ""; position: absolute; top: 4px; border: 4px solid transparent; border-bottom: 7px solid var(--mv-accent); border-top: 0; }
   .mv-north span { margin-top: 6px; }
-  .mv-foot { position: absolute; left: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+  .mv-foot { position: absolute; left: 12px; bottom: calc(6px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-start; gap: 5px; pointer-events: none; }
   .mv-legend { display: flex; gap: 10px; font-size: 10.5px; color: var(--mv-muted); padding: 5px 9px; border-radius: 8px; background: var(--mv-glass); border: 1px solid var(--mv-glassln); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
   .mv-legend i { display: inline-block; vertical-align: middle; margin-right: 4px; }
   .mv-legend .l-rd { width: 14px; height: 3px; border-radius: 2px; background: var(--mv-road); }
@@ -407,7 +411,11 @@
   .mv-legend .l-tw { width: 7px; height: 7px; border-radius: 50%; background: var(--mv-town); box-shadow: 0 0 6px var(--mv-town); }
   .mv-scale { font-size: 10px; color: var(--mv-muted); }
   .mv-scale b { display: block; height: 5px; margin-top: 2px; border: 1.5px solid var(--mv-muted); border-top: 0; }
-  .mv-attr { position: absolute; right: 62px; bottom: calc(16px + env(safe-area-inset-bottom)); font-size: 9px; color: var(--mv-muted2); pointer-events: none; text-align: right; line-height: 1.3; }
+  /* 출처·지도 버전: 오른쪽 위 N 표시 아래 네 줄 (아래쪽은 범례가 맨 아래 한 줄을 씀). 날씨 화면의 출처 줄(기상청~일본)에 닿지 않게 줄을 짧게 */
+  .mv-attr { position: absolute; right: 12px; top: 54px; font-size: 9px; color: var(--mv-muted2); pointer-events: none; text-align: right; line-height: 1.2; }
+  .mv-attr .mv-ver { white-space: pre-line; }
+  /* 큰 글자: 이 글자는 키우지 않음 (키우면 옆 버튼 줄에 닿음) */
+  .mv.big .mv-attr { zoom: .8333; top: 65px; right: 14px; }
   /* 밤 지도 (다크) */
   :root, :root[data-theme="dark"] {
     --mv-sea1: #0d2233; --mv-sea2: #081320; --mv-nb: #121821; --mv-t0: #1b2431; --mv-t1: #1e2836; --mv-t2: #19212d; --mv-t3: #202a39; --mv-t4: #1c2633;
@@ -470,12 +478,14 @@
     if (!root) return;
     root.classList.toggle('big', !!v);
     for (const o of labels) if (o.wx) o.side = null; // 날씨 표 자리는 새 크기로 다시 정함
-    if (W) { wxSides(); layout(); }
+    if (W) { computeFits(); wxSides(); layout(); } // 처음 자리 여백도 글자 크기에 맞춰 다시
   }
   let locEl = null, follow = false, followK = 0, manualAt = 0; // 따라가기, 손으로 방향을 고른 때 (10분 동안 자동 맞춤 안 함)
   // 따라가기 잠시 멈춤 (지도를 끌었을 때), 다시 켤 타이머, 지금 지도에 닿아 있는 손가락 수
   let followPaused = false, followPauseT = 0, touching = 0;
   const LAYERS = ['sudo', 'seoul', 'incheon', 'suwon', 'gwangju', 'korea']; // 자료(D[이름])는 지도마다 따로 와서 처음엔 일부만 있을 수 있음
+  // 지도 고르는 줄에 보이는 순서 (날씨·교통·도구 화면 모두): 전국 → 수도권 → 서울 → 인천 → 수원 → 광주
+  const SEG_ORDER = ['korea', 'sudo', 'seoul', 'incheon', 'suwon', 'gwangju'];
   // 처음 보이는 범위 [서경, 남위, 동경, 북위]: 수도권은 파주~평택·안성, 김포·인천~이천 / 서울은 25개 구 / 인천은 8개 구(영종도 포함, 강화·옹진 제외) /
   // 수원은 4개 구 / 전국은 인천~광주 경로 전체
   const BOX = { sudo: [126.60, 36.95, 127.55, 37.93], seoul: [126.77, 37.43, 127.19, 37.70], incheon: [126.38, 37.36, 126.80, 37.63], suwon: [126.92, 37.21, 127.09, 37.35],
@@ -567,7 +577,7 @@
     el('rect', { x: -26, y: -33, width: 52, height: 20, rx: 10 }, meG); el('text', { x: 0, y: -23 }, meG).textContent = '내 위치';
     // 화면 위 도구
     const ui = document.createElement('div'); ui.className = 'mv-ui'; root.appendChild(ui);
-    ui.innerHTML = `<div class="mv-seg">${LAYERS.map(n => `<button data-m="${n}">${LNAME[n]}</button>`).join('')}</div>
+    ui.innerHTML = `<div class="mv-seg">${SEG_ORDER.map(n => `<button data-m="${n}">${LNAME[n]}</button>`).join('')}</div>
       ${ctx.traffic ? `<div class="mv-dir"><button data-d="down" class="${dir === 'down' ? 'on' : ''}">하행</button><button data-d="up" class="${dir === 'up' ? 'on' : ''}">상행</button></div>` : ''}
       ${ctx.traffic ? `<div class="mv-tog"><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}${ctx.restFac ? '<button data-tg="fc">🔧<span>시설</span></button>' : ''}<button data-tg="rad">📡<span>반경</span></button><button data-tg="radx" class="rdx" hidden aria-label="반경 끄기">✕</button><button data-tg="dst">📏<span>거리</span></button><button data-tg="dstx" class="rdx dsx" hidden aria-label="거리 끄기">✕</button></div>` : ''}
       ${ctx.traffic && ctx.restFac ? `<div class="mv-fac">${FACS.map(([k, e, t]) => `<button data-fc="${k}">${e} ${t}</button>`).join('')}</div><div class="mv-facst" hidden></div>` : ''}
@@ -580,7 +590,7 @@
       <div class="mv-pc" hidden></div>
       <div class="mv-north"><span>N</span></div>
       ${ctx.weather ? '<div class="mv-mode"' + (ctx.onView ? ' hidden' : '') + '><button data-v="traffic">교통</button><button data-v="weather">날씨</button><button data-v="tool">도구</button></div><div class="mv-wsrc" hidden></div><div class="mv-wfav" hidden><button class="wf-star" title="날씨 즐겨찾기">⭐</button>' + (navigator.geolocation ? '<button class="wf-me" title="내 위치 날씨">' + icon('me') + '<span>내 위치</span></button>' : '') + '<div class="wf-list"></div></div><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
-      <div class="mv-foot">${ctx.traffic ? '<div class="mv-legend tf"><span><i class="l-tf jam"></i>정체</span><span><i class="l-tf slow"></i>서행</span><span><i class="l-tf ok"></i>원활</span><span><i class="l-tf none"></i>정보 없음</span>' + (ctx.incidents ? '<span><i class="l-inc"></i>사고</span>' : '') + '<span class="mv-tfinfo"></span></div>' : ''}<div class="mv-legend"><span><i class="l-ic"></i>IC·JC</span><span class="lg-sudo"><i class="l-tw"></i>신도시</span>${ctx.rests ? `<span><i class="l-rest">${icon('rest')}</i>휴게소</span><span><i class="l-rest sh">${icon('zzz')}</i>졸음쉼터</span>` : ''}</div><div class="mv-scale"><span></span><b></b></div></div>
+      <div class="mv-foot"><div class="mv-frow"><div class="mv-scale"><span></span><b></b></div>${ctx.traffic ? '<span class="mv-tfinfo"></span>' : ''}</div>${ctx.traffic ? '<div class="mv-legend tf"><span><i class="l-tf jam"></i>정체</span><span><i class="l-tf slow"></i>서행</span><span><i class="l-tf ok"></i>원활</span><span><i class="l-tf none"></i>정보 없음</span>' + (ctx.incidents ? '<span><i class="l-inc"></i>사고</span>' : '') + '</div>' : ''}</div>
       <div class="mv-attr">경계 통계청(2018)<br>강·위치 © OpenStreetMap<br><span class="mv-ver"></span></div>
       <div class="mv-toast" hidden></div>
       <div class="mv-zoom">${navigator.geolocation ? '<button data-z="me" title="내 위치">◎</button>' : ''}<button data-z="in" title="확대">＋</button><button data-z="out" title="축소">−</button><button data-z="fit" title="처음 크기로">⟲</button></div>`;
@@ -601,7 +611,9 @@
       if (facSel || radar) return;
       showOn[k] = !showOn[k]; b.classList.toggle('on', showOn[k]);
       toast(`${{ rest: '휴게소', sh: '졸음쉼터', cam: 'CCTV', ev: '⚡ 충전 표시' }[k]} ${showOn[k] ? '보이기' : '숨기기'}`);
-      if (k === 'rest' || k === 'ev') restAll();
+      // ⚡충전: 켤 때 앱에 알려서 충전기 상태를 받기 시작하고(끄면 그만 받음), 휴게소마다 충전 숫자를 다시 물어봄
+      if (k === 'ev') { if (ctx.onShow) ctx.onShow('ev', showOn.ev); for (const o of labels) if (o.rest) restText(o); }
+      else if (k === 'rest') restAll();
       if (W) layout();
     });
     facEl = ui.querySelector('.mv-fac'); facStEl = ui.querySelector('.mv-facst');
@@ -643,7 +655,7 @@
     gestures();
     new ResizeObserver(() => { const r = root.getBoundingClientRect(); if (!r.width || !r.height) return; const first = !W; W = r.width; H = r.height; computeFits();
       // 휴대폰이 새 지도 파일을 쓰는지·화면 폭이 얼마인지 확인용
-      root.querySelector('.mv-ver').textContent = `지도 v${window.MAP_VER || '?'} · 화면 ${Math.round(W)}px · 글자 ${Math.round(parseFloat(getComputedStyle(document.documentElement).fontSize))}px`; if (first) setCam(fits[cur]); else { clampCam(); draw(); layout(); } }).observe(root);
+      root.querySelector('.mv-ver').textContent = `지도 v${window.MAP_VER || '?'}\n화면 ${Math.round(W)}px · 글자${Math.round(parseFloat(getComputedStyle(document.documentElement).fontSize))}px`; if (first) setCam(fits[cur]); else { clampCam(); draw(); layout(); } }).observe(root);
     built = true;
   }
 
@@ -933,7 +945,8 @@
   }
   // ⚡ 숫자·정보 없음 여부는 자료에서 바로 계산해 두고(겹침 검사용 너비), 화면에 만든 이름표만 글자를 바꿈
   function restText(o) {
-    o.ev = ctx.restEv ? ctx.restEv(o.rest.id) : null;
+    // 충전 숫자는 ⚡충전을 켰을 때만 물어봄 (꺼 둔 동안은 충전소 위치 계산도, 충전기 상태 받기도 하지 않음)
+    o.ev = ctx.restEv && showOn.ev ? ctx.restEv(o.rest.id) : null;
     o.ni = o.rest.kind === 'r' && ctx.restInfo ? ctx.restInfo(o.rest.id) : null; // 'none' 정보 제공 안 함 / 'priv' 민자
     restWn(o);
   }
@@ -1890,12 +1903,20 @@
   }
 
   // 화면 맞춤: 지역(주변 제외) 전체가 보이게
+  // 지도마다 처음 자리 [위 여백, 아래 여백, 오른쪽으로 밀기]:
+  //   위 = 지도 고르기·방향·보이기·내 위치 줄(교통), 출처·즐겨찾기·특보 띠(날씨)까지 약 170px. 아래 = 축척 + 범례 한 줄 약 60px
+  //   전국·수도권은 위 메뉴 바로 아래부터 범례 위까지 꽉 채움 (서울이 메뉴에 가리지 않게, 광주 아래 빈 곳을 씀).
+  //   수도권은 오른쪽으로 조금 (왼쪽 끝 김포시 이름이 잘리지 않게, 오른쪽 끝 이천시는 그대로 보임).
+  //   인천·수원·광주는 크기 그대로 조금만 아래로, 서울은 그대로
+  const FIT_PAD = { korea: [172, 60, 0], sudo: [172, 60, 16], incheon: [136, 84, 0], suwon: [136, 84, 0], gwangju: [136, 84, 0], seoul: [100, 120, 0] };
   function computeFits() {
+    const z = LS > 1 ? 1.2 : 1; // 큰 글자: 메뉴·범례도 1.2배라 여백도 같이
     for (const name of LAYERS) {
       if (!bounds[name]) { const b = BOX[name]; bounds[name] = { x0: px(b[0]), x1: px(b[2]), y0: py(b[3]), y1: py(b[1]) }; }
-      const b = bounds[name], padT = ctx.traffic ? 100 : 60, padB = ctx.traffic ? 120 : 70, padX = 14; // 위: 지역·방향 버튼, 아래: 범례 두 줄
+      const fp = ctx.traffic ? FIT_PAD[name] : [60, 70, 0];
+      const b = bounds[name], padT = fp[0] * z, padB = fp[1] * z, padX = 14;
       const k = Math.min((W - padX * 2) / (b.x1 - b.x0), (H - padT - padB) / (b.y1 - b.y0));
-      fits[name] = { k, tx: W / 2 - (b.x0 + b.x1) / 2 * k, ty: padT + (H - padT - padB) / 2 - (b.y0 + b.y1) / 2 * k };
+      fits[name] = { k, tx: W / 2 - (b.x0 + b.x1) / 2 * k + fp[2], ty: padT + (H - padT - padB) / 2 - (b.y0 + b.y1) / 2 * k };
     }
   }
   const rel = () => cam.k / fits[cur].k; // 처음 크기 대비 배율
@@ -2268,8 +2289,9 @@
   // 이름표 배치: 보이는 층·배율 조건 + 겹치면 중요도 낮은 쪽을 숨김 (움직임이 멈췄을 때)
   // 이름표 상자(A)의 오른쪽(r)·아래(b)·왼쪽(l)에 붙는 날씨 표 상자
   const sideBox = (A, side, w, h) => {
-    const cx = side === 'l' ? A.x0 - 4 - w / 2 : side === 'b' ? (A.x0 + A.x1) / 2 : A.x1 + 4 + w / 2;
-    const cy = side === 'b' ? A.y1 + 3 + h / 2 : (A.y0 + A.y1) / 2;
+    // 't'(위)는 다른 쪽이 모두 막혔을 때만 씀
+    const cx = side === 'l' ? A.x0 - 4 - w / 2 : side === 'b' || side === 't' ? (A.x0 + A.x1) / 2 : A.x1 + 4 + w / 2;
+    const cy = side === 'b' ? A.y1 + 3 + h / 2 : side === 't' ? A.y0 - 3 - h / 2 : (A.y0 + A.y1) / 2;
     return { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2 };
   };
   // 날씨 표 자리 정하기: 처음 크기 화면에서 오른쪽 → 아래 → 왼쪽 순으로, 다른 시·구 이름·날씨 표와 안 겹치고 화면 안에 들어가는 쪽
@@ -2303,7 +2325,10 @@
       if (!o.wx || o.layer !== cur || !o.anchor) continue;
       const A = boxAt(o.anchor);
       const ww = o.w * LS, hh = o.h * LS;
+      // 깨끗한 쪽이 없으면: 다른 날씨 표·랜드마크와는 안 겹치는 쪽 (작은 시·구 이름은 비켜나거나 숨으면 됨. 날씨 표끼리 겹치면 숫자가 가려짐)
+      const hitTaken = b => taken.some(t => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0);
       const side = ['r', 'b', 'l'].find(s => { const b = sideBox(A, s, ww, hh); return inside(b) && !hitAny(b, o.anchor); })
+        || ['r', 'b', 'l', 't'].find(s => { const b = sideBox(A, s, ww, hh); return inside(b) && !hitTaken(b); })
         || ['r', 'b', 'l'].find(s => inside(sideBox(A, s, ww, hh))) || 'r';
       o.side = side; taken.push(sideBox(A, side, ww, hh));
     }
@@ -2311,6 +2336,8 @@
   // 이 이름표를 지금 숨길지: 다른 지도·아직 나올 배율이 아님·다른 방향·꺼 둔 종류·날씨 화면·시설/즐겨찾기 고르기
   function hiddenBy(o, r, wxOn) {
     if (o.layer !== cur) return true;
+    // 날씨 표: 날씨 화면에서만 (날씨를 끄면 표는 0.25초 뒤에 지워지는데, 그사이에도 교통·도구 화면 자리를 차지하지 않게)
+    if (o.wx && !wxOn) return true;
     // 반경 도구를 켠 동안: CCTV·휴게소·졸음쉼터·충전소·사고 마크 숨김 (끄면 켜기 전 버튼 상태대로 다시 보임)
     if (radar && (o.rest || o.evc || o.inc || (o.tap && o.tap.cam))) return true;
     // 도구 화면(반경만): CCTV·사고·휴게소·졸음쉼터·충전소 숨김
@@ -2348,6 +2375,7 @@
     const place = b => { eachCell(b, k => { const a = grid.get(k); if (a) a.push(b); else grid.set(k, [b]); }); };
     const rdAt = new Map(); // 노선 이름별로 놓인 화면 자리
     const lmBoxes = [], onLm = b => lmBoxes.some(p => b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0); // 도드람·랜드마크 건물 자리
+    const wxBoxes = [], onWx = b => wxBoxes.some(p => b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0); // 이미 놓인 날씨 표 자리
     // 처음 크기 근처에서는 시·구 이름을 조금 작게 (휴대폰 폭에 다 들어가게). 확대하면 원래 크기
     const small = r < 1.6; root.classList.toggle('lblsm', small);
     root.classList.toggle('deep', r > 2.5 || cur === 'korea' && r > 1.5); // 그림자 끄기 (전국은 땅이 넓어서 더 일찍)
@@ -2384,8 +2412,14 @@
       } else if (ok && o.anchor && o.anchor.vis && o.anchor.box) {
         // 날씨 표: 지도마다 처음 크기에서 한 번 정한 쪽(o.side)에 고정 → 확대·축소해도 자리가 바뀌지 않음. 이름표가 비켜나면 같이 따라감
         if (!o.side) wxSides();
-        const b = sideBox(o.anchor.box, o.side || 'r', o.w * LS, o.h * LS);
-        o.dx = (b.x0 + b.x1) / 2 - sx; o.dy = (b.y0 + b.y1) / 2 - sy; place(b); o.box = b;
+        // 이름표가 비켜난 탓에 정해 둔 쪽이 다른 날씨 표(숫자가 가려짐)나 다른 날씨 표의 이름표를 덮으면, 이번만 다른 쪽에:
+        // 아무것도 안 덮는 쪽 → 없으면 날씨 표·그 이름표만이라도 안 덮는 쪽 → 그래도 없으면 정해 둔 쪽
+        const sides = [o.side || 'r', 'r', 'b', 'l', 't'].map(s => sideBox(o.anchor.box, s, o.w * LS, o.h * LS));
+        const inScr = q => q.x0 >= 0 && q.x1 <= W;
+        const onAnchor = q => { for (const a of wxA || []) if (a !== o.anchor && a.vis && a.box && q.x0 < a.box.x1 && q.x1 > a.box.x0 && q.y0 < a.box.y1 && q.y1 > a.box.y0) return true; return false; };
+        const clean = q => inScr(q) && !onWx(q) && !onAnchor(q);
+        const b = clean(sides[0]) ? sides[0] : sides.find(q => inScr(q) && !hit(q)) || sides.find(clean) || sides[0];
+        o.dx = (b.x0 + b.x1) / 2 - sx; o.dy = (b.y0 + b.y1) / 2 - sy; place(b); o.box = b; wxBoxes.push(b);
       } else if (ok && (o.dd || o.lm)) {
         // 도드람·랜드마크 건물: 맨 먼저 자리를 잡아 두고(중요도 가장 높음) 그 아래 IC 이름 등은 숨김 (교통·날씨 화면 같음)
         const B = o.dd ? DD_BOX : o.bx, b = { x0: sx + B.x0 * LS, x1: sx + B.x1 * LS, y0: sy + B.y0 * LS, y1: sy + B.y1 * LS };
@@ -2443,7 +2477,7 @@
           // 이름표 없이 놓는 날씨 표: wxSides가 처음 크기에서 정한 자리에 고정 (메인 지점이라 숨기지 않음)
           if (o.fdx == null) wxSides();
           const b = box(o.fdx || 0, o.fdy || 0);
-          o.dx = b.dx; o.dy = b.dy; place(b); o.box = b;
+          o.dx = b.dx; o.dy = b.dy; place(b); o.box = b; wxBoxes.push(b);
         } else { const b = box(0, 0); if (hit(b)) ok = false; else { place(b); o.box = b; } }
       }
       o.vis = ok; if (ok) ensureG(o); // 처음 보일 때 SVG 만들기
