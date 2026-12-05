@@ -6691,8 +6691,9 @@
     if (s.t === 3) return walkHtml(s, steps[j - 1], steps[j + 1], dest);
     const name = stepName(s);
     const color = stepColor(s);
-    // 버스는 타는 정류장 이름 바로 옆에 정류장 번호 배지
-    const where = s.t === 1 ? `${esc(stnName(s.from))} → ${esc(stnName(s.to))}` : `${esc(s.from)}${arsTag(s)} → ${esc(s.to)}`;
+    // 버스는 타는 정류장 이름 바로 옆에 정류장 번호 배지. 바로 앞 걷기 줄('○○ 정류장 [번호]까지 걸어서')에 이미 나왔으면 빼고 이름만
+    const walkedTo = steps[j - 1] && steps[j - 1].t === 3;
+    const where = s.t === 1 ? `${esc(stnName(s.from))} → ${esc(stnName(s.to))}` : `${esc(s.from)}${walkedTo ? '' : arsTag(s)} → ${esc(s.to)}`;
     const cnt = s.n ? (s.t === 1 ? ` · ${s.n}개 역` : s.t === 2 ? ` · ${s.n}정거장` : '') : '';
     // 방향: '다음 역·정류장' (ODsay의 way 값은 내릴 역과 같은 때가 있어 안 씀)
     let dirTxt = s.nx ? `다음 ${s.t === 1 ? '역' : '정류장'}: <b>${esc(s.nx)}</b> · ` : '';
@@ -7373,7 +7374,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-31'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-32'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
