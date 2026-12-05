@@ -4766,13 +4766,16 @@
       voiceCancel();
     }
     const rec = new SpeechRec();
-    rec.lang = 'ko-KR'; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false;
+    rec.lang = 'ko-KR'; rec.interimResults = true; rec.maxAlternatives = 3; rec.continuous = false;
     const ph = inp.placeholder, old = inp.value;
     voiceNow = { rec, btn, inp, ph, old };
     btn.classList.add('on'); inp.value = ''; inp.placeholder = '듣고 있어요… 말해 주세요';
-    let final = '';
+    let final = '', alts = [];
     rec.onresult = e => {
       let t = ''; for (const r of e.results) { t += r[0].transcript; if (r.isFinal) final = t; }
+      // 한 번에 말한 경우(결과 하나): 크롬이 준 다른 후보들도 챙김 (네비 주소 칸에서 같이 찾기)
+      const r0 = e.results[0];
+      if (e.results.length === 1 && r0 && r0.isFinal) alts = Array.from(r0).slice(1).map(a => clean(a.transcript).trim()).filter(Boolean);
       inp.value = clean(t); // 말하는 동안 글자가 바로 보임
     };
     rec.onerror = e => {
@@ -4784,7 +4787,7 @@
       const v = voiceNow && voiceNow.rec === rec ? voiceNow : null; if (!v) return;
       const text = clean(final || inp.value).trim();
       voiceEnd();
-      if (text) { inp.value = text; done(text); }
+      if (text) { inp.value = text; done(text, alts.filter(a => a !== text)); }
       // 못 알아들음: 칸을 비우고 칸 안에 이유를 잠깐 보여 줌 (글자가 있으면 안내가 안 보여서)
       else if (v.err) { inp.value = ''; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.placeholder = v.err; setTimeout(() => { if (inp.placeholder === v.err) inp.placeholder = ph; }, 3500); }
       else inp.value = old;
@@ -4805,6 +4808,28 @@
   const voiceSearchClean = s => s.replace(/[.,?!。]/g, ' ').replace(/휴게소|충전소|씨씨티비|cctv|찾아\s*줘|찾아\s*봐|검색(해\s*줘)?|보여\s*줘|알려\s*줘/gi, ' ').replace(/\s+/g, ' ').trim();
   // 주소용: 끝 문장부호만
   const voiceAddrClean = s => s.replace(/[.?!。]+$/g, '').trim();
+  // 소리가 같은 다른 글자: 말로는 구별이 안 돼서 음성 인식이 흔한 쪽으로만 적음 (삼능아파트 → '삼릉아파트')
+  //   ㅁ·ㅇ·ㄱ·ㅂ 받침 뒤 ㄹ ↔ ㄴ (삼릉=삼능, 종로=종노, 석릉=석능), ㄴ·ㄹ 받침 + ㄹ (신라=실라), ㄹ 받침 + ㄴ ↔ ㄹ (설날=설랄)
+  //   한 군데씩 바꾼 것 + 전부 바꾼 것, 원래 글자 빼고 3개까지
+  function soundAlikes(s) {
+    const H = 0xAC00, isH = c => c >= H && c <= 0xD7A3;
+    const cs = [...s].map(ch => ch.charCodeAt(0)), spots = [];
+    // 초성 번호: ㄴ 2, ㄹ 5 / 받침 번호: ㄱ 1, ㄴ 4, ㄹ 8, ㅁ 16, ㅂ 17, ㅇ 21
+    for (let i = 1; i < cs.length; i++) {
+      if (!isH(cs[i - 1]) || !isH(cs[i])) continue;
+      const fin = (cs[i - 1] - H) % 28, ini = Math.floor((cs[i] - H) / 588);
+      if ([1, 16, 17, 21].includes(fin) && (ini === 5 || ini === 2)) spots.push(c => { c[i] += (ini === 5 ? -3 : 3) * 588; }); // 뒤 글자 ㄹ ↔ ㄴ
+      else if (fin === 4 && ini === 5) spots.push(c => { c[i - 1] += 4; }); // 신라 → 실라
+      else if (fin === 8 && ini === 5) spots.push(c => { c[i - 1] -= 4; }); // 실라 → 신라
+      else if (fin === 8 && ini === 2) spots.push(c => { c[i] += 3 * 588; }); // 설날 → 설랄
+    }
+    if (!spots.length) return [];
+    const make = fs => { const c = cs.slice(); fs.forEach(f => f(c)); return String.fromCharCode(...c); };
+    const out = new Set(spots.map(f => make([f])));
+    if (spots.length > 1) out.add(make(spots));
+    out.delete(s);
+    return [...out].slice(0, 3);
+  }
   if (VOICE_OK) {
     $('#qMic').hidden = false; $('.q-wrap').classList.add('has-mic');
     $('#qMic').addEventListener('click', () => voiceListen($('#qMic'), $('#q'), () => renderResults(), voiceSearchClean));
@@ -6525,9 +6550,21 @@
     clearTimeout(sugT); const q = inp.value.trim(), n = ++sugSeq;
     $$('#ordList .ord-sug').forEach(x => x.remove());
     if (q.length < 2) return;
+    // 🎤로 넣은 글자 그대로면: 소리가 같은 다른 글자로도 찾아 한 목록에 (각 글자의 1등부터 번갈아)
+    const vq = inp._voiceQs && inp._voiceQs.text === q ? inp._voiceQs.qs : [q];
     sugT = setTimeout(async () => {
       let list = [], err = '';
-      try { list = await kkSuggest(q); } catch (x) { err = x.message; }
+      const rs = await Promise.allSettled(vq.map(t => kkSuggest(t)));
+      if (rs.every(r => r.status === 'rejected')) err = rs[0].reason.message;
+      else {
+        const ls = rs.map(r => r.status === 'fulfilled' ? r.value : []), seen = new Set();
+        for (let k = 0; k < Math.max(...ls.map(l => l.length)); k++) for (const l of ls) {
+          const s = l[k]; if (!s) continue;
+          const key = `${s.q}|${s.lat.toFixed(4)}|${s.lng.toFixed(4)}`; if (seen.has(key)) continue;
+          seen.add(key); list.push(s);
+        }
+        list = list.slice(0, 15);
+      }
       if (n !== sugSeq || document.activeElement !== inp) return; // 그사이 더 쳤거나 칸을 벗어남
       ord.sug = list;
       const box = document.createElement('div'); box.className = 'ord-sug';
@@ -6642,8 +6679,12 @@
     if (mc) {
       const card = mc.closest('.ord-card'), id = card && card.dataset.id, w = mc.dataset.mic;
       const inp = mc.parentElement.querySelector('input[data-pt]'); if (!inp) return;
-      voiceListen(mc, inp, text => {
+      voiceListen(mc, inp, (text, alts) => {
         const cur = [...$$('#ordList .ord-card')].find(c => c.dataset.id === id), el = cur && cur.querySelector(`input[data-pt="${w}"]`); if (!el) return;
+        // 소리가 같은 다른 글자 + 크롬의 다른 후보도 같이 찾게 칸에 적어 둠 (글자를 고치면 안 씀)
+        const qs = [text, ...soundAlikes(text)];
+        for (const a of alts) if (qs.length < 5 && !qs.includes(a)) qs.push(a);
+        el._voiceQs = { text, qs };
         el.value = text; el.focus({ preventScroll: true }); el.dispatchEvent(new Event('input', { bubbles: true }));
       }, voiceAddrClean);
       return;
