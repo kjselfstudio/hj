@@ -2262,7 +2262,7 @@
     if (a === 'prev') navPlayer(-1);
     if (a === 'next') navPlayer(1);
     if (a === 'star' && player.cam) toggleStar(player.cam);
-    if (a === 'close') { stopOne(true); $('#player').hidden = true; observeFeed(); }
+    if (a === 'close') { if (bigEl && $('#player').contains(bigEl)) bigClose(); stopOne(true); $('#player').hidden = true; observeFeed(); }
   });
   document.addEventListener('click', e => {
     const wrap = e.target.closest('.cam[data-id]'); if (!wrap) return;
@@ -10198,7 +10198,7 @@
     if (home) homeWx(); // 메인 화면 날씨 (저장된 것으로 바로, 오래됐으면 새로)
     if (home && carNew.ready && !carNew.home) carNew(); carNew.home = home; // 메인 화면에 들어올 때마다 새 차
     stopOne(true);
-    $('#player').hidden = menuMode || home;
+    $('#player').hidden = true; // 영상 칸은 CCTV를 골랐을 때만 (playOne이 보여 줌). 고르기 전에는 빈 '대기 중' 칸을 안 띄움
     $('#feed').hidden = !menuMode;
     $('#menuTools').hidden = !menuMode;
     $('#route').hidden = menuMode || home;
