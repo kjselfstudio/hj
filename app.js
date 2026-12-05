@@ -5252,12 +5252,13 @@
     $('#bbRecL').textContent = on ? '녹화 정지' : '녹화 시작'; $('#bbRecL').classList.toggle('on', on);
     const mic = $('#bbMic');
     mic.textContent = bb.mic && !bb.noMic ? '🎤' : '🔇'; mic.classList.toggle('off', !bb.mic || bb.noMic); mic.disabled = bb.noMic;
+    $('#bbMicL').textContent = bb.noMic ? '음성 없음' : bb.mic ? '음성 저장' : '음성 제외'; // 버튼 아래 글자
     mic.title = bb.noMic ? '마이크 권한이 없어 소리 없이 녹화해요' : bb.mic ? '소리 녹음 켜짐 (누르면 끔)' : '소리 녹음 꺼짐 (누르면 켬)';
 
     const fmt = bb.ext ? bb.ext.toUpperCase() : '', snd = bb.noMic ? '소리 없음' : bb.mic ? '음성 포함' : '음성 제외', ov = bbOv();
     const ovT = ov === 2 ? ' · 시간·속도·위치 기록 중' : ov === 1 ? ' · 시간·속도 기록 중' : '';
     const gpsT = !ov ? '' : bbGpsFresh() ? ` · GPS ${bbSpd() != null ? bbSpd() + ' km/h' : '잡힘'}` : bb.gpsDenied ? ' · 위치 권한 없음' : ' · GPS 찾는 중';
-    $('#bbSt').innerHTML = (on ? `<b class="rec">녹화 중 ${bbClock(Date.now() - bb.t0)}</b>` : bb.saveErr ? (bb.busy ? '<b class="err">⚠ 저장 실패 · 다시 하는 중</b>' : '<b class="err">⚠ 저장 실패 · 녹화 멈춤</b>') : '<b class="idle">⏸ 녹화 안 함</b>')
+    $('#bbSt').innerHTML = (on ? `<b class="rec">녹화 중 ${bbClock(Date.now() - bb.t0)}</b>` : bb.saveErr ? (bb.busy ? '<b class="err">⚠ 저장 실패 · 다시 하는 중</b>' : '<b class="err">⚠ 저장 실패 · 녹화 멈춤</b>') : '<b class="idle">⏸ 녹화 대기</b>')
       + `<small>${fmt ? fmt + ' · ' : ''}${bbResNow()}p · ${snd}${ovT}${gpsT}</small>`;
     // 화면 보호: 녹화 중에 켰는데 녹화가 멈추면 풀어서 알림 / 설정한 시간 동안 안 만지면 저절로 켬
     if (bb.dim) { if (bb.dimRec && !on && !bb.busy) bbDimOff(); else bbDimPaint(); }
@@ -5288,7 +5289,7 @@
   }
   function bbDimPaint() {
     const t = $('#bbDimT'), on = !!bb.seg;
-    t.textContent = on ? `● REC ${bbClock(Date.now() - bb.t0)}` : '⏸ 녹화 안 함'; t.classList.toggle('rec', on);
+    t.textContent = on ? `● REC ${bbClock(Date.now() - bb.t0)}` : '⏸ 녹화 대기'; t.classList.toggle('rec', on);
     // 1분마다 자리를 조금씩 옮김 (오래 같은 자리에 있으면 화면에 자국이 남을 수 있어서)
     if (Date.now() - bb.dimMoved > 60000) { bb.dimMoved = Date.now(); t.style.left = (6 + Math.random() * 70) + '%'; t.style.top = (6 + Math.random() * 80) + '%'; }
   }
@@ -5468,7 +5469,7 @@
     const b = e.target.closest('[data-bb]'); if (!b) return;
     const a = b.dataset.bb, row = b.closest('.bb-row'), name = row && row.dataset.name;
     if (a === 'rec') { if (bb.seg) { bbRecStop(); bbSay('녹화를 중지합니다'); } else bbRecStart(); }
-    else if (a === 'mic') { bb.mic = !bb.mic; store.set('bb.mic', bb.mic ? '1' : '0'); bbMicApply(); bbPaint(); bbMsg(bb.mic ? '🎤 소리도 녹음해요' : '🔇 소리는 녹음하지 않아요', 1500); }
+    else if (a === 'mic') { if (bb.noMic) return; bb.mic = !bb.mic; store.set('bb.mic', bb.mic ? '1' : '0'); bbMicApply(); bbPaint(); bbMsg(bb.mic ? '🎤 음성도 저장해요' : '🔇 음성은 저장하지 않아요', 1500); }
     else if (a === 'list') bbListOpen();
     else if (a === 'listx') { $('#bbList').hidden = true; bb.sel = null; }
     else if (a === 'sel') { bb.sel = new Set(); bbListRender(); }
@@ -7429,7 +7430,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-8'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-9'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
