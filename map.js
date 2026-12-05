@@ -1257,7 +1257,8 @@
       // o.fav는 ⭐즐겨찾기 화면 표시용이라 CCTV 즐겨찾기는 o.cfav
       o.ring = ring; o.cfav = !!c.fav;
       // 이름표: 아이콘이 나오는 배율보다 조금 더 확대하면 오른쪽에
-      o.nameK = minK ? Math.max(minK * 1.6, minK + 0.6) : 1.5; o.wn = (c.n || '').length * 10.5 + 24;
+      // 즐겨찾기한 CCTV는 처음 화면부터 이름까지
+      o.nameK = c.fav ? 0 : minK ? Math.max(minK * 1.6, minK + 0.6) : 1.5; o.wn = (c.n || '').length * 10.5 + 24;
       o.w = 20; o.h = 20;
     }
     labels.sort((a, b) => b.pri - a.pri);
