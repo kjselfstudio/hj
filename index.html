@@ -134,6 +134,67 @@
     }
   }
 
+  /* ===== 라이트 바탕 테마: 크림 · 민트 · 파스텔 · 판타스틱 =====
+     data-theme은 'light'로 두고(지도·시작 화면 그림은 라이트 그대로) data-skin으로 색만 덮어씀.
+     교통 색(--live 정체, --ev 원활 등)과 블박 화면은 건드리지 않음 */
+  :root[data-skin="cream"] {
+    --bg: #f5eedf; --panel: #fffaf0; --panel2: #f1e8d6; --panel3: #ebe1cc; --line: #e0d3b8;
+    --text: #2b2116; --muted: #75664f; --muted2: #b9a98c; --accent: #e3a21a;
+    --topbg: rgba(245,238,223,.95); --homebg: #ece2cc; --homeglass: rgba(255,250,240,.85); --homebox: rgba(255,250,240,.9); --homeline: rgba(80,50,0,.12); --icBtn: rgba(80,50,0,.06);
+  }
+  :root[data-skin="mint"] {
+    --bg: #e8f6f2; --panel: #fbfffe; --panel2: #dcf0eb; --panel3: #d3ebe5; --line: #bcdcd4;
+    --text: #0f2e29; --muted: #4c6d67; --muted2: #9bb9b2; --accent: #3fd1b5;
+    --topbg: rgba(232,246,242,.95); --homebg: #d3ece6; --homeglass: rgba(251,255,254,.85); --homebox: rgba(251,255,254,.9); --homeline: rgba(0,60,50,.12); --icBtn: rgba(0,60,50,.06);
+  }
+  :root[data-skin="pastel"] {
+    --bg: #f7eefa; --panel: #fffbfe; --panel2: #f3e8fb; --panel3: #ece2f7; --line: #e4d3f2;
+    --text: #2d2240; --muted: #6f6188; --muted2: #b8a9cf; --accent: #c9a6ff;
+    --topbg: rgba(255,251,254,.82); --homebg: #efe3f7; --homeglass: rgba(255,251,254,.8); --homebox: rgba(255,251,254,.86); --homeline: rgba(90,40,140,.12); --icBtn: rgba(90,40,140,.06);
+  }
+  :root[data-skin="fantastic"] {
+    --bg: #fff2fb; --panel: #ffffff; --panel2: #ffe6fa; --panel3: #f1e6ff; --line: #ff8ad8;
+    --text: #1d0b33; --muted: #6a3d8f; --muted2: #c39be0; --accent: #ff3cac;
+    --topbg: rgba(255,255,255,.84); --homebg: #ffe6fa; --homeglass: rgba(255,255,255,.78); --homebox: rgba(255,255,255,.86); --homeline: rgba(255,60,172,.3); --icBtn: rgba(166,77,255,.1);
+  }
+  /* 배경 그림: 화면에 고정된 한 장 (body는 투명) */
+  :root[data-skin="pastel"] body, :root[data-skin="fantastic"] body { background: transparent; }
+  :root[data-skin="pastel"] body::before, :root[data-skin="fantastic"] body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+  :root[data-skin="pastel"] body::before { background: linear-gradient(160deg, #ffe1f0 0%, #efe2ff 48%, #dcefff 100%); }
+  :root[data-skin="pastel"] :is(.rest, .ord-card:not(.ord-hid), .inc-row, .incbar) { background: rgba(255,255,255,.72); border-color: rgba(255,255,255,.95); box-shadow: 0 4px 18px rgba(150,110,200,.14); }
+  /* 판타스틱: 미친 듯이 튀게. 폰의 '애니메이션 줄이기'가 켜져 있어도 늘 움직임 (일부러 reduce-motion 규칙을 안 둠)
+     배경은 색 돌리기(hue-rotate)만 해서 폰이 덜 힘듦 */
+  :root[data-skin="fantastic"] body::before {
+    background: linear-gradient(125deg, #ff3cac 0%, #a64dff 22%, #2b86ff 42%, #00e6a0 62%, #ffe53b 80%, #ff7a3c 100%);
+    opacity: .78; animation: fanHue 9s linear infinite; will-change: filter;
+  }
+  @keyframes fanHue { to { filter: hue-rotate(360deg); } }
+  @keyframes fanSlide { to { background-position: 0 0, -150% 0; } }
+  @keyframes fanLine { to { background-position: -200% 0; } }
+  @keyframes fanGlow { from { box-shadow: 0 0 6px #ff3cac, 0 0 14px rgba(255,60,172,.5); } to { box-shadow: 0 0 10px #2bd9ff, 0 0 26px rgba(43,217,255,.75); } }
+  /* 큰 카드: 무지개 테두리가 흘러감 + 빛 번짐. 안은 흰색 그대로 (글자 잘 읽히게) */
+  :root[data-skin="fantastic"] :is(.rest:not(.nodir), .ord-card:not(.ord-hid), .inc-row, .incbar, .vc-card, .ask-card), :root[data-skin="fantastic"] dialog {
+    border: 2px solid transparent;
+    background: linear-gradient(var(--panel), var(--panel)) padding-box, linear-gradient(90deg, #ff3cac, #ffb800, #3cff8f, #2bd9ff, #a64dff, #ff3cac) border-box;
+    background-size: 100% 100%, 300% 100%; animation: fanSlide 4s linear infinite;
+    box-shadow: 0 0 14px rgba(255,60,172,.35), 0 0 28px rgba(43,217,255,.22);
+  }
+  /* 위 막대 아래 무지개 줄 */
+  :root[data-skin="fantastic"] .top { border-bottom-color: transparent; }
+  :root[data-skin="fantastic"] .top::after { content: ''; position: absolute; left: 0; right: 0; bottom: -3px; height: 3px; pointer-events: none;
+    background: linear-gradient(90deg, #ff3cac, #ffb800, #3cff8f, #2bd9ff, #a64dff, #ff3cac) 0 0 / 200% 100%; animation: fanLine 2.5s linear infinite; }
+  /* 제목 글자 무지개 */
+  :root[data-skin="fantastic"] :is(h1, h2, h3) {
+    background: linear-gradient(90deg, #ff2d95, #a64dff, #1f7bff, #00b87a, #ff2d95) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: fanLine 4s linear infinite;
+  }
+  /* 고른 버튼: 형광으로 반짝 */
+  :root[data-skin="fantastic"] .seg button.on { background: linear-gradient(90deg, #ff3cac, #a64dff, #2bd9ff); color: #fff; animation: fanGlow 1.4s ease-in-out infinite alternate; }
+  :root[data-skin="fantastic"] :is(.btn, .icon) { box-shadow: 0 0 0 1px rgba(255,60,172,.45), 0 2px 10px rgba(166,77,255,.22); }
+  /* 설정 화면 테마 버튼 7개: 4개씩 두 줄 */
+  #themeSeg { flex-wrap: wrap; }
+  #themeSeg button { flex: 1 0 25%; padding: 8px 6px; }
+
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; font-size: 15px; }
@@ -1006,10 +1067,12 @@
   .bb-dim span { position: absolute; font-size: 13px; font-weight: 700; color: rgba(200,205,212,.4); white-space: nowrap; transition: left 1s, top 1s; }
   .bb-dim span.rec { color: rgba(255,77,79,.5); }
   /* 🌙 눌렀을 때 안내 팝업 (5초 세고 사라짐) */
-  .bb-dimpop { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(86%, 380px); box-sizing: border-box; padding: 20px 18px 18px; border-radius: 16px; background: #15181d; border: 1px solid rgba(255,255,255,.16); text-align: center; color: #e8ecf1; }
+  .bb-dimpop { position: absolute; z-index: 7; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(86%, 380px); box-sizing: border-box; padding: 20px 18px 18px; border-radius: 16px; background: #15181d; border: 1px solid rgba(255,255,255,.16); text-align: center; color: #e8ecf1; }
   .bb-dimpop b { display: block; font-size: 18px; }
+  .bb-dimpop { word-break: keep-all; } /* 줄이 바뀌어도 낱말 중간에서 안 끊김 */
   .bb-dimpop p { margin: 8px 0 0; font-size: 15px; line-height: 1.4; color: #b8c0ca; }
   .bb-dimpop p.ok { color: #4cd964; font-weight: 700; }
+  .bb-dimpop p:not(.ok):first-of-type { color: #ffb020; font-weight: 700; } /* 녹화 전: '녹화 시작 후 실행해 주세요' */
   .bb-dimpop i { display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; margin-top: 14px; border-radius: 50%; border: 2px solid #ffb020; color: #ffb020; font-style: normal; font-size: 22px; font-weight: 800; }
   .bb-dimpop[hidden] { display: none; }
   /* 블박 인트로 (약 2초, 누르면 건너뜀): 흰 선 → 빨간 띠 → BLACKBOX → REC READY → 카메라 화면으로 */
@@ -1562,20 +1625,21 @@
     <div class="bb-recw"><button class="bb-rec" data-bb="rec" id="bbRec" title="녹화 시작·정지"><span></span></button><b class="bb-recl" id="bbRecL">녹화 시작</b></div>
     <button class="bb-sm" data-bb="list" title="녹화 목록">📂</button>
     <button class="bb-sm" data-bb="dim" title="화면 보호 (화면을 검게, 녹화는 계속)">🌙</button>
-    <button class="bb-sm" data-bb="full" id="bbFull" title="가로 전체 화면">⛶</button>
+
   </div>
   <div class="bb-msg" id="bbMsg" hidden></div>
-  <div class="bb-dim" id="bbDim" hidden><span id="bbDimT"></span><div class="bb-dimpop" id="bbDimPop" hidden><b>🌙 화면 보호 실행 중입니다</b><p class="ok" id="bbDimPopR">녹화는 정상 진행됩니다</p><p>화면 보호 중지는 아무 곳이나 터치해 주세요</p><i id="bbDimPopN">5</i></div></div>
+  <div class="bb-dim" id="bbDim" hidden><span id="bbDimT"></span></div>
+  <div class="bb-dimpop" id="bbDimPop" hidden><b id="bbDimPopT">🌙 화면 보호 실행 중입니다</b><p class="ok" id="bbDimPopR">녹화는 정상 진행됩니다</p><p id="bbDimPopH">화면 보호 중지는 아무 곳이나 터치해 주세요</p><i id="bbDimPopN">5</i></div>
   <div class="bb-intro" id="bbIntro" hidden><div class="w"><i class="ln"></i><i class="bar"></i><i class="bar2"></i></div><div class="tx"><b>BLACKBOX</b><span id="bbIntroSub">● REC READY · 1080p</span></div></div>
   <div class="bb-list" id="bbList" hidden></div>
-  <div class="bb-play" id="bbPlay" hidden><video controls playsinline></video><button class="bb-sm bb-px" data-bb="playx" title="닫기">✕</button></div>
+  <div class="bb-play" id="bbPlay" hidden><video controls controlslist="nofullscreen" playsinline></video><button class="bb-sm bb-px" data-bb="playx" title="닫기">✕</button></div>
 </section>
 
 <dialog id="settings">
   <!-- 인증키는 앱 안에 들어 있는 것만 씀 (설정에서 보이지 않게 뺌) -->
   <h3 style="margin-top:0">🎨 화면 테마</h3>
-  <div class="seg" id="themeSeg"><button data-theme="auto">자동</button><button data-theme="dark">다크</button><button data-theme="light">라이트</button></div>
-  <p style="margin-top:8px;font-size:12px">'자동'은 휴대폰의 다크/라이트 설정을 따라가요. 시작 화면도 밤·낮 그림으로 바뀌어요. 영상 화면은 항상 어둡게 보여요.</p>
+  <div class="seg" id="themeSeg"><button data-theme="auto">자동</button><button data-theme="dark">다크</button><button data-theme="light">라이트</button><button data-theme="cream">크림</button><button data-theme="mint">민트</button><button data-theme="pastel">파스텔</button><button data-theme="fantastic">판타스틱</button></div>
+  <p style="margin-top:8px;font-size:12px">'자동'은 휴대폰의 다크/라이트 설정을 따라가요. 시작 화면도 밤·낮 그림으로 바뀌어요. 크림·민트·파스텔·판타스틱은 라이트 바탕에 색만 바뀌어요. 판타스틱은 무지개가 계속 움직여서 배터리를 조금 더 써요. 영상 화면은 항상 어둡게 보여요.</p>
   <h3>🔠 지도 글자 크기</h3>
   <div class="seg" id="bigSeg"><button data-big="0">보통</button><button data-big="1">크게</button></div>
   <p style="margin-top:8px;font-size:12px">'크게'는 지도의 이름표·아이콘을 1.3배, 지도 위 버튼·범례를 1.2배로 키워요. 운전 중에 보기 편해요.</p>
@@ -1621,6 +1685,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-4" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-8" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

@@ -4576,8 +4576,8 @@
   const VC_EX = ['광주 날씨', '정읍 휴게소', '근처 충전소', '내 반경 50km', '내 위치 전송', '네비', '블박 녹화'];
   const VC_TN = { food: '휴게소', ev: '충전소', cctv: 'CCTV' };
   const vc = { rec: null, run: 0 };
-  // 설정 '🔊 음성 명령 대답' (처음엔 켜짐)
-  let vcSayOn = store.str('ui.vcSay', '1') !== '0';
+  // 설정 '🔊 음성 명령 대답' (처음엔 꺼짐. 켜기를 누른 폰만 켜짐)
+  let vcSayOn = store.str('ui.vcSay', '0') === '1';
   const paintVcSay = () => $$('#vcSaySeg button').forEach(b => b.classList.toggle('on', (b.dataset.vcsay === '1') === vcSayOn));
   paintVcSay();
   $('#vcSaySeg').addEventListener('click', e => {
@@ -4834,14 +4834,18 @@
   // =====================================================================
   const dlg = $('#settings');
 
-  // ---------- 화면 테마 (자동 / 다크 / 라이트) ----------
-  const THEMES = ['auto', 'dark', 'light'];
+  // ---------- 화면 테마 (자동 / 다크 / 라이트 / 크림 / 민트 / 파스텔 / 판타스틱) ----------
+  //   크림·민트·파스텔·판타스틱은 라이트 위에 색만 덮어씀 (data-theme='light' + data-skin). 값은 상단 표시줄 색
+  const SKINS = { cream: '#f5eedf', mint: '#e8f6f2', pastel: '#f7eefa', fantastic: '#ff3cac' };
+  const THEMES = ['auto', 'dark', 'light', ...Object.keys(SKINS)];
   let uiTheme = THEMES.includes(store.str('ui.theme')) ? store.str('ui.theme') : 'auto';
   const lightMQ = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
   function applyTheme() {
-    document.documentElement.dataset.theme = uiTheme;
-    const light = uiTheme === 'light' || (uiTheme === 'auto' && lightMQ && lightMQ.matches); // 시작 화면도 테마를 따름
-    const meta = $('meta[name="theme-color"]'); if (meta) meta.content = light ? '#f1f3f6' : '#0f1216'; // 휴대폰 상단 표시줄 색
+    const skin = SKINS[uiTheme], root = document.documentElement;
+    root.dataset.theme = skin ? 'light' : uiTheme;
+    if (skin) root.dataset.skin = uiTheme; else delete root.dataset.skin;
+    const light = !!skin || uiTheme === 'light' || (uiTheme === 'auto' && lightMQ && lightMQ.matches); // 시작 화면도 테마를 따름
+    const meta = $('meta[name="theme-color"]'); if (meta) meta.content = skin || (light ? '#f1f3f6' : '#0f1216'); // 휴대폰 상단 표시줄 색
     $$('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.theme === uiTheme));
   }
   if (lightMQ) (lightMQ.addEventListener ? lightMQ.addEventListener('change', applyTheme) : lightMQ.addListener(applyTheme));
@@ -5249,7 +5253,7 @@
     const mic = $('#bbMic');
     mic.textContent = bb.mic && !bb.noMic ? '🎤' : '🔇'; mic.classList.toggle('off', !bb.mic || bb.noMic); mic.disabled = bb.noMic;
     mic.title = bb.noMic ? '마이크 권한이 없어 소리 없이 녹화해요' : bb.mic ? '소리 녹음 켜짐 (누르면 끔)' : '소리 녹음 꺼짐 (누르면 켬)';
-    $('#bbFull').hidden = !!document.fullscreenElement;
+
     const fmt = bb.ext ? bb.ext.toUpperCase() : '', snd = bb.noMic ? '소리 없음' : bb.mic ? '음성 포함' : '음성 제외', ov = bbOv();
     const ovT = ov === 2 ? ' · 시간·속도·위치 기록 중' : ov === 1 ? ' · 시간·속도 기록 중' : '';
     const gpsT = !ov ? '' : bbGpsFresh() ? ` · GPS ${bbSpd() != null ? bbSpd() + ' km/h' : '잡힘'}` : bb.gpsDenied ? ' · 위치 권한 없음' : ' · GPS 찾는 중';
@@ -5264,12 +5268,15 @@
     if (bb.dim) return;
     bb.dim = true; bb.dimRec = !!bb.seg; bb.dimMoved = 0;
     $('#bbDim').hidden = false; bbDimPaint();
-    if (pop) bbDimPop();
+    if (pop) bbDimPop(true);
   }
-  function bbDimPop() {
+  // 안내 팝업 (5-4-3-2-1 세고 사라짐). on: 화면 보호를 켰음 / 아니면 녹화 전이라 못 켬
+  function bbDimPop(on) {
     const p = $('#bbDimPop'); if (!p) return;
     clearInterval(bb.dimPopT);
-    $('#bbDimPopR').textContent = bb.seg ? '녹화는 정상 진행됩니다' : '지금은 녹화하지 않고 있어요'; $('#bbDimPopR').classList.toggle('ok', !!bb.seg);
+    $('#bbDimPopT').textContent = on ? '🌙 화면 보호 실행 중입니다' : '🌙 화면 보호는 녹화 중에만 실행됩니다';
+    $('#bbDimPopR').textContent = on ? '녹화는 정상 진행됩니다' : '녹화 시작 후 실행해 주세요'; $('#bbDimPopR').classList.toggle('ok', on);
+    $('#bbDimPopH').hidden = !on;
     let n = 5; $('#bbDimPopN').textContent = n; p.hidden = false;
     bb.dimPopT = setInterval(() => { n--; if (n > 0) $('#bbDimPopN').textContent = n; else { clearInterval(bb.dimPopT); bb.dimPopT = null; p.hidden = true; } }, 1000);
   }
@@ -5299,17 +5306,10 @@
   // 화면 켜 둠 (녹화 중 화면이 꺼지면 녹화도 멈추므로)
   async function bbWakeOn() { try { if (!bb.wake && 'wakeLock' in navigator && !document.hidden) { const w = await navigator.wakeLock.request('screen'); bb.wake = w; w.addEventListener('release', () => { if (bb.wake === w) bb.wake = null; }); } } catch {} }
   function bbWakeOff() { const w = bb.wake; bb.wake = null; if (w) w.release().catch(() => {}); }
-  // 가로 전체 화면 (전체 화면이어야 가로 고정이 됨. 버튼을 누른 직후에만 가능)
-  //   블박을 열 때는 전체 화면 없이 가로 고정만 해 봄 (설치 앱이면 됨, 크롬 탭이면 안 됨 → 폰을 돌리는 대로)
-  //   전체 화면은 ⛶을 누를 때만 (크롬의 '전체 화면 종료' 안내창이 저절로 뜨지 않게)
+  // 블박을 열 때 가로 고정만 해 봄 (설치 앱이면 됨, 크롬 탭이면 안 됨 → 폰을 돌리는 대로)
+  //   ⛶ 전체 화면 버튼은 없앰 (블박은 이미 화면 가득이라)
   async function bbLand() {
     try { if (screen.orientation && screen.orientation.lock && !document.fullscreenElement) { await screen.orientation.lock('landscape'); bb.locked = true; } } catch {}
-  }
-  async function bbFull() {
-    const el = $('#bb');
-    try { if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' }); } catch {}
-    try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch {}
-    bbPaint();
   }
   function bbUnfull() {
     bb.locked = false;
@@ -5477,8 +5477,8 @@
     else if (a === 'delone' && name) bbDelete([name], 'one');
     else if (a === 'delsel' && bb.sel) bbDelete([...bb.sel], 'sel');
     else if (a === 'delall') bbDelete((bb.listFiles || []).map(f => f.name), 'all');
-    else if (a === 'full') bbFull();
-    else if (a === 'dim') bbDimOn(true);
+
+    else if (a === 'dim') { if (bb.seg) bbDimOn(true); else bbDimPop(false); } // 화면 보호는 녹화 중에만
     else if (a === 'play' && name) bbPlayOpen(name);
     else if (a === 'playx') bbPlayClose();
     else if (a === 'save' && name) bbSave(name);
@@ -5490,6 +5490,8 @@
   });
   // 화면 보호·인트로: 누르면 그것만 닫힘 (아래 버튼이 같이 눌리지 않게)
   $('#bbDim').addEventListener('click', e => { e.stopPropagation(); bbDimOff(); bbPaint(); });
+  // 팝업을 눌러도: 화면 보호 중이면 풀고, 아니면 팝업만 닫음
+  $('#bbDimPop').addEventListener('click', e => { e.stopPropagation(); if (bb.dim) { bbDimOff(); bbPaint(); } else { clearInterval(bb.dimPopT); bb.dimPopT = null; $('#bbDimPop').hidden = true; } });
   $('#bbIntro').addEventListener('click', e => { e.stopPropagation(); bbIntroEnd(); });
   $('#bb').addEventListener('pointerdown', () => { bb.touch = Date.now(); }, true); // 마지막으로 만진 때 (자동 화면 보호)
   // 설정 → 🎥 블박: 저장 용량 · 지난 영상 지우기
@@ -5637,7 +5639,7 @@
   // 감추지 않은 오더만 [오더, ord.list 안 번호]로
   const ordVis = () => ord.list.map((o, i) => [o, i]).filter(([o]) => !o.hide);
   const ordSave = () => store.set(ORD_LS, ord.list.map(ordKeep));
-  const ordUiSave = () => store.set(ORD_UI, { more: [...ord.more].slice(-30), busSort, slot: ord.slot, src: ord.start, meMode: ord.meMode });
+  const ordUiSave = () => store.set(ORD_UI, { more: [...ord.more].slice(-30), busSort, busSortK: Object.fromEntries([...busSortK].slice(-30)), slot: ord.slot, src: ord.start, meMode: ord.meMode });
   // 자동차 시간도 휴대폰에 저장: 다시 켜면 바로 보이고, 20분 지난 것만 새로 받음
   const CAR_LS = 'order.car', CAR_KEEP = 12 * 3600000;
   function carCacheSet(k, data) {
@@ -6759,12 +6761,15 @@
   }
   // 🚌 정렬: 받은 경로 안에서 순서만 바꿈 (다시 조회하지 않음). 처음은 최소시간, 앱을 켜 둔 동안 기억
   const BUS_SORTS = [['rec', '추천'], ['time', '최소시간'], ['tr', '최소환승'], ['walk', '최소걷기']];
+  //   구간마다 따로 기억 (한 구간에서 바꾸면 그 구간만). busSort는 아직 안 고른 구간의 기본값
   let busSort = typeof ordUi0.busSort === 'string' ? ordUi0.busSort : 'time';
+  const busSortK = new Map(Object.entries(ordUi0.busSortK && typeof ordUi0.busSortK === 'object' ? ordUi0.busSortK : {}).filter(([, v]) => BUS_SORTS.some(([s]) => s === v)));
+  const busSortOf = k => (k && busSortK.get(k)) || busSort;
   // 비행기 경로는 공항까지 가는 시간이 빠진 비행 시간만이라 정렬하면 맨 뒤로 (그것만 있으면 그대로)
   const isAir = p => p.steps.some(s => s.t === 7);
-  const busSorted = ps => busSort === 'rec' ? ps : [...ps].sort((x, y) => isAir(x) - isAir(y) || (
-    busSort === 'time' ? (x, y) => x.min - y.min || x.tr - y.tr
-      : busSort === 'tr' ? (x, y) => x.tr - y.tr || x.min - y.min
+  const busSorted = (ps, so = busSort) => so === 'rec' ? ps : [...ps].sort((x, y) => isAir(x) - isAir(y) || (
+    so === 'time' ? (x, y) => x.min - y.min || x.tr - y.tr
+      : so === 'tr' ? (x, y) => x.tr - y.tr || x.min - y.min
         : (x, y) => x.walk - y.walk || x.min - y.min)(x, y));
   // 사이 구간 맨 위 [🚌 대중교통 | 🚗 차량] (gi: 앞 오더 id, 내 위치 줄은 'me')
   const gapSeg = (gi, car) => `<span class="ord-seg gm"><span class="${car ? '' : 'on'}" data-gm="bus" data-gi="${esc(gi)}">🚌 대중교통</span><span class="${car ? 'on' : ''}" data-gm="car" data-gi="${esc(gi)}">🚗 차량</span></span>`;
@@ -6791,8 +6796,8 @@
     else if (s.st === 'err') body = `<div class="ord-leg"><div class="v"><span class="err">⚠ ${esc(s.err)}</span>${retryBtn(k)}</div>${link}</div>`;
     else if (s.data.near) body = `<div class="ord-leg"><span>🚶</span><div class="v">700m 안이에요. 걸어가면 돼요</div>${link}</div>`;
     else {
-      const ps = busSorted(s.data.paths), open = ord.more.has(k);
-      const sort = ps.length > 1 ? `<div class="ord-sort">${BUS_SORTS.map(([v, l]) => `<button class="${busSort === v ? 'on' : ''}" data-bsort="${v}">${l}</button>`).join('')}</div>` : '';
+      const so = busSortOf(k), ps = busSorted(s.data.paths, so), open = ord.more.has(k);
+      const sort = ps.length > 1 ? `<div class="ord-sort">${BUS_SORTS.map(([v, l]) => `<button class="${so === v ? 'on' : ''}" data-bsort="${v}" data-bk="${esc(k)}">${l}</button>`).join('')}</div>` : '';
       const dest = { name: dname, pt: b };
       // 업데이트 전에 저장된 경로(역·정류장 위치, 다음 역이 없음)에만: 그 구간만 새로 조회하는 버튼
       const oldFmt = ps.some(p => p.steps.some(x => x.t !== 3 && !('nx' in x)));
@@ -7250,7 +7255,8 @@
       const inp = $$('#ordList .ord-card').pop().querySelector('input[data-pt="from"]'); if (inp) inp.focus();
       return;
     }
-    const bs = e.target.closest('[data-bsort]'); if (bs) { busSort = bs.dataset.bsort; ordUiSave(); ordPaint(); return; }
+    // 누른 구간만 바꿈 (다른 구간은 그대로)
+    const bs = e.target.closest('[data-bsort]'); if (bs) { const k = bs.dataset.bk; if (k) { busSortK.delete(k); busSortK.set(k, bs.dataset.bsort); } else busSort = bs.dataset.bsort; ordUiSave(); ordPaint(); return; }
     // 다시: 대중교통은 [바로조회]를 누른 것처럼 다시 조회
     const r = e.target.closest('[data-retry]'); if (r) { const k = r.dataset.retry; ord.legs.delete(k); if (k.startsWith('bus|')) ord.busAsk.add(k); ordPaint(); ordRun(); return; }
     const m = e.target.closest('[data-more]'); if (m) {
@@ -7423,7 +7429,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-4'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-8'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
