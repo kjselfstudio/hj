@@ -2236,7 +2236,7 @@
   function evBgTick() {
     clearTimeout(evBg.timer); evBg.timer = null;
     if (!evWanted()) return; // 충전 정보를 쓰는 중이 아니면 받지 않음 (다시 쓰면 evNeed가 깨움)
-    if (document.hidden || !ev.key || state.mode === 'ev' || evBg.running) return; // 전기차 화면은 evOpen·evTick이 60초마다
+    if (document.hidden || !ev.key || state.mode === 'ev' || state.mode === 'bb' || evBg.running) return; // 전기차 화면은 evOpen·evTick이 60초마다, 블박 중엔 쉼
     const { n, signal } = begin('evbg');
     evBg.running = true;
     const zones = evBgZones();
@@ -3226,7 +3226,7 @@
     if (state.mode === 'cctv' && !isMenuView() && !isHome() && route()) paintRouteIncidents(route());
   }
   function trafficTick(force) {
-    if (document.hidden || !state.key) return;
+    if (document.hidden || !state.key || state.mode === 'bb') return; // 블박 중엔 쉼 (나오면 bbClose가 다시 깨움)
     if (traffic.running) { trafficRepaint(); return; } // 이미 받는 중이면(↻ 포함) 끝나길 기다림
     clearTimeout(traffic.timer);
     if (jam.quotaUntil > Date.now()) { trafficRepaint(); traffic.timer = setTimeout(() => trafficTick(false), jam.quotaUntil - Date.now()); return; }
@@ -3954,7 +3954,7 @@
   const trk = { pts: [], watch: null, denied: false, dir: null, road: '', at: 0, seg: null, mv: 0, vec: null, vecAt: 0 };
   const TRK_KEEP = 600000;
   function trkStart() {
-    if (!navigator.geolocation || trk.watch != null || trk.denied || document.hidden) return;
+    if (!navigator.geolocation || trk.watch != null || trk.denied || document.hidden || state.mode === 'bb') return; // 블박 중엔 쉼 (블박이 따로 GPS를 씀)
     trk.watch = navigator.geolocation.watchPosition(p => trkPush(p.coords), e => {
       // 권한을 거절하면 그만 받음 (📍 내 주변 버튼에서 다시 허용하면 다시 시작)
       if (e.code === 1) { trk.denied = true; trkStop(); }
@@ -4540,7 +4540,7 @@
   //   "광주 날씨" · "여기 날씨" · "정읍 휴게소" · "행담도 충전소" · "판교 CCTV" · "근처 휴게소 30킬로"
   //   "내 반경 50km" · "내 위치 전송" · "네비" · "지도" · "교통" · "도구" · "사고" · "정체" · "CCTV" · "설정"
   // =====================================================================
-  const VC_EX = ['광주 날씨', '정읍 휴게소', '근처 충전소', '내 반경 50km', '내 위치 전송', '네비'];
+  const VC_EX = ['광주 날씨', '정읍 휴게소', '근처 충전소', '내 반경 50km', '내 위치 전송', '네비', '블박 녹화'];
   const VC_TN = { food: '휴게소', ev: '충전소', cctv: 'CCTV' };
   const vc = { rec: null, run: 0 };
   // 설정 '🔊 음성 명령 대답' (처음엔 켜짐)
@@ -4665,6 +4665,11 @@
     const km = d => Math.min(100, Math.max(5, num || d));
     // 1. 내 위치 보내기
     if (/위치/.test(T) && /전송|보내|공유/.test(T)) return { label: '내 위치 보내기를 열게요', run: vcSendMe };
+    // 블박: '블박·블랙박스'는 화면만, '… 녹화'면 열고 바로 녹화 ('카메라'가 들어 있어도 CCTV보다 먼저)
+    if (/블박|불박|블팍|블랙박스|블렉박스|블래박스|블랙박/.test(T)) {
+      const rec = /녹화|촬영|시작|켜/.test(T);
+      return { label: rec ? '블박을 열고 녹화를 시작할게요' : '블박을 열게요', run: () => vcBb(rec) };
+    }
     // 2. 반경·근처: 휴게소·충전소·CCTV면 검색 창 📍 내 주변, 아니고 '반경'이면 지도 도구 📡
     if (/반경|근처|주변|가까운|가까이/.test(T)) {
       if (type) { const k = km(30); return { label: `내 주변 ${k}km ${VC_TN[type]}를 찾을게요`, run: () => vcNear(type, k) }; }
@@ -4710,6 +4715,13 @@
     if ($('#oshSheet').classList.contains('show')) oshClose();
     if ($('#sheet').classList.contains('show')) closeSheet(false);
     if (dlg.open) dlg.close();
+  }
+  function vcBb(rec) {
+    vcClean();
+    if (rec) bb.want = true; // 블박 화면이 카메라를 켜면 바로 녹화 (bbOpen)
+    if (state.mode === 'bb' && bb.open) { if (rec && !bb.seg) bbRecStart(); }
+    else { setMode('bb'); window.scrollTo(0, 0); }
+    return rec ? '' : '블박 열었어요'; // 녹화는 시작될 때 '녹화를 시작합니다'라고 말함
   }
   function vcGo(m, say) {
     vcClean(); setMode(m);
@@ -4908,7 +4920,7 @@
   // 🎥 블박: 뒤쪽 카메라를 가로 전체 화면으로 실시간으로 보면서, 10분 단위 영상으로 폰 안(앱 저장공간)에 반복 저장
   //   · mp4로 저장 (폰이 mp4 녹화를 못 하면 webm)
   //   · 정한 개수(설정, 기본 36개 = 6시간)를 넘으면 가장 오래된 파일부터 지움. 저장공간이 모자라면 그 전에도 지움
-  //   · 📥 보관 = 다운로드 폴더로 꺼냄 (갤러리에서도 보이고, 반복 녹화로 지워지지 않음)
+  //   · 🖼 갤러리로 이동 = 다운로드 폴더로 꺼냄 (갤러리에서 보이고, 반복 녹화로 지워지지 않음)
   //   · 이 화면이 켜져 있고 앱이 앞에 있을 때만 녹화 (브라우저가 뒤에서 카메라 쓰는 것을 막음)
   // =====================================================================
   const BB_SEG_MS = 10 * 60 * 1000, BB_KEEPS = [6, 12, 24, 36], BB_RE = /^bb-(\d{8})-(\d{6})\.(mp4|webm)$/;
@@ -4969,7 +4981,12 @@
     return { write: blob => ws.write(blob), close: () => ws.close() };
   }
   // 카메라: 뒤쪽 카메라 1280×720 (가로). 마이크 권한이 없으면 영상만
-  async function bbCam() {
+  function bbCam() {
+    if (bb.camP) return bb.camP; // 켜는 중이면 그것을 같이 기다림
+    const p = bb.camP = bbCam0().finally(() => { if (bb.camP === p) bb.camP = null; });
+    return p;
+  }
+  async function bbCam0() {
     if (bb.stream && bb.stream.getVideoTracks().some(t => t.readyState === 'live')) return bb.stream;
     bbCamStop();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('이 브라우저에서는 카메라를 쓸 수 없어요.\n크롬이나 설치한 앱으로 열어 주세요.');
@@ -5083,8 +5100,14 @@
       bb.want = true; bb.t0 = Date.now();
       clearInterval(bb.tick); bb.tick = setInterval(bbPaint, 1000);
       bbMsg('');
+      bbSay('녹화를 시작합니다');
     } catch (e) { bbMsg('⚠ ' + bbErrText(e)); }
     finally { bb.busy = false; bbPaint(); }
+  }
+  // 소리로 알려 줌 (설정의 '음성 명령 대답'과 상관없이 늘)
+  function bbSay(text) {
+    const ss = window.speechSynthesis; if (!ss || !window.SpeechSynthesisUtterance) return;
+    try { vcHush(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = 1.05; const v = (ss.getVoices() || []).find(x => /^ko/i.test(x.lang)); if (v) u.voice = v; ss.speak(u); } catch {}
   }
   // keepWant: 앱을 내려서 잠깐 멈추는 것 (돌아오면 다시 녹화)
   async function bbRecStop(keepWant) {
@@ -5126,13 +5149,12 @@
     if (!$('#bb')) return;
     const on = !!bb.seg, r = $('#bbRec');
     r.classList.toggle('on', on); r.disabled = bb.busy; r.title = on ? '녹화 정지' : '녹화 시작';
-    // 녹화 중이면 화면 테두리 전체가 빨갛게 깜빡임 + 버튼 아래 글자
-    $('#bb').classList.toggle('rec', on);
+    // 녹화 중이면 버튼 아래 글자도 '녹화 정지' (빨강)
     $('#bbRecL').textContent = on ? '녹화 정지' : '녹화 시작'; $('#bbRecL').classList.toggle('on', on);
     const mic = $('#bbMic');
     mic.textContent = bb.mic && !bb.noMic ? '🎤' : '🔇'; mic.classList.toggle('off', !bb.mic || bb.noMic); mic.disabled = bb.noMic;
     mic.title = bb.noMic ? '마이크 권한이 없어 소리 없이 녹화해요' : bb.mic ? '소리 녹음 켜짐 (누르면 끔)' : '소리 녹음 꺼짐 (누르면 켬)';
-    $('#bbFull').hidden = !!document.fullscreenElement || bb.locked;
+    $('#bbFull').hidden = !!document.fullscreenElement;
     const fmt = bb.ext ? bb.ext.toUpperCase() : '', snd = bb.noMic ? '소리 없음' : bb.mic ? '소리 켬' : '소리 끔', ov = bbOv();
     const ovT = ov === 2 ? ' · 시간·속도·위치 넣음' : ov === 1 ? ' · 시간·속도 넣음' : '';
     const gpsT = !ov ? '' : bbGpsFresh() ? ` · GPS ${bb.gps.spd != null ? Math.round(bb.gps.spd) + ' km/h' : '잡힘'}` : bb.gpsDenied ? ' · 위치 권한 없음' : ' · GPS 찾는 중';
@@ -5143,15 +5165,15 @@
   async function bbWakeOn() { try { if (!bb.wake && 'wakeLock' in navigator && !document.hidden) { const w = await navigator.wakeLock.request('screen'); bb.wake = w; w.addEventListener('release', () => { if (bb.wake === w) bb.wake = null; }); } } catch {} }
   function bbWakeOff() { const w = bb.wake; bb.wake = null; if (w) w.release().catch(() => {}); }
   // 가로 전체 화면 (전체 화면이어야 가로 고정이 됨. 버튼을 누른 직후에만 가능)
-  //   홈 화면에 설치한 앱이면 전체 화면 없이 가로로만 고정 → 크롬의 '전체 화면 종료' 안내창이 안 뜸 (위 상태 줄은 보임)
-  const bbInstalled = () => { try { return matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches; } catch { return false; } };
+  //   블박을 열 때는 전체 화면 없이 가로 고정만 해 봄 (설치 앱이면 됨, 크롬 탭이면 안 됨 → 폰을 돌리는 대로)
+  //   전체 화면은 ⛶을 누를 때만 (크롬의 '전체 화면 종료' 안내창이 저절로 뜨지 않게)
+  async function bbLand() {
+    try { if (screen.orientation && screen.orientation.lock && !document.fullscreenElement) { await screen.orientation.lock('landscape'); bb.locked = true; } } catch {}
+  }
   async function bbFull() {
-    const el = $('#bb'), canLock = screen.orientation && screen.orientation.lock;
-    if (bbInstalled() && canLock && !document.fullscreenElement) {
-      try { await screen.orientation.lock('landscape'); bb.locked = true; bbPaint(); return; } catch {}
-    }
+    const el = $('#bb');
     try { if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' }); } catch {}
-    try { if (canLock) { await screen.orientation.lock('landscape'); bb.locked = bbInstalled(); } } catch {}
+    try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch {}
     bbPaint();
   }
   function bbUnfull() {
@@ -5163,7 +5185,9 @@
   // 블박 화면 열기 (render가 부름. 여러 번 불려도 됨)
   async function bbOpen() {
     if (!bb.open) {
-      bb.open = true; bbFull();
+      bb.open = true; bbLand();
+      // 블박 중엔 뒤에서 하던 일(사고·정체·충전소 받기, 위치 따라가기)을 모두 쉼 → 배터리·열·데이터 아낌
+      trafficStop(); evBgStop(); trkStop();
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // 브라우저가 공간이 모자랄 때 멋대로 지우지 않게
     }
     bbWakeOn(); bbGpsOn(); bbPaint();
@@ -5176,8 +5200,10 @@
     if (!bb.open) return;
     bb.open = false; bb.want = false;
     bbRecStop().then(bbCamStop); bbCamStop();
-    bbWakeOff(); bbUnfull(); bbPlayClose(); $('#bbList').hidden = true; bbMsg('');
+    bbWakeOff(); bbUnfull(); bbPlayClose(); $('#bbList').hidden = true; bb.sel = null; bbMsg('');
     bbGpsOff(); clearInterval(bb.ui); bb.ui = null;
+    // 쉬던 일 다시 시작 (충전소는 render가 evBgKick으로 깨움)
+    trkStart(); setTimeout(() => trafficTick(false), 0);
   }
   // 앱을 내리면: 지금 파일을 닫아 두고 카메라·GPS 끔 (돌아오면 새 파일로 이어서)
   function bbHidden() { if (!bb.open) return; bbRecStop(true); bbCamStop(); bbGpsOff(); clearInterval(bb.ui); bb.ui = null; }
@@ -5186,21 +5212,47 @@
   const bbLeaveOk = () => !bbRecording() ? Promise.resolve(true)
     : appAsk({ icon: '⏹', title: '녹화를 멈출까요?', text: '다른 화면으로 가면 블박 녹화가 멈춰요.', yes: '멈추고 이동', no: '계속 녹화' });
   // 녹화 목록
+  // 녹화 목록 (최신이 위). bb.sel: 고르는 중이면 고른 파일 이름들
+  const bbLH = (info, tools) => `<div class="bb-lh"><b>📂 녹화 목록</b>${info ? `<small>${info}</small>` : ''}<span class="bb-lt">${tools || ''}</span><button class="bb-sm" data-bb="listx" title="닫기">✕</button></div>`;
   async function bbListOpen() {
     const box = $('#bbList'); box.hidden = false;
-    box.innerHTML = '<div class="bb-lh"><b>📂 녹화 목록</b><button class="bb-sm" data-bb="listx" title="닫기">✕</button></div><div class="bb-none">불러오는 중…</div>';
-    let files;
-    try { files = await bbFiles(); } catch (e) { box.innerHTML = `<div class="bb-lh"><b>📂 녹화 목록</b><button class="bb-sm" data-bb="listx" title="닫기">✕</button></div><div class="bb-none">⚠ 저장공간을 열지 못했어요 (${esc(bbErrText(e))})</div>`; return; }
+    if (!bb.listFiles) box.innerHTML = bbLH() + '<div class="bb-none">불러오는 중…</div>';
+    try { bb.listFiles = (await bbFiles()).reverse(); } catch (e) { box.innerHTML = bbLH() + `<div class="bb-none">⚠ 저장공간을 열지 못했어요 (${esc(bbErrText(e))})</div>`; return; }
     if (box.hidden) return;
-    const total = files.reduce((s, f) => s + f.size, 0), keep = bbKeep();
-    const rows = files.reverse().map(f => {
-      const now = bb.active.has(f.name), end = now ? Date.now() : (f.end || f.start), min = Math.max(0, Math.round((end - f.start) / 60000));
-      const d = new Date(f.start), day = `${d.getMonth() + 1}/${d.getDate()}`;
-      return `<div class="bb-row" data-name="${esc(f.name)}"><div class="t"><b>${day} ${bbHM(f.start)} ~ ${now ? '지금' : bbHM(end)}</b><small>${min}분${f.size ? ' · ' + bbSize(f.size) : ''} · ${f.name.endsWith('.mp4') ? 'MP4' : 'WEBM'}</small></div>`
-        + (now ? '<span class="now">● 녹화 중</span>' : `<button data-bb="play">▶ 재생</button><button data-bb="save" class="${bb.kept.has(f.name) ? 'kept' : ''}">${bb.kept.has(f.name) ? '✓ 보관함' : '📥 보관'}</button>`) + '</div>';
+    if (bb.sel) bb.sel = new Set([...bb.sel].filter(n => bb.listFiles.some(f => f.name === n)));
+    bbListRender();
+  }
+  const bbSpan = f => { const now = bb.active.has(f.name), end = now ? Date.now() : (f.end || f.start), d = new Date(f.start); return { now, end, txt: `${d.getMonth() + 1}/${d.getDate()} ${bbHM(f.start)} ~ ${now ? '지금' : bbHM(end)}` }; };
+  function bbListRender() {
+    const box = $('#bbList'), files = bb.listFiles || [], sel = bb.sel, keep = bbKeep();
+    const total = files.reduce((s, f) => s + f.size, 0), can = files.filter(f => !bb.active.has(f.name)).length;
+    const tools = sel ? `<button class="bb-tb danger" data-bb="delsel"${sel.size ? '' : ' disabled'}>🗑 선택 삭제 (${sel.size})</button><button class="bb-tb" data-bb="selx">취소</button>`
+      : can ? '<button class="bb-tb" data-bb="sel">☑ 선택</button><button class="bb-tb danger" data-bb="delall">🗑 전체 삭제</button>' : '';
+    const rows = files.map(f => {
+      const s = bbSpan(f), min = Math.max(0, Math.round((s.end - f.start) / 60000)), on = sel && sel.has(f.name);
+      const info = `<div class="t"><b>${s.txt}</b><small>${min}분${f.size ? ' · ' + bbSize(f.size) : ''} · ${f.name.endsWith('.mp4') ? 'MP4' : 'WEBM'}</small></div>`;
+      if (s.now) return `<div class="bb-row" data-name="${esc(f.name)}">${sel ? '<span class="bb-ck off"></span>' : ''}${info}<span class="now">● 녹화 중</span></div>`;
+      if (sel) return `<div class="bb-row pick${on ? ' on' : ''}" data-bb="pick" data-name="${esc(f.name)}"><span class="bb-ck">✓</span>${info}</div>`;
+      const kept = bb.kept.has(f.name);
+      return `<div class="bb-row" data-name="${esc(f.name)}">${info}<button data-bb="play">▶ 재생</button><button data-bb="save" class="${kept ? 'kept' : ''}">${kept ? '✓ 갤러리에 있음' : '🖼 갤러리로 이동'}</button><button data-bb="delone" class="del" title="지우기">🗑</button></div>`;
     });
-    box.innerHTML = `<div class="bb-lh"><b>📂 녹화 목록</b><small>${files.length}개 · ${bbSize(total)} · 최근 ${keep}개(${keep / 6}시간)까지</small><button class="bb-sm" data-bb="listx" title="닫기">✕</button></div>`
+    box.innerHTML = bbLH(sel ? '지울 영상을 눌러 고르세요' : `${files.length}개 · ${bbSize(total)} · 최근 ${keep}개(${keep / 6}시간)까지`, tools)
       + (rows.length ? rows.join('') : '<div class="bb-none">아직 녹화한 영상이 없어요.<br>빨간 버튼을 누르면 녹화를 시작해요.</div>');
+  }
+  // 지우기 (녹화 중인 파일은 빼고). kind: one 하나 / sel 고른 것 / all 전체
+  async function bbDelete(names, kind) {
+    const fs = (bb.listFiles || []).filter(f => names.includes(f.name) && !bb.active.has(f.name));
+    if (!fs.length) return;
+    const size = bbSize(fs.reduce((s, f) => s + f.size, 0)), busy = bb.seg ? '\n지금 녹화 중인 영상은 지우지 않아요.' : '';
+    const title = kind === 'one' ? '이 영상을 지울까요?' : kind === 'all' ? `녹화 영상 전체 ${fs.length}개를 지울까요?` : `고른 영상 ${fs.length}개를 지울까요?`;
+    const text = (kind === 'one' ? `${bbSpan(fs[0]).txt} · ${size} 영상이에요.` : `약 ${size}이에요.`) + ' 지우면 되돌릴 수 없어요.' + (kind === 'all' ? busy : '') + '\n(갤러리로 이동한 영상은 갤러리에 그대로 남아요)';
+    if (!(await appAsk({ icon: '🗑️', danger: true, title, text, yes: '지우기', no: '취소' }))) return;
+    bbPlayClose();
+    const dir = await bbDir(); let n = 0;
+    for (const f of fs) { try { await dir.removeEntry(f.name); n++; bb.kept.delete(f.name); } catch {} }
+    store.set('bb.kept', [...bb.kept].slice(-200));
+    bb.sel = null; await bbListOpen();
+    bbMsg(`🗑️ ${n}개를 지웠어요`, 2000);
   }
   async function bbFileOf(name) { return (await (await bbDir()).getFileHandle(name)).getFile(); }
   async function bbPlayOpen(name) {
@@ -5216,7 +5268,7 @@
     if (box) box.hidden = true;
     if (bb.playUrl) { URL.revokeObjectURL(bb.playUrl); bb.playUrl = null; }
   }
-  // 📥 보관: 다운로드 폴더로 (이름: 블박_20261205_213000.mp4)
+  // 🖼 갤러리로 이동: 다운로드 폴더로 내보냄 → 갤러리에서 보임 (이름: 블박_20261205_213000.mp4)
   async function bbSave(name, btn) {
     try {
       const f = await bbFileOf(name), url = URL.createObjectURL(f);
@@ -5224,9 +5276,9 @@
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       bb.kept.add(name); store.set('bb.kept', [...bb.kept].slice(-200));
-      if (btn) { btn.textContent = '✓ 보관함'; btn.classList.add('kept'); }
-      bbMsg('📥 다운로드 폴더에 저장했어요', 2500);
-    } catch (e) { bbMsg('⚠ 보관하지 못했어요: ' + bbErrText(e), 5000); }
+      if (btn) { btn.textContent = '✓ 갤러리에 있음'; btn.classList.add('kept'); }
+      bbMsg('🖼 갤러리로 보냈어요 (다운로드 폴더)', 2500);
+    } catch (e) { bbMsg('⚠ 갤러리로 보내지 못했어요: ' + bbErrText(e), 5000); }
   }
   $('#bb').addEventListener('click', async e => {
     const b = e.target.closest('[data-bb]'); if (!b) return;
@@ -5234,7 +5286,13 @@
     if (a === 'rec') { if (bb.seg) bbRecStop(); else bbRecStart(); }
     else if (a === 'mic') { bb.mic = !bb.mic; store.set('bb.mic', bb.mic ? '1' : '0'); bbMicApply(); bbPaint(); bbMsg(bb.mic ? '🎤 소리도 녹음해요' : '🔇 소리는 녹음하지 않아요', 1500); }
     else if (a === 'list') bbListOpen();
-    else if (a === 'listx') $('#bbList').hidden = true;
+    else if (a === 'listx') { $('#bbList').hidden = true; bb.sel = null; }
+    else if (a === 'sel') { bb.sel = new Set(); bbListRender(); }
+    else if (a === 'selx') { bb.sel = null; bbListRender(); }
+    else if (a === 'pick' && name && bb.sel) { if (bb.sel.has(name)) bb.sel.delete(name); else bb.sel.add(name); bbListRender(); }
+    else if (a === 'delone' && name) bbDelete([name], 'one');
+    else if (a === 'delsel' && bb.sel) bbDelete([...bb.sel], 'sel');
+    else if (a === 'delall') bbDelete((bb.listFiles || []).map(f => f.name), 'all');
     else if (a === 'full') bbFull();
     else if (a === 'play' && name) bbPlayOpen(name);
     else if (a === 'playx') bbPlayClose();
@@ -5262,7 +5320,7 @@
     const lim = Date.now() - bbDelDays * 864e5, del = bbDelDays ? files.filter(f => (f.end || f.start) < lim) : files;
     const what = bbDelDays ? `${bbDelDays}일 지난 블박 영상` : '블박 영상 전체';
     if (!del.length) { $('#bbUse').textContent = `${what}이 없어요.`; return; }
-    const y = await appAsk({ icon: '🗑️', danger: true, title: `${what} ${del.length}개를 지울까요?`, text: `약 ${bbSize(del.reduce((s, f) => s + f.size, 0))}이에요. 지우면 되돌릴 수 없어요.\n(📥 보관해서 다운로드 폴더에 있는 영상은 그대로 남아요)`, yes: '지우기', no: '취소' });
+    const y = await appAsk({ icon: '🗑️', danger: true, title: `${what} ${del.length}개를 지울까요?`, text: `약 ${bbSize(del.reduce((s, f) => s + f.size, 0))}이에요. 지우면 되돌릴 수 없어요.\n(갤러리로 이동한 영상은 갤러리에 그대로 남아요)`, yes: '지우기', no: '취소' });
     if (!y) return;
     const dir = await bbDir(); let n = 0;
     for (const f of del) { try { await dir.removeEntry(f.name); n++; } catch {} }
@@ -7156,7 +7214,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-22'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-23'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -8380,7 +8438,7 @@
   });
   paintBrfAuto();
   document.addEventListener('pointerdown', e => {
-    if (!brfAuto || !navigator.onLine || brfSpeaking || (e.target.closest && e.target.closest('#brfSeg, [data-brfgo], [data-say]'))) return;
+    if (!brfAuto || !navigator.onLine || brfSpeaking || state.mode === 'bb' || (e.target.closest && e.target.closest('#brfSeg, [data-brfgo], [data-say]'))) return;
     const today = ymdOf(new Date()); if (store.str('brf.autoDay') === today) return;
     store.set('brf.autoDay', today);
     brfLoad('route').then(() => { const s = brfBuild('route').say; if (s.length && !brfSpeaking) brfSay(s); });
