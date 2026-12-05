@@ -916,14 +916,15 @@
     if (tool) stopFollow(); // 따라가기는 교통 화면에서만
     if (tool && facSel) setFac(null, true); // 도구 화면에는 시설·즐겨찾기 없음 (고른 것은 풀어 둠)
   }
-  function setMode(m) {
+  // quiet: 앱 위 날씨 탭 ↔ 지도 탭을 오갈 때. 보던 지역 그대로 (내 위치로 옮기지 않음)
+  function setMode(m, quiet) {
     const wxOn = root.classList.contains('wxon'), want = m === 'weather';
     tool = m === 'tool';
     // 날씨를 켜고 끄는 건 index.html에 맡기되, 버튼·화면은 바로 바꿈 (날씨 자료는 뒤에 옴)
     if (want !== wxOn) { root.classList.toggle('wxon', want); if (ctx.onWx) ctx.onWx({ on: want }); }
     modeUi(); if (W) layout();
     // 교통을 누르면 내 위치에 맞는 지도(서울·인천·수원·수도권·광주, 밖이면 전국)로 가서 내 위치로
-    if (m === 'traffic' && navigator.geolocation) goMe(null, true);
+    if (m === 'traffic' && !quiet && navigator.geolocation) goMe(null, true);
   }
   function facSync() {
     const g = facSel && facSel !== 'fav' ? facSel : null;
@@ -1167,6 +1168,13 @@
     }
     labels.sort((a, b) => b.pri - a.pri);
     if (W) layout();
+  }
+  // CCTV 아이콘을 지우고 새 목록으로 다시 (아직 한 번도 안 그렸으면 drawTraffic이 처음 그릴 때까지 둠)
+  function camsRefresh() {
+    if (!camsDone || !ctx.cams) return;
+    const list = ctx.cams(); if (!list) return;
+    labels = labels.filter(o => { if (o.cls === 'cam') { if (o.g) o.g.remove(); return false; } return true; });
+    addCamLabels(list);
   }
   // 도심 급속 충전소 (서울·인천·수원·광주 지도만): 청록 ⚡ 네모. 더 확대하면 이름 + ⚡사용 가능/전체(받았을 때) 또는 ⚡급속 대수
   const EVC_LAYERS = ['seoul', 'incheon', 'suwon', 'gwangju'];
@@ -1871,6 +1879,8 @@
   }
   // 원이 화면에 다 안 들어오면 가운데를 맞추고 축소 (서울·인천·수원 지도는 좁아서 수도권 지도로. 수도권은 이 지도에 머무는 배율까지만)
   function radarFit() {
+    // 지도 화면이 아직 안 보여서 크기를 모르면 맞추지 않음 (보이면 그때 그려짐)
+    if (!W || !fits[cur]) return;
     const top = 200, bot = 90, f = kmXY(radar), R = radar.km * Math.max(f.x, f.y);
     const fit = () => { const sx = radar.x * cam.k + cam.tx, sy = radar.y * cam.k + cam.ty, r = R * cam.k; return sx - r >= 0 && sx + r <= W && sy - r >= top - 20 && sy + r <= H - bot + 20; };
     if (fit()) return;
@@ -2537,12 +2547,24 @@
     traffic() { drawTraffic(); }, // 정체 자료가 새로 오면 index.html이 부름
     weather() { drawWeather(); }, // 날씨 자료가 오거나 켜고 끌 때
     // 앱 위 메뉴 줄의 날씨 | 교통 | 도구 (지도 안 버튼을 누른 것과 같게 아래 상세 창은 닫음)
-    view(m) { if (!built) return false; if (ctx.onTap) ctx.onTap(); setMode(m); return true; },
+    view(m, quiet) { if (!built) return false; if (ctx.onTap) ctx.onTap(); setMode(m, quiet); return true; },
     // 🎤 "내 반경 50km": 도구 화면에서 (위도, 경도) 가운데 반경 km
     radarAt(lat, lng, km, name) {
       if (!built) return false;
       if (ctx.onTap) ctx.onTap();
       if (!tool) setMode('tool');
+      // 가운데가 있는 지역 지도로 먼저 (광주에 있으면 광주 지도). 📍 내 위치 버튼과 같은 순서로 고름
+      // 지도 자료를 아직 안 받은 지역은 경계 대신 지도 범위(사각형)로 판단
+      const layer = ['seoul', 'incheon', 'suwon', 'sudo', 'gwangju'].find(n => D[n] ? inRegion(n, lat, lng) : inBox(n, lat, lng, 0)) || 'korea';
+      if (layer !== cur) {
+        // 그 지도 자료가 아직 없으면 받은 뒤에 다시 그림
+        if (!ensureLayer(layer) && ctx.needLayer) {
+          toast(`${LNAME[layer]} 지도 받는 중…`);
+          ctx.needLayer(layer).then(() => { if (ensureLayer(layer)) window.MapView.radarAt(lat, lng, km, name); }, () => toast(`${LNAME[layer]} 지도를 받지 못했어요`));
+          return true;
+        }
+        stopFollow(); show(layer, false);
+      }
       radarSet(px(lng), py(lat), km, name);
       return true;
     },
@@ -2558,6 +2580,7 @@
     // 휴게소 목록·편의시설 자료가 오면: 정보 없음 표시·시설 고르기 결과 다시
     facData() { if (!built) return; for (const o of labels) if (o.rest) restText(o); if (facSel && facSel !== 'fav') facSync(); else if (facSel === 'fav') favSync(); if (W) layout(); },
     favs() { if (built && facSel === 'fav') { favSync(); if (W) layout(); } }, // 즐겨찾기를 넣거나 빼면
+    cams() { if (built) camsRefresh(); }, // CCTV 아이콘 다시 (광주 순환도로 CCTV 목록이 왔을 때·즐겨찾기를 바꿨을 때)
     region(n) { if (built && LAYERS.includes(n) && n !== cur) { stopFollow(); show(n, false); } }, // 메인 화면 날씨를 눌렀을 때 그 지도로
     dataReady() { if (built) idleBuild(); }, // 다른 지도 자료가 뒤에서 도착하면 한가할 때 미리 그려 둠
   };

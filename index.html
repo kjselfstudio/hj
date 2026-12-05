@@ -361,12 +361,14 @@
   .vc-ex button { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 13px; font-weight: 700; }
   .vc-ov.ok .vc-exh, .vc-ov.ok .vc-ex { opacity: .35; pointer-events: none; }
   #vcBtn.on { background: rgba(239,68,68,.25); }
-  /* 좁은 휴대폰: 🎤가 늘어난 만큼 맨 위 줄 간격을 조금 줄여 메뉴 버튼이 다 보이게 */
+  /* 좁은 휴대폰: 🎤와 날씨 탭이 늘어난 만큼 맨 위 줄 간격을 줄여 메뉴 버튼 6개가 다 보이게 */
   @media (max-width: 420px) {
-    header { gap: 4px; padding-left: 7px; padding-right: 7px; }
+    header { gap: 3px; padding-left: 6px; padding-right: 6px; }
     header .icon { width: 32px; }
-    .modes { gap: 4px; }
+    .modes { gap: 3px; }
     .mode { padding-left: 7px; padding-right: 7px; }
+    .mode:not(.on) { padding: 4px 5px; }
+    .mode.on { font-size: 16px; }
   }
   .vc-toast { position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); z-index: 9001; transform: translate(-50%, 20px); max-width: 88%;
     padding: 9px 16px; border-radius: 999px; background: rgba(20,20,24,.92); color: #fff; font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
@@ -641,6 +643,8 @@
   /* 사고 마크를 눌렀을 때: 사고 내용 */
   .map-sheet .ms-info { margin: 0 8px 8px; padding: 7px 10px; border-radius: 10px; font-size: 12.5px; line-height: 1.5; border-left: 4px solid #e5383b; background: rgba(229,56,59,.12); }
   .map-sheet .ms-info.brk { border-left-color: #f08c00; background: rgba(240,140,0,.13); }
+  /* 영상 출처 한 줄 (광주교통정보센터): 사고 상자처럼 보이지 않게 */
+  .map-sheet .ms-info.src { margin: 0 10px 6px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 11.5px; text-align: right; }
   .map-sheet .ms-info div:first-child { font-weight: 800; }
   /* 지도 휴게소 창: 충전 상태 + 맛집·편의시설·메뉴 */
   .rest-sheet { background: var(--panel); color: var(--text); } /* 글이 많아서 지도가 비치지 않게 */
@@ -1078,12 +1082,16 @@
   .subseg button.hot .n { background: #e5484d; color: #fff; opacity: 1; }
   .subseg button.hot:not(.on) { color: #e5484d; }
   /* 🧭 따라가기 (휴게소·충전소 탭 옆): 켜짐은 강조색, 잠시 멈춤은 주황, 꺼짐은 흐리게 */
+  /* CCTV 탭 4개 (호남고속도로·순환도로·하행·상행): 글자 길이만큼 나눠서 한 줄로 */
+  .subseg button[data-cdir] { flex: auto; white-space: nowrap; padding: 7px 4px; gap: 3px; }
   .subseg button.flw-btn { flex: none; padding: 7px 10px; color: var(--muted); white-space: nowrap; }
   .subseg button.flw-btn.fon { color: var(--accent); font-weight: 800; }
   .subseg button.flw-btn.paused { color: #f5a524; font-weight: 800; }
   .flw-info { margin: -2px 14px 8px; font-size: 13px; color: var(--muted); }
   .flw-info b { color: var(--accent); }
   .flw-info.paused b { color: #f5a524; }
+  /* 광주 시내 CCTV 출처 (광주교통정보센터) */
+  .src-note { grid-column: 1 / -1; text-align: right; color: var(--muted); font-size: 11px; padding: 2px 4px 6px; }
   .flw-passed { display: block; margin: 12px auto 4px; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 13px; font-weight: 700; }
   /* 사고·정체 화면 위 하행·상행 고르기 (내려도 위에 붙어 있음) */
   .dirseg { position: sticky; top: var(--toph, 0px); z-index: 4; display: flex; gap: 6px; padding: 8px 12px; background: var(--bg); }
@@ -1259,9 +1267,10 @@
     <!-- 왼쪽 큰 쪽이 지금 화면. 오른쪽 작은 쪽을 누르면 둘이 자리를 바꾸며 화면이 바뀜 -->
     <div class="modes" id="modes">
       <button class="mode on" data-mode="cctv" title="CCTV"><span class="full">CCTV</span></button>
+      <button class="mode" data-mode="wx" title="날씨"><span class="full">날씨</span></button>
       <button class="mode" data-mode="rest" title="휴게소 · 충전소"><span class="full">휴게소</span></button>
+      <button class="mode" data-mode="map" title="지도 (교통 · 도구)"><span class="full">지도</span></button>
       <button class="mode" data-mode="road" title="정체 · 사고"><span class="full">도로</span></button>
-      <button class="mode" data-mode="map" title="지도"><span class="full">지도</span></button>
       <button class="mode" data-mode="ord" title="네비 (오더 길찾기)"><span class="full">네비</span></button>
     </div>
     <button class="icon" id="vcBtn" title="말로 조작 (예: 광주 날씨)" hidden>🎤</button>
@@ -1376,6 +1385,7 @@
     <div class="seg" id="roadType">
       <button data-type="ex" class="on">고속도로</button>
       <button data-type="its">국도</button>
+      <button data-type="gj">광주시내</button>
     </div>
     <div class="q-wrap"><input id="q" type="search" placeholder="이름 검색" autocomplete="off" enterkeyhint="search"><button type="button" class="mic" id="qMic" title="말로 검색" hidden>🎤</button></div>
     <div class="near-bar" id="nearBar"><span class="lbl">📍 내 주변</span><button data-km="20">20km</button><button data-km="30">30km</button><button data-km="50">50km</button><label class="near-all"><input type="checkbox" id="srAll">전국검색</label></div>
@@ -1607,7 +1617,7 @@
   const DEFAULT_EV_KEY = 'f52be3b0e502e99c69aeb7b7db55d9ff7b8f9a35eb046e4d3aa94089e7ff79cd';
   const API = 'https://openapi.its.go.kr:9443/cctvInfo';
   const KOREA = { minX: 124.5, maxX: 131.0, minY: 33.0, maxY: 38.7 };
-  const LS = { key: 'cctv.apiKey', menus: 'cctv.menus', stars: 'cctv.stars', oldFavs: 'cctv.favs', lastRoute: 'cctv.lastRoute', index: t => `cctv.index.${t}` };
+  const LS = { key: 'cctv.apiKey', menus: 'cctv.menus', menusOnce: 'cctv.menusOnce', stars: 'cctv.stars', oldFavs: 'cctv.favs', lastRoute: 'cctv.lastRoute', index: t => `cctv.index.${t}` };
   const INDEX_TTL = 3 * 24 * 3600 * 1000;  // 전국 CCTV 목록 3일
   const URL_TTL = 10 * 60 * 1000;          // 영상 주소 10분
   const diag = { segDur: null };
@@ -1619,7 +1629,18 @@
       { find: '산월', road: '호남', type: 'ex' }, { find: '동림', road: '호남', type: 'ex' },
       { find: '서광주', road: '호남', type: 'ex' }, { find: '용봉', road: '호남', type: 'ex' }, { find: '문흥', road: '호남', type: 'ex' },
     ] },
+    // 위 [순환도로] 탭 (2026-12-05 추가). 광주교통정보센터 영상. once: 예전에 쓰던 휴대폰에도 한 번만 넣어 줌
+    { name: '광주', sub: '순환도로', once: true, items: [
+      { find: '산월IC', road: '북문대로', type: 'gj' }, { find: '서창IC', road: '상무대로', type: 'gj' },
+      { find: '서광주역교차로', road: '제2순환도로', type: 'gj' }, { find: '풍암IC', road: '회재로', type: 'gj' },
+    ] },
   ];
+  // ===== 광주 시내 CCTV (광주광역시교통정보센터 홈페이지가 쓰는 목록, 2026-12-05 추가) =====
+  // 공식 오픈API가 아니라서 목록은 하루 한 번만 받고, 영상은 누를 때만 엶. 영상 주소가 http로 와서 https로 바꿔 씀
+  const GJ_LIST = 'https://www.gjtic.go.kr/cctvList';
+  const GJ_TTL = 24 * 3600 * 1000;
+  const GJ_SRC = '광주교통정보센터 제공';
+  const gjUrls = new Map(); // CCTV id → 영상 주소
 
   // ===== 지점 좌표 [위도, 경도] =====
   // 분기점(JC) 좌표는 표준노드링크에서 두 노선이 실제로 만나는 곳 (2026-12-02 고침: 천안·논산·서평택·고창·장성·김제·서완주·신갈·안산·월곶·조남·둔대)
@@ -1679,7 +1700,8 @@
   const seg = (r, ...path) => ({ ...R[r], key: r, path });
   // 노선 대표 선(ROAD_LINES)에 없는 갈래·구간은 따로 그린 선(SEG_LINES)으로 실제 도로 모양을 맞춤
   const segL = (r, line, ...path) => ({ ...seg(r, ...path), line });
-  const roadName = r => r.endsWith('선') ? r : r + '선';
+  // '호남' → '호남선'. '제2순환도로'·'상무대로'처럼 '로'로 끝나는 시내 도로 이름은 그대로
+  const roadName = r => r.endsWith('선') || r.endsWith('로') ? r : r + '선';
 
   const SH_TO_SEOCHEON = [P.seopyeongtaekJC, P.haengdamdo, P.dangjin, P.seosan, P.haemi, P.hongseong, P.daecheon, P.chunjangdae, P.seocheon];
   const SH_TO_GIMJE = [...SH_TO_SEOCHEON, P.donggunsan, P.gimjeJC];
@@ -1752,17 +1774,28 @@
   // 상태
   // =====================================================================
   const validStar = s => isObj(s) && typeof s.id === 'string' && typeof s.name === 'string' && finite(s.x) && finite(s.y);
+  // 기본 메뉴 구분: 이름 + 작은 글씨 (광주 · 호남고속도로 / 광주 · 순환도로)
+  const menuKey = m => m.name + '|' + (m.sub || '');
   function loadMenus() {
     const m = store.get(LS.menus, null, v => isArr(v) && v.length && v.every(x => isObj(x) && typeof x.name === 'string' && isArr(x.items)));
     if (m) { addDefaultsTo(m); return m; }
     const menus = JSON.parse(JSON.stringify(DEFAULT_MENUS));
+    store.set(LS.menusOnce, DEFAULT_MENUS.filter(d => d.once).map(menuKey));
     const old = store.get(LS.oldFavs, [], isArr).filter(validStar);
     if (old.length) menus.push({ name: '내 CCTV', items: old });
     return menus;
   }
   function addDefaultsTo(menus) {
+    // 새로 생긴 기본 메뉴(once)는 한 번만 넣음: 그 뒤에 지우면 다시 넣지 않음
+    const added = store.get(LS.menusOnce, [], isArr);
     for (const def of DEFAULT_MENUS) {
-      const m = menus.find(x => x.name === def.name); if (!m) continue;
+      if (!def.once || added.includes(menuKey(def))) continue;
+      added.push(menuKey(def));
+      if (!menus.some(x => menuKey(x) === menuKey(def))) menus.push(JSON.parse(JSON.stringify(def)));
+    }
+    store.set(LS.menusOnce, added);
+    for (const def of DEFAULT_MENUS) {
+      const m = menus.find(x => menuKey(x) === menuKey(def)); if (!m) continue;
       // 이름이 그 말로 시작하는지로 판단 ('광주영업소'가 '동광주영업소'에 걸리지 않게)
       const same = (it, d) => it.find === d.find || (it.name && splitName(it.name).place.startsWith(d.find));
       const has = d => m.items.some(it => same(it, d));
@@ -1791,7 +1824,9 @@
   const saveStars = () => store.set(LS.stars, state.stars);
   const isMenuView = () => state.view.startsWith('m');
   // 기본 '광주 · 호남고속도로' 메뉴 (광주영업소·산월·동림 등) 자리. 없으면 -1
-  const honamMenu = () => { const i = state.menus.findIndex(m => m.sub === '호남고속도로'); return i >= 0 ? i : state.menus.findIndex(m => m.name === '광주'); };
+  const honamMenu = () => { const i = state.menus.findIndex(m => m.sub === '호남고속도로'); return i >= 0 ? i : state.menus.findIndex(m => m.name === '광주' && m.sub !== '순환도로'); };
+  // '광주 · 순환도로' 메뉴 (산월IC·서창IC·서광주역교차로·풍암IC) 자리. 없으면 -1
+  const ringMenu = () => state.menus.findIndex(m => m.sub === '순환도로');
   const isHome = () => state.view === 'home';
   const menu = () => state.menus[+state.view.slice(1)];
   // CCTV 경로도 광주까지 전체 (전기차·사고정보와 같은 경로)
@@ -1827,6 +1862,7 @@
 
   // 전국 CCTV 목록: 메모리에 있어도 받은 지 3일 지났으면 새로 받음. 받는 중이면 함께 기다림
   function loadIndex(type, { force = false, signal } = {}) {
+    if (type === 'gj') return loadGj({ force, signal });
     const mem = state.index[type];
     if (!force && mem && Date.now() - mem.t < INDEX_TTL) return Promise.resolve(mem.list);
     if (!force && !mem) {
@@ -1849,6 +1885,45 @@
     }, signal);
   }
   const indexList = type => state.index[type] && state.index[type].list;
+  // 광주 시내 CCTV 목록: 하루 한 번 (휴대폰에 저장). 줄마다 [이름, 경도, 위도, 영상 주소]
+  function gjSet(rows) {
+    return rows.filter(x => isArr(x) && typeof x[0] === 'string' && finite(x[1]) && finite(x[2]) && typeof x[3] === 'string')
+      .map(([name, x, y, url]) => { const c = { type: 'gj', name, x: +x, y: +y }; c.id = camId(c); gjUrls.set(c.id, url); return c; });
+  }
+  function loadGj({ force = false, signal } = {}) {
+    const mem = state.index.gj;
+    if (!force && mem && Date.now() - mem.t < GJ_TTL) return Promise.resolve(mem.list);
+    if (!force && !mem) {
+      const c = store.get(LS.index('gj'), null, v => isObj(v) && finite(v.t) && isArr(v.list));
+      if (c && Date.now() - c.t < GJ_TTL) { const list = gjSet(c.list); state.index.gj = { t: c.t, list }; return Promise.resolve(list); }
+    }
+    return shared(`index:gj${force ? ':force' : ''}`, async sig => {
+      const { res, text } = await getText(GJ_LIST, { timeout: 15000, signal: sig });
+      if (!res.ok) throw new Error(`광주교통정보센터 오류 (HTTP ${res.status})`);
+      let j = null; try { j = JSON.parse(text); } catch {}
+      const groups = j && j.sectGroups; if (!isObj(groups)) throw new Error('광주 CCTV 목록을 읽지 못했어요');
+      const rows = [], seen = new Set();
+      for (const k of Object.keys(groups)) for (const r of isArr(groups[k]) ? groups[k] : []) {
+        const x = +r.lgtd, y = +r.lttd, url = String(r.videoLink || '').replace(/^http:\/\//, 'https://');
+        if (!r.cctvNm || !finite(x) || !finite(y) || !/^https:\/\/([a-z0-9-]+\.)*gjtic\.go\.kr\//.test(url) || seen.has(r.id || url)) continue;
+        seen.add(r.id || url);
+        rows.push([`[${r.sectNm || k}] ${r.cctvNm}`, x, y, url]);
+      }
+      if (!rows.length) throw new Error('광주 CCTV 목록이 비어 있어요');
+      const now = Date.now(), list = gjSet(rows);
+      state.index.gj = { t: now, list }; store.set(LS.index('gj'), { t: now, list: rows });
+      mapCamsPaint();
+      return list;
+    }, signal);
+  }
+  // 영상 주소: 목록에 들어 있음. 오류가 나서 다시 받을 때도 목록은 5분에 한 번까지만 새로 받음
+  async function gjUrl(cam, { force = false, signal } = {}) {
+    const mem = state.index.gj;
+    const list = await loadGj({ force: force && !(mem && Date.now() - mem.t < 5 * 60000), signal });
+    const c = pickSame(list, cam);
+    if (!c) throw new Error('이 CCTV를 더 이상 찾을 수 없어요 (철거·이름 변경?)');
+    return gjUrls.get(c.id);
+  }
 
   const dist2 = (a, b) => (a.y - b.y) ** 2 + ((a.x - b.x) * 0.81) ** 2;
   // 같은 CCTV 고르기: ID가 같으면 그것, 아니면 이름이 같은 것 중 좌표가 가장 가까운 것(약 5km 안)
@@ -1860,6 +1935,7 @@
 
   // 영상 주소: 10분 캐시. 오류가 나면 force로 새로 받음. 같은 CCTV를 동시에 열면 요청 공유
   function freshUrl(cam, { force = false, signal } = {}) {
+    if (cam.type === 'gj') return gjUrl(cam, { force, signal });
     const hit = state.urlCache.get(cam.id);
     if (!force && hit && Date.now() - hit.t < URL_TTL) return Promise.resolve(hit.url);
     return shared(`url:${cam.id}`, async sig => {
@@ -1930,18 +2006,20 @@
   const pathLen = path => placeOnPath(path, { x: path[0][1], y: path[0][0] }).total;
 
   // CCTV 경로: 정확한 노선 이름이 있으면 그것만, 없을 때만 부분 일치
-  function camsForRoute(r, all) {
+  // segs: 방향별 구간 (하행은 순환도로 구간이 붙음), gj: 광주 시내 CCTV 목록 (순환도로 구간에서 씀)
+  function camsForRoute(r, all, segs = r.segs, gj = null) {
     const byRoad = new Map();
     all.forEach(c => { const k = norm(splitName(c.name).road); if (!byRoad.has(k)) byRoad.set(k, []); byRoad.get(k).push(c); });
-    return r.segs.map(s => {
+    return segs.map(s => {
       let pool = [];
-      (s.exact || []).forEach(n => { pool = pool.concat(byRoad.get(norm(n)) || []); });
-      if (!pool.length) {
+      if (s.gj) pool = (gj || []).filter(c => GJ_ROUTE_CAMS.includes(splitName(c.name).place));
+      else (s.exact || []).forEach(n => { pool = pool.concat(byRoad.get(norm(n)) || []); });
+      if (!pool.length && !s.gj) {
         const keys = [s.road, ...(s.alt || [])].map(norm), nots = (s.not || []).map(norm);
         pool = all.filter(c => { const rd = norm(splitName(c.name).road); return keys.some(k => rd.includes(k)) && !nots.some(k => rd.includes(k)); });
       }
       const hits = pool.map(c => ({ c, ...placeOnPath(s.path, c) }))
-        .filter(o => o.d <= NEAR && o.along >= -EDGE && o.along <= o.total + EDGE)
+        .filter(o => o.d <= NEAR && o.along >= -EDGE && o.along <= o.total + (s.cutEnd ? 0.003 : EDGE))
         .sort((a, b) => a.along - b.along);
       return { road: s.road, seg: s, cams: hits.map(o => o.c), at: hits.map(o => o.along) };
     });
@@ -2180,8 +2258,9 @@
   function renderMenus() {
     const cur = !isMenuView() && !isHome() ? route() : null;
     // 광주(호남고속도로) 메뉴는 위 [호남고속도로] 버튼으로 옮겨서 아래 줄에서는 뺌. 직접 만든 메뉴만
-    const hi = honamMenu();
-    const menuChips = state.menus.map((m, i) => i === hi ? '' :
+    // 순환도로 메뉴도 위 [순환도로] 버튼에 있어서 뺌
+    const hi = honamMenu(), ri = ringMenu();
+    const menuChips = state.menus.map((m, i) => i === hi || i === ri ? '' :
       `<button class="chip ${state.view === 'm' + i ? 'on' : ''}" data-view="m${i}">${esc(m.name)}${m.sub ? `<small>${esc(m.sub)}</small>` : ''}</button>`);
     // 하행 3개 먼저, 상행 3개 다음 (전기차충전·사고·정체 화면과 같은 순서)
     const trip = (o, d) => `<button class="chip ${cur && cur.from === o && cctvDir === d ? 'on' : ''}" data-trip="${o}|${d}">${d === 'up' ? `광주<span class="arrow">→</span>${esc(o)}` : `${esc(o)}<span class="arrow">→</span>광주`}<small>${d === 'up' ? '상행' : '하행'}</small></button>`;
@@ -2273,7 +2352,7 @@
           <div class="ov tl"><span class="pill"><span class="live st-idle">대기 중</span><span class="sep">·</span><span class="place">${esc(nm.place)}</span></span></div>
           <div class="ov tr"><button class="obtn star ${on ? 'on' : ''}" data-act="star" title="즐겨찾기">${on ? '★' : '☆'}</button><button class="obtn" data-fs title="전체화면">⛶</button></div>
           <div class="ov bl">${esc(nm.road)}</div>${more}</div></div>`;
-    }).join('');
+    }).join('') + (m.items.some(f => f.type === 'gj') ? `<div class="src-note">영상: ${GJ_SRC}</div>` : '');
     observeFeed();
   }
   function renderMenuTools() {
@@ -2329,16 +2408,20 @@
     const { n, signal } = begin('route');
     const camsBox = $('#cams');
     const up = cctvDir === 'up', place = `${r.from}${r.area ? ' ' + r.area : ''}`;
-    $('#routeInfo').innerHTML = `<b>${esc(up ? '광주 → ' + place : place + ' → 광주')}</b> · ${(up ? [...r.segs].reverse() : r.segs).map(s => esc(roadName(s.road))).join(' → ')} <span style="opacity:.7">(${up ? '상행' : '하행'})</span>`;
+    const segs = segsOf(r, cctvDir); // 하행: 산월IC → 제2순환도로 → 엠플러스광주
+    $('#routeInfo').innerHTML = `<b>${esc(up ? '광주 → ' + place : place + ' → 광주')}</b> · ${(up ? [...segs].reverse() : segs).map(s => esc(roadName(s.road))).join(' → ')} <span style="opacity:.7">(${up ? '상행' : '하행'})</span>`;
     routeCams = [];
     camsBox.innerHTML = `<div class="none">CCTV 목록 불러오는 중…</div>`;
-    let all;
-    try { all = await loadIndex('ex', { signal }); }
+    let all, gj = null;
+    try {
+      // 순환도로 CCTV 목록은 못 받아도 고속도로 CCTV는 그대로 보여 줌
+      [all, gj] = await Promise.all([loadIndex('ex', { signal }), segs.some(s => s.gj) ? loadIndex('gj', { signal }).catch(e => { if (isAbort(e)) throw e; return null; }) : null]);
+    }
     catch (e) { if (isAbort(e) || !current('route', n)) return; camsBox.innerHTML = `<div class="none">⚠ ${esc(e.message)}</div>`; return; }
     if (!current('route', n)) return;
     const seen = new Set(), list = [];
     // 상행이면 광주 쪽부터: 노선 순서와 노선 안 CCTV 순서를 모두 뒤집음 (◀ ▶도 이 순서)
-    let groups = camsForRoute(r, all);
+    let groups = camsForRoute(r, all, segs, gj);
     if (up) groups = groups.reverse().map(g => ({ ...g, cams: [...g.cams].reverse(), at: [...g.at].reverse() }));
     camsBox.innerHTML = groups.map(g => {
       const keep = g.cams.map((c, i) => !seen.has(c.id) && seen.add(c.id) ? i : -1).filter(i => i >= 0);
@@ -2347,11 +2430,12 @@
       // 노선 안에서 IC·JC 구간별로 묶음: "안성IC ~ 천안IC"
       const secs = [];
       keep.forEach(i => {
-        const lbl = routeSection(r, r.segs.indexOf(g.seg), g.at[i], up ? 'up' : 'down');
+        // 순환도로 구간에는 고속도로 IC 표가 없어서 소제목을 정해 둠
+        const lbl = g.seg.gj ? '산월IC ~ 풍암IC (→ 엠플러스광주)' : routeSection(r, segs.indexOf(g.seg), g.at[i], up ? 'up' : 'down', segs);
         const last = secs[secs.length - 1];
         if (last && last.lbl === lbl) last.cams.push(g.cams[i]); else secs.push({ lbl, cams: [g.cams[i]] });
       });
-      return `<div class="road-label">${esc(roadName(g.road))}<small>${shown.length}개</small></div>` +
+      return `<div class="road-label">${esc(roadName(g.road))}<small>${shown.length}개${g.seg.gj ? ' · ' + GJ_SRC : ''}</small></div>` +
         (shown.length ? secs.map(sc => (sc.lbl ? `<div class="sec-label">${esc(sc.lbl)}</div>` : '') + `<div class="btn-wrap">${sc.cams.map(c => camBtn(c, 'route')).join('')}</div>`).join('')
           : `<div class="none">이 구간 CCTV를 찾지 못했어요</div>`);
     }).join('');
@@ -3004,7 +3088,7 @@
       evc.loading = loadFileOnce('ev-city', `ev-city.js?h=${Math.floor(Date.now() / 3600000)}`, false, EVC_LOAD_MAX, () => {
         if (!evcOk()) { evcDrop(); throw new Error('충전소 자료가 비어 있어요'); }
         // 기다리던 쪽이 시간 제한으로 이미 끝난 뒤 늦게 왔으면(기다리는 쪽 없음) 여기서 지도에 올림
-        if (!evc.loading && state.mode === 'map') mapEvcStart();
+        if (!evc.loading && mapOn()) mapEvcStart();
       }).catch(e => { evc.loading = null; throw e; });
     }
     return evc.loading;
@@ -3077,7 +3161,7 @@
     if (v && Date.now() - v.t < EV_STALE) { const s = cardStats(evcCard(st), { noFilter: true }); if (s.all) return { txt: `⚡${s.free}/${s.all}`, zero: !s.free, known: !s.quiet }; } // 하루 넘게 변화 없으면 회색
     return { txt: `⚡${st.ids.length}대`, zero: false, known: false };
   }
-  const mapEvcPaint = () => { if (state.mode === 'map' && window.MapView && window.MapView.evCity) window.MapView.evCity(); };
+  const mapEvcPaint = () => { if (mapOn() && window.MapView && window.MapView.evCity) window.MapView.evCity(); };
 
   // 출력(kW): API 값 그대로. 없으면 충전기용량 글자에서, 그래도 없으면 '출력 미확인'
   // 출력 숫자(kW). 없으면 null
@@ -3550,6 +3634,33 @@
     }
   }
   refineRoutes();
+  // ===== 광주 하행 끝 (2026-12-05): 호남선 산월IC에서 나와 제2순환도로 → 풍암IC → 엠플러스광주(자동차매매단지) =====
+  // 상행은 그대로 (고서JC에서 출발). 제2순환도로 모양: © OpenStreetMap 기여자(ODbL), 두 방향 차로를 1도 간격으로 평균 낸 가운데 선.
+  // 산월IC(서북) → 서창 → 풍암 → 효덕 → 소태 → 두암 → 문흥(동북) 순서. 북쪽은 호남고속도로가 이어 줌
+  const GJ_RING = [[35.2011,126.8374],[35.2003,126.8366],[35.1991,126.8356],[35.1980,126.8348],[35.1972,126.8342],[35.1959,126.8336],[35.1949,126.8331],[35.1937,126.8327],[35.1923,126.8325],[35.1908,126.8324],[35.1902,126.8323],[35.1870,126.8325],[35.1859,126.8325],[35.1825,126.8327],[35.1806,126.8327],[35.1792,126.8328],[35.1768,126.8329],[35.1760,126.8329],[35.1740,126.8329],[35.1730,126.8330],[35.1717,126.8331],[35.1711,126.8331],[35.1704,126.8329],[35.1696,126.8327],[35.1688,126.8324],[35.1682,126.8320],[35.1672,126.8310],[35.1668,126.8309],[35.1655,126.8299],[35.1642,126.8289],[35.1637,126.8286],[35.1629,126.8281],[35.1621,126.8278],[35.1613,126.8275],[35.1605,126.8273],[35.1597,126.8271],[35.1588,126.8270],[35.1579,126.8271],[35.1571,126.8271],[35.1561,126.8273],[35.1555,126.8275],[35.1546,126.8278],[35.1535,126.8282],[35.1519,126.8289],[35.1514,126.8291],[35.1505,126.8295],[35.1497,126.8300],[35.1489,126.8306],[35.1481,126.8312],[35.1475,126.8318],[35.1466,126.8325],[35.1458,126.8329],[35.1452,126.8331],[35.1445,126.8331],[35.1436,126.8331],[35.1428,126.8330],[35.1424,126.8327],[35.1406,126.8320],[35.1397,126.8316],[35.1383,126.8311],[35.1376,126.8309],[35.1368,126.8308],[35.1362,126.8308],[35.1348,126.8308],[35.1339,126.8308],[35.1333,126.8309],[35.1326,126.8311],[35.1318,126.8314],[35.1311,126.8320],[35.1304,126.8326],[35.1299,126.8332],[35.1293,126.8344],[35.1289,126.8356],[35.1287,126.8367],[35.1284,126.8383],[35.1282,126.8398],[35.1279,126.8418],[35.1278,126.8422],[35.1276,126.8433],[35.1273,126.8447],[35.1271,126.8458],[35.1269,126.8467],[35.1266,126.8476],[35.1262,126.8489],[35.1257,126.8505],[35.1254,126.8512],[35.1250,126.8521],[35.1248,126.8526],[35.1246,126.8529],[35.1242,126.8537],[35.1236,126.8549],[35.1234,126.8553],[35.1216,126.8588],[35.1215,126.8588],[35.1204,126.8609],[35.1199,126.8617],[35.1197,126.8621],[35.1193,126.8628],[35.1188,126.8635],[35.1184,126.8640],[35.1179,126.8648],[35.1175,126.8653],[35.1172,126.8660],[35.1167,126.8666],[35.1165,126.8673],[35.1162,126.8679],[35.1156,126.8701],[35.1153,126.8708],[35.1153,126.8717],[35.1153,126.8727],[35.1152,126.8732],[35.1152,126.8750],[35.1152,126.8767],[35.1152,126.8774],[35.1150,126.8780],[35.1150,126.8787],[35.1149,126.8794],[35.1147,126.8802],[35.1145,126.8808],[35.1120,126.8874],[35.1119,126.8879],[35.1119,126.8887],[35.1119,126.8896],[35.1120,126.8900],[35.1121,126.8911],[35.1121,126.8921],[35.1122,126.8929],[35.1121,126.8937],[35.1120,126.8945],[35.1118,126.8953],[35.1114,126.8969],[35.1111,126.8984],[35.1110,126.8992],[35.1109,126.9001],[35.1110,126.9010],[35.1110,126.9019],[35.1112,126.9027],[35.1116,126.9039],[35.1118,126.9044],[35.1124,126.9059],[35.1126,126.9067],[35.1129,126.9076],[35.1135,126.9094],[35.1138,126.9103],[35.1140,126.9110],[35.1142,126.9119],[35.1144,126.9132],[35.1146,126.9136],[35.1149,126.9155],[35.1152,126.9169],[35.1154,126.9179],[35.1155,126.9184],[35.1157,126.9192],[35.1160,126.9201],[35.1166,126.9215],[35.1168,126.9220],[35.1171,126.9231],[35.1172,126.9244],[35.1171,126.9260],[35.1165,126.9283],[35.1160,126.9302],[35.1160,126.9321],[35.1161,126.9332],[35.1165,126.9348],[35.1170,126.9358],[35.1175,126.9365],[35.1182,126.9374],[35.1191,126.9381],[35.1200,126.9387],[35.1206,126.9389],[35.1219,126.9391],[35.1238,126.9392],[35.1248,126.9392],[35.1258,126.9394],[35.1266,126.9395],[35.1276,126.9395],[35.1286,126.9394],[35.1299,126.9395],[35.1315,126.9394],[35.1324,126.9394],[35.1333,126.9394],[35.1348,126.9393],[35.1358,126.9395],[35.1368,126.9395],[35.1377,126.9393],[35.1387,126.9395],[35.1451,126.9399],[35.1460,126.9400],[35.1462,126.9400],[35.1469,126.9402],[35.1479,126.9401],[35.1488,126.9400],[35.1495,126.9400],[35.1549,126.9393],[35.1559,126.9391],[35.1568,126.9391],[35.1571,126.9391],[35.1581,126.9391],[35.1587,126.9390],[35.1600,126.9391],[35.1616,126.9391],[35.1619,126.9390],[35.1632,126.9390],[35.1642,126.9390],[35.1649,126.9391],[35.1656,126.9391],[35.1665,126.9392],[35.1676,126.9392],[35.1683,126.9393],[35.1694,126.9394],[35.1715,126.9394],[35.1723,126.9394],[35.1733,126.9396],[35.1745,126.9400],[35.1758,126.9405],[35.1771,126.9410],[35.1782,126.9413],[35.1795,126.9414],[35.1804,126.9412],[35.1832,126.9408],[35.1850,126.9404],[35.1858,126.9403],[35.1871,126.9401],[35.1884,126.9397],[35.1894,126.9394],[35.1906,126.9387],[35.1912,126.9381],[35.1920,126.9371],[35.1925,126.9359],[35.1928,126.9347],[35.1929,126.9336],[35.1931,126.9323]];
+  const GJ_SANWOL = [35.2027, 126.8398], GJ_PUNGAM = [35.1207, 126.8600], GJ_CARLOT = [35.11343, 126.85447];
+  // 경로 CCTV 목록에 넣을 순환도로 CCTV (광주교통정보센터). 산월IC는 호남선 산월(고속도로) 다음에 광주 쪽 산월IC로 한 번 더
+  const GJ_ROUTE_CAMS = ['산월IC', '서창IC', '서광주역교차로', '풍암IC'];
+  const GJ_RING_SEG = (() => {
+    let k = 0, best = Infinity;
+    GJ_RING.forEach((p, i) => { const d = (p[0] - GJ_PUNGAM[0]) ** 2 + ((p[1] - GJ_PUNGAM[1]) * KX) ** 2; if (d < best) { best = d; k = i; } });
+    return { road: '제2순환도로', key: 'gr', gj: true, real: true, path: [GJ_SANWOL, ...GJ_RING.slice(0, k + 1), GJ_CARLOT] };
+  })();
+  // 하행 경로 구간: 마지막 호남선 구간을 산월IC에서 자르고 순환도로 구간을 붙임 (경로마다 같은 호남선 구간이면 같은 잘린 구간을 씀)
+  const hnCut = new Map();
+  function hnToSanwol(s) {
+    if (hnCut.has(s)) return hnCut.get(s);
+    const p = placeOnPath(s.path, { y: GJ_SANWOL[0], x: GJ_SANWOL[1] });
+    // cutEnd: 산월IC에서 나가므로 끝 너머(동림 쪽) CCTV는 넣지 않음
+    const out = p.d < 0.02 && p.along > 0 ? { ...s, path: cutLine(s.path, 0, p.along), cutEnd: true } : null;
+    hnCut.set(s, out); return out;
+  }
+  for (const r of EV_ROUTES) {
+    const last = r.segs[r.segs.length - 1], cut = last && last.road === '호남' ? hnToSanwol(last) : null;
+    if (cut) r.downSegs = [...r.segs.slice(0, -1), cut, GJ_RING_SEG];
+  }
+  // 방향별 경로 구간: 하행은 산월IC → 순환도로 → 엠플러스광주, 상행은 원래 구간 (지금은 CCTV 경로 목록에서만 씀. 지도 경로선은 원래 구간)
+  const segsOf = (r, dir) => (dir === 'down' && r.downSegs) || r.segs;
   const routeOffsets = r => { const o = []; let acc = 0; r.segs.forEach(s => { o.push(acc); acc += pathLen(s.path); }); return o; };
   // 경로 위 IC·JC (경로선에서 약 900m 안), 경로 순서대로
   const segMarksCache = new Map();
@@ -3575,16 +3686,17 @@
     return dir === 'up' ? { a: after && after.nm, b: before && before.nm } : { a: before && before.nm, b: after && after.nm };
   }
   // 경로 안에서: 이 노선 구간 끝을 넘어가면 이웃 노선 구간의 첫 IC를 씀 (예: 천안논산 끝 → 경부 천안JC)
-  function routeBounds(r, i, along, dir) {
-    const bd = segBounds(r.segs[i], along, dir);
-    const edge = (j, first) => { const ms = r.segs[j] && segMarks(r.segs[j]); return ms && ms.length ? (first ? ms[0] : ms[ms.length - 1]).nm : null; };
+  // segs: 방향별 구간을 쓸 때만 (CCTV 경로 목록 하행). 없으면 경로 원래 구간
+  function routeBounds(r, i, along, dir, segs = r.segs) {
+    const bd = segBounds(segs[i], along, dir);
+    const edge = (j, first) => { const ms = segs[j] && segMarks(segs[j]); return ms && ms.length ? (first ? ms[0] : ms[ms.length - 1]).nm : null; };
     if (!bd.b) bd.b = dir === 'up' ? edge(i - 1, false) : edge(i + 1, true);
     if (!bd.a) bd.a = dir === 'up' ? edge(i + 1, true) : edge(i - 1, false);
     return bd;
   }
   // "안성IC ~ 천안IC" (CCTV 구간 소제목)
-  function routeSection(r, i, along, dir) {
-    const { a, b } = routeBounds(r, i, along, dir);
+  function routeSection(r, i, along, dir, segs) {
+    const { a, b } = routeBounds(r, i, along, dir, segs);
     return a && b && a !== b ? `${a} ~ ${b}` : b ? `~ ${b}` : a ? `${a} ~` : '';
   }
   // "안성IC → 안성JC 구간" (사고·정체 위치). 한쪽만 알면 "안성IC 부근"
@@ -4094,7 +4206,7 @@
   // 노선 응답이 몇 초 안에 여러 개 오면 한 번만 다시 그림 (정체 화면·지도)
   let jamPaintTimer = null;
   function jamPaintSoon() {
-    if ((state.mode !== 'jam' && state.mode !== 'map') || jamPaintTimer) return;
+    if ((state.mode !== 'jam' && !mapOn()) || jamPaintTimer) return;
     jamPaintTimer = setTimeout(() => { jamPaintTimer = null; if (state.mode === 'jam') jamPaint(); mapTrafficPaint(); }, 400);
   }
   // 🗺 지도 위 경로 색칠: 앱 경로(서울·인천·수원 ↔ 광주)가 지나는 ITS 구간을 속도별 색으로. 정체 화면과 같은 자료라 호출이 늘지 않음
@@ -4161,7 +4273,9 @@
     for (const r of EV_ROUTES) {
       const table = routeLinks(r), bySeg = new Map();
       for (const [id, L] of table) if (L.dir === dir) { if (!bySeg.has(L.si)) bySeg.set(L.si, []); bySeg.get(L.si).push(id); }
-      r.segs.forEach((s, i) => {
+      // 지도 경로선은 하행·상행 모두 원래 구간 (호남선 고서JC까지, 정체 색 그대로). 제2순환도로는 mapTraffic이 고리 전체를 따로 그림
+      const segs = r.segs;
+      segs.forEach((s, i) => {
         const P = mapShape(s), ids = TR_CODES[s.road] ? bySeg.get(i) || [] : [];
         if (!seen.has(s.path)) {
           seen.add(s.path);
@@ -4174,7 +4288,7 @@
         }
         // 분기점: 앞 구간 끝과 이 구간 시작을 이어서 틈을 없앰 (색은 앞 구간 끝 링크를 따라감)
         if (i > 0) {
-          const prev = r.segs[i - 1], A = mapShape(prev), a = A[A.length - 1], b = P[0], key = `${a}|${b}`;
+          const prev = segs[i - 1], A = mapShape(prev), a = A[A.length - 1], b = P[0], key = `${a}|${b}`;
           if (!joins.has(key) && (a[0] !== b[0] || a[1] !== b[1])) { joins.add(key); runs.push([[segLast.get(prev.path) || null, [a, b]]]); }
         }
       });
@@ -4188,7 +4302,9 @@
     const ivs = ids.map(id => {
       const g = TR_LINKS.get(id), a = placeOnPath(P, { x: g.fx, y: g.fy }).along, b = placeOnPath(P, { x: g.tx, y: g.ty }).along;
       return { id, lo: Math.min(a, b), hi: Math.max(a, b) };
-    }).sort((p, q) => p.lo - q.lo);
+    }).filter(v => v.lo < pathLen(P) - 0.001) // 짧게 자른 구간(하행 호남선 산월IC까지) 끝 너머 링크는 뺌
+      .sort((p, q) => p.lo - q.lo);
+    if (!ivs.length) return [{ id: null, lo: 0, hi: pathLen(P) }];
     const GAP = 0.03, PAD = 0.01, out = [];
     for (const v of ivs) {
       const p = out[out.length - 1];
@@ -4225,7 +4341,8 @@
       text += (text ? ' · ' : '') + `${have.length ? '갱신 중' : '받는 중'} ${done}/${roads.length}`;
     } else if (!have.length) text = roads.some(rd => jam.err[rd]) ? '⚠ 정체 정보를 받지 못했어요' : '';
     else if (roads.some(rd => jam.err[rd])) text += ' · ⚠ 일부 실패';
-    return { segs, base: mapLinkSets[dir].base, info: { text, loading: jam.loading } };
+    // 제2순환도로는 하행·상행 모두 고리 전체를 회색(소통정보 없음)으로 (광주 지도에서 순환도로 CCTV와 함께 보임)
+    return { segs, base: mapLinkSets[dir].base.concat([GJ_RING]), info: { text, loading: jam.loading } };
   }
   // 지도 노선 이름표용: 노선마다 그려진 경로선(정체 색칠과 같은 모양). 한 경로에서 같은 노선이 이어지는 구간은 한 줄로
   function mapRoadLines() {
@@ -4241,9 +4358,10 @@
         else { cur = { road: s.road, pts: P.slice() }; out.push(cur); }
       }
     }
+    out.push({ road: '제2순환도로', pts: GJ_RING });
     return out.map(c => ({ name: roadName(c.road), pts: c.pts }));
   }
-  function mapTrafficPaint() { if (state.mode === 'map' && window.MapView && window.MapView.traffic) window.MapView.traffic(); }
+  function mapTrafficPaint() { if (mapOn() && window.MapView && window.MapView.traffic) window.MapView.traffic(); }
   // 지금 보고 있는 지도 지역: 그 지역을 지나는 노선을 먼저 받음. 노선 전체(경부선은 20~45초)를 기다리지 않게
   // 자료가 없거나 10분 넘었을 때만 지역 범위(좌표 사각형)로 좁혀 먼저 받아 칠하고(광주 호남선 약 5초), 노선 전체는 뒤에서 이어 받음
   let mapRegion = null; // { name, box: [서경, 남위, 동경, 북위] }
@@ -4257,7 +4375,7 @@
     mapRegionRoadsCache.set(mapRegion.name, list); return list;
   }
   function mapQuick() {
-    if (state.mode !== 'map' || !state.key || document.hidden || jam.quotaUntil > Date.now()) return;
+    if (!mapOn() || !state.key || document.hidden || jam.quotaUntil > Date.now()) return;
     const reg = mapRegion; if (!reg) return;
     for (const rd of mapRegionRoads()) {
       if (TR_CODES[rd].startsWith('all:')) continue; // '전체' 자료 노선은 지역 범위로 받으면 일반도로가 너무 많이 섞여서 노선 받기에 맡김
@@ -4338,7 +4456,7 @@
     const { n, signal } = begin('traffic');
     traffic.running = true; jam.loading = true; jam.cycleAt = force ? Date.now() : Date.now() - JAM_TTL; trafficRepaint(); // 이번 갱신에서 받은 노선 수 세기용
     // 지도를 보고 있으면 그 지역을 지나는 노선부터 받음 (나머지는 뒤에서)
-    const roads = jamOrder(state.mode === 'map' ? mapRegionRoads() : []);
+    const roads = jamOrder(mapOn() ? mapRegionRoads() : []);
     // CCTV 목록이 늦게 와도 받는 즉시 카드의 '인근 CCTV' 버튼을 채움
     loadIndex('ex', { signal }).then(() => { if (current('traffic', n)) trafficRepaint(); }).catch(() => {});
     const jobs = [incLoad({ force, signal }).then(trafficRepaint, trafficRepaint),
@@ -5409,7 +5527,8 @@
     }
     const type = state.searchType;
     // 전국검색을 끄면 정해 둔 경로 위 CCTV만 (지도에 나오는 경로선 약 600m 안의 고속도로 CCTV). 국도에는 정해 둔 경로가 없음
-    if (!srAll && type !== 'ex') { srPut('<div class="hint">국도에는 정해 둔 경로가 없어요.<br>국도 CCTV는 ☑ <b>전국검색</b>을 켜 주세요.</div>'); return; }
+    // 광주시내(광주교통정보센터)는 전국검색과 상관없이 광주 시내 CCTV 전체
+    if (!srAll && type === 'its') { srPut('<div class="hint">국도에는 정해 둔 경로가 없어요.<br>국도 CCTV는 ☑ <b>전국검색</b>을 켜 주세요.</div>'); return; }
     if (!indexList(type)) {
       box.innerHTML = `<div class="hint">목록 불러오는 중…</div>`;
       try { await loadIndex(type, { signal }); }
@@ -5417,9 +5536,15 @@
       if (!current('search', n)) return;
     }
     const wide = indexList(type);
-    const onRoute = srAll ? null : new Set((mapCams() || []).map(c => c.id));
-    const all = srAll ? wide : wide.filter(c => onRoute.has(c.id));
-    if (!q && !near.km) { box.innerHTML = `<div class="hint">${srAll ? (type === 'ex' ? '전국 고속도로' : '전국 국도') : '경로 위 고속도로'} CCTV ${all.length.toLocaleString()}개 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>판교</b>, <b>호남선 산월</b>, <b>터널</b>${srAll ? '' : '<br><br><span class="muted">다른 지역·국도 CCTV는 ☑ 전국검색을 켜 주세요.</span>'}</div>`; return; }
+    const gjType = type === 'gj';
+    const onRoute = srAll || gjType ? null : new Set((mapCams() || []).map(c => c.id));
+    const all = onRoute ? wide.filter(c => onRoute.has(c.id)) : wide;
+    if (!q && !near.km) {
+      box.innerHTML = gjType
+        ? `<div class="hint">광주 시내 CCTV ${all.length.toLocaleString()}개 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>효덕</b>, <b>풍암</b>, <b>제2순환도로</b><br><br><span class="muted">영상: ${GJ_SRC}</span></div>`
+        : `<div class="hint">${srAll ? (type === 'ex' ? '전국 고속도로' : '전국 국도') : '경로 위 고속도로'} CCTV ${all.length.toLocaleString()}개 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>판교</b>, <b>호남선 산월</b>, <b>터널</b>${srAll ? '' : '<br><br><span class="muted">다른 지역·국도 CCTV는 ☑ 전국검색을 켜 주세요.</span>'}</div>`;
+      return;
+    }
     const words = q ? q.split(/\s+/) : [];
     const match = c => { const nm = (c.name || '').toLowerCase(); return words.every(w => nm.includes(w)); };
     // CCTV 한 줄 (d: 내 주변이면 거리)
@@ -5761,9 +5886,9 @@
     if (m === 'cctv' && state.view !== 'home') setView('home');
     window.scrollTo(0, 0); return say;
   }
-  // 지도로 가서 [날씨 | 교통 | 도구] 중 하나 (지도가 처음이면 다 뜰 때까지 기다림)
+  // 날씨면 날씨 탭, 교통·도구면 지도 탭의 그 화면 (지도가 처음이면 다 뜰 때까지 기다림)
   async function vcMap(view) {
-    vcClean(); setMode('map'); window.scrollTo(0, 0);
+    vcClean(); setMode(view === 'weather' ? 'wx' : 'map'); window.scrollTo(0, 0);
     await vcWait(() => window.MapView && window.MapView.view && window.MapView.view(view), 25000, 200);
   }
   async function vcMapOpen(view, say) { await vcMap(view); return say; }
@@ -7704,22 +7829,28 @@
     }
     return out;
   }
-  // 지도: [날씨 | 교통 | 도구]. 지금 화면은 지도(map.js)가 알려 줌. 앱을 새로 켜면 날씨부터 (wx.on 처음 값)
-  const MAP_VIEWS = [['weather', '날씨'], ['traffic', '교통'], ['tool', '도구']];
+  // 날씨 탭(wx)과 지도 탭(map)은 같은 지도(map.js)를 씀. 날씨 탭 = 지도의 날씨 화면, 지도 탭 = [교통 | 도구]
+  function mapOn() { return state.mode === 'map' || state.mode === 'wx'; }
+  // 지도 탭 버튼. 지금 화면은 지도(map.js)가 알려 줌
+  const MAP_VIEWS = [['traffic', '교통'], ['tool', '도구']];
   let mapView = null;
+  // 지도 탭에서 마지막에 본 화면 (날씨 탭에 다녀와도 그대로). 앱을 다시 켜면 교통
+  let mapTabView = 'traffic';
   function subSegPaint() {
     const g = groupOf(state.mode), el = $('#subSeg');
     el.hidden = !SUBS[g] && g !== 'map' && g !== 'cctv';
     $('#flwInfo').hidden = !(flw.on && flwScreen()); // 🧭 안내 줄은 휴게소·충전소 경로 화면에서만
-    // CCTV: [호남고속도로 | 하행 | 상행]. 호남고속도로 = 광주영업소·산월·동림 등이 든 광주 CCTV 화면. 처음(메인)은 모두 꺼짐
+    // CCTV: [호남고속도로 | 순환도로 | 하행 | 상행]. 호남고속도로 = 광주영업소·산월·동림 등이 든 광주 CCTV 화면,
+    // 순환도로 = 산월IC·서창IC·서광주역교차로·풍암IC (광주교통정보센터 영상). 처음(메인)은 모두 꺼짐
     if (g === 'cctv') {
-      const hi = honamMenu(), on = !isMenuView() && !isHome() && route() ? cctvDir : hi >= 0 && state.view === 'm' + hi ? 'honam' : '';
-      el.innerHTML = (hi >= 0 ? [['honam', '호남고속도로']] : []).concat([['down', '하행 <small>→광주</small>'], ['up', '상행 <small>광주→</small>']])
+      const hi = honamMenu(), ri = ringMenu();
+      const on = !isMenuView() && !isHome() && route() ? cctvDir : hi >= 0 && state.view === 'm' + hi ? 'honam' : ri >= 0 && state.view === 'm' + ri ? 'ring' : '';
+      el.innerHTML = (hi >= 0 ? [['honam', '호남고속도로']] : []).concat(ri >= 0 ? [['ring', '순환도로']] : [], [['down', '하행 <small>→광주</small>'], ['up', '상행 <small>광주→</small>']])
         .map(([d, l]) => `<button class="${on === d ? 'on' : ''}" data-cdir="${d}">${l}</button>`).join('');
       return;
     }
     if (g === 'map') {
-      const now = mapView || (wx.on ? 'weather' : 'traffic');
+      const now = mapView === 'tool' ? 'tool' : 'traffic';
       el.innerHTML = MAP_VIEWS.map(([v, l]) => `<button class="${now === v ? 'on' : ''}" data-mv="${v}">${l}</button>`).join('');
       return;
     }
@@ -7738,6 +7869,7 @@
       // 켜진 쪽을 다시 누르면 메인 화면으로
       if (cd.classList.contains('on')) { setView('home'); window.scrollTo(0, 0); return; }
       if (d === 'honam') { setView('m' + honamMenu()); window.scrollTo(0, 0); return; }
+      if (d === 'ring') { setView('m' + ringMenu()); window.scrollTo(0, 0); return; }
       cctvDir = d; store.set('cctv.dir', d);
       // 보던 출발지 그대로 (메인에서 누르면 마지막에 본 출발지), 그 출발지의 마지막 경로
       const o = cur ? cur.from : ORIGINS.includes(store.str('cctv.org')) ? store.str('cctv.org') : ORIGINS[0];
@@ -7746,9 +7878,8 @@
     }
     const v = e.target.closest('[data-mv]');
     if (v) {
-      // 지도가 아직 안 떴으면 날씨 켜고 끄기만 (도구는 지도가 뜬 뒤에)
-      if (window.MapView && window.MapView.view && window.MapView.view(v.dataset.mv)) return;
-      if (v.dataset.mv !== 'tool') { wxSet({ on: v.dataset.mv === 'weather' }); mapView = v.dataset.mv; subSegPaint(); }
+      // 지도 탭 [교통 | 도구]. 지도가 아직 안 떴으면 아무것도 안 함 (처음엔 교통, 도구는 지도가 뜬 뒤에)
+      if (window.MapView && window.MapView.view && window.MapView.view(v.dataset.mv)) mapTabView = v.dataset.mv;
       return;
     }
     if (e.target.closest('[data-flw]')) { flwToggle(); return; }
@@ -7789,9 +7920,9 @@
     trafficTick(false); // 사고·정체: 돌아오면 바로 다시 받기 (3분 지났으면 새로)
     if (state.mode === 'ev') { evOpen(); return; }
     evBgKick(); // 전기차충전도 돌아오면 바로
-    if (state.mode === 'map' && window.MapView && window.MapView.locStart) { window.MapView.locStart(); mapQuick(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); } // 지도로 돌아오면 위치·날씨 다시
+    if (mapOn() && window.MapView && window.MapView.locStart) { window.MapView.locStart(); mapQuick(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); } // 지도로 돌아오면 위치·날씨 다시
     if (state.mode === 'ord') { ordRun(); return; } // 오더: 돌아오면 오래된 자동차 시간만 새로
-    if (state.mode === 'inc' || state.mode === 'jam' || state.mode === 'map' || state.mode === 'food') return;
+    if (state.mode === 'inc' || state.mode === 'jam' || mapOn() || state.mode === 'food') return;
     // 오래 열어둔 탭으로 돌아오면 목록 유효기간 확인
     const mem = state.index.ex;
     if (mem && Date.now() - mem.t > INDEX_TTL && !isMenuView() && !isHome()) renderRoute();
@@ -7799,7 +7930,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-2'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-5'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -7883,6 +8014,30 @@
     mapCamList = all.filter(c => paths.some(p => c.x >= p.x0 && c.x <= p.x1 && c.y >= p.y0 && c.y <= p.y1 && placeOnPath(p.path, c).d < 0.006))
       .map(c => ({ id: c.id, n: splitName(c.name).place, lat: c.y, lng: c.x }));
     return mapCamList;
+  }
+  // 지도 CCTV 아이콘: 경로 위 고속도로 CCTV + 제2순환도로 나들목 CCTV 11곳(광주교통정보센터) + 즐겨찾기한 CCTV 모두
+  // 순환도로 CCTV는 이름으로 고름 (선에서 가까운 것으로 고르면 옆 교차로 CCTV까지 섞임). 값: 지도에 쓸 짧은 이름
+  const GJ_MAP_CAMS = { '산월IC': '산월IC', '무진대로(유덕교~유덕IC)': '유덕IC', '서창IC': '서창IC', '서광주역교차로': '서광주역교차로', '풍암IC': '풍암IC',
+    '송암고가IC': '송암고가IC', '효덕IC': '효덕IC', '용산IC': '용산IC', '소태IC': '소태IC', '학운IC': '학운IC', '두암IC': '두암IC' };
+  let gjRingCams = null, gjMapAsk = false;
+  function mapCamsAll() {
+    const base = mapCams(); if (!base) return null;
+    const out = base.slice(), ids = new Set(out.map(c => c.id));
+    const add = (c, n) => { if (ids.has(c.id)) return; ids.add(c.id); out.push({ id: c.id, n: n || splitName(c.name).place, lat: c.y, lng: c.x }); };
+    const gj = indexList('gj');
+    if (gj) {
+      if (!gjRingCams) gjRingCams = gj.filter(c => GJ_MAP_CAMS[splitName(c.name).place]);
+      gjRingCams.forEach(c => add(c, GJ_MAP_CAMS[splitName(c.name).place]));
+    } else if (!gjMapAsk) { gjMapAsk = true; loadIndex('gj').then(() => mapCamsPaint(), () => {}); } // 목록이 오면(휴대폰에 저장된 것 포함) 아이콘 다시
+    state.stars.forEach(add);
+    return out;
+  }
+  // 지도 CCTV 아이콘 다시 그리기 (순환도로 CCTV 목록이 왔을 때, 즐겨찾기를 바꿨을 때)
+  function mapCamsPaint() { gjRingCams = null; if (window.MapView && window.MapView.cams) window.MapView.cams(); }
+  // 지도에서 누른 CCTV 찾기: 고속도로·광주 시내·국도 목록, 없으면 즐겨찾기에 저장한 것
+  function camById(id) {
+    for (const t of ['ex', 'gj', 'its']) { const c = (indexList(t) || []).find(x => x.id === id); if (c) return c; }
+    return state.stars.find(s => s.id === id) || null;
   }
   const mapSheet = { el: null, handle: null, list: [] };
   function mapSheetClose(keepHist) { // keepHist === true: 뒤로 가기로 닫혔거나 곧 다른 창을 열 것이라 기록은 그대로 둠
@@ -8131,12 +8286,14 @@
     $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = list; histOverlay();
     if (list.length) mapSheetPlay(list[0].c.id);
   }
-  function mapOnCam(id) { // CCTV 아이콘: 그 영상 + 가까운 CCTV 2개 (5km 안)
-    const cam = (indexList('ex') || []).find(c => c.id === id); if (!cam) return;
-    mapSheetOpen(splitName(cam.name).place, [{ c: cam, m: 0 }, ...camsNear(cam.y, cam.x, 5000, 4).filter(x => x.c.id !== id).slice(0, 2)]);
+  function mapOnCam(id) { // CCTV 아이콘: 그 영상 + 가까운 CCTV 2개 (5km 안, 같은 종류: 고속도로끼리·광주 시내끼리)
+    const cam = camById(id); if (!cam) return;
+    const pool = cam.type === 'gj' ? (indexList('gj') || []) : cam.type === 'ex' ? null : [];
+    const near = pool ? pool.map(c => ({ c, m: meters({ x: cam.x, y: cam.y }, c) })).filter(x => x.m <= 5000).sort((a, b) => a.m - b.m) : camsNear(cam.y, cam.x, 5000, 4);
+    mapSheetOpen(splitName(cam.name).place, [{ c: cam, m: 0 }, ...near.filter(x => x.c.id !== id).slice(0, 2)], '', cam.type === 'gj' ? `<div class="ms-info src">영상: ${GJ_SRC}</div>` : '');
   }
   function mapOnIc(name, lat, lng) { // IC·JC: 3km 안 CCTV 3개, 가까운 순
-    if (!indexList('ex')) { loadIndex('ex').then(() => { if (state.mode === 'map') mapOnIc(name, lat, lng); }).catch(() => {}); return; }
+    if (!indexList('ex')) { loadIndex('ex').then(() => { if (mapOn()) mapOnIc(name, lat, lng); }).catch(() => {}); return; }
     mapSheetOpen(`${name} 근처 CCTV`, camsNear(lat, lng, 3000, 3), '3km 안에 고속도로 CCTV가 없어요');
   }
   // ---------- 지도: 경로 위 사고 마크 (하행/상행 따로) ----------
@@ -8176,7 +8333,7 @@
     // CCTV 목록이 아직 없으면: 사고 내용부터 바로 보여 주고, 목록을 받으면 영상을 채움. 받지 못해도 사고 내용은 그대로
     mapSheetOpen(title, [], 'CCTV 불러오는 중…', info);
     const el = mapSheet.el;
-    loadIndex('ex').then(() => { if (mapSheet.el === el && state.mode === 'map') open(); },
+    loadIndex('ex').then(() => { if (mapSheet.el === el && mapOn()) open(); },
       () => { const n = mapSheet.el === el && $('.ms-none', el); if (n) n.textContent = 'CCTV를 불러오지 못했어요'; });
   }
   // ---------- 지도: 경로 위 휴게소·졸음쉼터 (하행/상행 따로) ----------
@@ -8231,7 +8388,7 @@
     const s = cardStats(card, { noFilter: true }); // 지도 숫자는 충전 메뉴 필터와 상관없이
     return !s.hasData || s.stale ? { txt: '⚡', zero: false } : { txt: `⚡${s.free}`, zero: !s.free, dim: s.quiet };
   }
-  function mapRestEvPaint() { mapEvCache.t = 0; if (state.mode === 'map' && window.MapView && window.MapView.restEv) window.MapView.restEv(); }
+  function mapRestEvPaint() { mapEvCache.t = 0; if (mapOn() && window.MapView && window.MapView.restEv) window.MapView.restEv(); }
   // 이 휴게소의 도로공사 자료(메뉴·편의시설): 같은 방향 경로 휴게소 중 3km 안 가장 가까운 곳 (민자 구간은 없음)
   // (지도 휴게소마다 부르므로 휴게소 목록이 바뀔 때까지 결과를 기억)
   let restFoodMemo = { rests: null, cards: null, m: new Map(), alt: new Set() }; // alt: 반대 방향 자료로 짝지은 지도 휴게소
@@ -8312,7 +8469,7 @@
     mapFacPaint();
     Promise.allSettled([foodLoadRests(), foodLoadFac()]).then(mapFacPaint);
   }
-  function mapFacPaint() { if (state.mode === 'map' && window.MapView && window.MapView.facData) window.MapView.facData(); }
+  function mapFacPaint() { if (mapOn() && window.MapView && window.MapView.facData) window.MapView.facData(); }
   // 지도 ⭐즐겨찾기: CCTV 즐겨찾기(고속도로·국도), 경로 위 휴게소 중 휴게소·충전 즐겨찾기 (둘 다면 하나로)
   function mapFavs() {
     const out = [];
@@ -8363,7 +8520,8 @@
     mapSheetOpen(splitName(s.name).place, [{ c: s, m: 0 }, ...near]);
   }
   // 즐겨찾기를 넣거나 빼면 지도 ⭐ 표시도 다시
-  const mapFavPaint = () => { if (state.mode === 'map' && window.MapView && window.MapView.favs) window.MapView.favs(); };
+  // 즐겨찾기를 바꾸면: ⭐ 화면 다시 그리기 + 평소 CCTV 아이콘에도 즐겨찾기 CCTV 넣고 빼기
+  const mapFavPaint = () => { if (mapOn() && window.MapView && window.MapView.favs) window.MapView.favs(); mapCamsPaint(); };
   function restSheetHtml(o) {
     const dtag = o.dir === 'up' ? '상행' : '하행', parts = [];
     const card = restEvCard(o), star = on => `${on ? '★' : '☆'}`;
@@ -8400,7 +8558,7 @@
   function mapOnRest(id) {
     const o = (mapRestList || []).find(x => x.id === id); if (!o) return;
     if (o.kind === 's') { // 졸음쉼터: 가까운 CCTV
-      if (!indexList('ex')) { loadIndex('ex').then(() => { if (state.mode === 'map') mapOnRest(id); }).catch(() => {}); return; }
+      if (!indexList('ex')) { loadIndex('ex').then(() => { if (mapOn()) mapOnRest(id); }).catch(() => {}); return; }
       mapSheetOpen(`${o.base} (${o.dir === 'up' ? '상행' : '하행'}) 근처 CCTV`, camsNear(o.lat, o.lng, 3000, 3), '3km 안에 고속도로 CCTV가 없어요');
       return;
     }
@@ -9288,7 +9446,7 @@
   }
   // 지금 보는 지도에 필요한 자료 받기 (켜 둔 동안만)
   function wxLoad(layer) {
-    if (!wx.on || state.mode !== 'map' || document.hidden) return;
+    if (!wx.on || !mapOn() || document.hidden) return;
     wx.err = '';
     const fail = e => { if (!isAbort(e)) { wx.err = e.message; mapWeatherPaint(); } };
     wxWarn().then(mapWeatherPaint, fail); // 기상특보는 어느 출처를 골라도 기상청
@@ -9301,14 +9459,14 @@
   }
   function wxSchedule() { // 켜 둔 동안 10분마다 확인 (발표가 바뀌었을 때만 새로 받음)
     clearTimeout(wx.timer);
-    if (!wx.on || state.mode !== 'map') return;
+    if (!wx.on || !mapOn()) return;
     wx.timer = setTimeout(() => { wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); }, 10 * 60000);
   }
   let wxPaintT = 0; // 자료가 여러 개 연달아 오면 한 번만 다시 그림
   function mapWeatherPaint() {
     clearTimeout(wxPaintT);
     wxPaintT = setTimeout(() => {
-      if (state.mode === 'map' && window.MapView && window.MapView.weather) window.MapView.weather();
+      if (mapOn() && window.MapView && window.MapView.weather) window.MapView.weather();
       const el = mapSheet.wx && mapSheet.el;
       if (el && WC[mapSheet.wx] && !(el.classList.contains('wxswap') && wxCityPending(mapSheet.wx))) { // 출처를 바꾼 뒤 아직 자료가 없으면 이전 내용 그대로
         wxCityRender(el, mapSheet.wx);
@@ -9775,7 +9933,7 @@
   setInterval(() => { if (homeShown() && !carTrip.on) carNext(); }, 20000);
   setInterval(() => { if (homeShown() && !carTrip.on) ddAlive(); }, 15000);
   ddEl.addEventListener('click', e => { e.stopPropagation(); ddAlive(); });
-  // 메인 화면 날씨를 누르면: 날씨를 켠 지도로 (위 = 수도권, 아래 = 광주, 가운데 카드 = 전국)
+  // 메인 화면 날씨를 누르면: 날씨 탭으로 (위 = 수도권, 아래 = 광주, 가운데 카드 = 전국)
   //   카드의 [📋 기상청 경로 브리핑]: 전국 지도 + 경로 브리핑 창
   //   카드의 [📡 레이더영상]: 전국 지도 + 레이더 창
   let mapPendingRegion = null, mapPendingBrf = false, mapPendingRdr = false;
@@ -9785,11 +9943,11 @@
     mapPendingRdr = !!e.target.closest('[data-rdrgo]');
     // 자동 읽기 중이면 이 버튼은 '그만'
     if (mapPendingBrf && brfSpeaking) { mapPendingBrf = false; brfSay([]); return; }
-    wx.on = true; store.set('wx.on', '1'); mapPendingRegion = b.dataset.go;
-    $('[data-mode=map]').click();
+    mapPendingRegion = b.dataset.go;
+    $('[data-mode=wx]').click();
   });
-  const mapCtx = { needLayer: loadMapLayer, roads: ROAD_LINES, marks: TR_MARKS, traffic: mapTraffic, roadLines: mapRoadLines, cams: mapCams, onCam: mapOnCam, onIc: mapOnIc, onTap: mapSheetClose, onRegion: mapRegionSet,
-    weather: mapWeather, onWx: wxSet, onWxMe: wxNearOpen, onView: v => { if (mapView !== v) { mapView = v; if (state.mode === 'map') subSegPaint(); } },
+  const mapCtx = { needLayer: loadMapLayer, roads: ROAD_LINES, marks: TR_MARKS, traffic: mapTraffic, roadLines: mapRoadLines, cams: mapCamsAll, onCam: mapOnCam, onIc: mapOnIc, onTap: mapSheetClose, onRegion: mapRegionSet,
+    weather: mapWeather, onWx: wxSet, onWxMe: wxNearOpen, onView: v => { if (state.mode === 'map' && v !== 'weather') mapTabView = v; if (mapView !== v) { mapView = v; if (mapOn()) subSegPaint(); } },
     dir: () => listDir, onDir: d => { listDir = d; }, // 지도 하행/상행(손으로·자동)을 사고·정체 화면도 같이 씀
     rests: mapRests, restEv: mapRestEv, onRest: mapOnRest, incidents: mapIncidents, onInc: mapOnInc, big: () => mapBig,
     restInfo: mapRestInfo, restFac: mapRestFac, facLoad: mapFacLoad, favs: mapFavs, onFav: mapOnFav,
@@ -9800,15 +9958,20 @@
   // 도심 급속 충전소 목록(ev-city.js)은 지도를 열 때 받음. 즐겨찾기한 곳은 상태도 받아 ⭐ 아이콘 숫자를 채움. 실패해도 지도는 그대로
   function mapEvcStart() {
     evcLoad().then(() => {
-      if (state.mode !== 'map') return;
+      if (!mapOn()) return;
       mapEvcPaint();
-      if (evc.favs.length) Promise.allSettled(evc.favs.map(f => evcFetch(f))).then(() => { if (state.mode === 'map') { mapEvcPaint(); mapFavPaint(); } });
+      if (evc.favs.length) Promise.allSettled(evc.favs.map(f => evcFetch(f))).then(() => { if (mapOn()) { mapEvcPaint(); mapFavPaint(); } });
     }, () => {});
   }
   function mapOpen() {
     const box = $('#mapBox');
     wx.src = 'kma'; wx.err = ''; // 지도에 들어올 때마다 날씨는 기상청부터
+    // 날씨 탭이면 날씨 화면, 지도 탭이면 날씨는 끔 (교통·도구)
+    wx.on = state.mode === 'wx';
     trafficTick(false); // 경로 정체 색칠용: 5분 넘은 자료면 새로 받음 (정체 화면과 같은 자료)
+    // 탭에 맞는 화면으로: 날씨 탭 = 날씨, 지도 탭 = 마지막에 본 교통·도구.
+    // 탭을 오갈 때 보던 지역은 그대로 (교통으로 바뀌어도 내 위치로 옮기지 않음)
+    const tab = () => { if (window.MapView.view) window.MapView.view(state.mode === 'wx' ? 'weather' : mapTabView, true); };
     const pend = () => {
       if (mapPendingRegion && window.MapView.region) { window.MapView.region(mapPendingRegion); mapPendingRegion = null; }
       window.MapView.weather && window.MapView.weather();
@@ -9817,11 +9980,11 @@
     };
     // 안내 글(불러오는 중·실패)만 지움: 이미 그려 둔 지도는 건드리지 않음
     const clearMsg = () => $$('.map-msg', box).forEach(x => x.remove());
-    if (window.MapView) { clearMsg(); window.MapView.open(box, mapCtx); pend(); mapTrafficPaint(); mapQuick(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapFacLoad(); mapEvcStart(); return; }
+    if (window.MapView) { clearMsg(); window.MapView.open(box, mapCtx); tab(); pend(); mapTrafficPaint(); mapQuick(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapFacLoad(); mapEvcStart(); return; }
     clearMsg(); box.insertAdjacentHTML('beforeend', '<div class="map-msg">지도 불러오는 중…</div>');
     // 메인 화면 날씨로 들어오면 그 지도부터 받음
-    loadMapFiles(MAP_LAYERS.includes(mapPendingRegion) ? mapPendingRegion : 'sudo').then(() => { clearMsg(); if (state.mode === 'map') { window.MapView.open(box, mapCtx); pend(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapFacLoad(); mapEvcStart(); } },
-      e => { clearMsg(); if (state.mode === 'map' && !window.MapView) box.insertAdjacentHTML('beforeend', `<div class="map-msg">⚠ 지도를 불러오지 못했어요 (${esc(e.message)})<br>지도 버튼을 다시 누르면 다시 받아요.</div>`); });
+    loadMapFiles(MAP_LAYERS.includes(mapPendingRegion) ? mapPendingRegion : 'sudo').then(() => { clearMsg(); if (mapOn()) { wx.on = state.mode === 'wx'; window.MapView.open(box, mapCtx); tab(); pend(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapFacLoad(); mapEvcStart(); } },
+      e => { clearMsg(); if (mapOn() && !window.MapView) box.insertAdjacentHTML('beforeend', `<div class="map-msg">⚠ 지도를 불러오지 못했어요 (${esc(e.message)})<br>지도 버튼을 다시 누르면 다시 받아요.</div>`); });
   }
   // 지도 화면을 여는 동안은 화면 전체 확대를 1배로 되돌리고 막음.
   // 메인 화면을 두 손가락으로 키운 채 지도를 열면 지도가 커진 채로 보이는데, 지도는 손가락 확대·축소를 지도 자체가 받아서 되돌릴 수 없었음.
@@ -9833,7 +9996,7 @@
     if (m.content !== want) m.content = want;
   }
   function render() {
-    const evMode = state.mode === 'ev', incMode = state.mode === 'inc', jamMode = state.mode === 'jam', mapMode = state.mode === 'map', foodMode = state.mode === 'food', ordMode = state.mode === 'ord';
+    const evMode = state.mode === 'ev', incMode = state.mode === 'inc', jamMode = state.mode === 'jam', mapMode = mapOn(), foodMode = state.mode === 'food', ordMode = state.mode === 'ord';
     $$('.mode').forEach(b => b.classList.toggle('on', b.dataset.mode === groupOf(state.mode)));
     subSegPaint();
     document.body.classList.toggle('ev-mode', evMode);
