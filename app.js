@@ -4960,7 +4960,7 @@
   // want: 녹화를 켜 둔 상태 (앱을 내렸다 돌아오면 다시 녹화), active: 아직 쓰는 중인 파일 이름
   const bb = { open: false, stream: null, seg: null, want: false, busy: false, timer: null, tick: null, t0: 0, wake: null, ext: '', noMic: false,
     mic: store.str('bb.mic', '1') !== '0', active: new Set(), kept: new Set(store.get('bb.kept', [], Array.isArray)), playUrl: null, msgT: null,
-    gps: null, gpsW: null, gpsDenied: false, locked: false, ui: null, dim: false, dimRec: false, dimMoved: 0, touch: 0, introT: null };
+    gps: null, gpsW: null, gpsDenied: false, locked: false, ui: null, dim: false, dimRec: false, dimMoved: 0, touch: 0, introT: null, saveErr: false, failAt: 0 };
   // 화면 보호 자동: 0 = 끄기(기본), 60 = 1분, 180 = 3분 동안 안 만지면
   const bbDimAuto = () => { const v = +store.str('bb.dim', '0'); return [0, 60, 180].includes(v) ? v : 0; };
   const bbKeep = () => { const n = +store.str('bb.keep', '36'); return BB_KEEPS.includes(n) ? n : 36; };
@@ -4982,7 +4982,9 @@
     if (n === 'NotAllowedError') return '카메라 권한이 꺼져 있어요.\n주소창 왼쪽 자물쇠(또는 휴대폰 설정 → 앱 → 크롬 → 권한)에서 카메라·마이크를 허용해 주세요.';
     if (n === 'NotReadableError') return '다른 앱이 카메라를 쓰고 있어요.\n그 앱을 닫고 다시 눌러 주세요.';
     if (n === 'NotFoundError') return '카메라를 찾지 못했어요.';
-    return (e && e.message) || String(e);
+    const t = (e && e.message) || String(e);
+    if (n === 'QuotaExceededError' || /quota|space|NoModificationAllowed|disk/i.test(t)) return '저장공간이 부족해요.'; // 저장공간 부족 (영어 오류를 알아듣게)
+    return t;
   }
   function bbMsg(t, ms) {
     const el = $('#bbMsg'); clearTimeout(bb.msgT);
@@ -5114,7 +5116,8 @@
       rec = new MediaRecorder(ov ? ov.stream : s, { mimeType: m.type, videoBitsPerSecond: bbRes() === 1080 ? 3000000 : 1300000, audioBitsPerSecond: 64000 });
     } catch (e) { if (ov) ov.stop(); bb.active.delete(name); out.close().catch(() => {}); throw e; }
     const seg = { name, rec, ov: !!ov, q: Promise.resolve(), t0: Date.now() };
-    rec.ondataavailable = e => { if (e.data && e.data.size) seg.q = seg.q.then(() => out.write(e.data)).catch(err => { seg.err = err; bbMsg('⚠ 저장하지 못했어요: ' + ((err && err.message) || err)); }); };
+    // 한 번이라도 못 쓰면 그 파일은 더 쓰지 않고 bbSaveFail이 처리 (중간이 빠진 mp4는 그 뒤로 재생이 안 됨)
+    rec.ondataavailable = e => { if (e.data && e.data.size) seg.q = seg.q.then(() => { if (!seg.err) return out.write(e.data); }).catch(err => { if (seg.err) return; seg.err = err; bbSaveFail(seg, err); }); };
     seg.done = new Promise(res => { rec.onstop = () => { if (ov) ov.stop(); seg.q = seg.q.then(() => out.close()).catch(() => {}).then(() => { bb.active.delete(name); res(); }); }; });
     rec.start(1000); // 받는 대로 파일에 씀 (webm은 1초마다, mp4는 브라우저가 약 5초마다 내줌 → 앱이 갑자기 꺼져도 마지막 몇 초만 잃음)
     bb.seg = seg;
@@ -5136,12 +5139,39 @@
     try {
       if (!(await bbCam())) return;
       await bbSegStart();
-      bb.want = true; bb.t0 = Date.now(); bb.touch = Date.now();
+      bb.want = true; bb.t0 = Date.now(); bb.touch = Date.now(); bb.saveErr = false;
       clearInterval(bb.tick); bb.tick = setInterval(bbPaint, 1000);
       bbMsg('');
       bbSay('녹화를 시작합니다');
     } catch (e) { bbMsg('⚠ ' + bbErrText(e)); }
     finally { bb.busy = false; bbPaint(); }
+  }
+  // 저장 실패: 그 파일은 바로 멈춤 → 상태를 '⚠ 저장 실패'로, 소리로 알림 → 오래된 영상을 더 지워 자리를 만들고 새 파일로 한 번 다시
+  //   다시 해도 안 되면(또는 1분 안에 또 실패하면) 녹화를 끄고 알림. 갤러리로 옮긴 영상은 앱 밖이라 지워지지 않음
+  async function bbSaveFail(seg, err) {
+    if (bb.seg !== seg) return; // 10분마다 바꾸며 닫는 이전 파일: 지금 녹화는 새 파일이라 그대로
+    const why = bbErrText(err), again = Date.now() - bb.failAt < 60000;
+    bb.failAt = Date.now();
+    clearTimeout(bb.timer); bb.timer = null;
+    bb.seg = null; bb.saveErr = true; bb.busy = true; // 다시 하는 동안 녹화 버튼은 잠깐 막음
+    if (seg.rec.state !== 'inactive') seg.rec.stop();
+    bbPaint();
+    try {
+      if (again) throw err;
+      bbSay('저장에 실패했어요. 공간을 비우고 다시 녹화합니다');
+      bbMsg('⚠ 영상을 저장하지 못했어요\n' + why + '\n오래된 영상을 지우고 새 파일로 다시 녹화해요…');
+      await seg.done; await bbPrune(); await bbPrune(4); // 평소(10분 영상 2개)보다 넉넉히 4개만큼 빈자리
+      if (!bb.open || !bb.want || bb.seg || document.hidden) return; // 그사이 나갔거나 앱을 내림 (돌아오면 bbOpen이 다시 녹화)
+      await bbSegStart();
+      bb.saveErr = false;
+      bbMsg('✓ 새 파일로 다시 녹화하고 있어요', 6000);
+      bbSay('다시 녹화합니다');
+    } catch (e) {
+      if (bb.seg || !bb.open) return;
+      clearInterval(bb.tick); bb.tick = null; bb.want = false; bb.saveErr = true;
+      bbSay('저장할 수 없어 녹화를 멈췄습니다');
+      bbMsg('⚠ 저장할 수 없어 녹화를 멈췄어요\n' + bbErrText(e || err) + '\n휴대폰 저장공간을 비우거나, 설정 🎥 블박에서 보관 기간을 줄인 뒤 다시 녹화해 주세요.');
+    } finally { bb.busy = false; bbPaint(); }
   }
   // 소리로 알려 줌 (설정의 '음성 명령 대답'과 상관없이 늘)
   function bbSay(text) {
@@ -5160,7 +5190,7 @@
   }
   // 오래된 파일 지우기: 정한 개수를 넘는 것 + 저장공간이 300MB보다 적게 남으면 더
   let bbPruning = null;
-  function bbPrune() {
+  function bbPrune(segs = 2) { // segs: 남겨 둘 빈자리 (10분 영상 몇 개만큼)
     if (bbPruning) return bbPruning;
     return bbPruning = (async () => {
       try {
@@ -5168,7 +5198,7 @@
         const all = (await bbFiles()).filter(f => !bb.active.has(f.name)), junk = all.filter(f => f.size < 8000), files = all.filter(f => f.size >= 8000);
         const room = Math.max(0, bbKeep() - bb.active.size);
         const del = junk.concat(files.slice(0, Math.max(0, files.length - room))), rest = files.slice(Math.max(0, files.length - room));
-        try { const est = await navigator.storage.estimate(); let free = est.quota - est.usage; while (free < bbSegMB() * 2e6 && rest.length) { const f = rest.shift(); del.push(f); free += f.size; } } catch {}
+        try { const est = await navigator.storage.estimate(); let free = est.quota - est.usage; while (free < bbSegMB() * segs * 1e6 && rest.length) { const f = rest.shift(); del.push(f); free += f.size; } } catch {}
         const dir = await bbDir();
         for (const f of del) await dir.removeEntry(f.name).catch(() => {});
       } catch {} finally { bbPruning = null; }
@@ -5199,7 +5229,7 @@
     const fmt = bb.ext ? bb.ext.toUpperCase() : '', snd = bb.noMic ? '소리 없음' : bb.mic ? '소리 켬' : '소리 끔', ov = bbOv();
     const ovT = ov === 2 ? ' · 시간·속도·위치 넣음' : ov === 1 ? ' · 시간·속도 넣음' : '';
     const gpsT = !ov ? '' : bbGpsFresh() ? ` · GPS ${bb.gps.spd != null ? Math.round(bb.gps.spd) + ' km/h' : '잡힘'}` : bb.gpsDenied ? ' · 위치 권한 없음' : ' · GPS 찾는 중';
-    $('#bbSt').innerHTML = (on ? `<b class="rec">녹화 중 ${bbClock(Date.now() - bb.t0)}</b>` : '<b class="idle">⏸ 녹화 안 함</b>')
+    $('#bbSt').innerHTML = (on ? `<b class="rec">녹화 중 ${bbClock(Date.now() - bb.t0)}</b>` : bb.saveErr ? (bb.busy ? '<b class="err">⚠ 저장 실패 · 다시 하는 중</b>' : '<b class="err">⚠ 저장 실패 · 녹화 멈춤</b>') : '<b class="idle">⏸ 녹화 안 함</b>')
       + `<small>${fmt ? fmt + ' · ' : ''}${bbResNow()}p · ${snd}${ovT}${gpsT}</small>`;
     // 화면 보호: 녹화 중에 켰는데 녹화가 멈추면 풀어서 알림 / 설정한 시간 동안 안 만지면 저절로 켬
     if (bb.dim) { if (bb.dimRec && !on && !bb.busy) bbDimOff(); else bbDimPaint(); }
@@ -5269,7 +5299,7 @@
   }
   function bbClose() {
     if (!bb.open) return;
-    bb.open = false; bb.want = false;
+    bb.open = false; bb.want = false; bb.saveErr = false;
     if (bb.seg) bbSay('녹화를 중지합니다'); // 녹화 중에 블박을 나가도 알려 줌
     bbRecStop().then(bbCamStop); bbCamStop();
     bbWakeOff(); bbUnfull(); bbPlayClose(); $('#bbList').hidden = true; bb.sel = null; bbMsg(''); bbDimOff(); bbIntroEnd();
@@ -7298,7 +7328,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-28'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-29'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
