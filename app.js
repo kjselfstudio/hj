@@ -4961,7 +4961,8 @@
   const bb = { open: false, stream: null, seg: null, want: false, busy: false, timer: null, tick: null, t0: 0, wake: null, ext: '', noMic: false,
     mic: store.str('bb.mic', '1') !== '0', active: new Set(), kept: new Set(store.get('bb.kept', [], Array.isArray)), playUrl: null, msgT: null,
     gps: null, gpsW: null, gpsDenied: false, locked: false, ui: null, dim: false, dimRec: false, dimMoved: 0, touch: 0, introT: null, saveErr: false, failAt: 0,
-    sent: store.get('bb.sent', {}, v => v && typeof v === 'object' && !Array.isArray(v)), saving: false, sentT: null }; // sent: 갤러리로 보낸 때 {파일 이름: 시각}
+    sent: store.get('bb.sent', {}, v => v && typeof v === 'object' && !Array.isArray(v)), saving: false, sentT: null, // sent: 갤러리로 보낸 때 {파일 이름: 시각}
+    lock: new Set(store.get('bb.lock', [], Array.isArray)) }; // 🔒 보호한 영상: 자동·전체·선택·지난 영상 지우기에서 모두 빠짐
   const BB_SENT_MS = 30 * 60000; // 갤러리로 보낸 영상의 앱 안 원본은 30분 뒤 지움 (그 사이 갤러리에 들어왔는지 확인할 수 있게)
   // 화면 보호 자동: 0 = 끄기(기본), 60 = 1분, 180 = 3분 동안 안 만지면
   const bbDimAuto = () => { const v = +store.str('bb.dim', '0'); return [0, 60, 180].includes(v) ? v : 0; };
@@ -5211,7 +5212,8 @@
     return bbPruning = (async () => {
       try {
         // 녹화 시작 몇 초 만에 앱이 꺼져 영상 없이 머리말만 남은 파일(8KB 미만)은 볼 수 없으니 지움
-        const all = (await bbFiles()).filter(f => !bb.active.has(f.name)), junk = all.filter(f => f.size < 8000), files = all.filter(f => f.size >= 8000);
+        //   🔒 보호한 영상은 아예 빼고 셈 (보관 개수에도 안 들어감)
+        const all = (await bbFiles()).filter(f => !bb.active.has(f.name)), mine = all.filter(f => !bb.lock.has(f.name)), junk = mine.filter(f => f.size < 8000), files = mine.filter(f => f.size >= 8000);
         // 갤러리로 보낸 지 30분 지난 원본은 지움. 공간이 모자랄 때도 갤러리로 보낸 것부터 (안 보낸 영상을 지키려고)
         const now = Date.now(), sentAt = n => bb.sent[n] || 0, due = files.filter(f => sentAt(f.name) && now - sentAt(f.name) >= BB_SENT_MS), live = files.filter(f => !due.includes(f));
         const room = Math.max(0, bbKeep() - bb.active.size);
@@ -5221,7 +5223,8 @@
         const dir = await bbDir();
         for (const f of del) await dir.removeEntry(f.name).then(() => { delete bb.sent[f.name]; bb.kept.delete(f.name); }).catch(() => {});
         for (const n of Object.keys(bb.sent)) if (!all.some(f => f.name === n) && !bb.active.has(n)) delete bb.sent[n]; // 이미 없는 파일
-        store.set('bb.sent', bb.sent); store.set('bb.kept', [...bb.kept].slice(-200));
+        for (const n of [...bb.lock]) if (!all.some(f => f.name === n) && !bb.active.has(n)) bb.lock.delete(n);
+        store.set('bb.sent', bb.sent); store.set('bb.kept', [...bb.kept].slice(-200)); store.set('bb.lock', [...bb.lock]);
       } catch {} finally { bbPruning = null; bbSentSched(); }
     })();
   }
@@ -5351,31 +5354,34 @@
     const box = $('#bbList'), files = bb.listFiles || [], sel = bb.sel, keep = bbKeep();
     const total = files.reduce((s, f) => s + f.size, 0), can = files.filter(f => !bb.active.has(f.name)).length;
     const dis = n => n && !bb.saving ? '' : ' disabled';
-    const tools = sel ? `<button class="bb-tb" data-bb="savesel"${dis(sel.size)}>🖼 선택 이동 (${sel.size})</button><button class="bb-tb danger" data-bb="delsel"${dis(sel.size)}>🗑 선택 삭제 (${sel.size})</button><button class="bb-tb" data-bb="selx">취소</button>`
+    const tools = sel ? `<button class="bb-tb" data-bb="locksel"${dis(sel.size)}>🔒 선택 보호 (${sel.size})</button><button class="bb-tb" data-bb="savesel"${dis(sel.size)}>🖼 선택 이동 (${sel.size})</button><button class="bb-tb danger" data-bb="delsel"${dis(sel.size)}>🗑 선택 삭제 (${sel.size})</button><button class="bb-tb" data-bb="selx">취소</button>`
       : can ? `<button class="bb-tb" data-bb="sel"${dis(1)}>☑ 선택</button><button class="bb-tb" data-bb="saveall"${dis(1)}>🖼 전체 이동</button><button class="bb-tb danger" data-bb="delall"${dis(1)}>🗑 전체 삭제</button>` : '';
     const rows = files.map(f => {
       const s = bbSpan(f), min = Math.max(0, Math.round((s.end - f.start) / 60000)), on = sel && sel.has(f.name);
       const info = `<div class="t"><b>${s.txt}</b><small>${min}분${f.size ? ' · ' + bbSize(f.size) : ''} · ${f.name.endsWith('.mp4') ? 'MP4' : 'WEBM'}</small></div>`;
-      if (s.now) return `<div class="bb-row" data-name="${esc(f.name)}">${sel ? '<span class="bb-ck off"></span>' : ''}${info}<span class="now">● 녹화 중</span></div>`;
-      if (sel) return `<div class="bb-row pick${on ? ' on' : ''}" data-bb="pick" data-name="${esc(f.name)}"><span class="bb-ck">✓</span>${info}</div>`;
+      const lk = bb.lock.has(f.name), lkBtn = `<button data-bb="lock" class="lk${lk ? ' on' : ''}" title="${lk ? '보호 풀기' : '보호 (지워지지 않게)'}">${lk ? '🔒 보호 중' : '🔓 보호'}</button>`;
+      if (s.now) return `<div class="bb-row${lk ? ' locked' : ''}" data-name="${esc(f.name)}">${sel ? '<span class="bb-ck off"></span>' : ''}${info}<span class="now">● 녹화 중</span>${sel ? '' : lkBtn}</div>`; // 녹화 중인 파일도 보호 가능 (사고 났을 때)
+      if (sel) return `<div class="bb-row pick${on ? ' on' : ''}${lk ? ' locked' : ''}" data-bb="pick" data-name="${esc(f.name)}"><span class="bb-ck">✓</span>${info}${lk ? '<span class="lkb">🔒</span>' : ''}</div>`;
       // 보낸 영상: 흐리게 + 몇 분 뒤 앱에서 지워지는지 (누르면 다시 보냄)
       const kept = bb.kept.has(f.name), at = bb.sent[f.name], left = at ? Math.max(1, Math.ceil((at + BB_SENT_MS - Date.now()) / 60000)) : 0;
       const sv = at ? `✓ 보냄 · ${left}분 뒤 앱에서 지움` : kept ? '✓ 갤러리에 있음' : '🖼 갤러리로 이동';
-      return `<div class="bb-row${at ? ' sent' : ''}" data-name="${esc(f.name)}">${info}<button data-bb="play">▶ 재생</button><button data-bb="save" class="${kept ? 'kept' : ''}"${bb.saving ? ' disabled' : ''}>${sv}</button><button data-bb="delone" class="del" title="지우기">🗑</button></div>`;
+      return `<div class="bb-row${at && !lk ? ' sent' : ''}${lk ? ' locked' : ''}" data-name="${esc(f.name)}">${info}<button data-bb="play">▶ 재생</button>${lkBtn}<button data-bb="save" class="${kept ? 'kept' : ''}"${bb.saving ? ' disabled' : ''}>${lk && at ? '✓ 갤러리로 보냄' : sv}</button><button data-bb="delone" class="del" title="${lk ? '보호 중이라 지울 수 없어요' : '지우기'}"${lk ? ' disabled' : ''}>🗑</button></div>`;
     });
     // 남은 공간: 지금 화질의 10분 영상이 몇 개 더 들어가는지. 5개보다 적으면 주황색 (곧 오래된 영상부터 지워짐)
     const fr = bb.listFree, segB = bbSegMB() * 1e6, more = fr == null ? 0 : Math.floor(fr / segB);
     const free = sel || fr == null ? '' : `<small class="bb-free${more < 5 ? ' low' : ''}">남은 공간 약 ${bbSize(fr)} · ${bbRes()}p 10분 영상 약 ${more}개 더${more < 5 ? ' · 공간이 모자라면 오래된 영상부터 지워져요' : ''}</small>`;
-    box.innerHTML = bbLH(sel ? '지울 영상을 눌러 고르세요' : `${files.length}개 · ${bbSize(total)} · 최근 ${keep}개(${keep / 6}시간)까지`, tools, free)
+    const lkF = files.filter(f => bb.lock.has(f.name)), lkT = lkF.length ? ` · 🔒 보호 ${lkF.length}개(${bbSize(lkF.reduce((t, f) => t + f.size, 0))})` : '';
+    box.innerHTML = bbLH(sel ? '영상을 눌러 고르세요' : `${files.length}개 · ${bbSize(total)} · 최근 ${keep}개(${keep / 6}시간)까지${lkT}`, tools, free)
       + (rows.length ? rows.join('') : '<div class="bb-none">아직 녹화한 영상이 없어요.<br>빨간 버튼을 누르면 녹화를 시작해요.</div>');
   }
   // 지우기 (녹화 중인 파일은 빼고). kind: one 하나 / sel 고른 것 / all 전체
   async function bbDelete(names, kind) {
-    const fs = (bb.listFiles || []).filter(f => names.includes(f.name) && !bb.active.has(f.name));
-    if (!fs.length) return;
+    const pick = (bb.listFiles || []).filter(f => names.includes(f.name) && !bb.active.has(f.name));
+    const fs = pick.filter(f => !bb.lock.has(f.name)), locked = pick.length - fs.length; // 🔒 보호한 영상은 지우지 않음
+    if (!fs.length) { if (locked) bbMsg(`🔒 보호한 영상은 지우지 않아요.\n지우려면 🔒을 눌러 보호를 먼저 풀어 주세요.`, 3500); return; }
     const size = bbSize(fs.reduce((s, f) => s + f.size, 0)), busy = bb.seg ? '\n지금 녹화 중인 영상은 지우지 않아요.' : '';
     const title = kind === 'one' ? '이 영상을 지울까요?' : kind === 'all' ? `녹화 영상 전체 ${fs.length}개를 지울까요?` : `고른 영상 ${fs.length}개를 지울까요?`;
-    const text = (kind === 'one' ? `${bbSpan(fs[0]).txt} · ${size} 영상이에요.` : `약 ${size}이에요.`) + ' 지우면 되돌릴 수 없어요.' + (kind === 'all' ? busy : '') + '\n(갤러리로 이동한 영상은 갤러리에 그대로 남아요)';
+    const text = (kind === 'one' ? `${bbSpan(fs[0]).txt} · ${size} 영상이에요.` : `약 ${size}이에요.`) + ' 지우면 되돌릴 수 없어요.' + (kind === 'all' ? busy : '') + (locked ? `\n🔒 보호한 영상 ${locked}개는 빼고 지워요.` : '') + '\n(갤러리로 이동한 영상은 갤러리에 그대로 남아요)';
     if (!(await appAsk({ icon: '🗑️', danger: true, title, text, yes: '지우기', no: '취소' }))) return;
     bbPlayClose();
     const dir = await bbDir(); let n = 0;
@@ -5383,6 +5389,13 @@
     store.set('bb.kept', [...bb.kept].slice(-200)); store.set('bb.sent', bb.sent);
     bb.sel = null; await bbListOpen();
     bbMsg(`🗑️ ${n}개를 지웠어요`, 2000);
+  }
+  // 🔒 보호 켜기·끄기 (names 여러 개면 모두 켬)
+  function bbLock(names, on) {
+    names.forEach(n => on ? bb.lock.add(n) : bb.lock.delete(n));
+    store.set('bb.lock', [...bb.lock]);
+    bbMsg(on ? `🔒 ${names.length > 1 ? names.length + '개를 ' : ''}보호했어요\n자동으로도, 전체 삭제로도 지워지지 않아요` : '🔓 보호를 풀었어요', 2500);
+    bbListRender();
   }
   async function bbFileOf(name) { return (await (await bbDir()).getFileHandle(name)).getFile(); }
   async function bbPlayOpen(name) {
@@ -5458,6 +5471,8 @@
     else if (a === 'playx') bbPlayClose();
     else if (a === 'save' && name) bbSave(name);
     else if (a === 'savesel' && bb.sel) bbSaveMany([...bb.sel], 'sel');
+    else if (a === 'lock' && name) bbLock([name], !bb.lock.has(name));
+    else if (a === 'locksel' && bb.sel && bb.sel.size) { const ns = [...bb.sel]; bb.sel = null; bbLock(ns, true); }
     else if (a === 'saveall') bbSaveMany((bb.listFiles || []).map(f => f.name), 'all');
     else if (a === 'exit') { if (await bbLeaveOk()) { state.view = 'home'; setMode('cctv'); window.scrollTo(0, 0); } } // 닫기: 늘 메인 화면으로 (전에 보던 CCTV 노선 화면 말고)
   });
@@ -5497,11 +5512,11 @@
   $('#bbDelSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbdel]'); if (!b) return; bbDelDays = +b.dataset.bbdel; bbSetPaint(); });
   $('#bbDelGo').addEventListener('click', async () => {
     let files;
-    try { files = (await bbFiles()).filter(f => !bb.active.has(f.name)); } catch (e) { $('#bbUse').textContent = '⚠ ' + bbErrText(e); return; }
+    try { files = (await bbFiles()).filter(f => !bb.active.has(f.name) && !bb.lock.has(f.name)); } catch (e) { $('#bbUse').textContent = '⚠ ' + bbErrText(e); return; } // 🔒 보호한 영상은 빼고
     const lim = Date.now() - bbDelDays * 864e5, del = bbDelDays ? files.filter(f => (f.end || f.start) < lim) : files;
     const what = bbDelDays ? `${bbDelDays}일 지난 블박 영상` : '블박 영상 전체';
     if (!del.length) { $('#bbUse').textContent = `${what}이 없어요.`; return; }
-    const y = await appAsk({ icon: '🗑️', danger: true, title: `${what} ${del.length}개를 지울까요?`, text: `약 ${bbSize(del.reduce((s, f) => s + f.size, 0))}이에요. 지우면 되돌릴 수 없어요.\n(갤러리로 이동한 영상은 갤러리에 그대로 남아요)`, yes: '지우기', no: '취소' });
+    const y = await appAsk({ icon: '🗑️', danger: true, title: `${what} ${del.length}개를 지울까요?`, text: `약 ${bbSize(del.reduce((s, f) => s + f.size, 0))}이에요. 지우면 되돌릴 수 없어요.${bb.lock.size ? '\n🔒 보호한 영상은 빼고 지워요.' : ''}\n(갤러리로 이동한 영상은 갤러리에 그대로 남아요)`, yes: '지우기', no: '취소' });
     if (!y) return;
     const dir = await bbDir(); let n = 0;
     for (const f of del) { try { await dir.removeEntry(f.name); n++; } catch {} }
@@ -7396,7 +7411,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-35'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-36'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
