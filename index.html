@@ -376,6 +376,10 @@
   .near-bar .lbl { font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; margin-right: 2px; }
   .near-bar button { flex: 1; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 14px; font-weight: 600; }
   .near-bar button.on { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 800; }
+  /* 전국검색 체크: 끄면(기본) 정해 둔 경로 위만 */
+  .near-all { display: flex; align-items: center; gap: 3px; flex: none; white-space: nowrap; font-size: 12.5px; font-weight: 700; color: var(--muted); padding: 6px 0 6px 2px; }
+  .near-all input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+  .near-all:has(input:checked) { color: var(--accent); }
   .near-info { padding: 10px 14px 0; font-size: 13px; }
   .near-info .muted { color: var(--muted); font-size: 12px; }
   .near-go { margin-top: 4px; font-size: 13px; }
@@ -1364,7 +1368,7 @@
       <button data-type="its">국도</button>
     </div>
     <div class="q-wrap"><input id="q" type="search" placeholder="이름 검색" autocomplete="off" enterkeyhint="search"><button type="button" class="mic" id="qMic" title="말로 검색" hidden>🎤</button></div>
-    <div class="near-bar" id="nearBar"><span class="lbl">📍 내 주변</span><button data-km="20">20km</button><button data-km="30">30km</button><button data-km="50">50km</button></div>
+    <div class="near-bar" id="nearBar"><span class="lbl">📍 내 주변</span><button data-km="20">20km</button><button data-km="30">30km</button><button data-km="50">50km</button><label class="near-all"><input type="checkbox" id="srAll">전국검색</label></div>
   </div>
   <div id="results"></div>
 </div>
@@ -4995,6 +4999,11 @@
     }, { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
   }
   $('#nearBar').addEventListener('click', e => { const b = e.target.closest('[data-km]'); if (b) nearPick(+b.dataset.km); });
+  // ☑ 전국검색: 휴게소·충전소·CCTV 검색(이름·📍 내 주변 모두)을 전국으로. 기본은 꺼짐(정해 둔 경로 위만)
+  //   앱을 켜 둔 동안만 기억 (다시 켜면 꺼짐)
+  let srAll = false;
+  $('#srAll').addEventListener('change', e => { srAll = e.target.checked; near.tab = ''; $('#results').scrollTop = 0; renderResults(); });
+  const srWhere = () => srAll ? '전국' : '경로 위';
   // ---------- 🚗 가는 방향: 앱을 켜 둔 동안 위치를 쌓아 두고 상행·하행을 판단 ----------
   // pts 최근 10분 위치 { lat, lng, acc, t } / dir 'down'·'up' (at 판단한 시각, 10분 동안 씀) / road 노선
   // seg·mv 판단에 쓴 경로 구간과 그 위에서 움직인 쪽(+ 구간 끝 쪽) / vec·vecAt 마지막 1km 이상 움직인 방향 (지나친 곳 판단용)
@@ -5130,11 +5139,13 @@
     const all = g.down.length + g.up.length + g.none.length;
     const go = my ? `🚗 지금 <b>${my === 'down' ? '하행' : '상행'}</b> 중 · ${esc(roadName(trk.road))}`
       : trk.denied ? '🚗 위치 권한이 없어 가는 방향을 몰라요' : '🚗 가는 방향은 아직 몰라요 <span class="muted">(1km쯤 달리면 알아요)</span>';
-    return `<div class="near-info">📍 내 위치 반경 <b>${near.km}km</b> · 경로 위 ${what} ${all}${what === 'CCTV' ? '개' : '곳'} <span class="muted">· 직선거리${near.acc > 300 ? ` · GPS 오차 약 ${Math.round(near.acc)}m` : ''}</span><div class="near-go">${go}</div></div>`
+    return `<div class="near-info">📍 내 위치 반경 <b>${near.km}km</b> · ${srWhere()} ${what} ${all}${what === 'CCTV' ? '개' : '곳'} <span class="muted">· 직선거리${near.acc > 300 ? ` · GPS 오차 약 ${Math.round(near.acc)}m` : ''}</span><div class="near-go">${go}</div></div>`
       + `<div class="dirseg near-tabs">${b('down', '하행')}${b('up', '상행')}${g.none.length ? b('none', '방향 모름') : ''}</div>`;
   }
   const nearMore = (total, max) => total > max ? `<div class="hint">가까운 ${max}${max === NEAR_ROWS ? '개' : '곳'}까지만 보여요 (이 방향 ${total}${max === NEAR_ROWS ? '개' : '곳'}). 반경을 줄이거나 검색어를 넣어 보세요</div>` : '';
-  const nearEmpty = q => `<div class="hint">${q ? `"${esc(q)}" — ` : ''}이 방향에는 반경 ${near.km}km 안 경로 위에 없어요</div>`;
+  const nearEmpty = q => `<div class="hint">${q ? `"${esc(q)}" — ` : ''}이 방향에는 반경 ${near.km}km 안${srAll ? '에' : ' 경로 위에'} 없어요</div>`;
+  // 이름 검색 결과가 없을 때: 경로 위에는 없지만 전국에는 있으면 알려 줌
+  const srNone = (q, wide) => `<div class="hint">"${esc(q)}" ${!srAll && wide ? `— 경로 위에는 없어요.<br>☑ <b>전국검색</b>을 켜면 ${wide}${sheetMode === 'food' || sheetMode === 'ev' ? '곳' : '개'} 나와요` : '검색 결과가 없어요'}</div>`;
   // 카드 오른쪽(노선 이름 위)에 거리
   const withKm = (html, d) => html.replace('<div class="side">', `<div class="side"><span class="near-km">${kmText(d)}</span>`);
   // 충전소 검색 카드들 지역의 충전기 자료가 없으면 받고 다시 그림
@@ -5153,7 +5164,7 @@
     // 📍 내 주변: 위치를 찾는 중이거나 못 찾았으면 그 안내만
     if (near.km && (near.st || near.lat == null)) { box.innerHTML = `<div class="hint">${near.st.startsWith('⚠') ? esc(near.st) : '📍 내 위치 찾는 중…'}</div>`; return; }
     if (sheetMode === 'food') {
-      // 휴게소 즐겨찾기: 도로공사 휴게소 전체에서 이름·노선으로 찾기 (경로와 상관없이)
+      // 휴게소 즐겨찾기: 이름·노선으로 찾기 (기본은 경로 위, ☑ 전국검색이면 도로공사 휴게소 전체)
       if (!food.rests) {
         box.innerHTML = `<div class="hint">휴게소 목록 불러오는 중…</div>`;
         try { await foodLoadRests(signal); }
@@ -5165,13 +5176,17 @@
       const seen = new Set(), priv = [];
       for (const o of mapRests()) if (o.kind === 'r' && !restFood(o)) { const r = privRest(o); if (!seen.has(r.code)) { seen.add(r.code); priv.push(r); } }
       foodSearchPriv = priv;
-      const all = ex.concat(priv);
-      if (!q && !near.km) { box.innerHTML = `<div class="hint">고속도로 휴게소 ${all.length}곳 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>안성</b>, <b>정읍</b>, <b>호남선</b><br><br><span class="muted">도로공사 자료에 없는 휴게소(민자 구간 등)는 '정보 제공 안 함'으로 나와요.</span></div>`; return; }
+      const wide = ex.concat(priv);
+      // 전국검색을 끄면 정해 둔 경로 위 휴게소만
+      const all = srAll ? wide : wide.filter(r => nearFoodRoute(r));
+      if (!q && !near.km) { box.innerHTML = `<div class="hint">${srAll ? '전국 고속도로' : '경로 위'} 휴게소 ${all.length}곳 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>안성</b>, <b>정읍</b>, <b>호남선</b><br><br><span class="muted">${srAll ? '' : '다른 지역 휴게소는 ☑ 전국검색을 켜 주세요.<br>'}도로공사 자료에 없는 휴게소(민자 구간 등)는 '정보 제공 안 함'으로 나와요.</span></div>`; return; }
       const words = q ? q.split(/\s+/) : [];
       const text = r => (r.name + ' ' + r.road + (r.priv ? ' ' + roadName(r.road) : '')).toLowerCase();
       const match = r => { const t = text(r); return words.every(w => t.includes(w)); };
       if (near.km) {
-        const g = nearGroups(all.filter(match).map(r => ({ r, d: kmBetween(near.lat, near.lng, r.y, r.x) })).filter(it => it.d <= near.km).map(it => ({ ...it, dir: nearFoodRoute(it.r) })).filter(it => it.dir));
+        // 방향: 경로 위면 경로 목록 기준, 전국검색으로 나온 경로 밖 휴게소는 이름으로 (모르면 방향 모름)
+        const dirOf = r => nearFoodRoute(r) || absDirOf(r.name, nearKey(r.road) || '?');
+        const g = nearGroups(all.filter(match).map(r => ({ r, d: kmBetween(near.lat, near.lng, r.y, r.x) })).filter(it => it.d <= near.km).map(it => ({ ...it, dir: dirOf(it.r) })));
         const list = g[near.tab], sp = nearSplit(list, it => [it.r.y, it.r.x]);
         const toCard = (it, i) => ({ rest: it.r, pos: i, road: it.r.priv ? it.r.road : roadKeyOf(it.r.road), d: it.d });
         const front = sp.ahead.slice(0, NEAR_CARDS).map(toCard), back = sp.passed.slice(0, NEAR_PASSED).map(toCard);
@@ -5188,7 +5203,7 @@
         return;
       }
       const rows = all.filter(match).sort((a, b) => a.name.localeCompare(b.name, 'ko') || (a.priv ? a.priv.dir : '').localeCompare(b.priv ? b.priv.dir : ''));
-      if (!rows.length) { box.innerHTML = `<div class="hint">"${esc(q)}" 검색 결과가 없어요</div>`; return; }
+      if (!rows.length) { box.innerHTML = srNone(q, wide.filter(match).length); return; }
       // 휴게소 화면과 같은 카드로 (편의시설·🍴 메뉴 보기·☆). 많으면 20곳까지만
       searchFoodCards = rows.slice(0, SEARCH_CARDS).map((r, i) => ({ rest: r, pos: i, road: r.priv ? r.road : roadKeyOf(r.road) }));
       // 휴게소 화면의 맛집 거르기·음식 검색과 상관없이: 메뉴는 🍴 메뉴 보기를 누른 카드만
@@ -5201,12 +5216,16 @@
     }
     if (sheetMode === 'ev') {
       if (!ev.key) { box.innerHTML = `<div class="hint">⚠ 전기차충전 인증키 오류예요.</div>`; return; }
-      evSearchCards = allCards();
-      if (!q && !near.km) { box.innerHTML = `<div class="hint">고속도로 휴게소 충전소 ${evSearchCards.length}곳 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>안성</b>, <b>행담도</b>, <b>백양사</b></div>`; return; }
+      const wide = allCards();
+      // 전국검색을 끄면 정해 둔 경로 위 충전소만
+      evSearchCards = srAll ? wide : wide.filter(c => nearEvRoute(c));
+      if (!q && !near.km) { box.innerHTML = `<div class="hint">${srAll ? '전국 고속도로' : '경로 위'} 휴게소 충전소 ${evSearchCards.length}곳 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>안성</b>, <b>행담도</b>, <b>백양사</b>${srAll ? '' : '<br><br><span class="muted">다른 지역 충전소는 ☑ 전국검색을 켜 주세요.</span>'}</div>`; return; }
       const words = q ? q.split(/\s+/) : [];
       const match = c => { const t = (c.base + ' ' + c.dir + ' ' + (c.road || '') + ' ' + c.stations.map(s => s.name).join(' ')).toLowerCase(); return words.every(w => t.includes(w)); };
       if (near.km) {
-        const g = nearGroups(evSearchCards.filter(match).map(c => ({ c, d: kmBetween(near.lat, near.lng, c.lat, c.lng) })).filter(it => it.d <= near.km).map(it => ({ ...it, dir: nearEvRoute(it.c) })).filter(it => it.dir));
+        // 방향: 경로 위면 경로 목록 기준, 경로 밖은 이름으로 (모르면 방향 모름)
+        const dirOf = c => nearEvRoute(c) || c.abs || 'none';
+        const g = nearGroups(evSearchCards.filter(match).map(c => ({ c, d: kmBetween(near.lat, near.lng, c.lat, c.lng) })).filter(it => it.d <= near.km).map(it => ({ ...it, dir: dirOf(it.c) })));
         const list = g[near.tab], sp = nearSplit(list, it => [it.c.lat, it.c.lng]);
         const toCard = it => ({ ...it.c, fav: true, d: it.d });
         const front = sp.ahead.slice(0, NEAR_CARDS).map(toCard), back = sp.passed.slice(0, NEAR_PASSED).map(toCard);
@@ -5220,7 +5239,7 @@
       }
       const rows = evSearchCards.filter(match)
         .sort((a, b) => a.base.localeCompare(b.base, 'ko') || a.abs.localeCompare(b.abs));
-      if (!rows.length) { box.innerHTML = `<div class="hint">"${esc(q)}" 검색 결과가 없어요</div>`; return; }
+      if (!rows.length) { box.innerHTML = srNone(q, wide.filter(match).length); return; }
       // 전기차 화면과 같은 카드로 (출력별 사용 가능 대수·↻·☆). 많으면 20곳까지만
       //   방향 표시는 즐겨찾기 카드처럼 (검색은 노선과 상관없어서 상행·하행을 꼭 보여 줌)
       const cards = rows.slice(0, SEARCH_CARDS).map(c => ({ ...c, fav: true }));
@@ -5230,14 +5249,18 @@
       return;
     }
     const type = state.searchType;
+    // 전국검색을 끄면 정해 둔 경로 위 CCTV만 (지도에 나오는 경로선 약 600m 안의 고속도로 CCTV). 국도에는 정해 둔 경로가 없음
+    if (!srAll && type !== 'ex') { srPut('<div class="hint">국도에는 정해 둔 경로가 없어요.<br>국도 CCTV는 ☑ <b>전국검색</b>을 켜 주세요.</div>'); return; }
     if (!indexList(type)) {
       box.innerHTML = `<div class="hint">목록 불러오는 중…</div>`;
       try { await loadIndex(type, { signal }); }
       catch (e) { if (isAbort(e) || !current('search', n)) return; box.innerHTML = `<div class="hint">⚠ ${esc(e.message)}</div>`; return; }
       if (!current('search', n)) return;
     }
-    const all = indexList(type);
-    if (!q && !near.km) { box.innerHTML = `<div class="hint">${type === 'ex' ? '고속도로' : '국도'} CCTV ${all.length.toLocaleString()}개 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>판교</b>, <b>호남선 산월</b>, <b>터널</b></div>`; return; }
+    const wide = indexList(type);
+    const onRoute = srAll ? null : new Set((mapCams() || []).map(c => c.id));
+    const all = srAll ? wide : wide.filter(c => onRoute.has(c.id));
+    if (!q && !near.km) { box.innerHTML = `<div class="hint">${srAll ? (type === 'ex' ? '전국 고속도로' : '전국 국도') : '경로 위 고속도로'} CCTV ${all.length.toLocaleString()}개 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>판교</b>, <b>호남선 산월</b>, <b>터널</b>${srAll ? '' : '<br><br><span class="muted">다른 지역·국도 CCTV는 ☑ 전국검색을 켜 주세요.</span>'}</div>`; return; }
     const words = q ? q.split(/\s+/) : [];
     const match = c => { const nm = (c.name || '').toLowerCase(); return words.every(w => nm.includes(w)); };
     // CCTV 한 줄 (d: 내 주변이면 거리)
@@ -5247,16 +5270,13 @@
         ${d != null ? `<span class="near-km">${kmText(d)}</span>` : ''}<button type="button" class="check" data-camtog title="${sheetMode === 'star' ? '즐겨찾기' : sheetMode === 'pick' ? '이것으로 고르기' : '메뉴에 넣기·빼기'}">${sheetMode === 'star' ? (on ? '★' : '☆') : '✓'}</button></div>`;
     };
     if (near.km) {
-      // 경로 위 CCTV만 (지도에 나오는 경로선 약 600m 안의 고속도로 CCTV). 국도에는 정해 둔 경로가 없음
-      if (type !== 'ex') { srPut('<div class="hint">📍 내 주변은 정해 둔 경로 위 CCTV만 보여요.<br>위의 <b>고속도로</b>를 눌러 주세요.</div>'); return; }
-      const onRoute = new Set((mapCams() || []).map(c => c.id));
-      const g = nearGroups(all.filter(c => onRoute.has(c.id) && match(c)).map(c => ({ c, d: kmBetween(near.lat, near.lng, c.y, c.x) })).filter(it => it.d <= near.km).map(it => ({ ...it, dir: nearCamDir(it.c) })));
+      const g = nearGroups(all.filter(match).map(c => ({ c, d: kmBetween(near.lat, near.lng, c.y, c.x) })).filter(it => it.d <= near.km).map(it => ({ ...it, dir: nearCamDir(it.c) })));
       const list = g[near.tab];
       srPut(nearHead(g, 'CCTV') + (list.length ? list.slice(0, NEAR_ROWS).map(it => camRow(it.c, it.d)).join('') + nearMore(list.length, NEAR_ROWS) : nearEmpty(q)));
       return;
     }
     const rows = all.filter(match).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
-    if (!rows.length) { box.innerHTML = `<div class="hint">"${esc(q)}" 검색 결과가 없어요</div>`; return; }
+    if (!rows.length) { box.innerHTML = srNone(q, wide.filter(match).length); return; }
     srPut(rows.slice(0, 80).map(c => camRow(c)).join('') + (rows.length > 80 ? `<div class="hint">결과가 많아요 — 검색어를 더 입력해 보세요 (${rows.length}개)</div>` : ''));
   }
   // 목록을 다시 그린 뒤 영상 칸이 없어졌으면(검색어를 바꿔 그 CCTV가 빠짐 등) 재생도 멈춤
