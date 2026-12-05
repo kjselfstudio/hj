@@ -534,7 +534,8 @@
     { n: '자동차매매단지', at: [35.1139, 126.8545], k: 'car', on: ['gwangju'], pinK: { gwangju: 12 } }, // 회재유통길 78. 집과 8km라 처음 화면에선 핀
     // 방앗간 ("참새가 방앗간을 그냥 지나치랴": 지날 때마다 꼭 들러 볼일 보고 씻고 가는 졸음쉼터)
     // 장성졸음쉼터: 호남고속도로 장성읍 유탕리 (천안·순천 방향 같은 자리). 건물은 왼쪽 아래 (영광·고창 쪽 빈 땅)
-    { n: '장성 방앗간', at: [35.3157, 126.7936], k: 'mill', on: ['korea'], off: [-60, 22], lead: [-30, 12], ddLike: true },
+    // 광주 지도에도 (광주 지도 북쪽 장성읍. 건물을 옆으로 빼 두어 고속도로 위 CCTV 아이콘을 가리지 않음)
+    { n: '장성 방앗간', at: [35.3157, 126.7936], k: 'mill', on: ['korea', 'gwangju'], off: [-60, 22], lead: [-30, 12], ddLike: true },
     // 서김제졸음쉼터: 서해안고속도로 김제시 청하면 (서울·목포 방향 가운데). 건물은 왼쪽 위 (새만금 바다 위, 군산 이름 왼쪽)
     { n: '서김제 방앗간', at: [35.8724, 126.8422], k: 'giwa', on: ['korea'], off: [-74, -16], lead: [-34, -14], ddLike: true }
   ];
@@ -1247,7 +1248,10 @@
     for (const c of list) for (const layer of LAYERS) {
       if (!inBox(layer, c.lat, c.lng, 0.05)) continue;
       const minK = CAM_K[layer] || 0;
-      const o = addLabel({ layer, x: px(c.lng), y: py(c.lat), cls: 'cam', pri: 4, minK, tap: { cam: c.id }, cn: c.n || '', make: makeCam });
+      // 광주 시내(광주교통정보센터) CCTV = 지도에서는 제2순환도로 나들목 CCTV: 고속도로 CCTV보다 먼저 자리 잡음 (가까이 겹치면 순환도로 쪽이 제자리)
+      const ring = String(c.id).startsWith('gj|');
+      const o = addLabel({ layer, x: px(c.lng), y: py(c.lat), cls: 'cam', pri: ring ? 4.5 : 4, minK, tap: { cam: c.id }, cn: c.n || '', make: makeCam });
+      o.ring = ring;
       // 이름표: 아이콘이 나오는 배율보다 조금 더 확대하면 오른쪽에
       o.nameK = minK ? Math.max(minK * 1.6, minK + 0.6) : 1.5; o.wn = (c.n || '').length * 10.5 + 24;
       o.w = 20; o.h = 20;
@@ -2294,6 +2298,11 @@
     const cy = side === 'b' ? A.y1 + 3 + h / 2 : side === 't' ? A.y0 - 3 - h / 2 : (A.y0 + A.y1) / 2;
     return { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2 };
   };
+  const boxJoin = (a, b) => ({ x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), y0: Math.min(a.y0, b.y0), y1: Math.max(a.y1, b.y1) });
+  // 날씨 표가 붙을 자리: 시·구 이름표, 지점 이름표가 붙어 있으면 둘을 합친 자리 (layout에서 씀)
+  // 지점 이름표 오른쪽 끝을 가운데로 한 바로 위 자리 (화면 오른쪽 밖으로 나가지 않게)
+  const ptBox = (P, w, h) => { const cx = Math.min(P.x1, W - 4 - w / 2), cy = P.y0 - 3 - h / 2; return { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2 }; };
+  const wxAnchorBox = o =>o.poiJoin && o.poiJoin.vis && o.poiJoin.box ? boxJoin(o.anchor.box, o.poiJoin.box) : o.anchor.box;
   // 날씨 표 자리 정하기: 처음 크기 화면에서 오른쪽 → 아래 → 왼쪽 순으로, 다른 시·구 이름·날씨 표와 안 겹치고 화면 안에 들어가는 쪽
   function wxSides() {
     const f0 = fits[cur]; if (!f0 || !W) return;
@@ -2321,16 +2330,25 @@
       const b = tries.map(at).find(b => inside(b) && !hitAny(b) && !onLm(b)) || at([0, 0]);
       o.fdx = b.dx; o.fdy = b.dy; taken.push(b);
     }
+    // 지점 이름표(광주시청 등)가 시·구 이름에 붙어 있으면, 날씨 표는 그 둘을 합친 자리 옆에 (광주 서구: 광주시청 이름표 오른쪽)
+    const pois = labels.filter(o => o.layer === cur && o.cls === 'poi').map(o => ({ o, b: boxAt(o) }));
     for (const o of labels) {
       if (!o.wx || o.layer !== cur || !o.anchor) continue;
-      const A = boxAt(o.anchor);
+      let A = boxAt(o.anchor);
+      const pj = pois.find(p => A.x0 < p.b.x1 && A.x1 > p.b.x0 && A.y0 < p.b.y1 && A.y1 > p.b.y0);
+      o.poiJoin = pj ? pj.o : null;
+      if (pj) A = boxJoin(A, pj.b);
       const ww = o.w * LS, hh = o.h * LS;
+      // 'pt' = 지점 이름표 오른쪽 끝 위 (합친 자리일 때만. 왼쪽은 HOME 건물이라 오른쪽으로 치우침)
+      const sb = s => s === 'pt' ? ptBox(pj.b, ww, hh) : sideBox(A, s, ww, hh);
       // 깨끗한 쪽이 없으면: 다른 날씨 표·랜드마크와는 안 겹치는 쪽 (작은 시·구 이름은 비켜나거나 숨으면 됨. 날씨 표끼리 겹치면 숫자가 가려짐)
       const hitTaken = b => taken.some(t => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0);
-      const side = ['r', 'b', 'l'].find(s => { const b = sideBox(A, s, ww, hh); return inside(b) && !hitAny(b, o.anchor); })
-        || ['r', 'b', 'l', 't'].find(s => { const b = sideBox(A, s, ww, hh); return inside(b) && !hitTaken(b); })
-        || ['r', 'b', 'l'].find(s => inside(sideBox(A, s, ww, hh))) || 'r';
-      o.side = side; taken.push(sideBox(A, side, ww, hh));
+      // 지점 이름표와 합친 자리면 오른쪽 다음에 지점 이름표 위를 먼저 봄 (광주 서구: 큰 글자에서는 오른쪽이 화면 밖이고, 아래는 자동차매매단지)
+      const order1 = pj ? ['r', 'pt', 'b', 'l'] : ['r', 'b', 'l'], order2 = pj ? ['r', 'pt', 'b', 'l', 't'] : ['r', 'b', 'l', 't'];
+      const side = order1.find(s => { const b = sb(s); return inside(b) && !hitAny(b, o.anchor); })
+        || order2.find(s => { const b = sb(s); return inside(b) && !hitTaken(b); })
+        || ['r', 'b', 'l'].find(s => inside(sb(s))) || 'r';
+      o.side = side; taken.push(sb(side));
     }
   }
   // 이 이름표를 지금 숨길지: 다른 지도·아직 나올 배율이 아님·다른 방향·꺼 둔 종류·날씨 화면·시설/즐겨찾기 고르기
@@ -2371,7 +2389,8 @@
     // 놓인 이름표 상자를 64px 칸에 등록하고, 새 상자는 걸치는 칸에 있는 것과만 비교 (이름표가 많아져도 느려지지 않게)
     const CELL = 64, grid = new Map();
     const eachCell = (b, f) => { for (let gx = Math.floor(b.x0 / CELL), gx1 = Math.floor(b.x1 / CELL); gx <= gx1; gx++) for (let gy = Math.floor(b.y0 / CELL), gy1 = Math.floor(b.y1 / CELL); gy <= gy1; gy++) if (f(gx * 4096 + gy)) return true; return false; };
-    const hit = b => eachCell(b, k => { const a = grid.get(k); return !!a && a.some(p => b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0); });
+    // skip: 막힌 것으로 치지 않을 자리 (예: 랜드마크 건물 p.lm, CCTV 아이콘 p.cam)
+    const hit = (b, skip) => eachCell(b, k => { const a = grid.get(k); return !!a && a.some(p => !(skip && skip(p)) && b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0); });
     const place = b => { eachCell(b, k => { const a = grid.get(k); if (a) a.push(b); else grid.set(k, [b]); }); };
     const rdAt = new Map(); // 노선 이름별로 놓인 화면 자리
     const lmBoxes = [], onLm = b => lmBoxes.some(p => b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0); // 도드람·랜드마크 건물 자리
@@ -2414,15 +2433,26 @@
         if (!o.side) wxSides();
         // 이름표가 비켜난 탓에 정해 둔 쪽이 다른 날씨 표(숫자가 가려짐)나 다른 날씨 표의 이름표를 덮으면, 이번만 다른 쪽에:
         // 아무것도 안 덮는 쪽 → 없으면 날씨 표·그 이름표만이라도 안 덮는 쪽 → 그래도 없으면 정해 둔 쪽
-        const sides = [o.side || 'r', 'r', 'b', 'l', 't'].map(s => sideBox(o.anchor.box, s, o.w * LS, o.h * LS));
+        const pv = o.poiJoin && o.poiJoin.vis && o.poiJoin.box; // 'pt' = 지점 이름표 위 (지점 이름표가 숨었으면 시·구 이름 위)
+        const sides = [o.side || 'r', 'r', 'b', 'l', 't'].map(s => s === 'pt' ? ptBox(pv || o.anchor.box, o.w * LS, o.h * LS) : sideBox(wxAnchorBox(o), s, o.w * LS, o.h * LS));
         const inScr = q => q.x0 >= 0 && q.x1 <= W;
         const onAnchor = q => { for (const a of wxA || []) if (a !== o.anchor && a.vis && a.box && q.x0 < a.box.x1 && q.x1 > a.box.x0 && q.y0 < a.box.y1 && q.y1 > a.box.y0) return true; return false; };
         const clean = q => inScr(q) && !onWx(q) && !onAnchor(q);
-        const b = clean(sides[0]) ? sides[0] : sides.find(q => inScr(q) && !hit(q)) || sides.find(clean) || sides[0];
+        // 'pt'(지점 이름표 위)는 지점 이름표가 보이고 아무것도 안 덮을 때만 그대로 씀 (확대하면 건물 이름 등을 덮을 수 있어서)
+        const pt = o.side === 'pt', first = pt ? pv && inScr(sides[0]) && !hit(sides[0]) : clean(sides[0]);
+        const rest = pt ? sides.slice(1) : sides;
+        const b = first ? sides[0] : rest.find(q => inScr(q) && !hit(q)) || rest.find(clean) || rest[0];
         o.dx = (b.x0 + b.x1) / 2 - sx; o.dy = (b.y0 + b.y1) / 2 - sy; place(b); o.box = b; wxBoxes.push(b);
       } else if (ok && (o.dd || o.lm)) {
         // 도드람·랜드마크 건물: 맨 먼저 자리를 잡아 두고(중요도 가장 높음) 그 아래 IC 이름 등은 숨김 (교통·날씨 화면 같음)
         const B = o.dd ? DD_BOX : o.bx, b = { x0: sx + B.x0 * LS, x1: sx + B.x1 * LS, y0: sy + B.y0 * LS, y1: sy + B.y1 * LS };
+        // 입체 건물: 건물 그림 자리(b.lm)와 아래 이름 리본 자리를 따로 등록 → 순환도로 CCTV는 건물 그림 위에는 올라가도 되고, 리본 글자는 가리지 않음
+        // (핀 모양·방앗간·도드람은 통째로 막힌 자리)
+        if (o.lm && !o.pin && !o.lm.off) {
+          b.lm = true;
+          const hw = Math.max(34, o.w / 2) * LS;
+          place({ x0: sx - hw, x1: sx + hw, y0: sy + 2 * LS, y1: sy + 24 * LS });
+        }
         place(b); o.box = b; lmBoxes.push(b);
       } else if (ok && o.rd) {
         // 노선 이름: 제자리가 막히면 선을 따라 조금씩 비켜 봄(기울기도 그 자리에 맞춤). 같은 이름이 화면에서 가까이(간격의 0.7배 안) 또 나오지 않게
@@ -2478,6 +2508,23 @@
           if (o.fdx == null) wxSides();
           const b = box(o.fdx || 0, o.fdy || 0);
           o.dx = b.dx; o.dy = b.dy; place(b); o.box = b; wxBoxes.push(b);
+        } else if (o.tap && o.tap.cam) {
+          // CCTV 아이콘
+          // · 광주 제2순환도로 CCTV(o.ring)는 랜드마크 건물에 가리지 않음 (산월IC·유덕IC·서창IC가 HOME 건물 밑에 있음. 건물은 맨 아래층이라 아이콘이 위에 보임)
+          // · 이름까지 자리가 없으면 아이콘만
+          // · 그래도 다른 CCTV 아이콘에만 막히면, 확대했을 때(처음 크기의 4배부터) 아이콘을 위·아래·옆으로 조금 비켜 놓음
+          //   (산월: 호남선 CCTV와 순환도로 CCTV가 약 120m 떨어져 있어 둘 다 보이게. 처음 크기에서는 지저분해지므로 비키지 않음)
+          const skipLm = o.ring ? p => p.lm : null;
+          let b = box(0, 0);
+          if (hit(b, skipLm) && o.named) {
+            o.named = false; o.w = 20; o.ox = 0; if (o.nameEl) o.nameEl.style.display = 'none';
+            b = box(0, 0);
+          }
+          if (hit(b, skipLm)) {
+            const onlyCams = r >= 4 && !hit(b, p => p.cam || (o.ring && p.lm)), s = 19 * LS;
+            b = onlyCams ? [[0, -s], [0, s], [s, 0], [-s, 0], [s, -s], [-s, -s], [s, s], [-s, s]].map(([dx, dy]) => box(dx, dy)).find(q => !hit(q, skipLm)) : null;
+          }
+          if (!b) ok = false; else { o.dx = b.dx; o.dy = b.dy; b.cam = true; place(b); o.box = b; }
         } else { const b = box(0, 0); if (hit(b)) ok = false; else { place(b); o.box = b; } }
       }
       o.vis = ok; if (ok) ensureG(o); // 처음 보일 때 SVG 만들기
