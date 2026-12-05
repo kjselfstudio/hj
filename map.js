@@ -245,6 +245,7 @@
   @keyframes mvRing { from { transform: scale(.4); opacity: 1; } to { transform: scale(7); opacity: 0; } }
   .mv-fly.out > :not(.ring) { opacity: 0 !important; transition: opacity .35s; }
   .mv .lbl.cam text { font-size: 10.5px; font-weight: 700; fill: var(--mv-text); text-anchor: start; stroke-width: 3px; }
+  .mv .lbl.cam text.l { text-anchor: end; }
   /* 사고 마크: 교통사고 큰 빨강, 고장·장애물 작은 주황. 사고 난 구간이 정체·서행 중이면 둘레가 퍼짐 */
   .mv .lbl.inc .dot { fill: #e5383b; stroke: #fff; stroke-width: 2.5px; }
   .mv .lbl.inc.brk .dot { fill: #f08c00; }
@@ -1242,16 +1243,19 @@
   function makeCam(o) {
     el('circle', { r: 8.5 }, o.g);
     el('path', { d: 'M-4.8 -3h5.6a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-5.6a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM2.4 -0.9l2.8 -1.9v5.6l-2.8 -1.9z' }, o.g);
-    o.nameEl = el('text', { x: 12, y: 0.5 }, o.g); o.nameEl.textContent = o.cn;
+    // 이름 자리(오른쪽/왼쪽)는 layout이 정해 둔 o.camL을 따름
+    o.nameEl = el('text', { x: o.camL ? -12 : 12, y: 0.5, class: o.camL ? 'l' : '' }, o.g); o.nameEl.textContent = o.cn;
   }
   function addCamLabels(list) {
     for (const c of list) for (const layer of LAYERS) {
       if (!inBox(layer, c.lat, c.lng, 0.05)) continue;
       const minK = CAM_K[layer] || 0;
       // 광주 시내(광주교통정보센터) CCTV = 지도에서는 제2순환도로 나들목 CCTV: 고속도로 CCTV보다 먼저 자리 잡음 (가까이 겹치면 순환도로 쪽이 제자리)
+      // 즐겨찾기한 CCTV(c.fav)는 그보다 먼저 (pri 5): 내가 고른 곳은 이름까지 나오게. 광주 시내 CCTV(gj|)는 건물 그림에도 가리지 않음
       const ring = String(c.id).startsWith('gj|');
-      const o = addLabel({ layer, x: px(c.lng), y: py(c.lat), cls: 'cam', pri: ring ? 4.5 : 4, minK, tap: { cam: c.id }, cn: c.n || '', make: makeCam });
-      o.ring = ring;
+      const o = addLabel({ layer, x: px(c.lng), y: py(c.lat), cls: 'cam', pri: c.fav ? 5 : ring ? 4.5 : 4, minK, tap: { cam: c.id }, cn: c.n || '', make: makeCam });
+      // o.fav는 ⭐즐겨찾기 화면 표시용이라 CCTV 즐겨찾기는 o.cfav
+      o.ring = ring; o.cfav = !!c.fav;
       // 이름표: 아이콘이 나오는 배율보다 조금 더 확대하면 오른쪽에
       o.nameK = minK ? Math.max(minK * 1.6, minK + 0.6) : 1.5; o.wn = (c.n || '').length * 10.5 + 24;
       o.w = 20; o.h = 20;
@@ -2511,20 +2515,35 @@
         } else if (o.tap && o.tap.cam) {
           // CCTV 아이콘
           // · 광주 제2순환도로 CCTV(o.ring)는 랜드마크 건물에 가리지 않음 (산월IC·유덕IC·서창IC가 HOME 건물 밑에 있음. 건물은 맨 아래층이라 아이콘이 위에 보임)
-          // · 이름까지 자리가 없으면 아이콘만
-          // · 그래도 다른 CCTV 아이콘에만 막히면, 확대했을 때(처음 크기의 4배부터) 아이콘을 위·아래·옆으로 조금 비켜 놓음
-          //   (산월: 호남선 CCTV와 순환도로 CCTV가 약 120m 떨어져 있어 둘 다 보이게. 처음 크기에서는 지저분해지므로 비키지 않음)
+          // · 이름은 오른쪽 → 막히면 왼쪽 → 그래도 막히면 아이콘만
+          // · 다른 CCTV 아이콘에만 막히면, 확대했을 때(처음 크기의 4배부터) 아이콘을 위·아래·옆으로 조금 비켜 놓음 (이름도 같이 → 안 되면 아이콘만)
+          //   (산월: 호남선 CCTV와 순환도로 CCTV가 약 120m 떨어져 있어 둘 다 이름까지 보이게. 처음 크기에서는 지저분해지므로 비키지 않음)
           const skipLm = o.ring ? p => p.lm : null;
-          let b = box(0, 0);
-          if (hit(b, skipLm) && o.named) {
-            o.named = false; o.w = 20; o.ox = 0; if (o.nameEl) o.nameEl.style.display = 'none';
-            b = box(0, 0);
+          // nm: 이름 같이, left: 이름을 왼쪽에
+          const cb = (nm, left, dx, dy) => {
+            const ww = (nm ? o.wn : 20) * LS, ox = nm ? (left ? 10 - o.wn / 2 : o.wn / 2 - 10) * LS : 0, cx = sx + ox + dx, cy = sy + dy;
+            return { x0: cx - ww / 2, x1: cx + ww / 2, y0: cy - 10 * LS, y1: cy + 10 * LS, dx, dy, nm, left };
+          };
+          // · 즐겨찾기한 CCTV(o.cfav)는 숨기지 않음: 어느 배율에서든 비켜 보고(19px → 38px), 그래도 자리가 없으면 아이콘만 제자리에 겹쳐서라도
+          const free = q => !hit(q, skipLm);
+          const ring8 = s => [[0, -s], [0, s], [s, 0], [-s, 0], [s, -s], [-s, -s], [s, s], [-s, s]];
+          const nudge = o.cfav ? ring8(19 * LS).concat(ring8(38 * LS)) : ring8(19 * LS);
+          const canNudge = o.cfav || r >= 4 && !hit(cb(false, false, 0, 0), p => p.cam || (o.ring && p.lm));
+          const tries = [];
+          if (o.named) tries.push(cb(true, false, 0, 0), cb(true, true, 0, 0));
+          if (o.named && canNudge) for (const [dx, dy] of nudge) tries.push(cb(true, false, dx, dy), cb(true, true, dx, dy));
+          tries.push(cb(false, false, 0, 0));
+          if (canNudge) for (const [dx, dy] of nudge) tries.push(cb(false, false, dx, dy));
+          const b = tries.find(free) || (o.cfav ? cb(false, false, 0, 0) : null);
+          if (!b) ok = false;
+          else {
+            if (o.named !== b.nm) { o.named = b.nm; if (o.nameEl) o.nameEl.style.display = b.nm ? '' : 'none'; }
+            o.w = b.nm ? o.wn : 20; o.ox = b.nm ? (b.left ? 10 - o.wn / 2 : o.wn / 2 - 10) : 0;
+            // 왼쪽 이름: 글자를 아이콘 왼쪽 끝에 맞춤 (바뀔 때만 건드림)
+            const L = !!(b.nm && b.left);
+            if (o.camL !== L) { o.camL = L; if (o.nameEl) { o.nameEl.setAttribute('x', L ? -12 : 12); o.nameEl.classList.toggle('l', L); } }
+            o.dx = b.dx; o.dy = b.dy; b.cam = true; place(b); o.box = b;
           }
-          if (hit(b, skipLm)) {
-            const onlyCams = r >= 4 && !hit(b, p => p.cam || (o.ring && p.lm)), s = 19 * LS;
-            b = onlyCams ? [[0, -s], [0, s], [s, 0], [-s, 0], [s, -s], [-s, -s], [s, s], [-s, s]].map(([dx, dy]) => box(dx, dy)).find(q => !hit(q, skipLm)) : null;
-          }
-          if (!b) ok = false; else { o.dx = b.dx; o.dy = b.dy; b.cam = true; place(b); o.box = b; }
         } else { const b = box(0, 0); if (hit(b)) ok = false; else { place(b); o.box = b; } }
       }
       o.vis = ok; if (ok) ensureG(o); // 처음 보일 때 SVG 만들기

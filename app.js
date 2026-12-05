@@ -6759,7 +6759,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-15'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-16'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -6859,7 +6859,9 @@
       gjRingCams.forEach(c => add(c, GJ_MAP_CAMS[splitName(c.name).place]));
     } else if (!gjMapAsk) { gjMapAsk = true; loadIndex('gj').then(() => mapCamsPaint(), () => {}); } // 목록이 오면(휴대폰에 저장된 것 포함) 아이콘 다시
     state.stars.forEach(add);
-    return out;
+    // 즐겨찾기한 CCTV는 표시(fav): 지도에서 다른 CCTV보다 먼저 자리를 잡아 이름까지 나오게 (원래 목록은 그대로 두고 복사본에 표시)
+    const favIds = new Set(state.stars.map(s => s.id));
+    return out.map(c => favIds.has(c.id) ? Object.assign({}, c, { fav: true }) : c);
   }
   // 지도 CCTV 아이콘 다시 그리기 (순환도로 CCTV 목록이 왔을 때, 즐겨찾기를 바꿨을 때)
   function mapCamsPaint() { gjRingCams = null; if (window.MapView && window.MapView.cams) window.MapView.cams(); }
