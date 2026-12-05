@@ -1542,10 +1542,12 @@
   <div class="seg" id="brfSeg"><button data-brfauto="0">끄기</button><button data-brfauto="1">켜기</button></div>
   <p style="margin-top:8px;font-size:12px">켜면 하루 중 처음 화면을 누를 때 경로(수도권 → 충청 → 전북 → 광주) 기상청 브리핑을 소리로 읽어 줘요. 휴대폰 브라우저는 화면을 한 번 누르기 전에는 소리를 낼 수 없어서, 앱을 열자마자가 아니라 처음 누를 때 읽어요. 읽는 중에 그만두려면 지도 날씨 창의 ⏹ 그만을 누르세요.</p>
   <h3>🎥 블박</h3>
+  <div class="navrow"><span style="white-space:nowrap">화질</span><div class="seg" id="bbResSeg"><button data-bbres="1080">1080p</button><button data-bbres="720">720p</button></div></div>
+  <p style="margin-top:8px;font-size:12px">1080p가 더 선명해요(번호판 등). 720p는 용량이 반도 안 되고 폰이 덜 뜨거워져요. 다음에 블박을 열 때부터 적용돼요.</p>
   <div class="navrow"><span style="white-space:nowrap">영상 글자</span><div class="seg" id="bbOvSeg"><button data-bbov="0">끄기</button><button data-bbov="1">시간·속도</button><button data-bbov="2">위치까지</button></div></div>
   <p style="margin-top:8px;font-size:12px">녹화 영상 아래쪽에 날짜·시간, GPS 속도(km/h), '위치까지'를 고르면 위치 좌표도 글자로 새겨 넣어요. 갤러리에서 틀거나 다른 사람에게 보내도 보여요. 속도는 GPS로 재서 계기판과 몇 km/h 다를 수 있고, 터널에서는 -- 로 나와요. 폰이 많이 뜨거워지면 끄기를 고르세요.</p>
   <div class="navrow"><span style="white-space:nowrap">저장 용량</span><div class="seg" id="bbKeepSeg"><button data-bbkeep="6">1시간</button><button data-bbkeep="12">2시간</button><button data-bbkeep="24">4시간</button><button data-bbkeep="36">6시간</button></div></div>
-  <p style="margin-top:8px;font-size:12px">10분짜리 영상을 6·12·24·36개(약 0.6·1.2·2.4·3.6GB)까지 남기고, 넘으면 가장 오래된 것부터 지워요. 휴대폰 저장공간이 모자라면 그 전에 오래된 것부터 지워요. 목록에서 🖼 갤러리로 이동한 영상은 다운로드 폴더(갤러리)에 따로 있어서 지워지지 않아요.</p>
+  <p id="bbKeepTxt" style="margin-top:8px;font-size:12px">10분짜리 영상을 6·12·24·36개(약 0.6·1.2·2.4·3.6GB)까지 남기고, 넘으면 가장 오래된 것부터 지워요. 휴대폰 저장공간이 모자라면 그 전에 오래된 것부터 지워요. 목록에서 🖼 갤러리로 이동한 영상은 다운로드 폴더(갤러리)에 따로 있어서 지워지지 않아요.</p>
   <div class="navrow"><span style="white-space:nowrap">지난 영상</span><div class="seg" id="bbDelSeg"><button data-bbdel="1">1일</button><button data-bbdel="2">2일</button><button data-bbdel="3">3일</button><button data-bbdel="7">7일</button><button data-bbdel="0">전체</button></div></div>
   <div class="tools" style="margin-top:8px"><button class="btn small danger" id="bbDelGo">지난 영상 지우기</button></div>
   <p id="bbUse" style="margin-top:8px;font-size:12px">고른 기간보다 오래된 영상을 바로 지워요. 지금 녹화 중인 영상은 지우지 않아요.</p>
@@ -1563,6 +1565,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1205-23" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1205-24" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

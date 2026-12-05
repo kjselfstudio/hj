@@ -4931,6 +4931,9 @@
   const bbKeep = () => { const n = +store.str('bb.keep', '36'); return BB_KEEPS.includes(n) ? n : 36; };
   // 영상 글자: 0 = 안 넣음, 1 = 날짜·시간·속도, 2 = 날짜·시간·속도·위치 좌표 (기본)
   const bbOv = () => { const v = +store.str('bb.ov', '2'); return [0, 1, 2].includes(v) ? v : 2; };
+  // 화질: 1080 (기본, 약 3Mbps → 10분 약 230MB) / 720 (약 1.3Mbps → 10분 약 100MB)
+  const bbRes = () => store.str('bb.res', '1080') === '720' ? 720 : 1080;
+  const bbSegMB = () => bbRes() === 1080 ? 230 : 100;
   const bb2 = n => String(n).padStart(2, '0');
   const bbStamp = d => `${d.getFullYear()}${bb2(d.getMonth() + 1)}${bb2(d.getDate())}-${bb2(d.getHours())}${bb2(d.getMinutes())}${bb2(d.getSeconds())}`;
   const bbStart = name => { const m = BB_RE.exec(name); return m ? new Date(+m[1].slice(0, 4), +m[1].slice(4, 6) - 1, +m[1].slice(6), +m[2].slice(0, 2), +m[2].slice(2, 4), +m[2].slice(4)).getTime() : 0; };
@@ -4990,7 +4993,7 @@
     if (bb.stream && bb.stream.getVideoTracks().some(t => t.readyState === 'live')) return bb.stream;
     bbCamStop();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('이 브라우저에서는 카메라를 쓸 수 없어요.\n크롬이나 설치한 앱으로 열어 주세요.');
-    const video = { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+    const r = bbRes(), video = { facingMode: { ideal: 'environment' }, width: { ideal: r === 1080 ? 1920 : 1280 }, height: { ideal: r }, frameRate: { ideal: 30 } };
     let s;
     try { s = await navigator.mediaDevices.getUserMedia({ video, audio: true }); bb.noMic = false; }
     catch (e) {
@@ -5071,8 +5074,8 @@
     let ov = null, rec;
     try {
       ov = bbOv() ? bbComp(s) : null;
-      // 720p 약 1.3Mbps + 소리 64kbps ≈ 1분 10MB, 10분 약 100MB
-      rec = new MediaRecorder(ov ? ov.stream : s, { mimeType: m.type, videoBitsPerSecond: 1300000, audioBitsPerSecond: 64000 });
+      // 1080p 약 3Mbps (10분 약 230MB) / 720p 약 1.3Mbps (10분 약 100MB) + 소리 64kbps
+      rec = new MediaRecorder(ov ? ov.stream : s, { mimeType: m.type, videoBitsPerSecond: bbRes() === 1080 ? 3000000 : 1300000, audioBitsPerSecond: 64000 });
     } catch (e) { if (ov) ov.stop(); bb.active.delete(name); out.close().catch(() => {}); throw e; }
     const seg = { name, rec, ov: !!ov, q: Promise.resolve(), t0: Date.now() };
     rec.ondataavailable = e => { if (e.data && e.data.size) seg.q = seg.q.then(() => out.write(e.data)).catch(err => { seg.err = err; bbMsg('⚠ 저장하지 못했어요: ' + ((err && err.message) || err)); }); };
@@ -5129,7 +5132,7 @@
         const all = (await bbFiles()).filter(f => !bb.active.has(f.name)), junk = all.filter(f => f.size < 8000), files = all.filter(f => f.size >= 8000);
         const room = Math.max(0, bbKeep() - bb.active.size);
         const del = junk.concat(files.slice(0, Math.max(0, files.length - room))), rest = files.slice(Math.max(0, files.length - room));
-        try { const est = await navigator.storage.estimate(); let free = est.quota - est.usage; while (free < 300e6 && rest.length) { const f = rest.shift(); del.push(f); free += f.size; } } catch {}
+        try { const est = await navigator.storage.estimate(); let free = est.quota - est.usage; while (free < bbSegMB() * 2e6 && rest.length) { const f = rest.shift(); del.push(f); free += f.size; } } catch {}
         const dir = await bbDir();
         for (const f of del) await dir.removeEntry(f.name).catch(() => {});
       } catch {} finally { bbPruning = null; }
@@ -5145,6 +5148,8 @@
     }
     return out.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   }
+  // 카메라가 실제로 주는 화질 (가로·세로 중 짧은 쪽). 카메라가 꺼져 있으면 설정값
+  const bbResNow = () => { const v = $('#bbVid'), s = v && Math.min(v.videoWidth, v.videoHeight); return s && bb.stream ? s : bbRes(); };
   function bbPaint() {
     if (!$('#bb')) return;
     const on = !!bb.seg, r = $('#bbRec');
@@ -5159,7 +5164,7 @@
     const ovT = ov === 2 ? ' · 시간·속도·위치 넣음' : ov === 1 ? ' · 시간·속도 넣음' : '';
     const gpsT = !ov ? '' : bbGpsFresh() ? ` · GPS ${bb.gps.spd != null ? Math.round(bb.gps.spd) + ' km/h' : '잡힘'}` : bb.gpsDenied ? ' · 위치 권한 없음' : ' · GPS 찾는 중';
     $('#bbSt').innerHTML = (on ? `<b class="rec">녹화 중 ${bbClock(Date.now() - bb.t0)}</b>` : '<b class="idle">⏸ 녹화 안 함</b>')
-      + `<small>${fmt ? fmt + ' · ' : ''}720p · ${snd}${ovT}${gpsT}</small>`;
+      + `<small>${fmt ? fmt + ' · ' : ''}${bbResNow()}p · ${snd}${ovT}${gpsT}</small>`;
   }
   // 화면 켜 둠 (녹화 중 화면이 꺼지면 녹화도 멈추므로)
   async function bbWakeOn() { try { if (!bb.wake && 'wakeLock' in navigator && !document.hidden) { const w = await navigator.wakeLock.request('screen'); bb.wake = w; w.addEventListener('release', () => { if (bb.wake === w) bb.wake = null; }); } } catch {} }
@@ -5302,7 +5307,11 @@
   // 설정 → 🎥 블박: 저장 용량 · 지난 영상 지우기
   let bbDelDays = 1;
   function bbSetPaint() {
+    $$('#bbResSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbres === bbRes()));
     $$('#bbOvSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbov === bbOv()));
+    // 저장 용량 설명: 고른 화질에 맞춘 GB
+    const gb = BB_KEEPS.map(k => (k * bbSegMB() / 1000).toFixed(1)).join('·');
+    $('#bbKeepTxt').textContent = `10분짜리 영상을 6·12·24·36개(${bbRes()}p로 약 ${gb}GB)까지 남기고, 넘으면 가장 오래된 것부터 지워요. 휴대폰 저장공간이 모자라면 그 전에 오래된 것부터 지워요. 목록에서 🖼 갤러리로 이동한 영상은 다운로드 폴더(갤러리)에 따로 있어서 지워지지 않아요.`;
     $$('#bbKeepSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbkeep === bbKeep()));
     $$('#bbDelSeg button').forEach(b => b.classList.toggle('on', +b.dataset.bbdel === bbDelDays));
     if (!navigator.storage || !navigator.storage.getDirectory) return;
@@ -5312,6 +5321,7 @@
     const b = e.target.closest('[data-bbkeep]'); if (!b) return;
     store.set('bb.keep', b.dataset.bbkeep); bbSetPaint(); bbPaint(); bbPrune().then(bbSetPaint);
   });
+  $('#bbResSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbres]'); if (!b) return; store.set('bb.res', b.dataset.bbres); bbSetPaint(); });
   $('#bbOvSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbov]'); if (!b) return; store.set('bb.ov', b.dataset.bbov); bbSetPaint(); });
   $('#bbDelSeg').addEventListener('click', e => { const b = e.target.closest('[data-bbdel]'); if (!b) return; bbDelDays = +b.dataset.bbdel; bbSetPaint(); });
   $('#bbDelGo').addEventListener('click', async () => {
@@ -7214,7 +7224,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1205-23'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1205-24'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
