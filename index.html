@@ -431,8 +431,9 @@
   .vc-x { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 18px; }
   .vc-mic { position: relative; width: 104px; height: 104px; margin: 6px auto 14px; }
   .vc-mic button { position: relative; z-index: 1; width: 104px; height: 104px; border-radius: 50%; border: 0; font-size: 44px; line-height: 1;
-    background: radial-gradient(circle at 35% 30%, #ffd34d, var(--accent) 60%, #c98a00); box-shadow: 0 8px 24px rgba(245,180,0,.35); transition: background .25s, transform .25s; }
-  .vc-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--accent); opacity: 0; }
+    background: radial-gradient(circle at 35% 30%, #2c9cbd, #0e6684 62%, #0a4d64); box-shadow: 0 8px 24px rgba(14,102,132,.4); transition: background .25s, transform .25s; }
+  .vc-mic button .vc-ic { width: 48px; height: 48px; }
+  .vc-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #1d8db0; opacity: 0; }
   .vc-ov.listen .vc-ring { animation: vcRing 1.8s ease-out infinite; }
   .vc-ov.listen .vc-ring.r2 { animation-delay: .6s; }
   .vc-ov.listen .vc-ring.r3 { animation-delay: 1.2s; }
@@ -452,11 +453,16 @@
   .vc-ex { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
   .vc-ex button { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 13px; font-weight: 700; }
   .vc-ov.ok .vc-exh, .vc-ov.ok .vc-ex { opacity: .35; pointer-events: none; }
-  #vcBtn.on { background: rgba(239,68,68,.25); }
+  /* 🎤 음성 인식 버튼: 진한 청록 동그라미 + 흰 선 마이크 (이모지 대신 그림이라 폰마다 같게 보임) */
+  .vc-ic { display: block; width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #vcBtn { border-radius: 50%; border: 0; background: radial-gradient(circle at 35% 30%, #2c9cbd, #0e6684 62%, #0a4d64); box-shadow: 0 2px 8px rgba(14,102,132,.35); }
+  #vcBtn.on { background: radial-gradient(circle at 35% 30%, #ff8a8a, #e5383b 65%); animation: vcBtnOn 1.2s ease-in-out infinite; }
+  @keyframes vcBtnOn { 50% { box-shadow: 0 0 0 5px rgba(229,56,59,.25); } }
   /* 좁은 휴대폰: 🎤와 날씨 탭이 늘어난 만큼 맨 위 줄 간격을 줄여 메뉴 버튼 6개가 다 보이게 */
   @media (max-width: 420px) {
     header { gap: 3px; padding-left: 6px; padding-right: 6px; }
     header .icon { width: 32px; }
+    header #vcBtn { width: 36px; height: 36px; align-self: center; } /* 동그라미가 찌그러지지 않게 */
     .modes { gap: 3px; }
     .mode { padding-left: 7px; padding-right: 7px; }
     .mode:not(.on) { padding: 4px 5px; }
@@ -1096,6 +1102,15 @@
   .bb-intro.wait, .bb-intro.wait * { animation-play-state: paused !important; }
   /* 폰의 '애니메이션 줄이기'가 켜져 있어도 인트로는 보여줌 (글자가 날아오는 대신 제자리에서 나타남) */
   @media (prefers-reduced-motion: reduce) { .bb-intro b { animation-name: bbiIn; } }
+  /* 라이트 계열 테마(라이트·크림·민트·파스텔·판타스틱, 자동이 낮일 때): 인트로도 밝게 (빨간 띠는 그대로) */
+  :root[data-theme="light"] .bb-intro { background: #f4f6f9; }
+  :root[data-theme="light"] .bb-intro .ln, :root[data-theme="light"] .bb-intro .bar2 { background: #15181c; }
+  :root[data-theme="light"] .bb-intro .tx span { color: #15181c; }
+  @media (prefers-color-scheme: light) {
+    :root[data-theme="auto"] .bb-intro { background: #f4f6f9; }
+    :root[data-theme="auto"] .bb-intro .ln, :root[data-theme="auto"] .bb-intro .bar2 { background: #15181c; }
+    :root[data-theme="auto"] .bb-intro .tx span { color: #15181c; }
+  }
   @media (orientation: portrait) { .bb-ctl { right: 50%; top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(50%); flex-direction: row; align-items: flex-end; } .bb-st { max-width: calc(100% - 118px - env(safe-area-inset-right)); } }
   .bb-msg { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 80%; padding: 14px 18px; border-radius: 12px; background: rgba(0,0,0,.75); font-size: 15px; line-height: 1.5; text-align: center; white-space: pre-line; }
   .bb-msg[hidden], .bb-list[hidden], .bb-play[hidden] { display: none; }
@@ -1130,6 +1145,19 @@
   .bb-row button { flex: none; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.08); color: #fff; font-size: 14px; font-weight: 700; font-family: inherit; }
   .bb-row button.kept { color: #3ddc84; border-color: rgba(61,220,132,.5); }
   .bb-row .now { color: #ff4d4f; font-weight: 800; font-size: 14px; }
+  /* 녹화 목록은 화면 테마를 따름 (카메라·재생 화면은 늘 어둡게) */
+  .bb-list { background: var(--bg); color: var(--text); }
+  .bb-lh { background: var(--bg); }
+  .bb-lh small, .bb-row .t small { color: var(--muted); }
+  .bb-lh small.bb-free { color: var(--muted); } .bb-lh small.bb-free.low { color: var(--warn); }
+  .bb-list .bb-sm { background: var(--panel2); border-color: var(--line); color: var(--text); }
+  .bb-tb, .bb-row button { background: var(--panel2); border-color: var(--line); color: var(--text); }
+  .bb-tb.danger, .bb-row button.del { color: var(--bad); border-color: var(--bad); }
+  .bb-row { border-top-color: var(--line); }
+  .bb-ck { border-color: var(--muted2); }
+  .bb-row button.kept { color: var(--ev); border-color: var(--ev); }
+  .bb-row button.lk.on { color: var(--warn); border-color: var(--warn); }
+  .bb-row .now { color: var(--live); }
   .bb-none { padding: 30px 0; text-align: center; color: #9aa3af; }
   .bb-play { position: absolute; inset: 0; z-index: 3; background: #000; }
   .bb-play video { width: 100%; height: 100%; object-fit: contain; }
@@ -1483,7 +1511,7 @@
       <button class="mode" data-mode="ord" title="네비 (오더 길찾기)"><span class="full">네비</span></button>
       <button class="mode" data-mode="bb" title="블박 (블랙박스 녹화)"><span class="full">블박</span></button>
     </div>
-    <button class="icon" id="vcBtn" title="말로 조작 (예: 광주 날씨)" hidden>🎤</button>
+    <button class="icon" id="vcBtn" title="말로 조작 (예: 광주 날씨)" aria-label="말로 조작" hidden><svg class="vc-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg></button>
     <button class="icon" id="openSearch" title="검색해서 즐겨찾기">🔍</button>
     <button class="icon" id="openSettings" title="설정">⚙</button>
   </header>
@@ -1578,7 +1606,7 @@
 <div class="vc-ov" id="vcOv">
   <div class="vc-card">
     <button class="vc-x" id="vcX" aria-label="닫기">✕</button>
-    <div class="vc-mic"><span class="vc-ring"></span><span class="vc-ring r2"></span><span class="vc-ring r3"></span><button id="vcMic" aria-label="다시 듣기">🎤</button></div>
+    <div class="vc-mic"><span class="vc-ring"></span><span class="vc-ring r2"></span><span class="vc-ring r3"></span><button id="vcMic" aria-label="다시 듣기"><svg class="vc-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg></button></div>
     <div class="vc-st" id="vcSt">듣고 있어요…</div>
     <div class="vc-txt" id="vcTxt"></div>
     <div class="vc-exh">이렇게 말해 보세요 <small>(눌러도 돼요)</small></div>
@@ -1686,6 +1714,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-9" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-11" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
