@@ -7430,7 +7430,20 @@
     // 위 메뉴의 날씨: 전국 지도부터 (메인 화면 날씨 카드로 들어올 때는 그 카드가 고른 지도 그대로)
     //   지도 ↔ 날씨를 오갈 때는 보던 화면(지역·확대·위치) 그대로
     if (b.dataset.mode === 'wx' && state.mode !== 'wx' && state.mode !== 'map' && !mapPendingRegion) mapPendingRegion = 'korea';
+    // 지도 ↔ 날씨: 지도 탭에만 있는 '교통 | 도구' 줄 때문에 지도 칸이 위아래로 밀림 → 밀린 만큼 되돌려 보던 화면 그대로
+    const mvBox = ['map', 'wx'].includes(state.mode) && ['map', 'wx'].includes(b.dataset.mode) && b.dataset.mode !== state.mode ? $('.mv') : null;
+    const mvTop = mvBox ? mvBox.getBoundingClientRect().top : 0;
     setMode(b.dataset.mode);
+    // 보던 자리를 기억해 두고, 지도 칸이 움직이면(조금 늦게 움직임) 그만큼 되돌림. 1.5초 동안 지켜봄
+    if (mvBox && window.MapView && window.MapView.shift) {
+      let last = mvTop, n = 0;
+      const fix = () => {
+        const t = mvBox.getBoundingClientRect().top;
+        if (Math.abs(t - last) > 0.5) { window.MapView.shift(0, last - t); last = t; }
+        if (++n < 90) requestAnimationFrame(fix);
+      };
+      requestAnimationFrame(fix);
+    }
   });
 
   document.addEventListener('visibilitychange', () => {
@@ -7457,7 +7470,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-15'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-16'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

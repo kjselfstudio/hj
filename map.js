@@ -2888,6 +2888,8 @@
     weather() { drawWeather(); }, // 날씨 자료가 오거나 켜고 끌 때
     // 앱 위 메뉴 줄의 날씨 | 교통 | 도구 (지도 안 버튼을 누른 것과 같게 아래 상세 창은 닫음)
     view(m, quiet) { if (!built) return false; if (ctx.onTap) ctx.onTap(); setMode(m, quiet); return true; },
+    // 위쪽 줄 높이가 달라 지도 칸이 위아래로 밀렸을 때 보던 자리를 그대로 (지도 ↔ 날씨 오갈 때 index.html이 부름)
+    shift(dx, dy) { if (!built || (!dx && !dy)) return; finishAnim(); cam.tx += dx; cam.ty += dy; draw(); if (W) layout(); },
     // 🎤 "내 반경 50km": 도구 화면에서 (위도, 경도) 가운데 반경 km
     radarAt(lat, lng, km, name) {
       if (!built) return false;
