@@ -1301,8 +1301,12 @@
   }
   // 🍽 맛집: 네이버 지도 즐겨찾기 공유 폴더. 링크를 그대로 열어서 네이버에서 고친 목록이 늘 최신으로 보임
   // (네이버가 프레임 안에 넣는 걸 막아서 지도 안에는 못 띄움)
-  const MJ_URL = 'https://naver.me/xD8aiEIZ';
-  function mjOpen() { const a = document.createElement('a'); a.href = MJ_URL; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+  // 폰(안드로이드): naver.me 짧은 링크는 'Chrome / NAVER 중 열기' 창이 떠서, 폴더 주소를 네이버 지도 앱으로 바로 엶 (앱이 없으면 웹 목록)
+  const MJ_URL = 'https://map.naver.com/p/favorite/sharedPlace/folder/8486d909a303456c82f5b713f0c738d7';
+  function mjOpen() {
+    if (andr) { location.href = `intent://${MJ_URL.replace(/^https:\/\//, '')}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent(MJ_URL)};end`; return; }
+    const a = document.createElement('a'); a.href = MJ_URL; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+  }
   function plUi(ui) {
     plEl = ui.querySelector('.mv-pl'); pcEl = ui.querySelector('.mv-pc');
     const inp = plEl.querySelector('input');
