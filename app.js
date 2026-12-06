@@ -173,7 +173,10 @@
   const API = 'https://openapi.its.go.kr:9443/cctvInfo';
   const KOREA = { minX: 124.5, maxX: 131.0, minY: 33.0, maxY: 38.7 };
   const LS = { key: 'cctv.apiKey', menus: 'cctv.menus', menusOnce: 'cctv.menusOnce', stars: 'cctv.stars', oldFavs: 'cctv.favs', lastRoute: 'cctv.lastRoute', index: t => `cctv.index.${t}` };
-  const INDEX_TTL = 3 * 24 * 3600 * 1000;  // 전국 CCTV 목록 3일
+  // 전국 CCTV 목록 3일. ITS가 가끔 CCTV를 빠뜨려서(2026-12-06 호남선 반월·동림·서광주) 새로 받을 때 바로 지우지 않음:
+  // 서로 다른 날 3번 연속 빠졌을 때만 지움, 크게 줄어든 목록(10% 넘게)은 서버 오류로 보고 받지 않음 (loadIndex)
+  const INDEX_TTL = 3 * 24 * 3600 * 1000;
+  const IDX_MISS_MAX = 3, IDX_SHRINK = 0.9, IDX_REJ_MAX = 3;
   const URL_TTL = 10 * 60 * 1000;          // 영상 주소 10분
   const diag = { segDur: null };
 
@@ -354,6 +357,14 @@
       // 이름이 그 말로 시작하는지로 판단 ('광주영업소'가 '동광주영업소'에 걸리지 않게)
       const same = (it, d) => it.find === d.find || (it.name && splitName(it.name).place.startsWith(d.find));
       const has = d => m.items.some(it => same(it, d));
+      // 고치기: 기본 항목이 노선이 다른 CCTV로 저장됐으면(예: '반월' → 영동선 반월육교) 다시 찾게 비움 (2026-12-06)
+      // (camRoadOk는 아래에 있어 여기서는 아직 못 씀: 같은 계산을 그대로)
+      def.items.forEach(d => {
+        if (!d.road) return;
+        m.items.forEach((it, j) => {
+          if (it.find === d.find && it.name && !norm(splitName(it.name).road || it.name).includes(norm(d.road))) m.items[j] = { ...d };
+        });
+      });
       def.items.forEach((d, i) => {
         if (has(d)) return;
         const prev = def.items[i - 1];
@@ -418,31 +429,67 @@
       .map(r => { const c = { type, name: r.cctvname, url: r.cctvurl, x: +r.coordx, y: +r.coordy }; c.id = camId(c); return c; });
   }
 
+  // 저장 한 줄: [이름, 경도, 위도] + 빠진 적이 있으면 [.., 연속으로 빠진 횟수, 마지막으로 빠진 날(20261206)]
+  const idxRow = c => c.miss ? [c.name, c.x, c.y, c.miss, c.md] : [c.name, c.x, c.y];
+  const idxSave = (type, o) => store.set(LS.index(type), { t: o.t, rej: o.rej || 0, list: o.list.map(idxRow) });
+  const dayNum = (d = new Date()) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  function idxSaved(type) {
+    const c = store.get(LS.index(type), null, v => isObj(v) && finite(v.t) && isArr(v.list)); if (!c) return null;
+    const list = c.list.filter(x => isArr(x) && typeof x[0] === 'string' && finite(x[1]) && finite(x[2]))
+      .map(([name, x, y, miss, md]) => { const cam = { type, name, x: +x, y: +y }; cam.id = camId(cam); if (miss > 0) { cam.miss = +miss; cam.md = +md || 0; } return cam; });
+    return { t: c.t, rej: +c.rej || 0, list };
+  }
   // 전국 CCTV 목록: 메모리에 있어도 받은 지 3일 지났으면 새로 받음. 받는 중이면 함께 기다림
   function loadIndex(type, { force = false, signal } = {}) {
     if (type === 'gj') return loadGj({ force, signal });
     const mem = state.index[type];
     if (!force && mem && Date.now() - mem.t < INDEX_TTL) return Promise.resolve(mem.list);
     if (!force && !mem) {
-      const c = store.get(LS.index(type), null, v => isObj(v) && finite(v.t) && isArr(v.list));
-      if (c && Date.now() - c.t < INDEX_TTL) {
-        const list = c.list.filter(x => isArr(x) && typeof x[0] === 'string' && finite(x[1]) && finite(x[2]))
-          .map(([name, x, y]) => { const cam = { type, name, x: +x, y: +y }; cam.id = camId(cam); return cam; });
-        state.index[type] = { t: c.t, list };
-        return Promise.resolve(list);
-      }
+      const c = idxSaved(type);
+      if (c && Date.now() - c.t < INDEX_TTL) { state.index[type] = c; return Promise.resolve(c.list); }
     }
     return shared(`index:${type}${force ? ':force' : ''}`, async sig => {
       const cams = await api(type, KOREA, { timeout: 30000, signal: sig });
       const now = Date.now();
       cams.forEach(c => state.urlCache.set(c.id, { url: c.url, t: now }));
-      const list = cams.map(({ url, ...c }) => c);
-      state.index[type] = { t: now, list };
-      store.set(LS.index(type), { t: now, list: cams.map(c => [c.name, c.x, c.y]) });
+      const prev = state.index[type] || idxSaved(type);
+      const prevN = prev ? prev.list.filter(c => !c.miss).length : 0; // 지난번에 실제로 받은 개수 (남겨 둔 빠진 CCTV는 빼고)
+      // 안전장치 1: 전보다 10% 넘게 줄었으면 서버가 잘못 준 것으로 보고 원래 목록을 씀 (1시간 뒤 다시 받아 봄)
+      //   3번 연속 그러면 정말 줄어든 것으로 보고 받음
+      if (prevN && cams.length < prevN * IDX_SHRINK && (prev.rej || 0) + 1 < IDX_REJ_MAX) {
+        const keep = { t: now - INDEX_TTL + 3600 * 1000, rej: (prev.rej || 0) + 1, list: prev.list };
+        state.index[type] = keep; idxSave(type, keep);
+        return keep.list;
+      }
+      // 안전장치 2: 새 목록에 없는 CCTV는 바로 지우지 않고 남겨 둠. 서로 다른 날 3번 연속 빠졌을 때만 지움 (같은 날 여러 번 빠지면 1번)
+      const list = cams.map(({ url, ...c }) => c), got = new Set(list.map(c => c.id)), today = dayNum();
+      if (prev) for (const c of prev.list) {
+        if (got.has(c.id)) continue;
+        const miss = c.md === today ? c.miss || 1 : (c.miss || 0) + 1;
+        if (miss < IDX_MISS_MAX) list.push({ ...c, miss, md: today });
+      }
+      state.index[type] = { t: now, rej: 0, list };
+      idxSave(type, state.index[type]);
+      if (type === 'ex' && mapCamList) { mapCamList = null; mapCamsPaint(); } // 새 목록으로 경로 위 CCTV(지도 아이콘·검색)도 다시
       return list;
     }, signal);
   }
   const indexList = type => state.index[type] && state.index[type].list;
+  // 영상을 열 때 받은 주변 CCTV로 전국 목록 고치기: 없는 것은 더하고, 빠졌다고 세던 것은 다시 0으로
+  // (받은 시각은 그대로 → 3일 지나면 원래대로 새로 받음). 더했으면 지도 CCTV 아이콘·경로 위 목록도 다시
+  function indexMerge(type, cams) {
+    const mem = state.index[type]; if (type === 'gj' || !mem || !cams.length) return;
+    const byId = new Map(mem.list.map(c => [c.id, c]));
+    let changed = false;
+    for (const c of cams) { const o = byId.get(c.id); if (o && o.miss) { delete o.miss; delete o.md; changed = true; } }
+    const add = cams.filter(c => !byId.has(c.id)).map(({ url, ...c }) => c);
+    if (add.length) { mem.list = mem.list.concat(add); changed = true; }
+    if (!changed) return;
+    idxSave(type, mem);
+    if (add.length && type === 'ex') { mapCamList = null; mapCamsPaint(); }
+  }
+  // 기본 메뉴 항목: 고른 CCTV가 정해 둔 노선인지 ('호남' → [호남선] …)
+  const camRoadOk = (c, road) => !road || norm(splitName(c.name).road || c.name).includes(norm(road));
   // 광주 시내 CCTV 목록: 하루 한 번 (휴대폰에 저장). 줄마다 [이름, 경도, 위도, 영상 주소]
   function gjSet(rows) {
     return rows.filter(x => isArr(x) && typeof x[0] === 'string' && finite(x[1]) && finite(x[2]) && typeof x[3] === 'string')
@@ -499,6 +546,7 @@
     return shared(`url:${cam.id}`, async sig => {
       const d = 0.01;
       let cams = await api(cam.type, { minX: cam.x - d, maxX: cam.x + d, minY: cam.y - d, maxY: cam.y + d }, { signal: sig });
+      indexMerge(cam.type, cams); // 영상을 열 때 받은 주변 CCTV 중 전국 목록에 빠진 것은 채워 넣음 (지도·검색에도 나오게)
       let c = pickSame(cams, cam);
       if (!c) {
         cams = await api(cam.type, KOREA, { timeout: 30000, signal: sig });
@@ -531,10 +579,14 @@
     const pending = m.items.filter(it => !it.id);
     if (!pending.length) return;
     for (const type of new Set(pending.map(p => p.type || 'ex'))) {
-      const cams = await loadIndex(type, { signal });
+      let cams = await loadIndex(type, { signal }), fresh = false;
       for (const it of pending.filter(p => (p.type || 'ex') === type)) {
-        const c = bestMatch(cams, it.find, it.road);
-        if (c) Object.assign(it, slim(c)); else it.missing = true;
+        // 노선이 다른 같은 이름(예: 호남선 반월 대신 영동선 반월육교)은 고르지 않음
+        // 저장해 둔 목록에 없으면 목록을 한 번 새로 받아 다시 찾음 (ITS가 잠깐 빠뜨렸던 목록일 수 있음)
+        const pick = () => { const c = bestMatch(cams, it.find, it.road); return c && camRoadOk(c, it.road) ? c : null; };
+        let c = pick();
+        if (!c && !fresh && type !== 'gj') { fresh = true; try { cams = await loadIndex(type, { force: true, signal }); c = pick(); } catch (e) { if (isAbort(e)) throw e; } }
+        if (c) { Object.assign(it, slim(c)); delete it.missing; } else it.missing = true;
       }
     }
     saveMenus();
@@ -4402,6 +4454,13 @@
       return;
     }
     const rows = all.filter(match).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+    // 전국 목록에도 없으면: 저장해 둔 목록이 10분 넘었으면 한 번 새로 받아 다시 찾음 (ITS가 잠깐 빠뜨렸던 목록일 수 있음)
+    if (!rows.length && q && !gjType && !wide.some(match) && state.index[type] && Date.now() - state.index[type].t > 10 * 60 * 1000) {
+      box.innerHTML = `<div class="hint">목록을 새로 받는 중…</div>`;
+      try { await loadIndex(type, { force: true, signal }); } catch (e) { if (isAbort(e) || !current('search', n)) return; }
+      if (!current('search', n)) return;
+      if (Date.now() - state.index[type].t < 60 * 1000) return renderResultsRun();
+    }
     if (!rows.length) { box.innerHTML = srNone(q, wide.filter(match).length); return; }
     srPut(rows.slice(0, 80).map(c => camRow(c)).join('') + (rows.length > 80 ? `<div class="hint">결과가 많아요 — 검색어를 더 입력해 보세요 (${rows.length}개)</div>` : ''));
   }
@@ -7811,7 +7870,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-54'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-56'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
