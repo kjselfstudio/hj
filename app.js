@@ -193,9 +193,6 @@
       { find: '서광주역교차로', road: '제2순환도로', type: 'gj' }, { find: '풍암IC', road: '회재로', type: 'gj' },
     ] },
   ];
-  // 메인 [호남고속도로] 메뉴에서만 영상을 좌우 반전해 보여 줄 곳 (카메라가 천안 쪽을 봐서, 하행 차선이 산월 화면처럼 오른쪽에 오게, 2026-12-06)
-  //   (180° 회전은 하늘이 아래로 가서 좌우 반전으로 바꿈. 지도·검색·즐겨찾기·경로 화면에서는 원래대로)
-  const HONAM_FLIP = new Set(['반월', '서광주', '용봉', '문흥']);
   // ===== 광주 시내 CCTV (광주광역시교통정보센터 홈페이지가 쓰는 목록, 2026-12-05 추가) =====
   // 공식 오픈API가 아니라서 목록은 하루 한 번만 받고, 영상은 누를 때만 엶. 영상 주소가 http로 와서 https로 바꿔 씀
   const GJ_LIST = 'https://www.gjtic.go.kr/cctvList';
@@ -406,6 +403,26 @@
   // CCTV 경로 방향: 'down' 하행(서울·인천·수원 → 광주) / 'up' 상행(광주 → 서울·인천·수원)
   let cctvDir = store.str('cctv.dir', 'down') === 'up' ? 'up' : 'down';
   const isStar = id => state.stars.some(s => s.id === id);
+  // ↔ 좌우 반전: CCTV마다 따로 기억 (어느 화면에서 열어도 같은 CCTV면 반전). 영상 칸(.screen)의 data-cam은 playInto가 넣음
+  const flips = new Set(store.get('cctv.flip', [], isArr).filter(x => typeof x === 'string'));
+  function flipPaint(sc) {
+    const on = !!sc.dataset.cam && flips.has(sc.dataset.cam);
+    sc.classList.toggle('flipped', on);
+    $$('[data-flipbtn]', sc).forEach(b => { b.classList.toggle('on', on); b.title = on ? '좌우 반전 끄기' : '좌우 반전'; });
+  }
+  function flipToggle(id) {
+    if (!id) return;
+    if (flips.has(id)) flips.delete(id); else flips.add(id);
+    store.set('cctv.flip', [...flips]);
+    $$('.screen[data-cam]').forEach(flipPaint);
+    $$('#feed [data-act="flip"]').forEach(b => { const c = b.closest('.card'); if (c) b.textContent = flips.has(c.dataset.id) ? '↔ 좌우 반전 끄기' : '↔ 좌우 반전'; });
+  }
+  // 영상 칸의 ↔ 버튼 (경로 화면 플레이어·지도 CCTV 창·검색·사고 영상). 메뉴·즐겨찾기 카드는 ⋯ 메뉴에서
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-flipbtn]'); if (!b) return;
+    const sc = b.closest('.screen'); if (!sc || !sc.dataset.cam) return;
+    e.stopPropagation(); flipToggle(sc.dataset.cam);
+  });
   const camId = c => `${c.type}|${c.name}|${(+c.x).toFixed(4)}|${(+c.y).toFixed(4)}`;
   const slim = c => ({ id: c.id, type: c.type, name: c.name, x: c.x, y: c.y });
   function splitName(name) {
@@ -721,6 +738,7 @@
   // box 안의 video/.msg/.live 로 cam 영상을 틀고 { destroy } 를 돌려줌
   function playInto(box, cam, { force = false } = {}) {
     const video = $('video', box), msg = $('.msg', box), badge = $('.live', box);
+    { const sc = box.classList.contains('screen') ? box : $('.screen', box) || box; sc.dataset.cam = cam.id; flipPaint(sc); } // ↔ 이 CCTV를 좌우 반전해 뒀으면
     let hls = null, dead = false, tries = 0, mediaFix = 0, stallRestarts = 0, bigBuffer = false;
     let retryTimer = null, healthyTimer = null, ac = null, lastT = -1, lastMove = Date.now(), playing = false;
     const showMsg = (t, button) => {
@@ -1062,12 +1080,12 @@
     // 영상 위에 반투명 표시: 왼쪽 위 상태·이름, 오른쪽 위 ☆, 왼쪽 아래 노선, 오른쪽 아래 ⋯(위로·아래로·빼기)
     // ⭐ 즐겨찾기 화면은 맨 위에 제목 줄 (어느 화면인지 알 수 있게)
     const head = m.fav ? `<div class="feed-head">⭐ 즐겨찾기 <small>${m.items.length}개 · 화면에 보이는 영상이 모두 재생돼요</small></div>` : '';
-    const honam = !m.fav && state.view === 'm' + honamMenu();
     feed.innerHTML = head + m.items.map((f, i) => {
       const more = `<button class="ov br obtn" data-act="more" title="더보기">⋯</button>
         <div class="moremenu" hidden>
           <button data-act="up" ${i === 0 ? 'disabled' : ''}>▲ 위로</button>
           <button data-act="down" ${i === m.items.length - 1 ? 'disabled' : ''}>▼ 아래로</button>
+          ${f.id ? `<button data-act="flip">${flips.has(f.id) ? '↔ 좌우 반전 끄기' : '↔ 좌우 반전'}</button>` : ''}
           <button class="danger" data-act="remove">${m.fav ? '☆ 즐겨찾기에서 빼기' : '✕ 빼기'}</button>
         </div>`;
       if (!f.id) {
@@ -1077,9 +1095,8 @@
           <div class="ov bl">${esc(f.road ? f.road : '')}</div>${more}</div></div>`;
       }
       const nm = splitName(f.name), on = isStar(f.id), off = feedOff.has(f.id);
-      const flip = honam && nm.road === '호남선' && HONAM_FLIP.has(nm.place); // 하행 차선이 오른쪽에 오게 좌우 반전 (이 메뉴에서만)
       return `<div class="card${off ? ' off' : ''}" data-i="${i}" data-id="${esc(f.id)}"><div class="screen">
-          <video muted playsinline preload="none"${flip ? ' class="flipx"' : ''}></video><div class="msg">${off ? FEED_OFF_MSG : '대기 중'}</div>
+          <video muted playsinline preload="none"></video><div class="msg">${off ? FEED_OFF_MSG : '대기 중'}</div>
           <div class="ov tl"><span class="pill"><span class="live st-idle">대기 중</span><span class="sep">·</span><span class="place">${esc(nm.place)}</span></span></div>
           <div class="ov tr"><button class="obtn star ${on ? 'on' : ''}" data-act="star" title="즐겨찾기">${on ? '★' : '☆'}</button><button class="obtn" data-fs title="크게 보기">⛶</button><button class="obtn vx" data-act="close" title="닫기">✕</button></div>
           <div class="ov bl">${esc(nm.road)}</div>${more}</div></div>`;
@@ -1140,6 +1157,7 @@
       mm.hidden = !open; return;
     }
     if (act === 'star') { toggleStar(items[i]); return; }
+    if (act === 'flip') { flipToggle(items[i] && items[i].id); $('.moremenu', card).hidden = true; return; } // ↔ 좌우 반전 (CCTV마다 기억)
     // ⭐ 즐겨찾기 화면: 빼기 = 즐겨찾기 해제 (카드는 toggleStar가 다시 그림)
     if (act === 'remove' && menu().fav) { toggleStar(items[i]); return; }
     if (act === 'pick') { pickFor = i; openSheet('pick', items[i].find); return; }
@@ -2788,7 +2806,7 @@
     const cam = (indexList('ex') || []).find(c => c.id === b.dataset.inccam); if (!cam) return;
     box.innerHTML = `<div class="screen"><video muted playsinline preload="none"></video><div class="msg">연결 중…</div>
       <div class="ov tl"><span class="pill"><span class="live st-connecting">연결 중</span><span class="sep">·</span><span class="place">${esc(splitName(cam.name).place)}</span></span></div>
-      <div class="ov tr"><button class="obtn" data-fs title="크게 보기">⛶</button><button class="obtn vx" data-inccam="${esc(cam.id)}" title="닫기">✕</button></div><div class="ov bl">${esc(splitName(cam.name).road)}</div></div>`;
+      <div class="ov tr"><button class="obtn flip" data-flipbtn title="좌우 반전">↔</button><button class="obtn" data-fs title="크게 보기">⛶</button><button class="obtn vx" data-inccam="${esc(cam.id)}" title="닫기">✕</button></div><div class="ov bl">${esc(splitName(cam.name).road)}</div></div>`;
     holder.player ={ box, handle: playInto($('.screen', box), cam) };
   }
   $('#incList').addEventListener('click', e => {
@@ -4531,7 +4549,7 @@
     box.className = 'sr-play';
     box.innerHTML = `<div class="screen"><video muted playsinline preload="none"></video><div class="msg">연결 중…</div>
       <div class="ov tl"><span class="pill"><span class="live st-connecting">연결 중</span><span class="sep">·</span><span class="place">${esc(nm.place)}</span></span></div>
-      <div class="ov tr"><button class="obtn" data-fs title="크게 보기">⛶</button><button class="obtn vx" data-srx title="닫기">✕</button></div>${nm.road ?`<div class="ov bl">${esc(nm.road)}</div>` : ''}</div>`;
+      <div class="ov tr"><button class="obtn flip" data-flipbtn title="좌우 반전">↔</button><button class="obtn" data-fs title="크게 보기">⛶</button><button class="obtn vx" data-srx title="닫기">✕</button></div>${nm.road ?`<div class="ov bl">${esc(nm.road)}</div>` : ''}</div>`;
     row.after(box); row.classList.add('playing');
     srPlay.id = c.id; srPlay.handle = playInto($('.screen', box), c);
     box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -7917,7 +7935,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-58'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-60'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -8044,7 +8062,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const cam = x.c, box = $('.ms-screen', mapSheet.el);
     box.innerHTML = `<div class="screen"><video muted playsinline preload="none"></video><div class="msg">연결 중…</div>
       <div class="ov tl"><span class="pill"><span class="live st-connecting">연결 중</span><span class="sep">·</span><span class="place">${esc(splitName(cam.name).place)}</span></span></div>
-      <div class="ov tr"><button class="obtn" data-fs title="크게 보기">⛶</button></div><div class="ov bl">${esc(splitName(cam.name).road)}</div></div>`;
+      <div class="ov tr"><button class="obtn flip" data-flipbtn title="좌우 반전">↔</button><button class="obtn" data-fs title="크게 보기">⛶</button></div><div class="ov bl">${esc(splitName(cam.name).road)}</div></div>`;
     mapSheet.handle = playInto($('.screen', box), cam);
     mapSheet.playing = id;
     $$('[data-mscam]', mapSheet.el).forEach(b => b.classList.toggle('on', b.dataset.mscam === id));
