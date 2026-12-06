@@ -478,6 +478,28 @@
   .mv-kk .kk-bar b { font-size: 15px; white-space: nowrap; }
   .mv-kk .kk-bar small { flex: 1; min-width: 0; font-size: 12px; color: #6b7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mv-kk .kk-bar button { flex: none; height: 38px; padding: 0 14px; border: 0; border-radius: 10px; background: #1f6feb; color: #fff; font-size: 14px; font-weight: 800; }
+  /* 카카오 지도 도구 줄: 🛰 스카이뷰 · 🚦 교통 | 🚇 역 · 🅿 주차 · ⛽ 주유 · 🏪 편의점 (옆으로 밀어 봄) */
+  .mv-kk .kk-tools { position: absolute; z-index: 5; top: 64px; left: 10px; right: 10px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 0 4px; }
+  .mv-kk .kk-tools::-webkit-scrollbar { display: none; }
+  .mv-kk .kk-tools button { flex: none; height: 36px; padding: 0 11px; border-radius: 18px; border: 1px solid rgba(0,0,0,.14); background: rgba(255,255,255,.96); color: #1b1f24; font-size: 13px; font-weight: 800; white-space: nowrap; box-shadow: 0 1px 6px rgba(0,0,0,.16); }
+  .mv-kk .kk-tools button.on { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  .mv-kk .kk-tools i { flex: none; width: 1px; margin: 7px 1px; background: rgba(0,0,0,.25); }
+  /* 주변 찾기 핀: 아이콘 + 이름 + 가운데에서 거리, 아래 꼬리 */
+  .kk-nb { position: relative; display: flex; align-items: center; gap: 4px; margin-bottom: 7px; padding: 3px 8px 3px 3px; border-radius: 14px; background: #fff; border: 2px solid var(--c); color: #1b1f24; font-size: 12px; font-weight: 800; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.28); cursor: pointer; }
+  .kk-nb span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--c); font-size: 11px; }
+  .kk-nb small { color: #6b7280; font-weight: 700; font-size: 11px; }
+  .kk-nb::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--c); border-bottom: 0; }
+  /* 👁 로드뷰: 화면 가득 */
+  .mv-rv { position: absolute; inset: 0; z-index: 40; background: #111; touch-action: none; }
+  .mv-rv[hidden], .mv-rv .rv-tip[hidden] { display: none; }
+  .mv-rv .rv-map { position: absolute; inset: 0; }
+  .mv-rv .rv-bar { position: absolute; z-index: 5; top: 10px; left: 10px; right: 10px; display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 14px; border-radius: 14px; background: rgba(255,255,255,.95); color: #1b1f24; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+  .mv-rv .rv-bar b { font-size: 15px; white-space: nowrap; }
+  .mv-rv .rv-bar small { flex: 1; min-width: 0; font-size: 12px; color: #6b7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mv-rv .rv-bar button { flex: none; height: 38px; padding: 0 12px; border: 0; border-radius: 10px; background: #1f6feb; color: #fff; font-size: 14px; font-weight: 800; }
+  .mv-rv .rv-bar button.aim { background: #eef4ff; color: #1f4fbf; border: 1px solid #c9d3e0; }
+  .mv-rv .rv-tip { position: absolute; z-index: 5; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 12px; border-radius: 12px; background: rgba(0,0,0,.62); color: #fff; font-size: 12.5px; white-space: nowrap; pointer-events: none; }
+  .ord-a.rv { font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
   .mv-kk .mv-zoom { z-index: 5; background: rgba(255,255,255,.95); border-color: rgba(0,0,0,.12); }
   .mv-kk .mv-zoom button { color: #1b1f24; }
   .mv-kk .mv-zoom button[data-k="me"] { font-size: 18px; color: #2f7bff; }
@@ -2723,20 +2745,30 @@
   // ---------- 🗺 카카오 지도 이어보기: 우리 지도를 끝까지 확대한 뒤 더 확대하면 같은 자리를 카카오 지도로 (골목·건물·상호) ----------
   // 들어갈 때: 우리 지도와 같은 배율(Lmax 단계)로 띄운 뒤 누른 곳을 붙잡고 한 단계 더 확대.
   // 카카오에서는 도시가 다 보일 만큼까지는 마음껏 줄이고 늘림. 도 단위가 보일 만큼(KK_BACK_MPP) 줄이거나
-  // '↩ 우리 지도'(또는 휴대폰 뒤로 가기)를 누르면, 보던 자리를 가운데로 우리 지도에 돌아옴
+  // '↩ 간략 지도'(또는 휴대폰 뒤로 가기)를 누르면, 보던 자리를 가운데로 우리 지도에 돌아옴
   const KK_BACK_MPP = 250; // 카카오에서 이만큼(1px당 m) 줄이면 우리 지도로
   const kk = { on: false, busy: false, el: null, map: null, me: null, Lmax: 0, mpp1: 0, follow: false };
+  // 카카오 지도 도구 줄: 🛰 스카이뷰(위성+도로 이름) · 🚦 교통(시내 도로까지 실시간 정체 색). 켜 둔 것은 다음에도
+  const KK_OPT_KEY = 'map.kk.opt';
+  const kkOpt = { sky: false, tf: false };
+  try { Object.assign(kkOpt, JSON.parse(localStorage.getItem(KK_OPT_KEY) || '{}')); } catch {}
+  // 주변 찾기 [카카오 분류 코드, 아이콘, 버튼 글자, 핀 색]
+  const KK_NB = [['SW8', '🚇', '역', '#2f7bff'], ['PK6', '🅿', '주차', '#1d4ed8'], ['OL7', '⛽', '주유', '#e8590c'], ['CS2', '🏪', '편의점', '#0f9d58']];
   const kkAtMax = k => !!(W && fits[cur] && k >= kMax(cur) * 0.98);
   // 끝까지 확대했을 때 알려 주던 '더 확대하면 카카오 지도로 이어져요'는 뺌 (사용자 요청). 부르는 곳은 그대로 두고 아무것도 안 함
   function kkHint() {}
   const kkLL = (sx, sy) => { const x = (sx - cam.tx) / cam.k, y = (sy - cam.ty) / cam.k; return { lng: x / P.kx + P.lng0, lat: P.lat0 - y / P.ky }; };
   function kkBuild() {
     const d = document.createElement('div'); d.className = 'mv-kk'; d.hidden = true;
-    d.innerHTML = `<div class="kk-map"></div><div class="kk-bar"><b>🗺 카카오 지도</b><small></small><button data-k="back">↩ 우리 지도</button></div>`
+    d.innerHTML = `<div class="kk-map"></div><div class="kk-bar"><b>🗺 카카오 지도</b><small></small><button data-k="back">↩ 간략 지도</button></div>`
+      // 도구 줄: 🛰 스카이뷰 · 🚦 시내 교통 (켜 둔 것은 기억) | 주변 찾기 (지하철역 · 주차장 · 주유소 · 편의점)
+      + `<div class="kk-tools"><button data-kt="sky">🛰 스카이뷰</button><button data-kt="tf">🚦 교통</button><i></i>${KK_NB.map(([c, e, t]) => `<button data-kn="${c}">${e} ${t}</button>`).join('')}</div>`
       + `<div class="mv-zoom">${navigator.geolocation ? '<button data-k="me" title="내 위치">◎</button>' : ''}<button data-k="in" title="확대">＋</button><button data-k="out" title="축소">−</button></div><div class="kk-pc" hidden></div>`;
     root.appendChild(d); kk.el = d;
     d.addEventListener('click', e => {
       if (cClick(kkC, e)) return; // 장소 카드 안 버튼 (🚌 · 정렬 · ✕)
+      const t = e.target.closest('[data-kt]'); if (t && kk.on && kk.map) { kkLayer(t.dataset.kt, !kkOpt[t.dataset.kt]); return; }
+      const nb = e.target.closest('[data-kn]'); if (nb && kk.on && kk.map) { kkNear(nb.dataset.kn); return; }
       const b = e.target.closest('[data-k]'); if (!b || !kk.on || !kk.map) return;
       const k = b.dataset.k;
       if (k === 'back') return kkClose();      if (k === 'me') { if (!me) { toast('내 위치를 찾는 중…'); return; } kk.follow = follow || followPaused; kk.map.panTo(new window.kakao.maps.LatLng(me.lat, me.lng)); return; }
@@ -2793,6 +2825,7 @@
       K.event.addListener(kk.map, 'click', e => kkPick(e.latLng)); // 누른 곳: 핀 + 가장 가까운 장소 카드
       // 도 단위가 보일 만큼(1px ≈ 250m 이상, 눈금 20km쯤) 줄이면 우리 지도로 (그보다 가까이는 카카오에서 마음껏)
       K.event.addListener(kk.map, 'zoom_changed', () => { if (kk.on && kk.mpp1 * Math.pow(2, kk.map.getLevel() - 1) >= KK_BACK_MPP) kkClose(); });
+      kkLayer('sky', kkOpt.sky, true); kkLayer('tf', kkOpt.tf, true); // 켜 두었던 스카이뷰·교통
     } else kk.map.relayout();
     kk.Lmax = Math.max(2, Math.min(13, 1 + Math.round(Math.log2(ourMpp / kk.mpp1))));
     kk.map.setLevel(kk.Lmax); kk.map.setCenter(ll(c));
@@ -2881,6 +2914,7 @@
   }
   function kkClose() {
     if (!kk.on) return;
+    rvClose(); kkNearClear();
     kk.on = false; root.classList.remove('kkon'); kkPcHide();
     kk.el.classList.add('out'); setTimeout(() => { if (!kk.on) kk.el.hidden = true; }, 230);
     const m = kk.map, c = m.getCenter(), lat = c.getLat(), lng = c.getLng(), mpp = kk.mpp1 * Math.pow(2, m.getLevel() - 1);
@@ -2970,7 +3004,7 @@
     // 네이버 검색어: 카카오 장소(역 포함)면 이름, 주소·'집' 같은 곳이면 도로명 주소 (이름으로는 못 찾음)
     const nq = encodeURIComponent(p.kid || p.sw ? p.q : road || jib || p.q), nv = intentUrl('nmap', 'com.nhn.android.nmap', `search?query=${nq}&appname=io.github.kjselfstudio`, `https://m.map.naver.com/search2/search.naver?query=${nq}`);
     const tb = a => /^https?:/.test(a) ? ' target="_blank" rel="noopener"' : '';
-    h += `<div class="ord-as kd">${p.tel ? `<a class="ord-a tel" href="tel:${escH(p.tel.replace(/[^\d+]/g, ''))}">📞 ${escH(p.tel)}</a>` : ''}<a class="ord-a kk" href="${escH(kd)}"${tb(kd)}>카카오 상세</a><a class="ord-a nv" href="${escH(nv)}"${tb(nv)}>네이버 상세</a></div>`;
+    h += `<div class="ord-as kd">${p.tel ? `<a class="ord-a tel" href="tel:${escH(p.tel.replace(/[^\d+]/g, ''))}">📞 ${escH(p.tel)}</a>` : ''}<a class="ord-a kk" href="${escH(kd)}"${tb(kd)}>카카오 상세</a><a class="ord-a nv" href="${escH(nv)}"${tb(nv)}>네이버 상세</a><button type="button" class="ord-a rv" data-pcb="rv">👁 로드뷰</button></div>`;
     return h;
   }
   // 카드 그리기. 🚇 역 카드는 맨 위에 노선 색 칩, 도보 버튼(네이버·카카오), [🗺 카카오 지도에서 보기]
@@ -3022,6 +3056,7 @@
     const k = b.dataset.pcb;
     if (k === 'x') cHide(C);
     else if (k === 'bus') cBus(C);
+    else if (k === 'rv' && C.pl) rvOpen(C.pl);
     else if (k === 'kk' && C.pl) { const p = { ...C.pl }; cHide(C); srchGo(p); }
     return true;
   }
@@ -3033,6 +3068,92 @@
     kk.me.setPosition(p); if (!kk.me.getMap()) kk.me.setMap(kk.map);
     if (kk.on && kk.follow) kk.map.panTo(p);
   }
+  // ---------- 🛰 스카이뷰 · 🚦 교통 켜고 끄기 ----------
+  function kkLayer(k, on, quiet) {
+    const K = window.kakao.maps; if (!kk.map) return;
+    kkOpt[k] = on; try { localStorage.setItem(KK_OPT_KEY, JSON.stringify(kkOpt)); } catch {}
+    if (k === 'sky') kk.map.setMapTypeId(on ? K.MapTypeId.HYBRID : K.MapTypeId.ROADMAP);
+    else if (on) kk.map.addOverlayMapTypeId(K.MapTypeId.TRAFFIC); else kk.map.removeOverlayMapTypeId(K.MapTypeId.TRAFFIC);
+    const b = kk.el.querySelector(`[data-kt="${k}"]`); if (b) b.classList.toggle('on', on);
+    if (!quiet) toast(k === 'sky' ? `🛰 스카이뷰 ${on ? '켜기 · 위성사진으로 봐요' : '끄기'}` : `🚦 교통 ${on ? '켜기 · 빨강 정체 · 노랑 서행 · 초록 원활' : '끄기'}`);
+  }
+  // ---------- 🔎 주변 찾기: 지금 보는 곳 가운데에서 가까운 순으로 핀 (가까이 없으면 1km → 3km → 10km로 넓힘) ----------
+  // 핀을 누르면 그곳 장소 카드(🚗 시간 · 🚌 · 길찾기 · 👁 로드뷰). 같은 버튼을 다시 누르면 핀을 지움
+  const kkNb = { code: '', pins: [], n: 0 };
+  function kkNearClear() {
+    kkNb.n++; kkNb.pins.forEach(o => o.setMap(null)); kkNb.pins = []; kkNb.code = '';
+    if (kk.el) kk.el.querySelectorAll('[data-kn]').forEach(b => b.classList.remove('on'));
+  }
+  const kkDist = m => m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(1)}km`;
+  async function kkNear(code) {
+    if (kkNb.code === code) { kkNearClear(); return; }
+    kkNearClear();
+    const K = window.kakao.maps, S = K.services, nb = KK_NB.find(x => x[0] === code), n = kkNb.n;
+    kkNb.code = code; kk.el.querySelector(`[data-kn="${code}"]`).classList.add('on');
+    const c = kk.map.getCenter(), ps = new S.Places();
+    const ask = r => new Promise(ok => ps.categorySearch(code, (d, st) => ok(st === S.Status.OK ? d : []), { location: c, radius: r, sort: S.SortBy.DISTANCE, size: 15 }));
+    let d = [];
+    for (const r of [1000, 3000, 10000]) { d = await ask(r); if (n !== kkNb.n) return; if (d.length) break; }
+    if (!d.length) { toast(`${nb[1]} 10km 안에 ${nb[2]} 없어요`); kkNearClear(); return; }
+    kkNb.pins = d.map(p => {
+      const e = document.createElement('div'); e.className = 'kk-nb'; e.style.setProperty('--c', nb[3]);
+      const nm = code === 'SW8' ? p.place_name.replace(/\s+\S*호선$|\s+\S*선$/, '') : p.place_name;
+      e.innerHTML = `<span>${nb[1]}</span>${escH(nm)} <small>${kkDist(+p.distance)}</small>`;
+      e.addEventListener('click', ev => {
+        ev.stopPropagation();
+        const pl = cPl({ q: p.place_name, lat: +p.y, lng: +p.x, ad: p.road_address_name || p.address_name || '', cat: (p.category_name || '').split('>').pop().trim(), tel: p.phone || '', url: p.place_url || '', kid: p.id || '', cats: p.category_name || '', road: p.road_address_name || '', jib: p.address_name || '' });
+        kk.follow = false; kkPin(pl); cSet(kkC, pl);
+      });
+      return new K.CustomOverlay({ position: new K.LatLng(+p.y, +p.x), content: e, xAnchor: 0.5, yAnchor: 1, zIndex: 5, clickable: true, map: kk.map });
+    });
+    // 가장 가까운 3곳이 화면 밖이면 보이게 넓힘
+    const near = d.slice(0, 3).map(p => new K.LatLng(+p.y, +p.x)), bd = kk.map.getBounds();
+    if (near.some(ll => !bd.contain(ll))) { const b = new K.LatLngBounds(); b.extend(c); near.forEach(ll => b.extend(ll)); kk.follow = false; kk.map.setBounds(b, 120, 40, 140, 40); }
+    toast(`${nb[1]} 가까운 ${nb[2]} ${d.length}곳 · 가까운 순 (가운데 기준 ${kkDist(+d[0].distance)}부터)`);
+  }
+  // ---------- 👁 로드뷰: 장소 카드의 버튼 → 그 자리에서 가장 가까운 거리 사진을 화면 가득, 그곳을 바라보게 ----------
+  const rv = { el: null, v: null, cl: null, mk: null, to: null };
+  function rvAim() {
+    if (!rv.v || !rv.to) return;
+    const a = rv.v.getPosition(); if (!a) return;
+    const dx = (rv.to.lng - a.getLng()) * Math.cos(a.getLat() * Math.PI / 180), dy = rv.to.lat - a.getLat();
+    const pan = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
+    rv.v.setViewpoint({ pan, tilt: 0, zoom: 0 });
+  }
+  async function rvOpen(p) {
+    try { await kkLoad(); } catch { toast('로드뷰를 열지 못했어요 · 인터넷 연결을 확인해 주세요'); return; }
+    const K = window.kakao.maps, pos = new K.LatLng(p.lat, p.lng);
+    if (!rv.cl) rv.cl = new K.RoadviewClient();
+    const find = r => new Promise(ok => rv.cl.getNearestPanoId(pos, r, id => ok(id)));
+    toast('👁 로드뷰 찾는 중…');
+    let id = await find(50); if (!id) id = await find(150); if (!id) id = await find(400);
+    if (!id) { toast('이 근처는 로드뷰 사진이 없어요'); return; }
+    if (!rv.el) {
+      const e = document.createElement('div'); e.className = 'mv-rv'; e.hidden = true;
+      e.innerHTML = '<div class="rv-map"></div><div class="rv-bar"><b>👁 로드뷰</b><small></small><button data-rv="aim" class="aim">🎯 그곳 보기</button><button data-rv="x">닫기</button></div><div class="rv-tip">손가락으로 밀면 둘러봐요 · 길 위 화살표를 누르면 앞으로 가요</div>';
+      e.addEventListener('click', ev => { const b = ev.target.closest('[data-rv]'); if (!b) return; if (b.dataset.rv === 'x') rvClose(); else rvAim(); });
+      root.appendChild(e); rv.el = e;
+    }
+    rv.el.querySelector('small').textContent = p.q || '';
+    rv.el.hidden = false; rv.to = { lat: p.lat, lng: p.lng }; rv.aim = true;
+    if (!rv.v) {
+      rv.v = new K.Roadview(rv.el.querySelector('.rv-map'));
+      // 새 곳을 열었을 때만 📍 핀을 옮기고 그쪽을 바라봄 (길 위 화살표로 걸어갈 때는 그대로)
+      const ready = () => {
+        if (!rv.aim) return; rv.aim = false;
+        if (!rv.mk) rv.mk = new K.Marker({ position: pos });
+        rv.mk.setPosition(new K.LatLng(rv.to.lat, rv.to.lng)); rv.mk.setMap(rv.v);
+        rvAim();
+      };
+      rv.ready = ready;
+      K.event.addListener(rv.v, 'init', ready); K.event.addListener(rv.v, 'panoid_changed', () => setTimeout(ready, 0));
+    } else rv.v.relayout();
+    const same = rv.v.getPanoId && rv.v.getPanoId() === id;
+    rv.v.setPanoId(id, pos);
+    if (same) setTimeout(rv.ready, 0); // 같은 사진이면 바뀜 알림이 안 와서 바로 맞춤
+    const t = rv.el.querySelector('.rv-tip'); t.hidden = false; clearTimeout(rv.tt); rv.tt = setTimeout(() => { t.hidden = true; }, 5000);
+  }
+  function rvClose() { if (!rv.el || rv.el.hidden) return false; rv.el.hidden = true; return true; }
   // 도드람 건물을 점 자리에 맞춤. 전국 지도에서 처음 보일 때(도착할 때) 돼지가 한 번 살아남
   function ddDraw(sc) {
     const on = ddLbl.vis && cur === 'korea';
@@ -3647,7 +3768,7 @@
     locStop() { locStop(); finishAnim(); mapShown = false; wakeSync(); }, // 지도를 떠나거나 앱을 내림: 위치 받기·화면 켜 두기·지도 움직임 모두 멈춤
     setBig(v) { setBig(v); }, // 설정의 '지도 글자 크게'
     // 휴대폰 뒤로 가기: 노선도 창 → 카카오 지도 순서로 닫음. 닫은 것이 있으면 true
-    back() { if (!built) return false; if (lmClose()) return true; if (kk.on) { kkClose(); return true; } return false; },
+    back() { if (!built) return false; if (rvClose()) return true; if (lmClose()) return true; if (kk.on) { kkClose(); return true; } return false; },
     // 🔍 검색 창에서 고른 곳 { q, lat, lng, addr, cat, tel, url, kid, cats, road, jib }
     search(p) { if (built) srchGo(p); },
     // 내 위치 카드의 📤 위치 보내기: 도구 화면의 위치 보내기와 같음 (GPS 새로 받아 보내기 창)
