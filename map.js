@@ -167,19 +167,15 @@
   .mv-tog [data-tg="sub"] { --fg: #0052A4; --tint: rgba(0,82,164,.14); --line: rgba(0,82,164,.55); }
   .mv-tog [data-tg="sub"]:not(.on) span { text-decoration: none; opacity: 1; }
   .mv:not(.tlon) .mv-tog [data-tg="sub"], .mv:not(.tlon) .mv-tog .sbx { display: none; }
-  /* "도시를 눌러 주세요" 안내 (고르는 동안) */
-  .mv-sbh { position: absolute; left: 50%; top: 142px; transform: translateX(-50%); padding: 9px 16px; border-radius: 14px; background: var(--mv-halo); border: 2px solid #0052A4;
-    box-shadow: 0 6px 20px rgba(0,0,0,.35); text-align: center; white-space: nowrap; pointer-events: none; animation: mvSbh 1.6s ease-in-out infinite; }
-  .mv-sbh[hidden] { display: none; }
-  .mv-sbh b { display: block; font-size: 14px; font-weight: 900; color: var(--mv-text); } .mv-sbh small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 700; color: var(--mv-muted); }
-  @keyframes mvSbh { 50% { box-shadow: 0 6px 20px rgba(0,0,0,.35), 0 0 0 5px rgba(0,82,164,.22); } }
-  /* 노선 선(굵기는 확대해도 그대로)·역 점(가까이 볼 때만)·역 이름 */
+  /* 노선 선(굵기는 확대해도 그대로, 넓게 볼 때는 가늘게)·역 점(sbxd: 갈아타는 역만, sbdot: 모든 역)·역 이름 */
   .mv .mv-sub path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
   .mv .mv-sub .cs { stroke: var(--mv-halo); stroke-width: 6.5px; opacity: .9; }
   .mv .mv-sub .ln { stroke-width: 3.6px; }
+  .mv.sbon:not(.sbxd) .mv-sub .cs { stroke-width: 4.6px; } .mv.sbon:not(.sbxd) .mv-sub .ln { stroke-width: 2.4px; }
   .mv .mv-sub .dr, .mv .mv-sub .dw { display: none; }
-  .mv.sbdot .mv-sub .dr { display: inline; stroke: var(--mv-text); stroke-width: 8px; } .mv.sbdot .mv-sub .dr.x { stroke-width: 11.5px; }
-  .mv.sbdot .mv-sub .dw { display: inline; stroke: var(--mv-halo); stroke-width: 5px; } .mv.sbdot .mv-sub .dw.x { stroke-width: 8px; }
+  .mv .mv-sub .dr { stroke: var(--mv-text); stroke-width: 8px; } .mv .mv-sub .dr.x { stroke-width: 11.5px; }
+  .mv .mv-sub .dw { stroke: var(--mv-halo); stroke-width: 5px; } .mv .mv-sub .dw.x { stroke-width: 8px; }
+  .mv.sbxd .mv-sub .x, .mv.sbdot .mv-sub .dr, .mv.sbdot .mv-sub .dw { display: inline; }
   .mv .mv-sbn text { font-size: 11.5px; font-weight: 800; fill: var(--mv-text); paint-order: stroke; stroke: var(--mv-halo); stroke-width: 3px; stroke-linejoin: round; dominant-baseline: central; }
   .mv .mv-sbn text.x { font-size: 12.5px; font-weight: 900; }
   .mv.big .mv-sbn text { font-size: 15px; } .mv.big .mv-sbn text.x { font-size: 16px; }
@@ -188,6 +184,29 @@
   .mv-pc .sb-ln { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
   .mv-pc .sb-ln i { padding: 3px 9px; border-radius: 999px; font-style: normal; font-size: 12.5px; font-weight: 800; }
   .mv-pc .sb-x { position: absolute; top: 9px; right: 9px; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--mv-glassln); background: var(--mv-glass); color: var(--mv-text); font-size: 14px; font-weight: 800; }
+  .mv-pc .sb-w { display: flex; gap: 8px; margin: 10px -40px 0 0; }
+  .mv-pc .sb-w a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 40px; border-radius: 10px; font-size: 14px; font-weight: 800; text-decoration: none; }
+  .mv-pc .sb-w a i { font-style: normal; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 6px; font-size: 12px; font-weight: 900; }
+  .mv-pc .sb-w .nv { background: #03C75A; color: #fff; } .mv-pc .sb-w .nv i { background: #fff; color: #03C75A; }
+  .mv-pc .sb-w .kk { background: #FEE500; color: #191919; } .mv-pc .sb-w .kk i { background: #191919; color: #FEE500; }
+  /* 🗺 노선도 버튼 (지하철을 켰을 때 오른쪽, 확대 버튼 위) */
+  .mv-lmb { position: absolute; right: 12px; bottom: calc(196px + env(safe-area-inset-bottom)); pointer-events: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    width: 52px; height: 52px; border-radius: 14px; border: 2px solid #0052A4; background: var(--mv-halo); color: #0052A4; font-size: 19px; line-height: 1; box-shadow: 0 3px 12px rgba(0,0,0,.25); }
+  .mv-lmb span { font-size: 11px; font-weight: 900; }
+  .mv:not(.sbon) .mv-lmb, .mv:not(.tlon) .mv-lmb { display: none; }
+  /* 노선도 창: 화면 가득, 두 손가락 확대·축소, 끌기, 두 번 탭 확대 */
+  .lm-ov { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; background: #fff; touch-action: none; }
+  .lm-ov[hidden] { display: none; }
+  .lm-ov .lm-h { flex: none; display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 8px 8px 16px; border-bottom: 1px solid #e3e6ea; background: #fff; color: #1b1f24; }
+  .lm-ov .lm-h b { flex: 1; font-size: 16px; font-weight: 900; }
+  .lm-ov .lm-h button { width: 44px; height: 44px; border: 1px solid #d5d9df; border-radius: 12px; background: #f4f6f8; color: #1b1f24; font-size: 18px; font-weight: 800; }
+  .lm-ov .lm-v { position: relative; flex: 1; overflow: hidden; background: #fff; }
+  .lm-ov .lm-v img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+  .lm-ov .lm-z { position: absolute; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; border: 1px solid #d5d9df; background: rgba(255,255,255,.95); }
+  .lm-ov .lm-z button { width: 44px; height: 44px; border: 0; background: none; color: #1b1f24; font-size: 20px; }
+  .lm-ov .lm-z button + button { border-top: 1px solid #d5d9df; }
+  .lm-ov .lm-src { position: absolute; left: 10px; bottom: calc(8px + env(safe-area-inset-bottom)); font-size: 10.5px; color: #8a929c; pointer-events: none; }
+  .lm-ov .lm-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; font-size: 14px; font-weight: 700; color: #6b7280; }
   /* 화면 세 가지: 교통(정체·CCTV·사고·휴게소·시설·따라가기) / 날씨 / 도구(tlon: 📡 반경만. 경로선 없음) */
   .mv-mode button[data-v="tool"].on { background: #0f9a50; color: #fff; }
   .mv:not(.tlon) .mv-tog [data-tg="rad"], .mv:not(.tlon) .mv-tog [data-tg="dst"], .mv:not(.tlon) .mv-tog .rdx { display: none; }
@@ -627,7 +646,7 @@
     ui.innerHTML = `<div class="mv-seg">${SEG_ORDER.map(n => `<button data-m="${n}">${LNAME[n]}</button>`).join('')}</div>
       ${ctx.traffic ? `<div class="mv-dir"><button data-d="down" class="${dir === 'down' ? 'on' : ''}">하행</button><button data-d="up" class="${dir === 'up' ? 'on' : ''}">상행</button></div>` : ''}
       ${ctx.traffic ? `<div class="mv-tog"><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}${ctx.restFac ? '<button data-tg="fc">🔧<span>시설</span></button>' : ''}<button data-tg="rad">📡<span>반경</span></button><button data-tg="radx" class="rdx" hidden aria-label="반경 끄기">✕</button><button data-tg="dst">📏<span>거리</span></button><button data-tg="dstx" class="rdx dsx" hidden aria-label="거리 끄기">✕</button><button data-tg="sub">🚇<span>지하철</span></button><button data-tg="subx" class="rdx sbx" hidden aria-label="지하철 노선 끄기">✕</button></div>` : ''}
-      ${ctx.traffic ? '<div class="mv-sbh" hidden><b>🚇 지금 지도에서 해당 도시를 눌러 주세요</b><small>수도권(서울·인천·경기) · 광주</small></div>' : ''}
+      ${ctx.traffic ? '<button class="mv-lmb" data-lm="open" title="수도권 전철 노선도">🗺<span>노선도</span></button>' : ''}
       ${ctx.traffic && ctx.restFac ? `<div class="mv-fac">${FACS.map(([k, e, t]) => `<button data-fc="${k}">${e} ${t}</button>`).join('')}</div><div class="mv-facst" hidden></div>` : ''}
       ${ctx.traffic ? `<div class="mv-loc">${navigator.geolocation ? `<button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button>` : ''}<button data-l="pl" class="plb">📍<span>장소</span></button>${navigator.geolocation && ctx.onSendMe ? '<button data-l="send" class="sndb">📤<span>위치 보내기</span></button>' : ''}</div>` : ''}
       <div class="mv-pl" hidden><div class="pl-h"><b>📍 내 장소</b><button type="button" data-p="x" aria-label="닫기">✕</button></div>
@@ -670,7 +689,7 @@
     locEl = ui.querySelector('.mv-loc');
     if (locEl) locEl.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; if (b.dataset.l === 'pl') plOpen(plEl.hidden); else if (b.dataset.l === 'me') goMe(); else if (b.dataset.l === 'send') sendMe(); else toggleFollow(); });
     plUi(ui); dsUi(ui);
-    subHint = ui.querySelector('.mv-sbh');
+    const lmb = ui.querySelector('.mv-lmb'); if (lmb) lmb.addEventListener('click', () => lmOpen());
     if (pcEl) pcEl.addEventListener('click', e => { if (e.target.closest('[data-c="sx"]')) { pcEl.hidden = true; pcEl.classList.remove('sb'); } });
     drawTraffic();
     if (ctx.weather) {
@@ -2356,11 +2375,12 @@
     const k = Math.max(fits[L].k * 0.86, Math.min(kMax(L), (W - 110) / w, (H - top - bot) / h));
     flyTo({ k, tx: W / 2 - (ax + bx) / 2 * k, ty: (top + H - bot) / 2 - (ay + by) / 2 * k }, 600, () => autoSwitch());
   }
-  // ---------- 🚇 지하철 노선 (도구 화면): 버튼 → "지도에서 도시를 눌러 주세요" → 누른 도시(수도권·광주)의 노선을 지도 위에 ----------
-  // 자료: subway-data.js (OpenStreetMap, 처음 쓸 때 한 번 받음). 선은 지도와 같이 커지고(굵기는 그대로),
-  // 역 점은 1km가 7px보다 크게 보일 때부터, 역 이름은 14px부터 (갈아타는 역 먼저, 다른 이름표·역 점과 겹치면 뺌)
-  const SUB_DOT_K = 7, SUB_NM_K = 14;
-  let subNet = null, subPick = false, subP = null, subG = null, subNmG = null, subHint = null, subSt = [], subShown = [];
+  // ---------- 🚇 지하철 노선 (도구 화면): 버튼을 누르면 보던 화면 그대로 수도권·광주 노선을 모두 지도 위에 ----------
+  // 자료: subway-data.js (OpenStreetMap, 처음 쓸 때 한 번 받음). 선은 지도와 같이 커지고(굵기는 그대로, 넓게 볼 때는 가늘게)
+  // 역 점: 1km가 9px보다 크게 보이면(서울 지도 정도) 갈아타는 역만, 22px부터 모든 역. 역 이름: 15px부터 갈아타는 역, 22px부터 모든 역
+  // (다른 이름표·역 점과 겹치면 뺌). 켜 둔 동안은 랜드마크·집·도드람을 숨겨 깔끔하게
+  const SUB_X_K = 9, SUB_DOT_K = 22, SUB_XN_K = 15;
+  let subNet = null, subP = null, subG = null, subNmG = null, subSt = [], subShown = [];
   const subPool = [];
   const subLoad = () => subP || (subP = new Promise((ok, no) => {
     if (window.SUBWAY_DATA) return ok(window.SUBWAY_DATA);
@@ -2369,15 +2389,13 @@
     s.onerror = () => { s.remove(); no(new Error('load')); };
     document.head.appendChild(s);
   }).catch(e => { subP = null; throw e; }));
-  const subNetOf = k => k === 'G1' ? 'gj' : 'sudo'; // 광주 도시철도 / 나머지는 수도권 전철
   // 노선 색이 밝으면 글자는 어둡게
   const subInk = c => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * .299 + ((n >> 8) & 255) * .587 + (n & 255) * .114) > 165 ? '#1d232b' : '#fff'; };
-  // 노선망 하나(수도권·광주)를 그림: 흰 테두리 선 → 노선별 색 선 → 역 점(보통·갈아타는 역)
-  function subBuildNet(net) {
+  // 모든 노선(수도권 + 광주)을 그림: 흰 테두리 선 → 노선별 색 선 → 역 점(보통·갈아타는 역)
+  function subBuild() {
     const L = window.SUBWAY_DATA.L, all = [], ls = [];
     subG.textContent = '';
     for (const k in L) {
-      if (subNetOf(k) !== net) continue;
       let d = '';
       for (const a of L[k][2]) { let la = 0, lo = 0; for (let i = 0; i < a.length; i += 2) { la += a[i]; lo += a[i + 1]; d += (i ? 'L' : 'M') + px(lo / 1e5).toFixed(3) + ' ' + py(la / 1e5).toFixed(3); } }
       all.push(d); ls.push([d, L[k][1]]);
@@ -2385,7 +2403,7 @@
     el('path', { class: 'cs', d: all.join('') }, subG);
     for (const [d, c] of ls) el('path', { class: 'ln', d, stroke: c }, subG);
     subSt = window.SUBWAY_DATA.S.map(([n, la, lo, ks]) => ({ n, lat: la / 1e5, lng: lo / 1e5, x: px(lo / 1e5), y: py(la / 1e5), k: ks.split(',').filter(k => L[k]) }))
-      .filter(s => s.k.length && subNetOf(s.k[0]) === net).sort((a, b) => b.k.length - a.k.length);
+      .filter(s => s.k.length).sort((a, b) => b.k.length - a.k.length);
     // 점: 길이 0인 선 + 둥근 끝 = 확대해도 크기가 같은 동그라미
     const dot = ss => ss.map(s => `M${s.x.toFixed(3)} ${s.y.toFixed(3)}h0`).join('') || 'M0 0';
     const one = subSt.filter(s => s.k.length === 1), many = subSt.filter(s => s.k.length > 1);
@@ -2394,69 +2412,43 @@
   }
   function subUi() {
     root.classList.toggle('sbon', !!subNet);
-    if (subHint) subHint.hidden = !subPick;
     if (!togEl) return;
     const b = togEl.querySelector('[data-tg="sub"]'), x = togEl.querySelector('.sbx'); if (!b) return;
-    b.classList.toggle('on', !!(subNet || subPick));
-    b.lastChild.textContent = subPick ? '도시 선택' : subNet ? (subNet === 'gj' ? '광주' : '수도권') : '지하철';
-    x.hidden = !(subNet || subPick);
+    b.classList.toggle('on', !!subNet);
+    x.hidden = !subNet;
   }
-  // 버튼: 누르면 도시 고르기 (그사이 자료를 받아 둠). 고르는 중에 다시 누르면 그만. 끄기는 ✕로
-  function subBtn(k) {
-    if (k === 'subx') return subOff();
-    if (subPick) { subPick = false; subUi(); return; }
+  // 버튼: 누르면 지금 화면 그대로 노선을 그림 (다시 누르거나 ✕로 끔)
+  async function subBtn(k) {
+    if (k === 'subx' || subNet) return subOff();
     plCard(null); plOpen(false); dsOpen(false);
-    subPick = true; subUi();
-    subLoad().catch(() => { subPick = false; subUi(); toast('지하철 노선 자료를 받지 못했어요'); });
+    try { await subLoad(); } catch { toast('지하철 노선 자료를 받지 못했어요'); return; }
+    if (subNet) return;
+    if (!subSt.length) subBuild();
+    subNet = 'all'; subG.style.display = ''; subUi();
+    toast('🚇 지하철 노선 (수도권 · 광주)');
+    if (W) layout();
   }
   function subOff(quiet) {
-    if (!subNet && !subPick) return;
-    subNet = null; subPick = false; subSt = []; subShown = [];
-    if (subG) { subG.style.display = 'none'; subG.textContent = ''; }
-    subNames(); subUi(); root.classList.remove('sbdot');
+    if (!subNet) return;
+    subNet = null; subShown = [];
+    if (subG) subG.style.display = 'none';
+    subNames(); subUi(); root.classList.remove('sbdot', 'sbxd');
     if (pcEl && pcEl.classList.contains('sb')) { pcEl.hidden = true; pcEl.classList.remove('sb'); }
+    lmClose();
+    if (W) layout(); // 숨겼던 랜드마크·집·도드람 다시
     if (!quiet) toast('지하철 노선 끔');
-  }
-  // 누른 곳에서 가장 가까운 역(12km 안)이 수도권이면 수도권 노선, 광주면 광주 노선
-  async function subPickAt(p) {
-    const x = (p.x - cam.tx) / cam.k, y = (p.y - cam.ty) / cam.k, at = { lng: x / P.kx + P.lng0, lat: P.lat0 - y / P.ky };
-    let SD; try { SD = await subLoad(); } catch { toast('지하철 노선 자료를 받지 못했어요'); return; }
-    if (!subPick) return; // 그사이 그만둠
-    let best = null, bd = 12;
-    for (const [, la, lo, ks] of SD.S) { const d = llKm(at, { lat: la / 1e5, lng: lo / 1e5 }); if (d < bd) { bd = d; best = ks.split(',')[0]; } }
-    if (!best) { toast('여기는 지하철이 없어요 · 수도권이나 광주를 눌러 주세요'); return; }
-    const net = subNetOf(best);
-    subPick = false;
-    if (subNet !== net) { subBuildNet(net); subNet = net; }
-    subG.style.display = ''; subUi();
-    toast(`🚇 ${net === 'gj' ? '광주 도시철도' : '수도권 전철'} 노선`);
-    subGo(net, at);
-  }
-  // 그 도시 지도로 가서: 광주는 1호선 전체가 보이게, 수도권은 누른 곳을 가운데로 역 이름이 보이는 배율까지
-  function subGo(net, at) {
-    const Ly = net === 'gj' ? 'gwangju' : ['seoul', 'incheon', 'suwon'].find(n => inBox(n, at.lat, at.lng, 0)) || 'sudo';
-    if (!ensureLayer(Ly)) {
-      if (ctx.needLayer) ctx.needLayer(Ly).then(() => { if (subNet === net && ensureLayer(Ly)) subGo(net, at); }, () => toast(`${LNAME[Ly]} 지도를 받지 못했어요`));
-      return;
-    }
-    stopFollow();
-    if (Ly !== cur) show(Ly, false, 'keep');
-    const top = 150, bot = 110;
-    let cx = px(at.lng), cy = py(at.lat), k = Math.max(cam.k, SUB_NM_K * 1.2);
-    if (net === 'gj' && subSt.length) {
-      const xs = subSt.map(s => s.x), ys = subSt.map(s => s.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-      cx = (x0 + x1) / 2; cy = (y0 + y1) / 2; k = Math.min((W - 70) / Math.max(x1 - x0, 1e-6), (H - top - bot - 40) / Math.max(y1 - y0, 1e-6));
-    }
-    k = Math.min(kMax(Ly), Math.max(fits[Ly].k * 0.86, k));
-    flyTo({ k, tx: W / 2 - cx * k, ty: (top + H - bot) / 2 - cy * k }, 600, () => autoSwitch());
   }
   // 역 이름 자리 (layout에서, 다른 이름표 다음에): 화면 안 역 점 자리를 먼저 막고, 갈아타는 역부터 오른쪽 → 왼쪽 → 위 → 아래
   function subLayout(hit, place) {
     subShown = [];
+    root.classList.toggle('sbxd', !!subNet && cam.k >= SUB_X_K);
     root.classList.toggle('sbdot', !!subNet && cam.k >= SUB_DOT_K);
-    if (subNet && tool && cam.k >= SUB_NM_K) {
-      const vis = [];
-      for (const s of subSt) { const sx = s.x * cam.k + cam.tx, sy = s.y * cam.k + cam.ty; if (sx > -30 && sx < W + 30 && sy > -20 && sy < H + 20) vis.push([s, sx, sy]); }
+    if (subNet && tool && cam.k >= SUB_XN_K) {
+      const all = cam.k >= SUB_DOT_K, vis = [];
+      for (const s of subSt) {
+        if (!all && s.k.length < 2) continue;
+        const sx = s.x * cam.k + cam.tx, sy = s.y * cam.k + cam.ty; if (sx > -30 && sx < W + 30 && sy > -20 && sy < H + 20) vis.push([s, sx, sy]);
+      }
       for (const [s, sx, sy] of vis) { const r = (s.k.length > 1 ? 6 : 4.5) * LS; place({ x0: sx - r, x1: sx + r, y0: sy - r, y1: sy + r }); }
       for (const [s, sx, sy] of vis) {
         const big = s.k.length > 1, fs = (big ? 12.5 : 11.5) * LS, w = s.n.length * fs * 0.98 + 4, h = fs + 4, g = (big ? 8.5 : 7) * LS;
@@ -2481,11 +2473,12 @@
     subDraw();
   }
   function subDraw() { for (const q of subShown) { q.t.setAttribute('x', (q.s.x * cam.k + cam.tx + q.dx).toFixed(1)); q.t.setAttribute('y', (q.s.y * cam.k + cam.ty + q.dy).toFixed(1)); } }
-  // 누른 곳의 역: 역 점 16px 안(가장 가까운 것), 아니면 보이는 역 이름 글자 위
+  // 누른 곳의 역: 보이는 역 점 16px 안(가장 가까운 것), 아니면 보이는 역 이름 글자 위
   function subNear(p) {
-    if (!subNet || cam.k < SUB_DOT_K) return null;
+    if (!subNet || cam.k < SUB_X_K) return null;
+    const all = cam.k >= SUB_DOT_K;
     let best = null, bd = 16;
-    for (const s of subSt) { const d = Math.hypot(s.x * cam.k + cam.tx - p.x, s.y * cam.k + cam.ty - p.y); if (d < bd) { bd = d; best = s; } }
+    for (const s of subSt) { if (!all && s.k.length < 2) continue; const d = Math.hypot(s.x * cam.k + cam.tx - p.x, s.y * cam.k + cam.ty - p.y); if (d < bd) { bd = d; best = s; } }
     if (best) return best;
     for (const q of subShown) {
       const x = q.s.x * cam.k + cam.tx + q.dx, y = q.s.y * cam.k + cam.ty + q.dy, x0 = q.a === 'start' ? x : q.a === 'end' ? x - q.w : x - q.w / 2;
@@ -2493,18 +2486,104 @@
     }
     return null;
   }
-  // 역 카드: 역 이름 + 지나는 노선(노선 색) + 내 위치에서 직선거리
+  // 도보 길찾기 앱 주소 (앱 화면의 오더 길찾기와 같은 방식. 출발지를 비우면 앱이 지금 내 위치에서 출발)
+  // 안드로이드는 intent 주소: 앱이 없으면 플레이스토어로
+  const andr = /Android/i.test(navigator.userAgent);
+  const appUrl = (scheme, pkg, q) => andr ? `intent://${q}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=${pkg};end` : `${scheme}://${q}`;
+  const nvWalk = s => appUrl('nmap', 'com.nhn.android.nmap', `route/walk?dlat=${s.lat}&dlng=${s.lng}&dname=${encodeURIComponent(s.n.endsWith('역') ? s.n : s.n + '역')}&appname=io.github.kjselfstudio`);
+  const kkWalk = s => appUrl('kakaomap', 'net.daum.android.map', `route?ep=${s.lat},${s.lng}&by=FOOT`);
+  // 역 카드: 역 이름 + 지나는 노선(노선 색) + 내 위치에서 직선거리 + 네이버·카카오 도보 길찾기
   function subCard(s) {
     const L = window.SUBWAY_DATA.L;
     const chips = s.k.map(k => `<i style="background:${L[k][1]};color:${subInk(L[k][1])}">${escH(L[k][0])}</i>`).join('');
     const far = me ? `<small>내 위치에서 직선 ${fmtKm(llKm(me, s))}km</small>` : '';
     plCard(null);
-    pcEl.innerHTML = `<b>🚇 ${escH(s.n)}${s.n.endsWith('역') ? '' : '역'}</b><div class="sb-ln">${chips}</div>${far}<button class="sb-x" data-c="sx" aria-label="닫기">✕</button>`;
+    pcEl.innerHTML = `<b>🚇 ${escH(s.n)}${s.n.endsWith('역') ? '' : '역'}</b><div class="sb-ln">${chips}</div>${far}`
+      + `<div class="sb-w"><a class="nv" href="${nvWalk(s)}" target="_blank" rel="noopener"><i>N</i>네이버 도보</a><a class="kk" href="${kkWalk(s)}" target="_blank" rel="noopener"><i>K</i>카카오 도보</a></div>`
+      + `<button class="sb-x" data-c="sx" aria-label="닫기">✕</button>`;
     pcEl.classList.add('sb'); pcEl.hidden = false;
   }
+  // ---------- 🗺 수도권 전철 노선도 창 (subway-linemap.svg: 위키미디어 공용, 퍼블릭 도메인) ----------
+  // 화면 가득 띄우고 두 손가락 확대·축소, 한 손가락 끌기, 두 번 탭 확대, 휠. 휴대폰 뒤로 가기로도 닫힘 (index.html → MapView.back)
+  const LM_SRC = SUB_SRC.replace('subway-data.js', 'subway-linemap.svg');
+  const lm = { el: null, img: null, v: null, k: 1, tx: 0, ty: 0, iw: 0, ih: 0, kMin: 0.1, base: 0 }; // base: 그림 자체 크기(전체 보기 배율). 그 위에 transform으로 확대
+  function lmBuild() {
+    const d = document.createElement('div'); d.className = 'lm-ov'; d.hidden = true;
+    d.innerHTML = `<div class="lm-h"><b>🚇 수도권 전철 노선도</b><button data-lz="x" aria-label="닫기">✕</button></div>`
+      + `<div class="lm-v"><div class="lm-msg">노선도 받는 중…</div><img alt="수도권 전철 노선도" draggable="false"><div class="lm-z"><button data-lz="in" aria-label="확대">＋</button><button data-lz="out" aria-label="축소">−</button><button data-lz="fit" aria-label="전체 보기">⟲</button></div>`
+      + `<div class="lm-src">노선도: 위키미디어 공용 (퍼블릭 도메인)</div></div>`;
+    document.body.appendChild(d);
+    lm.el = d; lm.v = d.querySelector('.lm-v'); lm.img = d.querySelector('img');
+    const msg = d.querySelector('.lm-msg');
+    lm.img.addEventListener('load', () => { msg.hidden = true; lm.iw = lm.img.naturalWidth || 1000; lm.ih = lm.img.naturalHeight || 1000; lmFit(); });
+    lm.img.addEventListener('error', () => { msg.hidden = false; msg.textContent = '노선도를 받지 못했어요 · 인터넷 연결을 확인하고 다시 열어 주세요'; lm.img.removeAttribute('src'); });
+    d.querySelector('.lm-h').addEventListener('click', e => { if (e.target.closest('[data-lz="x"]')) lmClose(); });
+    d.querySelector('.lm-z').addEventListener('click', e => {
+      const b = e.target.closest('[data-lz]'); if (!b) return;
+      if (b.dataset.lz === 'fit') return lmFit();
+      const r = lm.v.getBoundingClientRect(); lmZoom(r.width / 2, r.height / 2, b.dataset.lz === 'in' ? 2 : 0.5);
+    });
+    // 손가락: 하나는 끌기, 둘은 확대·축소 + 끌기, 빠르게 두 번 탭하면 그 자리 2배
+    const pts = new Map(); let last = null, tapAt = null, downT = 0, moved = false;
+    const pos = e => { const r = lm.v.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const st = () => { const a = [...pts.values()]; return a.length === 1 ? { x: a[0].x, y: a[0].y, d: 0 } : { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) }; };
+    lm.v.addEventListener('pointerdown', e => { lm.v.setPointerCapture(e.pointerId); pts.set(e.pointerId, pos(e)); last = st(); if (pts.size === 1) { downT = performance.now(); moved = false; } });
+    lm.v.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, pos(e));
+      const s = st();
+      if (pts.size >= 2 && last.d && s.d) lmZoom(s.x, s.y, s.d / last.d, true);
+      lm.tx += s.x - last.x; lm.ty += s.y - last.y;
+      if (Math.hypot(s.x - last.x, s.y - last.y) > 3 || pts.size > 1) moved = true;
+      last = s; lmApply();
+    });
+    const up = e => {
+      if (!pts.has(e.pointerId)) return;
+      const p = pos(e); pts.delete(e.pointerId); last = pts.size ? st() : null;
+      if (pts.size) return;
+      lmApply(true);
+      if (moved || performance.now() - downT > 300) return;
+      if (tapAt && performance.now() - tapAt.t < 320 && Math.hypot(p.x - tapAt.x, p.y - tapAt.y) < 30) { lmZoom(p.x, p.y, 2); tapAt = null; }
+      else tapAt = { t: performance.now(), x: p.x, y: p.y };
+    };
+    lm.v.addEventListener('pointerup', up); lm.v.addEventListener('pointercancel', up);
+    lm.v.addEventListener('wheel', e => { e.preventDefault(); const p = pos(e); lmZoom(p.x, p.y, Math.exp(-e.deltaY * 0.0018), true); lmApply(); }, { passive: false });
+    new ResizeObserver(() => { if (!d.hidden && lm.iw) lmApply(true); }).observe(lm.v);
+  }
+  // 전체가 화면에 들어오게
+  function lmFit() {
+    if (!lm.iw) return;
+    const r = lm.v.getBoundingClientRect(), k = Math.min(r.width / lm.iw, r.height / lm.ih) * 0.98;
+    if (!lm.base) lm.base = k;
+    lm.kMin = k * 0.9; lm.k = k; lm.tx = (r.width - lm.iw * k) / 2; lm.ty = (r.height - lm.ih * k) / 2; lmApply();
+  }
+  function lmZoom(sx, sy, f, now) {
+    const k = Math.max(lm.kMin, Math.min(lm.kMin * 14, lm.k * f)); f = k / lm.k;
+    lm.tx = sx - (sx - lm.tx) * f; lm.ty = sy - (sy - lm.ty) * f; lm.k = k;
+    if (!now) lmApply(true);
+  }
+  // 노선도가 화면 밖으로 다 나가지 않게 (가장자리 60px은 남김)
+  function lmApply(clamp) {
+    if (!lm.iw) return;
+    if (clamp) {
+      const r = lm.v.getBoundingClientRect(), w = lm.iw * lm.k, h = lm.ih * lm.k, m = 60;
+      lm.tx = w < r.width ? (r.width - w) / 2 : Math.min(m, Math.max(r.width - w - m, lm.tx));
+      lm.ty = h < r.height ? (r.height - h) / 2 : Math.min(m, Math.max(r.height - h - m, lm.ty));
+    }
+    lm.img.style.width = (lm.iw * lm.base).toFixed(1) + 'px'; lm.img.style.height = (lm.ih * lm.base).toFixed(1) + 'px';
+    lm.img.style.transform = `translate(${lm.tx.toFixed(1)}px,${lm.ty.toFixed(1)}px) scale(${(lm.k / lm.base).toFixed(5)})`;
+  }
+  function lmOpen() {
+    if (!lm.el) lmBuild();
+    lm.el.hidden = false;
+    if (!lm.img.getAttribute('src')) { lm.el.querySelector('.lm-msg').hidden = false; lm.el.querySelector('.lm-msg').textContent = '노선도 받는 중…'; lm.img.src = LM_SRC; }
+    else lmFit();
+  }
+  function lmClose() { if (!lm.el || lm.el.hidden) return false; lm.el.hidden = true; return true; }
   // ---------- 🗺 카카오 지도 이어보기: 우리 지도를 끝까지 확대한 뒤 더 확대하면 같은 자리를 카카오 지도로 (골목·건물·상호) ----------
   // 들어갈 때: 우리 지도와 같은 배율(Lmax 단계)로 띄운 뒤 누른 곳을 붙잡고 한 단계 더 확대.
-  // 카카오에서 Lmax보다 더 줄이거나 '↩ 우리 지도'를 누르면, 보던 자리를 가운데로 우리 지도에 돌아옴
+  // 카카오에서는 도시가 다 보일 만큼까지는 마음껏 줄이고 늘림. 도 단위가 보일 만큼(KK_BACK_MPP) 줄이거나
+  // '↩ 우리 지도'(또는 휴대폰 뒤로 가기)를 누르면, 보던 자리를 가운데로 우리 지도에 돌아옴
+  const KK_BACK_MPP = 250; // 카카오에서 이만큼(1px당 m) 줄이면 우리 지도로
   const kk = { on: false, busy: false, el: null, map: null, me: null, Lmax: 0, mpp1: 0, follow: false };
   const kkAtMax = k => !!(W && fits[cur] && k >= kMax(cur) * 0.98);
   // 끝까지 확대했을 때 한 번 알려 줌 (30초에 한 번까지)
@@ -2512,7 +2591,7 @@
   const kkLL = (sx, sy) => { const x = (sx - cam.tx) / cam.k, y = (sy - cam.ty) / cam.k; return { lng: x / P.kx + P.lng0, lat: P.lat0 - y / P.ky }; };
   function kkBuild() {
     const d = document.createElement('div'); d.className = 'mv-kk'; d.hidden = true;
-    d.innerHTML = `<div class="kk-map"></div><div class="kk-bar"><b>🗺 카카오 지도</b><small>줄이면 우리 지도로</small><button data-k="back">↩ 우리 지도</button></div>`
+    d.innerHTML = `<div class="kk-map"></div><div class="kk-bar"><b>🗺 카카오 지도</b><small></small><button data-k="back">↩ 우리 지도</button></div>`
       + `<div class="mv-zoom">${navigator.geolocation ? '<button data-k="me" title="내 위치">◎</button>' : ''}<button data-k="in" title="확대">＋</button><button data-k="out" title="축소">−</button></div>`;
     root.appendChild(d); kk.el = d;
     d.addEventListener('click', e => {
@@ -2546,8 +2625,9 @@
     if (!kk.map) {
       kk.map = new K.Map(kk.el.querySelector('.kk-map'), { center: ll(c), level: 3 });
       kk.mpp1 = kkMpp() / 4; // 1단계 배율 (한 단계마다 2배)
-      K.event.addListener(kk.map, 'zoom_changed', () => { if (kk.on && kk.map.getLevel() > kk.Lmax) kkClose(); });
       K.event.addListener(kk.map, 'dragstart', () => { kk.follow = false; }); // 손으로 옮기면 내 위치 따라가기는 멈춤 (◎로 다시)
+      // 도 단위가 보일 만큼(1px ≈ 250m 이상, 눈금 20km쯤) 줄이면 우리 지도로 (그보다 가까이는 카카오에서 마음껏)
+      K.event.addListener(kk.map, 'zoom_changed', () => { if (kk.on && kk.mpp1 * Math.pow(2, kk.map.getLevel() - 1) >= KK_BACK_MPP) kkClose(); });
     } else kk.map.relayout();
     kk.Lmax = Math.max(2, Math.min(13, 1 + Math.round(Math.log2(ourMpp / kk.mpp1))));
     kk.map.setLevel(kk.Lmax); kk.map.setCenter(ll(c));
@@ -2560,7 +2640,9 @@
     kk.el.classList.add('out'); setTimeout(() => { if (!kk.on) kk.el.hidden = true; }, 230);
     const m = kk.map, c = m.getCenter(), lat = c.getLat(), lng = c.getLng(), mpp = kk.mpp1 * Math.pow(2, m.getLevel() - 1);
     // 보던 자리가 들어 있는 가장 좁은 지도로 (카카오에서 멀리 옮겼을 수도 있음)
-    let L = ['seoul', 'incheon', 'suwon', 'gwangju', 'sudo'].find(n => D[n] ? inRegion(n, lat, lng) : inBox(n, lat, lng, 0)) || 'korea';
+    // (멀리 줄여서 돌아왔으면 그 배율을 볼 수 있는 지도로: 서울 지도를 처음 크기보다 작게 보이게 하지 않음)
+    const kWant = 1000 / mpp;
+    let L = ['seoul', 'incheon', 'suwon', 'gwangju', 'sudo'].find(n => (D[n] ? inRegion(n, lat, lng) : inBox(n, lat, lng, 0)) && fits[n] && kWant >= fits[n].k * 0.85) || 'korea';
     if (L !== cur && !ensureLayer(L)) L = cur;
     const k = Math.max(fits[L].k * 0.8, Math.min(kMax(L), 1000 / mpp)), x = px(lng), y = py(lat);
     cam.k = k; cam.tx = W / 2 - x * k; cam.ty = H / 2 - y * k;
@@ -2677,9 +2759,10 @@
     if (o.fav) return wxOn || facSel !== 'fav';
     if (o.place) return false; // 📍 내 장소: 교통·날씨·반경·시설 화면 모두에서 보임
 
-    if (o.dd) return !!facSel; // 도드람: 시설 화면에서는 휴게소를 가리지 않게 숨김 (날씨 화면에서는 보임)
+    if (o.dd) return !!facSel || !!subNet; // 도드람: 시설 화면에서는 휴게소를 가리지 않게 숨김 (날씨 화면에서는 보임). 🚇 지하철을 켜면 숨김
     // 랜드마크: 날씨 화면에서도 보임 (도드람만 숨김). 배율에 따라 핀↔건물, 합친 이름↔둘
-    if (o.lm) return (o.lm.ddLike && !!facSel) || cam.k < o.kMin || cam.k >= o.kMax; // 방앗간은 도드람처럼 시설 화면에서만 숨김 (날씨 화면에서는 보임)
+    if (o.lm) return !!subNet || (o.lm.ddLike && !!facSel) || // 🚇 지하철을 켜면 랜드마크(집 포함) 모두 숨김
+ cam.k < o.kMin || cam.k >= o.kMax; // 방앗간은 도드람처럼 시설 화면에서만 숨김 (날씨 화면에서는 보임)
     if (o.evc) return wxOn || !!facSel || !showOn.ev || (r < o.minK && !o.mfav); // 도심 충전소: ⚡충전 버튼으로 켜고 끔
     if (o.rest) {
       if (wxOn || (o.rdir && o.rdir !== dir)) return true;
@@ -3066,8 +3149,6 @@
       if (!moved && performance.now() - downAt < 300) {
         // 한 번 탭: CCTV 아이콘·IC를 누르면 영상 창, 빈 곳을 누르면 창 닫기
         const hit = tapTarget(p);
-        // 🚇 도시를 고르는 중: 누른 곳의 노선을 그림
-        if (subPick) { lastTap = null; plCard(null); subPickAt(p); return; }
         // 🚇 역 점·역 이름을 누르면 역 카드 (갈아타는 노선)
         const sst = subNet && !(hit && hit.place) ? subNear(p) : null;
         if (sst) { lastTap = null; subCard(sst); return; }
@@ -3189,6 +3270,8 @@
     locStart() { if (built) locStart(); mapShown = true; wakeSync(); },
     locStop() { locStop(); finishAnim(); mapShown = false; wakeSync(); }, // 지도를 떠나거나 앱을 내림: 위치 받기·화면 켜 두기·지도 움직임 모두 멈춤
     setBig(v) { setBig(v); }, // 설정의 '지도 글자 크게'
+    // 휴대폰 뒤로 가기: 노선도 창 → 카카오 지도 순서로 닫음. 닫은 것이 있으면 true
+    back() { if (!built) return false; if (lmClose()) return true; if (kk.on) { kkClose(); return true; } return false; },
     // 내 위치 카드의 📤 위치 보내기: 도구 화면의 위치 보내기와 같음 (GPS 새로 받아 보내기 창)
     sendMe() { if (built) sendMe(); },
     traffic() { drawTraffic(); }, // 정체 자료가 새로 오면 index.html이 부름
