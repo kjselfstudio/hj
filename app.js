@@ -4658,7 +4658,7 @@
   let trapBack = false; // 앱이 덫을 치우려고 스스로 되돌리는 중
   let bigEl = null, bigWatch = null; // ⛶ 크게 보기 중인 영상 칸 (bigOpen·bigClose는 아래 ⛶ 부분)
   const atHome = () => state.mode === 'cctv' && isHome();
-  const overlayOpen = () => !!bigEl || $('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el;
+  const overlayOpen = () => !!bigEl || !!(document.getElementById('bbMag') && !document.getElementById('bbMag').hidden) ||$('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el;
   function histSync() {
     if (trapBack) return; // 되돌리기가 끝나면(popstate) 다시 맞춤
     const want = !atHome() || overlayOpen(), has = !!(history.state && history.state.trap);
@@ -4675,7 +4675,8 @@
       return;
     }
     // ⛶ 크게 보기 → 🎤 듣는 창 → …
-    if (bigEl) bigClose(true);
+    if (mag.on) magClose(true); // 🔍 돋보기
+    else if (bigEl) bigClose(true);
     else if (vcShown()) vcClose(true);
     else if ($('#oshSheet').classList.contains('show')) oshClose(true); // 네비 주소 검색 창
     else if ($('#sheet').classList.contains('show')) closeSheet(true);
@@ -5086,6 +5087,9 @@
     gps: null, gpsW: null, gpsDenied: false, locked: false, ui: null, dim: false, dimRec: false, dimMoved: 0, touch: 0, introT: null, saveErr: false, failAt: 0,
     sent: store.get('bb.sent', {}, v => v && typeof v === 'object' && !Array.isArray(v)), saving: false, sentT: null, // sent: 갤러리로 보낸 때 {파일 이름: 시각}
     lock: new Set(store.get('bb.lock', [], Array.isArray)) }; // 🔒 보호한 영상: 자동·전체·선택·지난 영상 지우기에서 모두 빠짐
+  // 🔍 돋보기 상태 (z: 고른 배율, hw: 카메라가 직접 키운 배율, css: 화면에서 더 키운 배율, pz: 멈춘 화면을 손가락으로 키우고 옮긴 것)
+  const mag = { on: false, busy: false, stream: null, track: null, z: [2, 3, 4].includes(+store.str('mag.z', '2')) ? +store.str('mag.z', '2') : 2, hw: 1, css: 2, fz: 2,
+    torch: false, frozen: false, sharp: store.str('mag.sharp', '0') === '1', pz: { s: 1, x: 0, y: 0 }, msgT: null, hintT: null, afT: null, ringT: null };
   const BB_SENT_MS = 30 * 60000; // 갤러리로 보낸 영상의 앱 안 원본은 30분 뒤 지움 (그 사이 갤러리에 들어왔는지 확인할 수 있게)
   // 화면 보호 자동: 0 = 끄기(기본), 60 = 1분, 180 = 3분 동안 안 만지면
   const bbDimAuto = () => { const v = +store.str('bb.dim', '0'); return [0, 60, 180].includes(v) ? v : 0; };
@@ -5154,6 +5158,7 @@
     return p;
   }
   async function bbCam0() {
+    if (mag.on) return null; // 🔍 돋보기가 카메라를 쓰는 중
     if (bb.stream && bb.stream.getVideoTracks().some(t => t.readyState === 'live')) return bb.stream;
     bbCamStop();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('이 브라우저에서는 카메라를 쓸 수 없어요.\n크롬이나 설치한 앱으로 열어 주세요.');
@@ -5164,7 +5169,7 @@
       if (!e || !['NotAllowedError', 'NotFoundError', 'NotReadableError', 'OverconstrainedError'].includes(e.name)) throw e;
       s = await navigator.mediaDevices.getUserMedia({ video }); bb.noMic = true;
     }
-    if (!bb.open) { s.getTracks().forEach(t => t.stop()); return null; } // 기다리는 사이 화면을 나감
+    if (!bb.open || mag.on) { s.getTracks().forEach(t => t.stop()); return null; } // 기다리는 사이 화면을 나감 (또는 🔍 돋보기를 엶)
     bb.stream = s; bbMicApply();
     const v = $('#bbVid'); v.srcObject = s; v.play().catch(() => {});
     // 영상 크기를 알아야 글자 넣을 그림판 크기를 정함
@@ -5545,13 +5550,14 @@
     bb.open = false; bb.want = false; bb.saveErr = false;
     if (bb.seg) bbSay('녹화를 중지합니다'); // 녹화 중에 블박을 나가도 알려 줌
     bbRecStop().then(bbCamStop); bbCamStop();
+    magClose(true);
     bbWakeOff(); bbUnfull(); bbPlayClose(); $('#bbList').hidden = true; bb.sel = null; bbMsg(''); bbDimOff(); bbIntroEnd(); bbRotOff();
     bbGpsOff(); clearInterval(bb.ui); bb.ui = null;
     // 쉬던 일 다시 시작 (충전소는 render가 evBgKick으로 깨움)
     trkStart(); setTimeout(() => trafficTick(false), 0);
   }
   // 앱을 내리면: 지금 파일을 닫아 두고 카메라·GPS 끔 (돌아오면 새 파일로 이어서)
-  function bbHidden() { if (!bb.open) return; bbRecStop(true); bbCamStop(); bbGpsOff(); clearInterval(bb.ui); bb.ui = null; bbDimOff(); bbIntroEnd(); }
+  function bbHidden() { if (!bb.open) return; magClose(true); bbRecStop(true); bbCamStop(); bbGpsOff(); clearInterval(bb.ui); bb.ui = null; bbDimOff(); bbIntroEnd(); }
   const bbRecording = () => !!bb.seg;
   // 녹화 중에 다른 화면으로 가려고 하면 물어봄
   const bbLeaveOk = () => !bbRecording() ? Promise.resolve(true)
@@ -5691,6 +5697,7 @@
     else if (a === 'delall') bbDelete((bb.listFiles || []).map(f => f.name), 'all');
 
     else if (a === 'dim') { if (bb.seg) bbDimOn(true); else bbDimPop(false); } // 화면 보호는 녹화 중에만
+    else if (a === 'mag') magOpen();
     else if (a === 'play' && name) bbPlayOpen(name);
     else if (a === 'playx') bbPlayClose();
     else if (a === 'save' && name) bbSave(name);
@@ -5709,6 +5716,203 @@
   $('#bbDimPop').addEventListener('click', e => { e.stopPropagation(); if (bb.dim) { bbDimOff(); bbPaint(); } else { clearInterval(bb.dimPopT); bb.dimPopT = null; $('#bbDimPop').hidden = true; } });
   $('#bbIntro').addEventListener('click', e => { e.stopPropagation(); bbIntroEnd(); });
   $('#bb').addEventListener('pointerdown', () => { bb.touch = Date.now(); }, true); // 마지막으로 만진 때 (자동 화면 보호)
+
+  // ---------- 🔍 돋보기: 뒤 카메라로 작은 글씨를 2·3·4배로 크게 ----------
+  //   블박과 카메라를 같이 쓸 수 없어서 여는 동안 블박 카메라는 끔 (녹화 중이면 먼저 물어봄). 닫으면 블박 카메라를 다시 켬
+  //   배율: 폰 카메라가 직접 키울 수 있으면 그걸로(더 선명), 모자라면 화면에서 더 키움
+  //   화면을 누르면 그 자리에 초점 · 💡 손전등 · ⏸ 멈춤(두 손가락으로 더 키우고 옮김) · 📷 사진(보이는 그대로 저장) · ◐ 글씨 진하게
+  const MAG_FX = 'grayscale(1) contrast(1.8) brightness(1.08)';
+  const magVid = () => $('#magVid');
+  const magCaps = () => { try { return mag.track && mag.track.getCapabilities ? mag.track.getCapabilities() || {} : {}; } catch { return {}; } };
+  function magMsg(t, ms) {
+    const m = $('#magMsg'); clearTimeout(mag.msgT);
+    m.textContent = t || ''; m.hidden = !t;
+    if (t && ms) mag.msgT = setTimeout(() => { m.hidden = true; }, ms);
+  }
+  function magHint() {
+    const h = $('#magHint'); h.classList.remove('off');
+    clearTimeout(mag.hintT); mag.hintT = setTimeout(() => h.classList.add('off'), 5000);
+  }
+  function magPaint() {
+    const el = $('#bbMag'); if (!el || el.hidden) return;
+    const ez = mag.frozen ? Math.round(mag.fz * mag.pz.s) : mag.z;
+    $$('#bbMag [data-z]').forEach(b => b.classList.toggle('on', +b.dataset.z === ez));
+    const t = $('#magTorch'); t.hidden = !!mag.track && !magCaps().torch; t.classList.toggle('on', mag.torch);
+    const f = $('#magFreeze'); f.classList.toggle('on', mag.frozen);
+    $('span', f).textContent = mag.frozen ? '▶' : '⏸'; $('b', f).textContent = mag.frozen ? '다시 보기' : '멈춤';
+    $('#magSharp').classList.toggle('on', mag.sharp); el.classList.toggle('sharp', mag.sharp);
+  }
+  // 화면에 보이는 크기: 영상은 화면을 꽉 채우고(cover) → css배 → 멈춘 화면이면 손가락 배율·이동
+  function magXf() {
+    const r = $('#magView').getBoundingClientRect(), S = mag.css * mag.pz.s;
+    const mx = r.width * (S - 1) / 2, my = r.height * (S - 1) / 2; // 화면 밖으로 너무 밀려 나가지 않게
+    mag.pz.x = Math.max(-mx, Math.min(mx, mag.pz.x)); mag.pz.y = Math.max(-my, Math.min(my, mag.pz.y));
+    const t = `translate(${mag.pz.x}px, ${mag.pz.y}px) scale(${S})`;
+    magVid().style.transform = t; $('#magCv').style.transform = t;
+  }
+  async function magOpen() {
+    if (mag.on || mag.busy) return;
+    if (bb.seg) {
+      if (!(await appAsk({ icon: '🔍', title: '녹화를 멈추고 돋보기를 열까요?', yes: '멈추고 열기', no: '계속 녹화',
+        text: '돋보기를 쓰는 동안은 카메라를 같이 쓸 수 없어서 블박 녹화가 멈춰요.\n돋보기를 닫은 뒤 녹화 시작을 다시 눌러 주세요.' }))) return;
+      bbSay('녹화를 중지합니다'); await bbRecStop();
+    }
+    if (!bb.open || mag.on) return;
+    mag.busy = true;
+    try {
+      try { await bb.camP; } catch {}
+      mag.on = true; mag.frozen = false; mag.torch = false; mag.track = null; mag.pz = { s: 1, x: 0, y: 0 }; mag.hw = 1; mag.css = mag.z;
+      bbCamStop(); bbDimOff();
+      const el = $('#bbMag'); el.hidden = false;
+      $('#magCv').hidden = true; magVid().hidden = false;
+      magXf(); magHint(); magMsg(''); magPaint(); histSync();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('이 브라우저에서는 카메라를 쓸 수 없어요.');
+      const video = { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } };
+      let s;
+      try { s = await navigator.mediaDevices.getUserMedia({ video: { ...video, zoom: true } }); } // zoom: true → 폰 카메라 확대를 쓸 수 있게
+      catch (e) { if (e && e.name === 'NotAllowedError') throw e; s = await navigator.mediaDevices.getUserMedia({ video }); }
+      if (!mag.on) { s.getTracks().forEach(t => t.stop()); return; } // 기다리는 사이 닫음
+      mag.stream = s; mag.track = s.getVideoTracks()[0];
+      const v = magVid(); v.srcObject = s; v.play().catch(() => {});
+      const fm = magCaps().focusMode || [];
+      if (fm.includes('continuous')) await mag.track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+      await magZoom(mag.z);
+    } catch (e) { magMsg('⚠ 카메라를 켜지 못했어요\n' + bbErrText(e), 6000); }
+    finally { mag.busy = false; magPaint(); }
+  }
+  function magClose(fromHistory) {
+    if (!mag.on) return;
+    mag.on = false; mag.frozen = false; mag.torch = false;
+    clearTimeout(mag.afT); clearTimeout(mag.hintT); clearTimeout(mag.msgT); clearTimeout(mag.ringT);
+    if (mag.stream) mag.stream.getTracks().forEach(t => t.stop());
+    mag.stream = null; mag.track = null;
+    const v = magVid(); if (v) v.srcObject = null;
+    const el = $('#bbMag'); if (el) el.hidden = true;
+    if (!fromHistory) histSync();
+    if (bb.open && !document.hidden) bbCam().then(() => { bbMsg(''); bbPaint(); }).catch(e => bbMsg('⚠ ' + bbErrText(e)));
+  }
+  async function magZoom(z) {
+    mag.z = z; store.set('mag.z', String(z));
+    const c = magCaps(); let hw = 1;
+    if (mag.track && c.zoom && c.zoom.max > 1) {
+      hw = Math.max(c.zoom.min || 1, Math.min(z, c.zoom.max));
+      try { await mag.track.applyConstraints({ advanced: [{ zoom: hw }] }); } catch { hw = 1; }
+    }
+    mag.hw = hw; mag.css = z / hw; mag.pz = { s: 1, x: 0, y: 0 };
+    magXf(); magPaint();
+  }
+  // 배율 버튼: 멈춘 화면에서는 멈춘 사진을 더 키움 (멈춘 배율보다 작게는 안 됨)
+  function magSetZ(z) {
+    if (mag.frozen) { mag.pz.s = Math.max(1, z / mag.fz); magXf(); magPaint(); return; }
+    magZoom(z);
+  }
+  // 화면을 누른 곳에 초점: 그 자리로 한 번 맞추고(single-shot), 3초 뒤 그 자리 기준으로 다시 자동 초점
+  function magFocus(cx, cy) {
+    const r = $('#magView').getBoundingClientRect(), ring = $('#magRing');
+    ring.style.left = (cx - r.left) + 'px'; ring.style.top = (cy - r.top) + 'px';
+    ring.hidden = true; void ring.offsetWidth; ring.hidden = false; // 애니메이션 처음부터
+    clearTimeout(mag.ringT); mag.ringT = setTimeout(() => { ring.hidden = true; }, 900);
+    const tr = mag.track, v = magVid(), vw = v.videoWidth, vh = v.videoHeight; if (!tr || !vw) return;
+    const k = Math.max(r.width / vw, r.height / vh) * mag.css;
+    const nx = Math.min(1, Math.max(0, 0.5 + (cx - r.left - r.width / 2) / (k * vw))), ny = Math.min(1, Math.max(0, 0.5 + (cy - r.top - r.height / 2) / (k * vh)));
+    const fm = magCaps().focusMode || [], poi = { pointsOfInterest: [{ x: nx, y: ny }] };
+    const one = fm.includes('single-shot') ? 'single-shot' : fm.includes('continuous') ? 'continuous' : null;
+    tr.applyConstraints({ advanced: [one ? { ...poi, focusMode: one } : poi] })
+      .catch(() => one ? tr.applyConstraints({ advanced: [{ focusMode: one }] }) : null).catch(() => {});
+    clearTimeout(mag.afT);
+    if (one === 'single-shot' && fm.includes('continuous'))
+      mag.afT = setTimeout(() => { if (mag.track === tr) tr.applyConstraints({ advanced: [{ ...poi, focusMode: 'continuous' }] }).catch(() => tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] })).catch(() => {}); }, 3000);
+  }
+  async function magTorch() {
+    if (!mag.track || !magCaps().torch) { magMsg('이 폰에서는 손전등을 켤 수 없어요', 2500); return; }
+    mag.torch = !mag.torch;
+    try { await mag.track.applyConstraints({ advanced: [{ torch: mag.torch }] }); }
+    catch { mag.torch = false; magMsg('손전등을 켜지 못했어요', 2500); }
+    magPaint();
+  }
+  function magFreeze() {
+    const v = magVid(), cv = $('#magCv');
+    if (!mag.frozen) {
+      if (!v.videoWidth) { magMsg('카메라가 켜지면 멈출 수 있어요', 2000); return; }
+      cv.width = v.videoWidth; cv.height = v.videoHeight; cv.getContext('2d').drawImage(v, 0, 0);
+      mag.frozen = true; mag.fz = mag.z; cv.hidden = false; v.hidden = true;
+      magMsg('⏸ 화면을 멈췄어요\n두 손가락으로 더 키울 수 있어요', 2200);
+    } else { mag.frozen = false; cv.hidden = true; v.hidden = false; magMsg(''); }
+    mag.pz = { s: 1, x: 0, y: 0 }; magXf(); magPaint();
+  }
+  // 📷 사진: 지금 화면에 보이는 그대로(키운 부분만) 잘라서 다운로드 폴더로 → 갤러리에서 보임
+  function magShot() {
+    const fr = mag.frozen, src = fr ? $('#magCv') : magVid();
+    const sw = fr ? src.width : src.videoWidth, sh = fr ? src.height : src.videoHeight;
+    if (!sw || !sh) { magMsg('카메라가 켜지면 찍을 수 있어요', 2000); return; }
+    const r = $('#magView').getBoundingClientRect(), k = Math.max(r.width / sw, r.height / sh) * mag.css * mag.pz.s;
+    const w = r.width / k, h = r.height / k, x = sw / 2 + (-r.width / 2 - mag.pz.x) / k, y = sh / 2 + (-r.height / 2 - mag.pz.y) / k;
+    const up = Math.min(3, Math.max(1, 1600 / Math.max(w, h))); // 작게 잘렸으면 보기 좋게 키워서 저장
+    const cv = document.createElement('canvas'); cv.width = Math.round(w * up); cv.height = Math.round(h * up);
+    const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
+    g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
+    if (mag.sharp) g.filter = MAG_FX;
+    g.drawImage(src, x, y, w, h, 0, 0, cv.width, cv.height);
+    const fl = $('#magFlash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    const name = `돋보기_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.jpg`;
+    cv.toBlob(b => {
+      if (!b) { magMsg('⚠ 사진을 만들지 못했어요', 2500); return; }
+      const url = URL.createObjectURL(b), a = document.createElement('a'); a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+      magMsg('📷 사진을 저장했어요\n갤러리 → 다운로드 폴더', 2500);
+    }, 'image/jpeg', 0.92);
+  }
+  $('#bbMag').addEventListener('click', e => {
+    e.stopPropagation();
+    const b = e.target.closest('[data-mag]'); if (!b) return;
+    const a = b.dataset.mag;
+    if (a === 'close') magClose();
+    else if (a === 'z') magSetZ(+b.dataset.z);
+    else if (a === 'torch') magTorch();
+    else if (a === 'freeze') magFreeze();
+    else if (a === 'shot') magShot();
+    else if (a === 'sharp') { mag.sharp = !mag.sharp; store.set('mag.sharp', mag.sharp ? '1' : '0'); magPaint(); magMsg(mag.sharp ? '◐ 글씨를 진하게 보여줘요' : '◐ 원래 색으로 보여줘요', 1500); }
+  });
+  // 손가락: 한 번 톡 → 초점 / 멈춘 화면에서 두 손가락 → 키우기, 한 손가락 → 옮기기
+  {
+    const view = $('#magView'), pts = new Map(); let base = null, tap = null;
+    const ctr = () => { const r = view.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+    const rebase = () => {
+      const ps = [...pts.values()]; if (!ps.length) { base = null; return; }
+      const c = ctr(), m = ps.length > 1 ? { x: (ps[0].x + ps[1].x) / 2, y: (ps[0].y + ps[1].y) / 2 } : ps[0];
+      base = { s: mag.pz.s, x: mag.pz.x, y: mag.pz.y, m: { x: m.x - c.x, y: m.y - c.y }, d: ps.length > 1 ? Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) : 0, n: ps.length };
+    };
+    view.addEventListener('pointerdown', e => {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { view.setPointerCapture(e.pointerId); } catch {}
+      tap = pts.size === 1 ? { x: e.clientX, y: e.clientY, t: Date.now() } : null;
+      rebase();
+    });
+    view.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 12) tap = null;
+      if (!mag.frozen || !base) return;
+      const ps = [...pts.values()], c = ctr();
+      const m = ps.length > 1 ? { x: (ps[0].x + ps[1].x) / 2 - c.x, y: (ps[0].y + ps[1].y) / 2 - c.y } : { x: ps[0].x - c.x, y: ps[0].y - c.y };
+      let s = base.s;
+      if (ps.length > 1 && base.d) s = Math.max(1, Math.min(4, base.s * Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) / base.d));
+      // 손가락 사이(가운데)에 있던 곳이 손가락을 따라오게
+      const S0 = mag.css * base.s, S1 = mag.css * s;
+      mag.pz.s = s; mag.pz.x = m.x - S1 * (base.m.x - base.x) / S0; mag.pz.y = m.y - S1 * (base.m.y - base.y) / S0;
+      magXf(); magPaint();
+    });
+    const up = e => {
+      if (!pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId);
+      if (e.type === 'pointerup' && tap && !pts.size && Date.now() - tap.t < 600 && !mag.frozen) magFocus(tap.x, tap.y);
+      if (!pts.size) tap = null;
+      rebase();
+    };
+    view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
+    window.addEventListener('resize', () => { if (mag.on) magXf(); });
+  }
   // 설정 → 🎥 블박: 저장 용량 · 지난 영상 지우기
   let bbDelDays = 3; // 지난 영상 지우기: 기본 3일보다 오래된 것
   function bbSetPaint() {
@@ -7179,15 +7383,16 @@
     ordEnsure(); ordSave(); ordUiSave(); ordMsg(''); ordPaint(); slotPaint();
   });
   // ---------- 저장칸 5개 ----------
-  // 저장칸 4개 + 5번 자리는 🔧 adb 버튼 (1206-47). 예전 5번 칸에 저장된 오더는 빈 칸으로 옮김 (빈 칸이 없으면 따로 보관)
-  const SLOT_LS = 'order.slots', SLOT_N = 4;
+  // 저장칸 3개 + 4번 자리는 🔤 OCR (1206-63), 5번 자리는 🔧 adb 버튼 (1206-47).
+  // 예전 4·5번 칸에 저장된 오더는 빈 칸으로 옮김 (빈 칸이 없으면 따로 보관 → 칸을 ✕로 비우면 그 자리로 돌아옴)
+  const SLOT_LS = 'order.slots', SLOT_N = 3, SLOT_OLD = 'order.slots.old';
   {
     const v = store.get(SLOT_LS, [], a => Array.isArray(a));
     if (v.length > SLOT_N) {
       const extra = v.slice(SLOT_N).filter(x => x && Array.isArray(x.list) && x.list.length), keep = v.slice(0, SLOT_N);
       for (const x of extra) {
         const i = Array.from({ length: SLOT_N }, (_, k) => k).find(k => !(keep[k] && Array.isArray(keep[k].list)));
-        if (i === undefined) store.set('order.slots.old', [...store.get('order.slots.old', [], a => Array.isArray(a)), x]); else keep[i] = x;
+        if (i === undefined) store.set(SLOT_OLD, [...store.get(SLOT_OLD, [], a => Array.isArray(a)), x]); else keep[i] = x;
       }
       store.set(SLOT_LS, keep);
     }
@@ -7200,11 +7405,13 @@
   const FOLDER = full => `<svg viewBox="0 0 44 34" aria-hidden="true"><path d="M2.5 6.5a3 3 0 0 1 3-3h10l3.5 4h19.5a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3h-33a3 3 0 0 1-3-3z" ${full ? 'fill="#FAC775" stroke="#BA7517"' : 'fill="none" stroke="currentColor" stroke-dasharray="3 2.5" opacity=".55"'} stroke-width="1.5"/></svg>`;
   function slotPaint() {
     const s = slotsGet();
+    if (ord.slot >= SLOT_N) ord.slot = -1; // 예전 4번 칸을 보던 중이었으면
     $('#ordSlots').innerHTML = s.map((v, i) => {
       if (!v) return `<div class="slot free"><button class="nm" data-slot="${i}" title="빈 칸"><span class="fd">${FOLDER(false)}<b>${i + 1}</b></span><small>비어 있음</small></button></div>`;
       const d = v.list.find(o => o.date), md = d ? d.date.slice(5).replace(/^0/, '').replace('-0', '-').replace('-', '/') : '';
       return `<div class="slot${i === ord.slot ? ' cur' : ''}"><button class="nm" data-slot="${i}" title="저장${i + 1} 불러오기"><span class="fd">${FOLDER(true)}<b>${i + 1}</b></span><small>${esc(md ? md + '·' : '')}${v.list.length}건</small></button><button class="x" data-slotx="${i}" title="저장${i + 1} 지우기">✕</button></div>`;
-    }).join('') + `<div class="slot adb"><button class="nm" data-adb title="adb 7777 명령어 만들기"><span class="fd"><i>🔧</i></span><small>adb</small></button></div>`;
+    }).join('') + `<div class="slot adb ocr"><button class="nm" data-ocr title="사진 속 글자 읽기 (OCR)"><span class="fd"><i>🔤</i></span><small>OCR</small></button></div>`
+      + `<div class="slot adb"><button class="nm" data-adb title="adb 7777 명령어 만들기"><span class="fd"><i>🔧</i></span><small>adb</small></button></div>`;
   }
   function slotSave(i) {
     const list = ordFilled();
@@ -7231,13 +7438,21 @@
   });
   $('#ordSlots').addEventListener('click', async e => {
     if (e.target.closest('[data-adb]')) { adbOpen(); return; }
+    if (e.target.closest('[data-ocr]')) { ocrOpen(); return; }
     const x = e.target.closest('[data-slotx]');
     if (x) {
       const i = +x.dataset.slotx, n = (slotsGet()[i] || { list: [] }).list.length;
       if (!(await appAsk({ icon: '🗑️', danger: true, title: `${i + 1}번 저장칸을 지울까요?`, text: `저장된 오더 ${n}개가 지워져요.` }))) return;
-      const s = slotsGet(); s[i] = null; store.set(SLOT_LS, s);
+      const s = slotsGet(); s[i] = null;
+      // 칸이 모자라 따로 보관해 둔 예전 오더가 있으면 비운 칸으로 돌려놓음
+      const old = store.get(SLOT_OLD, [], a => Array.isArray(a)).filter(v => v && Array.isArray(v.list) && v.list.length);
+      const back = old.shift();
+      if (back) { s[i] = back; store.set(SLOT_OLD, old); }
+      store.set(SLOT_LS, s);
       if (ord.slot === i) { ord.slot = -1; ordUiSave(); }
-      slotPaint(); return;
+      slotPaint();
+      if (back) ordMsg(`📂 따로 보관해 둔 예전 저장 오더 ${back.list.length}개를 ${i + 1}번 칸에 넣었어요.`);
+      return;
     }
     const b = e.target.closest('[data-slot]'); if (!b) return;
     const i = +b.dataset.slot;
@@ -7442,6 +7657,92 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     }
   });
   $('#adbCp').addEventListener('click', e => { if (adbLine) adbCopy(adbLine, $('#adbCmd'), '📋 복사했어요. <b>Termux 앱을 열고</b> 빈 곳을 길게 눌러 <b>Paste</b> → <b>Enter</b>. 성공하면 Termux가 저절로 닫혀요.', e.currentTarget); });
+  // ---------- 🔤 OCR: 사진 속 글자 읽기 → 고치기·복사 (네비 저장칸 4번 자리) ----------
+  // 글자 읽기는 📂 업로드·🔧 adb와 같은 PaddleOCR(휴대폰 안에서만). 안 되면 Tesseract로 한 번 더
+  // 마지막에 읽은 결과는 앱을 끄기 전까지 창에 남아 있음 (다시 열어도 그대로)
+  const ocrDlg = $('#ocrDlg');
+  let ocrUrl = null;
+  const ocrMsgSet = (t, err) => { const m = $('#ocrMsg'); m.hidden = !t; m.innerHTML = t || ''; m.classList.toggle('err', !!err); };
+  function ocrOpen() {
+    if (!ocrDlg.open) ocrDlg.showModal();
+    if (!ocrBusy && !$('#ocrTx').value) ocrMsgSet('📷 <b>사진 찍기</b>나 🖼 <b>사진 고르기</b>를 눌러 주세요.');
+    ocrDlg.scrollTop = 0;
+  }
+  const ocrPick = gal => { if (!ocrBusy) $(gal ? '#ocrFileG' : '#ocrFile').click(); };
+  $('#ocrCam').addEventListener('click', () => ocrPick());
+  $('#ocrGal').addEventListener('click', () => ocrPick(true));
+  $('#ocrX').addEventListener('click', () => ocrDlg.close());
+  ['#ocrFile', '#ocrFileG'].forEach(s => $(s).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) ocrRead(f); }));
+  // 읽은 글 정리: 줄 끝 빈칸, 빈 줄 여러 개
+  const ocrClean = t => String(t || '').split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+  async function ocrText(file) {
+    let txt = '', padErr = null;
+    try {
+      const P = await padOpen();
+      try {
+        txt = ocrClean(await padRead(P, file, f => ordProg('📷 사진 읽는 중', f), Date.now() + 180000));
+        if (!txt) { // 어둡거나 흐린 사진: 밝게 해서 한 번 더
+          const c = await adbBoost(file);
+          try { txt = ocrClean(await padRead(P, c, f => ordProg('📷 밝게 해서 한 번 더 읽는 중', f), Date.now() + 180000)); }
+          finally { c.width = c.height = 0; }
+        }
+      } finally { P.det.release().catch(() => {}); P.rec.release().catch(() => {}); }
+      if (txt) return txt;
+    } catch (e) { console.warn('PaddleOCR ocr', e); padErr = e; }
+    let w = null, img = null;
+    try {
+      ordProg('📷 다른 방식으로 한 번 더 읽는 중', null);
+      const T = await within(tessLoad(), 30000, OCR_SLOW);
+      w = await within(T.createWorker('kor+eng'), 90000, OCR_SLOW);
+      img = await adbBoost(file);
+      const { data } = await w.recognize(img);
+      return ocrClean(data.text);
+    } catch (e) { console.warn('Tesseract ocr', e); if (!padErr) return ''; throw e; } // PaddleOCR은 돌았는데 글자가 없었으면 '못 찾음'
+    finally { if (w) w.terminate().catch(() => {}); if (img) img.width = img.height = 0; }
+  }
+  async function ocrRead(file) {
+    if (ocrBusy) return;
+    if (!ocrDlg.open) ocrDlg.showModal();
+    if (ocrUrl) URL.revokeObjectURL(ocrUrl);
+    ocrUrl = URL.createObjectURL(file); const im = $('#ocrImg'); im.src = ocrUrl; im.hidden = false;
+    $('#ocrRes').hidden = true; $('#ocrTx').value = ''; ocrLines();
+    ocrBusySet(true); progSel = '#ocrMsg'; $('#ocrCam').disabled = $('#ocrGal').disabled = true;
+    ordProg('📷 읽을 준비 중', null);
+    try {
+      const t = await ocrText(file);
+      $('#ocrTx').value = t; ocrLines();
+      $('#ocrRes').hidden = !t;
+      ocrMsgSet(t ? `✅ 글자 ${t.split('\n').length}줄을 읽었어요. 사진과 같은지 확인하고, 틀린 곳은 눌러서 고쳐요.` : '⚠ 사진에서 글자를 찾지 못했어요. 글자가 크고 또렷하게 나오게 다시 찍어 주세요.', !t);
+    } catch (e) { ocrMsgSet('⚠ ' + esc(e.message || '사진을 읽지 못했어요') + '<br>잠시 뒤 다시 해 주세요.', true); }
+    finally { progSel = '#ordMsg'; ocrBusySet(false); $('#ocrCam').disabled = $('#ocrGal').disabled = false; }
+  }
+  // 줄마다 복사 버튼 (글을 고치면 같이 바뀜)
+  function ocrLines() {
+    const ls = $('#ocrTx').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    $('#ocrLines').innerHTML = ls.map((l, i) => `<button data-ln="${i}"><span>${esc(l)}</span><i>📋</i></button>`).join('');
+    $('.ocr-lh', ocrDlg).hidden = !ls.length;
+  }
+  $('#ocrTx').addEventListener('input', ocrLines);
+  // 복사: 안 되면 글 칸을 골라 둠 (길게 눌러 복사)
+  async function ocrCopy(text, btn, isLine) {
+    try {
+      await navigator.clipboard.writeText(text);
+      if (isLine) { btn.classList.add('cp-ok'); $('i', btn).textContent = '✅ 복사됨'; clearTimeout(btn._ft); btn._ft = setTimeout(() => { btn.classList.remove('cp-ok'); $('i', btn).textContent = '📋'; }, 2000); }
+      else adbFlash(btn, true);
+    } catch {
+      const ta = $('#ocrTx'); ta.focus(); ta.select();
+      if (!isLine) adbFlash(btn, false);
+      ocrMsgSet('⚠ 자동 복사가 안 됐어요. 글 칸을 길게 눌러 복사해 주세요.', true);
+    }
+  }
+  $('#ocrCp').addEventListener('click', e => { const t = $('#ocrTx').value.trim(); if (t) ocrCopy(t, e.currentTarget); });
+  $('#ocrLines').addEventListener('click', e => { const b = e.target.closest('[data-ln]'); if (b) ocrCopy($('span', b).textContent, b, true); });
+  // ↗ 보내기: 문자·카톡·메모 등 다른 앱으로 (공유가 안 되면 복사)
+  $('#ocrShare').addEventListener('click', async e => {
+    const t = $('#ocrTx').value.trim(); if (!t) return;
+    if (!navigator.share) { ocrCopy(t, $('#ocrCp')); return; }
+    try { await navigator.share({ text: t }); } catch (er) { if (!er || er.name !== 'AbortError') ocrCopy(t, $('#ocrCp')); }
+  });
   // 네비 화면을 보고 있는 동안 1분마다: '5분 전 기준' 글자를 고치고, 20분 지난 자동차 시간은 저절로 새로
   setInterval(() => { if (state.mode === 'ord' && !document.hidden) { ordRun(); ordPaintSoon(); } }, 60000);
   const ordList = $('#ordList');
@@ -7935,7 +8236,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-61'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-63'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
