@@ -4049,7 +4049,13 @@
       goMe(() => { if (me) meCardOpen({ ...me }); });
     },
     // 🔍 검색 창에서 고른 곳 { q, lat, lng, addr, cat, tel, url, kid, cats, road, jib }
-    search(p) { if (built) srchGo(p); },
+    //   🎤로 지도 탭을 막 열었으면 지도 크기(W)가 아직 0이거나 카카오 지도가 열리는 중일 수 있어서 8초 동안 기다렸다가
+    search(p) {
+      if (!built) return;
+      const t0 = Date.now();
+      const go = () => { if (!mapShown) return; if (!W || kk.busy) { if (Date.now() - t0 < 8000) setTimeout(go, 250); return; } srchGo(p); };
+      go();
+    },
     // 🔍 검색 창의 '내 주변' 🚻 화장실 · 🏪 편의점 · 💊 약국: 내 위치로 카카오 지도를 열고 그 분류를 가까운 순으로
     //   🎤로 지도 탭을 막 열었을 때는 지도 크기(W)가 아직 0이거나 카카오 지도가 열리는 중일 수 있어서,
     //   카카오 지도가 실제로 열릴 때까지 8초 동안 다시 시도 (전에는 한 번에 안 되면 간략 지도에 그대로 머묾)
