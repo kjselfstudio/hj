@@ -3545,7 +3545,9 @@
           // · 다른 CCTV 아이콘에만 막히면, 확대했을 때(처음 크기의 4배부터) 아이콘을 위·아래·옆으로 조금 비켜 놓음 (이름도 같이 → 안 되면 아이콘만)
           //   (산월: 호남선 CCTV와 순환도로 CCTV가 약 120m 떨어져 있어 둘 다 이름까지 보이게. 처음 크기에서는 지저분해지므로 비키지 않음)
           // 즐겨찾기한 곳도 순환도로 CCTV처럼 건물 그림 위에는 올라가도 됨 (건물 이름 리본은 가리지 않음)
-          const skipLm = o.ring || o.cfav || o.mfav ? p => p.lm : null;
+          // 광주 지도는 고속도로 CCTV도 건물 그림 위에 올라가도 됨 (HOME 건물이 호남선 산월~반월 바로 위라 처음 화면에서 다 가려졌음, 2026-12-06)
+          const gjCam = !!o.tap.cam && o.layer === 'gwangju';
+          const skipLm = o.ring || o.cfav || o.mfav || gjCam ? p => p.lm : null;
           // nm: 이름 같이, left: 이름을 왼쪽에
           const cb = (nm, left, dx, dy) => {
             const ww = (nm ? o.wn : 20) * LS, ox = nm ? (left ? 10 - o.wn / 2 : o.wn / 2 - 10) * LS : 0, cx = sx + ox + dx, cy = sy + dy;
@@ -3558,7 +3560,7 @@
           const ring8 = s => [[0, -s], [0, s], [s, 0], [-s, 0], [s, -s], [-s, -s], [s, s], [-s, s]];
           const nudge = fav ? ring8(19 * LS).concat(ring8(38 * LS)) : ring8(19 * LS);
           // 즐겨찾기가 아니면 CCTV끼리만 비켜 줌 (휴게소·충전소는 제자리 → 이름 왼쪽 → 아이콘만)
-          const canNudge = fav || isCam && r >= 4 && !hit(cb(false, false, 0, 0), p => p.cam || (o.ring && p.lm));
+          const canNudge = fav || isCam && r >= 4 && !hit(cb(false, false, 0, 0), p => p.cam || ((o.ring || gjCam) && p.lm));
           const tries = [];
           if (o.named) tries.push(cb(true, false, 0, 0), cb(true, true, 0, 0));
           if (o.named && canNudge) for (const [dx, dy] of nudge) tries.push(cb(true, false, dx, dy), cb(true, true, dx, dy));

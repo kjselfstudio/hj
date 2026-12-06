@@ -181,7 +181,7 @@
   const DEFAULT_MENUS = [
     { name: '광주', sub: '호남고속도로', items: [
       { find: '광주영업소', road: '호남', type: 'ex' },
-      { find: '산월', road: '호남', type: 'ex' }, { find: '동림', road: '호남', type: 'ex' },
+      { find: '산월', road: '호남', type: 'ex' }, { find: '반월', road: '호남', type: 'ex' }, { find: '동림', road: '호남', type: 'ex' },
       { find: '서광주', road: '호남', type: 'ex' }, { find: '용봉', road: '호남', type: 'ex' }, { find: '문흥', road: '호남', type: 'ex' },
     ] },
     // 위 [순환도로] 탭 (2026-12-05 추가). 광주교통정보센터 영상. once: 예전에 쓰던 휴대폰에도 한 번만 넣어 줌
@@ -7811,7 +7811,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-53'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-54'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
