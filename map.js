@@ -497,6 +497,12 @@
   .kk-nb b { font-weight: 800; }
   .kk-nb.dot { padding: 2px; gap: 0; }
   .kk-nb.dot b, .kk-nb.dot small { display: none; }
+  .kk-nb.shut { opacity: .62; } .kk-nb.shut small { color: #b91c1c; } /* 💊 지금 영업이 끝난 약국은 흐리게 */
+  /* 💊 영업시간 · 🚻 개방시간 줄 + 요일별 영업시간 */
+  .mv-kk .kk-pc .ad.ph { color: #111827; font-weight: 700; } .mv-kk .kk-pc .ad.wc-src { font-size: 11px; color: #9ca3af; }
+  .mv-kk .kk-pc .ph-wk { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px 8px; margin: 4px 0 2px; font-size: 11.5px; color: #4b5563; }
+  .mv-kk .kk-pc .ph-wk span { white-space: nowrap; } .mv-kk .kk-pc .ph-wk b { margin-right: 3px; color: #111827; } .mv-kk .kk-pc .ph-wk .on { color: #059669; font-weight: 800; }
+  .mv-kk .kk-pc .ph-wk span:last-child { grid-column: span 2; }
   .kk-nb::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--c); border-bottom: 0; }
   /* 👁 로드뷰: 화면 가득 */
   .mv-rv { position: absolute; inset: 0; z-index: 40; background: #111; touch-action: none; }
@@ -2788,9 +2794,11 @@
   try { Object.assign(kkOpt, JSON.parse(localStorage.getItem(KK_OPT_KEY) || '{}')); } catch {}
   kkOpt.rvl = false; // 🛣 로드뷰 길은 누르는 동작이 바뀌어서 앱을 열 때마다 꺼진 채로
   // 주변 찾기 [카카오 분류 코드, 아이콘, 버튼 글자, 핀 색]
-  const KK_NB = [['SW8', '🚇', '역', '#2f7bff'], ['PK6', '🅿', '주차', '#1d4ed8'], ['OL7', '⛽', '주유', '#e8590c'], ['CS2', '🏪', '편의점', '#0f9d58']];
+  //   WC 🚻 화장실은 카카오 분류가 없어서 공공데이터(toilet-data.js: 행정안전부 전국공중화장실표준데이터, 경로 지역만)에서 찾음
+  //   💊 약국은 카카오에서 찾고, 영업시간은 국립중앙의료원 약국 정보(app.js navKit.pharmNear)에서 같은 약국을 찾아 붙임
+  const KK_NB = [['WC', '🚻', '화장실', '#0284c7'], ['CS2', '🏪', '편의점', '#0f9d58'], ['PM9', '💊', '약국', '#059669'], ['SW8', '🚇', '역', '#2f7bff'], ['PK6', '🅿', '주차', '#1d4ed8'], ['OL7', '⛽', '주유', '#e8590c']];
   // ＋ 더보기를 누르면 둘째 줄에 나오는 분류
-  const KK_NB2 = [['FD6', '🍚', '식당', '#f97316'], ['CE7', '☕', '카페', '#8b5e3c'], ['AD5', '🏨', '숙박', '#7c3aed'], ['HP8', '🏥', '병원', '#dc2626'], ['PM9', '💊', '약국', '#059669'], ['BK9', '🏦', '은행', '#0e7490']];
+  const KK_NB2 = [['FD6', '🍚', '식당', '#f97316'], ['CE7', '☕', '카페', '#8b5e3c'], ['AD5', '🏨', '숙박', '#7c3aed'], ['HP8', '🏥', '병원', '#dc2626'], ['BK9', '🏦', '은행', '#0e7490']];
   const KK_Q = ['Q', '🔎', '', '#db2777']; // 🔎 이 근처에서 찾기 핀
   const kkAtMax = k => !!(W && fits[cur] && k >= kMax(cur) * 0.98);
   // 끝까지 확대했을 때 알려 주던 '더 확대하면 카카오 지도로 이어져요'는 뺌 (사용자 요청). 부르는 곳은 그대로 두고 아무것도 안 함
@@ -2911,7 +2919,8 @@
   // n: 카드를 새로 열 때마다 +1 (늦게 온 답이 다른 곳 카드에 그려지지 않게)
   const kkC = { n: 0, pl: null, car: null, bus: null };
   const sbC = { n: 0, pl: null, car: null, bus: null, s: null, lm: null }; // s = 🚇 역, lm = 랜드마크(HOME·자동차매매단지)
-  const cPl = p => ({ q: p.q, lat: +p.lat, lng: +p.lng, ad: p.ad || (p.addr && !/^지번 /.test(p.addr) ? p.addr : ''), cat: p.cat || '', tel: p.tel || '', url: p.url || '', kid: p.kid || '', cats: p.cats || '', road: p.road || '', jib: p.jib || '', sw: !!p.sw });
+  // wc: 🚻 공중화장실 자료 한 줄(toilet-data.js) · ph: 💊 약국 영업시간
+  const cPl = p => ({ q: p.q, lat: +p.lat, lng: +p.lng, ad: p.ad || (p.addr && !/^지번 /.test(p.addr) ? p.addr : ''), cat: p.cat || '', tel: p.tel || '', url: p.url || '', kid: p.kid || '', cats: p.cats || '', road: p.road || '', jib: p.jib || '', sw: !!p.sw, wc: p.wc || null, ph: p.ph || null });
   // 새 장소: 받아 둔 🚌이 있으면 바로, 🚗 시간 계산, 상세가 모자라면 카카오에서 채움
   function cSet(C, pl) {
     const n = ++C.n; C.pl = pl; C.car = C.me ? null : { st: 'load' }; C.bus = null;
@@ -2955,7 +2964,7 @@
   // 상세(전화·분류 전체·도로명/지번·카카오 장소 번호)가 없으면 카카오에서 같은 자리의 같은 이름을 찾아 채움 (없으면 주소만)
   // 🚇 역은 이름이 '강남역 2호선'처럼 달라서 지하철역 분류에서 가장 가까운 것
   async function cDetail(C, n) {
-    const p = C.pl; if (!p || p.url) return;
+    const p = C.pl; if (!p || p.url || p.wc) return; // 🚻 화장실은 공공데이터 주소 그대로 (카카오 장소가 아님)
     try { await kkLoad(); } catch { return; }
     if (n !== C.n) return;
     const K = window.kakao.maps, S = K.services;
@@ -3052,6 +3061,7 @@
     const l1 = [cats, km != null ? `내 위치에서 직선 ${km < 1 ? Math.round(km * 1000) + 'm' : fmtKm(km) + 'km'}` : ''].filter(Boolean).join(' · ');
     const road = p.road || (p.ad && !p.jib ? p.ad : ''), jib = p.jib && p.jib !== road ? p.jib : '';
     let h = l1 ? `<span class="ad">${escH(l1)}</span>` : '';
+    if (p.wc) h += wcHtml(p.wc); else if (p.pm) h += phHtml(p.ph); // 🚻 개방시간·칸 수 / 💊 영업시간
     if (road) h += `<span class="ad ra">${escH(road)}</span>`;
     if (jib) h += `<span class="ad ja">지번 ${escH(jib)}</span>`;
     // 카카오 상세: 카카오맵 앱의 그 장소 화면 (앱이 없으면 카카오 장소 웹 화면)
@@ -3101,7 +3111,7 @@
       head = `<b>🚇 ${escH(p.q)}</b><div class="sb-ln">${s.k.map(k => `<i style="background:${L[k][1]};color:${subInk(L[k][1])}">${escH(L[k][0])}</i>`).join('')}</div>`;
       links = links.replace(/<a class="ord-a[^"]*\bwk\b[^"]*"[^>]*>[^<]*<\/a>/g, ''); // 도보는 아래 큰 버튼으로
       extra = `<div class="sb-w"><a class="nv" href="${nvWalk(s)}" target="_blank" rel="noopener"><i>N</i>네이버 도보</a><a class="kk" href="${kkWalk(s)}" target="_blank" rel="noopener"><i>K</i>카카오 도보</a></div>`; // 🗺 상세지도보기는 위 👁 로드뷰 옆으로
-    } else head = `<b>📍 ${escH(p.q)}</b>`;
+    } else head = `<b>${p.wc ? '🚻' : p.pm ? '💊' : '📍'} ${escH(p.q)}</b>`;
     // 위: 그곳 정보(이름·주소·버튼) / 아래 색 띠: 내 위치에서 가는 길(🚗 시간·길찾기·도보·🚌)
     const go = car + links + extra + bus;
     pc.innerHTML = `${head}${kkInfo(p, a, sb)}${go ? `<div class="pc-go"><div class="pc-gh">🧭 내 위치에서 가는 길</div>${go}</div>` : ''}<button class="${sb ? 'sb-x' : 'x'}" data-pcb="x" aria-label="닫기">✕</button>`;
@@ -3168,18 +3178,109 @@
     if (kk.el) kk.el.querySelectorAll('[data-kn]').forEach(b => b.classList.remove('on'));
   }
   const kkDist = m => m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(1)}km`;
-  async function kkNear(code) {
-    if (kkNb.code === code) { kkNearClear(); return; }
+  // force: 같은 버튼이 켜져 있어도 지우지 않고 다시 찾기 (🔍 검색 창의 '내 주변' 버튼)
+  async function kkNear(code, force) {
+    if (kkNb.code === code && !force) { kkNearClear(); return; }
     kkNearClear();
     const K = window.kakao.maps, S = K.services, nb = KK_NB.concat(KK_NB2).find(x => x[0] === code), n = kkNb.n;
     kkNb.code = code; kk.el.querySelectorAll(`[data-kn="${code}"]`).forEach(b => b.classList.add('on'));
-    const c = kk.map.getCenter(), ps = new S.Places();
-    const ask = r => new Promise(ok => ps.categorySearch(code, (d, st) => ok(st === S.Status.OK ? d : []), { location: c, radius: r, sort: S.SortBy.DISTANCE, size: 15 }));
+    const c = kk.map.getCenter();
     let d = [];
-    for (const r of [1000, 3000, 10000]) { d = await ask(r); if (n !== kkNb.n) return; if (d.length) break; }
-    if (!d.length) { toast(`${nb[1]} 10km 안에 ${nb[2]} 없어요`); kkNearClear(); return; }
+    if (code === 'WC') { // 🚻 공중화장실: 앱에 넣은 공공데이터에서 가까운 순 (1km → 3km → 10km, 30곳까지)
+      if (!window.TOILET_DATA) toast('🚻 화장실 자료 받는 중…');
+      let T; try { T = await wcLoad(); } catch { if (n === kkNb.n) { toast('🚻 화장실 자료를 받지 못했어요 · 인터넷 연결을 확인해 주세요'); kkNearClear(); } return; }
+      if (n !== kkNb.n) return;
+      const lat0 = c.getLat(), lng0 = c.getLng(), kx = 111320 * Math.cos(lat0 * Math.PI / 180), all = [];
+      for (const r of T.rows) { const dy = (r[0] - lat0) * 111320, dx = (r[1] - lng0) * kx; if (Math.abs(dy) > 10000 || Math.abs(dx) > 10000) continue; all.push([Math.hypot(dx, dy), r]); }
+      all.sort((a, b) => a[0] - b[0]);
+      for (const R of [1000, 3000, 10000]) { d = all.filter(x => x[0] <= R).slice(0, 30); if (d.length) break; }
+      d = d.map(([m, r]) => ({ place_name: r[2], x: r[1], y: r[0], distance: m, road_address_name: r[3], address_name: '', category_name: r[9] === 1 ? '개방화장실' : '공중화장실', phone: '', place_url: '', id: '', _wc: r }));
+      if (!d.length) { toast('🚻 10km 안에 화장실 자료가 없어요 (수도권·충청·전라·광주 자료만 있어요)'); kkNearClear(); return; }
+    } else {
+      const ps = new S.Places();
+      const ask = r => new Promise(ok => ps.categorySearch(code, (d, st) => ok(st === S.Status.OK ? d : []), { location: c, radius: r, sort: S.SortBy.DISTANCE, size: 15 }));
+      for (const r of [1000, 3000, 10000]) { d = await ask(r); if (n !== kkNb.n) return; if (d.length) break; }
+      if (!d.length) { toast(`${nb[1]} 10km 안에 ${nb[2]} 없어요`); kkNearClear(); return; }
+    }
     kkPins(d, nb, c);
     toast(`${nb[1]} 가까운 ${nb[2]} ${d.length}곳 · 가까운 순 (가운데 기준 ${kkDist(+d[0].distance)}부터)`);
+    if (code === 'PM9') kkPharm(d, c, n); // 💊 영업시간은 받는 대로 핀·카드에
+  }
+  // 🚻 화장실 자료(toilet-data.js, 약 1.8MB)는 처음 누를 때만 받음. 지도 파일과 같은 버전 번호를 붙여서 새 자료를 올리면 새로 받음
+  let wcP = null;
+  function wcLoad() {
+    if (window.TOILET_DATA) return Promise.resolve(window.TOILET_DATA);
+    if (wcP) return wcP;
+    wcP = new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = 'toilet-data.js?v=' + encodeURIComponent(window.MAP_VER || '');
+      s.onload = () => window.TOILET_DATA ? ok(window.TOILET_DATA) : no(new Error('data'));
+      s.onerror = () => no(new Error('load'));
+      document.head.appendChild(s);
+    });
+    wcP.catch(() => { wcP = null; });
+    return wcP;
+  }
+  // ---------- 💊 약국 영업시간 (국립중앙의료원 약국 정보: 공공데이터포털 '전국 약국 정보 조회 서비스' 활용신청이 되어 있어야 받아짐) ----------
+  //   카카오에서 찾은 약국과 이름이 같고 가까운(150m) 약국, 또는 아주 가까운(30m) 약국을 같은 곳으로 봄
+  const phT = s => { s = String(s || '').replace(/\D/g, ''); if (s.length < 3) return ''; s = s.padStart(4, '0'); let h = +s.slice(0, 2); const nx = h >= 24; if (nx) h -= 24; return `${nx ? '다음날 ' : ''}${String(h).padStart(2, '0')}:${s.slice(2)}`; };
+  // 오늘(공휴일 빼고 요일) 문 여는 시간 [시작, 끝] → { txt: '오늘 09:00~21:00', open: true/false/null }
+  function phToday(ph) {
+    let s = ph.start, e = ph.end;
+    if ((!s || !e) && ph.week) { const w = ph.week[(new Date().getDay() + 6) % 7]; if (w) [s, e] = w; }
+    if (!s || !e) return { txt: '', open: null };
+    const d = new Date(), t = d.getHours() * 100 + d.getMinutes(), a = +s, b = +e;
+    const open = b > 2400 ? (t >= a || t < b - 2400) : b > a ? (t >= a && t < b) : (t >= a || t < b);
+    return { txt: `오늘 ${phT(s)}~${phT(e)}`, open };
+  }
+  let phNoAuth = false;
+  async function kkPharm(d, c, n) {
+    const nk = window.navKit; if (!nk || !nk.pharmNear) return;
+    let list;
+    try { list = await nk.pharmNear(c.getLat(), c.getLng()); }
+    catch (e) {
+      if (n !== kkNb.n) return;
+      d.forEach(p => { p._ph = { err: e.message === 'noauth' ? 'noauth' : 'err' }; });
+      if (e.message === 'noauth' && !phNoAuth) { phNoAuth = true; toast('💊 영업시간은 공공데이터포털에서 \'약국 정보 조회 서비스\' 활용신청을 하면 나와요'); }
+      return;
+    }
+    if (n !== kkNb.n) return;
+    const nm = s => String(s || '').replace(/\s+/g, '').replace(/약국$/, '');
+    const dist = (p, q) => Math.hypot((p.lat - q.lat) * 111320, (p.lng - q.lng) * 111320 * Math.cos(p.lat * Math.PI / 180));
+    for (const p of d) {
+      const at = { lat: +p.y, lng: +p.x };
+      let m = list.find(q => nm(q.name) === nm(p.place_name) && dist(at, q) < 150);
+      if (!m) { const near = list.map(q => [dist(at, q), q]).sort((a, b) => a[0] - b[0])[0]; if (near && near[0] < 30) m = near[1]; }
+      p._ph = m ? { ...m } : { none: true };
+      const t = m ? phToday(p._ph) : null, sm = p._el && p._el.querySelector('small');
+      if (sm && t && t.open != null) { sm.textContent = `${kkDist(+p.distance)} · ${t.open ? '영업 중' : '영업 끝'}`; p._el.classList.toggle('shut', !t.open); }
+    }
+    if (kkC.pl && kkC.pl.phRef) { const p = d.find(x => x === kkC.pl.phRef); if (p) { kkC.pl.ph = p._ph; phWeekGet(kkC.pl); cPaint(kkC); } }
+  }
+  // 카드를 열면 요일별 영업시간도 (한 번 받은 약국은 기억)
+  const phWeekMem = new Map();
+  function phWeekGet(pl) {
+    const ph = pl.ph, nk = window.navKit; if (!ph || !ph.hpid || ph.week || !nk || !nk.pharmWeek) return;
+    if (phWeekMem.has(ph.hpid)) { ph.week = phWeekMem.get(ph.hpid); return; }
+    nk.pharmWeek(ph.hpid).then(w => { phWeekMem.set(ph.hpid, w); ph.week = w; if (kkC.pl === pl) cPaint(kkC); }, () => {});
+  }
+  // 카드 안 약국·화장실 정보 줄
+  function phHtml(ph) {
+    if (!ph) return '<span class="ad">🕘 영업시간 받는 중…</span>';
+    if (ph.err) return `<span class="ad">🕘 ${ph.err === 'noauth' ? '영업시간: 공공데이터포털 \'약국 정보 조회 서비스\' 활용신청 후 나와요' : '영업시간을 받지 못했어요'}</span>`;
+    if (ph.none) return '<span class="ad">🕘 영업시간 정보가 없는 약국이에요</span>';
+    const t = phToday(ph);
+    let h = `<span class="ad ph">${t.open == null ? '🕘 오늘 영업시간 정보 없음' : `${t.open ? '🟢 지금 영업 중' : '🔴 지금은 영업 끝'} · ${escH(t.txt)}`}</span>`;
+    if (ph.week) {
+      const D = ['월', '화', '수', '목', '금', '토', '일', '공휴일'], today = (new Date().getDay() + 6) % 7;
+      h += `<div class="ph-wk">${D.map((n, i) => { const w = ph.week[i]; return `<span class="${i === today ? 'on' : ''}"><b>${n}</b>${w ? `${phT(w[0])}~${phT(w[1])}` : '휴무'}</span>`; }).join('')}</div>`;
+    }
+    return h;
+  }
+  function wcHtml(r) {
+    const fl = r[5], tags = [fl & 1 ? '♿ 장애인 화장실' : '', fl & 2 ? '🔔 비상벨' : '', fl & 4 ? '👶 기저귀 교환대' : '', fl & 8 ? '📹 입구 CCTV' : '', fl & 16 ? '남녀 공용' : ''].filter(Boolean);
+    const cnt = r[6] + r[7] + r[8] ? `🚹 대변기 ${r[6]} · 소변기 ${r[7]}  🚺 대변기 ${r[8]}` : '';
+    return `<span class="ad ph">🕘 ${r[4] ? escH(r[4]) : '개방시간 정보 없음'}</span>${cnt ? `<span class="ad">${cnt}</span>` : ''}${tags.length ? `<span class="ad">${tags.join(' · ')}</span>` : ''}<span class="ad wc-src">공공데이터(행정안전부) 기준이라 실제와 다를 수 있어요</span>`;
   }
   // 핀이 빽빽하면: 가까운 순으로 이름표를 붙이고, 앞 이름표와 겹치는 핀은 아이콘만 (확대·이동이 끝날 때마다 다시)
   function kkNbLayout() {
@@ -3213,11 +3314,14 @@
     kkNb.pins = d.map(p => {
       const e = document.createElement('div'); e.className = 'kk-nb'; e.style.setProperty('--c', nb[3]);
       const nm = code === 'SW8' ? p.place_name.replace(/\s+\S*호선$|\s+\S*선$/, '') : p.place_name;
-      e.innerHTML = `<span>${nb[1]}</span><b>${escH(nm)}</b><small>${kkDist(+p.distance)}</small>`;
-      e.dataset.w = 40 + [...nm].length * 13 + 42; // 이름표 폭 어림 (겹침 계산용)
+      const w24 = p._wc && /24\s*시/.test(p._wc[4]) ? ' · 24시' : ''; // 🚻 24시간 개방이면 이름표에도
+      e.innerHTML = `<span>${nb[1]}</span><b>${escH(nm)}</b><small>${kkDist(+p.distance)}${w24}</small>`;
+      e.dataset.w = 40 + [...nm].length * 13 + 42 + (w24 ? 30 : 0); // 이름표 폭 어림 (겹침 계산용)
+      p._el = e; // 💊 영업시간을 받으면 이름표 글자를 바꿈
       e.addEventListener('click', ev => {
         ev.stopPropagation();
-        const pl = cPl({ q: p.place_name, lat: +p.y, lng: +p.x, ad: p.road_address_name || p.address_name || '', cat: (p.category_name || '').split('>').pop().trim(), tel: p.phone || '', url: p.place_url || '', kid: p.id || '', cats: p.category_name || '', road: p.road_address_name || '', jib: p.address_name || '' });
+        const pl = cPl({ q: p.place_name, lat: +p.y, lng: +p.x, ad: p.road_address_name || p.address_name || '', cat: (p.category_name || '').split('>').pop().trim(), tel: p.phone || '', url: p.place_url || '', kid: p.id || '', cats: p.category_name || '', road: p.road_address_name || '', jib: p.address_name || '', wc: p._wc, ph: p._ph });
+        if (code === 'PM9') { pl.pm = true; pl.phRef = p; phWeekGet(pl); } // 💊 영업시간 (아직 안 왔으면 오는 대로 카드에)
         kk.follow = false; kkPin(pl); cSet(kkC, pl);
       });
       return new K.CustomOverlay({ position: new K.LatLng(+p.y, +p.x), content: e, xAnchor: 0.5, yAnchor: 1, zIndex: 5, clickable: true, map: kk.map });
@@ -3912,6 +4016,19 @@
     },
     // 🔍 검색 창에서 고른 곳 { q, lat, lng, addr, cat, tel, url, kid, cats, road, jib }
     search(p) { if (built) srchGo(p); },
+    // 🔍 검색 창의 '내 주변' 🚻 화장실 · 🏪 편의점 · 💊 약국: 내 위치로 카카오 지도를 열고 그 분류를 가까운 순으로
+    near(code) {
+      if (!built) return;
+      const run = () => { if (kk.on && kk.map) kkNear(code, true); };
+      goMe(() => {
+        if (!me) return;
+        const p = { q: '내 위치', lat: me.lat, lng: me.lng, me: true };
+        if (kk.on && kk.map) { kkPlace(p); setTimeout(run, 350); return; }
+        kkOpen(W / 2, H / 2, p).then(() => setTimeout(run, 600)); // 카카오 지도가 내 위치로 옮겨 간 뒤에 찾기
+      });
+    },
+    // 지금 내 위치 (없으면 null): 충전소·휴게소 창의 티맵 길찾기 출발지
+    myPos() { return me ? { lat: me.lat, lng: me.lng } : null; },
     // 내 위치 카드의 📤 위치 보내기: 도구 화면의 위치 보내기와 같음 (GPS 새로 받아 보내기 창)
     sendMe() { if (built) sendMe(); },
     traffic() { drawTraffic(); }, // 정체 자료가 새로 오면 index.html이 부름

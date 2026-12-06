@@ -4691,7 +4691,7 @@
   //   "광주 날씨" · "여기 날씨" · "정읍 휴게소" · "행담도 충전소" · "판교 CCTV" · "근처 휴게소 30킬로"
   //   "내 반경 50km" · "내 위치 전송" · "네비" · "지도" · "교통" · "도구" · "사고" · "정체" · "CCTV" · "설정"
   // =====================================================================
-  const VC_EX = ['광주 날씨', '정읍 휴게소', '근처 충전소', '내 반경 50km', '내 위치 전송', '네비', '블박 녹화'];
+  const VC_EX = ['광주 날씨', '정읍 휴게소', '근처 충전소', '근처 CCTV', '호남고속도로', '순환도로', '서광주 CCTV', '삼화온천까지 네비로', '집으로 가자', '주변 화장실', '맛집', '내 위치', '내 위치 전송', '블박 녹화', '녹화 중지', '거울', '돋보기', '글자 읽기', 'adb', '광주 송정역'];
   const VC_TN = { food: '휴게소', ev: '충전소', cctv: 'CCTV' };
   const vc = { rec: null, run: 0 };
   // 설정 '🔊 음성 명령 대답' (처음엔 꺼짐. 켜기를 누른 폰만 켜짐)
@@ -4776,13 +4776,21 @@
     const run = ++vc.run;
     let cmd = vcParse(text);
     if (!cmd) for (const a of alts || []) if ((cmd = vcParse(a))) { text = a; break; }
+    // 메뉴(블박·날씨·휴게소·네비…)가 아닌 말은 지도 🔍 장소·주소 검색으로 ("광주 송정역" → 지도 검색 창에 후보)
+    //   단, 아는 CCTV 이름이면("서광주", "산월IC") CCTV 검색 (CCTV 인증키가 있을 때)
+    if (!cmd) {
+      const q = vcPlaceQ(text);
+      if (q.length >= 2 && state.key && vcCamHit(q)) cmd = { label: `'${q}' CCTV를 검색할게요`, run: () => vcSearch('cctv', q) };
+      else if (q.length >= 2) cmd = { label: `'${q}' 지도에서 찾을게요`, run: () => vcPlace(q, alts) };
+    }
     $('#vcTxt').textContent = text;
     if (!cmd) { vcState('err', '잘 못 알아들었어요. 아래처럼 말해 보세요', null); vcBuzz(true); vcSay('잘 못 들었어요'); return; }
     vcState('ok', '✅ ' + cmd.label, null); vcBuzz(false);
     setTimeout(() => {
       if (run !== vc.run) return;
       vcClose();
-      Promise.resolve().then(cmd.run).then(s => { if (s) vcSay(s); }, e => { const m = (e && e.message) || '하지 못했어요'; vcToast('⚠ ' + m); vcSay(m); });
+      // 대답: 소리(설정에서 켰을 때) + 화면 아래 글자 ("경로에 사고 2건 있어요" · "삼화온천까지 차로 약 11분이에요")
+      Promise.resolve().then(cmd.run).then(s => { if (s) { vcSay(s); vcToast('🎤 ' + s); } }, e => { const m = (e && e.message) || '하지 못했어요'; vcToast('⚠ ' + m); vcSay(m); });
     }, 650);
   }
   if (VOICE_OK) {
@@ -4816,6 +4824,30 @@
     const km = d => Math.min(100, Math.max(5, num || d));
     // 1. 내 위치 보내기
     if (/위치/.test(T) && /전송|보내|공유/.test(T)) return { label: '내 위치 보내기를 열게요', run: vcSendMe };
+    // 길 안내: "삼화온천까지 도보로 알려줘" · "삼화온천 대중교통" · "삼화온천까지 네비로" · "삼화온천 가는 길" · "삼화온천까지 가자"
+    //   (방법 말 뒤에는 '로·알려 줘·가자' 같은 끝말만 → '광주 버스터미널'은 장소 검색으로)
+    const HOW = '(도보|걸어서|걸어|대중교통|버스|지하철|전철|네비|내비|차로|자동차|운전|길\\s*안내|길\\s*찾기|가는\\s*길)';
+    const END = '(?:로|으로)?\\s*(?:가는\\s*(?:길|방법))?\\s*(?:좀\\s*)?(?:알려\\s*줘|안내\\s*(?:해\\s*줘)?|가자|가기|찾아\\s*줘|보여\\s*줘|해\\s*줘|얼마나\\s*걸려)?\\s*$';
+    const rm = t.match(new RegExp(`^(.+?)\\s*(?:까지|으로|로|에|쪽으로)?\\s*${HOW}${END}`)) || t.match(/^(.+?)\s*까지\s*(?:가자|가\s*줘|가는\s*길|알려\s*줘|안내\s*(?:해\s*줘)?|얼마나\s*걸려)?$/)
+      || t.match(/^(.+?)\s*(?:으로|로)?\s*(?:가자|가\s*줘|가는\s*길(?:\s*알려\s*줘)?|안내\s*해\s*줘)$/); // "집으로 가자" · "광주송정역 가는 길"
+    if (rm) {
+      const dest = vcPlaceQ(rm[1]).replace(/\s*(까지|으로|에서|에)$/, '').trim(), m2 = rm[2] || '';
+      if ((dest.length >= 2 || dest === '집') && !/^(내|나|여기|지금|내위치)$/.test(dest.replace(/\s/g, ''))) {
+        const how = /도보|걸어/.test(m2) ? 'walk' : /대중|버스|지하철|전철/.test(m2) ? 'bus' : 'car';
+        return { label: `${dest}까지 ${{ walk: '걸어가는', bus: '대중교통', car: '차로 가는' }[how]} 길을 찾을게요`, run: () => vcRoute(dest, how) };
+      }
+    }
+    // 새 기능: 🪞 거울 · 🔍 돋보기(블박 화면에서 카메라를 켠 뒤) · 🔤 글자 읽기(OCR) · 🔧 adb ('블박 돋보기'도 블박보다 먼저)
+    if (/거울|셀카|얼굴/.test(T)) return { label: '거울을 열게요', run: () => vcMag('mir') };
+    if (/돋보기|돋보끼|확대경/.test(T)) return { label: '돋보기를 열게요', run: () => vcMag('bb') };
+    if (/ocr|오씨알|오시알|글자읽|글씨읽|문자인식|글자인식|사진글자/.test(T)) return { label: '글자 읽기(OCR)를 열게요', run: () => { vcClean(); ocrOpen(); return '글자 읽기 열었어요'; } };
+    if (/adb|에이디비|에이디피|무선디버깅|디버깅|7777|칠칠칠칠/.test(T)) return { label: 'adb 7777을 열게요', run: () => { vcClean(); adbOpen(); return 'adb 열었어요'; } };
+    // 블박 녹화 중지 · 녹화 목록 · 화면 보호 ('녹화'가 든 말이라 아래 블박 녹화 시작보다 먼저)
+    if (/(녹화|블박|촬영).*(중지|정지|멈춰|멈춤|그만|끝내|꺼|종료|스톱)/.test(T)) return { label: '녹화를 멈출게요', run: vcBbStop };
+    if (/녹화목록|녹화파일|녹화영상|녹화본|녹화한거|녹화된거|블박영상|블박목록/.test(T)) return { label: '녹화 목록을 열게요', run: vcBbList };
+    if (/화면보호|화면꺼|화면끄|화면검게|화면어둡게/.test(T)) return { label: '화면 보호를 켤게요', run: vcBbDim };
+    // 경로 날씨 브리핑 읽기 ("날씨 브리핑", "브리핑 읽어 줘")
+    if (/브리핑|브리팅/.test(T)) return { label: '경로 날씨 브리핑을 읽을게요', run: vcBrief };
     // 블박: '블박·블랙박스'는 화면만, '… 녹화'면 열고 바로 녹화 ('카메라'가 들어 있어도 CCTV보다 먼저)
     if (/블박|불박|블팍|블랙박스|블렉박스|블래박스|블랙박/.test(T)) {
       const rec = /녹화|촬영|시작|켜/.test(T);
@@ -4837,6 +4869,23 @@
       const rest = T.replace(/날씨|기온|온도|어때|알려줘|보여줘|오늘|내일|지금/g, '');
       return { label: '날씨 화면을 열게요', run: () => vcWeatherView(rest.length >= 2 ? `${rest}는 날씨 지점에 없어요` : '날씨 화면이에요') };
     }
+    // 🍽 맛집: 지도의 맛집 버튼(네이버 지도 맛집 목록). '휴게소 맛집'이면 아래 휴게소 🔥 맛집 칩
+    if (/맛집|맛있는/.test(T) && type !== 'food') return { label: '맛집 목록을 열게요', run: vcMj };
+    // 휴게소 거르기: "휴게소 맛집" · "휴게소 세차" · "LPG 휴게소" · "휴게소 약국" → 휴게소 화면 + 그 칩
+    const ff = [[/맛집|맛있는/, 'pick', '맛집'], [/세차/, 'wash', '세차'], [/정비|카센터/, 'car', '정비'], [/공기주입|타이어공기/, 'air', '공기주입기'], [/lpg|엘피지|엘피쥐/, 'lpg', 'LPG'], [/샤워|수면실/, 'rest', '샤워·수면'], [/atm|에이티엠|현금인출/, 'atm', 'ATM']].find(([re]) => re.test(T))
+      || (type === 'food' && /약국/.test(T) ? [0, 'pharm', '약국'] : null);
+    if (ff && (!type || type === 'food')) return { label: `휴게소 ${vcJo(ff[2], '을', '를')} 보여 줄게요`, run: () => vcFood(ff[1], ff[2]) };
+    // CCTV 위 버튼 [호남고속도로 | 순환도로 | 하행 | 상행] · 직접 만든 메뉴 이름 ("호남고속도로", "순환도로 CCTV", "서울 하행", "출근길")
+    if (!type || type === 'cctv') {
+      const T2 = T.replace(/cctv|씨씨티비|시시티비|씨씨tv|카메라|메뉴|보여줘|열어줘|열어|화면/g, '');
+      const hi = honamMenu(), ri = ringMenu();
+      if (hi >= 0 && /호남/.test(T2)) return { label: '호남고속도로 CCTV를 열게요', run: () => vcMenu('m' + hi, '호남고속도로예요') };
+      if (ri >= 0 && /순환/.test(T2)) return { label: '순환도로 CCTV를 열게요', run: () => vcMenu('m' + ri, '순환도로예요') };
+      const dm = T2.match(/^(서울|인천|수원)?(하행|상행)$/);
+      if (dm) { const d = dm[2] === '상행' ? 'up' : 'down'; return { label: `${dm[1] ? dm[1] + ' ' : ''}${dm[2]} CCTV를 열게요`, run: () => vcCdir(d, dm[1]) }; }
+      const mi = state.menus.findIndex((m, i) => i !== hi && i !== ri && T2 && m.name.replace(/\s/g, '').toLowerCase() === T2);
+      if (mi >= 0) return { label: `${state.menus[mi].name} 메뉴를 열게요`, run: () => vcMenu('m' + mi, `${state.menus[mi].name}예요`) };
+    }
     // 4. 휴게소·충전소·CCTV + 이름 → 그 검색 창에서 검색. 이름이 없으면 그 화면으로
     if (type) {
       const name = vcName(t);
@@ -4844,10 +4893,16 @@
       return type === 'cctv' ? { label: 'CCTV 화면을 열게요', run: () => vcGo('cctv', 'CCTV 열었어요') }
         : { label: `${VC_TN[type]} 화면을 열게요`, run: () => vcGo(type, `${VC_TN[type]} 열었어요`) };
     }
+    // 지도 내 주변: 화장실·편의점·약국·주유소·주차장 → 내 위치로 카카오 지도 + 가까운 순 핀
+    const nb = [[/화장실|화장질/, 'WC', '화장실을'], [/편의점/, 'CS2', '편의점을'], [/약국/, 'PM9', '약국을'], [/주유소/, 'OL7', '주유소를'], [/주차장/, 'PK6', '주차장을']].find(([re]) => re.test(T));
+    if (nb) return { label: `내 주변 ${nb[2]} 찾을게요`, run: () => vcNearPlace(nb[1], nb[2].slice(0, -1)) };
+    // 내 위치: 지도에서 지금 있는 곳 카드 ("내 위치", "여기 어디야", "현재 위치")
+    if (/내위치|나의위치|현재위치|지금위치|여기어디|내가어디|^위치$|^여기$/.test(T)) return { label: '내 위치를 보여 줄게요', run: vcMeHere };
     // 5. 화면 이동
     if (/네비|내비|길찾기|오더/.test(T)) return { label: '네비를 열게요', run: () => vcGo('ord', '네비 열었어요') };
-    if (/사고/.test(T)) return { label: '사고 화면을 열게요', run: () => vcGo('inc', '사고 정보예요') };
-    if (/정체|막히|밀리/.test(T)) return { label: '정체 화면을 열게요', run: () => vcGo('jam', '정체 정보예요') };
+    // 사고·정체: 화면을 열고 친구 경로(서울·인천·수원 ↔ 광주)에 몇 건인지 대답 ("사고 있나 확인해 줘")
+    if (/사고/.test(T)) return { label: '경로 사고를 확인할게요', run: () => vcRoad('inc') };
+    if (/정체|막히|밀리/.test(T)) return { label: '경로 정체를 확인할게요', run: () => vcRoad('jam') };
     if (/교통/.test(T)) return { label: '지도 교통을 열게요', run: () => vcMapOpen('traffic', '교통 지도예요') };
     if (/도구/.test(T)) return { label: '지도 도구를 열게요', run: () => vcMapOpen('tool', '도구 열었어요') };
     if (/지도/.test(T)) return { label: '지도를 열게요', run: () => vcGo('map', '지도 열었어요') };
@@ -4876,6 +4931,129 @@
     else { setMode('bb'); window.scrollTo(0, 0); }
     return rec ? '' : '블박 열었어요'; // 녹화는 시작될 때 '녹화를 시작합니다'라고 말함
   }
+  // 지도 🍽 맛집 버튼을 대신 누름. 말한 뒤 시간이 지나 크롬이 네이버 지도 앱 열기를 막으면 버튼이 반짝 → 손으로 한 번
+  async function vcMj() {
+    await vcMap(mapTabView && mapTabView !== 'weather' ? mapTabView : 'traffic');
+    mapSheetClose(true);
+    const b = $('#mapBox [data-l="mj"]');
+    if (!b) throw new Error('맛집 버튼을 찾지 못했어요');
+    b.classList.remove('vc-flash'); void b.offsetWidth; b.classList.add('vc-flash');
+    b.click();
+    vcToast('🍽 네이버 지도가 안 열리면 반짝이는 맛집 버튼을 눌러 주세요');
+    return '';
+  }
+  // 사고·정체 화면 + 경로 위 건수 (자료가 12초 안에 안 오면 '열었어요'만)
+  async function vcRoad(m) {
+    vcGo(m, '');
+    let n = null; try { n = (await vcWait(() => { const c = roadCounts(); return c[m] != null ? c : null; }, 12000, 300))[m]; } catch {}
+    if (n == null) return m === 'inc' ? '사고 화면 열었어요' : '정체 화면 열었어요';
+    return m === 'inc' ? (n ? `경로에 사고·통제 ${n}건 있어요` : '지금 경로에 사고 소식은 없어요') : (n ? `경로에 정체 ${n}곳 있어요` : '지금 경로에 큰 정체는 없어요');
+  }
+  // 받침에 맞는 조사 ('세차를'·'맛집을', 영어는 '를')
+  const vcJo = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b); };
+  function vcFood(f, nm) {
+    vcClean(); setMode('food'); window.scrollTo(0, 0);
+    food.filter = f; renderFoodMenus(); foodPaint();
+    return `휴게소 ${vcJo(nm, '이에요', '예요')}`;
+  }
+  async function vcBbStop() {
+    vcClean();
+    if (!bb.seg) return '지금은 녹화 중이 아니에요';
+    bbSay('녹화를 중지합니다'); await bbRecStop(); return '';
+  }
+  async function vcBbList() {
+    vcClean();
+    if (bb.seg) throw new Error('녹화 중에는 목록을 열 수 없어요. 녹화를 멈춘 뒤 말해 주세요');
+    if (state.mode !== 'bb') { setMode('bb'); window.scrollTo(0, 0); }
+    await vcWait(() => bb.open, 15000, 200);
+    await bbListOpen(); return '녹화 목록이에요';
+  }
+  function vcBbDim() {
+    vcClean();
+    if (state.mode !== 'bb' || !bb.seg) throw new Error('화면 보호는 블박 녹화 중에만 돼요');
+    bbDimOn(true); return '';
+  }
+  async function vcBrief() {
+    await vcMap(mapTabView && mapTabView !== 'weather' ? mapTabView : 'traffic');
+    brfRouteOpen();
+    await brfLoad('route');
+    if (!brfSpeaking) brfSay(brfBuild('route').say);
+    return ''; // 브리핑을 바로 읽음 (대답은 안 함)
+  }
+  // CCTV 메뉴 화면 (호남고속도로·순환도로·내 메뉴)
+  function vcMenu(v, say) { vcClean(); setMode('cctv'); setView(v); window.scrollTo(0, 0); return say; }
+  // CCTV [하행 | 상행]: 말한 출발지(없으면 마지막에 본 출발지)의 마지막 경로
+  function vcCdir(d, org) {
+    vcClean(); setMode('cctv');
+    cctvDir = d; store.set('cctv.dir', d);
+    const cur = !isMenuView() && !isHome() ? route() : null;
+    const o = org || (cur ? cur.from : ORIGINS.includes(store.str('cctv.org')) ? store.str('cctv.org') : ORIGINS[0]);
+    const id = EV_ROUTES.some(r => r.id === lastRoute[o] && r.from === o) ? lastRoute[o] : EV_ROUTES.find(r => r.from === o).id;
+    setView('r:' + id); window.scrollTo(0, 0);
+    return `${o} ${d === 'up' ? '상행' : '하행'}이에요`;
+  }
+  // 지도 내 주변 화장실·편의점·약국·주유소·주차장
+  async function vcNearPlace(code, nm) {
+    await vcMap(mapTabView && mapTabView !== 'weather' ? mapTabView : 'traffic');
+    mapSheetClose(true); MapView.near(code);
+    return `가까운 ${nm}이에요`;
+  }
+  async function vcMeHere() {
+    await vcMap(mapTabView && mapTabView !== 'weather' ? mapTabView : 'traffic');
+    mapSheetClose(true); if (MapView.meHere) MapView.meHere();
+    return '내 위치예요';
+  }
+  // 길 안내: 카카오에서 그곳을 찾아(첫 후보) 지도 장소 카드를 열고
+  //   car: 🚗 예상 시간을 말하고 [카카오·네이버·티맵] 버튼 반짝 / bus: 🚌 대중교통 바로조회까지 / walk: 도보 버튼 반짝
+  //   (다른 앱은 손으로 눌러야 열림: 크롬이 말로 한 뒤 몇 초 지나 다른 앱을 여는 것을 막음)
+  async function vcRoute(dest, how) {
+    await vcMap(mapTabView && mapTabView !== 'weather' ? mapTabView : 'traffic');
+    mapSheetClose(true);
+    // '집'·'매매단지'는 검색 창 맨 위 🏠 집 · 🚗 엠플러스광주 자리 그대로
+    const hk = dest.replace(/\s/g, '');
+    let p = /^(집|우리집|자택)$/.test(hk) ? HOME : /매매단지|엠플러스/.test(hk) ? CARLOT : null;
+    if (!p) {
+      const qs = [dest, ...soundAlikes(dest)].slice(0, 4);
+      let list = []; try { list = await kkSuggestMany(qs); } catch {}
+      if (!list.length) return vcPlace(dest, []); // 못 찾으면 검색 창에 넣어 둠
+      p = list[0];
+      store.set(OSH_RECENT, [slimPlace(p), ...placeList(OSH_RECENT).filter(r => placeKey(r) !== placeKey(p))].slice(0, OSH_MAX));
+    }
+    MapView.search({ ...p, lat: +p.lat, lng: +p.lng });
+    const card = () => [...document.querySelectorAll('.pc-go')].map(g => g.parentElement).find(e => !e.hidden && e.offsetParent);
+    const flash = sel => setTimeout(() => { const c = card(); if (c) c.querySelectorAll(sel).forEach(a => { a.classList.remove('vc-flash'); void a.offsetWidth; a.classList.add('vc-flash'); }); }, 150);
+    let c; try { c = await vcWait(card, 15000, 200); } catch { return `${p.q} 장소 카드를 못 열었어요`; }
+    // 🚗 시간(계산 중… 이 끝날 때까지 8초)
+    let carTxt = '';
+    try { carTxt = await vcWait(() => { const l = [...(card() || c).querySelectorAll('.ln')].find(x => /🚗/.test(x.textContent)); return l && !/계산 중/.test(l.textContent) ? l.textContent : null; }, 8000, 250); } catch {}
+    const mins = (carTxt.match(/약\s*([^·]+?)\s*·/) || [])[1] || '';
+    if (how === 'bus') {
+      const b = (card() || c).querySelector('[data-pcb=bus]');
+      if (!b) { flash('.ord-a.pub'); return `${p.q} 대중교통 버튼을 눌러 주세요`; }
+      b.click();
+      try { await vcWait(() => { const e = card(); return e && !/대중교통 찾는 중/.test(e.textContent) && e.querySelector('.kb, .ln.err, .ln') && !e.querySelector('[data-pcb=bus]') ? e : null; }, 15000, 300); } catch {}
+      const e = card(), t = e ? e.textContent : '';
+      return /걸어갈 만큼/.test(t) ? `${p.q}는 걸어갈 만큼 가까워요` : e && e.querySelector('.kb') ? `${p.q}까지 대중교통 경로예요` : `${p.q} 대중교통을 못 찾았어요`;
+    }
+    if (how === 'walk') { flash('.pc-go .ord-a.wk, .pc-go .sb-w a'); return `${p.q} 찾았어요. 도보 버튼을 눌러 주세요`; }
+    flash('.pc-go .ord-a:not(.wk):not(.pub)');
+    return mins ? `${p.q}까지 차로 약 ${mins}이에요` : `${p.q} 찾았어요`;
+  }
+  // 말한 이름이 아는 CCTV 이름에 들어 있으면 (서광주·산월IC…) 지도 대신 CCTV 검색
+  function vcCamHit(q) {
+    const k = q.replace(/\s/g, '').toLowerCase(); if (k.length < 2) return false;
+    const names = [...state.stars.map(s => s.name), ...state.menus.flatMap(m => m.items.map(it => it.find || it.name)), ...(indexList('ex') || []).map(c => c.name)];
+    return names.some(n => String(n || '').replace(/\s/g, '').toLowerCase().includes(k));
+  }
+  // 🪞 거울·🔍 돋보기: 블박 화면을 열고 카메라가 켜지면 그 화면으로 (녹화 중이면 magOpen이 멈출지 물어봄)
+  async function vcMag(mode) {
+    vcClean();
+    if (mag.on) return '';
+    if (state.mode !== 'bb') { setMode('bb'); window.scrollTo(0, 0); }
+    await vcWait(() => bb.open, 15000, 200);
+    await magOpen(mode);
+    return mode === 'mir' ? '거울 열었어요' : '돋보기 열었어요';
+  }
   function vcGo(m, say) {
     vcClean(); setMode(m);
     if (m === 'cctv' && state.view !== 'home') setView('home');
@@ -4887,6 +5065,20 @@
     await vcWait(() => window.MapView && window.MapView.view && window.MapView.view(view), 25000, 200);
   }
   async function vcMapOpen(view, say) { await vcMap(view); return say; }
+  // 지도 검색용: 끝 문장부호와 '찾아 줘·가자·어디야' 같은 끝말은 뺌
+  const vcPlaceQ = s => voiceAddrClean(String(s || '')).replace(/[.,?!~]/g, ' ').replace(/\s*(찾아\s*줘|찾아\s*봐|검색\s*(해\s*줘)?|가\s*자|가\s*줘|어디\s*(야|있어|에\s*있어)?|알려\s*줘|보여\s*줘)\s*$/, '').replace(/\s+/g, ' ').trim();
+  // 지도 탭을 열고 🔍 검색 창에 그 말을 넣어 카카오 후보를 보여 줌 (고르면 지도가 그곳으로) → "광주 송정역 후보 5곳이에요"
+  async function vcPlace(q, alts) {
+    await vcMap(mapTabView && mapTabView !== 'weather' ? mapTabView : 'traffic');
+    mapSheetClose(true); oshOpenMap();
+    $('#oshQ').value = q; $('#oshQ').blur(); // 키보드는 안 띄움 (후보가 다 보이게)
+    const qs = [q, ...soundAlikes(q)];
+    for (const a0 of alts || []) { const a = vcPlaceQ(a0); if (a.length >= 2 && qs.length < 5 && !qs.includes(a)) qs.push(a); }
+    osh.vq = { text: q, qs }; oshSearch(true);
+    try { await vcWait(() => !oshShown() || osh.list !== null, 10000); } catch {}
+    const n = osh.list ? osh.list.length : 0;
+    return n ? `${q} 후보 ${n}곳이에요` : `${q}는 못 찾았어요`;
+  }
   async function vcWeatherView(say) { await vcMap('weather'); return say; }
   // 도시 날씨 창 + "광주 지금 3도, 앞으로 6시간 동안 비나 눈 소식은 없어요" (자료가 8초 안에 안 오면 '열었어요'만)
   async function vcWeather(city) {
@@ -7226,6 +7418,49 @@
       ? `intent://${q}#Intent;scheme=tmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.skt.tmap.ku;end`
       : `tmap://${q}`;
   }
+  // 목적지만 주는 길찾기 [카카오][네이버][티맵]: 충전소·휴게소 창 (출발 = 지금 내 위치. 카카오·네이버는 앱이 내 위치에서 출발,
+  //   티맵은 지도가 아는 내 위치가 있으면 그 자리를 출발로). ⚙ '🧭 길찾기 버튼'에서 켜 둔 자동차 앱만 (다 꺼 두었으면 셋 다)
+  function destLinksHtml(b) {
+    const andr = /Android/i.test(navigator.userAgent);
+    const it = (scheme, pkg, q) => andr ? `intent://${q}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=${pkg};end` : `${scheme}://${q}`;
+    const me = window.MapView && MapView.myPos ? MapView.myPos() : null;
+    const tm = me ? tmapLink({ q: '내 위치', ...me }, b) : it('tmap', 'com.skt.tmap.ku', `route?goalname=${encodeURIComponent(ordShort(b.q))}&goalx=${b.lng}&goaly=${b.lat}`);
+    const all = [['kakao', '카카오', '', it('kakaomap', 'net.daum.android.map', `route?ep=${b.lat},${b.lng}&by=CAR`)], ['naver', '네이버', 'nv', naverLink('car', null, b)], ['tmap', '티맵', 'tm', tm]];
+    let on = all.filter(x => navOn(x[0])); if (!on.length) on = all;
+    return `<div class="ord-as rs-go"><span class="rs-gol">🧭 길찾기</span>${on.map(x => `<a class="ord-a ${x[2]}" href="${esc(x[3])}">${x[1]}</a>`).join('')}</div>`;
+  }
+  // ---------- 💊 약국 영업시간: 국립중앙의료원 '전국 약국 정보 조회 서비스' (공공데이터포털, 날씨와 같은 인증키) ----------
+  //   공공데이터포털에서 이 서비스 활용신청을 해야 받아짐 (안 되어 있으면 'noauth' → 카드에 안내). 답은 XML
+  const PHARM_API = 'https://apis.data.go.kr/B552657/ErmctInsttInfoInqireService/';
+  async function pharmGet(op, params) {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 9000);
+    let r;
+    try { r = await fetch(PHARM_API + op + '?' + new URLSearchParams({ serviceKey: wxKey(), pageNo: 1, ...params }), { signal: ac.signal }); }
+    finally { clearTimeout(to); }
+    if (r.status === 401 || r.status === 403) throw new Error('noauth');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const t = await r.text();
+    if (/SERVICE_KEY_IS_NOT_REGISTERED|SERVICE_ACCESS_DENIED|Unauthorized|등록되지 않은/i.test(t)) throw new Error('noauth');
+    const doc = new DOMParser().parseFromString(t, 'text/xml');
+    return [...doc.getElementsByTagName('item')].map(it => Object.fromEntries([...it.children].map(c => [c.tagName, c.textContent.trim()])));
+  }
+  // 그 자리에서 가까운 약국 50곳: { name, lat, lng, tel, addr, hpid, start, end(오늘 영업시간 '0900'·'2100') }. 같은 곳은 10분 기억
+  const pharmMem = new Map();
+  async function pharmNear(lat, lng) {
+    const key = `${lat.toFixed(3)},${lng.toFixed(3)}`, m = pharmMem.get(key);
+    if (m && Date.now() - m.t < 600000) return m.v;
+    const items = await pharmGet('getParmacyLcinfoInqire', { WGS84_LON: lng.toFixed(6), WGS84_LAT: lat.toFixed(6), numOfRows: 50 });
+    const v = items.map(i => ({ name: i.dutyName || '', lat: +i.latitude, lng: +i.longitude, tel: i.dutyTel1 || '', addr: i.dutyAddr || '', hpid: i.hpid || '', start: i.startTime || '', end: i.endTime || '' }))
+      .filter(x => x.name && finite(x.lat) && finite(x.lng));
+    pharmMem.set(key, { t: Date.now(), v });
+    return v;
+  }
+  // 요일별 영업시간 [월, 화, 수, 목, 금, 토, 일, 공휴일] → [시작, 끝] 또는 null(휴무)
+  async function pharmWeek(hpid) {
+    const it = (await pharmGet('getParmacyBassInfoInqire', { HPID: hpid, numOfRows: 1 }))[0];
+    if (!it) throw new Error('none');
+    return [1, 2, 3, 4, 5, 6, 7, 8].map(d => it[`dutyTime${d}s`] && it[`dutyTime${d}c`] ? [it[`dutyTime${d}s`], it[`dutyTime${d}c`]] : null);
+  }
   // 카드 아래 한 줄: 🚗 [카카오][네이버][티맵]  (띄고) [네이버대중교통] / 🚌 [카카오]  (띄고) [네이버대중교통]
   // 대중교통 구간의 카카오 버튼은 '카카오대중교통' (네이버대중교통과 이름을 맞춤)
   // 길찾기 버튼: ⚙ 설정 '🧭 길찾기 버튼'에서 켜 둔 앱만
@@ -7257,6 +7492,9 @@
       return sort + routeHtml(ps[0], 0, dest) + (v.open ? ps.slice(1).map((p, i) => routeHtml(p, i + 1, dest)).join('') : '')
         + (ps.length > 1 ? `<button class="ord-more" data-kmore>${v.open ? '접기 ▴' : `다른 경로 ${ps.length - 1}개 ▾`}</button>` : '');
     },
+    // 💊 약국 영업시간 (map.js 카카오 지도 💊 약국 찾기에서 부름)
+    pharmNear: (lat, lng) => pharmNear(lat, lng),
+    pharmWeek: hpid => pharmWeek(hpid),
     busSort: () => busSort, // 네비에서 고른 정렬 (처음 값)
     odsayTxt: () => ordKey('odsay') === DEFAULT_ODSAY_KEY ? `오늘 조회 ${odsayToday()}/${ODSAY_DAY}` : '',
     fit: box => barsFit(box), // 한 줄에 안 들어가는 색 막대는 작게
@@ -8110,6 +8348,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     // 📍 내 위치: 찾은 뒤(검색 칸 글자가 그 주소 그대로)면 그 자리를 고르는 줄, 아니면 찾기 줄
     // 지도·날씨 🔍: 누르면 내 위치로 가서 내 위치 지도카드 (날씨 화면이면 내 위치 날씨)
     if (osh.map) h += row('me', '📍', '내 위치', state.mode === 'wx' || osh.wx ? '지금 있는 곳 날씨 보기' : '지금 있는 곳으로 가서 내 위치 카드 보기', '', 'me');
+    // 지도 🔍: 내 주변 🚻 화장실 · 🏪 편의점 · 💊 약국 → 내 위치로 카카오 지도를 열고 가까운 순 핀
+    if (osh.map && !(state.mode === 'wx' || osh.wx)) h += '<div class="osh-near"><span>내 주변</span><button data-near="WC">🚻 화장실</button><button data-near="CS2">🏪 편의점</button><button data-near="PM9">💊 약국</button></div>';
     else if (osh.me && q === osh.me.q) { const k = add(osh.me, 'me'); h += row(k, '📍', `지금 위치 · ${esc(osh.me.q)}`, esc(osh.me.addr), star(k, osh.me), 'me'); }
     else h += row('me', '📍', '내 위치', osh.meSt === 'load' ? '위치 찾는 중…' : osh.meSt ? esc(osh.meSt) : '지금 있는 곳의 주소로 찾기', '', 'me');
     if (q.length < 2) {
@@ -8192,6 +8432,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (db) { const it = osh.items[+db.dataset.odel]; if (it) store.set(OSH_FAV, placeList(OSH_FAV).filter(f => placeKey(f) !== placeKey(it.p))); oshPaint(); return; }
     const rb = e.target.closest('[data-rdel]');
     if (rb) { const it = osh.items[+rb.dataset.rdel]; if (it) store.set(OSH_RECENT, placeList(OSH_RECENT).filter(f => placeKey(f) !== placeKey(it.p))); oshPaint(); return; }
+    const nb = e.target.closest('[data-near]');
+    if (nb) { oshClose(); if (window.MapView && MapView.near) MapView.near(nb.dataset.near); return; }
     const r = e.target.closest('.osh-row'); if (!r) return;
     const k = r.dataset.k;
     if (k === 'me' && osh.map) { oshClose(); if (window.MapView && MapView.meHere) MapView.meHere(); return; }
@@ -8497,7 +8739,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-71'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-72'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -9081,7 +9323,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     return `<div class="ms-head"><b>⚡ ${esc(st.name)}</b><button class="ms-star" data-evcref title="새로고침">↻</button><button class="ms-star ${fav ? 'on' : ''}" data-evcfav title="충전소 즐겨찾기">${fav ? '★' : '☆'}</button><button class="ms-x" title="닫기">✕</button></div>
       <div class="rs-body"><div class="rs-sec"><div class="rs-h">급속 충전 ${s.hasData && s.all ? `<span class="rs-free ${s.free || s.stale ? '' : 'zero'}">사용 가능 ${fv(s, s.free)} / ${s.all}</span>` : ''}<small>${esc(cardAge(card))}</small></div>
       <div class="tiers rs-tiers">${tiers}</div>${ex ? `<div class="rs-note">${ex}</div>` : ''}${s.hasData ? `<div class="rs-note">${footHtml(s, card)}</div>` : ''}${err && s.hasData ? `<div class="rs-note">⚠ 갱신하지 못했어요 (${esc(err)})</div>` : ''}</div>
-      ${info2 ? `<div class="rs-note">${info2}</div>` : ''}<div class="rs-note">${info}</div></div>`;
+      ${info2 ? `<div class="rs-note">${info2}</div>` : ''}<div class="rs-note">${info}</div>${finite(+st.lat) && finite(+st.lng) ? destLinksHtml({ q: st.name, lat: +st.lat, lng: +st.lng }) : ''}</div>`;
   }
   function mapOnEvc(id) {
     const st = evcById(id); if (!st) return;
@@ -9138,6 +9380,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       }
     }
     const rf = !!rr && isFoodFav(rr.code);
+    // 🧭 길찾기 [카카오][네이버][티맵]: 이 방향 휴게소(충전소) 자리로
+    if (finite(+o.lat) && finite(+o.lng)) parts.push(destLinksHtml({ q: `${o.base}(${dtag})`, lat: +o.lat, lng: +o.lng }));
     return `<div class="ms-head"><b>${esc(o.base)} <small class="rs-dir">${dtag}</small></b>${rr ? `<button class="ms-star ${rf ? 'on' : ''}" data-rsfav title="휴게소 즐겨찾기">${star(rf)}</button>` : ''}<button class="ms-x" title="닫기">✕</button></div><div class="rs-body">${parts.join('')}</div>`;
   }
   function mapOnRest(id) {

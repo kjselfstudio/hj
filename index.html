@@ -409,6 +409,11 @@
   .osh-row button { flex: none; border: 0; background: none; font-size: 19px; color: var(--muted2); width: 40px; height: 40px; padding: 0; }
   .osh-row button.on { color: var(--accent); }
   .osh-row.me .t b { color: var(--accent); }
+  /* 지도 🔍: 내 주변 🚻 화장실 · 🏪 편의점 · 💊 약국 */
+  .osh-near { display: flex; align-items: center; gap: 6px; padding: 8px 14px 10px; border-bottom: 1px solid var(--line); }
+  .osh-near span { font-size: 12.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+  .osh-near button { flex: 1; min-width: 0; height: 40px; padding: 0 4px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel2); color: var(--text); font-family: inherit; font-size: 14px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+  .osh-near button:active { transform: scale(.96); }
   .osh-none { padding: 16px 14px; font-size: 13px; color: var(--muted); line-height: 1.6; }
   .ord-pt input[readonly] { cursor: pointer; }
   #q { width: 100%; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; outline: none; font-size: 16px; color: var(--text); }
@@ -478,6 +483,9 @@
   .vc-toast { position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); z-index: 9001; transform: translate(-50%, 20px); max-width: 88%;
     padding: 9px 16px; border-radius: 999px; background: rgba(20,20,24,.92); color: #fff; font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
   .vc-toast.show { opacity: 1; transform: translate(-50%, 0); }
+  /* 🎤 말로 길 안내·맛집: 눌러야 할 버튼을 3번 반짝 */
+  .vc-flash { animation: vcFlash .8s ease-in-out 4; position: relative; z-index: 1; }
+  @keyframes vcFlash { 50% { box-shadow: 0 0 0 4px #f59e0b, 0 0 14px 4px rgba(245,158,11,.6); transform: scale(1.06); } }
   /* 📍 내 주변 20·30·50km: 내 위치 반경 안을 하행·상행 탭으로, 가까운 순서 */
   .near-bar { display: flex; align-items: center; gap: 6px; }
   .near-bar .lbl { font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; margin-right: 2px; }
@@ -795,6 +803,9 @@
   .rs-free { color: var(--ev); } .rs-free.zero { color: var(--bad); }
   .rs-tiers .tier { min-width: 56px; padding: 4px 6px; }
   .rs-note { margin-top: 6px; font-size: 11.5px; color: var(--mv-muted, #8b94a3); line-height: 1.5; }
+  /* 충전소·휴게소 창 🧭 길찾기 [카카오][네이버][티맵] */
+  .rs-go { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .rs-go .rs-gol { font-size: 12.5px; font-weight: 800; white-space: nowrap; margin-right: 2px; }
   .rs-pick { font-size: 12.5px; font-weight: 800; color: var(--corTx); } .rs-pick.hot { color: var(--accTx); }
   .rs-facs { display: flex; flex-wrap: wrap; gap: 5px; }
   .rs-none { font-size: 12.5px; color: var(--mv-muted, #8b94a3); }
@@ -1976,11 +1987,14 @@
     <details><summary>🗺 지도 <small>교통 · 도구</small></summary><ul>
       <li>위 줄에서 <b>전국 · 수도권 · 서울 · 인천 · 수원 · 광주</b> 지도를 골라요. 두 손가락으로 확대·축소해요.</li>
       <li><b>교통</b>: 경로선 색이 <b style="color:#e53935">빨강 정체</b> · <b style="color:#e8a100">노랑 서행</b> · <b style="color:#2e9e4f">초록 원활</b>이에요. 🚦정체 · CCTV · 휴게소 · 쉼터 · 충전 버튼으로 지도 위 표시를 켜고 꺼요.</li>
-      <li>지도 위 CCTV 아이콘을 누르면 영상이, 휴게소를 누르면 정보가 나와요.</li>
+      <li>지도 위 CCTV 아이콘을 누르면 영상이, 휴게소를 누르면 정보가 나와요. 휴게소·⚡ 충전소 창 아래 <b>🧭 길찾기 [카카오][네이버][티맵]</b>으로 지금 위치에서 바로 길안내를 받아요.</li>
       <li><b>내 위치</b> · <b>따라가기</b>(운전하는 동안 지도가 나를 따라와요). 지도에 뜬 <b>파란 점을 누르면 내 위치 카드</b>(주소 · 로드뷰 · 주소/좌표 복사 · 카톡 보내기)가 열려요. 위 🔍 검색 맨 위 <b>📍 내 위치</b>도 같아요.</li>
+      <li>🔍 검색의 <b>내 주변 🚻 화장실 · 🏪 편의점 · 💊 약국</b>: 내 위치로 카카오 지도를 열고 가까운 곳을 핀으로 보여 줘요. 핀을 누르면 길찾기 카드가 나와요.
+        <br>🚻 화장실은 공공데이터(행정안전부 공중화장실, 수도권·충청·전라·광주)라 개방시간·칸 수·장애인 화장실·비상벨이 같이 나와요(실제와 다를 수 있어요). 처음 한 번 자료를 받아요(약 1.8MB).
+        <br>💊 약국은 <b>오늘 영업시간과 지금 영업 중인지</b>, 요일별 영업시간이 나와요(국립중앙의료원 자료). 영업이 끝난 약국은 핀이 흐려요.</li>
       <li><b>📍 장소</b>: 주소나 장소를 찾아 지도에 표시. <b>🍽 맛집</b>: 네이버 맛집 목록을 열어요.</li>
       <li>끝까지 확대하면 <b>상세지도로 전환할지</b> 물어봐요.</li>
-      <li>카카오 상세지도 위 버튼: <b>🛰 스카이뷰</b>(위성사진), <b>🚦 교통</b>(시내 도로까지 정체 색), <b>🚇 역 · 🅿 주차 · ⛽ 주유 · 🏪 편의점</b>(가까운 곳 찾기, 같은 버튼을 다시 누르면 지워져요). <b>＋ 더보기</b>를 누르면 식당·카페·숙박·병원·약국·은행도 있어요.</li>
+      <li>카카오 상세지도 위 버튼: <b>🛰 스카이뷰</b>(위성사진), <b>🚦 교통</b>(시내 도로까지 정체 색), <b>🚻 화장실 · 🏪 편의점 · 💊 약국 · 🚇 역 · 🅿 주차 · ⛽ 주유</b>(지금 보는 곳 가운데에서 가까운 곳 찾기, 같은 버튼을 다시 누르면 지워져요). 검색한 장소로 간 뒤 누르면 <b>그 장소 근처</b>를 찾아요. <b>＋ 더보기</b>를 누르면 식당·카페·숙박·병원·은행도 있어요.</li>
       <li><b>🔎 이 근처</b>: 지금 화면 안에서만 찾아요(예: 세차장, 타이어, 정비소).</li>
       <li><b>🛣 로드뷰 길</b>: 로드뷰가 있는 길이 파랗게 보이고, 파란 길을 누르면 그 자리 로드뷰가 열려요.</li>
       <li>장소 카드의 <b>👁 로드뷰</b>: 그 자리 거리 사진을 보여 줘요. 건물 입구나 주차장 진입로를 미리 확인할 때 좋아요.</li>
@@ -2017,7 +2031,12 @@
     </ul><p class="gd-tip">💡 가로로 두면 더 넓게 찍혀요. 녹화 중에 뒤로 가기를 누르면 실수로 멈추지 않게 한 번 물어봐요.</p></details>
 
     <details><summary>🎤 🔍 공통 버튼 <small>말로 조작 · 검색 · 뒤로 가기</small></summary><ul>
-      <li>맨 위 <b>🎤</b>: “광주 날씨”, “정읍 휴게소”, “근처 충전소”, “내 반경 50km”, “내 위치 전송”, “네비”, “블박 녹화”처럼 말하면 그 화면이 열려요.</li>
+      <li>맨 위 <b>🎤</b>: “광주 날씨”, “정읍 휴게소”, “근처 충전소”, “내 반경 50km”, “내 위치 전송”, “네비”, “블박 녹화”, “거울”, “돋보기”, “글자 읽기(OCR)”, “adb”처럼 말하면 그 화면이 열려요.
+        <br>· CCTV: “호남고속도로”, “순환도로”, “서울 하행”, “서광주 CCTV”, “근처 CCTV”
+        <br>· 길 안내: “삼화온천까지 네비로”, “삼화온천 대중교통으로”, “삼화온천까지 도보로”, “집으로 가자” → 장소 카드를 열고 🚗 시간·🚌 경로를 알려 주고 누를 버튼이 반짝여요
+        <br>· 지도: “내 위치”, “주변 화장실 / 편의점 / 약국 / 주유소 / 주차장”, “맛집” (🍽 맛집 목록), “날씨 브리핑”
+        <br>· 블박: “녹화 중지”, “녹화 목록”, “화면 보호” · 휴게소: “휴게소 맛집 / 세차 / LPG / 정비 / ATM”
+        <br>· 그 밖의 말(“광주 송정역”, “상무지구 이마트”)은 지도 🔍 장소·주소 검색으로 찾아 후보를 보여 줘요. 아는 CCTV 이름(“서광주”, “산월IC”)이면 CCTV 검색이에요.</li>
       <li>맨 위 <b>🔍</b>: 지금 화면에 맞는 검색이에요(CCTV · 휴게소 · 충전소 즐겨찾기, 지도에서는 장소 찾기).</li>
       <li>휴대폰 <b>뒤로 가기</b>: 열린 창 닫기 → 첫 화면 → 앱 닫기 순서예요.</li>
       <li><b>⚙ 설정</b>: 화면 테마, 지도 글자 크기, 길찾기 버튼, 주유소 가격, 음성 대답, 날씨 브리핑 자동 읽기, 블박 설정.</li>
@@ -2026,6 +2045,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-71" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-72" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
