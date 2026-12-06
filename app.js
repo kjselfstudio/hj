@@ -7210,7 +7210,8 @@
     const nm = p => `${esc(p.q)}${p.cat ? ` <span class="cat">· ${esc(p.cat)}</span>` : ''}`;
     let h = osh.msg ? `<div class="osh-none" style="color:var(--warn)">${esc(osh.msg)}</div>` : '';
     // 📍 내 위치: 찾은 뒤(검색 칸 글자가 그 주소 그대로)면 그 자리를 고르는 줄, 아니면 찾기 줄
-    if (osh.map) {} // 지도 🔍에는 '내 위치' 줄이 필요 없음 (◎ 버튼)
+    // 지도·날씨 🔍: 누르면 내 위치로 가서 내 위치 지도카드 (날씨 화면이면 내 위치 날씨)
+    if (osh.map) h += row('me', '📍', '내 위치', state.mode === 'wx' || osh.wx ? '지금 있는 곳 날씨 보기' : '지금 있는 곳으로 가서 내 위치 카드 보기', '', 'me');
     else if (osh.me && q === osh.me.q) { const k = add(osh.me, 'me'); h += row(k, '📍', `지금 위치 · ${esc(osh.me.q)}`, esc(osh.me.addr), star(k, osh.me), 'me'); }
     else h += row('me', '📍', '내 위치', osh.meSt === 'load' ? '위치 찾는 중…' : osh.meSt ? esc(osh.meSt) : '지금 있는 곳의 주소로 찾기', '', 'me');
     if (q.length < 2) {
@@ -7295,6 +7296,7 @@
     if (rb) { const it = osh.items[+rb.dataset.rdel]; if (it) store.set(OSH_RECENT, placeList(OSH_RECENT).filter(f => placeKey(f) !== placeKey(it.p))); oshPaint(); return; }
     const r = e.target.closest('.osh-row'); if (!r) return;
     const k = r.dataset.k;
+    if (k === 'me' && osh.map) { oshClose(); if (window.MapView && MapView.meHere) MapView.meHere(); return; }
     if (k === 'me') { oshMe(); return; }
     if (k === 'raw' && osh.map) {
       // 지도 🔍: 친 글자를 주소로 찾아서 그곳으로
@@ -7596,7 +7598,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-44'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-46'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -9663,7 +9665,8 @@
     onSendMe: sendMeOpen, // 도구 화면 📤 위치 보내기
     onSearch: () => oshOpenMap(), // 지도 🔍 장소 검색 (네비 주소 검색 창을 같이 씀)
     onWxSearch: (p, layer) => wxNearOpen(p.lat, p.lng, layer, p), // 날씨 화면 🔍: 그곳에서 가장 가까운 도시 날씨 창
-    onMe: mapOnMe, // 지도의 파란 점(내 위치)을 누르면 내 위치 카드
+    // 지도의 파란 점(내 위치)을 누르면 map.js가 내 위치 지도카드를 띄움. 거기 넣을 고속도로 줄('경부선 하행 ○○ 부근')
+    meRoad: p => { const r = sendRoad(p); return r ? r.line : ''; },
     dd: { make: ddClone, poke: el => ddAlive(undefined, el) } }; // 전국 지도의 도드람 건물
   // 도심 급속 충전소 목록(ev-city.js)은 지도를 열 때 받음. 즐겨찾기한 곳은 상태도 받아 ⭐ 아이콘 숫자를 채움. 실패해도 지도는 그대로
   function mapEvcStart() {
