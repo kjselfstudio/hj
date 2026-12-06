@@ -2582,7 +2582,7 @@
     idle(step);
   })();
   // 경로 위 사고·공사: 링크 ID가 구간 표에 있으면 정확한 노선·방향으로, 없으면(진출입로 등) 좌표·방향 글자로
-  // 지금 보여 줄 것만: 교통사고 2시간, 고장·장애물 1시간, 기상·재난은 끝나는 시각까지(없으면 3시간).
+  // 지금 보여 줄 것만: 교통사고 2시간, 고장·장애물 1시간. 기상·재난은 뺌.
   // 공사(미리 준비해서 정체가 거의 없음), 차량증가/정체(정체 화면에서 실시간 속도로 보여 줌), 이벤트·홍보는 빼기
   const HOUR = 3600 * 1000;
   function incShow(e) {
@@ -2592,9 +2592,7 @@
     const shoulderOnly = () => { const t = `${e.msg} ${e.lanes} ${e.block}`; return /갓길/.test(t) && !/\d\s*차로|전면\s*차단/.test(t); };
     if (e.kind === 'acc') return !shoulderOnly() && age < 2 * HOUR;
     if (e.kind === 'brk') return !shoulderOnly() && age < HOUR;
-    if (e.kind === 'wx') {
-      if (/빗길/.test(e.msg)) return false; // "빗길"주의(기상·강우)는 비만 오면 수십 건이라 뺌. 안개·강설·노면습기·땅꺼짐 등은 남김
-      const en = ymdToMs(e.end); return en ? en > Date.now() : age < 3 * HOUR; }
+    // 기상·재난(빗길·노면습기·안개·강설 등)은 뺌: 날씨만 궂으면 수십 건씩 떠서 사고가 묻힘 (날씨는 날씨 화면·기상특보로)
     return false;
   }
   function incForRoute(r, list) {
@@ -2669,7 +2667,7 @@
   function incStopPlayer() { if (inc.player) { inc.player.handle.destroy(); inc.player.box.innerHTML = ''; inc.player = null; } }
   function incPaint() {
     subSegPaint(); // 위 [정체 | 사고] 건수
-    $('#incInfo').innerHTML = `<b>🚨 고속도로 사고</b> · 광주까지 전체 경로<br><span class="muted">교통사고 · 고장·장애물 · 기상·재난 (공사는 뺌)</span><br><span class="inc-age"></span>`;
+    $('#incInfo').innerHTML = `<b>🚨 고속도로 사고</b> · 광주까지 전체 경로<br><span class="inc-age"></span>`;
     incAgeText();
     const list = incUsable();
     if (!list) { incStopPlayer(); dirSegPaint($('#incDirSeg'), null); $('#incList').innerHTML = `<div class="empty">${inc.err && !inc.loading ? '⚠ ' + esc(inc.err) : '사고정보 받는 중…'}</div>`; return; }
@@ -7539,7 +7537,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-21'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-23'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
