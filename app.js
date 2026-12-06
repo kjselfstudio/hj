@@ -5789,8 +5789,10 @@
   }
   const ordMsg = (t, err) => { const m = $('#ordMsg'); m.hidden = !t; m.innerHTML = t || ''; m.classList.toggle('err', !!err); };
   // 진행 막대: pc는 0~1, 없으면(null) 흐르는 막대. sub는 아래 작은 글. 막대는 한 번 만들고 고쳐 씀 (부드럽게 차오르게)
+  // progSel: 막대를 그릴 곳 (🔧 adb 창에서 읽을 때는 그 창 안)
+  let progSel = '#ordMsg';
   function ordProg(t, pc, sub) {
-    const m = $('#ordMsg');
+    const m = $(progSel);
     let p = m.querySelector('.ocr-prog');
     if (!p) {
       m.hidden = false; m.classList.remove('err');
@@ -7052,7 +7054,19 @@
     ordEnsure(); ordSave(); ordUiSave(); ordMsg(''); ordPaint(); slotPaint();
   });
   // ---------- 저장칸 5개 ----------
-  const SLOT_LS = 'order.slots', SLOT_N = 5;
+  // 저장칸 4개 + 5번 자리는 🔧 adb 버튼 (1206-47). 예전 5번 칸에 저장된 오더는 빈 칸으로 옮김 (빈 칸이 없으면 따로 보관)
+  const SLOT_LS = 'order.slots', SLOT_N = 4;
+  {
+    const v = store.get(SLOT_LS, [], a => Array.isArray(a));
+    if (v.length > SLOT_N) {
+      const extra = v.slice(SLOT_N).filter(x => x && Array.isArray(x.list) && x.list.length), keep = v.slice(0, SLOT_N);
+      for (const x of extra) {
+        const i = Array.from({ length: SLOT_N }, (_, k) => k).find(k => !(keep[k] && Array.isArray(keep[k].list)));
+        if (i === undefined) store.set('order.slots.old', [...store.get('order.slots.old', [], a => Array.isArray(a)), x]); else keep[i] = x;
+      }
+      store.set(SLOT_LS, keep);
+    }
+  }
   const slotsGet = () => { const v = store.get(SLOT_LS, [], a => Array.isArray(a)); return Array.from({ length: SLOT_N }, (_, i) => v[i] && Array.isArray(v[i].list) ? v[i] : null); };
   const ordFilled = () => ord.list.filter(o => !ordBlank(o));
   // 저장해 둔 것과 같은 오더인지 (불러올 때 '지금 것이 사라져요' 물을지 정하려고)
@@ -7065,7 +7079,7 @@
       if (!v) return `<div class="slot free"><button class="nm" data-slot="${i}" title="빈 칸"><span class="fd">${FOLDER(false)}<b>${i + 1}</b></span><small>비어 있음</small></button></div>`;
       const d = v.list.find(o => o.date), md = d ? d.date.slice(5).replace(/^0/, '').replace('-0', '-').replace('-', '/') : '';
       return `<div class="slot${i === ord.slot ? ' cur' : ''}"><button class="nm" data-slot="${i}" title="저장${i + 1} 불러오기"><span class="fd">${FOLDER(true)}<b>${i + 1}</b></span><small>${esc(md ? md + '·' : '')}${v.list.length}건</small></button><button class="x" data-slotx="${i}" title="저장${i + 1} 지우기">✕</button></div>`;
-    }).join('');
+    }).join('') + `<div class="slot adb"><button class="nm" data-adb title="adb 7777 명령어 만들기"><span class="fd"><i>🔧</i></span><small>adb</small></button></div>`;
   }
   function slotSave(i) {
     const list = ordFilled();
@@ -7087,10 +7101,11 @@
   }
   $('#ordSaveBtn').addEventListener('click', () => {
     const i = slotsGet().findIndex(v => !v);
-    if (i < 0) { ordMsg('저장칸 5개가 다 찼어요. 안 쓰는 칸의 ✕를 눌러 지운 뒤 저장해 주세요.', true); return; }
+    if (i < 0) { ordMsg(`저장칸 ${SLOT_N}개가 다 찼어요.` + ' 안 쓰는 칸의 ✕를 눌러 지운 뒤 저장해 주세요.', true); return; }
     slotSave(i);
   });
   $('#ordSlots').addEventListener('click', async e => {
+    if (e.target.closest('[data-adb]')) { adbPick(); return; }
     const x = e.target.closest('[data-slotx]');
     if (x) {
       const i = +x.dataset.slotx, n = (slotsGet()[i] || { list: [] }).list.length;
@@ -7105,6 +7120,148 @@
     if (slotsGet()[i]) slotLoad(i); else ordMsg(`${i + 1}번 칸은 비어 있어요. 저장은 파란 💾 저장 버튼으로 해 주세요.`);
   });
   slotPaint();
+
+  // ---------- 🔧 adb 7777: 다른 폰 무선 디버깅 화면 사진 → 글자 읽기 → Termux 명령어 ----------
+  // 이 폰의 Termux가 사진 속 폰과 페어링·연결하고 그 폰에 tcpip 7777 (두 폰은 같은 와이파이)
+  // ① 화면 위쪽 IP:포트(연결) ② 팝업 6자리 코드 ③ 팝업 아래쪽 IP:포트(페어링)
+  const adbDlg = $('#adbDlg');
+  function adbPick() { if (ocrBusy) return; $('#adbFile').click(); }
+  $('#adbFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) adbRead(f); });
+  $('#adbAgain').addEventListener('click', adbPick);
+  $('#adbX').addEventListener('click', () => adbDlg.close());
+  const adbMsg = (t, err) => { const m = $('#adbMsg'); m.hidden = !t; m.innerHTML = t || ''; m.classList.toggle('err', !!err); };
+  // 사진 속 글자 → ①②③. 글자 인식이 ':'를 ';'·'.'로, 'O'를 숫자 0으로 못 읽어도 되게 넉넉히
+  function adbParse(text) {
+    const lines = String(text || '').split(/\r?\n/).map(l => l.replace(/(?<=[\d.:])[Oo]|[Oo](?=[\d.:])/g, '0').replace(/(?<=\d)[Il|](?=\d)/g, '1'));
+    const ips = [], codes = [];
+    const ipOk = s => s.split('.').every(n => +n <= 255);
+    lines.forEach((l, i) => {
+      const re = /(?<![\d.])(\d{1,3}(?:\s*[.,·]\s*\d{1,3}){3})\s*[:;：.,·]\s*(\d{4,5})(?!\d)/g;
+      let m, hit = false;
+      while ((m = re.exec(l))) { const ip = m[1].replace(/\s/g, '').replace(/[,·]/g, '.'); if (ipOk(ip)) { ips.push({ i, v: ip + ':' + m[2] }); hit = true; } }
+      if (hit) return;
+      // 코드 줄: 숫자 위주의 짧은 줄이면 숫자와 닮은 글자를 숫자로 (036b10 → 036610)
+      let t = l.replace(/\s/g, '');
+      if (t.length <= 9 && (t.match(/\d/g) || []).length >= 4) t = t.replace(/[bG]/g, '6').replace(/[OoDQ]/g, '0').replace(/[Il|!i]/g, '1').replace(/[Ss]/g, '5').replace(/[Zz]/g, '2').replace(/B/g, '8').replace(/[gq]/g, '9').replace(/T/g, '7');
+      const c = t.match(/(?<![\d.:])(\d{6})(?![\d.:])/);
+      if (c) codes.push({ i, v: c[1], near: /코드|code|페어/i.test([lines[i - 2], lines[i - 1], l].join(' ')) });
+    });
+    // 팝업의 코드는 바로 위에 'Wi-Fi 페어링 코드'가 있음. 그 글자를 못 읽었으면 바로 아래(3줄 안)에 IP:포트가 있는 것
+    const code = codes.find(c => c.near) || codes.find(c => ips.some(x => x.i > c.i && x.i <= c.i + 3)) || null;
+    let conn = null, pair = null;
+    if (code) {
+      pair = ips.find(x => x.i > code.i) || null;
+      conn = [...ips].reverse().find(x => x.i < code.i) || ips.find(x => x !== pair && x.v !== (pair && pair.v)) || null;
+    } else { conn = ips[0] || null; pair = ips.find(x => x.v !== (conn && conn.v)) || null; }
+    return { conn: conn ? conn.v : '', code: code ? code.v : '', pair: pair ? pair.v : '', ipAll: ips.map(x => x.v.split(':')[0]) };
+  }
+  // 여러 번 읽은 결과 합치기 (먼저 읽은 것 우선). ①과 ③은 같은 폰이라 IP가 같아야 함 → 가장 많이 읽힌 IP(같으면 긴 것)로 맞춤
+  function adbMerge(rs) {
+    const r = { conn: '', code: '', pair: '' }, cnt = new Map();
+    for (const x of rs) {
+      ['conn', 'code', 'pair'].forEach(k => { if (!r[k] && x[k]) r[k] = x[k]; });
+      x.ipAll.forEach(ip => cnt.set(ip, (cnt.get(ip) || 0) + 1));
+    }
+    const best = [...cnt].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0];
+    if (best) ['conn', 'pair'].forEach(k => { if (r[k]) r[k] = best[0] + ':' + r[k].split(':')[1]; });
+    return r;
+  }
+  // 어둡게 깔린 화면(팝업 뒤쪽 글자)·흐린 사진도 읽히게: 흑백 + 밝기 범위를 끝까지 늘림
+  async function adbBoost(file) {
+    const bmp = await createImageBitmap(file);
+    const s = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    const x = c.getContext('2d'); x.drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+    const d = x.getImageData(0, 0, c.width, c.height), p = d.data, h = new Uint32Array(256);
+    for (let i = 0; i < p.length; i += 4) { const g = (0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]) | 0; p[i] = g; h[g]++; }
+    const n = p.length / 4; let lo = 0, hi = 255, a = 0;
+    while (lo < 254 && (a += h[lo]) < n * 0.02) lo++;
+    a = 0; while (hi > lo + 1 && (a += h[hi]) < n * 0.005) hi--;
+    for (let i = 0; i < p.length; i += 4) { const v = Math.max(0, Math.min(255, (p[i] - lo) * 255 / (hi - lo))); p[i] = p[i + 1] = p[i + 2] = Math.round(255 * Math.pow(v / 255, 0.8)); }
+    x.putImageData(d, 0, 0); return c;
+  }
+  // 사진 읽기: PaddleOCR → 다 못 찾으면 밝게 해서 한 번 더 → 그래도 ①이 없으면 Tesseract
+  async function adbOcr(file) {
+    const rs = [], done = () => { const m = adbMerge(rs); return m.conn && (m.code || m.pair ? m.code && m.pair : true); };
+    try {
+      const P = await padOpen();
+      try {
+        rs.push(adbParse(await padRead(P, file, f => ordProg('📷 사진 읽는 중', f), Date.now() + 180000)));
+        if (!done()) {
+          const c = await adbBoost(file);
+          try { rs.push(adbParse(await padRead(P, c, f => ordProg('📷 밝게 해서 한 번 더 읽는 중', f), Date.now() + 180000))); }
+          finally { c.width = c.height = 0; }
+        }
+      } finally { P.det.release().catch(() => {}); P.rec.release().catch(() => {}); }
+      if (adbMerge(rs).conn) return adbMerge(rs);
+    } catch (e) { console.warn('PaddleOCR adb', e); }
+    let w = null, img = null;
+    try {
+      ordProg('📷 다른 방식으로 한 번 더 읽는 중', null);
+      const T = await within(tessLoad(), 30000, OCR_SLOW);
+      w = await within(T.createWorker('kor'), 90000, OCR_SLOW);
+      img = await adbBoost(file);
+      const { data } = await w.recognize(img);
+      rs.push(adbParse(data.text));
+    } catch (e) { console.warn('Tesseract adb', e); if (!rs.length) throw e; }
+    finally { if (w) w.terminate().catch(() => {}); if (img) img.width = img.height = 0; }
+    return adbMerge(rs);
+  }
+  async function adbRead(file) {
+    if (ocrBusy) return;
+    ['adbConn', 'adbCode', 'adbPair'].forEach(id => { $('#' + id).value = ''; });
+    adbBuild();
+    if (!adbDlg.open) adbDlg.showModal();
+    ocrBusySet(true); progSel = '#adbMsg'; $('#adbAgain').disabled = true;
+    ordProg('📷 읽을 준비 중', null);
+    try {
+      const r = await adbOcr(file);
+      $('#adbConn').value = r.conn; $('#adbCode').value = r.code; $('#adbPair').value = r.pair;
+      adbMsg(!r.conn ? '⚠ 사진에서 IP 주소를 찾지 못했어요. 무선 디버깅 화면이 잘 보이게 다시 찍거나, 아래 칸에 직접 적어 주세요.'
+        : r.code && r.pair ? '✅ 숫자를 읽었어요. <b>사진 속 숫자와 같은지</b> 꼭 확인하세요. 틀리면 칸을 눌러 고쳐요.'
+        : '✅ 연결 주소를 읽었어요. 팝업이 없는 사진이라 <b>연결만</b> 해요. 숫자가 맞는지 확인하세요.', !r.conn);
+    } catch (e) { adbMsg('⚠ ' + esc(e.message || '사진을 읽지 못했어요') + '<br>아래 칸에 직접 적어도 돼요.', true); }
+    finally { progSel = '#ordMsg'; ocrBusySet(false); $('#adbAgain').disabled = false; adbBuild(); }
+  }
+  // 칸 → 명령어. 포트만 적으면 다른 칸의 IP를 씀 (사진 속 폰의 IP라서 localhost는 안 됨)
+  let adbLine = '';
+  function adbBuild() {
+    const v = id => $('#' + id).value.replace(/\s+/g, '').replace(/[;：,]/g, ':');
+    const split = s => { const m = s.match(/^(\d{1,3}(?:\.\d{1,3}){3}):(\d{2,5})$/); return m ? { ip: m[1], port: m[2] } : /^\d{2,5}$/.test(s) ? { port: s } : s ? { bad: true } : null; };
+    const c = split(v('adbConn')), p = split(v('adbPair')), code = v('adbCode').replace(/\D/g, '');
+    const ip = (c && c.ip) || (p && p.ip) || '';
+    const err = [];
+    if (c && c.bad) err.push('① 칸은 192.168.0.33:46701처럼 적어 주세요.');
+    if (p && p.bad) err.push('③ 칸은 192.168.0.33:35201처럼 적어 주세요.');
+    if (code && code.length !== 6) err.push('② 코드는 숫자 6자리예요.');
+    if ((c && c.port || p && p.port) && !ip) err.push('IP 주소(192.168.…)까지 적어 주세요.');
+    if (c && p && c.port && c.port === p.port) err.push('①과 ③의 포트가 같아요. ①은 팝업 밖 화면 위쪽 숫자예요.');
+    const A = c && c.port && ip && !err.length ? (c.ip || ip) + ':' + c.port : '';
+    const pairOk = A && p && p.port && code.length === 6;
+    adbLine = !A ? '' : (pairOk ? `adb pair ${p.ip || ip}:${p.port} ${code} ; ` : '') + `adb connect ${A} && adb -s ${A} tcpip 7777 && exit`;
+    $('#adbCmd').innerHTML = adbLine ? '<span class="pr">$ </span>' + esc(adbLine) : `<span class="dim">${err.length ? esc(err.join(' ')) : '① 칸을 채우면 여기에 명령어가 나와요'}</span>`;
+    $('#adbGo').disabled = !adbLine;
+    // 무선 디버깅 포트는 보통 5자리: 4자리 이하면 한 자리를 못 읽었을 수 있음 (막지는 않고 알림)
+    const short = [c && c.port && c.port.length < 5 ? '①' : '', pairOk && p.port.length < 5 ? '③' : ''].filter(Boolean);
+    $('#adbWhat').innerHTML = !adbLine ? '' : (pairOk ? '페어링 → 연결 → 7777 켜기 → 성공하면 Termux가 저절로 닫혀요' : '연결 → 7777 켜기 → 성공하면 Termux가 저절로 닫혀요 (페어링은 안 함)')
+      + (short.length ? `<br><b class="warn">⚠ ${short.join('·')} 포트가 5자리가 아니에요. 사진 속 숫자와 같은지 확인하세요.</b>` : '');
+  }
+  ['adbConn', 'adbCode', 'adbPair'].forEach(id => $('#' + id).addEventListener('input', adbBuild));
+  // 복사 → Termux 열기. 크롬이 Termux를 못 열면 fallback(같은 주소 #adb-noterm)으로 와서 '직접 열어 주세요'
+  $('#adbGo').addEventListener('click', async () => {
+    if (!adbLine) return;
+    let ok = true;
+    try { await navigator.clipboard.writeText(adbLine); } catch { ok = false; }
+    if (!ok) { const r = document.createRange(); r.selectNodeContents($('#adbCmd')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('#adbNote').innerHTML = '⚠ 자동 복사가 안 됐어요. 위 명령어를 길게 눌러 복사한 뒤 Termux에 붙여넣으세요.'; return; }
+    $('#adbNote').innerHTML = '📋 복사했어요. Termux에서 빈 곳을 <b>길게 눌러 Paste</b> → <b>Enter</b>.<br>실패하면 Termux가 닫히지 않고 이유가 보여요. <b>connect</b>가 실패하면 두 폰이 같은 와이파이인지, 팝업을 띄운 화면으로 다시 찍었는지 확인하세요.';
+    const back = location.href.split('#')[0] + '#adb-noterm';
+    location.href = `intent://#Intent;package=com.termux;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;S.browser_fallback_url=${encodeURIComponent(back)};end`;
+  });
+  addEventListener('hashchange', () => {
+    if (location.hash !== '#adb-noterm') return;
+    history.replaceState(null, '', location.href.split('#')[0]);
+    $('#adbNote').innerHTML = '📋 복사했어요. Termux를 자동으로 못 열었어요. <b>Termux 앱을 직접 열고</b> 길게 눌러 Paste → Enter 하세요.';
+  });
   // 네비 화면을 보고 있는 동안 1분마다: '5분 전 기준' 글자를 고치고, 20분 지난 자동차 시간은 저절로 새로
   setInterval(() => { if (state.mode === 'ord' && !document.hidden) { ordRun(); ordPaintSoon(); } }, 60000);
   const ordList = $('#ordList');
@@ -7598,7 +7755,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-46'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-47'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

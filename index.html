@@ -1036,7 +1036,26 @@
   .ord-slots .fd b { position: absolute; left: 0; right: 0; top: 9px; text-align: center; font-size: 17px; font-weight: 900; color: #633806; }
   .ord-slots .slot.free .fd b { color: var(--muted); font-weight: 700; }
   .ord-slots .nm small { display: block; max-width: 100%; margin-top: 2px; font-size: 10.5px; letter-spacing: -.3px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ord-slots .x { position: absolute; top: -7px; right: -6px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 11px; line-height: 18px; padding: 0; text-align: center; }
+  /* 🔧 adb (저장칸 5번 자리) + adb 창 */
+  .ord-slots .slot.adb { border-color: #6b7f99; background: color-mix(in srgb, #2f7bff 8%, var(--panel2)); }
+  .ord-slots .slot.adb .fd i { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 24px; }
+  .ord-slots .slot.adb small { color: var(--text); font-weight: 800; font-size: 11.5px; }
+  .adb-body { padding: 12px 14px 16px; display: grid; gap: 10px; }
+  .adb-body .ord-msg { margin: 0; }
+  .adb-how { font-size: 13.5px !important; color: var(--text) !important; margin: 0 !important; line-height: 1.6; padding: 8px 10px; border-radius: 10px; background: var(--panel2); }
+  .adb-f span { display: block; font-size: 13.5px; font-weight: 800; margin-bottom: 4px; }
+  .adb-f span i { font-style: normal; color: var(--accent); }
+  .adb-f small { font-weight: 600; color: var(--muted); font-size: 11.5px; }
+  .adb-f input { font-family: ui-monospace, monospace; font-size: 17px; padding: 10px 12px; }
+  .adb-cmd { margin: 0; padding: 10px 12px; border-radius: 10px; background: #0c0d0c; color: #e9ece9; font: 600 13.5px/1.6 ui-monospace, monospace; white-space: pre-wrap; word-break: break-all; }
+  .adb-cmd .pr { color: #2fd37a; } .adb-cmd .dim { color: #8a948c; font-family: inherit; font-weight: 500; }
+  .adb-what { margin: 0 !important; font-size: 12.5px !important; }
+  .adb-what .warn { color: var(--bad); }
+  .adb-what:empty, .adb-note:empty { display: none; }
+  .adb-act { display: flex; gap: 8px; }
+  .adb-act .btn { min-height: 46px; } .adb-act .primary { flex: 1; font-size: 15px; font-weight: 800; }
+  .adb-note { margin: 0 !important; font-size: 13px !important; color: var(--text) !important; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--accent); }
+  .ord-slots .x {position: absolute; top: -7px; right: -6px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 11px; line-height: 18px; padding: 0; text-align: center; }
   /* 자동차 아이콘 크게, 시간 뒤 '5분 전 기준' + ↻, [지금 출발 | 예약 출발] */
   .ord-leg .car-ic { flex: none; align-self: flex-start; font-size: 30px; line-height: 1; margin-top: 2px; }
   .ord-leg .v .age { font-size: 12px; color: var(--muted); margin-left: 2px; }
@@ -1615,7 +1634,7 @@
 
   <!-- 🧾 오더 길찾기: 오더 캡처·주소 → 구간별 🚗 자동차 / 🚌 대중교통 소요시간 -->
   <section id="ord" hidden>
-    <!-- 저장칸 5개: 저장된 칸을 누르면 불러오기, ✕는 그 칸 지우기 (저장은 💾 저장 버튼으로만) -->
+    <!-- 저장칸 4개 + 🔧 adb: 저장된 칸을 누르면 불러오기, ✕는 그 칸 지우기 (저장은 💾 저장 버튼으로만) -->
     <div class="ord-slots" id="ordSlots"></div>
     <div class="ord-tools">
       <!-- 한 줄: [📂 업로드][📋 붙여넣기][💾 저장][↻][전체삭제] (전체삭제는 실수로 안 누르게 맨 끝) -->
@@ -1748,6 +1767,23 @@
   </div>
 </dialog>
 
+<!-- 🔧 adb 7777 (네비 저장칸 5번 자리): 다른 폰 무선 디버깅 화면 사진 → 숫자 읽기 → Termux 명령어 복사 -->
+<dialog id="adbDlg" class="guide adb-dlg">
+  <div class="gd-head"><b>🔧 adb 7777 명령어</b><button class="btn primary" id="adbX">닫기</button></div>
+  <div class="adb-body">
+    <p class="adb-how">• 설정할 폰의 <b>무선 디버깅</b> 화면(페어링 코드 팝업을 띄운 채)을 <b>다른 폰 카메라로</b> 찍으세요.<br>• 두 폰은 <b>같은 와이파이(또는 핫스팟)</b>에 연결해 두세요.</p>
+    <div class="ord-msg" id="adbMsg" hidden></div>
+    <label class="adb-f"><span><i>①</i> 화면 위쪽 IP 주소 및 포트 <small>연결</small></span><input id="adbConn" inputmode="decimal" autocomplete="off" placeholder="192.168.0.33:46701"></label>
+    <label class="adb-f"><span><i>②</i> 팝업의 6자리 코드 <small>페어링</small></span><input id="adbCode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="036610"></label>
+    <label class="adb-f"><span><i>③</i> 팝업 아래쪽 IP 주소 및 포트 <small>페어링</small></span><input id="adbPair" inputmode="decimal" autocomplete="off" placeholder="192.168.0.33:35201"></label>
+    <pre class="adb-cmd" id="adbCmd"></pre>
+    <p class="adb-what" id="adbWhat"></p>
+    <div class="adb-act"><button class="btn" id="adbAgain">📷 다시 찍기</button><button class="btn primary" id="adbGo" disabled>📋 복사하고 Termux 열기</button></div>
+    <p class="adb-note" id="adbNote"></p>
+    <input type="file" id="adbFile" accept="image/*" hidden>
+  </div>
+</dialog>
+
 <!-- 📖 앱 설명 · 사용법 (설정 맨 위 버튼). 메뉴 이름을 누르면 펼쳐짐 -->
 <dialog id="guide" class="guide">
   <div class="gd-head"><b>📖 앱 설명 · 사용법</b><button class="btn primary" id="guideX">닫기</button></div>
@@ -1805,7 +1841,8 @@
       <li>구간마다 <b>🚗 자동차</b> · <b>🚌 대중교통</b> 걸리는 시간을 계산해 줘요. 오더 여러 개도 한 번에 돼요.</li>
       <li>주소 칸을 누르면 주소 검색 창이 열려요(내 위치 · 즐겨찾기 · 최근 검색).</li>
       <li>길찾기 버튼을 누르면 카카오·네이버·티맵으로 바로 안내해요. 보일 앱은 설정 <b>🧭 길찾기 버튼</b>에서 골라요.</li>
-      <li><b>💾 저장</b>으로 오더를 저장칸(5개)에 넣고, 칸을 누르면 다시 불러와요. <b>↻</b>는 시간 다시 계산, <b>전체삭제</b>는 모두 지우기.</li>
+      <li><b>💾 저장</b>으로 오더를 저장칸(4개)에 넣고, 칸을 누르면 다시 불러와요. <b>↻</b>는 시간 다시 계산, <b>전체삭제</b>는 모두 지우기.</li>
+      <li><b>🔧 adb</b>(저장칸 맨 끝): 다른 폰의 무선 디버깅 화면(페어링 팝업을 띄운 채)을 카메라로 찍으면 숫자를 읽어 Termux 명령어를 만들어요. <b>📋 복사하고 Termux 열기</b> → 길게 눌러 붙여넣기 → Enter. 두 폰은 같은 와이파이(또는 핫스팟)여야 해요.</li>
     </ul></details>
 
     <details><summary>🎥 블박 <small>휴대폰 블랙박스</small></summary><ul>
@@ -1827,6 +1864,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-46" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-47" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
