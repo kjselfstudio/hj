@@ -241,6 +241,14 @@
   .mv:not(.tlon) .mv-loc button.sndb { display: none; }
   /* 🍽 맛집: 네이버 지도 즐겨찾기 폴더(공유 링크)를 엶. 폰에서는 네이버 지도 앱, 컴퓨터에서는 목록 웹페이지 */
   .mv-loc button.mjb { color: #03a94d; }
+  /* 끝까지 확대 → '상세지도(카카오)로 전환할까요?' (아래 가운데, 확대 버튼 왼쪽) */
+  .mv-kkask { position: absolute; left: 12px; right: 76px; bottom: 96px; z-index: 6; display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 12px; border-radius: 16px;
+    background: var(--mv-halo); border: 1px solid var(--mv-glassln); box-shadow: 0 8px 28px rgba(0, 0, 0, .35); color: var(--mv-text); }
+  .mv-kkask[hidden] { display: none; }
+  .mv-kkask b { font-size: 15px; font-weight: 900; }
+  .mv-kkask div { display: flex; gap: 8px; }
+  .mv-kkask button { flex: 1; height: 44px; border-radius: 12px; border: 1px solid var(--mv-glassln); background: transparent; color: var(--mv-text); font-size: 15px; font-weight: 800; }
+  .mv-kkask button.y { background: #2f7bff; border-color: #2f7bff; color: #fff; }
   .mv-pl { position: absolute; left: 10px; right: 10px; top: 112px; max-height: calc(100% - 250px); display: flex; flex-direction: column; border-radius: 16px; overflow: hidden;
     background: var(--mv-halo); border: 1px solid var(--mv-glassln); box-shadow: 0 8px 28px rgba(0, 0, 0, .45); color: var(--mv-text); touch-action: pan-y; user-select: text; -webkit-user-select: text; }
   .mv-pl[hidden], .mv-pc[hidden] { display: none; }
@@ -792,7 +800,7 @@
       const b = e.target.closest('[data-z]'); if (!b) return;
       if (b.dataset.z === 'me') return goMe(null);
       if (b.dataset.z === 'fit') { stopFollow(); return flyTo(fits[cur]); }
-      if (b.dataset.z === 'in' && kkAtMax(follow ? followK : cam.k)) return kkOpen(W / 2, H / 2); // 더 확대할 수 없으면 카카오 지도로
+      if (b.dataset.z === 'in' && kkAtMax(follow ? followK : cam.k)) return kkAsk(W / 2, H / 2); // 더 확대할 수 없으면 카카오 지도로 갈지 물어봄
       if (follow) return followZoom(b.dataset.z === 'in' ? 2 : 0.5); // 따라가기 중에는 내 위치를 중심으로 확대·축소
       zoomAt(W / 2, H / 2, b.dataset.z === 'in' ? 2 : 0.5, true);
     });
@@ -1599,7 +1607,7 @@
     if (!first && Math.abs(t.tx - cam.tx) + Math.abs(t.ty - cam.ty) < 10) return; // 10px 넘게 벗어났을 때만 옮김 (휴대폰 부담 줄이기)
     flyTo(t, first ? 450 : 700);
   }
-  function followZoom(f) { if (f > 1 && kkAtMax(followK || cam.k)) return kkOpen(W / 2, H / 2); followK = (followK || cam.k) * f; followGo(true); kkHint(followK); }
+  function followZoom(f) { if (f > 1 && kkAtMax(followK || cam.k)) return kkAsk(W / 2, H / 2); followK = (followK || cam.k) * f; followGo(true); kkHint(followK); }
   function followBtn() { const b = locEl && locEl.querySelector('[data-l="follow"]'); if (b) { b.classList.toggle('on', follow || followPaused); b.querySelector('span').textContent = followPaused ? '⏸ 잠시 멈춤' : follow ? '따라가는 중' : '따라가기'; } }
   // 따라가기 중에 지도를 끌면 끄지 않고 잠시 멈춤 → 5초 동안 아무 동작이 없으면 다시 내 위치로 따라감
   // (멈춘 동안 follow는 false라서 확대·축소·끌기는 보통 지도처럼. 화면 켜 두기는 그대로)
@@ -2741,8 +2749,30 @@
     const a = pr.containerPointFromCoords(c), b = pr.containerPointFromCoords(new K.LatLng(c.getLat() + 0.01, c.getLng()));
     return 1113.2 / Math.max(1e-6, Math.abs(b.y - a.y));
   }
+  // 끝까지 확대한 뒤 더 확대하면(＋·두 번 탭·두 손가락·휠·따라가기 중 ＋) 바로 넘어가지 않고 먼저 물어봄.
+  // [전환] = 카카오 지도로, [아니요] = 그대로 (10초 동안은 다시 묻지 않음). 6초 안에 안 누르면 저절로 닫힘.
+  // 🔍 검색·[🗺 카카오 지도에서 보기]처럼 직접 고른 것은 묻지 않고 바로 엶
+  const kkAskSt = { el: null, sx: 0, sy: 0, t: 0, no: 0 };
+  function kkAsk(sx, sy) {
+    if (kk.on || kk.busy || !W || Date.now() - kkAskSt.no < 10000) return;
+    const a = kkAskSt;
+    if (!a.el) {
+      a.el = document.createElement('div'); a.el.className = 'mv-kkask'; a.el.hidden = true;
+      a.el.innerHTML = '<b>🗺 상세지도(카카오)로 전환할까요?</b><div><button data-ka="no">아니요</button><button data-ka="yes" class="y">전환</button></div>';
+      a.el.addEventListener('click', e => {
+        const b = e.target.closest('[data-ka]'); if (!b) return;
+        kkAskHide();
+        if (b.dataset.ka === 'yes') kkOpen(a.sx, a.sy); else a.no = Date.now();
+      });
+      root.appendChild(a.el);
+    }
+    a.sx = sx; a.sy = sy; a.el.hidden = false;
+    clearTimeout(a.t); a.t = setTimeout(kkAskHide, 6000);
+  }
+  function kkAskHide() { const a = kkAskSt; clearTimeout(a.t); if (a.el) a.el.hidden = true; }
   // place: 🔍 검색으로 고른 곳 { q, lat, lng, … } → 그 자리를 가운데로 열고 거리 이름이 보일 만큼 확대한 뒤 장소 카드
   async function kkOpen(sx, sy, place) {
+    kkAskHide();
     if (kk.on || kk.busy || !W) return;
     const fol = !place && (follow || followPaused) && me;
     const c = place ? { lat: place.lat, lng: place.lng } : fol ? { lat: me.lat, lng: me.lng } : kkLL(W / 2, H / 2), at = place || fol ? c : kkLL(sx, sy);
@@ -3305,7 +3335,7 @@
 
   function zoomAt(sx, sy, f, smooth) {
     if (!fits[cur]) return; // 화면 크기가 정해지기 전
-    if (smooth && f > 1 && kkAtMax(cam.k)) return kkOpen(sx, sy); // 버튼·두 번 탭: 이미 끝까지 확대 → 카카오 지도로
+    if (smooth && f > 1 && kkAtMax(cam.k)) return kkAsk(sx, sy); // 버튼·두 번 탭: 이미 끝까지 확대 → 카카오 지도로 갈지 물어봄
     const k = Math.max(fits[cur].lo, Math.min(kMax(cur), cam.k * f)); f = k / cam.k;
     const target = { k, tx: sx - (sx - cam.tx) * f, ty: sy - (sy - cam.ty) * f };
     if (smooth) kkHint(k);
@@ -3469,7 +3499,7 @@
       // 끝까지 확대한 채로 두 손가락을 더 벌리면(1.4배) 카카오 지도로 이어짐. 오므리면 다시 셈
       if (pts.size >= 2 && last.d && s.d) {
         const f = s.d / last.d;
-        if (f > 1 && kkAtMax(cam.k)) { over *= f; if (over > 1.4) { for (const id of pts.keys()) { try { svg.releasePointerCapture(id); } catch {} } pts.clear(); touching = 0; last = null; root.classList.remove('moving'); kkOpen(s.x, s.y); return; } }
+        if (f > 1 && kkAtMax(cam.k)) { over *= f; if (over > 1.4) { for (const id of pts.keys()) { try { svg.releasePointerCapture(id); } catch {} } pts.clear(); touching = 0; last = null; root.classList.remove('moving'); kkAsk(s.x, s.y); return; } }
         else if (f < 1) over = Math.max(1, over * f);
       }
       if (pts.size >= 2 && last.d && s.d) { const f = s.d / last.d; const k = Math.max(fits[cur].lo, Math.min(kMax(cur), cam.k * f)); const ff = k / cam.k; cam.tx = s.x - (last.x - cam.tx) * ff; cam.ty = s.y - (last.y - cam.ty) * ff; cam.k = k; }
@@ -3522,7 +3552,7 @@
       e.preventDefault(); const p = pos(e); bumpFollow();
       stopAnim(); // 지도 바꾸는 중이면 거기서 멈추고 휠로 바꾼 배율을 그대로 (손가락으로 만질 때와 같음)
       // 끝까지 확대한 채로 휠을 더 올리면 카카오 지도로
-      if (e.deltaY < 0 && kkAtMax(cam.k)) { wOver -= e.deltaY; if (wOver > 260) { wOver = 0; clearTimeout(idle); root.classList.remove('moving'); return kkOpen(p.x, p.y); } } else wOver = 0;
+      if (e.deltaY < 0 && kkAtMax(cam.k)) { wOver -= e.deltaY; if (wOver > 260) { wOver = 0; clearTimeout(idle); root.classList.remove('moving'); return kkAsk(p.x, p.y); } } else wOver = 0;
       root.classList.add('moving'); zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0018), false); autoSwitch(true);
       clearTimeout(idle); idle = setTimeout(() => { wOver = 0; root.classList.remove('moving'); layout(); kkHint(cam.k); if (follow) { followK = cam.k; followGo(true); } }, 160);
     }, { passive: false });

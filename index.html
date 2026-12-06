@@ -527,6 +527,28 @@
   dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
   dialog .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   #toolOut { font-size: 12px; color: var(--muted); white-space: pre-wrap; margin: 8px 0 0; max-height: 30vh; overflow: auto; }
+  /* 📖 앱 설명 · 사용법: 설정 맨 위 버튼 → 메뉴별로 펼쳐 보는 창 */
+  .guide-open { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; margin: 0 0 4px; border-radius: 12px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+  .guide-open .gi { font-size: 26px; line-height: 1; }
+  .guide-open b { display: block; font-size: 16px; }
+  .guide-open small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .guide-open .ga { margin-left: auto; font-size: 24px; color: var(--accent); }
+  dialog.guide { padding: 0; }
+  .gd-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 14px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .gd-head b { font-size: 17px; flex: 1; }
+  .gd-body { padding: 12px 14px 16px; }
+  .gd-intro { font-size: 14px !important; color: var(--text) !important; }
+  .gd-body details { border: 1px solid var(--line); border-radius: 12px; margin: 8px 0; background: var(--bg); overflow: hidden; }
+  .gd-body summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 13px 14px; font-size: 16px; font-weight: 800; cursor: pointer; }
+  .gd-body summary::-webkit-details-marker { display: none; }
+  .gd-body summary small { font-weight: 600; font-size: 12.5px; color: var(--muted); }
+  .gd-body summary::after { content: '▾'; margin-left: auto; color: var(--muted); transition: transform .2s; }
+  .gd-body details[open] summary::after { transform: rotate(180deg); }
+  .gd-body details[open] summary { border-bottom: 1px solid var(--line); }
+  .gd-body ul { margin: 0; padding: 10px 14px 12px 30px; }
+  .gd-body li { font-size: 14px; line-height: 1.6; margin: 4px 0; }
+  .gd-body li b { color: var(--accent); }
+  .gd-body .gd-tip { margin: 0 14px 12px; padding: 8px 10px; border-radius: 8px; background: var(--panel); font-size: 13px; color: var(--muted); line-height: 1.5; }
 
   /* 시작 화면 배경 (비 오는 밤 유리창) */
   #bg { position: fixed; inset: 0; z-index: 0; background: var(--homebg); display: none; pointer-events: none; }
@@ -1678,7 +1700,8 @@
 
 <dialog id="settings">
   <!-- 인증키는 앱 안에 들어 있는 것만 씀 (설정에서 보이지 않게 뺌) -->
-  <h3 style="margin-top:0">🎨 화면 테마</h3>
+  <button type="button" class="guide-open" id="guideOpen"><span class="gi">📖</span><span><b>앱 설명 · 사용법</b><small>메뉴마다 뭘 하는지, 어떻게 쓰는지</small></span><span class="ga">›</span></button>
+  <h3>🎨 화면 테마</h3>
   <div class="seg" id="themeSeg"><button data-theme="auto">자동</button><button data-theme="dark">다크</button><button data-theme="light">라이트</button><button data-theme="cream">크림</button><button data-theme="mint">민트</button><button data-theme="pastel">파스텔</button><button data-theme="fantastic">판타스틱</button></div>
   <p style="margin-top:8px;font-size:12px">'자동'은 휴대폰의 다크/라이트 설정을 따라가요. 시작 화면도 밤·낮 그림으로 바뀌어요. 크림·민트·파스텔·판타스틱은 라이트 바탕에 색만 바뀌어요. 판타스틱은 무지개가 계속 움직여서 배터리를 조금 더 써요. 영상 화면은 항상 어둡게 보여요.</p>
   <h3>🔠 지도 글자 크기</h3>
@@ -1725,7 +1748,81 @@
   </div>
 </dialog>
 
+<!-- 📖 앱 설명 · 사용법 (설정 맨 위 버튼). 메뉴 이름을 누르면 펼쳐짐 -->
+<dialog id="guide" class="guide">
+  <div class="gd-head"><b>📖 앱 설명 · 사용법</b><button class="btn primary" id="guideX">닫기</button></div>
+  <div class="gd-body">
+    <p class="gd-intro">고속도로 CCTV, 휴게소, 날씨, 교통 지도, 네비, 블랙박스를 한 앱에 모았어요. <b>맨 위 줄에서 메뉴를 고르면</b> 화면이 바뀌어요. 아래 메뉴 이름을 누르면 설명이 펼쳐져요.</p>
+
+    <details><summary>📹 CCTV <small>고속도로 실시간 영상</small></summary><ul>
+      <li>첫 화면에는 <b>⭐ 즐겨찾기</b>한 CCTV가 모여 있어요. 누르면 바로 영상이 나와요.</li>
+      <li><b>하행 →광주</b> / <b>상행 광주→</b>: 출발지(서울·인천·수원)와 경로를 고르면 그 길의 CCTV가 차례대로 나와요.</li>
+      <li><b>호남고속도로</b> · <b>순환도로</b>: 자주 보는 CCTV 묶음이에요. 켜진 버튼을 한 번 더 누르면 첫 화면으로 돌아가요.</li>
+      <li>영상 위 <b>☆</b>는 즐겨찾기, <b>◀ ▶</b>는 앞뒤 CCTV, <b>⛶</b>는 크게 보기예요.</li>
+      <li><b>＋ 메뉴</b>로 나만의 CCTV 묶음(예: 출근길)을 만들 수 있어요.</li>
+      <li>맨 위 <b>🔍</b>로 CCTV 이름(예: 판교, 터널)을 찾아 즐겨찾기할 수 있어요. 고속도로·국도·광주시내 모두 돼요.</li>
+    </ul></details>
+
+    <details><summary>🍴 휴게소 <small>휴게소 메뉴 · 충전소</small></summary><ul>
+      <li><b>휴게소</b>: 경로 위 휴게소의 음식 메뉴와 가격이 나와요. 위 칸에 음식 이름(예: 국밥, 돈가스)을 쓰면 그 음식이 있는 휴게소만 보여요.</li>
+      <li><b>충전소</b>: 휴게소 전기차 충전기가 지금 몇 대 비어 있는지 보여요.</li>
+      <li><b>🧭 따라가기</b>를 켜면 내 위치를 보고 <b>앞으로 나올 휴게소부터</b> 순서대로, 남은 거리(앞 ○km)와 함께 보여 줘요. 지나친 곳은 아래로 접혀요.</li>
+      <li>휴게소 카드의 ☆로 즐겨찾기하면 맨 위에 따로 모여요.</li>
+      <li>설정에서 <b>⛽ 주유소 가격</b>을 켜면 휘발유·경유·LPG 값도 나와요.</li>
+    </ul></details>
+
+    <details><summary>🌤 날씨 <small>경로 날씨 · 브리핑 · 레이더</small></summary><ul>
+      <li>지도 위에 도시마다 지금 날씨가 나와요. 도시를 누르면 <b>시간별·며칠 예보</b> 카드가 열려요.</li>
+      <li><b>📋 기상청 브리핑</b>: 수도권 → 충청 → 전북 → 광주 경로 날씨를 한눈에. <b>🔊 듣기</b>를 누르면 소리로 읽어 줘요.</li>
+      <li><b>📡 레이더영상</b>: 지금 비·눈이 오는 곳을 색으로 보여 줘요.</li>
+      <li><b>⭐</b>로 자주 보는 지역을 즐겨찾기, <b>내 위치</b>로 지금 있는 곳 날씨를 볼 수 있어요.</li>
+      <li>특보(대설·호우 등)가 있으면 위에 알림이 떠요.</li>
+    </ul></details>
+
+    <details><summary>🗺 지도 <small>교통 · 도구</small></summary><ul>
+      <li>위 줄에서 <b>전국 · 수도권 · 서울 · 인천 · 수원 · 광주</b> 지도를 골라요. 두 손가락으로 확대·축소해요.</li>
+      <li><b>교통</b>: 경로선 색이 <b style="color:#e53935">빨강 정체</b> · <b style="color:#e8a100">노랑 서행</b> · <b style="color:#2e9e4f">초록 원활</b>이에요. 🚦정체 · CCTV · 휴게소 · 쉼터 · 충전 버튼으로 지도 위 표시를 켜고 꺼요.</li>
+      <li>지도 위 CCTV 아이콘을 누르면 영상이, 휴게소를 누르면 정보가 나와요.</li>
+      <li><b>내 위치</b> · <b>따라가기</b>(운전하는 동안 지도가 나를 따라와요).</li>
+      <li><b>📍 장소</b>: 주소나 장소를 찾아 지도에 표시. <b>🍽 맛집</b>: 네이버 맛집 목록을 열어요.</li>
+      <li>끝까지 확대하면 <b>카카오 상세지도로 전환할지</b> 물어봐요.</li>
+      <li><b>도구</b>: 📡 반경(내 위치에서 몇 km 원), 📏 거리(두 곳 사이 직선거리), 🚇 지하철 노선, 📤 위치 보내기(카톡으로 내 위치 전송).</li>
+      <li><b>🗺 노선도</b>: 수도권 전철 노선도를 크게 볼 수 있어요.</li>
+    </ul></details>
+
+    <details><summary>🚧 도로 <small>정체 · 사고</small></summary><ul>
+      <li><b>정체</b>: 지금 막히는 구간과 속도를 보여 줘요.</li>
+      <li><b>사고</b>: 사고·공사·통제 목록이에요. 버튼 옆 숫자가 건수예요.</li>
+      <li>하행 · 상행으로 나눠서 볼 수 있고, <b>↻ 새로고침</b>으로 최신 정보를 받아요.</li>
+    </ul></details>
+
+    <details><summary>🧭 네비 <small>오더 길찾기</small></summary><ul>
+      <li>오더 화면을 캡처해서 <b>📂 업로드</b>하거나, 오더 글자를 복사해 <b>📋 붙여넣기</b>하면 출발·도착 주소를 읽어요.</li>
+      <li>구간마다 <b>🚗 자동차</b> · <b>🚌 대중교통</b> 걸리는 시간을 계산해 줘요. 오더 여러 개도 한 번에 돼요.</li>
+      <li>주소 칸을 누르면 주소 검색 창이 열려요(내 위치 · 즐겨찾기 · 최근 검색).</li>
+      <li>길찾기 버튼을 누르면 카카오·네이버·티맵으로 바로 안내해요. 보일 앱은 설정 <b>🧭 길찾기 버튼</b>에서 골라요.</li>
+      <li><b>💾 저장</b>으로 오더를 저장칸(5개)에 넣고, 칸을 누르면 다시 불러와요. <b>↻</b>는 시간 다시 계산, <b>전체삭제</b>는 모두 지우기.</li>
+    </ul></details>
+
+    <details><summary>🎥 블박 <small>휴대폰 블랙박스</small></summary><ul>
+      <li>휴대폰 뒤 카메라로 녹화해요. 가운데 <b>● 녹화 시작</b>을 누르면 시작, 다시 누르면 멈춰요.</li>
+      <li>영상 아래에 <b>날짜·시간 · 속도 · 위치</b>가 글자로 새겨져요. 10분씩 나눠 저장돼요.</li>
+      <li><b>🎤 음성 포함</b>: 소리도 같이 녹음할지 켜고 꺼요.</li>
+      <li><b>📂 녹화 목록</b>: 찍은 영상을 보고, 남겨야 할 영상은 <b>🖼 갤러리로 이동</b>하세요(자동으로 안 지워져요).</li>
+      <li><b>🌙 화면 보호</b>: 화면만 검게 하고 녹화는 계속돼요. 화면을 누르면 돌아와요.</li>
+      <li>저장 공간이 차면 오래된 영상부터 지워져요. 화질·저장 용량은 설정 <b>🎥 블박</b>에서 바꿔요.</li>
+    </ul><p class="gd-tip">💡 가로로 두면 더 넓게 찍혀요. 녹화 중에 뒤로 가기를 누르면 실수로 멈추지 않게 한 번 물어봐요.</p></details>
+
+    <details><summary>🎤 🔍 공통 버튼 <small>말로 조작 · 검색 · 뒤로 가기</small></summary><ul>
+      <li>맨 위 <b>🎤</b>: “광주 날씨”, “정읍 휴게소”, “근처 충전소”, “내 반경 50km”, “내 위치 전송”, “네비”, “블박 녹화”처럼 말하면 그 화면이 열려요.</li>
+      <li>맨 위 <b>🔍</b>: 지금 화면에 맞는 검색이에요(CCTV · 휴게소 · 충전소 즐겨찾기, 지도에서는 장소 찾기).</li>
+      <li>휴대폰 <b>뒤로 가기</b>: 열린 창 닫기 → 첫 화면 → 앱 닫기 순서예요.</li>
+      <li><b>⚙ 설정</b>: 화면 테마, 지도 글자 크기, 길찾기 버튼, 주유소 가격, 음성 대답, 날씨 브리핑 자동 읽기, 블박 설정.</li>
+    </ul></details>
+  </div>
+</dialog>
+
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-39" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-41" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
