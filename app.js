@@ -5777,6 +5777,10 @@
     } catch { mag.devs = []; }
   }
   const magDevIdx = () => { const id = magSet().deviceId; return id ? mag.devs.findIndex(d => d.deviceId === id) : -1; };
+  // 기본 렌즈: 초광각이 아닌 '기본 카메라' (가까운 글씨가 또렷함)
+  //   1) 이름이 'camera2 0'인 렌즈 (삼성 폰의 기본 카메라)  2) 없으면 렌즈 2  3) 그것도 없으면 null → 폰이 고르는 뒤 카메라
+  const magDefDev = () => mag.devs.find(d => /camera2 0(?!\d)/i.test(d.label)) || (mag.devs.length >= 2 ? mag.devs[1] : null);
+  const magDevName = d => String(d && d.label || '').replace(/,?\s*facing (back|front)/i, '').trim();
   function magStop() {
     if (mag.stream) mag.stream.getTracks().forEach(t => t.stop());
     mag.stream = null; mag.track = null; mag.ic = null;
@@ -5788,9 +5792,9 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('이 브라우저에서는 카메라를 쓸 수 없어요.');
     const gum = c => navigator.mediaDevices.getUserMedia({ video: c });
     const size = { width: { ideal: 3840 }, height: { ideal: 2160 } }, dflt = { ...size, facingMode: { ideal: 'environment' } };
-    // 기본 렌즈: 고른 렌즈가 없으면 렌즈 2 (친구 폰에서 글씨가 가장 또렷했던 렌즈). 뒤 카메라가 하나뿐이면 폰의 기본
+    // 렌즈: 직접 고른 렌즈 → 없으면 기본 카메라(magDefDev: camera2 0 → 렌즈 2) → 뒤 카메라가 하나뿐이면 폰의 기본
     let devId = mag.dev;
-    if (!devId) { await magDevs(); if (mag.devs.length >= 2) devId = mag.devs[1].deviceId; }
+    if (!devId) { await magDevs(); const d = magDefDev(); if (d) devId = d.deviceId; }
     const want = devId ? { ...size, deviceId: { exact: devId } } : dflt;
     let s;
     try { s = await gum({ ...want, zoom: true }); } // zoom: true → 폰 카메라 확대를 쓸 수 있게
@@ -5832,12 +5836,13 @@
     } catch (e) { magMsg('⚠ 카메라를 켜지 못했어요\n' + bbErrText(e), 6000); }
     finally { mag.busy = false; magPaint(); }
   }
-  // 화면 띄우기. mode: 'bb' 블박 돋보기 / 'cap' adb·OCR 사진 찍기 (배율은 따로 기억: 찍기는 처음 1x)
+  // 화면 띄우기. mode: 'bb' 블박 돋보기 / 'cap' adb·OCR 사진 찍기 (배율은 따로 기억, 둘 다 처음 2x)
+  //   찍기: 1x는 너무 가까이 대야 해서 초점이 잘 안 잡힘 → 처음 2x ('mag.zc2': 예전에 1x로 기억된 값은 버림)
   const MAG_ZS = { bb: [2, 4, 6, 8, 10], cap: [1, 2, 4, 6, 8, 10] };
-  const magZKey = () => mag.mode === 'cap' ? 'mag.zc' : 'mag.z';
+  const magZKey = () => mag.mode === 'cap' ? 'mag.zc2' : 'mag.z';
   function magShow(mode) {
     mag.mode = mode;
-    const z = +store.str(magZKey(), mode === 'cap' ? '1' : '2'); mag.z = MAG_ZS[mode].includes(z) ? z : MAG_ZS[mode][0];
+    const z = +store.str(magZKey(), '2'); mag.z = MAG_ZS[mode].includes(z) ? z : 2;
     mag.on = true; mag.frozen = false; mag.torch = false; mag.track = null; mag.pz = { s: 1, x: 0, y: 0 }; mag.hw = 1; mag.css = mag.z;
     const el = $('#bbMag'); el.hidden = false; el.classList.toggle('cap', mode === 'cap');
     $('#magLens').hidden = true; $('#magCap').textContent = '';
@@ -5892,8 +5897,9 @@
   function magLensOpen() {
     const p = $('#magLens');
     if (!p.hidden) { p.hidden = true; magPaint(); return; }
-    const cur = magDevIdx();
-    $('#magLensL').innerHTML = mag.devs.map((d, i) => `<button data-mag="dev" data-dev="${esc(d.deviceId)}" class="${i === cur ? 'on' : ''}">렌즈 ${i + 1}${i === 1 ? ' <small>(기본)</small>' : ''}</button>`).join('');
+    const cur = magDevIdx(), def = mag.devs.indexOf(magDefDev());
+    // 렌즈 이름(폰이 알려 주는 실제 이름)도 같이: 예) 렌즈 2 (기본) · camera2 0
+    $('#magLensL').innerHTML = mag.devs.map((d, i) => `<button data-mag="dev" data-dev="${esc(d.deviceId)}" class="${i === cur ? 'on' : ''}">렌즈 ${i + 1}${i === def ? ' <small>(기본)</small>' : ''}${magDevName(d) ? ` <small>· ${esc(magDevName(d))}</small>` : ''}</button>`).join('');
     p.hidden = false; magPaint();
   }
   async function magLensPick(id) {
@@ -7663,7 +7669,7 @@
   }
   function adbPick(gal) { if (ocrBusy) return; $(gal ? '#adbFileG' : '#adbFile').click(); }
   ['#adbFile', '#adbFileG'].forEach(s => $(s).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) adbRead(f); }));
-  // 📷 사진 찍기(adb·OCR): 돋보기 카메라로 (렌즈 2가 기본, 🔄 렌즈 고르기, 초점 맞춘 고화질 사진)
+  // 📷 사진 찍기(adb·OCR): 돋보기 카메라로 (기본 카메라가 기본, 🔄 렌즈 고르기, 초점 맞춘 고화질 사진)
   //   창을 잠깐 닫고 카메라 화면 → ✅ 이 사진으로 읽기면 그 사진을, 닫기·뒤로 가기면 null. 창은 다시 열림
   //   카메라를 못 켜는 폰이면 폰 카메라 앱으로 (그다음부터는 바로 카메라 앱)
   let camApp = false;
@@ -8470,7 +8476,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-66'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-67'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
