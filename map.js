@@ -4044,15 +4044,25 @@
     // 🔍 검색 창에서 고른 곳 { q, lat, lng, addr, cat, tel, url, kid, cats, road, jib }
     search(p) { if (built) srchGo(p); },
     // 🔍 검색 창의 '내 주변' 🚻 화장실 · 🏪 편의점 · 💊 약국: 내 위치로 카카오 지도를 열고 그 분류를 가까운 순으로
+    //   🎤로 지도 탭을 막 열었을 때는 지도 크기(W)가 아직 0이거나 카카오 지도가 열리는 중일 수 있어서,
+    //   카카오 지도가 실제로 열릴 때까지 8초 동안 다시 시도 (전에는 한 번에 안 되면 간략 지도에 그대로 머묾)
     near(code) {
       if (!built) return;
+      const t0 = Date.now(), more = () => mapShown && Date.now() - t0 < 8000;
+      let fails = 0;
       const run = () => { if (kk.on && kk.map) kkNear(code, true); };
-      goMe(() => {
-        if (!me) return;
+      const open = () => {
+        if (!me || !mapShown) return;
         const p = { q: '내 위치', lat: me.lat, lng: me.lng, me: true };
         if (kk.on && kk.map) { kkPlace(p); setTimeout(run, 350); return; }
-        kkOpen(W / 2, H / 2, p).then(() => setTimeout(run, 600)); // 카카오 지도가 내 위치로 옮겨 간 뒤에 찾기
-      });
+        if (!W || kk.busy) { if (more()) setTimeout(open, 250); return; }
+        kkOpen(W / 2, H / 2, p).then(() => {
+          if (kk.on && kk.map) { setTimeout(run, 600); return; } // 카카오 지도가 내 위치로 옮겨 간 뒤에 찾기
+          if (++fails < 3 && more()) setTimeout(open, 500);
+        });
+      };
+      const start = () => { if (!W) { if (more()) setTimeout(start, 250); return; } goMe(open); };
+      start();
     },
     // 지금 내 위치 (없으면 null): 충전소·휴게소 창의 티맵 길찾기 출발지
     myPos() { return me ? { lat: me.lat, lng: me.lng } : null; },

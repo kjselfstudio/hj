@@ -475,6 +475,11 @@
   }
   // 전국 CCTV 목록: 메모리에 있어도 받은 지 3일 지났으면 새로 받음. 받는 중이면 함께 기다림
   function loadIndex(type, { force = false, signal } = {}) {
+    if (type === 'all') return Promise.allSettled(SR_ALL_T.map(t => loadIndex(t, { force, signal }))).then(r => {
+      const ab = r.find(x => x.status === 'rejected' && isAbort(x.reason)); if (ab) throw ab.reason;
+      srAllTried = true;
+      if (r.every(x => x.status === 'rejected')) throw r[0].reason;
+    });
     if (type === 'gj') return loadGj({ force, signal });
     const mem = state.index[type];
     if (!force && mem && Date.now() - mem.t < INDEX_TTL) return Promise.resolve(mem.list);
@@ -508,7 +513,16 @@
       return list;
     }, signal);
   }
-  const indexList = type => state.index[type] && state.index[type].list;
+  // CCTV 검색 [전체] 탭: 고속도로·국도·광주시내 목록을 합친 것 (id에 종류가 들어 있어 겹치지 않음). 세 목록을 다 받아 본 뒤부터(못 받은 것은 빼고)
+  const SR_ALL_T = ['ex', 'its', 'gj'], SR_TS = { ex: '고속', its: '국도', gj: '시내' };
+  let srAllTried = false, srAllMemo = null;
+  function srAllList() {
+    if (!srAllTried) return null;
+    const ls = SR_ALL_T.map(t => (state.index[t] && state.index[t].list) || []);
+    if (!srAllMemo || srAllMemo.src.some((l, i) => l !== ls[i])) srAllMemo = { src: ls, list: [].concat(...ls) };
+    return srAllMemo.list;
+  }
+  const indexList = type => type === 'all' ? srAllList() : state.index[type] && state.index[type].list;
   // 영상을 열 때 받은 주변 CCTV로 전국 목록 고치기: 없는 것은 더하고, 빠졌다고 세던 것은 다시 0으로
   // (받은 시각은 그대로 → 3일 지나면 원래대로 새로 받음). 더했으면 지도 CCTV 아이콘·경로 위 목록도 다시
   function indexMerge(type, cams) {
@@ -4051,11 +4065,12 @@
   // 광주시내·국도 CCTV: 하행·상행 탭 없이 가까운 순 한 목록, 전국검색 칸 없음 (광주시내는 늘 광주 전체, 국도는 늘 전국)
   const NEAR_ALL = 1000; // 광주시내 '전체' (광주 시내 CCTV 모두)
   const cctvSheet = () => sheetMode !== 'food' && sheetMode !== 'ev';
-  const nearFlat = () => cctvSheet() && (state.searchType === 'gj' || state.searchType === 'its');
+  const nearFlat = () => cctvSheet() && (state.searchType === 'gj' || state.searchType === 'its' || state.searchType === 'all');
   // 반경 버튼: 광주시내는 5km·10km·전체 (광주 시내는 20km면 전체와 같음), 나머지는 20·30·50km
   // 광주시내 '전체'를 고른 상태 (위치 없이 가나다순)
   const gjAll = () => near.km === NEAR_ALL && cctvSheet() && state.searchType === 'gj';
-  const nearKms = () => cctvSheet() && state.searchType === 'gj' ? [5, 10, NEAR_ALL] : [20, 30, 50];
+  // [전체]는 시내·고속도로 CCTV가 다 있어 5·10·30km
+  const nearKms = () => !cctvSheet() ? [20, 30, 50] : state.searchType === 'gj' ? [5, 10, NEAR_ALL] : state.searchType === 'all' ? [5, 10, 30] : [20, 30, 50];
   function nearBarSet() {
     const bar = $('#nearBar'), kms = nearKms();
     if (bar.dataset.kms !== kms.join()) {
@@ -4367,7 +4382,7 @@
   const srNone = (q, wide) => `<div class="hint">"${esc(q)}" ${!srAll && wide ? `— 경로 위에는 없어요.<br>☑ <b>전국검색</b>을 켜면 ${wide}${sheetMode === 'food' || sheetMode === 'ev' ? '곳' : '개'} 나와요` : '검색 결과가 없어요'}</div>`;
   // 카드 오른쪽(노선 이름 위)에 거리
   // 🎤 내 주변 도심 충전소 카드 (srCity = { lat, lng, km }). 검색 창을 열거나 📍 20·30·50km를 누르면 꺼짐
-  let srCity = null; const srCityAsked = new Set(), SRCITY_MAX = 15;
+  let srCity = null; const srCityAsked = new Set(), SRCITY_MAX = 15, SRCITY_KMS = [10, 20, 30];
   // 카드마다 충전기 상태 받기 (3분 안에 받은 것·이번에 이미 물어본 것은 빼고) → 받는 대로 다시 그림
   function srCityLoad(sts) {
     for (const st of sts) {
@@ -4454,7 +4469,9 @@
         const hits = (mapEvCity() || []).map(st => ({ st, d: kmBetween(srCity.lat, srCity.lng, st.lat, st.lng) }))
           .filter(it => it.d <= srCity.km && words.every(w => `${it.st.name} ${it.st.addr}`.toLowerCase().includes(w))).sort((a, b) => a.d - b.d);
         const cards = searchEvCards = hits.slice(0, SRCITY_MAX).map(it => ({ ...evcCard(it.st), d: it.d }));
-        box.innerHTML = `<div class="near-info">📍 내 위치 반경 <b>${srCity.km}km</b> · 도심 급속 충전소 ${hits.length}곳 <span class="muted">· 가까운 순 · 직선거리</span></div>`
+        // 반경 [10km][20km][30km] (처음 10km, 🎤로 거리를 말하면 그 거리)
+        const kmBar = `<div class="near-bar city-km"><span class="lbl">⚡ 도심</span>${SRCITY_KMS.map(k => `<button type="button" data-ckm="${k}" class="${srCity.km === k ? 'on' : ''}">${k}km</button>`).join('')}</div>`;
+        box.innerHTML = kmBar + `<div class="near-info">📍 ${srCity.at ? esc(srCity.at) : '내 위치'} 반경 <b>${srCity.km}km</b> · 도심 급속 충전소 ${hits.length}곳 <span class="muted">· 가까운 순 · 직선거리</span></div>`
           + (cards.length ? `<div class="sr-cards">${cards.map(c => withKm(restCardHtml(c, null), c.d)).join('')}</div>` + (hits.length > SRCITY_MAX ? `<div class="hint">가까운 ${SRCITY_MAX}곳까지만 보여요</div>` : '')
             : `<div class="hint">${q ? `"${esc(q)}" — ` : ''}반경 ${srCity.km}km 안에 도심 급속 충전소가 없어요</div>`);
         srCityLoad(hits.slice(0, SRCITY_MAX).map(it => it.st));
@@ -4506,8 +4523,10 @@
     const onRoute = type === 'ex' && !srAll ? new Set((mapCams() || []).map(c => c.id)) : null;
     const all = onRoute ? wide.filter(c => onRoute.has(c.id)) : wide;
     if (!q && !near.km) {
-      box.innerHTML = gjType
-        ? `<div class="hint">광주 시내 CCTV ${all.length.toLocaleString()}개 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>효덕</b>, <b>풍암</b>, <b>제2순환도로</b><br><br><span class="muted">영상: ${GJ_SRC}</span></div>`
+      box.innerHTML = type === 'all'
+        ? `<div class="hint">고속도로 · 국도 · 광주시내 CCTV <b>전체</b> ${all.length.toLocaleString()}개 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>풍암</b>, <b>서광주</b>, <b>너릿재</b><br><br><span class="muted">줄마다 고속 · 국도 · 시내 표시가 있어요</span></div>`
+        : gjType
+        ?`<div class="hint">광주 시내 CCTV ${all.length.toLocaleString()}개 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>효덕</b>, <b>풍암</b>, <b>제2순환도로</b><br><br><span class="muted">영상: ${GJ_SRC}</span></div>`
         : type === 'its'
         ? `<div class="hint">전국 국도 CCTV ${all.length.toLocaleString()}개 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>너릿재</b>, <b>터널</b>, <b>교차로</b></div>`
         : `<div class="hint">${srAll ? '전국 고속도로' : '경로 위 고속도로'} CCTV ${all.length.toLocaleString()}개 중에서<br>이름으로 검색하거나 📍 내 주변을 눌러 보세요.<br><br>예: <b>판교</b>, <b>호남선 산월</b>, <b>터널</b>${srAll ? '' : '<br><br><span class="muted">다른 지역 고속도로 CCTV는 ☑ 전국검색을 켜 주세요.<br>국도 CCTV는 위 국도 탭에서 찾아요.</span>'}</div>`;
@@ -4518,7 +4537,7 @@
     // CCTV 한 줄 (d: 내 주변이면 거리)
     const camRow = (c, d) => {
       const nm = splitName(c.name), on = inTarget(c.id);
-      return `<div class="row ${on ? 'on' : ''}" data-id="${esc(c.id)}"><div class="title"><div class="place">${esc(nm.place)}</div>${nm.road ? `<div class="road">${esc(nm.road)}</div>` : ''}</div>
+      return `<div class="row ${on ? 'on' : ''}" data-id="${esc(c.id)}"><div class="title"><div class="place">${esc(nm.place)}</div>${nm.road || type === 'all' ? `<div class="road">${type === 'all' ? `<span class="cam-t t-${esc(c.type)}">${SR_TS[c.type] || ''}</span>` : ''}${esc(nm.road || '')}</div>` : ''}</div>
         ${d != null ? `<span class="near-km">${kmText(d)}</span>` : ''}<button type="button" class="check" data-camtog title="${sheetMode === 'star' ? '즐겨찾기' : sheetMode === 'pick' ? '이것으로 고르기' : '메뉴에 넣기·빼기'}">${sheetMode === 'star' ? (on ? '★' : '☆') : '✓'}</button></div>`;
     };
     // 광주시내·국도: 방향 탭 없이 가까운 순 한 목록 (광주시내는 124개라 다 보여 줌)
@@ -4530,7 +4549,7 @@
     }
     if (near.km && nearFlat()) {
       const list = all.filter(match).map(c => ({ c, d: kmBetween(near.lat, near.lng, c.y, c.x) })).filter(it => it.d <= near.km).sort((a, b) => a.d - b.d);
-      const max = gjType ? list.length : NEAR_ROWS, what = gjType ? '광주 시내' : '국도';
+      const max = gjType ? list.length : NEAR_ROWS, what = gjType ? '광주 시내' : type === 'all' ? '전체' : '국도';
       const head = `<div class="near-info">📍 내 위치${near.km === NEAR_ALL ? '에서' : ` 반경 <b>${near.km}km</b> ·`} ${what} CCTV ${list.length}개 <span class="muted">· 가까운 순 · 직선거리${near.acc > 300 ? ` · GPS 오차 약 ${Math.round(near.acc)}m` : ''}</span></div>`;
       const more = list.length > max ? `<div class="hint">가까운 ${max}개까지만 보여요 (${list.length}개). 반경을 줄이거나 검색어를 넣어 보세요</div>` : '';
       const none = `<div class="hint">${q ? `"${esc(q)}" — ` : ''}반경 ${near.km}km 안에 ${what} CCTV가 없어요</div>`;
@@ -4543,7 +4562,7 @@
       srPut(nearHead(g, 'CCTV') + (list.length ? list.slice(0, NEAR_ROWS).map(it => camRow(it.c, it.d)).join('') + nearMore(list.length, NEAR_ROWS) : nearEmpty(q)));
       return;
     }
-    const rows = all.filter(match).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+    const rows = all.filter(match).sort(type === 'all' ? (a, b) => splitName(a.name).place.localeCompare(splitName(b.name).place, 'ko') : (a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
     // 전국 목록에도 없으면: 저장해 둔 목록이 10분 넘었으면 한 번 새로 받아 다시 찾음 (ITS가 잠깐 빠뜨렸던 목록일 수 있음)
     if (!rows.length && q && !gjType && !wide.some(match) && state.index[type] && Date.now() - state.index[type].t > 10 * 60 * 1000) {
       box.innerHTML = `<div class="hint">목록을 새로 받는 중…</div>`;
@@ -4563,7 +4582,7 @@
   //   결과가 하나뿐이면 그것 / 여러 개면 이름이 똑같은 것 (광주영업소 ≠ 동광주영업소, 띄어쓰기·대소문자 무시)
   //   🎤로 찾았으면 똑같은 이름이 없어도 가장 비슷한 것 (쳐서 찾는 중에는 글자마다 영상이 바뀌지 않게 똑같은 이름만)
   //   같은 검색어·같은 CCTV는 한 번만 (✕로 접은 뒤 목록을 다시 그려도 또 켜지 않음)
-  let srAuto = '', srVoiceQ = '';
+  let srAuto = '', srVoiceQ = '', srProbe = false;
   const srNorm = s => String(s || '').toLowerCase().replace(/\s+|cctv|씨씨티비/g, '');
   // 비슷한 정도: 이름이 똑같음 > 이름으로 시작 > 이름 안에 들어 있음(앞쪽일수록) > 말한 것 안에 이름이 들어 있음. 길이가 비슷할수록 위
   function srSim(qn, c) {
@@ -4578,7 +4597,7 @@
     return 0;
   }
   function srAutoPlay() {
-    if (!$('#sheet').classList.contains('show') || sheetMode === 'food' || sheetMode === 'ev') return;
+    if (srProbe || !$('#sheet').classList.contains('show') || sheetMode === 'food' || sheetMode === 'ev') return;
     const q = $('#q').value.trim(); if (!q) { srAuto = ''; return; }
     const rows = $$('#results .row[data-id]'); if (!rows.length) return;
     const list = indexList(state.searchType) || [], camOf = r => list.find(x => x.id === r.dataset.id);
@@ -4625,6 +4644,9 @@
     const v = $('video', keep); if (v && v.paused) v.play().catch(() => {});
   }
   $('#results').addEventListener('click', e => {
+    // ⚡ 도심 충전소 반경 [10km][20km][30km]
+    const ck = e.target.closest('[data-ckm]');
+    if (ck) { if (srCity && srCity.km !== +ck.dataset.ckm) { srCity.km = +ck.dataset.ckm; $('#results').scrollTop = 0; renderResults(); } return; }
     // 📍 내 주변 하행·상행·방향 모름 탭
     const nt = e.target.closest('[data-ntab]');
     if (nt) { near.tabUser = true; if (nt.dataset.ntab !== near.tab) { near.tab = nt.dataset.ntab; $('#results').scrollTop = 0; renderResults(); } return; }
@@ -4679,14 +4701,18 @@
     saveMenus(); row.classList.toggle('on', inTarget(id));
   });
   $('#q').addEventListener('input', renderResultsSoon);
-  $('#roadType').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    state.searchType = b.dataset.type;
-    $$('#roadType button').forEach(x => x.classList.toggle('on', x === b));
+  // CCTV 검색 탭 [고속도로 | 국도 | 광주시내] 바꾸기 (손으로 누름 · 🎤 CCTV 검색)
+  function srSetType(t) {
+    state.searchType = t;
+    $$('#roadType button').forEach(x => x.classList.toggle('on', x.dataset.type === t));
     // 고른 반경이 이 탭에 없으면(예: 30km → 광주시내) 반경은 끄고 시작
     if (near.km && !nearKms().includes(near.km)) nearReset();
     near.tab = ''; nearBarSet();
-    renderResults();
+    return renderResults();
+  }
+  $('#roadType').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    srSetType(b.dataset.type);
   });
   function openSheet(mode, prefill) {
     const side = mode === 'ev' || mode === 'food'; // CCTV가 아닌 검색 (ITS 인증키·영상과 상관없음)
@@ -4934,7 +4960,16 @@
     }
     // 2. 반경·근처: 휴게소·충전소·CCTV면 검색 창 📍 내 주변, 아니고 '반경'이면 지도 도구 📡
     if (/반경|근처|주변|가까운|가까이/.test(T)) {
-      if (type === 'ev') { const k = km(30); return { label: '내 주변 충전소를 찾을게요', run: () => vcEvNear(k, !!num) }; }
+      if (type === 'ev') {
+        const k = km(30);
+        // "수원역 주변 충전소" · "광주송정역 근처 충전소 20킬로" → 그 장소 가운데 도심 충전소 / "내 주변 충전소" → 내 위치
+        const pl = t.replace(new RegExp(`\\d+\\s*${VC_KM}?`, 'g'), ' ').replace(/(반경|근처|주변|가까운|가까이|에\s*있는|있는)/g, ' ')
+          .replace(/(전기차|급속|완속)?\s*충전\S*/g, ' ').split(/\s+/).map(w => w.replace(/(에서|기준|으로|중심|의|에)$/, ''))
+          .filter(w => w && !/^(내|나|여기|지금|현재|위치|내위치|이|곳|좀|줘|찾아|찾아줘|검색|검색해줘|보여줘|알려줘|어디|어디야|있어|있나)$/.test(w) && !new RegExp(`^${VC_KM}$`).test(w)).join(' ').trim();
+        if (pl.length >= 2) return { label: `${pl} 주변 충전소를 찾을게요`, run: () => vcEvPlace(pl, k, !!num) };
+        return { label: '내 주변 충전소를 찾을게요', run: () => vcEvNear(k, !!num) };
+      }
+      if (type === 'cctv') return { label: '내 주변 CCTV를 찾을게요', run: () => vcCctvNear(num) };
       if (type) { const k = km(30); return { label: `내 주변 ${k}km ${VC_TN[type]}를 찾을게요`, run: () => vcNear(type, k) }; }
       if (/반경/.test(T)) {
         const k = km(50);
@@ -5047,17 +5082,30 @@
   }
   // 🎤 내 주변 충전소: 고속도로 위(고속도로 CCTV 800m 안 또는 휴게소·쉼터 1.2km 안)면 예전처럼 휴게소 충전소 📍 30km,
   //   아니면 내 위치 10km 안 도심 급속 충전소 카드 (서울·인천·수원·광주 자료라 그 밖이거나 0곳이면 휴게소 충전소로)
-  //   "근처 충전소 50킬로"처럼 거리를 말하면 그 거리로 휴게소 충전소
+  //   "내 주변 충전소 20킬로"처럼 거리를 말하면 시내에서는 그 반경 도심 충전소 (5~50km), 고속도로 위면 그 거리로 휴게소 충전소
   async function vcEvNear(km, saidKm) {
     const p = await vcPos();
-    const hw = saidKm || camsNear(p.lat, p.lng, 800, 1).length > 0 || (mapRests() || []).some(o => kmBetween(p.lat, p.lng, o.lat, o.lng) <= 1.2);
+    const hw = camsNear(p.lat, p.lng, 800, 1).length > 0 || (mapRests() || []).some(o => kmBetween(p.lat, p.lng, o.lat, o.lng) <= 1.2);
     if (hw) return vcNear('ev', km);
+    const ck = saidKm ? Math.min(50, Math.max(5, km)) : 10;
     try { await evcLoad(); } catch {}
-    const n = (mapEvCity() || []).filter(st => kmBetween(p.lat, p.lng, st.lat, st.lng) <= 10).length;
+    const n = (mapEvCity() || []).filter(st => kmBetween(p.lat, p.lng, st.lat, st.lng) <= ck).length;
     if (!n) return vcNear('ev', km);
     vcSheet('ev'); openSheet('ev');
-    srCity = { lat: p.lat, lng: p.lng, km: 10 }; $('#results').scrollTop = 0; renderResults();
-    return `내 주변 10킬로 도심 충전소 ${n}곳이에요`;
+    srCity = { lat: p.lat, lng: p.lng, km: ck }; $('#results').scrollTop = 0; renderResults();
+    return `내 주변 ${ck}킬로 도심 충전소 ${n}곳이에요`;
+  }
+  // 🎤 "수원역 주변 충전소": 카카오에서 그곳을 찾아(첫 후보) 그 자리 10km(말한 거리, 5~50km) 안 도심 급속 충전소 카드
+  //   (도심 자료는 서울·인천·수원·광주뿐이라 0곳이면 그 자리 기준 휴게소 충전소 대신 안내만)
+  async function vcEvPlace(name, km, saidKm) {
+    let list = []; try { list = await kkSuggestMany([name, ...soundAlikes(name)].slice(0, 3)); } catch {}
+    if (!list.length) throw new Error(`'${name}'을 찾지 못했어요`);
+    const p = list[0], lat = +p.lat, lng = +p.lng, ck = saidKm ? Math.min(50, Math.max(5, km)) : 10;
+    try { await evcLoad(); } catch {}
+    const n = (mapEvCity() || []).filter(st => kmBetween(lat, lng, st.lat, st.lng) <= ck).length;
+    vcSheet('ev'); openSheet('ev');
+    srCity = { lat, lng, km: ck, at: p.q }; $('#results').scrollTop = 0; renderResults();
+    return n ? `${p.q} 주변 ${ck}킬로 도심 충전소 ${n}곳이에요` : `${p.q} 주변 ${ck}킬로 안에는 도심 충전소가 없어요`;
   }
   // 받침에 맞는 조사 ('세차를'·'맛집을', 영어는 '를')
   const vcJo = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b); };
@@ -5252,7 +5300,36 @@
     if (type === 'cctv' && !state.key) { openSettings(); throw new Error('CCTV는 인증키가 있어야 해요'); }
     setMode(type); window.scrollTo(0, 0);
   }
+  // 🎤 CCTV 검색: 고속도로 → 광주시내 → 국도 탭 순서로 찾아 가장 비슷한 CCTV가 있는 탭에서 바로 재생
+  //   이름이 똑같은 게 있으면 그 탭에서 바로 멈춤 (고속도로가 먼저). 고속도로·광주시내 둘 다 없을 때만 국도 (목록이 커서)
+  //   찾는 동안(srProbe)은 탭마다 재생하지 않고, 고른 탭에서 한 번만
+  const SR_TN = { ex: '고속도로', gj: '광주시내', its: '국도' };
+  async function vcCctvSearch(name) {
+    vcSheet('cctv');
+    const qn = srNorm(name); srVoiceQ = qn; srProbe = true;
+    openSheet('star', name);
+    const res = []; let pick = null;
+    try {
+      for (const t of ['ex', 'gj', 'its']) {
+        if (t === 'its' && res.some(r => r.best > 0)) break;
+        if (!$('#sheet').classList.contains('show')) return '';
+        await srSetType(t);
+        const list = indexList(t) || [], rows = $$('#results .row[data-id]');
+        let best = 0; for (const r of rows) { const c = list.find(x => x.id === r.dataset.id); if (c) best = Math.max(best, srSim(qn, c)); }
+        res.push({ t, best, n: rows.length });
+        if (best >= 1000) { pick = res[res.length - 1]; break; }
+      }
+      if (!pick) pick = res.reduce((a, b) => b.best > a.best ? b : a, res[0]);
+    } finally { srProbe = false; }
+    if (!$('#sheet').classList.contains('show')) return '';
+    if (state.searchType !== pick.t) await srSetType(pick.t); else srAutoPlay();
+    await new Promise(r => setTimeout(r, 200));
+    const pr = $('#results .row.playing .place'), tn = pick.t === 'ex' ? '' : SR_TN[pick.t] + ' ';
+    if (pr) return `${tn}${pr.textContent} CCTV 재생해요`;
+    return pick.n ? `${name} CCTV ${pick.n}개예요` : `${name} CCTV는 못 찾았어요`;
+  }
   async function vcSearch(type, name) {
+    if (type === 'cctv') return vcCctvSearch(name);
     vcSheet(type);
     srVoiceQ = type === 'cctv' ? srNorm(name) : ''; // 🎤로 찾은 CCTV: 결과가 여러 개여도 가장 비슷한 것을 바로 재생 (srAutoPlay)
     openSheet(type === 'cctv' ? 'star' : type, name);
@@ -5266,13 +5343,25 @@
     return n ? `${name} ${VC_TN[type]} ${n}${type === 'cctv' ? '개예요' : '곳이에요'}` : `${name} ${VC_TN[type]}는 못 찾았어요`;
   }
   // 검색 창 📍 내 주변 → "하행 앞쪽 안성휴게소, 1.8킬로예요"
-  async function vcNear(type, km) {
-    vcSheet(type); openSheet(type === 'cctv' ? 'star' : type); nearPick(km);
+  // 🎤 내 주변 CCTV: 고속도로 위(고속도로 CCTV 800m 안 또는 휴게소·쉼터 1.2km 안)면 [고속도로] 탭 하행·상행 30km,
+  //   아니면 [전체] 탭(고속도로·국도·광주시내 섞어서 가까운 순) 10km. 거리를 말하면 그 거리 (5~100km)
+  async function vcCctvNear(num) {
+    const p = await vcPos();
+    const hw = camsNear(p.lat, p.lng, 800, 1).length > 0 || (mapRests() || []).some(o => kmBetween(p.lat, p.lng, o.lat, o.lng) <= 1.2);
+    const k = Math.min(100, Math.max(5, num || (hw ? 30 : 10)));
+    return vcNear('cctv', k, hw ? 'ex' : 'all');
+  }
+  async function vcNear(type, km, st) {
+    vcSheet(type); openSheet(type === 'cctv' ? 'star' : type);
+    if (st && state.searchType !== st) { srProbe = true; try { await srSetType(st); } finally { srProbe = false; } }
+    nearPick(km);
     await vcWait(() => near.st.startsWith('⚠') || $('#results .near-info'), 25000);
     if (near.st.startsWith('⚠')) return near.st.replace(/^⚠\s*/, '');
     const card = $('#results .sr-cards:not(.near-passed) .rest, #results .sr-cards:not(.near-passed) .food-card, #results .row');
     if (!card) return `반경 ${km}킬로 안에 없어요`;
-    const nm = type === 'cctv' ? $('.place', card).textContent : $('.name', card).firstChild.textContent;
+    // [전체] 탭이면 어디 CCTV인지도 ("가장 가까운 곳은 광주시내 풍암IC")
+    const ct = type === 'cctv' && state.searchType === 'all' ? ((indexList('all') || []).find(x => x.id === card.dataset.id) || {}).type : '';
+    const nm = type === 'cctv' ? (ct && ct !== 'ex' ? SR_TN[ct] + ' ' : '') + $('.place', card).textContent : $('.name', card).firstChild.textContent;
     const d = ($('.near-km', card) || {}).textContent || '', dir = near.tab === 'down' ? '하행' : near.tab === 'up' ? '상행' : '';
     return `${dir} ${trkDir() === near.tab ? '앞쪽' : '가장 가까운 곳은'} ${nm.trim()}, ${d.replace('km', '킬로')}예요`.trim();
   }
@@ -8893,7 +8982,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-76'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-78'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

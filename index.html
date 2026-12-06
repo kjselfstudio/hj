@@ -491,6 +491,14 @@
   .near-bar .lbl { font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; margin-right: 2px; }
   .near-bar button { flex: 1; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 14px; font-weight: 600; }
   .near-bar button.on { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 800; }
+  /* 🎤 내 주변 도심 충전소: 검색 결과 맨 위 반경 [10km][20km][30km] */
+  .near-bar.city-km { margin: 4px 2px 10px; }
+  /* CCTV 검색 [전체] 탭: 줄마다 고속 · 국도 · 시내 */
+  #roadType button { padding-left: 4px; padding-right: 4px; white-space: nowrap; }
+  .cam-t { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 5px; margin-right: 5px; border-radius: 5px; line-height: 17px; vertical-align: 1px; }
+  .cam-t.t-ex { background: rgba(46,160,67,.16); color: #2ea043; }
+  .cam-t.t-its { background: rgba(56,139,253,.16); color: #388bfd; }
+  .cam-t.t-gj { background: rgba(240,136,62,.18); color: #e0792a; }
   /* 전국검색 체크: 끄면(기본) 정해 둔 경로 위만 */
   .near-all { display: flex; align-items: center; gap: 3px; flex: none; white-space: nowrap; font-size: 12.5px; font-weight: 700; color: var(--muted); padding: 6px 0 6px 2px; }
   .near-all input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
@@ -1783,6 +1791,7 @@
       <button class="btn primary" id="closeSheet">완료</button>
     </div>
     <div class="seg" id="roadType">
+      <button data-type="all">전체</button>
       <button data-type="ex" class="on">고속도로</button>
       <button data-type="its">국도</button>
       <button data-type="gj">광주시내</button>
@@ -2032,8 +2041,8 @@
 
     <details><summary>🎤 🔍 공통 버튼 <small>말로 조작 · 검색 · 뒤로 가기</small></summary><ul>
       <li>맨 위 <b>🎤</b>: “광주 날씨”, “정읍 휴게소”, “근처 충전소”, “내 반경 50km”, “내 위치 전송”, “네비”, “블박 녹화”, “거울”, “돋보기”, “글자 읽기(OCR)”, “adb”처럼 말하면 그 화면이 열려요.
-        <br>· CCTV: “호남고속도로”, “순환도로”, “서울 하행”, “서광주 CCTV”, “근처 CCTV” (검색 결과가 하나면 바로 재생)
-        <br>· “내 주변 충전소”: 고속도로 위면 휴게소 충전소, 시내면 10km 안 도심 급속 충전소 카드(가까운 순 · 사용 가능 대수)
+        <br>· CCTV: “호남고속도로”, “순환도로”, “서울 하행”, “서광주 CCTV”, “풍암 CCTV” (고속도로 → 광주시내 → 국도 순서로 찾아 이름이 가장 비슷한 걸 바로 재생), “내 주변 CCTV” (고속도로 위면 하행·상행 30km, 시내면 [전체] 탭에서 10km)
+        <br>· “내 주변 충전소”: 고속도로 위면 휴게소 충전소, 시내면 10km 안 도심 급속 충전소 카드(가까운 순 · 사용 가능 대수) — 위의 [10km][20km][30km]로 넓히거나 “내 주변 충전소 20킬로”처럼 말하기. “수원역 주변 충전소”처럼 장소를 말하면 그곳 기준
         <br>· 길 안내: “삼화온천까지 네비로”, “삼화온천 대중교통으로”, “삼화온천까지 도보로”, “집으로 가자” → 장소 카드를 열고 🚗 시간·🚌 경로를 알려 주고 누를 버튼이 반짝여요
         <br>· 지도: “내 위치”, “주변 화장실 / 편의점 / 약국 / 주유소 / 주차장”, “맛집” (🍽 맛집 목록), “날씨 브리핑”, “수도권 / 서울 / 인천 / 수원 / 광주 / 전국 지도”, “따라가기” · “따라가기 꺼”, “안양역 반경 50km” (장소 가운데 반경 원, “내 반경 50km”는 내 위치), “광주 레이더” (📡 레이더영상, 도시 없이 “레이더”면 경로)
         <br>· 블박: “녹화 중지”, “녹화 목록”, “화면 보호” · 휴게소: “휴게소 맛집 / 세차 / LPG / 정비 / ATM”
@@ -2046,6 +2055,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-76" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-78" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
