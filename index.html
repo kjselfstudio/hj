@@ -1157,9 +1157,9 @@
   .mag-msg { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 14px 20px; border-radius: 16px; background: rgba(0,0,0,.8); font-size: 17px; font-weight: 800; line-height: 1.45; text-align: center; white-space: pre-line; pointer-events: none; }
   .mag-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 30px 12px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.75)); }
   .mag-zm { display: flex; gap: 4px; padding: 4px; border: 2px solid rgba(255,255,255,.5); border-radius: 30px; background: rgba(0,0,0,.6); }
-  .mag-zm button { min-width: 72px; height: 50px; border: 0; border-radius: 25px; background: transparent; color: #fff; font-size: 22px; font-weight: 900; font-family: inherit; cursor: pointer; }
+  .mag-zm button { min-width: 58px; height: 50px; border: 0; border-radius: 25px; background: transparent; color: #fff; font-size: 22px; font-weight: 900; font-family: inherit; cursor: pointer; }
   .mag-zm button.on { background: #ffd400; color: #000; }
-  .mag-tools { display: flex; gap: 16px; }
+  .mag-tools { display: flex; gap: 12px; }
   .mag-tools button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: #fff; font-family: inherit; cursor: pointer; }
   .mag-tools button[hidden] { display: none; }
   .mag-tools span { display: flex; align-items: center; justify-content: center; width: 54px; height: 54px; border: 2px solid rgba(255,255,255,.65); border-radius: 50%; background: rgba(0,0,0,.5); font-size: 23px; }
@@ -1168,6 +1168,16 @@
   .mag-tools button.on b { color: #ffd400; }
   .mag-tools .shot span { border: 4px solid #fff; background: rgba(255,255,255,.25); }
   .mag-tools button:active span, .mag-zm button:active { transform: scale(.94); }
+  .mag-cap { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: calc(14px + env(safe-area-inset-top)); max-width: calc(100% - 130px); padding: 4px 9px; border-radius: 9px; background: rgba(0,0,0,.55); font-size: 11.5px; font-weight: 700; line-height: 1.45; color: rgba(255,255,255,.88); pointer-events: none; }
+  .mag-cap:empty { display: none; }
+  .mag-lens { position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(320px, calc(100% - 32px)); max-height: calc(100% - 40px); overflow: auto; padding: 14px; border-radius: 18px; background: rgba(20,22,26,.95); border: 1px solid rgba(255,255,255,.2); }
+  .mag-lh { display: flex; align-items: center; justify-content: space-between; font-size: 17px; }
+  .mag-lh button { width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,.4); background: none; color: #fff; font-size: 16px; cursor: pointer; }
+  .mag-lens p { margin: 6px 0 10px; font-size: 13.5px; color: rgba(255,255,255,.75); line-height: 1.5; }
+  .mag-lens #magLensL { display: grid; gap: 8px; }
+  .mag-lens #magLensL button { min-height: 52px; padding: 0 14px; border-radius: 12px; border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); color: #fff; font-family: inherit; font-size: 18px; font-weight: 800; text-align: left; cursor: pointer; }
+  .mag-lens #magLensL button small { font-size: 12.5px; font-weight: 600; opacity: .75; }
+  .mag-lens #magLensL button.on { background: #ffd400; border-color: #ffd400; color: #000; }
   .mag-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
   .mag-flash.go { animation: magFl .35s ease-out; }
   @keyframes magFl { from { opacity: .85; } to { opacity: 0; } }
@@ -1176,7 +1186,7 @@
     .mag-hint { top: calc(14px + env(safe-area-inset-top)); max-width: calc(100% - 420px); }
     .mag-bar { left: auto; top: 0; flex-direction: row-reverse; gap: 14px; padding: 10px calc(12px + env(safe-area-inset-right)) 10px 40px; background: linear-gradient(90deg, transparent, rgba(0,0,0,.75)); }
     .mag-zm { flex-direction: column; border-radius: 30px; }
-    .mag-zm button { min-width: 64px; height: 50px; }
+    .mag-zm button { min-width: 62px; height: 42px; font-size: 19px; }
     .mag-tools { display: grid; grid-template-columns: repeat(2, auto); gap: 10px 12px; }
     .mag-tools span { width: 48px; height: 48px; font-size: 20px; }
   }
@@ -1781,10 +1791,13 @@
     <div class="mag-view" id="magView"><video id="magVid" muted playsinline autoplay></video><canvas id="magCv" hidden></canvas><i class="mag-ring" id="magRing" hidden></i></div>
     <div class="mag-hint" id="magHint">글씨에서 <b>15cm</b>쯤 떨어져서 보세요<br>화면을 누르면 그 자리에 초점을 맞춰요</div>
     <div class="mag-msg" id="magMsg" hidden></div>
+    <div class="mag-cap" id="magCap"></div>
+    <div class="mag-lens" id="magLens" hidden><div class="mag-lh"><b>🔄 렌즈 고르기</b><button data-mag="lensx">✕</button></div><p>글씨가 가장 또렷하게 보이는 렌즈를 고르세요. 고른 렌즈는 기억해요.</p><div id="magLensL"></div></div>
     <button class="bb-exit" data-mag="close" title="돋보기 닫기">닫기</button>
     <div class="mag-bar">
-      <div class="mag-zm"><button data-mag="z" data-z="2">2x</button><button data-mag="z" data-z="3">3x</button><button data-mag="z" data-z="4">4x</button></div>
+      <div class="mag-zm"><button data-mag="z" data-z="2">2x</button><button data-mag="z" data-z="4">4x</button><button data-mag="z" data-z="6">6x</button><button data-mag="z" data-z="8">8x</button><button data-mag="z" data-z="10">10x</button></div>
       <div class="mag-tools">
+        <button data-mag="lens" id="magLensBtn" hidden><span>🔄</span><b>렌즈</b></button>
         <button data-mag="torch" id="magTorch"><span>💡</span><b>손전등</b></button>
         <button data-mag="freeze" id="magFreeze"><span>⏸</span><b>멈춤</b></button>
         <button data-mag="shot" class="shot"><span>📷</span><b>사진</b></button>
@@ -1964,7 +1977,7 @@
       <li><b>🎤 음성 포함</b>: 소리도 같이 녹음할지 켜고 꺼요.</li>
       <li><b>📂 녹화 목록</b>: 찍은 영상을 보고, 남겨야 할 영상은 <b>🖼 갤러리로 이동</b>하세요(자동으로 안 지워져요).</li>
       <li><b>🌙 화면 보호</b>: 화면만 검게 하고 녹화는 계속돼요. 화면을 누르면 돌아와요.</li>
-      <li><b>🔍 돋보기</b>: 작은 글씨를 2x·3x·4x로 크게 봐요. 글씨에서 15cm쯤 떨어져서 보고, 화면을 누르면 그 자리에 초점을 맞춰요. 💡 손전등 · ⏸ 멈춤(두 손가락으로 더 키우기) · 📷 사진(보이는 그대로 갤러리 → 다운로드 폴더) · ◐ 또렷하게(글씨 진하게). 녹화 중에는 녹화를 멈추고 열려요.</li>
+      <li><b>🔍 돋보기</b>: 작은 글씨를 2x·4x·6x·8x·10x로 크게 봐요. 글씨에서 15cm쯤 떨어져서 보고, 화면을 누르면 그 자리에 초점을 맞춰요. 🔄 렌즈(뒤 카메라 고르기) · 💡 손전등 · ⏸ 멈춤(카메라로 고화질 사진을 찍어 멈춤, 두 손가락으로 더 키우기) · 📷 사진(보이는 그대로 갤러리 → 다운로드 폴더) · ◐ 또렷하게(글씨 진하게). 왼쪽 위 작은 글은 이 폰에서 되는 기능이에요. 녹화 중에는 녹화를 멈추고 열려요.</li>
       <li>저장 공간이 차면 오래된 영상부터 지워져요. 화질·저장 용량은 설정 <b>🎥 블박</b>에서 바꿔요.</li>
     </ul><p class="gd-tip">💡 가로로 두면 더 넓게 찍혀요. 녹화 중에 뒤로 가기를 누르면 실수로 멈추지 않게 한 번 물어봐요.</p></details>
 
@@ -1978,6 +1991,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-63" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-64" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

@@ -5088,7 +5088,9 @@
     sent: store.get('bb.sent', {}, v => v && typeof v === 'object' && !Array.isArray(v)), saving: false, sentT: null, // sent: 갤러리로 보낸 때 {파일 이름: 시각}
     lock: new Set(store.get('bb.lock', [], Array.isArray)) }; // 🔒 보호한 영상: 자동·전체·선택·지난 영상 지우기에서 모두 빠짐
   // 🔍 돋보기 상태 (z: 고른 배율, hw: 카메라가 직접 키운 배율, css: 화면에서 더 키운 배율, pz: 멈춘 화면을 손가락으로 키우고 옮긴 것)
-  const mag = { on: false, busy: false, stream: null, track: null, z: [2, 3, 4].includes(+store.str('mag.z', '2')) ? +store.str('mag.z', '2') : 2, hw: 1, css: 2, fz: 2,
+  //   ic: 고화질 사진 찍기(ImageCapture), dev: 고른 렌즈(없으면 기본 뒤 카메라), devs: 뒤 카메라 목록
+  const mag = { on: false, busy: false, grabbing: false, stream: null, track: null, ic: null, z: [2, 4, 6, 8, 10].includes(+store.str('mag.z', '2')) ? +store.str('mag.z', '2') : 2, hw: 1, css: 2, fz: 2,
+    dev: store.str('mag.dev', ''), devs: [],
     torch: false, frozen: false, sharp: store.str('mag.sharp', '0') === '1', pz: { s: 1, x: 0, y: 0 }, msgT: null, hintT: null, afT: null, ringT: null };
   const BB_SENT_MS = 30 * 60000; // 갤러리로 보낸 영상의 앱 안 원본은 30분 뒤 지움 (그 사이 갤러리에 들어왔는지 확인할 수 있게)
   // 화면 보호 자동: 0 = 끄기(기본), 60 = 1분, 180 = 3분 동안 안 만지면
@@ -5717,13 +5719,16 @@
   $('#bbIntro').addEventListener('click', e => { e.stopPropagation(); bbIntroEnd(); });
   $('#bb').addEventListener('pointerdown', () => { bb.touch = Date.now(); }, true); // 마지막으로 만진 때 (자동 화면 보호)
 
-  // ---------- 🔍 돋보기: 뒤 카메라로 작은 글씨를 2·3·4배로 크게 ----------
+  // ---------- 🔍 돋보기: 뒤 카메라로 작은 글씨를 2·4·6·8·10배로 크게 ----------
   //   블박과 카메라를 같이 쓸 수 없어서 여는 동안 블박 카메라는 끔 (녹화 중이면 먼저 물어봄). 닫으면 블박 카메라를 다시 켬
-  //   배율: 폰 카메라가 직접 키울 수 있으면 그걸로(더 선명), 모자라면 화면에서 더 키움
-  //   화면을 누르면 그 자리에 초점 · 💡 손전등 · ⏸ 멈춤(두 손가락으로 더 키우고 옮김) · 📷 사진(보이는 그대로 저장) · ◐ 글씨 진하게
+  //   영상은 4K로 받음(안 되면 폰이 되는 가장 큰 크기). 배율: 폰 카메라가 직접 키울 수 있으면 그걸로(더 선명), 모자라면 화면에서 더 키움
+  //   ⏸ 멈춤·📷 사진: 카메라로 초점을 맞춰 실제 사진을 찍어 씀(영상 한 장면보다 훨씬 또렷). 안 되는 폰이면 영상 한 장면
+  //   🔄 렌즈: 뒤 카메라(기본·광각·망원 등)를 골라 씀. 고른 렌즈는 기억
+  //   화면을 누르면 그 자리에 초점 · 💡 손전등 · ◐ 글씨 진하게 · 위에 이 폰에서 되는 기능 표시
   const MAG_FX = 'grayscale(1) contrast(1.8) brightness(1.08)';
   const magVid = () => $('#magVid');
   const magCaps = () => { try { return mag.track && mag.track.getCapabilities ? mag.track.getCapabilities() || {} : {}; } catch { return {}; } };
+  const magSet = () => { try { return mag.track && mag.track.getSettings ? mag.track.getSettings() || {} : {}; } catch { return {}; } };
   function magMsg(t, ms) {
     const m = $('#magMsg'); clearTimeout(mag.msgT);
     m.textContent = t || ''; m.hidden = !t;
@@ -5741,6 +5746,15 @@
     const f = $('#magFreeze'); f.classList.toggle('on', mag.frozen);
     $('span', f).textContent = mag.frozen ? '▶' : '⏸'; $('b', f).textContent = mag.frozen ? '다시 보기' : '멈춤';
     $('#magSharp').classList.toggle('on', mag.sharp); el.classList.toggle('sharp', mag.sharp);
+    const ln = $('#magLensBtn'), i = magDevIdx();
+    ln.hidden = mag.devs.length < 2; $('b', ln).textContent = i >= 0 ? `렌즈 ${i + 1}` : '렌즈';
+    ln.classList.toggle('on', !$('#magLens').hidden);
+  }
+  // 이 폰에서 되는 기능 (작은 글씨): 해상도 · 카메라 확대 · 자동 초점 · 손전등 · 고화질 사진
+  function magCapPaint() {
+    const c = magCaps(), s = magSet(), ok = b => b ? '○' : '×', fm = c.focusMode || [];
+    const zm = c.zoom && c.zoom.max > 1 ? `카메라 확대 ○ (최대 ${Math.round(c.zoom.max * 10) / 10}배)` : '카메라 확대 ×';
+    $('#magCap').textContent = !mag.track ? '' : `${s.width || '?'}×${s.height || '?'} · ${zm} · 자동 초점 ${ok(fm.includes('continuous') || fm.includes('single-shot'))} · 손전등 ${ok(c.torch)} · 고화질 사진 ${ok(mag.ic)}`;
   }
   // 화면에 보이는 크기: 영상은 화면을 꽉 채우고(cover) → css배 → 멈춘 화면이면 손가락 배율·이동
   function magXf() {
@@ -5749,6 +5763,50 @@
     mag.pz.x = Math.max(-mx, Math.min(mx, mag.pz.x)); mag.pz.y = Math.max(-my, Math.min(my, mag.pz.y));
     const t = `translate(${mag.pz.x}px, ${mag.pz.y}px) scale(${S})`;
     magVid().style.transform = t; $('#magCv').style.transform = t;
+  }
+  // 뒤 카메라 목록 (권한을 받은 뒤라 이름이 보임). 이름으로 앞·뒤를 못 가리면 앞(front) 아닌 것 모두
+  async function magDevs() {
+    try {
+      const all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId);
+      let back = all.filter(d => /back|rear|environment|후면/i.test(d.label));
+      if (!back.length) back = all.filter(d => !/front|user|전면|셀카/i.test(d.label));
+      mag.devs = back;
+    } catch { mag.devs = []; }
+  }
+  const magDevIdx = () => { const id = magSet().deviceId; return id ? mag.devs.findIndex(d => d.deviceId === id) : -1; };
+  function magStop() {
+    if (mag.stream) mag.stream.getTracks().forEach(t => t.stop());
+    mag.stream = null; mag.track = null; mag.ic = null;
+    const v = magVid(); if (v) v.srcObject = null;
+  }
+  // 카메라 켜기 (고른 렌즈가 있으면 그것, 없으면 폰의 기본 뒤 카메라). 4K로 달라고 함
+  async function magStart() {
+    magStop(); mag.torch = false;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('이 브라우저에서는 카메라를 쓸 수 없어요.');
+    const gum = c => navigator.mediaDevices.getUserMedia({ video: c });
+    const size = { width: { ideal: 3840 }, height: { ideal: 2160 } }, dflt = { ...size, facingMode: { ideal: 'environment' } };
+    const want = mag.dev ? { ...size, deviceId: { exact: mag.dev } } : dflt;
+    let s;
+    try { s = await gum({ ...want, zoom: true }); } // zoom: true → 폰 카메라 확대를 쓸 수 있게
+    catch (e) {
+      if (e && e.name === 'NotAllowedError') throw e;
+      try { s = await gum(want); }
+      catch (e2) { // 고른 렌즈가 없어졌으면 기본으로
+        if (!mag.dev || (e2 && e2.name === 'NotAllowedError')) throw e2;
+        mag.dev = ''; store.set('mag.dev', ''); s = await gum(dflt);
+      }
+    }
+    if (!mag.on) { s.getTracks().forEach(t => t.stop()); return false; } // 기다리는 사이 닫음
+    mag.stream = s; mag.track = s.getVideoTracks()[0];
+    try { mag.ic = window.ImageCapture ? new ImageCapture(mag.track) : null; } catch { mag.ic = null; }
+    const v = magVid(); v.srcObject = s; v.play().catch(() => {});
+    if (!v.videoWidth) await new Promise(r => { v.addEventListener('loadedmetadata', r, { once: true }); setTimeout(r, 3000); });
+    const fm = magCaps().focusMode || [];
+    if (fm.includes('continuous')) await mag.track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+    await magDevs();
+    await magZoom(mag.z);
+    magCapPaint();
+    return true;
   }
   async function magOpen() {
     if (mag.on || mag.busy) return;
@@ -5763,20 +5821,10 @@
       try { await bb.camP; } catch {}
       mag.on = true; mag.frozen = false; mag.torch = false; mag.track = null; mag.pz = { s: 1, x: 0, y: 0 }; mag.hw = 1; mag.css = mag.z;
       bbCamStop(); bbDimOff();
-      const el = $('#bbMag'); el.hidden = false;
+      const el = $('#bbMag'); el.hidden = false; $('#magLens').hidden = true; $('#magCap').textContent = '';
       $('#magCv').hidden = true; magVid().hidden = false;
       magXf(); magHint(); magMsg(''); magPaint(); histSync();
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('이 브라우저에서는 카메라를 쓸 수 없어요.');
-      const video = { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } };
-      let s;
-      try { s = await navigator.mediaDevices.getUserMedia({ video: { ...video, zoom: true } }); } // zoom: true → 폰 카메라 확대를 쓸 수 있게
-      catch (e) { if (e && e.name === 'NotAllowedError') throw e; s = await navigator.mediaDevices.getUserMedia({ video }); }
-      if (!mag.on) { s.getTracks().forEach(t => t.stop()); return; } // 기다리는 사이 닫음
-      mag.stream = s; mag.track = s.getVideoTracks()[0];
-      const v = magVid(); v.srcObject = s; v.play().catch(() => {});
-      const fm = magCaps().focusMode || [];
-      if (fm.includes('continuous')) await mag.track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
-      await magZoom(mag.z);
+      await magStart();
     } catch (e) { magMsg('⚠ 카메라를 켜지 못했어요\n' + bbErrText(e), 6000); }
     finally { mag.busy = false; magPaint(); }
   }
@@ -5784,9 +5832,7 @@
     if (!mag.on) return;
     mag.on = false; mag.frozen = false; mag.torch = false;
     clearTimeout(mag.afT); clearTimeout(mag.hintT); clearTimeout(mag.msgT); clearTimeout(mag.ringT);
-    if (mag.stream) mag.stream.getTracks().forEach(t => t.stop());
-    mag.stream = null; mag.track = null;
-    const v = magVid(); if (v) v.srcObject = null;
+    magStop();
     const el = $('#bbMag'); if (el) el.hidden = true;
     if (!fromHistory) histSync();
     if (bb.open && !document.hidden) bbCam().then(() => { bbMsg(''); bbPaint(); }).catch(e => bbMsg('⚠ ' + bbErrText(e)));
@@ -5805,6 +5851,29 @@
   function magSetZ(z) {
     if (mag.frozen) { mag.pz.s = Math.max(1, z / mag.fz); magXf(); magPaint(); return; }
     magZoom(z);
+  }
+  // 🔄 렌즈 고르기 창
+  function magLensOpen() {
+    const p = $('#magLens');
+    if (!p.hidden) { p.hidden = true; magPaint(); return; }
+    const cur = magDevIdx();
+    $('#magLensL').innerHTML = mag.devs.map((d, i) => `<button data-mag="dev" data-dev="${esc(d.deviceId)}" class="${i === cur ? 'on' : ''}">렌즈 ${i + 1}${i === 0 ? ' <small>(보통 기본 렌즈)</small>' : ''}</button>`).join('');
+    p.hidden = false; magPaint();
+  }
+  async function magLensPick(id) {
+    $('#magLens').hidden = true;
+    if (mag.busy || id === magSet().deviceId) { magPaint(); return; }
+    if (mag.frozen) magUnfreeze();
+    mag.dev = id; store.set('mag.dev', id);
+    mag.busy = true; magMsg('🔄 렌즈를 바꾸는 중…');
+    try {
+      if (await magStart()) {
+        const i = magDevIdx();
+        magMsg(mag.dev !== id ? '⚠ 그 렌즈는 쓸 수 없어서 기본 렌즈로 돌아왔어요' : `🔄 렌즈 ${i + 1}로 바꿨어요\n글씨가 가장 또렷한 렌즈를 쓰세요`, 3000);
+      }
+    }
+    catch (e) { magMsg('⚠ 렌즈를 바꾸지 못했어요\n' + bbErrText(e), 5000); }
+    finally { mag.busy = false; magPaint(); }
   }
   // 화면을 누른 곳에 초점: 그 자리로 한 번 맞추고(single-shot), 3초 뒤 그 자리 기준으로 다시 자동 초점
   function magFocus(cx, cy) {
@@ -5830,21 +5899,85 @@
     catch { mag.torch = false; magMsg('손전등을 켜지 못했어요', 2500); }
     magPaint();
   }
-  function magFreeze() {
-    const v = magVid(), cv = $('#magCv');
-    if (!mag.frozen) {
-      if (!v.videoWidth) { magMsg('카메라가 켜지면 멈출 수 있어요', 2000); return; }
-      cv.width = v.videoWidth; cv.height = v.videoHeight; cv.getContext('2d').drawImage(v, 0, 0);
-      mag.frozen = true; mag.fz = mag.z; cv.hidden = false; v.hidden = true;
-      magMsg('⏸ 화면을 멈췄어요\n두 손가락으로 더 키울 수 있어요', 2200);
-    } else { mag.frozen = false; cv.hidden = true; v.hidden = false; magMsg(''); }
+  // 작은 흑백 그림 (두 그림이 같은 장면인지 견줄 때)
+  function magTiny(src, sx, sy, sw, sh) {
+    const c = document.createElement('canvas'); c.width = 48; c.height = Math.max(8, Math.round(48 * sh / sw));
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height).data, o = new Float32Array(c.width * c.height);
+    let m = 0; for (let i = 0; i < o.length; i++) { o[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11; m += o[i]; }
+    m /= o.length; for (let i = 0; i < o.length; i++) o[i] -= m; // 밝기 차이는 빼고 모양만
+    return o;
+  }
+  const magDiff = (a, b) => { const n = Math.min(a.length, b.length); let s = 0; for (let i = 0; i < n; i++) s += Math.abs(a[i] - b[i]); return s / n; };
+  // 고화질 한 장: 카메라로 실제 사진(초점 맞춰)을 찍어 영상과 같은 비율·같은 범위로 잘라 그림판에. 안 되면 영상 한 장면
+  async function magGrab() {
+    const v = magVid(), vw = v.videoWidth, vh = v.videoHeight; if (!vw || !vh) return null;
+    const out = document.createElement('canvas');
+    if (mag.ic && mag.track) {
+      let bmp = null;
+      try {
+        const ps = {};
+        try { const pc = await mag.ic.getPhotoCapabilities(); const W = pc && pc.imageWidth; if (W && W.max) ps.imageWidth = Math.max(W.min || 0, Math.min(W.max, 4032)); } catch {} // 너무 큰 사진은 폰 메모리가 모자람
+        const blob = await within(mag.ic.takePhoto(ps), 8000, '사진 찍기가 오래 걸려요');
+        if (mag.torch && mag.track) mag.track.applyConstraints({ advanced: [{ torch: true }] }).catch(() => {}); // 찍고 나면 손전등이 꺼지는 폰이 있음
+        bmp = await createImageBitmap(blob);
+        const pw = bmp.width, ph = bmp.height;
+        if (pw && ph && (pw >= ph) === (vw >= vh)) { // 사진이 영상과 같은 방향일 때만 (돌아가 있으면 영상 한 장면으로)
+          const va = vw / vh; let cw = pw, ch = ph;
+          if (pw / ph > va) cw = ph * va; else ch = pw / va; // 영상과 같은 비율로 가운데
+          const cands = [[(pw - cw) / 2, (ph - ch) / 2, cw, ch]];
+          // 카메라 확대가 사진에도 들어갔는지 모르는 폰: 확대 안 된 경우(가운데를 더 잘라야 함)도 견줘 봄
+          if (mag.hw > 1.2) cands.push([(pw - cw / mag.hw) / 2, (ph - ch / mag.hw) / 2, cw / mag.hw, ch / mag.hw]);
+          let best = cands[0];
+          if (cands.length > 1) {
+            const ref = magTiny(v, 0, 0, vw, vh);
+            best = cands.map(c => [c, magDiff(ref, magTiny(bmp, ...c))]).sort((a, b) => a[1] - b[1])[0][0];
+          }
+          if (best[2] >= vw * 0.9) { // 영상과 비슷하거나 더 크면 사진을 씀 (같은 크기여도 사진이 초점·화질이 더 좋음)
+            const k = Math.min(1, 4096 / Math.max(best[2], best[3]));
+            out.width = Math.round(best[2] * k); out.height = Math.round(best[3] * k);
+            const g = out.getContext('2d'); g.imageSmoothingQuality = 'high';
+            g.drawImage(bmp, best[0], best[1], best[2], best[3], 0, 0, out.width, out.height);
+            return { cv: out, hq: true };
+          }
+        }
+      } catch (e) { console.warn('takePhoto', e); if (mag.torch && mag.track) mag.track.applyConstraints({ advanced: [{ torch: true }] }).catch(() => {}); }
+      finally { if (bmp) bmp.close(); }
+    }
+    out.width = vw; out.height = vh; out.getContext('2d').drawImage(v, 0, 0);
+    return { cv: out, hq: false };
+  }
+  function magUnfreeze() {
+    mag.frozen = false; $('#magCv').hidden = true; magVid().hidden = false;
     mag.pz = { s: 1, x: 0, y: 0 }; magXf(); magPaint();
   }
+  async function magFreeze() {
+    if (mag.frozen) { magUnfreeze(); magMsg(''); return; }
+    if (mag.grabbing) return;
+    if (!magVid().videoWidth) { magMsg('카메라가 켜지면 멈출 수 있어요', 2000); return; }
+    mag.grabbing = true; magMsg('📷 또렷하게 찍는 중…');
+    try {
+      const r = await magGrab(); if (!r || !mag.on) return;
+      const cv = $('#magCv'); cv.width = r.cv.width; cv.height = r.cv.height; cv.getContext('2d').drawImage(r.cv, 0, 0);
+      r.cv.width = r.cv.height = 0;
+      mag.frozen = true; mag.fz = mag.z; cv.hidden = false; magVid().hidden = true;
+      mag.pz = { s: 1, x: 0, y: 0 }; magXf(); magPaint();
+      magMsg((r.hq ? '⏸ 고화질 사진으로 멈췄어요' : '⏸ 화면을 멈췄어요') + '\n두 손가락으로 더 키울 수 있어요', 2200);
+    } finally { mag.grabbing = false; }
+  }
   // 📷 사진: 지금 화면에 보이는 그대로(키운 부분만) 잘라서 다운로드 폴더로 → 갤러리에서 보임
-  function magShot() {
-    const fr = mag.frozen, src = fr ? $('#magCv') : magVid();
-    const sw = fr ? src.width : src.videoWidth, sh = fr ? src.height : src.videoHeight;
-    if (!sw || !sh) { magMsg('카메라가 켜지면 찍을 수 있어요', 2000); return; }
+  //   멈춘 화면이면 그 사진에서, 아니면 지금 고화질로 한 장 찍어서
+  async function magShot() {
+    if (mag.grabbing) return;
+    let src = null, tmp = null;
+    if (mag.frozen) src = $('#magCv');
+    else {
+      if (!magVid().videoWidth) { magMsg('카메라가 켜지면 찍을 수 있어요', 2000); return; }
+      mag.grabbing = true; magMsg('📷 찍는 중…');
+      try { const r = await magGrab(); if (r) src = tmp = r.cv; } finally { mag.grabbing = false; }
+      if (!src || !mag.on) return;
+    }
+    const sw = src.width, sh = src.height;
     const r = $('#magView').getBoundingClientRect(), k = Math.max(r.width / sw, r.height / sh) * mag.css * mag.pz.s;
     const w = r.width / k, h = r.height / k, x = sw / 2 + (-r.width / 2 - mag.pz.x) / k, y = sh / 2 + (-r.height / 2 - mag.pz.y) / k;
     const up = Math.min(3, Math.max(1, 1600 / Math.max(w, h))); // 작게 잘렸으면 보기 좋게 키워서 저장
@@ -5853,15 +5986,17 @@
     g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
     if (mag.sharp) g.filter = MAG_FX;
     g.drawImage(src, x, y, w, h, 0, 0, cv.width, cv.height);
+    if (tmp) tmp.width = tmp.height = 0;
     const fl = $('#magFlash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
     const d = new Date(), p = n => String(n).padStart(2, '0');
     const name = `돋보기_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.jpg`;
     cv.toBlob(b => {
+      cv.width = cv.height = 0;
       if (!b) { magMsg('⚠ 사진을 만들지 못했어요', 2500); return; }
       const url = URL.createObjectURL(b), a = document.createElement('a'); a.href = url; a.download = name;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
       magMsg('📷 사진을 저장했어요\n갤러리 → 다운로드 폴더', 2500);
-    }, 'image/jpeg', 0.92);
+    }, 'image/jpeg', 0.93);
   }
   $('#bbMag').addEventListener('click', e => {
     e.stopPropagation();
@@ -5872,6 +6007,9 @@
     else if (a === 'torch') magTorch();
     else if (a === 'freeze') magFreeze();
     else if (a === 'shot') magShot();
+    else if (a === 'lens') magLensOpen();
+    else if (a === 'dev') magLensPick(b.dataset.dev);
+    else if (a === 'lensx') { $('#magLens').hidden = true; magPaint(); }
     else if (a === 'sharp') { mag.sharp = !mag.sharp; store.set('mag.sharp', mag.sharp ? '1' : '0'); magPaint(); magMsg(mag.sharp ? '◐ 글씨를 진하게 보여줘요' : '◐ 원래 색으로 보여줘요', 1500); }
   });
   // 손가락: 한 번 톡 → 초점 / 멈춘 화면에서 두 손가락 → 키우기, 한 손가락 → 옮기기
@@ -5897,7 +6035,7 @@
       const ps = [...pts.values()], c = ctr();
       const m = ps.length > 1 ? { x: (ps[0].x + ps[1].x) / 2 - c.x, y: (ps[0].y + ps[1].y) / 2 - c.y } : { x: ps[0].x - c.x, y: ps[0].y - c.y };
       let s = base.s;
-      if (ps.length > 1 && base.d) s = Math.max(1, Math.min(4, base.s * Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) / base.d));
+      if (ps.length > 1 && base.d) s = Math.max(1, Math.min(6, base.s * Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) / base.d));
       // 손가락 사이(가운데)에 있던 곳이 손가락을 따라오게
       const S0 = mag.css * base.s, S1 = mag.css * s;
       mag.pz.s = s; mag.pz.x = m.x - S1 * (base.m.x - base.x) / S0; mag.pz.y = m.y - S1 * (base.m.y - base.y) / S0;
@@ -8236,7 +8374,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-63'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-64'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
