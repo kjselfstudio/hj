@@ -7136,7 +7136,7 @@
     ord.dirty = true; ordPaint(); ordRun();
   }
   // ---------- 주소 칸을 누르면: 주소 검색 창 ----------
-  //   맨 위 📍 내 위치(주소를 찾아 바로 검색) · ⭐ 즐겨찾기(🏠 집 + 5개) · 🕘 최근 고른 곳 5개
+  //   맨 위 📍 내 위치(주소를 찾아 바로 검색) · ⭐ 즐겨찾기(🏠 집 + 5개) · 🕘 최근 검색 5개 (✕로 하나씩 지움)
   //   글자를 치거나 🎤로 말하면 카카오 후보. 고르면 그 칸에 넣고 닫힘. 즐겨찾기·최근은 이 휴대폰에만 저장
   const OSH_FAV = 'ord.favPlaces', OSH_RECENT = 'ord.recentPlaces', OSH_MAX = 5;
   const placeList = k => store.get(k, [], v => Array.isArray(v)).filter(p => p && p.q && finite(+p.lat) && finite(+p.lng));
@@ -7212,8 +7212,9 @@
       favs.forEach(f => { const k = add(f, 'fav'); h += row(k, '★', nm(f), esc(f.addr), `<button data-odel="${k}" title="즐겨찾기에서 빼기">✕</button>`); });
       if (!favs.length) h += '<div class="osh-none">검색한 후보 오른쪽 ☆를 누르면 여기에 넣어져요 (5개까지).</div>';
       if (recent.length) {
-        h += '<div class="osh-h">🕘 최근 고른 곳</div>';
-        recent.forEach(r => { const k = add(r, 'recent'); h += row(k, '🕘', nm(r), esc(r.addr), star(k, r)); });
+        h += '<div class="osh-h">🕘 최근 검색</div>';
+        // ☆ 즐겨찾기 + ✕ 최근 검색에서 지우기 (지도 🔍와 네비 주소 칸이 같은 목록을 씀)
+        recent.forEach(r => { const k = add(r, 'recent'); h += row(k, '🕘', nm(r), esc(r.addr), star(k, r) + `<button data-rdel="${k}" title="최근 검색에서 지우기">✕</button>`); });
       }
     } else {
       if (osh.list === null) h += '<div class="osh-none">찾는 중…</div>';
@@ -7282,6 +7283,8 @@
     }
     const db = e.target.closest('[data-odel]');
     if (db) { const it = osh.items[+db.dataset.odel]; if (it) store.set(OSH_FAV, placeList(OSH_FAV).filter(f => placeKey(f) !== placeKey(it.p))); oshPaint(); return; }
+    const rb = e.target.closest('[data-rdel]');
+    if (rb) { const it = osh.items[+rb.dataset.rdel]; if (it) store.set(OSH_RECENT, placeList(OSH_RECENT).filter(f => placeKey(f) !== placeKey(it.p))); oshPaint(); return; }
     const r = e.target.closest('.osh-row'); if (!r) return;
     const k = r.dataset.k;
     if (k === 'me') { oshMe(); return; }
@@ -7585,7 +7588,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-38'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-39'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
