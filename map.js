@@ -2891,10 +2891,11 @@
       // 누른 곳: 핀 + 가장 가까운 장소 카드 (🛣 로드뷰 길을 켠 동안은 그 자리 로드뷰)
       K.event.addListener(kk.map, 'click', e => kkOpt.rvl ? rvAt(e.latLng) : kkPick(e.latLng));
       // 도 단위가 보일 만큼(1px ≈ 250m 이상, 눈금 20km쯤) 줄이면 우리 지도로 (그보다 가까이는 카카오에서 마음껏)
-      K.event.addListener(kk.map, 'zoom_changed', () => { if (kk.on && kk.mpp1 * Math.pow(2, kk.map.getLevel() - 1) >= KK_BACK_MPP) kkClose(); });
+      K.event.addListener(kk.map, 'zoom_changed', () => { if (kk.on && kk.mpp1 * Math.pow(2, kk.map.getLevel() - 1) >= KK_BACK_MPP) { kkClose(); return; } kkRedoZoom(); });
       kkLayer('sky', kkOpt.sky, true); kkLayer('tf', kkOpt.tf, true); // 켜 두었던 스카이뷰·교통
       K.event.addListener(kk.map, 'idle', () => { kkNbLayout(); if (kk.dragged) { kk.dragged = false; kkRedoCheck(); } }); // 주변 찾기 핀 이름표 다시 (겹치면 아이콘만)
-      K.event.addListener(kk.map, 'dragend', () => { kk.dragged = true; }); // 손으로 끈 것만 🔄 다시 찾기 판단 (찾기가 넓힌 것·◎·확대는 아님)
+      // 손으로 끈 것만 🔄 다시 찾기 판단 (찾기가 넓힌 것·◎·확대는 아님). idle이 늦거나 먼저 와도 놓치지 않게 dragend 뒤에도 한 번 더
+      K.event.addListener(kk.map, 'dragend', () => { kk.dragged = true; setTimeout(kkRedoCheck, 350); });
     } else kk.map.relayout();
     kk.Lmax = Math.max(2, Math.min(13, 1 + Math.round(Math.log2(ourMpp / kk.mpp1))));
     kk.map.setLevel(kk.Lmax); kk.map.setCenter(ll(c));
@@ -3186,8 +3187,8 @@
     kkRedo(false);
   }
   // ---------- 🔄 이 화면에서 다시 찾기 ----------
-  // 주변 찾기(🚻·🏪·💊·⛽·🅿·🚇·🍚…·🔎) 핀이 있는 동안 손으로 지도를 끌어 화면 폭(또는 높이)의 1/3 넘게 옮기면 위쪽 가운데에 버튼.
-  // 누르면 지금 화면 가운데에서 같은 분류를 가까운 순으로 다시. 조금 옮기거나 확대·축소만 하면 안 뜸 (핀이 저절로 바뀌지 않게 버튼으로만)
+  // 주변 찾기(🚻·🏪·💊·⛽·🅿·🚇·🍚…·🔎) 핀이 있는 동안 손으로 지도를 끌어 옮기면(화면의 1/10 넘게) 위쪽 가운데에 버튼.
+  // 누르면 지금 화면 가운데에서 같은 분류를 가까운 순으로 다시. 확대·축소해도 뜸 (핀이 저절로 바뀌지 않게 버튼으로만)
   function kkRedo(on) {
     const b = kk.el && kk.el.querySelector('.kk-redo'); if (!b) return;
     if (on) { const t = kk.el.querySelector('.kk-tools'); b.style.top = Math.round(t.getBoundingClientRect().bottom - kk.el.getBoundingClientRect().top + 8) + 'px'; }
@@ -3196,7 +3197,12 @@
   function kkRedoCheck() {
     if (!kk.on || !kk.map || !kkNb.code || !kkNb.c || !kkNb.pins.length) return;
     const q = kk.map.getProjection().containerPointFromCoords(kkNb.c), vw = kk.el.clientWidth, vh = kk.el.clientHeight;
-    if (Math.abs(q.x - vw / 2) > vw / 3 || Math.abs(q.y - vh / 2) > vh / 3) kkRedo(true);
+    if (Math.abs(q.x - vw / 2) > vw / 10 || Math.abs(q.y - vh / 2) > vh / 10) kkRedo(true); // 화면의 1/10(휴대폰 약 40px)만 옮겨도
+  }
+  // 확대·축소(손가락·＋－ 버튼)도 🔄 다시 찾기 (찾은 직후 1.5초 동안 찾기가 핀에 맞춘 확대·축소는 빼고)
+  function kkRedoZoom() {
+    if (!kk.on || !kk.map || !kkNb.code || !kkNb.c || !kkNb.pins.length || Date.now() - (kkNb.auto || 0) < 1500) return;
+    kkRedo(true);
   }
   function kkRedoGo() {
     kkRedo(false);
@@ -3337,6 +3343,7 @@
   }
   // 찾은 곳 핀 (아이콘 + 이름 + 가운데에서 거리). 누르면 장소 카드
   function kkPins(d, nb, c) {
+    kkNb.auto = Date.now(); // 찾기가 핀에 맞춰 넓히는 확대·축소는 🔄 다시 찾기로 치지 않음
     const K = window.kakao.maps, code = nb[0];
     kkNb.pins = d.map(p => {
       const e = document.createElement('div'); e.className = 'kk-nb'; e.style.setProperty('--c', nb[3]);
@@ -4050,7 +4057,8 @@
       if (!built) return;
       const t0 = Date.now(), more = () => mapShown && Date.now() - t0 < 8000;
       let fails = 0;
-      const run = () => { if (kk.on && kk.map) kkNear(code, true); };
+      // 'Q:술집'처럼 주면 그 말로 🔎 이 근처 찾기 (🎤 "술 먹으러 가자")
+      const run = () => { if (kk.on && kk.map) { if (code.startsWith('Q:')) kkFind(code.slice(2)); else kkNear(code, true); } };
       const open = () => {
         if (!me || !mapShown) return;
         const p = { q: '내 위치', lat: me.lat, lng: me.lng, me: true };
@@ -4066,6 +4074,12 @@
     },
     // 지금 내 위치 (없으면 null): 충전소·휴게소 창의 티맵 길찾기 출발지
     myPos() { return me ? { lat: me.lat, lng: me.lng } : null; },
+    // 🎤 길 안내: 지도가 아직 내 위치를 못 받았으면 앱이 받은 위치를 넣어 줌 (장소 카드의 🚗 시간·길찾기 버튼이 바로 나오게)
+    useMe(lat, lng, acc) {
+      if (me || !isFinite(lat) || !isFinite(lng)) return;
+      setMe({ coords: { latitude: lat, longitude: lng, accuracy: acc || 0, heading: null, speed: null }, timestamp: Date.now() });
+      locStart();
+    },
     // 내 위치 카드의 📤 위치 보내기: 도구 화면의 위치 보내기와 같음 (GPS 새로 받아 보내기 창)
     sendMe() { if (built) sendMe(); },
     traffic() { drawTraffic(); }, // 정체 자료가 새로 오면 index.html이 부름
