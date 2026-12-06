@@ -1129,7 +1129,7 @@
   .bb-lh .bb-sm { flex: none; }
   .bb-lt { margin-left: auto; display: flex; gap: 6px; }
   /* 좁은 화면(세로): 제목·✕ / 버튼 / 정보 세 줄, 각 영상의 버튼은 글자 아래 줄로 */
-  @media (max-width: 560px) { .bb-lt { order: 8; flex-basis: 100%; margin-left: 0; } .bb-lh .bb-sm { margin-left: auto; } .bb-row { flex-wrap: wrap; } .bb-row:not(.pick):not(:has(.bb-ck)) .t { flex: 1 1 calc(100% - 106px); } .bb-row { gap: 6px; } .bb-row button:not(.bb-th) { padding: 0 7px; } }
+  @media (max-width: 560px) { .bb-lt { order: 8; flex-basis: 100%; margin-left: 0; } .bb-lh .bb-sm { margin-left: auto; } .bb-row { flex-wrap: wrap; } .bb-row:not(.pick):not(:has(.bb-ck)) .t { flex: 1 1 calc(100% - 106px); } }
   .bb-tb { height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.08); color: #fff; font-size: 14px; font-weight: 700; font-family: inherit; white-space: nowrap; cursor: pointer; }
   .bb-tb.danger, .bb-row button.del { color: #ff6b6b; border-color: rgba(255,107,107,.45); }
   .bb-tb:disabled { opacity: .4; }
@@ -1726,6 +1726,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-19" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-20" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

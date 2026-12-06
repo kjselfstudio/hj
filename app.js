@@ -5296,18 +5296,6 @@
       }
     } catch {} finally { bbThBusy = false; if (bbThAgain) { bbThAgain = false; bbThLoad(); } }
   }
-  // 📤 공유: 안드로이드 공유 창 (카카오톡·문자·드라이브 등). 원본은 앱에 그대로
-  const bbCanShare = !!(navigator.share && navigator.canShare);
-  async function bbShare(name) {
-    try {
-      const f = await bbFileOf(name), file = new File([f], name.replace(BB_RE, '블박_$1_$2.$3'), { type: name.endsWith('.mp4') ? 'video/mp4' : 'video/webm' });
-      if (!navigator.canShare({ files: [file] })) { bbMsg('⚠ 이 영상은 공유 창으로 보낼 수 없어요.\n🖼 갤러리로 이동한 뒤 갤러리에서 공유해 주세요.', 5000); return; }
-      await navigator.share({ files: [file], title: '블박 영상 ' + bbSpan({ name, start: bbStart(name), end: f.lastModified }).txt });
-    } catch (e) {
-      if (e && e.name === 'AbortError') return; // 공유 창을 그냥 닫음
-      bbMsg('⚠ 공유하지 못했어요: ' + bbErrText(e) + '\n영상이 크면 받는 앱이 거절할 수 있어요. 🖼 갤러리로 이동한 뒤 갤러리에서 공유해 보세요.', 6000);
-    }
-  }
   // 저장된 파일 목록 (오래된 것부터). 쓰는 중인 파일은 크기를 못 읽을 수 있음
   async function bbFiles() {
     const dir = await bbDir(), out = [];
@@ -5481,7 +5469,7 @@
       // 보낸 영상: 흐리게 + 몇 분 뒤 앱에서 지워지는지 (누르면 다시 보냄)
       const kept = bb.kept.has(f.name), at = bb.sent[f.name], left = at ? Math.max(1, Math.ceil((at + BB_SENT_MS - Date.now()) / 60000)) : 0;
       const sv = at ? `✓ 보냄 · ${left}분 뒤 앱에서 지움` : kept ? '✓ 갤러리에 있음' : '🖼 갤러리로 이동';
-      return `<div class="bb-row${at && !lk ? ' sent' : ''}${lk ? ' locked' : ''}" data-name="${esc(f.name)}">${th}${info}${lkBtn}<button data-bb="save" class="${kept ? 'kept' : ''}"${bb.saving ? ' disabled' : ''}>${lk && at ? '✓ 갤러리로 보냄' : sv}</button>${bbCanShare ? '<button data-bb="share">📤 공유</button>' : ''}<button data-bb="delone" class="del" title="${lk ? '보호 중이라 지울 수 없어요' : '지우기'}"${lk ? ' disabled' : ''}>🗑</button></div>`;
+      return `<div class="bb-row${at && !lk ? ' sent' : ''}${lk ? ' locked' : ''}" data-name="${esc(f.name)}">${th}${info}${lkBtn}<button data-bb="save" class="${kept ? 'kept' : ''}"${bb.saving ? ' disabled' : ''}>${lk && at ? '✓ 갤러리로 보냄' : sv}</button><button data-bb="delone" class="del" title="${lk ? '보호 중이라 지울 수 없어요' : '지우기'}"${lk ? ' disabled' : ''}>🗑</button></div>`;
     });
     // 남은 공간: 지금 화질의 10분 영상이 몇 개 더 들어가는지. 5개보다 적으면 주황색 (곧 오래된 영상부터 지워짐)
     const fr = bb.listFree, segB = bbSegMB() * 1e6, more = fr == null ? 0 : Math.floor(fr / segB);
@@ -5587,7 +5575,7 @@
     else if (a === 'play' && name) bbPlayOpen(name);
     else if (a === 'playx') bbPlayClose();
     else if (a === 'save' && name) bbSave(name);
-    else if (a === 'share' && name) bbShare(name);
+
     else if (a === 'savesel' && bb.sel) bbSaveMany([...bb.sel], 'sel');
     else if (a === 'lock' && name) bbLock([name], !bb.lock.has(name));
     else if (a === 'locksel' && bb.sel && bb.sel.size) { const ns = [...bb.sel]; bb.sel = null; bbLock(ns, true); }
@@ -7551,7 +7539,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-19'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-20'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
