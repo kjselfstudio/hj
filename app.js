@@ -4069,6 +4069,7 @@
   // 버튼: 같은 버튼을 다시 누르면 끔 (실패했을 때는 다시 찾기)
   //   위치: 앱이 쌓아 둔 위치가 1분 안이면 그것, 아니면 버튼으로 받은 위치를 2분 동안, 둘 다 없으면 GPS를 새로 받음
   function nearPick(km) {
+    srCity = null; // 🎤 도심 충전소 카드는 끄고 원래 📍 내 주변으로
     if (near.km === km && !near.st.startsWith('⚠')) { nearReset(); renderResults(); return; }
     near.km = km; near.tab = ''; near.tabUser = false; nearBarPaint(); $('#results').scrollTop = 0;
     // 광주시내 '전체'는 내 위치가 필요 없음: 찾지 않고 바로 가나다순
@@ -4364,6 +4365,17 @@
   // 이름 검색 결과가 없을 때: 경로 위에는 없지만 전국에는 있으면 알려 줌
   const srNone = (q, wide) => `<div class="hint">"${esc(q)}" ${!srAll && wide ? `— 경로 위에는 없어요.<br>☑ <b>전국검색</b>을 켜면 ${wide}${sheetMode === 'food' || sheetMode === 'ev' ? '곳' : '개'} 나와요` : '검색 결과가 없어요'}</div>`;
   // 카드 오른쪽(노선 이름 위)에 거리
+  // 🎤 내 주변 도심 충전소 카드 (srCity = { lat, lng, km }). 검색 창을 열거나 📍 20·30·50km를 누르면 꺼짐
+  let srCity = null; const srCityAsked = new Set(), SRCITY_MAX = 15;
+  // 카드마다 충전기 상태 받기 (3분 안에 받은 것·이번에 이미 물어본 것은 빼고) → 받는 대로 다시 그림
+  function srCityLoad(sts) {
+    for (const st of sts) {
+      const v = evc.live.get(st.id);
+      if ((v && Date.now() - v.t < EVC_LIVE_TTL) || srCityAsked.has(st.id)) continue;
+      srCityAsked.add(st.id);
+      evcFetch(st).catch(() => {}).then(() => { if (srCity && sheetMode === 'ev' && $('#sheet').classList.contains('show')) renderResultsSoon(); });
+    }
+  }
   const withKm = (html, d) => html.replace('<div class="side">', `<div class="side"><span class="near-km">${kmText(d)}</span>`);
   // 충전소 검색 카드들 지역의 충전기 자료가 없으면 받고 다시 그림
   //   (못 받은 지역은 이 검색 창에서 한 번만 다시 시도. 그다음은 카드 ↻로)
@@ -4435,6 +4447,18 @@
     }
     if (sheetMode === 'ev') {
       if (!ev.key) { box.innerHTML = `<div class="hint">⚠ 전기차충전 인증키 오류예요.</div>`; return; }
+      // 🎤 '내 주변 충전소' (고속도로가 아닐 때): 내 위치 10km 안 도심 급속 충전소 카드, 가까운 순 (검색어를 치면 이름·주소로 거름)
+      if (srCity) {
+        const words = q ? q.split(/\s+/) : [];
+        const hits = (mapEvCity() || []).map(st => ({ st, d: kmBetween(srCity.lat, srCity.lng, st.lat, st.lng) }))
+          .filter(it => it.d <= srCity.km && words.every(w => `${it.st.name} ${it.st.addr}`.toLowerCase().includes(w))).sort((a, b) => a.d - b.d);
+        const cards = searchEvCards = hits.slice(0, SRCITY_MAX).map(it => ({ ...evcCard(it.st), d: it.d }));
+        box.innerHTML = `<div class="near-info">📍 내 위치 반경 <b>${srCity.km}km</b> · 도심 급속 충전소 ${hits.length}곳 <span class="muted">· 가까운 순 · 직선거리</span></div>`
+          + (cards.length ? `<div class="sr-cards">${cards.map(c => withKm(restCardHtml(c, null), c.d)).join('')}</div>` + (hits.length > SRCITY_MAX ? `<div class="hint">가까운 ${SRCITY_MAX}곳까지만 보여요</div>` : '')
+            : `<div class="hint">${q ? `"${esc(q)}" — ` : ''}반경 ${srCity.km}km 안에 도심 급속 충전소가 없어요</div>`);
+        srCityLoad(hits.slice(0, SRCITY_MAX).map(it => it.st));
+        return;
+      }
       const wide = allCards();
       // 전국검색을 끄면 정해 둔 경로 위 충전소만
       evSearchCards = srAll ? wide : wide.filter(c => nearEvRoute(c));
@@ -4532,7 +4556,19 @@
   // 목록을 다시 그린 뒤 영상 칸이 없어졌으면(검색어를 바꿔 그 CCTV가 빠짐 등) 재생도 멈춤
   async function renderResults() {
     try { await renderResultsRun(); }
-    finally { if (srPlay.id && !$('#results .sr-play')) srStop(); }
+    finally { if (srPlay.id && !$('#results .sr-play')) srStop(); srAutoPlay(); }
+  }
+  // CCTV 검색 결과가 하나뿐이면 바로 재생 ("서광주" · 🎤 "서광주 CCTV")
+  //   같은 검색어·같은 CCTV는 한 번만 (✕로 접은 뒤 목록을 다시 그려도 또 켜지 않음)
+  let srAuto = '';
+  function srAutoPlay() {
+    if (!$('#sheet').classList.contains('show') || sheetMode === 'food' || sheetMode === 'ev') return;
+    const q = $('#q').value.trim(); if (!q) { srAuto = ''; return; }
+    const rows = $$('#results .row[data-id]'); if (rows.length !== 1) return;
+    const id = rows[0].dataset.id, key = `${state.searchType}|${q}|${id}`;
+    if (srAuto === key || srPlay.id === id) { srAuto = key; return; }
+    const c = (indexList(state.searchType) || []).find(x => x.id === id); if (!c) return;
+    srAuto = key; srToggle(rows[0], c);
   }
   const renderResultsSoon = debounce(renderResults, 200);
   // ---------- CCTV 검색 목록: 줄을 누르면 그 아래에서 영상 (한 번에 하나, 다시 누르면 접기) ----------
@@ -4584,7 +4620,8 @@
     const es = e.target.closest('[data-evstar]');
     if (es) {
       const c = searchEvCards.find(x => x.key === es.dataset.evstar); if (!c) return;
-      toggleEvFav(c); const on = isEvFav(c); es.classList.toggle('on', on); es.textContent = on ? '★' : '☆'; return;
+      if (c.city) { const st = evcById(c.id); if (st) toggleEvcFav(st); } else toggleEvFav(c); // 도심 급속 카드(🎤 내 주변 충전소)
+      const on = cardFav(c); es.classList.toggle('on', on); es.textContent = on ? '★' : '☆'; return;
     }
     // 충전소 카드 ↻: 이 휴게소가 있는 지역만 새로 받기
     const er = e.target.closest('[data-evref]');
@@ -4592,6 +4629,12 @@
       if (er.classList.contains('spin')) return;
       const c = searchEvCards.find(x => x.key === er.dataset.evref); if (!c) return;
       er.classList.add('spin');
+      if (c.city) { // 도심 급속: 이 충전소만 새로 받기
+        const st = evcById(c.id); if (!st) return;
+        evc.err.delete(st.id);
+        evcFetch(st, { force: true }).catch(() => {}).then(() => { if (sheetMode === 'ev' && $('#sheet').classList.contains('show')) renderResults(); });
+        return;
+      }
       Promise.allSettled(evZonesOf([c]).map(z => (ev.regions[z] ? evPollRegion(z) : evLoadRegion(z))
         .then(() => { delete ev.regionErr[z]; }, err => { if (!isAbort(err)) ev.regionErr[z] = err.message; })))
         .then(() => { if (sheetMode === 'ev' && $('#sheet').classList.contains('show')) renderResults(); });
@@ -4624,7 +4667,7 @@
     const side = mode === 'ev' || mode === 'food'; // CCTV가 아닌 검색 (ITS 인증키·영상과 상관없음)
     if (!side && !state.key) { openSettings(); return; }
     // 📍 내 주변은 열 때마다 꺼진 채로
-    sheetMode = mode; searchZAsked.clear(); nearReset();
+    sheetMode = mode; searchZAsked.clear(); nearReset(); srAuto = ''; srCity = null; srCityAsked.clear(); // 다시 열면 결과 하나 바로 재생도 다시
     if (!side) { stopFeed(); if (player.handle) { player.handle.destroy(); player.handle = null; } }
     $('#sheetTitle').textContent = mode === 'food' ? '🍴 휴게소 즐겨찾기' : mode === 'ev' ? '⚡ 충전소 즐겨찾기' : mode === 'star' ? '⭐ CCTV 즐겨찾기' : mode === 'pick' ? `'${menu().items[pickFor].find}' 대신 고르기` : `'${menu().name}'에 추가`;
     $('#roadType').hidden = side;
@@ -4855,6 +4898,7 @@
     }
     // 2. 반경·근처: 휴게소·충전소·CCTV면 검색 창 📍 내 주변, 아니고 '반경'이면 지도 도구 📡
     if (/반경|근처|주변|가까운|가까이/.test(T)) {
+      if (type === 'ev') { const k = km(30); return { label: '내 주변 충전소를 찾을게요', run: () => vcEvNear(k, !!num) }; }
       if (type) { const k = km(30); return { label: `내 주변 ${k}km ${VC_TN[type]}를 찾을게요`, run: () => vcNear(type, k) }; }
       if (/반경/.test(T)) { const k = km(50); return { label: `내 위치 반경 ${k}km를 그릴게요`, run: () => vcRadar(k) }; }
     }
@@ -4948,6 +4992,20 @@
     let n = null; try { n = (await vcWait(() => { const c = roadCounts(); return c[m] != null ? c : null; }, 12000, 300))[m]; } catch {}
     if (n == null) return m === 'inc' ? '사고 화면 열었어요' : '정체 화면 열었어요';
     return m === 'inc' ? (n ? `경로에 사고·통제 ${n}건 있어요` : '지금 경로에 사고 소식은 없어요') : (n ? `경로에 정체 ${n}곳 있어요` : '지금 경로에 큰 정체는 없어요');
+  }
+  // 🎤 내 주변 충전소: 고속도로 위(고속도로 CCTV 800m 안 또는 휴게소·쉼터 1.2km 안)면 예전처럼 휴게소 충전소 📍 30km,
+  //   아니면 내 위치 10km 안 도심 급속 충전소 카드 (서울·인천·수원·광주 자료라 그 밖이거나 0곳이면 휴게소 충전소로)
+  //   "근처 충전소 50킬로"처럼 거리를 말하면 그 거리로 휴게소 충전소
+  async function vcEvNear(km, saidKm) {
+    const p = await vcPos();
+    const hw = saidKm || camsNear(p.lat, p.lng, 800, 1).length > 0 || (mapRests() || []).some(o => kmBetween(p.lat, p.lng, o.lat, o.lng) <= 1.2);
+    if (hw) return vcNear('ev', km);
+    try { await evcLoad(); } catch {}
+    const n = (mapEvCity() || []).filter(st => kmBetween(p.lat, p.lng, st.lat, st.lng) <= 10).length;
+    if (!n) return vcNear('ev', km);
+    vcSheet('ev'); openSheet('ev');
+    srCity = { lat: p.lat, lng: p.lng, km: 10 }; $('#results').scrollTop = 0; renderResults();
+    return `내 주변 10킬로 도심 충전소 ${n}곳이에요`;
   }
   // 받침에 맞는 조사 ('세차를'·'맛집을', 영어는 '를')
   const vcJo = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b); };
@@ -5118,7 +5176,8 @@
     vcSheet(type); openSheet(type === 'cctv' ? 'star' : type, name);
     let n = 0;
     try { await vcWait(() => !/불러오는 중/.test($('#results').textContent) && ($('#results .hint') || $(VC_SEL[type])), 12000); n = $$(VC_SEL[type]).length; } catch {}
-    return n ? `${name} ${VC_TN[type]} ${n}${type === 'cctv' ? '개' : '곳'}이에요` : `${name} ${VC_TN[type]}는 못 찾았어요`;
+    if (n === 1 && type === 'cctv') return `${name} CCTV 재생해요`; // 하나뿐이면 검색 창이 바로 재생 (srAutoPlay)
+    return n ? `${name} ${VC_TN[type]} ${n}${type === 'cctv' ? '개예요' : '곳이에요'}` : `${name} ${VC_TN[type]}는 못 찾았어요`;
   }
   // 검색 창 📍 내 주변 → "하행 앞쪽 안성휴게소, 1.8킬로예요"
   async function vcNear(type, km) {
@@ -8739,7 +8798,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-72'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-73'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

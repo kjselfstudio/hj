@@ -479,6 +479,10 @@
   .mv-kk .kk-bar small { flex: 1; min-width: 0; font-size: 12px; color: #6b7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mv-kk .kk-bar button { flex: none; height: 38px; padding: 0 14px; border: 0; border-radius: 10px; background: #1f6feb; color: #fff; font-size: 14px; font-weight: 800; }
   /* 카카오 지도 도구 줄: 🛰 스카이뷰 · 🚦 교통 | 🚇 역 · 🅿 주차 · ⛽ 주유 · 🏪 편의점 (옆으로 밀어 봄) */
+  .mv-kk .kk-redo { position: absolute; z-index: 7; left: 50%; transform: translateX(-50%); top: 150px; padding: 9px 16px; border: 0; border-radius: 999px;
+    background: #1d4ed8; color: #fff; font-size: 14px; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.28); animation: kkRedoIn .2s ease-out; }
+  .mv-kk .kk-redo[hidden] { display: none; }
+  @keyframes kkRedoIn { from { opacity: 0; transform: translate(-50%, -6px); } }
   .mv-kk .kk-tools { position: absolute; z-index: 5; top: 64px; left: 10px; right: 10px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
   .mv-kk .kk-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 0 4px; pointer-events: auto; }
   .mv-kk .kk-row[hidden], .mv-kk .kk-q[hidden] { display: none; }
@@ -2812,13 +2816,14 @@
       + `<div class="kk-tools"><div class="kk-row"><button data-kx="q">🔎 이 근처</button><button data-kt="sky">🛰 스카이뷰</button><button data-kt="tf">🚦 교통</button><button data-kt="rvl">🛣 로드뷰 길</button><i></i>${KK_NB.map(([c, e, t]) => `<button data-kn="${c}">${e} ${t}</button>`).join('')}<button data-kx="more">＋ 더보기</button></div>`
       + `<div class="kk-row" data-r="more" hidden>${KK_NB2.map(([c, e, t]) => `<button data-kn="${c}">${e} ${t}</button>`).join('')}</div>`
       + `<form class="kk-q" hidden><input type="search" placeholder="이 근처에서 찾기 (예: 세차장, 타이어, 정비소)" autocomplete="off" enterkeyhint="search"><button>찾기</button><button type="button" data-kx="qx" class="qx" aria-label="닫기">✕</button></form></div>`
-      + `<div class="mv-zoom">${navigator.geolocation ? '<button data-k="me" title="내 위치">◎</button>' : ''}<button data-k="in" title="확대">＋</button><button data-k="out" title="축소">−</button></div><div class="kk-pc" hidden></div>`;
+      + `<div class="mv-zoom">${navigator.geolocation ? '<button data-k="me" title="내 위치">◎</button>' : ''}<button data-k="in" title="확대">＋</button><button data-k="out" title="축소">−</button></div><div class="kk-pc" hidden></div><button type="button" class="kk-redo" hidden>🔄 이 화면에서 다시 찾기</button>`;
     root.appendChild(d); kk.el = d;
     d.querySelector('.kk-q').addEventListener('submit', e => {
       e.preventDefault(); const i = e.target.querySelector('input'), q = i.value.trim();
       if (!q || !kk.on || !kk.map) return; i.blur(); kkFind(q);
     });
     d.addEventListener('click', e => {
+      if (e.target.closest('.kk-redo')) { kkRedoGo(); return; } // 🔄 이 화면에서 다시 찾기
       if (cClick(kkC, e)) return; // 장소 카드 안 버튼 (🚌 · 정렬 · ✕)
       const t = e.target.closest('[data-kt]'); if (t && kk.on && kk.map) { kkLayer(t.dataset.kt, !kkOpt[t.dataset.kt]); return; }
       const x = e.target.closest('[data-kx]');
@@ -2888,7 +2893,8 @@
       // 도 단위가 보일 만큼(1px ≈ 250m 이상, 눈금 20km쯤) 줄이면 우리 지도로 (그보다 가까이는 카카오에서 마음껏)
       K.event.addListener(kk.map, 'zoom_changed', () => { if (kk.on && kk.mpp1 * Math.pow(2, kk.map.getLevel() - 1) >= KK_BACK_MPP) kkClose(); });
       kkLayer('sky', kkOpt.sky, true); kkLayer('tf', kkOpt.tf, true); // 켜 두었던 스카이뷰·교통
-      K.event.addListener(kk.map, 'idle', () => kkNbLayout()); // 주변 찾기 핀 이름표 다시 (겹치면 아이콘만)
+      K.event.addListener(kk.map, 'idle', () => { kkNbLayout(); if (kk.dragged) { kk.dragged = false; kkRedoCheck(); } }); // 주변 찾기 핀 이름표 다시 (겹치면 아이콘만)
+      K.event.addListener(kk.map, 'dragend', () => { kk.dragged = true; }); // 손으로 끈 것만 🔄 다시 찾기 판단 (찾기가 넓힌 것·◎·확대는 아님)
     } else kk.map.relayout();
     kk.Lmax = Math.max(2, Math.min(13, 1 + Math.round(Math.log2(ourMpp / kk.mpp1))));
     kk.map.setLevel(kk.Lmax); kk.map.setCenter(ll(c));
@@ -3172,10 +3178,31 @@
   }
   // ---------- 🔎 주변 찾기: 지금 보는 곳 가운데에서 가까운 순으로 핀 (가까이 없으면 1km → 3km → 10km로 넓힘) ----------
   // 핀을 누르면 그곳 장소 카드(🚗 시간 · 🚌 · 길찾기 · 👁 로드뷰). 같은 버튼을 다시 누르면 핀을 지움
-  const kkNb = { code: '', pins: [], n: 0 };
+  // c: 찾은 기준(그때 지도 가운데), q: 🔎 이 근처에서 찾은 말 (🔄 다시 찾기용)
+  const kkNb = { code: '', pins: [], n: 0, c: null, q: '' };
   function kkNearClear() {
-    kkNb.n++; kkNb.pins.forEach(o => o.setMap(null)); kkNb.pins = []; kkNb.code = '';
+    kkNb.n++; kkNb.pins.forEach(o => o.setMap(null)); kkNb.pins = []; kkNb.code = ''; kkNb.c = null;
     if (kk.el) kk.el.querySelectorAll('[data-kn]').forEach(b => b.classList.remove('on'));
+    kkRedo(false);
+  }
+  // ---------- 🔄 이 화면에서 다시 찾기 ----------
+  // 주변 찾기(🚻·🏪·💊·⛽·🅿·🚇·🍚…·🔎) 핀이 있는 동안 손으로 지도를 끌어 화면 폭(또는 높이)의 1/3 넘게 옮기면 위쪽 가운데에 버튼.
+  // 누르면 지금 화면 가운데에서 같은 분류를 가까운 순으로 다시. 조금 옮기거나 확대·축소만 하면 안 뜸 (핀이 저절로 바뀌지 않게 버튼으로만)
+  function kkRedo(on) {
+    const b = kk.el && kk.el.querySelector('.kk-redo'); if (!b) return;
+    if (on) { const t = kk.el.querySelector('.kk-tools'); b.style.top = Math.round(t.getBoundingClientRect().bottom - kk.el.getBoundingClientRect().top + 8) + 'px'; }
+    b.hidden = !on;
+  }
+  function kkRedoCheck() {
+    if (!kk.on || !kk.map || !kkNb.code || !kkNb.c || !kkNb.pins.length) return;
+    const q = kk.map.getProjection().containerPointFromCoords(kkNb.c), vw = kk.el.clientWidth, vh = kk.el.clientHeight;
+    if (Math.abs(q.x - vw / 2) > vw / 3 || Math.abs(q.y - vh / 2) > vh / 3) kkRedo(true);
+  }
+  function kkRedoGo() {
+    kkRedo(false);
+    if (!kk.on || !kk.map || !kkNb.code) return;
+    if (kkNb.code === 'Q') { if (kkNb.q) kkFind(kkNb.q); return; }
+    kkNear(kkNb.code, true);
   }
   const kkDist = m => m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(1)}km`;
   // force: 같은 버튼이 켜져 있어도 지우지 않고 다시 찾기 (🔍 검색 창의 '내 주변' 버튼)
@@ -3202,7 +3229,7 @@
       for (const r of [1000, 3000, 10000]) { d = await ask(r); if (n !== kkNb.n) return; if (d.length) break; }
       if (!d.length) { toast(`${nb[1]} 10km 안에 ${nb[2]} 없어요`); kkNearClear(); return; }
     }
-    kkPins(d, nb, c);
+    kkNb.c = c; kkPins(d, nb, c);
     toast(`${nb[1]} 가까운 ${nb[2]} ${d.length}곳 · 가까운 순 (가운데 기준 ${kkDist(+d[0].distance)}부터)`);
     if (code === 'PM9') kkPharm(d, c, n); // 💊 영업시간은 받는 대로 핀·카드에
   }
@@ -3305,7 +3332,7 @@
     if (n !== kkNb.n) return;
     if (!d.length) { d = await ask({ radius: 5000 }); wide = true; if (n !== kkNb.n) return; }
     if (!d.length) { toast(`🔎 이 근처 5km 안에 '${q}' 없어요`); kkNb.code = ''; return; }
-    kkPins(d, KK_Q, c);
+    kkNb.c = c; kkNb.q = q; kkPins(d, KK_Q, c);
     toast(`🔎 '${q}' ${d.length}곳${wide ? ' · 화면 안에 없어서 5km 안에서 찾았어요' : ' · 가까운 순'}`);
   }
   // 찾은 곳 핀 (아이콘 + 이름 + 가운데에서 거리). 누르면 장소 카드
