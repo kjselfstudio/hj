@@ -2742,7 +2742,7 @@
     setTimeout(() => { if (!done && !kk.on) { finishAnim(); go(); } }, 1400); // 손가락이 닿아 날아가기가 끊겨도 열리게
   }
   // ---------- 장소 카드: 카카오 지도 위 카드(kkC)와 우리 지도의 🚇 역 카드(sbC)가 같이 씀 ----------
-  // 이름 · 상세(분류·직선거리·도로명/지번·📞·카카오 상세·네이버에서 보기) · 🚗 예상 시간 · 길찾기 버튼 · 🚌 대중교통(네비와 같은 모양)
+  // 이름 · 상세(분류·직선거리·도로명/지번·📞·카카오 상세·네이버 상세) · 🚗 예상 시간 · 길찾기 버튼 · 🚌 대중교통(네비와 같은 모양)
   // n: 카드를 새로 열 때마다 +1 (늦게 온 답이 다른 곳 카드에 그려지지 않게)
   const kkC = { n: 0, pl: null, car: null, bus: null };
   const sbC = { n: 0, pl: null, car: null, bus: null, s: null };
@@ -2874,8 +2874,8 @@
     } catch (e) { if (n !== C.n) return; C.bus = { st: 'err', err: e.message || '대중교통을 못 받았어요' }; }
     cPaint(C);
   }
-  // 장소 상세: 분류 전체 · 내 위치에서 직선거리 / 도로명 / 지번 / [📞 전화] [카카오 상세] [네이버에서 보기]
-  // (영업시간·메뉴·사진·리뷰는 카카오가 밖으로 주지 않아서 [카카오 상세]·[네이버에서 보기]로 앱에서 봄)
+  // 장소 상세: 분류 전체 · 내 위치에서 직선거리 / 도로명 / 지번 / [📞 전화] [카카오 상세] [네이버 상세]
+  // (영업시간·메뉴·사진·리뷰는 카카오가 밖으로 주지 않아서 [카카오 상세]·[네이버 상세]로 앱에서 봄)
   const intentUrl = (scheme, pkg, q, fb) => andr ? `intent://${q}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=${pkg};${fb ? `S.browser_fallback_url=${encodeURIComponent(fb)};` : ''}end` : `${scheme}://${q}`;
   function kkInfo(p, a) {
     const cats = p.cats ? p.cats.split('>').map(s => s.trim()).filter(Boolean).join(' › ') : p.cat;
@@ -2887,11 +2887,13 @@
     if (jib) h += `<span class="ad ja">지번 ${escH(jib)}</span>`;
     // 카카오 상세: 카카오맵 앱의 그 장소 화면 (앱이 없으면 카카오 장소 웹 화면)
     const web = p.url ? p.url : `https://map.kakao.com/link/map/${encodeURIComponent(p.q)},${p.lat},${p.lng}`;
-    const kd = andr ? intentUrl('kakaomap', 'net.daum.android.map', p.kid ? `place?id=${p.kid}` : `look?p=${p.lat},${p.lng}`, web) : web;
+    // 🚇 역은 카카오맵 앱이 장소 번호로 열면 '네트워크 연결을 확인해 주세요'가 떠서 역 이름 검색(그 자리 기준)으로 엶
+    const kq = p.sw ? `search?q=${encodeURIComponent(p.q)}&p=${p.lat},${p.lng}` : p.kid ? `place?id=${p.kid}` : `look?p=${p.lat},${p.lng}`;
+    const kd = andr ? intentUrl('kakaomap', 'net.daum.android.map', kq, web) : web;
     // 네이버 검색어: 카카오 장소(역 포함)면 이름, 주소·'집' 같은 곳이면 도로명 주소 (이름으로는 못 찾음)
     const nq = encodeURIComponent(p.kid || p.sw ? p.q : road || jib || p.q), nv = intentUrl('nmap', 'com.nhn.android.nmap', `search?query=${nq}&appname=io.github.kjselfstudio`, `https://m.map.naver.com/search2/search.naver?query=${nq}`);
     const tb = a => /^https?:/.test(a) ? ' target="_blank" rel="noopener"' : '';
-    h += `<div class="ord-as kd">${p.tel ? `<a class="ord-a tel" href="tel:${escH(p.tel.replace(/[^\d+]/g, ''))}">📞 ${escH(p.tel)}</a>` : ''}<a class="ord-a kk" href="${escH(kd)}"${tb(kd)}>카카오 상세</a><a class="ord-a nv" href="${escH(nv)}"${tb(nv)}>네이버에서 보기</a></div>`;
+    h += `<div class="ord-as kd">${p.tel ? `<a class="ord-a tel" href="tel:${escH(p.tel.replace(/[^\d+]/g, ''))}">📞 ${escH(p.tel)}</a>` : ''}<a class="ord-a kk" href="${escH(kd)}"${tb(kd)}>카카오 상세</a><a class="ord-a nv" href="${escH(nv)}"${tb(nv)}>네이버 상세</a></div>`;
     return h;
   }
   // 카드 그리기. 🚇 역 카드는 맨 위에 노선 색 칩, 도보 버튼(네이버·카카오), [🗺 카카오 지도에서 보기]
