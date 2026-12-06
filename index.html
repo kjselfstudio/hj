@@ -1141,8 +1141,9 @@
   .bb-rec.on span { width: 30px; height: 30px; border-radius: 6px; }
   /* 세로로 들고 있으면(가로 고정이 안 될 때) 버튼을 아래 가운데에 가로로 */
   @media (orientation: landscape) and (max-height: 480px) { .bb-ctl { gap: 3px; } .bb-ctl button, .bb-ctl .bb-sm { width: 44px; height: 44px; font-size: 18px; } .bb-ctl .bb-rec { width: 64px; height: 64px; } .bb-rec span { width: 44px; height: 44px; } .bb-rec.on span { width: 26px; height: 26px; } .bb-recl { font-size: 11px; } .bb-st b { font-size: 18px; } }
-  @media (orientation: landscape) and (max-height: 380px) { .bb-ctl { gap: 1px; } .bb-ctl button, .bb-ctl .bb-sm { width: 38px; height: 38px; font-size: 16px; } .bb-ctl .bb-rec { width: 56px; height: 56px; } .bb-rec span { width: 38px; height: 38px; } .bb-rec.on span { width: 22px; height: 22px; } }
-  @media (orientation: portrait) and (max-width: 440px) { .bb-ctl { gap: 14px; } .bb-ctl button, .bb-ctl .bb-sm { width: 46px; height: 46px; font-size: 19px; } .bb-ctl .bb-rec { width: 66px; height: 66px; } .bb-rec span { width: 46px; height: 46px; } .bb-rec.on span { width: 26px; height: 26px; } }
+  @media (orientation: landscape) and (max-height: 380px) { .bb-ctl { gap: 1px; top: 50%; } .bb-recw { gap: 1px; } .bb-recl { font-size: 10.5px; } .bb-ctl button, .bb-ctl .bb-sm { width: 38px; height: 38px; font-size: 16px; } .bb-ctl .bb-rec { width: 56px; height: 56px; } .bb-rec span { width: 38px; height: 38px; } .bb-rec.on span { width: 22px; height: 22px; } }
+  @media (orientation: portrait) and (max-width: 440px) { .bb-ctl { gap: 6px; } .bb-ctl button, .bb-ctl .bb-sm { width: 46px; height: 46px; font-size: 19px; } .bb-ctl .bb-rec { width: 66px; height: 66px; } .bb-rec span { width: 46px; height: 46px; } .bb-rec.on span { width: 26px; height: 26px; } }
+  @media (orientation: portrait) and (max-width: 380px) { .bb-ctl { gap: 3px; } .bb-recl { font-size: 11px; } }
   /* 화면 보호: 검은 화면에 작은 ● REC만 (1분마다 자리를 옮겨 화면 자국 방지). 누르면 돌아옴 */
   .bb-dim { position: absolute; inset: 0; z-index: 6; background: #000; cursor: pointer; }
   /* 🔍 돋보기 */
@@ -1184,11 +1185,17 @@
   .mag-lens #magLensL button { min-height: 52px; padding: 0 14px; border-radius: 12px; border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); color: #fff; font-family: inherit; font-size: 18px; font-weight: 800; text-align: left; cursor: pointer; }
   .mag-lens #magLensL button small { font-size: 12.5px; font-weight: 600; opacity: .75; }
   .mag-lens #magLensL button.on { background: #ffd400; border-color: #ffd400; color: #000; }
+  /* 🪞 거울: 💡 조명 = 영상을 안쪽으로 줄이고 둘레를 밝은 흰색으로 (얼굴을 비춤) · ☀ 밝게 = 영상만 밝게 보정 */
+  .mag.light { background: #fffaf0; }
+  .mag.light .mag-view { inset: 13vmin; border-radius: 24px; }
+  .mag.light .mag-bar { background: none; }
+  .mag.bright .mag-view video { filter: brightness(1.65) contrast(1.06) saturate(1.08); }
   .mag-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
   .mag-flash.go { animation: magFl .35s ease-out; }
   @keyframes magFl { from { opacity: .85; } to { opacity: 0; } }
   @media (orientation: landscape) {
     .mag .bb-exit { right: auto; left: calc(12px + env(safe-area-inset-left)); }
+    .mag-cap { top: auto; bottom: calc(10px + env(safe-area-inset-bottom)); max-width: calc(100% - 300px); } /* 가로: 닫기 버튼과 겹치지 않게 왼쪽 아래로 */
     .mag-hint { top: calc(14px + env(safe-area-inset-top)); max-width: calc(100% - 420px); }
     .mag-bar { left: auto; top: 0; flex-direction: row-reverse; gap: 14px; padding: 10px calc(12px + env(safe-area-inset-right)) 10px 40px; background: linear-gradient(90deg, transparent, rgba(0,0,0,.75)); }
     .mag-zm { flex-direction: column; border-radius: 30px; }
@@ -1790,6 +1797,7 @@
     <div class="bb-recw"><button class="bb-sm" data-bb="list" title="녹화 목록">📂</button><b class="bb-recl" data-bb="list">녹화 목록</b></div>
     <div class="bb-recw"><button class="bb-sm" data-bb="dim" title="화면 보호 (화면을 검게, 녹화는 계속)">🌙</button><b class="bb-recl" data-bb="dim">화면 보호</b></div>
     <div class="bb-recw"><button class="bb-sm" data-bb="mag" title="돋보기 (작은 글씨 크게 보기)">🔍</button><b class="bb-recl" data-bb="mag">돋보기</b></div>
+    <div class="bb-recw"><button class="bb-sm" data-bb="mir" title="거울 (앞 카메라로 얼굴 보기)">🪞</button><b class="bb-recl" data-bb="mir">거울</b></div>
 
   </div>
   <div class="bb-msg" id="bbMsg" hidden></div>
@@ -1861,7 +1869,7 @@
   <div class="mag-lens" id="magLens" hidden><div class="mag-lh"><b>🔄 렌즈 고르기</b><button data-mag="lensx">✕</button></div><p>글씨가 가장 또렷하게 보이는 렌즈를 고르세요. 고른 렌즈는 기억해요.</p><div id="magLensL"></div></div>
   <button class="bb-exit" data-mag="close" title="돋보기 닫기">닫기</button>
   <div class="mag-bar">
-    <div class="mag-zm"><button data-mag="z" data-z="1" id="magZ1" hidden>1x</button><button data-mag="z" data-z="2">2x</button><button data-mag="z" data-z="4">4x</button><button data-mag="z" data-z="6">6x</button><button data-mag="z" data-z="8">8x</button><button data-mag="z" data-z="10">10x</button></div>
+    <div class="mag-zm"><button data-mag="z" data-z="2">2x</button><button data-mag="z" data-z="4">4x</button><button data-mag="z" data-z="6">6x</button><button data-mag="z" data-z="8">8x</button><button data-mag="z" data-z="10">10x</button></div>
     <div class="mag-tools">
       <button data-mag="lens" id="magLensBtn" hidden><span>🔄</span><b>렌즈</b></button>
       <button data-mag="torch" id="magTorch"><span>💡</span><b>손전등</b></button>
@@ -1871,6 +1879,8 @@
       <button data-mag="retake" id="magRetake" hidden><span>↺</span><b>다시 찍기</b></button>
       <button data-mag="use" class="use" id="magUse" hidden><span>✅</span><b>이 사진으로 읽기</b></button>
       <button data-mag="sharp" id="magSharp"><span>◐</span><b>또렷하게</b></button>
+      <button data-mag="light" id="magLight" hidden><span>💡</span><b>조명</b></button>
+      <button data-mag="bright" id="magBright" hidden><span>☀</span><b>밝게</b></button>
     </div>
   </div>
   <i class="mag-flash" id="magFlash"></i>
@@ -1988,7 +1998,8 @@
       <li><b>🎤 음성 포함</b>: 소리도 같이 녹음할지 켜고 꺼요.</li>
       <li><b>📂 녹화 목록</b>: 찍은 영상을 보고, 남겨야 할 영상은 <b>🖼 갤러리로 이동</b>하세요(자동으로 안 지워져요).</li>
       <li><b>🌙 화면 보호</b>: 화면만 검게 하고 녹화는 계속돼요. 화면을 누르면 돌아와요.</li>
-      <li><b>🔍 돋보기</b>: 작은 글씨를 2x·4x·6x·8x·10x로 크게 봐요. 글씨에서 15cm쯤 떨어져서 보고, 화면을 누르면 그 자리에 초점을 맞춰요. 🔄 렌즈(뒤 카메라 고르기, 처음엔 초광각이 아닌 기본 카메라 — 이름이 camera2 0인 렌즈, 없으면 렌즈 2. 창에 렌즈 이름이 같이 보여요) · 💡 손전등 · ⏸ 멈춤(카메라로 고화질 사진을 찍어 멈춤, 두 손가락으로 더 키우기) · 📷 사진(보이는 그대로 갤러리 → 다운로드 폴더) · ◐ 또렷하게(글씨 진하게). 왼쪽 위 작은 글은 이 폰에서 되는 기능이에요. 녹화 중에는 녹화를 멈추고 열려요.</li>
+      <li><b>🔍 돋보기</b>: 작은 글씨를 2x·4x·6x·8x·10x로 크게 봐요. 글씨에서 15cm쯤 떨어져서 보고, 화면을 누르면 그 자리에 초점을 맞춰요. 🔄 렌즈(뒤 카메라 고르기, 처음엔 초광각이 아닌 기본 카메라 — 이름이 camera 0 또는 camera2 0인 렌즈, 없으면 렌즈 2. 창에 렌즈 이름이 같이 보여요) · 💡 손전등 · ⏸ 멈춤(카메라로 고화질 사진을 찍어 멈춤, 두 손가락으로 더 키우기) · 📷 사진(보이는 그대로 갤러리 → 다운로드 폴더) · ◐ 또렷하게(글씨 진하게). 왼쪽 위 작은 글은 이 폰에서 되는 기능이에요. 녹화 중에는 녹화를 멈추고 열려요.</li>
+      <li><b>🪞 거울</b>(돋보기 옆): 앞 카메라를 켜서 거울처럼 좌우를 뒤집어 보여 줘요. 1x·1.5x·2x·3x(바꾸면 기억), 두 손가락으로 더 키우기, 화면을 누르면 그 자리에 초점. 💡 조명: 화면 가장자리를 하얗게 밝혀 어두운 차 안에서 얼굴을 비춰요. ☀ 밝게: 어두운 영상을 밝게 보정해요. 녹화 중에는 녹화를 멈추고 열리고, 닫으면 블박 카메라가 다시 켜져요.</li>
       <li>저장 공간이 차면 오래된 영상부터 지워져요. 화질·저장 용량은 설정 <b>🎥 블박</b>에서 바꿔요.</li>
     </ul><p class="gd-tip">💡 가로로 두면 더 넓게 찍혀요. 녹화 중에 뒤로 가기를 누르면 실수로 멈추지 않게 한 번 물어봐요.</p></details>
 
@@ -2002,6 +2013,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-67" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-69" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
