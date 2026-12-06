@@ -427,6 +427,21 @@
   @keyframes mvBlink { 50% { opacity: .35; } }
   .mv-zoom { position: absolute; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: var(--mv-glass); border: 1px solid var(--mv-glassln); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
   .mv-zoom button { width: 42px; height: 42px; border: 0; background: none; color: var(--mv-text); font-size: 20px; line-height: 1; }
+  .mv-kk { position: absolute; inset: 0; background: #f2f1ee; opacity: 1; transition: opacity .22s; touch-action: none; }
+  .mv-kk[hidden] { display: none; }
+  .mv-kk.out { opacity: 0; pointer-events: none; }
+  .mv-kk .kk-map { position: absolute; inset: 0; }
+  .mv-kk .kk-bar { position: absolute; z-index: 5; top: 10px; left: 10px; right: 10px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 14px; background: rgba(255,255,255,.95); color: #1b1f24; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+  .mv-kk .kk-bar b { font-size: 15px; white-space: nowrap; }
+  .mv-kk .kk-bar small { flex: 1; min-width: 0; font-size: 12px; color: #6b7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mv-kk .kk-bar button { flex: none; height: 38px; padding: 0 14px; border: 0; border-radius: 10px; background: #1f6feb; color: #fff; font-size: 14px; font-weight: 800; }
+  .mv-kk .mv-zoom { z-index: 5; background: rgba(255,255,255,.95); border-color: rgba(0,0,0,.12); }
+  .mv-kk .mv-zoom button { color: #1b1f24; }
+  .mv-kk .mv-zoom button[data-k="me"] { font-size: 18px; color: #2f7bff; }
+  .mv-kk .kk-me { width: 15px; height: 15px; border-radius: 50%; background: #2f7bff; border: 3px solid #fff; box-shadow: 0 0 0 7px rgba(47,123,255,.22), 0 1px 4px rgba(0,0,0,.35); }
+  .mv-kk { z-index: 20; }
+  .mv.kkon .mv-ui { z-index: 21; }
+  .mv.kkon .mv-ui > :not(.mv-toast) { visibility: hidden; }
   .mv-zoom button + button { border-top: 1px solid var(--mv-glassln); }
   .mv-north { position: absolute; right: 12px; top: 12px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--mv-glass); border: 1px solid var(--mv-glassln); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--mv-text); font-size: 11px; font-weight: 800; pointer-events: none; }
   .mv-north::before { content: ""; position: absolute; top: 4px; border: 4px solid transparent; border-bottom: 7px solid var(--mv-accent); border-top: 0; }
@@ -607,6 +622,7 @@
     meAcc = el('circle', { class: 'acc', r: 0 }, meG); el('circle', { class: 'halo', r: 11 }, meG); el('circle', { class: 'dot', r: 6.5 }, meG);
     el('rect', { x: -26, y: -33, width: 52, height: 20, rx: 10 }, meG); el('text', { x: 0, y: -23 }, meG).textContent = '내 위치';
     // 화면 위 도구
+    kkBuild(); // 🗺 끝까지 확대하면 이어서 보는 카카오 지도 (도구 줄 아래, 알림 글 위는 .kkon CSS로)
     const ui = document.createElement('div'); ui.className = 'mv-ui'; root.appendChild(ui);
     ui.innerHTML = `<div class="mv-seg">${SEG_ORDER.map(n => `<button data-m="${n}">${LNAME[n]}</button>`).join('')}</div>
       ${ctx.traffic ? `<div class="mv-dir"><button data-d="down" class="${dir === 'down' ? 'on' : ''}">하행</button><button data-d="up" class="${dir === 'up' ? 'on' : ''}">상행</button></div>` : ''}
@@ -684,11 +700,12 @@
       const b = e.target.closest('[data-z]'); if (!b) return;
       if (b.dataset.z === 'me') return goMe(null);
       if (b.dataset.z === 'fit') { stopFollow(); return flyTo(fits[cur]); }
+      if (b.dataset.z === 'in' && kkAtMax(follow ? followK : cam.k)) return kkOpen(W / 2, H / 2); // 더 확대할 수 없으면 카카오 지도로
       if (follow) return followZoom(b.dataset.z === 'in' ? 2 : 0.5); // 따라가기 중에는 내 위치를 중심으로 확대·축소
       zoomAt(W / 2, H / 2, b.dataset.z === 'in' ? 2 : 0.5, true);
     });
     gestures();
-    new ResizeObserver(() => { const r = root.getBoundingClientRect(); if (!r.width || !r.height) return; const first = !W; W = r.width; H = r.height; computeFits();
+    new ResizeObserver(() => { const r = root.getBoundingClientRect(); if (!r.width || !r.height) return; const first = !W; W = r.width; H = r.height; computeFits(); if (kk.map && kk.on) kk.map.relayout();
       // 휴대폰이 새 지도 파일을 쓰는지·화면 폭이 얼마인지 확인용
       root.querySelector('.mv-ver').textContent = `지도 v${window.MAP_VER || '?'}\n화면 ${Math.round(W)}px · 글자${Math.round(parseFloat(getComputedStyle(document.documentElement).fontSize))}px`; if (first) setCam(fits[cur]); else { clampCam(); draw(); layout(); } }).observe(root);
     built = true;
@@ -1064,6 +1081,7 @@
   // quiet: 앱 위 날씨 탭 ↔ 지도 탭을 오갈 때. 보던 지역 그대로 (내 위치로 옮기지 않음)
   function setMode(m, quiet) {
     const wxOn = root.classList.contains('wxon'), want = m === 'weather';
+    if (kk.on) kkClose(); // 교통·날씨·도구를 고르면 우리 지도로
     tool = m === 'tool';
     // 날씨를 켜고 끄는 건 index.html에 맡기되, 버튼·화면은 바로 바꿈 (날씨 자료는 뒤에 옴)
     if (want !== wxOn) { root.classList.toggle('wxon', want); if (ctx.onWx) ctx.onWx({ on: want }); }
@@ -1422,7 +1440,7 @@
   }
   const GEO = { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 };
   const setMe = p => {
-    me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 0, t: p.timestamp || Date.now() }; drawMe();
+    me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 0, t: p.timestamp || Date.now() }; drawMe(); kkMe();
     autoDir(p); if (follow) followGo(false);
   };
   function locStart() {
@@ -1469,7 +1487,7 @@
     return inR('sudo') ? 'sudo' : inR('gwangju') ? 'gwangju' : 'korea'; // 서울·인천·수원 → 수도권, 수도권·광주 → 전국
   }
   function followGo(first) {
-    if (!follow || !me || !W) return;
+    if (!follow || !me || !W || kk.on) return; // 카카오 지도를 보는 동안은 그쪽에서 따라감
     const want = layerFor();
     if (want !== cur) { show(want, false); toast(`${LNAME[want]} 지도로 바꿨어요`); first = true; }
     const f = fits[cur]; if (!f) return;
@@ -1478,7 +1496,7 @@
     if (!first && Math.abs(t.tx - cam.tx) + Math.abs(t.ty - cam.ty) < 10) return; // 10px 넘게 벗어났을 때만 옮김 (휴대폰 부담 줄이기)
     flyTo(t, first ? 450 : 700);
   }
-  function followZoom(f) { followK = (followK || cam.k) * f; followGo(true); }
+  function followZoom(f) { if (f > 1 && kkAtMax(followK || cam.k)) return kkOpen(W / 2, H / 2); followK = (followK || cam.k) * f; followGo(true); kkHint(followK); }
   function followBtn() { const b = locEl && locEl.querySelector('[data-l="follow"]'); if (b) { b.classList.toggle('on', follow || followPaused); b.querySelector('span').textContent = followPaused ? '⏸ 잠시 멈춤' : follow ? '따라가는 중' : '따라가기'; } }
   // 따라가기 중에 지도를 끌면 끄지 않고 잠시 멈춤 → 5초 동안 아무 동작이 없으면 다시 내 위치로 따라감
   // (멈춘 동안 follow는 false라서 확대·축소·끌기는 보통 지도처럼. 화면 켜 두기는 그대로)
@@ -2484,6 +2502,80 @@
     pcEl.innerHTML = `<b>🚇 ${escH(s.n)}${s.n.endsWith('역') ? '' : '역'}</b><div class="sb-ln">${chips}</div>${far}<button class="sb-x" data-c="sx" aria-label="닫기">✕</button>`;
     pcEl.classList.add('sb'); pcEl.hidden = false;
   }
+  // ---------- 🗺 카카오 지도 이어보기: 우리 지도를 끝까지 확대한 뒤 더 확대하면 같은 자리를 카카오 지도로 (골목·건물·상호) ----------
+  // 들어갈 때: 우리 지도와 같은 배율(Lmax 단계)로 띄운 뒤 누른 곳을 붙잡고 한 단계 더 확대.
+  // 카카오에서 Lmax보다 더 줄이거나 '↩ 우리 지도'를 누르면, 보던 자리를 가운데로 우리 지도에 돌아옴
+  const kk = { on: false, busy: false, el: null, map: null, me: null, Lmax: 0, mpp1: 0, follow: false };
+  const kkAtMax = k => !!(W && fits[cur] && k >= kMax(cur) * 0.98);
+  // 끝까지 확대했을 때 한 번 알려 줌 (30초에 한 번까지)
+  function kkHint(k) { if (!kkAtMax(k) || kk.on || Date.now() - (kkHint.t || 0) < 30000) return; kkHint.t = Date.now(); toast('더 확대하면 카카오 지도로 이어져요'); }
+  const kkLL = (sx, sy) => { const x = (sx - cam.tx) / cam.k, y = (sy - cam.ty) / cam.k; return { lng: x / P.kx + P.lng0, lat: P.lat0 - y / P.ky }; };
+  function kkBuild() {
+    const d = document.createElement('div'); d.className = 'mv-kk'; d.hidden = true;
+    d.innerHTML = `<div class="kk-map"></div><div class="kk-bar"><b>🗺 카카오 지도</b><small>줄이면 우리 지도로</small><button data-k="back">↩ 우리 지도</button></div>`
+      + `<div class="mv-zoom">${navigator.geolocation ? '<button data-k="me" title="내 위치">◎</button>' : ''}<button data-k="in" title="확대">＋</button><button data-k="out" title="축소">−</button></div>`;
+    root.appendChild(d); kk.el = d;
+    d.addEventListener('click', e => {
+      const b = e.target.closest('[data-k]'); if (!b || !kk.on || !kk.map) return;
+      const k = b.dataset.k;
+      if (k === 'back') return kkClose();
+      if (k === 'me') { if (!me) { toast('내 위치를 찾는 중…'); return; } kk.follow = follow || followPaused; kk.map.panTo(new window.kakao.maps.LatLng(me.lat, me.lng)); return; }
+      kk.map.setLevel(kk.map.getLevel() + (k === 'in' ? -1 : 1), { animate: true });
+    });
+  }
+  // 지금 카카오 배율에서 화면 1px이 몇 m인지 (위도 0.01° = 1113.2m를 화면에 찍어 봄)
+  function kkMpp() {
+    const K = window.kakao.maps, pr = kk.map.getProjection(), c = kk.map.getCenter();
+    const a = pr.containerPointFromCoords(c), b = pr.containerPointFromCoords(new K.LatLng(c.getLat() + 0.01, c.getLng()));
+    return 1113.2 / Math.max(1e-6, Math.abs(b.y - a.y));
+  }
+  async function kkOpen(sx, sy) {
+    if (kk.on || kk.busy || !W) return;
+    const fol = (follow || followPaused) && me;
+    const c = fol ? { lat: me.lat, lng: me.lng } : kkLL(W / 2, H / 2), at = fol ? c : kkLL(sx, sy);
+    const ourMpp = 1000 / Math.min(cam.k, kMax(cur));
+    kk.busy = true;
+    if (!(window.kakao && window.kakao.maps && window.kakao.maps.Map)) toast('카카오 지도 여는 중…');
+    try { await kkLoad(); } catch { kk.busy = false; toast('카카오 지도를 열지 못했어요 · 인터넷 연결을 확인해 주세요'); return; }
+    kk.busy = false;
+    if (kk.on || !mapShown) return;
+    const K = window.kakao.maps, ll = p => new K.LatLng(p.lat, p.lng);
+    stopAnim(); plCard(null);
+    const tt = root.querySelector('.mv-toast'); if (tt && /^카카오 지도 여는|^더 확대하면/.test(tt.textContent)) tt.hidden = true;
+    kk.el.hidden = false; kk.el.classList.remove('out'); root.classList.add('kkon'); kk.on = true; kk.follow = !!fol;
+    if (!kk.map) {
+      kk.map = new K.Map(kk.el.querySelector('.kk-map'), { center: ll(c), level: 3 });
+      kk.mpp1 = kkMpp() / 4; // 1단계 배율 (한 단계마다 2배)
+      K.event.addListener(kk.map, 'zoom_changed', () => { if (kk.on && kk.map.getLevel() > kk.Lmax) kkClose(); });
+      K.event.addListener(kk.map, 'dragstart', () => { kk.follow = false; }); // 손으로 옮기면 내 위치 따라가기는 멈춤 (◎로 다시)
+    } else kk.map.relayout();
+    kk.Lmax = Math.max(2, Math.min(13, 1 + Math.round(Math.log2(ourMpp / kk.mpp1))));
+    kk.map.setLevel(kk.Lmax); kk.map.setCenter(ll(c));
+    kkMe();
+    requestAnimationFrame(() => { if (kk.on) kk.map.setLevel(kk.Lmax - 1, { animate: true, anchor: ll(at) }); });
+  }
+  function kkClose() {
+    if (!kk.on) return;
+    kk.on = false; root.classList.remove('kkon');
+    kk.el.classList.add('out'); setTimeout(() => { if (!kk.on) kk.el.hidden = true; }, 230);
+    const m = kk.map, c = m.getCenter(), lat = c.getLat(), lng = c.getLng(), mpp = kk.mpp1 * Math.pow(2, m.getLevel() - 1);
+    // 보던 자리가 들어 있는 가장 좁은 지도로 (카카오에서 멀리 옮겼을 수도 있음)
+    let L = ['seoul', 'incheon', 'suwon', 'gwangju', 'sudo'].find(n => D[n] ? inRegion(n, lat, lng) : inBox(n, lat, lng, 0)) || 'korea';
+    if (L !== cur && !ensureLayer(L)) L = cur;
+    const k = Math.max(fits[L].k * 0.8, Math.min(kMax(L), 1000 / mpp)), x = px(lng), y = py(lat);
+    cam.k = k; cam.tx = W / 2 - x * k; cam.ty = H / 2 - y * k;
+    if (L !== cur) show(L, false, 'keep'); else { clampCam(); draw(); layout(); }
+    kkHint.t = Date.now(); // 돌아오자마자 '더 확대하면…' 안내는 안 띄움
+    if (follow) { followK = cam.k; followGo(true); }
+  }
+  // 카카오 지도 위 내 위치 점 (따라가는 중이면 지도도 내 위치로)
+  function kkMe() {
+    if (!kk.map || !me || !window.kakao) return;
+    const K = window.kakao.maps, p = new K.LatLng(me.lat, me.lng);
+    if (!kk.me) kk.me = new K.CustomOverlay({ position: p, content: '<div class="kk-me"></div>', xAnchor: 0.5, yAnchor: 0.5, zIndex: 3 });
+    kk.me.setPosition(p); if (!kk.me.getMap()) kk.me.setMap(kk.map);
+    if (kk.on && kk.follow) kk.map.panTo(p);
+  }
   // 도드람 건물을 점 자리에 맞춤. 전국 지도에서 처음 보일 때(도착할 때) 돼지가 한 번 살아남
   function ddDraw(sc) {
     const on = ddLbl.vis && cur === 'korea';
@@ -2784,8 +2876,10 @@
 
   function zoomAt(sx, sy, f, smooth) {
     if (!fits[cur]) return; // 화면 크기가 정해지기 전
+    if (smooth && f > 1 && kkAtMax(cam.k)) return kkOpen(sx, sy); // 버튼·두 번 탭: 이미 끝까지 확대 → 카카오 지도로
     const k = Math.max(fits[cur].k * 0.8, Math.min(kMax(cur), cam.k * f)); f = k / cam.k;
     const target = { k, tx: sx - (sx - cam.tx) * f, ty: sy - (sy - cam.ty) * f };
+    if (smooth) kkHint(k);
     // 버튼·두 번 탭 확대(smooth): 다 커지면 지도 연계
     if (smooth) flyTo(target, 380, () => autoSwitch()); else { cam.k = target.k; cam.tx = target.tx; cam.ty = target.ty; clampCam(); draw(); }
   }
@@ -2913,7 +3007,7 @@
   }
 
   function gestures() {
-    const pts = new Map(); let last = null, moved = false, downAt = 0, lastTap = null, idle, pinched = false;
+    const pts = new Map(); let last = null, moved = false, downAt = 0, lastTap = null, idle, pinched = false, over = 1, wOver = 0;
     // 반경 도구: rdDrag = 가운데 점을 잡고 끄는 중, lpT·lpDone = 길게 눌러 가운데 옮기기
     let rdDrag = false, lpT = 0, lpDone = false;
     const pos = e => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -2924,7 +3018,7 @@
       svg.setPointerCapture(e.pointerId); pts.set(e.pointerId, pos(e));
       touching = pts.size; bumpFollow();
       stopAnim();
-      last = state(); if (pts.size === 1) { moved = false; pinched = false; downAt = performance.now(); }
+      last = state(); if (pts.size === 1) { moved = false; pinched = false; downAt = performance.now(); } else if (pts.size === 2) over = 1;
       root.classList.add('moving');
       clearTimeout(lpT); lpDone = false;
       if (radar && pts.size === 1) {
@@ -2943,6 +3037,12 @@
         rdDrag = false; last = state();
       }
       const s = state();
+      // 끝까지 확대한 채로 두 손가락을 더 벌리면(1.4배) 카카오 지도로 이어짐. 오므리면 다시 셈
+      if (pts.size >= 2 && last.d && s.d) {
+        const f = s.d / last.d;
+        if (f > 1 && kkAtMax(cam.k)) { over *= f; if (over > 1.4) { for (const id of pts.keys()) { try { svg.releasePointerCapture(id); } catch {} } pts.clear(); touching = 0; last = null; root.classList.remove('moving'); kkOpen(s.x, s.y); return; } }
+        else if (f < 1) over = Math.max(1, over * f);
+      }
       if (pts.size >= 2 && last.d && s.d) { const f = s.d / last.d; const k = Math.max(fits[cur].k * 0.8, Math.min(kMax(cur), cam.k * f)); const ff = k / cam.k; cam.tx = s.x - (last.x - cam.tx) * ff; cam.ty = s.y - (last.y - cam.ty) * ff; cam.k = k; }
       else { cam.tx += s.x - last.x; cam.ty += s.y - last.y; }
       if (Math.hypot(s.x - last.x, s.y - last.y) > 0.5 || pts.size > 1) moved = moved || Math.hypot(s.x - last.x, s.y - last.y) > 3 || pts.size > 1;
@@ -2957,6 +3057,7 @@
       touching = pts.size; bumpFollow(); // 손을 뗀 때부터 5초
       if (pts.size) return;
       root.classList.remove('moving'); layout();
+      if (pinched) kkHint(cam.k);
       clearTimeout(lpT);
       if (lpDone) { lpDone = false; return; } // 길게 눌러 가운데를 옮김: 탭으로 치지 않음
       if (rdDrag) { rdDrag = false; if (moved) { toast('가운데 옮김'); return; } }
@@ -2993,8 +3094,10 @@
     svg.addEventListener('wheel', e => {
       e.preventDefault(); const p = pos(e); bumpFollow();
       stopAnim(); // 지도 바꾸는 중이면 거기서 멈추고 휠로 바꾼 배율을 그대로 (손가락으로 만질 때와 같음)
+      // 끝까지 확대한 채로 휠을 더 올리면 카카오 지도로
+      if (e.deltaY < 0 && kkAtMax(cam.k)) { wOver -= e.deltaY; if (wOver > 260) { wOver = 0; clearTimeout(idle); root.classList.remove('moving'); return kkOpen(p.x, p.y); } } else wOver = 0;
       root.classList.add('moving'); zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0018), false); autoSwitch(true);
-      clearTimeout(idle); idle = setTimeout(() => { root.classList.remove('moving'); layout(); if (follow) { followK = cam.k; followGo(true); } }, 160);
+      clearTimeout(idle); idle = setTimeout(() => { wOver = 0; root.classList.remove('moving'); layout(); kkHint(cam.k); if (follow) { followK = cam.k; followGo(true); } }, 160);
     }, { passive: false });
   }
 
@@ -3078,7 +3181,7 @@
   window.MapView = {
     open(container, context) {
       if (!built) { box = container; ctx = context || {}; if (ctx.dir) dir = ctx.dir(); if (!D[cur]) cur = LAYERS.find(n => D[n]) || cur; build(); show(cur, false); idleBuild(); }
-      else { if (ctx.dir) setDir(ctx.dir(), 'sync'); if (W) layout(); } // 사고·정체 화면에서 고른 방향과 맞춤
+      else { if (ctx.dir) setDir(ctx.dir(), 'sync'); if (W) layout(); if (kk.on && kk.map) setTimeout(() => kk.map.relayout(), 0); } // 사고·정체 화면에서 고른 방향과 맞춤
       locStart(); // 지도를 보는 동안만 위치 받기 (처음 한 번 권한 창)
       mapShown = true; wakeSync();
     },
