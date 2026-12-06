@@ -239,6 +239,8 @@
   /* 📤 위치 보내기: 도구 화면에서만 (카카오톡 노란색) */
   .mv-loc button.sndb { color: #3c1e1e; background: #fee500; border-color: #e6cf00; }
   .mv:not(.tlon) .mv-loc button.sndb { display: none; }
+  /* 🍽 맛집: 네이버 지도 즐겨찾기 폴더(공유 링크)를 엶. 폰에서는 네이버 지도 앱, 컴퓨터에서는 목록 웹페이지 */
+  .mv-loc button.mjb { color: #03a94d; }
   .mv-pl { position: absolute; left: 10px; right: 10px; top: 112px; max-height: calc(100% - 250px); display: flex; flex-direction: column; border-radius: 16px; overflow: hidden;
     background: var(--mv-halo); border: 1px solid var(--mv-glassln); box-shadow: 0 8px 28px rgba(0, 0, 0, .45); color: var(--mv-text); touch-action: pan-y; user-select: text; -webkit-user-select: text; }
   .mv-pl[hidden], .mv-pc[hidden] { display: none; }
@@ -704,7 +706,7 @@
       ${ctx.traffic ? `<div class="mv-tog"><button data-tg="tf" class="${tfOn ? 'on' : ''}">🚦<span>정체</span></button><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}${ctx.restFac ? '<button data-tg="fc">🔧<span>시설</span></button>' : ''}<button data-tg="rad">📡<span>반경</span></button><button data-tg="radx" class="rdx" hidden aria-label="반경 끄기">✕</button><button data-tg="dst">📏<span>거리</span></button><button data-tg="dstx" class="rdx dsx" hidden aria-label="거리 끄기">✕</button><button data-tg="sub">🚇<span>지하철</span></button><button data-tg="subx" class="rdx sbx" hidden aria-label="지하철 노선 끄기">✕</button></div>` : ''}
       ${ctx.traffic ? '<button class="mv-lmb" data-lm="open" title="수도권 전철 노선도">🗺<span>노선도</span></button>' : ''}
       ${ctx.traffic && ctx.restFac ? `<div class="mv-fac">${FACS.map(([k, e, t]) => `<button data-fc="${k}">${e} ${t}</button>`).join('')}</div><div class="mv-facst" hidden></div>` : ''}
-      ${ctx.traffic ? `<div class="mv-loc">${navigator.geolocation ? `<button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button>` : ''}<button data-l="pl" class="plb">📍<span>장소</span></button>${navigator.geolocation && ctx.onSendMe ? '<button data-l="send" class="sndb">📤<span>위치 보내기</span></button>' : ''}</div>` : ''}
+      ${ctx.traffic ? `<div class="mv-loc">${navigator.geolocation ? `<button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button>` : ''}<button data-l="pl" class="plb">📍<span>장소</span></button><button data-l="mj" class="mjb">🍽<span>맛집</span></button>${navigator.geolocation && ctx.onSendMe ? '<button data-l="send" class="sndb">📤<span>위치 보내기</span></button>' : ''}</div>` : ''}
       <div class="mv-pl" hidden><div class="pl-h"><b>📍 내 장소</b><button type="button" data-p="x" aria-label="닫기">✕</button></div>
         <form><input type="search" placeholder="주소나 장소 이름 (예: 안양역)" autocomplete="off" enterkeyhint="search"><button>검색</button></form><div class="pl-bd"></div></div>
       ${ctx.traffic ? `<div class="mv-pl mv-ds" hidden><div class="pl-h"><b>📏 두 곳 사이 직선거리</b><button type="button" data-q="x" aria-label="닫기">✕</button></div>
@@ -745,7 +747,7 @@
     facEl = ui.querySelector('.mv-fac'); facStEl = ui.querySelector('.mv-facst');
     if (facEl) facEl.addEventListener('click', e => { const b = e.target.closest('[data-fc]'); if (b) setFac(facSel === b.dataset.fc ? null : b.dataset.fc); });
     locEl = ui.querySelector('.mv-loc');
-    if (locEl) locEl.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; if (b.dataset.l === 'pl') plOpen(plEl.hidden); else if (b.dataset.l === 'me') goMe(); else if (b.dataset.l === 'send') sendMe(); else toggleFollow(); });
+    if (locEl) locEl.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; if (b.dataset.l === 'pl') plOpen(plEl.hidden); else if (b.dataset.l === 'mj') mjOpen(); else if (b.dataset.l === 'me') goMe(); else if (b.dataset.l === 'send') sendMe(); else toggleFollow(); });
     plUi(ui); dsUi(ui);
     const lmb = ui.querySelector('.mv-lmb'); if (lmb) lmb.addEventListener('click', () => lmOpen());
     if (pcEl) pcEl.addEventListener('click', e => { if (pcEl.classList.contains('sb')) cClick(sbC, e); }); // 🚇 역 카드 안 버튼
@@ -1297,6 +1299,10 @@
     const seen = new Set();
     return out.filter(r => { const k = r.name + '|' + r.addr; if (!isFinite(r.lat) || !isFinite(r.lng) || seen.has(k)) return false; seen.add(k); return true; });
   }
+  // 🍽 맛집: 네이버 지도 즐겨찾기 공유 폴더. 링크를 그대로 열어서 네이버에서 고친 목록이 늘 최신으로 보임
+  // (네이버가 프레임 안에 넣는 걸 막아서 지도 안에는 못 띄움)
+  const MJ_URL = 'https://naver.me/xD8aiEIZ';
+  function mjOpen() { const a = document.createElement('a'); a.href = MJ_URL; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
   function plUi(ui) {
     plEl = ui.querySelector('.mv-pl'); pcEl = ui.querySelector('.mv-pc');
     const inp = plEl.querySelector('input');
