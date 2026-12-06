@@ -4523,7 +4523,7 @@
     }
     if (!fromHistory) histOverlayClosed();
   }
-  $('#openSearch').addEventListener('click', () => openSheet(state.mode === 'ev' ? 'ev' : state.mode === 'food' ? 'food' : 'star'));
+  $('#openSearch').addEventListener('click', () => { if (mapOn()) { mapSheetClose(true); oshOpenMap(); return; } openSheet(state.mode === 'ev' ? 'ev' : state.mode === 'food' ? 'food' : 'star'); });
   $('#closeSheet').addEventListener('click', () => closeSheet(false));
   $('#backSheet').addEventListener('click', () => closeSheet(false));
   // ---------- 휴대폰 뒤로 가기 ----------
@@ -7583,7 +7583,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-31'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-32'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -9171,17 +9171,24 @@
     if (o.city) wxCityOpen(o.city);
   }
   // 날씨 화면 [내 위치]: 지금 지도에 나오는 날씨 지점 중 가장 가까운 곳의 날씨 창
-  function wxNearOpen(lat, lng, layer) {
+  // src: 지도 🔍로 찾은 곳 { q } → 창 맨 위에 '🔍 ○○ 근처 · △△ 날씨 (약 2km)'
+  let wxNearNext = null;
+  function wxNearOpen(lat, lng, layer, src) {
     const list = (WX_CITIES[layer] || Object.keys(WC)).filter(n => WC[n]), cos = Math.cos(lat * Math.PI / 180);
     const d = n => (WC[n][0] - lat) ** 2 + ((WC[n][1] - lng) * cos) ** 2;
     const n = list.reduce((a, b) => d(b) < d(a) ? b : a, list[0]);
-    if (n) wxCityOpen(n);
+    if (!n) return;
+    if (src) { const km = Math.hypot((WC[n][1] - lng) * 88.2, (WC[n][0] - lat) * 111.32); wxNearNext = { name: n, q: src.q, km }; }
+    wxCityOpen(n);
   }
+  const wxNearLine = name => { const s = wx.near; if (!s || s.name !== name) return ''; const d = s.km < 1 ? Math.round(s.km * 1000) + 'm' : (s.km < 10 ? s.km.toFixed(1) : Math.round(s.km)) + 'km';
+    return `<div class="wx-near" style="margin:-2px 0 8px;font-size:12.5px;font-weight:700;color:var(--muted)">🔍 ${esc(s.q)} 근처 · ${esc(wxFavLabel(name))} 날씨 (약 ${d})</div>`; };
   // 도시를 누르면: 지금 실황 + 오늘·내일·모레 오전/오후 + 3시간 간격 + 4~10일 (아래 창)
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const dateLabel = ymd => { const d = new Date(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8)); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; };
   function wxCityOpen(name) {
     const c = WC[name]; if (!c) return;
+    wx.near = wxNearNext && wxNearNext.name === name ? wxNearNext : null; wxNearNext = null; // 🔍로 연 창만 '○○ 근처' 줄
     const g = wxGrid(c[0], c[1]);
     mapSheetClose(true);
     const el = document.createElement('div'); el.className = 'map-sheet wx-sheet';
@@ -9247,7 +9254,7 @@
   // 유럽·미국·일본: 시간별 자료 하나로 지금 / 오늘~10일 오전·오후 / 3시간 간격을 모두 (기상청 중기예보 자리도 같은 표로)
   function omCityHtml(name) {
     const src = wx.cs, hs = omRows(name, src), M = OM_MODEL[src], c = wx.om.get(omKey(src, name));
-    const head = `<div class="ms-head"><b>${esc(wxFavLabel(name))} 날씨</b>${wxFavBtn(name)}<button class="ms-x" title="닫기">✕</button></div>${wxSrcTabs()}${brfCity(name)}`;
+    const head = `<div class="ms-head"><b>${esc(wxFavLabel(name))} 날씨</b>${wxFavBtn(name)}<button class="ms-x" title="닫기">✕</button></div>${wxNearLine(name)}${wxSrcTabs()}${brfCity(name)}`;
     if (!hs) return `${head}<div class="wx-body"><div class="muted">${wx.cerr ? '⚠ ' + esc(wx.cerr) : esc(M[1]) + ' 예보 받는 중…'}</div>${wxWarnLine(name)}</div>`;
     const NAMES = ['오늘', '내일', '모레', '글피'];
     const days = [];
@@ -9291,7 +9298,7 @@
         mid += `<tr data-wxd="m:${ymd}"><th>${dateLabel(ymd)}</th><td><span class="ic">${wfIcon(am)}</span><small>${am || ''} ${ra != null ? ra + '%' : ''}</small></td><td><span class="ic">${wfIcon(pm)}</span><small>${pm || ''} ${rp != null ? rp + '%' : ''}</small></td><td><b>${m.ta['taMin' + n]}~${m.ta['taMax' + n]}°</b></td></tr>`;
       }
     }
-    return `<div class="ms-head"><b>${esc(wxFavLabel(name))} 날씨</b>${wxFavBtn(name)}<button class="ms-x" title="닫기">✕</button></div>${wxSrcTabs()}${brfCity(name)}<div class="wx-body">
+    return `<div class="ms-head"><b>${esc(wxFavLabel(name))} 날씨</b>${wxFavBtn(name)}<button class="ms-x" title="닫기">✕</button></div>${wxNearLine(name)}${wxSrcTabs()}${brfCity(name)}<div class="wx-body">
       ${wxNowLine(u)}
       ${uh.length ? `<div class="wx-ublock"><div class="wx-utitle">앞으로 6시간 <small>1시간 간격 · 초단기예보${obs ? ' · 맨 앞은 실측' : ''}</small></div>${usum ? usum.html : ''}<div class="wx-hours wx-u">${obs}${wxUltraStrip(uh, !!obs)}</div></div>` : ''}
       <table class="wx-days"><tr><th></th><th>오전</th><th>오후</th></tr>${days}</table>
@@ -9631,6 +9638,7 @@
     evCity: mapEvCity, evcText, onEvc: mapOnEvc, // 도심 급속 충전소
     onSendMe: sendMeOpen, // 도구 화면 📤 위치 보내기
     onSearch: () => oshOpenMap(), // 지도 🔍 장소 검색 (네비 주소 검색 창을 같이 씀)
+    onWxSearch: (p, layer) => wxNearOpen(p.lat, p.lng, layer, p), // 날씨 화면 🔍: 그곳에서 가장 가까운 도시 날씨 창
     onMe: mapOnMe, // 지도의 파란 점(내 위치)을 누르면 내 위치 카드
     dd: { make: ddClone, poke: el => ddAlive(undefined, el) } }; // 전국 지도의 도드람 건물
   // 도심 급속 충전소 목록(ev-city.js)은 지도를 열 때 받음. 즐겨찾기한 곳은 상태도 받아 ⭐ 아이콘 숫자를 채움. 실패해도 지도는 그대로
@@ -9689,7 +9697,9 @@
     document.body.classList.toggle('ord-mode', ordMode);
     $('#ord').hidden = !ordMode;
     $('#menus').hidden = evMode || incMode || jamMode || mapMode || foodMode || ordMode || bbMode;
-    $('#openSearch').hidden = incMode || jamMode || mapMode || ordMode || bbMode;
+    // 지도·날씨에서도 맨 위 🔍 (그 화면에서는 장소 검색 → 지도가 그곳으로)
+    $('#openSearch').hidden = incMode || jamMode || ordMode || bbMode;
+    $('#openSearch').title = mapMode ? '장소 검색' : '검색해서 즐겨찾기';
     $('#foodTrips').hidden = !foodMode; $('#foodRoutes').hidden = !foodMode; $('#food').hidden = !foodMode;
     $('#map').hidden = !mapMode;
     $('#evTrips').hidden = !evMode;
