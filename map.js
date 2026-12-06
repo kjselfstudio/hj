@@ -200,7 +200,7 @@
   .mv-pc.sb .ln small, .mv-pc.sb .bus small { display: inline; margin: 0 0 0 4px; font-weight: 600; font-size: 12.5px; color: var(--mv-muted); }
   .mv-pc.sb .ord-as { margin: 8px -40px 0 0; }
   .mv-pc.sb .ord-a.kk { color: #3c1e1e; background: #fee500; border-color: #f0d800; } .mv-pc.sb .ord-a.tel { color: var(--mv-text); }
-  .mv-pc.sb .sb-kk { display: block; width: calc(100% + 40px); margin-top: 8px; height: 38px; border-radius: 10px; border: 1px solid var(--mv-glassln); background: var(--mv-glass); color: var(--mv-text); font-size: 13.5px; font-weight: 800; }
+  .mv-pc.sb .sb-kk { display: block; width: calc(100% + 40px); margin-top: 8px; height: 38px; border-radius: 10px; border: 1px solid #f0d800; background: #fee500; color: #3c1e1e; font-size: 13.5px; font-weight: 800; }
   .mv-pc.sb .bus { display: block; margin-top: 8px; height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid #c9d3e0; background: #eef4ff; color: #1f4fbf; font-size: 13px; font-weight: 800; }
   .mv-pc.sb .kb { margin: 10px -40px 0 0; padding-top: 8px; border-top: 1px solid var(--mv-glassln); } .mv-pc.sb .kb > .ln { margin: 0 0 8px; }
   .mv-pc.sb .kb b, .mv-pc.sb .kb small { display: inline; margin-top: 0; }  /* 🗺 노선도 버튼 (지하철을 켰을 때 오른쪽, 확대 버튼 위) */
@@ -3130,8 +3130,8 @@
     if (!id) { toast('이 근처는 로드뷰 사진이 없어요'); return; }
     if (!rv.el) {
       const e = document.createElement('div'); e.className = 'mv-rv'; e.hidden = true;
-      e.innerHTML = '<div class="rv-map"></div><div class="rv-bar"><b>👁 로드뷰</b><small></small><button data-rv="aim" class="aim">🎯 그곳 보기</button><button data-rv="x">닫기</button></div><div class="rv-tip">손가락으로 밀면 둘러봐요 · 길 위 화살표를 누르면 앞으로 가요</div>';
-      e.addEventListener('click', ev => { const b = ev.target.closest('[data-rv]'); if (!b) return; if (b.dataset.rv === 'x') rvClose(); else rvAim(); });
+      e.innerHTML = '<div class="rv-map"></div><div class="rv-bar"><b>👁 로드뷰</b><small></small><button data-rv="aim" class="aim">🎯 처음 위치</button><button data-rv="x">닫기</button></div><div class="rv-tip">손가락으로 밀면 둘러봐요 · 길 위 화살표를 누르면 앞으로 가요</div>';
+      e.addEventListener('click', ev => { const b = ev.target.closest('[data-rv]'); if (!b) return; if (b.dataset.rv === 'x') rvClose(); else rvHome(); });
       root.appendChild(e); rv.el = e;
     }
     rv.el.querySelector('small').textContent = p.q || '';
@@ -3149,9 +3149,16 @@
       K.event.addListener(rv.v, 'init', ready); K.event.addListener(rv.v, 'panoid_changed', () => setTimeout(ready, 0));
     } else rv.v.relayout();
     const same = rv.v.getPanoId && rv.v.getPanoId() === id;
+    rv.home = { id, lat: p.lat, lng: p.lng }; // 🎯 처음 위치: 처음 연 사진 자리로
     rv.v.setPanoId(id, pos);
     if (same) setTimeout(rv.ready, 0); // 같은 사진이면 바뀜 알림이 안 와서 바로 맞춤
     const t = rv.el.querySelector('.rv-tip'); t.hidden = false; clearTimeout(rv.tt); rv.tt = setTimeout(() => { t.hidden = true; }, 5000);
+  }
+  // 🎯 처음 위치: 화살표로 걸어갔으면 처음 연 사진 자리로 돌아가고, 그곳을 바라보게
+  function rvHome() {
+    const h = rv.home; if (!rv.v || !h) return;
+    if (rv.v.getPanoId() === h.id) { rvAim(); return; }
+    rv.aim = true; rv.v.setPanoId(h.id, new window.kakao.maps.LatLng(h.lat, h.lng));
   }
   function rvClose() { if (!rv.el || rv.el.hidden) return false; rv.el.hidden = true; return true; }
   // 도드람 건물을 점 자리에 맞춤. 전국 지도에서 처음 보일 때(도착할 때) 돼지가 한 번 살아남
