@@ -6392,9 +6392,11 @@
     const out = [];
     for (const d of ad.value || []) {
       const road = d.road_address && d.road_address.address_name, addr = road || d.address_name;
-      out.push({ q: addr, addr: road && d.address && d.address.address_name !== road ? '지번 ' + d.address.address_name : '', lat: +d.y, lng: +d.x });
+      out.push({ q: addr, addr: road && d.address && d.address.address_name !== road ? '지번 ' + d.address.address_name : '', lat: +d.y, lng: +d.x, road: road || '', jib: (d.address && d.address.address_name) || d.address_name || '' });
     }
-    for (const d of kw.value || []) out.push({ q: d.place_name, addr: d.road_address_name || d.address_name || '', cat: (d.category_name || '').split(' > ').pop(), lat: +d.y, lng: +d.x });
+    // 상호: 지도 🔍 검색 카드에 쓸 상세(전화·분류 전체·도로명/지번·카카오 장소 번호)도 같이
+    for (const d of kw.value || []) out.push({ q: d.place_name, addr: d.road_address_name || d.address_name || '', cat: (d.category_name || '').split(' > ').pop(), lat: +d.y, lng: +d.x,
+      tel: d.phone || '', url: d.place_url || '', kid: d.id || '', cats: d.category_name || '', road: d.road_address_name || '', jib: d.address_name || '' });
     return out;
   }
   // 여러 글자로 한꺼번에 (🎤: 소리가 같은 글자·크롬의 다른 후보): 각 글자의 1등부터 번갈아 한 목록에, 같은 곳은 한 번만
@@ -7137,7 +7139,8 @@
   const OSH_FAV = 'ord.favPlaces', OSH_RECENT = 'ord.recentPlaces', OSH_MAX = 5;
   const placeList = k => store.get(k, [], v => Array.isArray(v)).filter(p => p && p.q && finite(+p.lat) && finite(+p.lng));
   const placeKey = p => `${p.q}|${(+p.lat).toFixed(4)}|${(+p.lng).toFixed(4)}`;
-  const slimPlace = p => ({ q: p.q, addr: p.addr || '', cat: p.cat || '', lat: +p.lat, lng: +p.lng });
+  // (지도 🔍 검색 카드용 상세가 있으면 그것도 같이 저장: 최근·즐겨찾기에서 다시 골라도 전화·상세가 바로)
+  const slimPlace = p => { const o = { q: p.q, addr: p.addr || '', cat: p.cat || '', lat: +p.lat, lng: +p.lng }; for (const k of ['tel', 'url', 'kid', 'cats', 'road', 'jib']) if (p[k]) o[k] = String(p[k]); return o; };
   const isOshFav = p => placeList(OSH_FAV).some(f => placeKey(f) === placeKey(p));
   // 🚗 엠플러스광주: 지도(광주)의 🚗 자동차매매단지 자리 (서구 회재유통길 78). 🏠 집처럼 늘 있는 줄 (즐겨찾기 5개에 안 셈)
   const CARLOT = { q: '엠플러스광주', addr: '서구 회재유통길 78', lat: 35.11343, lng: 126.85447, st: 'ok' };
@@ -7151,13 +7154,22 @@
   function oshOpen(id, w, listen) {
     const o = ord.list.find(x => x.id === id); if (!o) return;
     const v = ordVis().find(x => x[0] === o);
-    Object.assign(osh, { id, w, list: null, err: '', vq: null, me: null, meSt: '', msg: '' }); osh.run++; osh.meRun++;
+    Object.assign(osh, { id, w, map: false, list: null, err: '', vq: null, me: null, meSt: '', msg: '' }); osh.run++; osh.meRun++;
     $('#oshTitle').textContent = `오더 ${v ? v[1] + 1 : ''} · ${w === 'from' ? '출발지' : '도착지'}`;
     $('#oshQ').value = o[w].q || '';
     $('#oshSheet').classList.add('show'); $('#oshList').scrollTop = 0; histOverlay();
     oshSearch(true);
     // 칸의 🎤로 열었으면 바로 듣기. 아니면 키보드를 띄우지 않고 즐겨찾기·최근이 다 보이게
     if (listen && VOICE_OK) $('#oshMic').click();
+  }
+  // 지도 🔍: 같은 검색 창(글자·🎤·즐겨찾기·최근·카카오 후보). 고르면 지도가 그곳으로 가서 카카오 지도로 열고 장소 카드
+  function oshOpenMap() {
+    Object.assign(osh, { id: null, w: null, map: true, list: null, err: '', vq: null, me: null, meSt: '', msg: '' }); osh.run++; osh.meRun++;
+    $('#oshTitle').textContent = '🔍 지도에서 장소 찾기';
+    $('#oshQ').value = '';
+    $('#oshSheet').classList.add('show'); $('#oshList').scrollTop = 0; histOverlay();
+    oshSearch(true);
+    $('#oshQ').focus(); // 바로 칠 수 있게 키보드
   }
   function oshClose(fromHist) {
     if (!oshShown()) return;
@@ -7188,7 +7200,8 @@
     const nm = p => `${esc(p.q)}${p.cat ? ` <span class="cat">· ${esc(p.cat)}</span>` : ''}`;
     let h = osh.msg ? `<div class="osh-none" style="color:var(--warn)">${esc(osh.msg)}</div>` : '';
     // 📍 내 위치: 찾은 뒤(검색 칸 글자가 그 주소 그대로)면 그 자리를 고르는 줄, 아니면 찾기 줄
-    if (osh.me && q === osh.me.q) { const k = add(osh.me, 'me'); h += row(k, '📍', `지금 위치 · ${esc(osh.me.q)}`, esc(osh.me.addr), star(k, osh.me), 'me'); }
+    if (osh.map) {} // 지도 🔍에는 '내 위치' 줄이 필요 없음 (◎ 버튼)
+    else if (osh.me && q === osh.me.q) { const k = add(osh.me, 'me'); h += row(k, '📍', `지금 위치 · ${esc(osh.me.q)}`, esc(osh.me.addr), star(k, osh.me), 'me'); }
     else h += row('me', '📍', '내 위치', osh.meSt === 'load' ? '위치 찾는 중…' : osh.meSt ? esc(osh.meSt) : '지금 있는 곳의 주소로 찾기', '', 'me');
     if (q.length < 2) {
       h += `<div class="osh-h">⭐ 즐겨찾기 ${favs.length}/${OSH_MAX}</div>`;
@@ -7206,13 +7219,19 @@
       else if (!osh.list.length) h += '<div class="osh-none">찾은 곳이 없어요</div>';
       else osh.list.forEach(s => { const k = add(s, 'sug'); h += row(k, '📌', nm(s), esc(s.addr), star(k, s)); });
       // 후보에 없으면: 친 글자 그대로 넣고 주소로 찾게 (예전처럼)
-      h += row('raw', '✏️', `'${esc(q)}' 그대로 넣기`, '주소로 위치를 찾아봐요');
+      h += osh.map ? row('raw', '✏️', `'${esc(q)}' 주소로 찾기`, '후보에 없으면 주소로 위치를 찾아봐요') : row('raw', '✏️', `'${esc(q)}' 그대로 넣기`, '주소로 위치를 찾아봐요');
     }
     osh.items = items; $('#oshList').innerHTML = h;
   }
   function oshMsg(t) { osh.msg = t; oshPaint(); clearTimeout(osh.msgT); osh.msgT = setTimeout(() => { osh.msg = ''; if (oshShown()) oshPaint(); }, 3500); }
   // 고르기: 그 칸에 넣고 닫음. 후보·즐겨찾기·최근에서 고른 곳은 최근 목록 맨 앞으로
   function oshPick(p, kind) {
+    if (osh.map) {
+      if (kind !== 'me' && kind !== 'home') store.set(OSH_RECENT, [slimPlace(p), ...placeList(OSH_RECENT).filter(r => placeKey(r) !== placeKey(p))].slice(0, OSH_MAX));
+      oshClose();
+      if (window.MapView && MapView.search) MapView.search({ ...p, lat: +p.lat, lng: +p.lng });
+      return;
+    }
     const o = ord.list.find(x => x.id === osh.id); if (!o) { oshClose(); return; }
     o[osh.w] = { q: p.q, addr: kind !== 'me' && p.addr && p.addr !== p.q ? p.addr : '', lat: +p.lat, lng: +p.lng, st: 'ok' };
     if (kind !== 'me' && kind !== 'home') store.set(OSH_RECENT, [slimPlace(p), ...placeList(OSH_RECENT).filter(r => placeKey(r) !== placeKey(p))].slice(0, OSH_MAX));
@@ -7264,6 +7283,14 @@
     const r = e.target.closest('.osh-row'); if (!r) return;
     const k = r.dataset.k;
     if (k === 'me') { oshMe(); return; }
+    if (k === 'raw' && osh.map) {
+      // 지도 🔍: 친 글자를 주소로 찾아서 그곳으로
+      const q = $('#oshQ').value.trim(); if (!q) return;
+      oshMsg('주소로 찾는 중…');
+      ordGeocode(q).then(g => { if (!oshShown() || !osh.map) return; if (g) oshPick({ q, addr: g.addr || '', lat: g.lat, lng: g.lng }, 'raw'); else oshMsg('⚠ 이 주소의 위치를 못 찾았어요'); },
+        e => { if (oshShown()) oshMsg('⚠ ' + (e.message || '주소 검색 오류')); });
+      return;
+    }
     if (k === 'raw') {
       const o = ord.list.find(x => x.id === osh.id), q = $('#oshQ').value.trim(); if (!o || !q) return;
       o[osh.w] = ordPt(q); ordSave(); oshClose(); ordPaint(); ordRun(); return;
@@ -7556,7 +7583,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-30'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-31'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -9603,6 +9630,7 @@
     restInfo: mapRestInfo, restFac: mapRestFac, facLoad: mapFacLoad, favs: mapFavs, favIds: mapFavIds, onFav: mapOnFav,
     evCity: mapEvCity, evcText, onEvc: mapOnEvc, // 도심 급속 충전소
     onSendMe: sendMeOpen, // 도구 화면 📤 위치 보내기
+    onSearch: () => oshOpenMap(), // 지도 🔍 장소 검색 (네비 주소 검색 창을 같이 씀)
     onMe: mapOnMe, // 지도의 파란 점(내 위치)을 누르면 내 위치 카드
     dd: { make: ddClone, poke: el => ddAlive(undefined, el) } }; // 전국 지도의 도드람 건물
   // 도심 급속 충전소 목록(ev-city.js)은 지도를 열 때 받음. 즐겨찾기한 곳은 상태도 받아 ⭐ 아이콘 숫자를 채움. 실패해도 지도는 그대로
