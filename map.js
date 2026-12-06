@@ -510,6 +510,7 @@
   .kk-nb::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--c); border-bottom: 0; }
   /* 👁 로드뷰: 화면 가득 */
   .mv-rv { position: absolute; inset: 0; z-index: 40; background: #111; touch-action: none; }
+  .mv-rv.fix { position: fixed; z-index: 10050; } /* 지도 화면 밖에서 연 로드뷰 (🚏 정류장 번호): 화면 전체 위 */
   .mv-rv[hidden], .mv-rv .rv-tip[hidden] { display: none; }
   .mv-rv .rv-map { position: absolute; inset: 0; }
   .mv-rv .rv-bar { position: absolute; z-index: 5; top: 10px; left: 10px; right: 10px; display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 14px; border-radius: 14px; background: rgba(255,255,255,.95); color: #1b1f24; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
@@ -744,8 +745,11 @@
   const cam = { k: 1, tx: 0, ty: 0 };
   let W = 0, H = 0, raf = 0, anim = null, built = false;
 
+  // 지도 css는 한 번만 (지도를 열기 전에 🚏 정류장 번호로 로드뷰를 열 때도)
+  let cssIn = false;
+  function cssAdd() { if (cssIn) return; cssIn = true; const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }
   function build() {
-    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    cssAdd();
     root = document.createElement('div'); root.className = 'mv'; box.appendChild(root);
     root.classList.toggle('tfoff', !tfOn); // 🚦 정체를 꺼 둔 폰
     rtSync();
@@ -3404,20 +3408,27 @@
     rv.v.setViewpoint({ pan, tilt: 0, zoom: 0 });
   }
   async function rvOpen(p) {
-    try { await kkLoad(); } catch { toast('로드뷰를 열지 못했어요 · 인터넷 연결을 확인해 주세요'); return; }
+    // 지도 화면 밖(오더·네비의 🚏 정류장 번호 등)에서 열면 화면 전체 위에 (지도 글꼴·모양은 지도 css를 그대로 씀)
+    const inMap = built && root && root.offsetParent !== null;
+    const say = m => inMap || !(window.navKit && window.navKit.toast) ? toast(m) : window.navKit.toast(m);
+    cssAdd();
+    try { await kkLoad(); } catch { say('로드뷰를 열지 못했어요 · 인터넷 연결을 확인해 주세요'); return; }
     const K = window.kakao.maps, pos = new K.LatLng(p.lat, p.lng);
     if (!rv.cl) rv.cl = new K.RoadviewClient();
     const find = r => new Promise(ok => rv.cl.getNearestPanoId(pos, r, id => ok(id)));
-    toast('👁 로드뷰 찾는 중…');
+    say('👁 로드뷰 찾는 중…');
     // 장소: 50 → 150 → 400m 안에서 / 🛣 로드뷰 길에서 누른 곳: 누른 길 바로 옆(30 → 80m)만
     let id = null; for (const r of p.tap ? [30, 80] : [50, 150, 400]) { id = await find(r); if (id) break; }
-    if (!id) { toast(p.tap ? '여기는 로드뷰 사진이 없어요 · 파란 길 위를 눌러 주세요' : '이 근처는 로드뷰 사진이 없어요'); return; }
+    if (!id) { say(p.tap ? '여기는 로드뷰 사진이 없어요 · 파란 길 위를 눌러 주세요' : '이 근처는 로드뷰 사진이 없어요'); return; }
     if (!rv.el) {
       const e = document.createElement('div'); e.className = 'mv-rv'; e.hidden = true;
       e.innerHTML = '<div class="rv-map"></div><div class="rv-bar"><b>👁 로드뷰</b><small></small><button data-rv="aim" class="aim">🎯 처음 위치</button><button data-rv="x">닫기</button></div><div class="rv-tip">손가락으로 밀면 둘러봐요 · 길 위 화살표를 누르면 앞으로 가요</div>';
       e.addEventListener('click', ev => { const b = ev.target.closest('[data-rv]'); if (!b) return; if (b.dataset.rv === 'x') rvClose(); else rvHome(); });
-      root.appendChild(e); rv.el = e;
+      rv.el = e;
     }
+    const host = inMap ? root : document.body;
+    if (rv.el.parentNode !== host) host.appendChild(rv.el);
+    rv.el.classList.toggle('fix', !inMap);
     rv.el.querySelector('small').textContent = p.q || '';
     rv.el.hidden = false; rv.to = { lat: p.lat, lng: p.lng }; rv.aim = true; rv.tap = !!p.tap; rv.vp0 = null;
     if (!rv.v) {
@@ -3446,7 +3457,7 @@
     if (rv.v.getPanoId() === h.id) { rvAim(); return; }
     rv.aim = true; rv.v.setPanoId(h.id, new window.kakao.maps.LatLng(h.lat, h.lng));
   }
-  function rvClose() { if (!rv.el || rv.el.hidden) return false; rv.el.hidden = true; return true; }
+  function rvClose() { if (!rv.el || rv.el.hidden) return false; rv.el.hidden = true; if (rv.el.classList.contains('fix') && window.navKit && window.navKit.histSync) window.navKit.histSync(); return true; }
   // 도드람 건물을 점 자리에 맞춤. 전국 지도에서 처음 보일 때(도착할 때) 돼지가 한 번 살아남
   function ddDraw(sc) {
     const on = ddLbl.vis && cur === 'korea';
@@ -4064,6 +4075,10 @@
     locStop() { locStop(); finishAnim(); mapShown = false; wakeSync(); }, // 지도를 떠나거나 앱을 내림: 위치 받기·화면 켜 두기·지도 움직임 모두 멈춤
     setBig(v) { setBig(v); }, // 설정의 '지도 글자 크게'
     // 휴대폰 뒤로 가기: 노선도 창 → 카카오 지도 순서로 닫음. 닫은 것이 있으면 true
+    // 🚏 정류장 번호 등 지도 밖에서: 그 자리 로드뷰 { q, lat, lng } / rvBack: 휴대폰 뒤로 가기로 로드뷰 닫기
+    roadview: p => rvOpen(p),
+    rvBack: () => rvClose(),
+    rvOpen: () => !!(rv.el && !rv.el.hidden),
     back() { if (!built) return false; if (rvClose()) return true; if (lmClose()) return true; if (kk.on) { kkClose(); return true; } return false; },
     // 🔍 검색 창의 '📍 내 위치': 날씨 화면이면 내 위치 날씨(⭐ 줄의 내 위치와 같음), 아니면 내 위치로 가서 내 위치 지도카드
     meHere() {

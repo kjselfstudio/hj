@@ -4762,7 +4762,7 @@
   let trapBack = false; // 앱이 덫을 치우려고 스스로 되돌리는 중
   let bigEl = null, bigWatch = null; // ⛶ 크게 보기 중인 영상 칸 (bigOpen·bigClose는 아래 ⛶ 부분)
   const atHome = () => state.mode === 'cctv' && isHome();
-  const overlayOpen = () => !!bigEl || !!(document.getElementById('bbMag') && !document.getElementById('bbMag').hidden) ||$('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el;
+  const overlayOpen = () => !!bigEl || !!(document.getElementById('bbMag') && !document.getElementById('bbMag').hidden) ||$('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el || !!(window.MapView && MapView.rvOpen && MapView.rvOpen());
   function histSync() {
     if (trapBack) return; // 되돌리기가 끝나면(popstate) 다시 맞춤
     const want = !atHome() || overlayOpen(), has = !!(history.state && history.state.trap);
@@ -4782,6 +4782,7 @@
     if (mag.on) magClose(true); // 🔍 돋보기
     else if (bigEl) bigClose(true);
     else if (vcShown()) vcClose(true);
+    else if (window.MapView && MapView.rvBack && MapView.rvBack()) {} // 👁 로드뷰 (🚏 정류장 번호로 연 것도)
     else if ($('#oshSheet').classList.contains('show')) oshClose(true); // 네비 주소 검색 창
     else if ($('#sheet').classList.contains('show')) closeSheet(true);
     else if (state.mode === 'map' && window.MapView && MapView.back && MapView.back()) {} // 지도 위 노선도 창·카카오 지도
@@ -7831,6 +7832,7 @@
   // 지도(카카오 지도 이어보기)에서 고른 곳 카드에 쓰는 네비 길찾기 도구: 내 위치(a) → 그곳(b) { lat, lng, q: 이름 }
   // 🚗 예상 시간(카카오 길찾기), 🚌 대중교통(ODsay, 하루 한도 그대로), 길찾기 앱 버튼(⚙ '🧭 길찾기 버튼'에서 켜 둔 것만 + 도보)
   window.navKit = {
+    toast: m => vcToast(m), histSync: () => histSync(), // 지도 밖에서 연 👁 로드뷰의 알림·뒤로 가기
     car: (a, b) => ordCar(a, b),
     bus: (a, b) => ordBus(a, b),
     fmtMin,
@@ -7950,7 +7952,18 @@
   // 걷는 줄: 어디까지 걷는지 + [네이버 도보] (지금 내 위치 → 다음에 탈 곳, 마지막은 다음 오더 출발지)
   // dest = { name: '오더 2 출발지', pt } (이 구간 도착지)
   // 버스 정류장 번호 배지 (안내판의 번호: 길 건너 같은 이름 정류장과 구별)
-  const arsTag = s => s && s.t === 2 && s.ars ? `<span class="ars" title="정류장 번호"><i>🚏</i>${esc(s.ars)}</span>` : '';
+  //   정류장 위치(x·y)가 있으면 누르면 그 정류장 👁 로드뷰 (길 건너 같은 이름 정류장과 헷갈리지 않게 미리 보기)
+  const arsTag = s => !(s && s.t === 2 && s.ars) ? '' : s.x && s.y
+    ? `<button type="button" class="ars rvs" title="정류장 로드뷰" data-rvx="${s.x}" data-rvy="${s.y}" data-rvq="${esc(s.from)} 정류장 ${esc(s.ars)}"><i>🚏</i>${esc(s.ars)}<i class="rvh">👁</i></button>`
+    : `<span class="ars" title="정류장 번호"><i>🚏</i>${esc(s.ars)}</span>`;
+  // 🚏 정류장 번호를 누르면: 지도 파일이 아직 없으면 받아서 → 그 정류장 로드뷰 (화면 전체 위, 뒤로 가기로 닫힘)
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-rvx]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const p = { q: b.dataset.rvq, lat: +b.dataset.rvy, lng: +b.dataset.rvx };
+    const go = () => window.MapView && MapView.roadview ? Promise.resolve(MapView.roadview(p)).then(histSync) : vcToast('로드뷰를 열지 못했어요 · 잠시 뒤 다시 눌러 주세요');
+    if (window.MapView) go(); else { vcToast('👁 로드뷰 준비 중…'); loadMapFiles().then(go, go); }
+  }, true);
   // 지하철 출구 번호 배지 ('3' → 3번 출구)
   const exitTag = n => n ? `<span class="ars" title="지하철 출구"><i>🚇</i>${esc(n)}${/번/.test(n) ? '' : '번'} 출구</span>` : '';
   function walkHtml(s, prev, next, dest) {
@@ -9097,7 +9110,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-84'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-85'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
