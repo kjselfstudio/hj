@@ -738,7 +738,7 @@
   // box 안의 video/.msg/.live 로 cam 영상을 틀고 { destroy } 를 돌려줌
   function playInto(box, cam, { force = false } = {}) {
     const video = $('video', box), msg = $('.msg', box), badge = $('.live', box);
-    { const sc = box.classList.contains('screen') ? box : $('.screen', box) || box; sc.dataset.cam = cam.id; flipPaint(sc); } // ↔ 이 CCTV를 좌우 반전해 뒀으면
+    { const sc = box.classList.contains('screen') ? box : $('.screen', box) || box; sc.dataset.cam = cam.id; sc.toggleAttribute('data-gj', cam.type === 'gj'); flipPaint(sc); } // 광주 CCTV는 이름표를 위 가운데로 // ↔ 이 CCTV를 좌우 반전해 뒀으면
     let hls = null, dead = false, tries = 0, mediaFix = 0, stallRestarts = 0, bigBuffer = false;
     let retryTimer = null, healthyTimer = null, ac = null, lastT = -1, lastMove = Date.now(), playing = false;
     const showMsg = (t, button) => {
@@ -7935,7 +7935,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-60'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-61'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

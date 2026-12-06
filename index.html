@@ -317,6 +317,8 @@
   .screen.big .ov.tl { top: 10px; left: 12px; }
   .screen.big .ov.tr { top: 8px; right: 10px; gap: 6px; }
   .screen.big .ov.bl { bottom: 10px; left: 14px; font-size: 12px; }
+  /* 광주 시내 CCTV: 영상 왼쪽 위에 자체 글씨가 있어서 이름표를 위 가운데로 */
+  .screen[data-gj] .ov.tl, .screen.big[data-gj] .ov.tl { left: 50%; right: auto; transform: translateX(-50%); max-width: 56%; display: flex; justify-content: center; }
   .obtn.bigx { width: 40px; height: 40px; font-size: 18px; background: rgba(0,0,0,.55); }
   .bighint { position: absolute; left: 50%; top: 72%; transform: translate(-50%, -50%); z-index: 3; padding: 10px 18px; border-radius: 999px;
     background: rgba(15,18,22,.72); border: 1px solid rgba(255,255,255,.18); color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; pointer-events: none;
@@ -1889,6 +1891,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-60" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-61" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
