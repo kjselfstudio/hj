@@ -2182,7 +2182,8 @@
       <div class="tiers">${tiersHtml(s)}</div>
       <div class="extra">${cardExtra(card, s)}</div>
       <div class="foot">${footHtml(s, card)}${cardIssue(card) ? ` <span class="warn">${cardIssue(card)}</span>` : ''}</div>
-    </div>`;
+      ${card.city && finite(+card.lat) && finite(+card.lng) ? destLinksHtml({ q: card.base, lat: +card.lat, lng: +card.lng }) : ''}
+    </div>`; // 🧭 길찾기 [카카오·네이버·티맵]: 도심 급속 충전소 카드만 (🎤 내 주변 충전소 · ⭐ 즐겨찾기). 고속도로 휴게소 카드는 넣지 않음
   }
   // 카드 목록 그리기: 같은 카드들이면 숫자만 바꾸고(깜빡임·스크롤 변화 없음), 구성이 바뀌었을 때만 다시 그림
   const shownCards = { evList: [], evFavs: [] };
@@ -4558,17 +4559,41 @@
     try { await renderResultsRun(); }
     finally { if (srPlay.id && !$('#results .sr-play')) srStop(); srAutoPlay(); }
   }
-  // CCTV 검색 결과가 하나뿐이면 바로 재생 ("서광주" · 🎤 "서광주 CCTV")
+  // CCTV 검색 결과를 바로 재생 ("서광주" · 🎤 "광주영업소 CCTV")
+  //   결과가 하나뿐이면 그것 / 여러 개면 이름이 똑같은 것 (광주영업소 ≠ 동광주영업소, 띄어쓰기·대소문자 무시)
+  //   🎤로 찾았으면 똑같은 이름이 없어도 가장 비슷한 것 (쳐서 찾는 중에는 글자마다 영상이 바뀌지 않게 똑같은 이름만)
   //   같은 검색어·같은 CCTV는 한 번만 (✕로 접은 뒤 목록을 다시 그려도 또 켜지 않음)
-  let srAuto = '';
+  let srAuto = '', srVoiceQ = '';
+  const srNorm = s => String(s || '').toLowerCase().replace(/\s+|cctv|씨씨티비/g, '');
+  // 비슷한 정도: 이름이 똑같음 > 이름으로 시작 > 이름 안에 들어 있음(앞쪽일수록) > 말한 것 안에 이름이 들어 있음. 길이가 비슷할수록 위
+  function srSim(qn, c) {
+    const p = srNorm(splitName(c.name).place), f = srNorm(c.name), d = Math.abs(p.length - qn.length);
+    if (!p) return 0;
+    if (p === qn) return 1000;
+    if (f === qn) return 900;
+    if (p.startsWith(qn)) return 800 - d;
+    if (p.includes(qn)) return 600 - d - p.indexOf(qn);
+    if (qn.includes(p)) return 500 - d;
+    if (f.includes(qn)) return 400 - d;
+    return 0;
+  }
   function srAutoPlay() {
     if (!$('#sheet').classList.contains('show') || sheetMode === 'food' || sheetMode === 'ev') return;
     const q = $('#q').value.trim(); if (!q) { srAuto = ''; return; }
-    const rows = $$('#results .row[data-id]'); if (rows.length !== 1) return;
-    const id = rows[0].dataset.id, key = `${state.searchType}|${q}|${id}`;
+    const rows = $$('#results .row[data-id]'); if (!rows.length) return;
+    const list = indexList(state.searchType) || [], camOf = r => list.find(x => x.id === r.dataset.id);
+    let pick = rows.length === 1 ? rows[0] : null;
+    if (!pick) {
+      const qn = srNorm(q), voice = !!srVoiceQ && srVoiceQ === qn;
+      let best = 0;
+      for (const r of rows) { const c = camOf(r); const sc = c ? srSim(qn, c) : 0; if (sc > best) { best = sc; pick = r; } }
+      if (!(best >= 1000 || (voice && best > 0))) pick = null;
+    }
+    if (!pick) return;
+    const id = pick.dataset.id, key = `${state.searchType}|${q}|${id}`;
     if (srAuto === key || srPlay.id === id) { srAuto = key; return; }
-    const c = (indexList(state.searchType) || []).find(x => x.id === id); if (!c) return;
-    srAuto = key; srToggle(rows[0], c);
+    const c = camOf(pick); if (!c) return;
+    srAuto = key; srToggle(pick, c);
   }
   const renderResultsSoon = debounce(renderResults, 200);
   // ---------- CCTV 검색 목록: 줄을 누르면 그 아래에서 영상 (한 번에 하나, 다시 누르면 접기) ----------
@@ -4679,7 +4704,7 @@
   function closeSheet(fromHistory) {
     if (!$('#sheet').classList.contains('show')) return;
     // 찾던 위치(📍 내 주변)는 버림
-    $('#sheet').classList.remove('show'); pickFor = null; cancel('search'); near.run++; srStop();
+    $('#sheet').classList.remove('show'); pickFor = null; cancel('search'); near.run++; srStop(); srVoiceQ = '';
     if (voiceNow && voiceNow.inp === $('#q')) voiceCancel(); // 듣는 중에 닫으면 그만
     if (sheetMode === 'ev') { if (state.mode === 'ev') evOpen(); }
     else if (sheetMode === 'food') { food.open.clear(); if (state.mode === 'food') { renderFoodMenus(); foodPaint(); } } // 바뀐 즐겨찾기(★·개수)를 화면에 (검색에서 펼친 메뉴는 접음)
@@ -4858,6 +4883,12 @@
   // 검색어만 남기기: 휴게소·충전소·CCTV·찾아 줘 같은 말과 '근처·검색·좀' 같은 낱말은 뺌
   const VC_STOP = new Set(['좀', '검색', '찾기', '어디', '어디야', '어디있어', '열어', '보기', '가자', '시시티비', '카메라', '씨씨tv', '근처', '주변', '근처에', '주변에']);
   const vcName = t => voiceSearchClean(t).split(' ').filter(w => w && !VC_STOP.has(w)).join(' ').trim();
+  // 말 속 날씨 도시 (날씨 지점 중 가장 긴 이름). 도 이름('강원도'·'경남')이면 그 도청 도시, 소리가 같은 글자도
+  function vcCity(T) {
+    const prov = [[/강원/, '춘천'], [/충북|충청북도/, '청주'], [/경북|경상북도/, '안동'], [/경남|경상남도/, '창원'], [/제주/, '제주']].find(([re]) => re.test(T));
+    return Object.keys(WC).filter(n => T.includes(n)).sort((a, b) => b.length - a.length)[0] || (prov && prov[1])
+      || Object.keys(WC).find(n => soundAlikes(T).some(s => s.includes(n))) || '';
+  }
   // 말 → { label 창에 보일 할 일, run 실행 (대답할 한 문장을 돌려줌) }. 모르는 말이면 null
   function vcParse(raw) {
     const t = vcNum(String(raw || '').toLowerCase()).replace(/[.,?!~]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -4867,6 +4898,11 @@
     const km = d => Math.min(100, Math.max(5, num || d));
     // 1. 내 위치 보내기
     if (/위치/.test(T) && /전송|보내|공유/.test(T)) return { label: '내 위치 보내기를 열게요', run: vcSendMe };
+    // 지도 🧭 따라가기 (내 위치를 따라 지도가 움직임): "따라가기" · "따라가 줘" / "따라가기 꺼" · "따라가기 그만" ('따라가자'가 길 안내로 가지 않게 먼저)
+    if (/따라가|따라와|팔로우/.test(T)) {
+      const off = /꺼|끄|중지|그만|멈춰|멈춤|끝|해제|취소/.test(T);
+      return { label: off ? '따라가기를 끌게요' : '지도 따라가기를 켤게요', run: () => vcFollow(!off) };
+    }
     // 길 안내: "삼화온천까지 도보로 알려줘" · "삼화온천 대중교통" · "삼화온천까지 네비로" · "삼화온천 가는 길" · "삼화온천까지 가자"
     //   (방법 말 뒤에는 '로·알려 줘·가자' 같은 끝말만 → '광주 버스터미널'은 장소 검색으로)
     const HOW = '(도보|걸어서|걸어|대중교통|버스|지하철|전철|네비|내비|차로|자동차|운전|길\\s*안내|길\\s*찾기|가는\\s*길)';
@@ -4900,14 +4936,25 @@
     if (/반경|근처|주변|가까운|가까이/.test(T)) {
       if (type === 'ev') { const k = km(30); return { label: '내 주변 충전소를 찾을게요', run: () => vcEvNear(k, !!num) }; }
       if (type) { const k = km(30); return { label: `내 주변 ${k}km ${VC_TN[type]}를 찾을게요`, run: () => vcNear(type, k) }; }
-      if (/반경/.test(T)) { const k = km(50); return { label: `내 위치 반경 ${k}km를 그릴게요`, run: () => vcRadar(k) }; }
+      if (/반경/.test(T)) {
+        const k = km(50);
+        // "안양역 반경 50km" · "경복궁에서 반경 30킬로" → 그 장소 가운데 / "내 반경 50km" · "반경 50km" → 내 위치 가운데
+        const pl = t.replace(new RegExp(`\\d+\\s*${VC_KM}?`, 'g'), ' ').replace(/반경/g, ' ').split(' ').map(w => w.replace(/(에서|기준|으로|중심)$/, ''))
+          .filter(w => w && !/^(내|나|여기|지금|현재|위치|내위치|그려|그려줘|보여줘|표시|표시해줘|줘|좀)$/.test(w) && !new RegExp(`^${VC_KM}$`).test(w)).join(' ').trim();
+        if (pl.length >= 2) return { label: `${pl} 반경 ${k}km를 그릴게요`, run: () => vcRadarPlace(pl, k) };
+        return { label: `내 위치 반경 ${k}km를 그릴게요`, run: () => vcRadar(k) };
+      }
     }
     // 3. 날씨: 도시 이름(날씨 지점 중 가장 긴 이름)이 있으면 그 도시 창, '여기·내 위치'면 가장 가까운 도시
+    // 📡 레이더영상: "광주 레이더" → 광주 날씨 창 + 레이더 (닫으면 광주 창으로) / "레이더" → 경로 레이더 / "여기 레이더" → 가까운 도시
+    if (/레이더|레이다|래이더|비구름/.test(T)) {
+      const city = vcCity(T);
+      if (city) return { label: `${wxFavLabel(city)} 레이더영상을 열게요`, run: () => vcRdr(city) };
+      if (/여기|내위치|현재|지금위치|이근처|근처|주변/.test(T)) return { label: '내 위치 레이더영상을 열게요', run: () => vcRdr('here') };
+      return { label: '경로 레이더영상을 열게요', run: () => vcRdr(null) };
+    }
     if (/날씨|기온|온도|비와|비오|눈와|눈오|우산/.test(T)) {
-      // 도 이름('강원도 날씨'·'경남 날씨')이면 그 도청 도시 카드
-      const prov = [[/강원/, '춘천'], [/충북|충청북도/, '청주'], [/경북|경상북도/, '안동'], [/경남|경상남도/, '창원'], [/제주/, '제주']].find(([re]) => re.test(T));
-      const city = Object.keys(WC).filter(n => T.includes(n)).sort((a, b) => b.length - a.length)[0] || (prov && prov[1])
-        || Object.keys(WC).find(n => soundAlikes(T).some(s => s.includes(n)));
+      const city = vcCity(T);
       if (city) return { label: `${wxFavLabel(city)} 날씨를 열게요`, run: () => vcWeather(city) };
       if (/여기|내위치|현재|지금위치|이근처|근처|주변/.test(T)) return { label: '내 위치 날씨를 열게요', run: vcWeatherHere };
       const rest = T.replace(/날씨|기온|온도|어때|알려줘|보여줘|오늘|내일|지금/g, '');
@@ -4949,7 +4996,12 @@
     if (/정체|막히|밀리/.test(T)) return { label: '경로 정체를 확인할게요', run: () => vcRoad('jam') };
     if (/교통/.test(T)) return { label: '지도 교통을 열게요', run: () => vcMapOpen('traffic', '교통 지도예요') };
     if (/도구/.test(T)) return { label: '지도 도구를 열게요', run: () => vcMapOpen('tool', '도구 열었어요') };
-    if (/지도/.test(T)) return { label: '지도를 열게요', run: () => vcGo('map', '지도 열었어요') };
+    if (/지도/.test(T)) {
+      // "수도권 지도" · "서울 지도" · "광주 지도" · "전국 지도" → 지도 탭의 그 지역 지도로
+      const rg = [['수도권', 'sudo'], ['서울', 'seoul'], ['인천', 'incheon'], ['수원', 'suwon'], ['광주', 'gwangju'], ['전국', 'korea']].find(([k]) => T.includes(k)) || (/전체|한국/.test(T) ? ['전국', 'korea'] : null);
+      if (rg) return { label: `${rg[0]} 지도를 열게요`, run: () => vcRegion(rg[1], rg[0]) };
+      return { label: '지도를 열게요', run: () => vcGo('map', '지도 열었어요') };
+    }
     if (/도로/.test(T)) return { label: '도로 화면을 열게요', run: () => vcGo('road', '도로 정보예요') };
     if (/설정/.test(T)) return { label: '설정을 열게요', run: () => { vcClean(); openSettings(); return '설정 열었어요'; } };
     if (/메인|처음|홈/.test(T)) return { label: '메인 화면으로 갈게요', run: () => vcGo('cctv', '메인 화면이에요') };
@@ -5118,11 +5170,13 @@
     window.scrollTo(0, 0); return say;
   }
   // 날씨면 날씨 탭, 교통·도구면 지도 탭의 그 화면 (지도가 처음이면 다 뜰 때까지 기다림)
-  async function vcMap(view) {
+  //   quiet(기본): 교통 화면이어도 내 위치 지도로 옮기지 않음 (말한 지역·장소로 가는 명령이 GPS가 늦게 와서 되돌려지지 않게)
+  //   "교통"이라고만 말하면 교통 버튼을 누른 것처럼 내 위치로 (quiet=false)
+  async function vcMap(view, quiet = true) {
     vcClean(); setMode(view === 'weather' ? 'wx' : 'map'); window.scrollTo(0, 0);
-    await vcWait(() => window.MapView && window.MapView.view && window.MapView.view(view), 25000, 200);
+    await vcWait(() => window.MapView && window.MapView.view && window.MapView.view(view, quiet), 25000, 200);
   }
-  async function vcMapOpen(view, say) { await vcMap(view); return say; }
+  async function vcMapOpen(view, say) { await vcMap(view, false); return say; }
   // 지도 검색용: 끝 문장부호와 '찾아 줘·가자·어디야' 같은 끝말은 뺌
   const vcPlaceQ = s => voiceAddrClean(String(s || '')).replace(/[.,?!~]/g, ' ').replace(/\s*(찾아\s*줘|찾아\s*봐|검색\s*(해\s*줘)?|가\s*자|가\s*줘|어디\s*(야|있어|에\s*있어)?|알려\s*줘|보여\s*줘)\s*$/, '').replace(/\s+/g, ' ').trim();
   // 지도 탭을 열고 🔍 검색 창에 그 말을 넣어 카카오 후보를 보여 줌 (고르면 지도가 그곳으로) → "광주 송정역 후보 5곳이에요"
@@ -5161,6 +5215,32 @@
         e => no(new Error(e.code === 1 ? '위치 권한이 꺼져 있어요' : '위치를 못 찾았어요')), { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
     });
   }
+  // 🧭 따라가기: 지도의 따라가기 버튼을 대신 누름 (잠시 멈춤이면 켤 때는 바로 다시, 끌 때는 다시 켠 뒤 끔)
+  async function vcFollow(on) {
+    await vcMap(mapTabView && mapTabView !== 'weather' ? mapTabView : 'traffic');
+    mapSheetClose(true);
+    const b = $('#mapBox [data-l="follow"]');
+    if (!b) throw new Error('이 기기에서는 따라가기를 쓸 수 없어요');
+    const st = () => b.classList.contains('on') ? (/멈춤/.test(b.textContent) ? 'pause' : 'on') : 'off';
+    if (on) { if (st() !== 'on') b.click(); return '따라가기 시작해요'; }
+    for (let i = 0; i < 2 && st() !== 'off'; i++) b.click();
+    return '따라가기를 껐어요';
+  }
+  // 지역 지도: 지도 탭(교통·도구 중 보던 것)을 열고 카카오 지도·로드뷰가 열려 있으면 닫은 뒤 그 지역 지도로
+  async function vcRegion(n, nm) {
+    await vcMap(mapTabView && mapTabView !== 'weather' ? mapTabView : 'traffic');
+    mapSheetClose(true);
+    for (let i = 0; i < 3 && MapView.back && MapView.back(); i++);
+    if (MapView.region) MapView.region(n);
+    return `${nm} 지도예요`;
+  }
+  // 📡 레이더: 도시면 그 도시 날씨 창을 열고 그 창의 📡 레이더영상을 누른 것처럼 (✕ 닫으면 도시 창으로), 아니면 레이더만
+  async function vcRdr(city) {
+    await vcMap('weather');
+    if (city === 'here') { const p = await vcPos(), d = n => kmBetween(p.lat, p.lng, WC[n][0], WC[n][1]); city = Object.keys(WC).reduce((a, b) => d(b) < d(a) ? b : a); }
+    if (city) { wxCityOpen(city); rdrOpen({ wx: city, cs: wx.cs, brf: false }); return `${city} 레이더영상이에요`; }
+    rdrOpen(null); return '경로 레이더영상이에요';
+  }
   async function vcWeatherHere() {
     const p = await vcPos(), d = n => kmBetween(p.lat, p.lng, WC[n][0], WC[n][1]);
     return vcWeather(Object.keys(WC).reduce((a, b) => d(b) < d(a) ? b : a));
@@ -5173,10 +5253,16 @@
     setMode(type); window.scrollTo(0, 0);
   }
   async function vcSearch(type, name) {
-    vcSheet(type); openSheet(type === 'cctv' ? 'star' : type, name);
+    vcSheet(type);
+    srVoiceQ = type === 'cctv' ? srNorm(name) : ''; // 🎤로 찾은 CCTV: 결과가 여러 개여도 가장 비슷한 것을 바로 재생 (srAutoPlay)
+    openSheet(type === 'cctv' ? 'star' : type, name);
     let n = 0;
     try { await vcWait(() => !/불러오는 중/.test($('#results').textContent) && ($('#results .hint') || $(VC_SEL[type])), 12000); n = $$(VC_SEL[type]).length; } catch {}
-    if (n === 1 && type === 'cctv') return `${name} CCTV 재생해요`; // 하나뿐이면 검색 창이 바로 재생 (srAutoPlay)
+    if (type === 'cctv' && n) {
+      await new Promise(r => setTimeout(r, 200));
+      const pr = $('#results .row.playing .place');
+      if (pr) return n === 1 ? `${name} CCTV 재생해요` : `${pr.textContent} CCTV 재생해요`;
+    }
     return n ? `${name} ${VC_TN[type]} ${n}${type === 'cctv' ? '개예요' : '곳이에요'}` : `${name} ${VC_TN[type]}는 못 찾았어요`;
   }
   // 검색 창 📍 내 주변 → "하행 앞쪽 안성휴게소, 1.8킬로예요"
@@ -5196,6 +5282,15 @@
     await vcMap('tool');
     if (!(window.MapView.radarAt && window.MapView.radarAt(p.lat, p.lng, km, '내 위치'))) throw new Error('반경을 그리지 못했어요');
     return `반경 ${km}킬로 그렸어요`;
+  }
+  // 장소 반경: 카카오에서 그곳을 찾아(첫 후보) 도구 화면에 반경 원 ("안양역 반경 50km")
+  async function vcRadarPlace(name, km) {
+    let list = []; try { list = await kkSuggestMany([name, ...soundAlikes(name)].slice(0, 3)); } catch {}
+    if (!list.length) throw new Error(`'${name}'을 찾지 못했어요`);
+    const p = list[0];
+    await vcMap('tool');
+    if (!(window.MapView.radarAt && window.MapView.radarAt(+p.lat, +p.lng, km, p.q))) throw new Error('반경을 그리지 못했어요');
+    return `${p.q} 반경 ${km}킬로 그렸어요`;
   }
   // 지도 도구 📤 위치 보내기 (지도가 위치를 받아 보내기 창을 엶)
   async function vcSendMe() { await vcMap('tool'); window.MapView.sendMe(); return '위치 보내기 열었어요'; }
@@ -8798,7 +8893,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-73'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-76'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
