@@ -7127,10 +7127,17 @@
   // ① 화면 위쪽 IP:포트(연결) ② 팝업 6자리 코드 ③ 팝업 아래쪽 IP:포트(페어링)
   const adbDlg = $('#adbDlg');
   // 🔧 adb: 창을 먼저 열고(안내·준비), 그 안의 📷 사진 찍기 = 카메라 바로 (capture), 🖼 사진 고르기 = 갤러리
+  // 열 때마다 처음 상태로 (지난번 숫자·명령어·안내 지움). 사진을 읽는 중이면 그 진행 막대는 그대로 두고, 끝나면 결과가 채워짐
   function adbOpen() {
+    if (!ocrBusy) {
+      ['adbConn', 'adbCode', 'adbPair'].forEach(id => { $('#' + id).value = ''; });
+      adbBuild();
+      adbMsg('📷 <b>사진 찍기</b>를 눌러 설정할 폰의 무선 디버깅 화면을 찍으세요.');
+    }
+    $('#adbNote').innerHTML = '';
+    adbDlg.querySelectorAll('details').forEach(d => { d.open = false; });
     if (!adbDlg.open) adbDlg.showModal();
-    if (!ocrBusy && !$('#adbConn').value) adbMsg('📷 <b>사진 찍기</b>를 눌러 설정할 폰의 무선 디버깅 화면을 찍으세요.');
-    adbDlg.querySelector('.adb-body').scrollTop = 0; adbDlg.scrollTop = 0;
+    adbDlg.scrollTop = 0;
   }
   function adbPick(gal) { if (ocrBusy) return; $(gal ? '#adbFileG' : '#adbFile').click(); }
   ['#adbFile', '#adbFileG'].forEach(s => $(s).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) adbRead(f); }));
@@ -7804,7 +7811,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-52'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-53'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
