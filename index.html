@@ -289,7 +289,7 @@
   .card { border-radius: 10px; overflow: hidden; background: #000; border: 1px solid var(--line); }
   .screen { position: relative; aspect-ratio: 16 / 9; background: #000; overflow: hidden; }
   .screen video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
-  .screen video.rot180 { transform: rotate(180deg); } /* 호남고속도로 메뉴: 반월·서광주·용봉·문흥을 하행 쪽으로 */
+  .screen video.flipx { transform: scaleX(-1); } /* 호남고속도로 메뉴: 반월·서광주·용봉·문흥 좌우 반전 (하행 차선이 산월처럼 오른쪽에) */
   .msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
     padding: 16px; color: #9aa3b0; font-size: 13px; line-height: 1.5; pointer-events: none; }
   .msg button { margin-top: 8px; pointer-events: auto; }
@@ -1885,6 +1885,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-57" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-58" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

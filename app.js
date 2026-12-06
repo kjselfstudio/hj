@@ -193,9 +193,9 @@
       { find: '서광주역교차로', road: '제2순환도로', type: 'gj' }, { find: '풍암IC', road: '회재로', type: 'gj' },
     ] },
   ];
-  // 메인 [호남고속도로] 메뉴에서만 영상을 180° 돌려 보여 줄 곳 (하행·광주 쪽 방향이 화면 위로 오게, 2026-12-06)
-  //   (지도·검색·즐겨찾기·경로 화면에서는 원래대로)
-  const HONAM_ROT = new Set(['반월', '서광주', '용봉', '문흥']);
+  // 메인 [호남고속도로] 메뉴에서만 영상을 좌우 반전해 보여 줄 곳 (카메라가 천안 쪽을 봐서, 하행 차선이 산월 화면처럼 오른쪽에 오게, 2026-12-06)
+  //   (180° 회전은 하늘이 아래로 가서 좌우 반전으로 바꿈. 지도·검색·즐겨찾기·경로 화면에서는 원래대로)
+  const HONAM_FLIP = new Set(['반월', '서광주', '용봉', '문흥']);
   // ===== 광주 시내 CCTV (광주광역시교통정보센터 홈페이지가 쓰는 목록, 2026-12-05 추가) =====
   // 공식 오픈API가 아니라서 목록은 하루 한 번만 받고, 영상은 누를 때만 엶. 영상 주소가 http로 와서 https로 바꿔 씀
   const GJ_LIST = 'https://www.gjtic.go.kr/cctvList';
@@ -1077,9 +1077,9 @@
           <div class="ov bl">${esc(f.road ? f.road : '')}</div>${more}</div></div>`;
       }
       const nm = splitName(f.name), on = isStar(f.id), off = feedOff.has(f.id);
-      const rot = honam && nm.road === '호남선' && HONAM_ROT.has(nm.place); // 하행 쪽으로 맞추려고 180° 돌림 (이 메뉴에서만)
+      const flip = honam && nm.road === '호남선' && HONAM_FLIP.has(nm.place); // 하행 차선이 오른쪽에 오게 좌우 반전 (이 메뉴에서만)
       return `<div class="card${off ? ' off' : ''}" data-i="${i}" data-id="${esc(f.id)}"><div class="screen">
-          <video muted playsinline preload="none"${rot ? ' class="rot180"' : ''}></video><div class="msg">${off ? FEED_OFF_MSG : '대기 중'}</div>
+          <video muted playsinline preload="none"${flip ? ' class="flipx"' : ''}></video><div class="msg">${off ? FEED_OFF_MSG : '대기 중'}</div>
           <div class="ov tl"><span class="pill"><span class="live st-idle">대기 중</span><span class="sep">·</span><span class="place">${esc(nm.place)}</span></span></div>
           <div class="ov tr"><button class="obtn star ${on ? 'on' : ''}" data-act="star" title="즐겨찾기">${on ? '★' : '☆'}</button><button class="obtn" data-fs title="크게 보기">⛶</button><button class="obtn vx" data-act="close" title="닫기">✕</button></div>
           <div class="ov bl">${esc(nm.road)}</div>${more}</div></div>`;
@@ -7917,7 +7917,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-57'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-58'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
