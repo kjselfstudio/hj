@@ -8,6 +8,8 @@
   const NS = 'http://www.w3.org/2000/svg';
   const P = D.proj;
   const px = lng => (lng - P.lng0) * P.kx, py = lat => (P.lat0 - lat) * P.ky;
+  // 🚇 지하철 노선 자료: map.js와 같은 버전으로 처음 쓸 때 받음
+  const SUB_SRC = (() => { const c = document.currentScript, m = c && /\?v=([^&]+)/.exec(c.src); return 'subway-data.js' + (m ? '?v=' + m[1] : ''); })();
 
   // 신도시 대표 지점 [이름, 위도, 경도] (도시 중심부 기준, 오차 1km 안팎)
   const TOWNS = [
@@ -155,16 +157,41 @@
   .mv-tog [data-tg="rad"]:not(.on) span { text-decoration: none; opacity: 1; }
   .mv-tog button[hidden] { display: none; }
   .mv-tog .rdx { padding: 0 11px; color: var(--mv-text); }
-  .mv.rdon .mv-tog button:not([data-tg="rad"]):not([data-tg="dst"]):not(.rdx), .mv.rdon .mv-fac, .mv.rdon .mv-facst { display: none; }
+  .mv.rdon .mv-tog button:not([data-tg="rad"]):not([data-tg="dst"]):not([data-tg="sub"]):not(.rdx), .mv.rdon .mv-fac, .mv.rdon .mv-facst { display: none; }
   /* 📏 거리 버튼 (📏 거리 → 📏 123km) + 켰을 때만 ✕. 도구 화면에서만 */
   .mv-tog [data-tg="dst"] { --fg: #7c3aed; --tint: rgba(124,58,237,.16); --line: rgba(124,58,237,.6); }
   .mv-tog [data-tg="dst"]:not(.on) span { text-decoration: none; opacity: 1; }
   .mv.facon .mv-tog [data-tg="rad"], .mv.facon .mv-tog [data-tg="fc"] { opacity: 1; pointer-events: auto; }
   .mv-tog [data-tg="fc"] { --fg: #ea580c; --tint: rgba(234,88,12,.15); --line: rgba(234,88,12,.55); }
+  /* 🚇 지하철 버튼 (🚇 지하철 → 🚇 도시 선택 → 🚇 수도권) + 켰을 때만 ✕. 도구 화면에서만 */
+  .mv-tog [data-tg="sub"] { --fg: #0052A4; --tint: rgba(0,82,164,.14); --line: rgba(0,82,164,.55); }
+  .mv-tog [data-tg="sub"]:not(.on) span { text-decoration: none; opacity: 1; }
+  .mv:not(.tlon) .mv-tog [data-tg="sub"], .mv:not(.tlon) .mv-tog .sbx { display: none; }
+  /* "도시를 눌러 주세요" 안내 (고르는 동안) */
+  .mv-sbh { position: absolute; left: 50%; top: 142px; transform: translateX(-50%); padding: 9px 16px; border-radius: 14px; background: var(--mv-halo); border: 2px solid #0052A4;
+    box-shadow: 0 6px 20px rgba(0,0,0,.35); text-align: center; white-space: nowrap; pointer-events: none; animation: mvSbh 1.6s ease-in-out infinite; }
+  .mv-sbh[hidden] { display: none; }
+  .mv-sbh b { display: block; font-size: 14px; font-weight: 900; color: var(--mv-text); } .mv-sbh small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 700; color: var(--mv-muted); }
+  @keyframes mvSbh { 50% { box-shadow: 0 6px 20px rgba(0,0,0,.35), 0 0 0 5px rgba(0,82,164,.22); } }
+  /* 노선 선(굵기는 확대해도 그대로)·역 점(가까이 볼 때만)·역 이름 */
+  .mv .mv-sub path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+  .mv .mv-sub .cs { stroke: var(--mv-halo); stroke-width: 6.5px; opacity: .9; }
+  .mv .mv-sub .ln { stroke-width: 3.6px; }
+  .mv .mv-sub .dr, .mv .mv-sub .dw { display: none; }
+  .mv.sbdot .mv-sub .dr { display: inline; stroke: var(--mv-text); stroke-width: 8px; } .mv.sbdot .mv-sub .dr.x { stroke-width: 11.5px; }
+  .mv.sbdot .mv-sub .dw { display: inline; stroke: var(--mv-halo); stroke-width: 5px; } .mv.sbdot .mv-sub .dw.x { stroke-width: 8px; }
+  .mv .mv-sbn text { font-size: 11.5px; font-weight: 800; fill: var(--mv-text); paint-order: stroke; stroke: var(--mv-halo); stroke-width: 3px; stroke-linejoin: round; dominant-baseline: central; }
+  .mv .mv-sbn text.x { font-size: 12.5px; font-weight: 900; }
+  .mv.big .mv-sbn text { font-size: 15px; } .mv.big .mv-sbn text.x { font-size: 16px; }
+  /* 역을 눌렀을 때 카드: 역 이름 + 갈아타는 노선 */
+  .mv-pc.sb { border-color: #0052A4; padding-right: 52px; }
+  .mv-pc .sb-ln { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .mv-pc .sb-ln i { padding: 3px 9px; border-radius: 999px; font-style: normal; font-size: 12.5px; font-weight: 800; }
+  .mv-pc .sb-x { position: absolute; top: 9px; right: 9px; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--mv-glassln); background: var(--mv-glass); color: var(--mv-text); font-size: 14px; font-weight: 800; }
   /* 화면 세 가지: 교통(정체·CCTV·사고·휴게소·시설·따라가기) / 날씨 / 도구(tlon: 📡 반경만. 경로선 없음) */
   .mv-mode button[data-v="tool"].on { background: #0f9a50; color: #fff; }
   .mv:not(.tlon) .mv-tog [data-tg="rad"], .mv:not(.tlon) .mv-tog [data-tg="dst"], .mv:not(.tlon) .mv-tog .rdx { display: none; }
-  .mv.tlon .mv-tog button:not([data-tg="rad"]):not([data-tg="dst"]):not(.rdx),.mv.tlon .mv-fac, .mv.tlon .mv-facst, .mv.tlon .mv-dir { display: none; }
+  .mv.tlon .mv-tog button:not([data-tg="rad"]):not([data-tg="dst"]):not([data-tg="sub"]):not(.rdx),.mv.tlon .mv-fac, .mv.tlon .mv-facst, .mv.tlon .mv-dir { display: none; }
   .mv.tlon .mv-loc [data-l="follow"], .mv.tlon .mv-legend.tf, .mv.tlon .mv-legend span:has(.l-rest) { display: none; }
   /* 도구 화면에는 하행·상행 줄이 없으니 그 빈자리로 한 줄 올림 (장소·거리 창도 같이) */
   .mv.tlon .mv-tog { top: 58px; } .mv.tlon .mv-loc { top: 94px; }
@@ -567,8 +594,10 @@
     // 지도 층은 처음 보일 때(또는 한가할 때) 하나씩 그림 (ensureLayer) → 지도 여는 시간 줄이기
     // 고속도로는 앱 경로(서울·인천·수원 ↔ 광주)가 지나는 구간만 정체 색으로 그림 (이름표 아래에 깔려서 글자를 가리지 않음)
     trafG = el('g', { class: 'traffic' }, world);
+    subG = el('g', { class: 'mv-sub', style: 'display:none' }, world); // 🚇 지하철 노선 (지도 위, 이름표 아래)
     radarBuild();
     labelG = el('g', { class: 'labels' }, svg);
+    subNmG = el('g', { class: 'mv-sbn' }, svg); // 🚇 역 이름 (이름표와 안 겹치게 layout에서 자리)
     buildLabels();
     placeSync(); // 📍 내 장소 핀 (폰에 저장해 둔 것)
     radarTopBuild();
@@ -581,7 +610,8 @@
     const ui = document.createElement('div'); ui.className = 'mv-ui'; root.appendChild(ui);
     ui.innerHTML = `<div class="mv-seg">${SEG_ORDER.map(n => `<button data-m="${n}">${LNAME[n]}</button>`).join('')}</div>
       ${ctx.traffic ? `<div class="mv-dir"><button data-d="down" class="${dir === 'down' ? 'on' : ''}">하행</button><button data-d="up" class="${dir === 'up' ? 'on' : ''}">상행</button></div>` : ''}
-      ${ctx.traffic ? `<div class="mv-tog"><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}${ctx.restFac ? '<button data-tg="fc">🔧<span>시설</span></button>' : ''}<button data-tg="rad">📡<span>반경</span></button><button data-tg="radx" class="rdx" hidden aria-label="반경 끄기">✕</button><button data-tg="dst">📏<span>거리</span></button><button data-tg="dstx" class="rdx dsx" hidden aria-label="거리 끄기">✕</button></div>` : ''}
+      ${ctx.traffic ? `<div class="mv-tog"><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}${ctx.restFac ? '<button data-tg="fc">🔧<span>시설</span></button>' : ''}<button data-tg="rad">📡<span>반경</span></button><button data-tg="radx" class="rdx" hidden aria-label="반경 끄기">✕</button><button data-tg="dst">📏<span>거리</span></button><button data-tg="dstx" class="rdx dsx" hidden aria-label="거리 끄기">✕</button><button data-tg="sub">🚇<span>지하철</span></button><button data-tg="subx" class="rdx sbx" hidden aria-label="지하철 노선 끄기">✕</button></div>` : ''}
+      ${ctx.traffic ? '<div class="mv-sbh" hidden><b>🚇 지금 지도에서 해당 도시를 눌러 주세요</b><small>수도권(서울·인천·경기) · 광주</small></div>' : ''}
       ${ctx.traffic && ctx.restFac ? `<div class="mv-fac">${FACS.map(([k, e, t]) => `<button data-fc="${k}">${e} ${t}</button>`).join('')}</div><div class="mv-facst" hidden></div>` : ''}
       ${ctx.traffic ? `<div class="mv-loc">${navigator.geolocation ? `<button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button>` : ''}<button data-l="pl" class="plb">📍<span>장소</span></button>${navigator.geolocation && ctx.onSendMe ? '<button data-l="send" class="sndb">📤<span>위치 보내기</span></button>' : ''}</div>` : ''}
       <div class="mv-pl" hidden><div class="pl-h"><b>📍 내 장소</b><button type="button" data-p="x" aria-label="닫기">✕</button></div>
@@ -593,7 +623,7 @@
       <div class="mv-north"><span>N</span></div>
       ${ctx.weather ? '<div class="mv-mode"' + (ctx.onView ? ' hidden' : '') + '><button data-v="traffic">교통</button><button data-v="weather">날씨</button><button data-v="tool">도구</button></div><div class="mv-wsrc" hidden></div><div class="mv-wfav" hidden><button class="wf-star" title="날씨 즐겨찾기">⭐</button>' + (navigator.geolocation ? '<button class="wf-me" title="내 위치 날씨">' + icon('me') + '<span>내 위치</span></button>' : '') + '<div class="wf-list"></div></div><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
       <div class="mv-foot"><div class="mv-frow"><div class="mv-scale"><span></span><b></b></div>${ctx.traffic ? '<span class="mv-tfinfo"></span>' : ''}</div>${ctx.traffic ? '<div class="mv-legend tf"><span><i class="l-tf jam"></i>정체</span><span><i class="l-tf slow"></i>서행</span><span><i class="l-tf ok"></i>원활</span><span><i class="l-tf none"></i>정보 없음</span>' + (ctx.incidents ? '<span><i class="l-inc"></i>사고</span>' : '') + '</div>' : ''}</div>
-      <div class="mv-attr">경계 통계청(2018)<br>강·위치 © OpenStreetMap<br><span class="mv-ver"></span></div>
+      <div class="mv-attr">경계 통계청(2018)<br>강·위치·지하철 © OpenStreetMap<br><span class="mv-ver"></span></div>
       <div class="mv-toast" hidden></div>
       <div class="mv-zoom">${navigator.geolocation ? '<button data-z="me" title="내 위치">◎</button>' : ''}<button data-z="in" title="확대">＋</button><button data-z="out" title="축소">−</button><button data-z="fit" title="처음 크기로">⟲</button></div>`;
     // 위쪽 메뉴(지도·방향·보이기·시설·즐겨찾기·교통/날씨·출처)를 누르면 아래 상세 창은 닫음. 확대·축소·내 위치·따라가기는 창을 보면서 쓰니까 그대로
@@ -609,6 +639,7 @@
       // 반경 도구·🔧 시설 줄 열기는 언제나. 나머지는 시설·즐겨찾기를 고른 동안·반경을 켠 동안 동작 안 함
       if (k === 'rad' || k === 'radx') { radarBtn(k); return; }
       if (k === 'dst' || k === 'dstx') { dsBtn(k); return; }
+      if (k === 'sub' || k === 'subx') { subBtn(k); return; }
       if (k === 'fc') { facOpen(!root.classList.contains('fcopen')); return; }
       if (facSel || radar) return;
       showOn[k] = !showOn[k]; b.classList.toggle('on', showOn[k]);
@@ -623,6 +654,8 @@
     locEl = ui.querySelector('.mv-loc');
     if (locEl) locEl.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; if (b.dataset.l === 'pl') plOpen(plEl.hidden); else if (b.dataset.l === 'me') goMe(); else if (b.dataset.l === 'send') sendMe(); else toggleFollow(); });
     plUi(ui); dsUi(ui);
+    subHint = ui.querySelector('.mv-sbh');
+    if (pcEl) pcEl.addEventListener('click', e => { if (e.target.closest('[data-c="sx"]')) { pcEl.hidden = true; pcEl.classList.remove('sb'); } });
     drawTraffic();
     if (ctx.weather) {
       wxBtn = ui.querySelector('.mv-mode'); wxBar = ui.querySelector('.mv-wxbar'); wxWarnEl = ui.querySelector('.mv-warn'); wxSrcEl = ui.querySelector('.mv-wsrc');
@@ -1024,6 +1057,7 @@
     if (!tool && radar) radarOff(); // 반경은 도구 화면에서만
     // 📏 거리도 도구 화면에서만
     if (!tool) { if (dsOn) dsOff(true); dsOpen(false); }
+    if (!tool) subOff(true); // 🚇 지하철도 도구 화면에서만
     if (tool) stopFollow(); // 따라가기는 교통 화면에서만
     if (tool && facSel) setFac(null, true); // 도구 화면에는 시설·즐겨찾기 없음 (고른 것은 풀어 둠)
   }
@@ -1253,7 +1287,7 @@
   // 핀을 눌렀을 때 카드: 이름·주소, 반경이 켜져 있으면 가운데에서 직선거리, 📡 여기 중심으로·🗑 지우기
   function plCard(p) {
     if (!pcEl) return;
-    pcPlace = p || null;
+    pcPlace = p || null; pcEl.classList.remove('sb'); // 🚇 역 카드였으면 그 표시도 지움
     if (!p) { pcEl.hidden = true; return; }
     let dist = '';
     if (radar) { const d = geoKm(radar, { x: px(p.lng), y: py(p.lat) }), inside = d <= radar.km; dist = `<em class="${inside ? '' : 'out'}">📡 ${radar.name ? escH(radar.name) + '에서' : '반경 가운데에서'} 직선 ${fmtKm(d)}km · ${radar.km}km ${inside ? '안 ✅' : '밖 ❌'}</em>`; }
@@ -2304,6 +2338,152 @@
     const k = Math.max(fits[L].k * 0.86, Math.min(kMax(L), (W - 110) / w, (H - top - bot) / h));
     flyTo({ k, tx: W / 2 - (ax + bx) / 2 * k, ty: (top + H - bot) / 2 - (ay + by) / 2 * k }, 600, () => autoSwitch());
   }
+  // ---------- 🚇 지하철 노선 (도구 화면): 버튼 → "지도에서 도시를 눌러 주세요" → 누른 도시(수도권·광주)의 노선을 지도 위에 ----------
+  // 자료: subway-data.js (OpenStreetMap, 처음 쓸 때 한 번 받음). 선은 지도와 같이 커지고(굵기는 그대로),
+  // 역 점은 1km가 7px보다 크게 보일 때부터, 역 이름은 14px부터 (갈아타는 역 먼저, 다른 이름표·역 점과 겹치면 뺌)
+  const SUB_DOT_K = 7, SUB_NM_K = 14;
+  let subNet = null, subPick = false, subP = null, subG = null, subNmG = null, subHint = null, subSt = [], subShown = [];
+  const subPool = [];
+  const subLoad = () => subP || (subP = new Promise((ok, no) => {
+    if (window.SUBWAY_DATA) return ok(window.SUBWAY_DATA);
+    const s = document.createElement('script'); s.src = SUB_SRC; s.async = true;
+    s.onload = () => window.SUBWAY_DATA ? ok(window.SUBWAY_DATA) : no(new Error('no data'));
+    s.onerror = () => { s.remove(); no(new Error('load')); };
+    document.head.appendChild(s);
+  }).catch(e => { subP = null; throw e; }));
+  const subNetOf = k => k === 'G1' ? 'gj' : 'sudo'; // 광주 도시철도 / 나머지는 수도권 전철
+  // 노선 색이 밝으면 글자는 어둡게
+  const subInk = c => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * .299 + ((n >> 8) & 255) * .587 + (n & 255) * .114) > 165 ? '#1d232b' : '#fff'; };
+  // 노선망 하나(수도권·광주)를 그림: 흰 테두리 선 → 노선별 색 선 → 역 점(보통·갈아타는 역)
+  function subBuildNet(net) {
+    const L = window.SUBWAY_DATA.L, all = [], ls = [];
+    subG.textContent = '';
+    for (const k in L) {
+      if (subNetOf(k) !== net) continue;
+      let d = '';
+      for (const a of L[k][2]) { let la = 0, lo = 0; for (let i = 0; i < a.length; i += 2) { la += a[i]; lo += a[i + 1]; d += (i ? 'L' : 'M') + px(lo / 1e5).toFixed(3) + ' ' + py(la / 1e5).toFixed(3); } }
+      all.push(d); ls.push([d, L[k][1]]);
+    }
+    el('path', { class: 'cs', d: all.join('') }, subG);
+    for (const [d, c] of ls) el('path', { class: 'ln', d, stroke: c }, subG);
+    subSt = window.SUBWAY_DATA.S.map(([n, la, lo, ks]) => ({ n, lat: la / 1e5, lng: lo / 1e5, x: px(lo / 1e5), y: py(la / 1e5), k: ks.split(',').filter(k => L[k]) }))
+      .filter(s => s.k.length && subNetOf(s.k[0]) === net).sort((a, b) => b.k.length - a.k.length);
+    // 점: 길이 0인 선 + 둥근 끝 = 확대해도 크기가 같은 동그라미
+    const dot = ss => ss.map(s => `M${s.x.toFixed(3)} ${s.y.toFixed(3)}h0`).join('') || 'M0 0';
+    const one = subSt.filter(s => s.k.length === 1), many = subSt.filter(s => s.k.length > 1);
+    el('path', { class: 'dr', d: dot(one) }, subG); el('path', { class: 'dw', d: dot(one) }, subG);
+    el('path', { class: 'dr x', d: dot(many) }, subG); el('path', { class: 'dw x', d: dot(many) }, subG);
+  }
+  function subUi() {
+    root.classList.toggle('sbon', !!subNet);
+    if (subHint) subHint.hidden = !subPick;
+    if (!togEl) return;
+    const b = togEl.querySelector('[data-tg="sub"]'), x = togEl.querySelector('.sbx'); if (!b) return;
+    b.classList.toggle('on', !!(subNet || subPick));
+    b.lastChild.textContent = subPick ? '도시 선택' : subNet ? (subNet === 'gj' ? '광주' : '수도권') : '지하철';
+    x.hidden = !(subNet || subPick);
+  }
+  // 버튼: 누르면 도시 고르기 (그사이 자료를 받아 둠). 고르는 중에 다시 누르면 그만. 끄기는 ✕로
+  function subBtn(k) {
+    if (k === 'subx') return subOff();
+    if (subPick) { subPick = false; subUi(); return; }
+    plCard(null); plOpen(false); dsOpen(false);
+    subPick = true; subUi();
+    subLoad().catch(() => { subPick = false; subUi(); toast('지하철 노선 자료를 받지 못했어요'); });
+  }
+  function subOff(quiet) {
+    if (!subNet && !subPick) return;
+    subNet = null; subPick = false; subSt = []; subShown = [];
+    if (subG) { subG.style.display = 'none'; subG.textContent = ''; }
+    subNames(); subUi(); root.classList.remove('sbdot');
+    if (pcEl && pcEl.classList.contains('sb')) { pcEl.hidden = true; pcEl.classList.remove('sb'); }
+    if (!quiet) toast('지하철 노선 끔');
+  }
+  // 누른 곳에서 가장 가까운 역(12km 안)이 수도권이면 수도권 노선, 광주면 광주 노선
+  async function subPickAt(p) {
+    const x = (p.x - cam.tx) / cam.k, y = (p.y - cam.ty) / cam.k, at = { lng: x / P.kx + P.lng0, lat: P.lat0 - y / P.ky };
+    let SD; try { SD = await subLoad(); } catch { toast('지하철 노선 자료를 받지 못했어요'); return; }
+    if (!subPick) return; // 그사이 그만둠
+    let best = null, bd = 12;
+    for (const [, la, lo, ks] of SD.S) { const d = llKm(at, { lat: la / 1e5, lng: lo / 1e5 }); if (d < bd) { bd = d; best = ks.split(',')[0]; } }
+    if (!best) { toast('여기는 지하철이 없어요 · 수도권이나 광주를 눌러 주세요'); return; }
+    const net = subNetOf(best);
+    subPick = false;
+    if (subNet !== net) { subBuildNet(net); subNet = net; }
+    subG.style.display = ''; subUi();
+    toast(`🚇 ${net === 'gj' ? '광주 도시철도' : '수도권 전철'} 노선`);
+    subGo(net, at);
+  }
+  // 그 도시 지도로 가서: 광주는 1호선 전체가 보이게, 수도권은 누른 곳을 가운데로 역 이름이 보이는 배율까지
+  function subGo(net, at) {
+    const Ly = net === 'gj' ? 'gwangju' : ['seoul', 'incheon', 'suwon'].find(n => inBox(n, at.lat, at.lng, 0)) || 'sudo';
+    if (!ensureLayer(Ly)) {
+      if (ctx.needLayer) ctx.needLayer(Ly).then(() => { if (subNet === net && ensureLayer(Ly)) subGo(net, at); }, () => toast(`${LNAME[Ly]} 지도를 받지 못했어요`));
+      return;
+    }
+    stopFollow();
+    if (Ly !== cur) show(Ly, false, 'keep');
+    const top = 150, bot = 110;
+    let cx = px(at.lng), cy = py(at.lat), k = Math.max(cam.k, SUB_NM_K * 1.2);
+    if (net === 'gj' && subSt.length) {
+      const xs = subSt.map(s => s.x), ys = subSt.map(s => s.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      cx = (x0 + x1) / 2; cy = (y0 + y1) / 2; k = Math.min((W - 70) / Math.max(x1 - x0, 1e-6), (H - top - bot - 40) / Math.max(y1 - y0, 1e-6));
+    }
+    k = Math.min(kMax(Ly), Math.max(fits[Ly].k * 0.86, k));
+    flyTo({ k, tx: W / 2 - cx * k, ty: (top + H - bot) / 2 - cy * k }, 600, () => autoSwitch());
+  }
+  // 역 이름 자리 (layout에서, 다른 이름표 다음에): 화면 안 역 점 자리를 먼저 막고, 갈아타는 역부터 오른쪽 → 왼쪽 → 위 → 아래
+  function subLayout(hit, place) {
+    subShown = [];
+    root.classList.toggle('sbdot', !!subNet && cam.k >= SUB_DOT_K);
+    if (subNet && tool && cam.k >= SUB_NM_K) {
+      const vis = [];
+      for (const s of subSt) { const sx = s.x * cam.k + cam.tx, sy = s.y * cam.k + cam.ty; if (sx > -30 && sx < W + 30 && sy > -20 && sy < H + 20) vis.push([s, sx, sy]); }
+      for (const [s, sx, sy] of vis) { const r = (s.k.length > 1 ? 6 : 4.5) * LS; place({ x0: sx - r, x1: sx + r, y0: sy - r, y1: sy + r }); }
+      for (const [s, sx, sy] of vis) {
+        const big = s.k.length > 1, fs = (big ? 12.5 : 11.5) * LS, w = s.n.length * fs * 0.98 + 4, h = fs + 4, g = (big ? 8.5 : 7) * LS;
+        for (const [dx, dy, a] of [[g, 0, 'start'], [-g, 0, 'end'], [0, -(g + h / 2), 'middle'], [0, g + h / 2, 'middle']]) {
+          const x0 = a === 'start' ? sx + dx - 2 : a === 'end' ? sx + dx - w + 2 : sx - w / 2, b = { x0, x1: x0 + w, y0: sy + dy - h / 2, y1: sy + dy + h / 2 };
+          if (b.x0 < 0 || b.x1 > W || hit(b)) continue;
+          place(b); subShown.push({ s, dx, dy, a, big, w, h }); break;
+        }
+      }
+    }
+    subNames();
+  }
+  // 역 이름 글자: 만들어 둔 것을 다시 씀
+  function subNames() {
+    if (!subNmG) return;
+    while (subPool.length < subShown.length) subPool.push(el('text', {}, subNmG));
+    subPool.forEach((t, i) => {
+      const q = subShown[i]; if (!q) { if (t.style.display !== 'none') t.style.display = 'none'; return; }
+      t.style.display = ''; if (t.textContent !== q.s.n) t.textContent = q.s.n;
+      t.setAttribute('text-anchor', q.a); t.setAttribute('class', q.big ? 'x' : ''); q.t = t;
+    });
+    subDraw();
+  }
+  function subDraw() { for (const q of subShown) { q.t.setAttribute('x', (q.s.x * cam.k + cam.tx + q.dx).toFixed(1)); q.t.setAttribute('y', (q.s.y * cam.k + cam.ty + q.dy).toFixed(1)); } }
+  // 누른 곳의 역: 역 점 16px 안(가장 가까운 것), 아니면 보이는 역 이름 글자 위
+  function subNear(p) {
+    if (!subNet || cam.k < SUB_DOT_K) return null;
+    let best = null, bd = 16;
+    for (const s of subSt) { const d = Math.hypot(s.x * cam.k + cam.tx - p.x, s.y * cam.k + cam.ty - p.y); if (d < bd) { bd = d; best = s; } }
+    if (best) return best;
+    for (const q of subShown) {
+      const x = q.s.x * cam.k + cam.tx + q.dx, y = q.s.y * cam.k + cam.ty + q.dy, x0 = q.a === 'start' ? x : q.a === 'end' ? x - q.w : x - q.w / 2;
+      if (p.x >= x0 - 4 && p.x <= x0 + q.w + 4 && Math.abs(p.y - y) <= q.h / 2 + 4) return q.s;
+    }
+    return null;
+  }
+  // 역 카드: 역 이름 + 지나는 노선(노선 색) + 내 위치에서 직선거리
+  function subCard(s) {
+    const L = window.SUBWAY_DATA.L;
+    const chips = s.k.map(k => `<i style="background:${L[k][1]};color:${subInk(L[k][1])}">${escH(L[k][0])}</i>`).join('');
+    const far = me ? `<small>내 위치에서 직선 ${fmtKm(llKm(me, s))}km</small>` : '';
+    plCard(null);
+    pcEl.innerHTML = `<b>🚇 ${escH(s.n)}${s.n.endsWith('역') ? '' : '역'}</b><div class="sb-ln">${chips}</div>${far}<button class="sb-x" data-c="sx" aria-label="닫기">✕</button>`;
+    pcEl.classList.add('sb'); pcEl.hidden = false;
+  }
   // 도드람 건물을 점 자리에 맞춤. 전국 지도에서 처음 보일 때(도착할 때) 돼지가 한 번 살아남
   function ddDraw(sc) {
     const on = ddLbl.vis && cur === 'korea';
@@ -2322,6 +2502,7 @@
       if (ddWrap) ddDraw(sc);
       if (radar) radarDraw();
       if (dsOn) dsDraw();
+      if (subNet) subDraw();
       drawMe();
       // 축척 막대: 70px 안에 들어가는 깔끔한 거리
       const km = 70 / cam.k, nice = [0.2, 0.5, 1, 2, 5, 10, 20, 50].filter(v => v <= km).pop() || 0.2;
@@ -2424,6 +2605,7 @@
   function layout() {
     if (!fits[cur]) return; // 화면 크기가 정해지기 전
     if (holdLayout) return; // 다른 지도로 날아가는 중: 출발할 때나 도중에 정체 자료 등이 와도 이름표를 미리 깔지 않음 (도착하면 한 번에 나타남)
+    // (🚇 역 이름은 맨 끝, 다른 이름표를 다 놓은 뒤 subLayout)
     const r = rel();
     // 놓인 이름표 상자를 64px 칸에 등록하고, 새 상자는 걸치는 칸에 있는 것과만 비교 (이름표가 많아져도 느려지지 않게)
     const CELL = 64, grid = new Map();
@@ -2596,6 +2778,7 @@
       if (ok && o.arw) { o.ang = o.ang0 + (dir === 'up' ? 180 : 0); if (o.angSet !== o.ang) { o.g.firstChild.setAttribute('transform', `rotate(${o.ang.toFixed(1)})`); o.angSet = o.ang; } } // 하행/상행 쪽으로
       if (o.g && o.offSet !== !ok) { o.g.classList.toggle('off', !ok); o.offSet = !ok; }
     }
+    subLayout(hit, place); // 🚇 역 이름 (다른 이름표를 다 놓은 뒤)
     draw();
   }
 
@@ -2782,6 +2965,11 @@
       if (!moved && performance.now() - downAt < 300) {
         // 한 번 탭: CCTV 아이콘·IC를 누르면 영상 창, 빈 곳을 누르면 창 닫기
         const hit = tapTarget(p);
+        // 🚇 도시를 고르는 중: 누른 곳의 노선을 그림
+        if (subPick) { lastTap = null; plCard(null); subPickAt(p); return; }
+        // 🚇 역 점·역 이름을 누르면 역 카드 (갈아타는 노선)
+        const sst = subNet && !(hit && hit.place) ? subNear(p) : null;
+        if (sst) { lastTap = null; subCard(sst); return; }
         // 반경 도구를 켠 동안: 누른 곳(이름표면 그 자리)까지 거리 재기. 두 번 탭 확대는 그대로
         if (radar) {
           radarMeasure(p, hit);
