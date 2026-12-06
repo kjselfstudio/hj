@@ -4703,9 +4703,11 @@
     }
     // 3. 날씨: 도시 이름(날씨 지점 중 가장 긴 이름)이 있으면 그 도시 창, '여기·내 위치'면 가장 가까운 도시
     if (/날씨|기온|온도|비와|비오|눈와|눈오|우산/.test(T)) {
-      const city = Object.keys(WC).filter(n => T.includes(n)).sort((a, b) => b.length - a.length)[0]
+      // 도 이름('강원도 날씨'·'경남 날씨')이면 그 도청 도시 카드
+      const prov = [[/강원/, '춘천'], [/충북|충청북도/, '청주'], [/경북|경상북도/, '안동'], [/경남|경상남도/, '창원'], [/제주/, '제주']].find(([re]) => re.test(T));
+      const city = Object.keys(WC).filter(n => T.includes(n)).sort((a, b) => b.length - a.length)[0] || (prov && prov[1])
         || Object.keys(WC).find(n => soundAlikes(T).some(s => s.includes(n)));
-      if (city) return { label: `${city} 날씨를 열게요`, run: () => vcWeather(city) };
+      if (city) return { label: `${wxFavLabel(city)} 날씨를 열게요`, run: () => vcWeather(city) };
       if (/여기|내위치|현재|지금위치|이근처|근처|주변/.test(T)) return { label: '내 위치 날씨를 열게요', run: vcWeatherHere };
       const rest = T.replace(/날씨|기온|온도|어때|알려줘|보여줘|오늘|내일|지금/g, '');
       return { label: '날씨 화면을 열게요', run: () => vcWeatherView(rest.length >= 2 ? `${rest}는 날씨 지점에 없어요` : '날씨 화면이에요') };
@@ -7583,7 +7585,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-37'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-38'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -8318,7 +8320,12 @@
   // 이 도시를 가장 자세히 보여 주는 지도 (구 지도 → 수도권 → 전국)
   const wxFavMap = n => ['seoul', 'incheon', 'suwon', 'gwangju', 'sudo', 'korea'].find(m => (WX_CITIES[m] || []).includes(n)) || 'korea';
   // 즐겨찾기 이름: 서구 → 인천 서구, 권선 → 수원 권선구, 광산 → 광산구
+  // 다른 도의 날씨 지점: 카드 제목·⭐ 이름은 도 이름으로 (자료는 그 도청 도시 기준, 제목 옆에 작게 'OO 기준').
+  // 전국 지도에는 도시 이름 없이 날씨 표만. 청주는 자주 가는 곳이라 그냥 도시('청주 날씨', 지도에 이름도)
+  const WX_PROV_OF = { 춘천: '강원도', 안동: '경상북도', 창원: '경상남도', 제주: '제주도' };
+  const wxBase = n => WX_PROV_OF[n] ? ` <small style="font-size:12.5px;font-weight:700;color:var(--muted)">${esc(n)} 기준</small>` : '';
   function wxFavLabel(n) {
+    if (WX_PROV_OF[n]) return WX_PROV_OF[n];
     const m = wxFavMap(n), a = (WX_ANCHOR[m] || {})[n];
     if (WX_CITY_OF[m] && a) return WX_CITY_OF[m] + ' ' + a;
     if (m === 'gwangju' && a && a.endsWith('구') && n !== '광주') return a;
@@ -9160,7 +9167,7 @@
     if (wx.on) for (const n of WX_CITIES[layer] || []) {
       const c = WC[n], g = wxGrid(c[0], c[1]), w = wxAtCity(n, wx.time);
       const temp = !w ? null : w.temp != null ? `${w.temp}°` : isFinite(w.tmin) ? `${Math.round(w.tmin)}~${Math.round(w.tmax)}°` : null;
-      cities.push({ id: n, name: n, anchor: (WX_ANCHOR[layer] || {})[n] || n, lat: c[0], lng: c[1], icon: w ? w.icon : '…', temp, amt: w ? amtText(w.rain, w.snow) : '' });
+      cities.push({ id: n, name: WX_PROV_OF[n] ? '' : n, anchor: (WX_ANCHOR[layer] || {})[n] || n, lat: c[0], lng: c[1], icon: w ? w.icon : '…', temp, amt: w ? amtText(w.rain, w.snow) : '' });
       const src = wx.src === 'kma' && (daily ? wx.vil : wx.ultra).get(gkey(g)); if (w && src && src.fallback) old.add(src.base);
     }
     const note = old.size ? `${baseHM([...old].sort()[0])} 발표 자료` : '';
@@ -9260,7 +9267,7 @@
   // 유럽·미국·일본: 시간별 자료 하나로 지금 / 오늘~10일 오전·오후 / 3시간 간격을 모두 (기상청 중기예보 자리도 같은 표로)
   function omCityHtml(name) {
     const src = wx.cs, hs = omRows(name, src), M = OM_MODEL[src], c = wx.om.get(omKey(src, name));
-    const head = `<div class="ms-head"><b>${esc(wxFavLabel(name))} 날씨</b>${wxFavBtn(name)}<button class="ms-x" title="닫기">✕</button></div>${wxNearLine(name)}${wxSrcTabs()}${brfCity(name)}`;
+    const head = `<div class="ms-head"><b>${esc(wxFavLabel(name))} 날씨${wxBase(name)}</b>${wxFavBtn(name)}<button class="ms-x" title="닫기">✕</button></div>${wxNearLine(name)}${wxSrcTabs()}${brfCity(name)}`;
     if (!hs) return `${head}<div class="wx-body"><div class="muted">${wx.cerr ? '⚠ ' + esc(wx.cerr) : esc(M[1]) + ' 예보 받는 중…'}</div>${wxWarnLine(name)}</div>`;
     const NAMES = ['오늘', '내일', '모레', '글피'];
     const days = [];
@@ -9304,7 +9311,7 @@
         mid += `<tr data-wxd="m:${ymd}"><th>${dateLabel(ymd)}</th><td><span class="ic">${wfIcon(am)}</span><small>${am || ''} ${ra != null ? ra + '%' : ''}</small></td><td><span class="ic">${wfIcon(pm)}</span><small>${pm || ''} ${rp != null ? rp + '%' : ''}</small></td><td><b>${m.ta['taMin' + n]}~${m.ta['taMax' + n]}°</b></td></tr>`;
       }
     }
-    return `<div class="ms-head"><b>${esc(wxFavLabel(name))} 날씨</b>${wxFavBtn(name)}<button class="ms-x" title="닫기">✕</button></div>${wxNearLine(name)}${wxSrcTabs()}${brfCity(name)}<div class="wx-body">
+    return `<div class="ms-head"><b>${esc(wxFavLabel(name))} 날씨${wxBase(name)}</b>${wxFavBtn(name)}<button class="ms-x" title="닫기">✕</button></div>${wxNearLine(name)}${wxSrcTabs()}${brfCity(name)}<div class="wx-body">
       ${wxNowLine(u)}
       ${uh.length ? `<div class="wx-ublock"><div class="wx-utitle">앞으로 6시간 <small>1시간 간격 · 초단기예보${obs ? ' · 맨 앞은 실측' : ''}</small></div>${usum ? usum.html : ''}<div class="wx-hours wx-u">${obs}${wxUltraStrip(uh, !!obs)}</div></div>` : ''}
       <table class="wx-days"><tr><th></th><th>오전</th><th>오후</th></tr>${days}</table>
