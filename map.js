@@ -649,8 +649,9 @@
     { n: '수원 오토컬렉션', at: [37.26060, 126.98792], k: 'car', on: ['suwon'] }, // 권선구 권선로 341
     { n: '고마운 병원', at: [37.54253, 126.83997], k: 'hosp', on: ['seoul'] }, // 강서구 강서로 178
     { n: '추억의 응암동', at: [37.59633, 126.92411], k: 'house', on: ['seoul'] }, // 은평구 응암동 가운데
-    { n: 'HOME', at: [35.18663, 126.83777], k: 'home', on: ['gwangju'] },
-    { n: '자동차매매단지', at: [35.1139, 126.8545], k: 'car', on: ['gwangju'], pinK: { gwangju: 12 } }, // 회재유통길 78. 집과 8km라 처음 화면에선 핀
+    // card: 누르면 🚇 역 카드처럼 아래에 장소 카드 (q = 카카오에서 찾을 이름. 없으면 주소만)
+    { n: 'HOME', at: [35.18663, 126.83777], k: 'home', on: ['gwangju'], card: {} },
+    { n: '자동차매매단지', at: [35.1139, 126.8545], k: 'car', on: ['gwangju'], pinK: { gwangju: 12 }, card: { q: '엠플러스광주' } }, // 회재유통길 78. 집과 8km라 처음 화면에선 핀
     // 방앗간 ("참새가 방앗간을 그냥 지나치랴": 지날 때마다 꼭 들러 볼일 보고 씻고 가는 졸음쉼터)
     // 장성졸음쉼터: 호남고속도로 장성읍 유탕리 (천안·순천 방향 같은 자리). 건물은 왼쪽 아래 (영광·고창 쪽 빈 땅)
     // 광주 지도에도 (광주 지도 북쪽 장성읍. 건물을 옆으로 빼 두어 고속도로 위 CCTV 아이콘을 가리지 않음)
@@ -2009,6 +2010,8 @@
   function lmTap(o) {
     // 방앗간은 건물이 점에서 off만큼 옆에 있음 (말풍선이 화면 밖으로 나가는지 볼 때)
     const sx = o.x * cam.k + cam.tx + (o.dx || 0) + (o.lm.off ? o.lm.off[0] * LS : 0), sy = o.y * cam.k + cam.ty + (o.dy || 0);
+    // HOME·자동차매매단지: 핀이든 건물이든 장소 카드도 같이 (핀이면 건물이 보이게 확대하면서 카드 위로)
+    if (o.lm.card) { lmCard(o.lm); if (o.pin) return lmShow(o); }
     // 레이더 랜드마크(안양역): 핀이든 건물이든 누르면 그 자리 가운데로 반경 도구 켜기 (핀도 확대하지 않음)
     // (반경 도구가 켜져 있을 때 누르면 여기까지 오지 않고 거리 재기)
     if (o.lm.radar) { radarSet(o.x, o.y, o.lm.radar, o.lm.n); if (o.pin) return; }
@@ -2026,6 +2029,14 @@
     labelG.appendChild(o.g);
     o.g.classList.remove('alive'); void o.g.getBoundingClientRect(); o.g.classList.add('alive');
     clearTimeout(o.aliveT); o.aliveT = setTimeout(() => { if (o.g) { o.g.classList.remove('alive'); labelG.insertBefore(o.g, labelG.firstChild); } }, 2700);
+    if (o.lm.card) lmShow(o);
+  }
+  // 장소 카드(아래 58%까지)에 건물이 가리지 않게: 점을 지도 높이 42% 조금 위로 옮김 (이미 그 위면 그대로). 핀이면 건물이 보일 만큼 확대도
+  function lmShow(o) {
+    const Y = Math.round(H * 0.42) - 24;
+    if (!o.pin && o.y * cam.k + cam.ty <= Y + 8) return;
+    const k = o.pin ? Math.max(fits[cur].k * 0.8, Math.min(kMax(cur), Math.max(cam.k * 1.5, o.kMax * 1.6))) : cam.k;
+    stopFollow(); flyTo({ k, tx: W / 2 - o.x * k, ty: Y - o.y * k }, 500);
   }
   function buildLabels() {
     // 신도시: 점은 항상, 이름표는 오른쪽 → 안 되면 왼쪽 → 그래도 겹치면 이름표만 숨김(확대하면 나타남)
@@ -2566,8 +2577,14 @@
   // 역 카드: 카카오 지도 장소 카드와 같은 내용 (역 이름 + 지나는 노선 색 칩 + 상세 + 🚗 + 길찾기 + 네이버·카카오 도보 + 🗺 카카오 지도 + 🚌). 그리기는 cPaint
   function subCard(s) {
     plCard(null);
-    pcEl.classList.add('sb'); sbC.s = s;
+    pcEl.classList.add('sb'); sbC.s = s; sbC.lm = null;
     cSet(sbC, cPl({ q: s.n.endsWith('역') ? s.n : s.n + '역', lat: s.lat, lng: s.lng, sw: true }));
+  }
+  // 랜드마크(HOME·자동차매매단지) 카드: 역 카드와 같은 자리·같은 모양 (맨 위는 건물 아이콘 + 이름)
+  function lmCard(m) {
+    plCard(null);
+    pcEl.classList.add('sb'); sbC.s = null; sbC.lm = m;
+    cSet(sbC, cPl({ q: m.card.q || m.n, lat: m.at[0], lng: m.at[1] }));
   }
   // ---------- 🗺 수도권 전철 노선도 창 (subway-linemap.svg: 위키미디어 공용, 퍼블릭 도메인) ----------
   // 화면 가득 띄우고 두 손가락 확대·축소, 한 손가락 끌기, 두 번 탭 확대, 휠. 휴대폰 뒤로 가기로도 닫힘 (index.html → MapView.back)
@@ -2755,7 +2772,7 @@
   // 이름 · 상세(분류·직선거리·도로명/지번·📞·카카오 상세·네이버 상세) · 🚗 예상 시간 · 길찾기 버튼 · 🚌 대중교통(네비와 같은 모양)
   // n: 카드를 새로 열 때마다 +1 (늦게 온 답이 다른 곳 카드에 그려지지 않게)
   const kkC = { n: 0, pl: null, car: null, bus: null };
-  const sbC = { n: 0, pl: null, car: null, bus: null, s: null };
+  const sbC = { n: 0, pl: null, car: null, bus: null, s: null, lm: null }; // s = 🚇 역, lm = 랜드마크(HOME·자동차매매단지)
   const cPl = p => ({ q: p.q, lat: +p.lat, lng: +p.lng, ad: p.ad || (p.addr && !/^지번 /.test(p.addr) ? p.addr : ''), cat: p.cat || '', tel: p.tel || '', url: p.url || '', kid: p.kid || '', cats: p.cats || '', road: p.road || '', jib: p.jib || '', sw: !!p.sw });
   // 새 장소: 받아 둔 🚌이 있으면 바로, 🚗 시간 계산, 상세가 모자라면 카카오에서 채움
   function cSet(C, pl) {
@@ -2922,7 +2939,11 @@
       : big ? `<div class="kb"><div class="ln">🚌 대중교통${odc ? ` <small>· ${escH(odc)}</small>` : ''}</div>${nk.busHtml(b, { name: p.q, pt: { q: p.q, lat: p.lat, lng: p.lng, st: 'ok' } })}</div>` : '';
     let links = nk && a ? nk.links(a, p) : '';
     let head, extra = '';
-    if (sb) {
+    if (sb && !C.s) {
+      const m = C.lm;
+      head = `<b>${LM_KIND[m.k][3]} ${escH(m.n)}${p.q !== m.n ? ` <small>${escH(p.q)}</small>` : ''}</b>`;
+      extra = '<button class="sb-kk" data-pcb="kk">🗺 카카오 지도에서 보기</button>';
+    } else if (sb) {
       const s = C.s, L = window.SUBWAY_DATA.L;
       head = `<b>🚇 ${escH(p.q)}</b><div class="sb-ln">${s.k.map(k => `<i style="background:${L[k][1]};color:${subInk(L[k][1])}">${escH(L[k][0])}</i>`).join('')}</div>`;
       links = links.replace(/<a class="ord-a[^"]*\bwk\b[^"]*"[^>]*>[^<]*<\/a>/g, ''); // 도보는 아래 큰 버튼으로
