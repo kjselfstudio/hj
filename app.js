@@ -6697,6 +6697,17 @@
       if (navOn('naverwalk')) w.push(`<a class="ord-a nv wk" href="${esc(naverLink('walk', a, b))}">네이버 도보</a>`);
       return w.length ? h.replace(/<\/div>$/, w.join('') + '</div>') : h;
     },
+    // 🚌 받은 대중교통 경로를 네비 사이 구간과 똑같은 모양으로: [추천|최소시간|최소환승|최소걷기] + 시간·환승·요금·도보 + 색 막대 + 단계(정류장 번호·출구·도보 버튼) + 다른 경로
+    // v = { paths, so: 정렬, open: 다른 경로 펼침 }, dest = { name, pt }. 누르는 버튼: data-ksort="time" / data-kmore
+    busHtml(v, dest) {
+      const ps = busSorted(v.paths, v.so);
+      const sort = ps.length > 1 ? `<div class="ord-sort">${BUS_SORTS.map(([s, l]) => `<button class="${v.so === s ? 'on' : ''}" data-ksort="${s}">${l}</button>`).join('')}</div>` : '';
+      return sort + routeHtml(ps[0], 0, dest) + (v.open ? ps.slice(1).map((p, i) => routeHtml(p, i + 1, dest)).join('') : '')
+        + (ps.length > 1 ? `<button class="ord-more" data-kmore>${v.open ? '접기 ▴' : `다른 경로 ${ps.length - 1}개 ▾`}</button>` : '');
+    },
+    busSort: () => busSort, // 네비에서 고른 정렬 (처음 값)
+    odsayTxt: () => ordKey('odsay') === DEFAULT_ODSAY_KEY ? `오늘 조회 ${odsayToday()}/${ODSAY_DAY}` : '',
+    fit: box => barsFit(box), // 한 줄에 안 들어가는 색 막대는 작게
   };
   function ptRow(o, which, label) {
     const p = o[which];
@@ -7545,7 +7556,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-29'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-30'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
