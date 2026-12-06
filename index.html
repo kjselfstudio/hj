@@ -1140,8 +1140,16 @@
   .bb-rec span { width: 54px; height: 54px; border-radius: 50%; background: #e5383b; transition: all .2s; }
   .bb-rec.on span { width: 30px; height: 30px; border-radius: 6px; }
   /* 세로로 들고 있으면(가로 고정이 안 될 때) 버튼을 아래 가운데에 가로로 */
-  @media (orientation: landscape) and (max-height: 480px) { .bb-ctl { gap: 3px; } .bb-ctl button, .bb-ctl .bb-sm { width: 44px; height: 44px; font-size: 18px; } .bb-ctl .bb-rec { width: 64px; height: 64px; } .bb-rec span { width: 44px; height: 44px; } .bb-rec.on span { width: 26px; height: 26px; } .bb-recl { font-size: 11px; } .bb-st b { font-size: 18px; } }
-  @media (orientation: landscape) and (max-height: 380px) { .bb-ctl { gap: 1px; top: 50%; } .bb-recw { gap: 1px; } .bb-recl { font-size: 10.5px; } .bb-ctl button, .bb-ctl .bb-sm { width: 38px; height: 38px; font-size: 16px; } .bb-ctl .bb-rec { width: 56px; height: 56px; } .bb-rec span { width: 38px; height: 38px; } .bb-rec.on span { width: 22px; height: 22px; } }
+  /* 🔍 돋보기·🪞 거울 묶음: 세로 화면은 같은 줄(묶음 없이), 가로 화면은 왼쪽 가운데로 (오른쪽이 닫기 버튼과 겹치지 않게) */
+  .bb-side { display: contents; }
+  #bb.recing .bb-ctl .bb-hrec { display: none; } /* 녹화 중: 🎤 음성 · ⏺ 녹화 · 🌙 화면 보호만 */
+  @media (orientation: landscape) {
+    .bb-ctl { top: 28px; bottom: 0; transform: none; justify-content: center; pointer-events: none; } /* 위아래 가운데 (transform 없이: 왼쪽 묶음이 화면 기준으로 자리 잡게) */
+    .bb-ctl > * { pointer-events: auto; }
+    .bb-side { position: fixed; left: calc(14px + env(safe-area-inset-left)); top: calc(50% + 28px); transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  }
+  @media (orientation: landscape) and (max-height: 480px) { .bb-ctl, .bb-side { gap: 8px; } .bb-ctl button, .bb-ctl .bb-sm { width: 44px; height: 44px; font-size: 18px; } .bb-ctl .bb-rec { width: 64px; height: 64px; } .bb-rec span { width: 44px; height: 44px; } .bb-rec.on span { width: 26px; height: 26px; } .bb-recl { font-size: 11px; } .bb-st b { font-size: 18px; } }
+  @media (orientation: landscape) and (max-height: 380px) { .bb-ctl { top: 44px; } .bb-ctl, .bb-side { gap: 4px; } .bb-side { top: 50%; } .bb-recw { gap: 1px; } .bb-recl { font-size: 10.5px; } .bb-ctl button, .bb-ctl .bb-sm { width: 38px; height: 38px; font-size: 16px; } .bb-ctl .bb-rec { width: 56px; height: 56px; } .bb-rec span { width: 38px; height: 38px; } .bb-rec.on span { width: 22px; height: 22px; } }
   @media (orientation: portrait) and (max-width: 440px) { .bb-ctl { gap: 6px; } .bb-ctl button, .bb-ctl .bb-sm { width: 46px; height: 46px; font-size: 19px; } .bb-ctl .bb-rec { width: 66px; height: 66px; } .bb-rec span { width: 46px; height: 46px; } .bb-rec.on span { width: 26px; height: 26px; } }
   @media (orientation: portrait) and (max-width: 380px) { .bb-ctl { gap: 3px; } .bb-recl { font-size: 11px; } }
   /* 화면 보호: 검은 화면에 작은 ● REC만 (1분마다 자리를 옮겨 화면 자국 방지). 누르면 돌아옴 */
@@ -1794,10 +1802,14 @@
   <div class="bb-ctl">
     <div class="bb-recw"><button class="bb-sm" data-bb="mic" id="bbMic" title="음성 포함 켜기·끄기">🎤</button><b class="bb-recl" data-bb="mic" id="bbMicL">음성 포함</b></div>
     <div class="bb-recw"><button class="bb-rec" data-bb="rec" id="bbRec" title="녹화 시작·정지"><span></span></button><b class="bb-recl" id="bbRecL">녹화 시작</b></div>
-    <div class="bb-recw"><button class="bb-sm" data-bb="list" title="녹화 목록">📂</button><b class="bb-recl" data-bb="list">녹화 목록</b></div>
     <div class="bb-recw"><button class="bb-sm" data-bb="dim" title="화면 보호 (화면을 검게, 녹화는 계속)">🌙</button><b class="bb-recl" data-bb="dim">화면 보호</b></div>
-    <div class="bb-recw"><button class="bb-sm" data-bb="mag" title="돋보기 (작은 글씨 크게 보기)">🔍</button><b class="bb-recl" data-bb="mag">돋보기</b></div>
-    <div class="bb-recw"><button class="bb-sm" data-bb="mir" title="거울 (앞 카메라로 얼굴 보기)">🪞</button><b class="bb-recl" data-bb="mir">거울</b></div>
+    <!-- 녹화 중에는 숨김 (bb-hrec): 녹화 목록·돋보기·거울 -->
+    <div class="bb-recw bb-hrec"><button class="bb-sm" data-bb="list" title="녹화 목록">📂</button><b class="bb-recl" data-bb="list">녹화 목록</b></div>
+    <!-- 돋보기·거울: 세로 화면은 같은 줄, 가로 화면은 왼쪽 가운데로 따로 (오른쪽 버튼이 닫기와 겹치지 않게) -->
+    <div class="bb-side bb-hrec">
+      <div class="bb-recw"><button class="bb-sm" data-bb="mag" title="돋보기 (작은 글씨 크게 보기)">🔍</button><b class="bb-recl" data-bb="mag">돋보기</b></div>
+      <div class="bb-recw"><button class="bb-sm" data-bb="mir" title="거울 (앞 카메라로 얼굴 보기)">🪞</button><b class="bb-recl" data-bb="mir">거울</b></div>
+    </div>
 
   </div>
   <div class="bb-msg" id="bbMsg" hidden></div>
@@ -1995,11 +2007,12 @@
     <details><summary>🎥 블박 <small>휴대폰 블랙박스</small></summary><ul>
       <li>휴대폰 뒤 카메라로 녹화해요. 가운데 <b>● 녹화 시작</b>을 누르면 시작, 다시 누르면 멈춰요.</li>
       <li>영상 아래에 <b>날짜·시간 · 속도 · 위치</b>가 글자로 새겨져요. 10분씩 나눠 저장돼요.</li>
-      <li><b>🎤 음성 포함</b>: 소리도 같이 녹음할지 켜고 꺼요.</li>
-      <li><b>📂 녹화 목록</b>: 찍은 영상을 보고, 남겨야 할 영상은 <b>🖼 갤러리로 이동</b>하세요(자동으로 안 지워져요).</li>
+      <li><b>🎤 음성 포함</b>: 소리도 같이 녹음할지 켜고 꺼요. 녹화 중에도 누르면 바로 적용돼요(끈 동안만 소리 없이 저장).</li>
       <li><b>🌙 화면 보호</b>: 화면만 검게 하고 녹화는 계속돼요. 화면을 누르면 돌아와요.</li>
-      <li><b>🔍 돋보기</b>: 작은 글씨를 2x·4x·6x·8x·10x로 크게 봐요. 글씨에서 15cm쯤 떨어져서 보고, 화면을 누르면 그 자리에 초점을 맞춰요. 🔄 렌즈(뒤 카메라 고르기, 처음엔 초광각이 아닌 기본 카메라 — 이름이 camera 0 또는 camera2 0인 렌즈, 없으면 렌즈 2. 창에 렌즈 이름이 같이 보여요) · 💡 손전등 · ⏸ 멈춤(카메라로 고화질 사진을 찍어 멈춤, 두 손가락으로 더 키우기) · 📷 사진(보이는 그대로 갤러리 → 다운로드 폴더) · ◐ 또렷하게(글씨 진하게). 왼쪽 위 작은 글은 이 폰에서 되는 기능이에요. 녹화 중에는 녹화를 멈추고 열려요.</li>
-      <li><b>🪞 거울</b>(돋보기 옆): 앞 카메라를 켜서 거울처럼 좌우를 뒤집어 보여 줘요. 1x·1.5x·2x·3x(바꾸면 기억), 두 손가락으로 더 키우기, 화면을 누르면 그 자리에 초점. 💡 조명: 화면 가장자리를 하얗게 밝혀 어두운 차 안에서 얼굴을 비춰요. ☀ 밝게: 어두운 영상을 밝게 보정해요. 녹화 중에는 녹화를 멈추고 열리고, 닫으면 블박 카메라가 다시 켜져요.</li>
+      <li><b>📂 녹화 목록</b>: 찍은 영상을 보고, 남겨야 할 영상은 <b>🖼 갤러리로 이동</b>하세요(자동으로 안 지워져요).</li>
+      <li>녹화 중에는 <b>🎤 음성 · ● 녹화 · 🌙 화면 보호</b>만 보여요. 녹화를 멈추면 📂 녹화 목록 · 🔍 돋보기 · 🪞 거울이 다시 나와요. 가로 화면에서는 돋보기·거울이 왼쪽에 있어요.</li>
+      <li><b>🔍 돋보기</b>: 작은 글씨를 2x·4x·6x·8x·10x로 크게 봐요. 글씨에서 15cm쯤 떨어져서 보고, 화면을 누르면 그 자리에 초점을 맞춰요. 🔄 렌즈(뒤 카메라 고르기, 처음엔 초광각이 아닌 기본 카메라 — 이름이 camera 0 또는 camera2 0인 렌즈, 없으면 렌즈 2. 창에 렌즈 이름이 같이 보여요) · 💡 손전등 · ⏸ 멈춤(카메라로 고화질 사진을 찍어 멈춤, 두 손가락으로 더 키우기) · 📷 사진(보이는 그대로 갤러리 → 다운로드 폴더) · ◐ 또렷하게(글씨 진하게). 왼쪽 위 작은 글은 이 폰에서 되는 기능이에요. 녹화를 멈춘 상태에서 열 수 있어요.</li>
+      <li><b>🪞 거울</b>(돋보기 옆): 앞 카메라를 켜서 거울처럼 좌우를 뒤집어 보여 줘요. 1x·1.5x·2x·3x(바꾸면 기억), 두 손가락으로 더 키우기, 화면을 누르면 그 자리에 초점. 💡 조명: 화면 가장자리를 하얗게 밝혀 어두운 차 안에서 얼굴을 비춰요. ☀ 밝게: 어두운 영상을 밝게 보정해요. 녹화를 멈춘 상태에서 열 수 있고, 닫으면 블박 카메라가 다시 켜져요.</li>
       <li>저장 공간이 차면 오래된 영상부터 지워져요. 화질·저장 용량은 설정 <b>🎥 블박</b>에서 바꿔요.</li>
     </ul><p class="gd-tip">💡 가로로 두면 더 넓게 찍혀요. 녹화 중에 뒤로 가기를 누르면 실수로 멈추지 않게 한 번 물어봐요.</p></details>
 
@@ -2013,6 +2026,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-69" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-71" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
