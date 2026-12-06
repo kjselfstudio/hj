@@ -1067,6 +1067,8 @@
   .adb-f span { display: block; font-size: 13.5px; font-weight: 800; margin-bottom: 4px; }
   .adb-f span i { font-style: normal; color: var(--accent); }
   .adb-f small { font-weight: 600; color: var(--muted); font-size: 11.5px; }
+  .adb-ck { font-size: 12px; font-weight: 800; } .adb-ck.ok { color: #1f9d55; } .adb-ck.bad { color: var(--bad); }
+  .adb-f input.bad { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad) inset; }
   .adb-f input { font-family: ui-monospace, monospace; font-size: 17px; padding: 10px 12px; }
   .adb-cmd { margin: 0; padding: 10px 12px; border-radius: 10px; background: #0c0d0c; color: #e9ece9; font: 600 13.5px/1.6 ui-monospace, monospace; white-space: pre-wrap; word-break: break-all; }
   .adb-cmd .pr { color: #2fd37a; } .adb-cmd .dim { color: #8a948c; font-family: inherit; font-weight: 500; }
@@ -1144,7 +1146,11 @@
   /* 화면 보호: 검은 화면에 작은 ● REC만 (1분마다 자리를 옮겨 화면 자국 방지). 누르면 돌아옴 */
   .bb-dim { position: absolute; inset: 0; z-index: 6; background: #000; cursor: pointer; }
   /* 🔍 돋보기 */
-  .mag { position: absolute; inset: 0; z-index: 10; background: #000; overflow: hidden; }
+  .mag { position: fixed; inset: 0; z-index: 1000; background: #000; color: #fff; overflow: hidden; }
+  .mag-tools .big span { width: 66px; height: 66px; font-size: 27px; }
+  .mag.cap .mag-zm button { min-width: 50px; font-size: 19px; }
+  @media (orientation: landscape) { .mag.cap .mag-zm button { height: 38px; } }
+  .mag-tools .use span { background: #1f9d55; border-color: #1f9d55; }
   .mag-view { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
   .mag-view video, .mag-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: center; }
   .mag-view [hidden] { display: none; }
@@ -1787,25 +1793,6 @@
 
   </div>
   <div class="bb-msg" id="bbMsg" hidden></div>
-  <div class="mag" id="bbMag" hidden>
-    <div class="mag-view" id="magView"><video id="magVid" muted playsinline autoplay></video><canvas id="magCv" hidden></canvas><i class="mag-ring" id="magRing" hidden></i></div>
-    <div class="mag-hint" id="magHint">글씨에서 <b>15cm</b>쯤 떨어져서 보세요<br>화면을 누르면 그 자리에 초점을 맞춰요</div>
-    <div class="mag-msg" id="magMsg" hidden></div>
-    <div class="mag-cap" id="magCap"></div>
-    <div class="mag-lens" id="magLens" hidden><div class="mag-lh"><b>🔄 렌즈 고르기</b><button data-mag="lensx">✕</button></div><p>글씨가 가장 또렷하게 보이는 렌즈를 고르세요. 고른 렌즈는 기억해요.</p><div id="magLensL"></div></div>
-    <button class="bb-exit" data-mag="close" title="돋보기 닫기">닫기</button>
-    <div class="mag-bar">
-      <div class="mag-zm"><button data-mag="z" data-z="2">2x</button><button data-mag="z" data-z="4">4x</button><button data-mag="z" data-z="6">6x</button><button data-mag="z" data-z="8">8x</button><button data-mag="z" data-z="10">10x</button></div>
-      <div class="mag-tools">
-        <button data-mag="lens" id="magLensBtn" hidden><span>🔄</span><b>렌즈</b></button>
-        <button data-mag="torch" id="magTorch"><span>💡</span><b>손전등</b></button>
-        <button data-mag="freeze" id="magFreeze"><span>⏸</span><b>멈춤</b></button>
-        <button data-mag="shot" class="shot"><span>📷</span><b>사진</b></button>
-        <button data-mag="sharp" id="magSharp"><span>◐</span><b>또렷하게</b></button>
-      </div>
-    </div>
-    <i class="mag-flash" id="magFlash"></i>
-  </div>
   <div class="bb-dim" id="bbDim" hidden><span id="bbDimT"></span></div>
   <div class="bb-dimpop bb-rot" id="bbRot" hidden><span class="rot-ph">📱</span><b>가로로 사용하시길 추천드려요</b><p>더 넓게 찍히고 버튼도 옆으로 비켜나요</p><i id="bbRotN">5</i></div>
   <div class="bb-dimpop" id="bbDimPop" hidden><b id="bbDimPopT">🌙 화면 보호 실행 중입니다</b><p class="ok" id="bbDimPopR">녹화는 정상 진행됩니다</p><p id="bbDimPopH">화면 보호 중지는 아무 곳이나 터치해 주세요</p><i id="bbDimPopN">5</i></div>
@@ -1865,6 +1852,30 @@
 </dialog>
 
 <!-- 🔧 adb 7777 (네비 저장칸 5번 자리): 다른 폰 무선 디버깅 화면 사진 → 숫자 읽기 → Termux 명령어 복사 -->
+<!-- 🔍 돋보기 카메라: 블박 돋보기 + adb·OCR 📷 사진 찍기에서 같이 씀 (화면 맨 위에 덮음) -->
+<div class="mag" id="bbMag" hidden>
+  <div class="mag-view" id="magView"><video id="magVid" muted playsinline autoplay></video><canvas id="magCv" hidden></canvas><i class="mag-ring" id="magRing" hidden></i></div>
+  <div class="mag-hint" id="magHint">글씨에서 <b>15cm</b>쯤 떨어져서 보세요<br>화면을 누르면 그 자리에 초점을 맞춰요</div>
+  <div class="mag-msg" id="magMsg" hidden></div>
+  <div class="mag-cap" id="magCap"></div>
+  <div class="mag-lens" id="magLens" hidden><div class="mag-lh"><b>🔄 렌즈 고르기</b><button data-mag="lensx">✕</button></div><p>글씨가 가장 또렷하게 보이는 렌즈를 고르세요. 고른 렌즈는 기억해요.</p><div id="magLensL"></div></div>
+  <button class="bb-exit" data-mag="close" title="돋보기 닫기">닫기</button>
+  <div class="mag-bar">
+    <div class="mag-zm"><button data-mag="z" data-z="1" id="magZ1" hidden>1x</button><button data-mag="z" data-z="2">2x</button><button data-mag="z" data-z="4">4x</button><button data-mag="z" data-z="6">6x</button><button data-mag="z" data-z="8">8x</button><button data-mag="z" data-z="10">10x</button></div>
+    <div class="mag-tools">
+      <button data-mag="lens" id="magLensBtn" hidden><span>🔄</span><b>렌즈</b></button>
+      <button data-mag="torch" id="magTorch"><span>💡</span><b>손전등</b></button>
+      <button data-mag="freeze" id="magFreeze"><span>⏸</span><b>멈춤</b></button>
+      <button data-mag="shot" class="shot" id="magShotBtn"><span>📷</span><b>사진</b></button>
+      <button data-mag="cap" class="shot big" id="magCapBtn" hidden><span>📷</span><b>찍기</b></button>
+      <button data-mag="retake" id="magRetake" hidden><span>↺</span><b>다시 찍기</b></button>
+      <button data-mag="use" class="use" id="magUse" hidden><span>✅</span><b>이 사진으로 읽기</b></button>
+      <button data-mag="sharp" id="magSharp"><span>◐</span><b>또렷하게</b></button>
+    </div>
+  </div>
+  <i class="mag-flash" id="magFlash"></i>
+</div>
+
 <dialog id="adbDlg" class="guide adb-dlg">
   <div class="gd-head"><b>🔧 adb 7777 명령어</b><button class="btn primary" id="adbX">닫기</button></div>
   <div class="adb-body">
@@ -1877,9 +1888,9 @@
     </div>
     <div class="adb-act shot"><button class="btn primary" id="adbAgain">📷 사진 찍기</button><button class="btn" id="adbGal">🖼 사진 고르기</button></div>
     <div class="ord-msg" id="adbMsg" hidden></div>
-    <label class="adb-f"><span><i>①</i> 화면 위쪽 IP 주소 및 포트 <small>연결</small></span><input id="adbConn" inputmode="decimal" autocomplete="off" placeholder="192.168.0.33:46701"></label>
-    <label class="adb-f"><span><i>②</i> 팝업의 6자리 코드 <small>페어링</small></span><input id="adbCode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="036610"></label>
-    <label class="adb-f"><span><i>③</i> 팝업 아래쪽 IP 주소 및 포트 <small>페어링</small></span><input id="adbPair" inputmode="decimal" autocomplete="off" placeholder="192.168.0.33:35201"></label>
+    <label class="adb-f"><span><i>①</i> 화면 위쪽 IP 주소 및 포트 <small>연결 · 포트 5자리</small> <b class="adb-ck" id="adbConnCk"></b></span><input id="adbConn" inputmode="decimal" autocomplete="off" placeholder="192.168.0.33:46701"></label>
+    <label class="adb-f"><span><i>②</i> 팝업의 6자리 코드 <small>페어링</small> <b class="adb-ck" id="adbCodeCk"></b></span><input id="adbCode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="036610"></label>
+    <label class="adb-f"><span><i>③</i> 팝업 아래쪽 IP 주소 및 포트 <small>페어링 · 포트 5자리</small> <b class="adb-ck" id="adbPairCk"></b></span><input id="adbPair" inputmode="decimal" autocomplete="off" placeholder="192.168.0.33:35201"></label>
     <pre class="adb-cmd" id="adbCmd"></pre>
     <p class="adb-what" id="adbWhat"></p>
     <div class="adb-act"><button class="btn primary" id="adbGo" disabled>▶ Termux로 실행</button><button class="btn" id="adbCp" disabled>📋 복사만</button></div>
@@ -1967,8 +1978,8 @@
       <li>주소 칸을 누르면 주소 검색 창이 열려요(내 위치 · 즐겨찾기 · 최근 검색).</li>
       <li>길찾기 버튼을 누르면 카카오·네이버·티맵으로 바로 안내해요. 보일 앱은 설정 <b>🧭 길찾기 버튼</b>에서 골라요.</li>
       <li><b>💾 저장</b>으로 오더를 저장칸(3개)에 넣고, 칸을 누르면 다시 불러와요. <b>↻</b>는 시간 다시 계산, <b>전체삭제</b>는 모두 지우기.</li>
-      <li><b>🔤 OCR</b>(저장칸 3번 옆): 사진을 찍거나 갤러리에서 고르면 사진 속 글자를 읽어요. 읽은 글자는 고칠 수 있고, <b>📋 전체 복사</b> 또는 아래 줄을 눌러 그 줄만 복사해요. 휴대폰 안에서만 읽어요(처음 한 번은 읽기 자료를 받아요).</li>
-      <li><b>🔧 adb</b>(저장칸 맨 끝): 다른 폰의 무선 디버깅 화면(페어링 팝업을 띄운 채)을 카메라로 찍으면 숫자를 읽어요. <b>▶ Termux로 실행</b> → 공유 창에서 Termux를 고르면 페어링·연결·7777이 저절로 돼요(처음 한 번은 창 맨 위 <b>Termux 준비</b>를 해 두세요). 두 폰은 같은 와이파이(또는 핫스팟)여야 해요.</li>
+      <li><b>🔤 OCR</b>(저장칸 3번 옆): 사진을 찍거나 갤러리에서 고르면 사진 속 글자를 읽어요. <b>📷 사진 찍기</b>는 돋보기 카메라(렌즈 2 기본, 🔄 렌즈 고르기, 1x~10x)로 찍고 <b>✅ 이 사진으로 읽기</b>를 누르면 화면에 보이는 부분을 읽어요. 읽은 글자는 고칠 수 있고, <b>📋 전체 복사</b> 또는 아래 줄을 눌러 그 줄만 복사해요. 휴대폰 안에서만 읽어요(처음 한 번은 읽기 자료를 받아요).</li>
+      <li><b>🔧 adb</b>(저장칸 맨 끝): 다른 폰의 무선 디버깅 화면(페어링 팝업을 띄운 채)을 카메라로 찍으면 숫자를 읽어요. <b>📷 사진 찍기</b>는 돋보기 카메라로 찍어요(렌즈 2 기본, 렌즈 고르기). <b>▶ Termux로 실행</b> → 공유 창에서 Termux를 고르면 페어링·연결·7777이 저절로 돼요(처음 한 번은 창 맨 위 <b>Termux 준비</b>를 해 두세요). 두 폰은 같은 와이파이(또는 핫스팟)여야 해요.</li>
     </ul></details>
 
     <details><summary>🎥 블박 <small>휴대폰 블랙박스</small></summary><ul>
@@ -1977,7 +1988,7 @@
       <li><b>🎤 음성 포함</b>: 소리도 같이 녹음할지 켜고 꺼요.</li>
       <li><b>📂 녹화 목록</b>: 찍은 영상을 보고, 남겨야 할 영상은 <b>🖼 갤러리로 이동</b>하세요(자동으로 안 지워져요).</li>
       <li><b>🌙 화면 보호</b>: 화면만 검게 하고 녹화는 계속돼요. 화면을 누르면 돌아와요.</li>
-      <li><b>🔍 돋보기</b>: 작은 글씨를 2x·4x·6x·8x·10x로 크게 봐요. 글씨에서 15cm쯤 떨어져서 보고, 화면을 누르면 그 자리에 초점을 맞춰요. 🔄 렌즈(뒤 카메라 고르기) · 💡 손전등 · ⏸ 멈춤(카메라로 고화질 사진을 찍어 멈춤, 두 손가락으로 더 키우기) · 📷 사진(보이는 그대로 갤러리 → 다운로드 폴더) · ◐ 또렷하게(글씨 진하게). 왼쪽 위 작은 글은 이 폰에서 되는 기능이에요. 녹화 중에는 녹화를 멈추고 열려요.</li>
+      <li><b>🔍 돋보기</b>: 작은 글씨를 2x·4x·6x·8x·10x로 크게 봐요. 글씨에서 15cm쯤 떨어져서 보고, 화면을 누르면 그 자리에 초점을 맞춰요. 🔄 렌즈(뒤 카메라 고르기, 처음엔 렌즈 2) · 💡 손전등 · ⏸ 멈춤(카메라로 고화질 사진을 찍어 멈춤, 두 손가락으로 더 키우기) · 📷 사진(보이는 그대로 갤러리 → 다운로드 폴더) · ◐ 또렷하게(글씨 진하게). 왼쪽 위 작은 글은 이 폰에서 되는 기능이에요. 녹화 중에는 녹화를 멈추고 열려요.</li>
       <li>저장 공간이 차면 오래된 영상부터 지워져요. 화질·저장 용량은 설정 <b>🎥 블박</b>에서 바꿔요.</li>
     </ul><p class="gd-tip">💡 가로로 두면 더 넓게 찍혀요. 녹화 중에 뒤로 가기를 누르면 실수로 멈추지 않게 한 번 물어봐요.</p></details>
 
@@ -1991,6 +2002,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-64" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-66" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

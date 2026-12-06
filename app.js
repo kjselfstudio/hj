@@ -5090,7 +5090,7 @@
   // 🔍 돋보기 상태 (z: 고른 배율, hw: 카메라가 직접 키운 배율, css: 화면에서 더 키운 배율, pz: 멈춘 화면을 손가락으로 키우고 옮긴 것)
   //   ic: 고화질 사진 찍기(ImageCapture), dev: 고른 렌즈(없으면 기본 뒤 카메라), devs: 뒤 카메라 목록
   const mag = { on: false, busy: false, grabbing: false, stream: null, track: null, ic: null, z: [2, 4, 6, 8, 10].includes(+store.str('mag.z', '2')) ? +store.str('mag.z', '2') : 2, hw: 1, css: 2, fz: 2,
-    dev: store.str('mag.dev', ''), devs: [],
+    dev: store.str('mag.dev', ''), devs: [], mode: 'bb', capRes: null, capOut: null, // mode: 'bb' 블박 돋보기 / 'cap' adb·OCR 사진 찍기
     torch: false, frozen: false, sharp: store.str('mag.sharp', '0') === '1', pz: { s: 1, x: 0, y: 0 }, msgT: null, hintT: null, afT: null, ringT: null };
   const BB_SENT_MS = 30 * 60000; // 갤러리로 보낸 영상의 앱 안 원본은 30분 뒤 지움 (그 사이 갤러리에 들어왔는지 확인할 수 있게)
   // 화면 보호 자동: 0 = 끄기(기본), 60 = 1분, 180 = 3분 동안 안 만지면
@@ -5745,7 +5745,10 @@
     const t = $('#magTorch'); t.hidden = !!mag.track && !magCaps().torch; t.classList.toggle('on', mag.torch);
     const f = $('#magFreeze'); f.classList.toggle('on', mag.frozen);
     $('span', f).textContent = mag.frozen ? '▶' : '⏸'; $('b', f).textContent = mag.frozen ? '다시 보기' : '멈춤';
-    $('#magSharp').classList.toggle('on', mag.sharp); el.classList.toggle('sharp', mag.sharp);
+    const cap = mag.mode === 'cap'; // adb·OCR 📷 사진 찍기: 찍기 → 이 사진으로 읽기 / 다시 찍기
+    $('#magSharp').classList.toggle('on', mag.sharp); el.classList.toggle('sharp', mag.sharp && !cap);
+    $('#magSharp').hidden = f.hidden = $('#magShotBtn').hidden = cap; $('#magZ1').hidden = !cap;
+    $('#magCapBtn').hidden = !cap || mag.frozen; $('#magRetake').hidden = $('#magUse').hidden = !cap || !mag.frozen;
     const ln = $('#magLensBtn'), i = magDevIdx();
     ln.hidden = mag.devs.length < 2; $('b', ln).textContent = i >= 0 ? `렌즈 ${i + 1}` : '렌즈';
     ln.classList.toggle('on', !$('#magLens').hidden);
@@ -5781,19 +5784,23 @@
   }
   // 카메라 켜기 (고른 렌즈가 있으면 그것, 없으면 폰의 기본 뒤 카메라). 4K로 달라고 함
   async function magStart() {
-    magStop(); mag.torch = false;
+    magStop(); mag.torch = false; mag.devFail = null;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('이 브라우저에서는 카메라를 쓸 수 없어요.');
     const gum = c => navigator.mediaDevices.getUserMedia({ video: c });
     const size = { width: { ideal: 3840 }, height: { ideal: 2160 } }, dflt = { ...size, facingMode: { ideal: 'environment' } };
-    const want = mag.dev ? { ...size, deviceId: { exact: mag.dev } } : dflt;
+    // 기본 렌즈: 고른 렌즈가 없으면 렌즈 2 (친구 폰에서 글씨가 가장 또렷했던 렌즈). 뒤 카메라가 하나뿐이면 폰의 기본
+    let devId = mag.dev;
+    if (!devId) { await magDevs(); if (mag.devs.length >= 2) devId = mag.devs[1].deviceId; }
+    const want = devId ? { ...size, deviceId: { exact: devId } } : dflt;
     let s;
     try { s = await gum({ ...want, zoom: true }); } // zoom: true → 폰 카메라 확대를 쓸 수 있게
     catch (e) {
       if (e && e.name === 'NotAllowedError') throw e;
       try { s = await gum(want); }
-      catch (e2) { // 고른 렌즈가 없어졌으면 기본으로
-        if (!mag.dev || (e2 && e2.name === 'NotAllowedError')) throw e2;
-        mag.dev = ''; store.set('mag.dev', ''); s = await gum(dflt);
+      catch (e2) { // 고른 렌즈(또는 렌즈 2)를 못 쓰면 폰의 기본 뒤 카메라로
+        if (!devId || (e2 && e2.name === 'NotAllowedError')) throw e2;
+        if (mag.dev) { mag.dev = ''; store.set('mag.dev', ''); }
+        mag.devFail = devId; s = await gum(dflt);
       }
     }
     if (!mag.on) { s.getTracks().forEach(t => t.stop()); return false; } // 기다리는 사이 닫음
@@ -5819,14 +5826,25 @@
     mag.busy = true;
     try {
       try { await bb.camP; } catch {}
-      mag.on = true; mag.frozen = false; mag.torch = false; mag.track = null; mag.pz = { s: 1, x: 0, y: 0 }; mag.hw = 1; mag.css = mag.z;
       bbCamStop(); bbDimOff();
-      const el = $('#bbMag'); el.hidden = false; $('#magLens').hidden = true; $('#magCap').textContent = '';
-      $('#magCv').hidden = true; magVid().hidden = false;
-      magXf(); magHint(); magMsg(''); magPaint(); histSync();
+      magShow('bb');
       await magStart();
     } catch (e) { magMsg('⚠ 카메라를 켜지 못했어요\n' + bbErrText(e), 6000); }
     finally { mag.busy = false; magPaint(); }
+  }
+  // 화면 띄우기. mode: 'bb' 블박 돋보기 / 'cap' adb·OCR 사진 찍기 (배율은 따로 기억: 찍기는 처음 1x)
+  const MAG_ZS = { bb: [2, 4, 6, 8, 10], cap: [1, 2, 4, 6, 8, 10] };
+  const magZKey = () => mag.mode === 'cap' ? 'mag.zc' : 'mag.z';
+  function magShow(mode) {
+    mag.mode = mode;
+    const z = +store.str(magZKey(), mode === 'cap' ? '1' : '2'); mag.z = MAG_ZS[mode].includes(z) ? z : MAG_ZS[mode][0];
+    mag.on = true; mag.frozen = false; mag.torch = false; mag.track = null; mag.pz = { s: 1, x: 0, y: 0 }; mag.hw = 1; mag.css = mag.z;
+    const el = $('#bbMag'); el.hidden = false; el.classList.toggle('cap', mode === 'cap');
+    $('#magLens').hidden = true; $('#magCap').textContent = '';
+    $('#magHint').innerHTML = mode === 'cap' ? '읽을 글자가 화면에 <b>다 들어오게</b> 맞추고 <b>📷 찍기</b><br>화면을 누르면 그 자리에 초점을 맞춰요'
+      : '글씨에서 <b>15cm</b>쯤 떨어져서 보세요<br>화면을 누르면 그 자리에 초점을 맞춰요';
+    $('#magCv').hidden = true; magVid().hidden = false;
+    magXf(); magHint(); magMsg(''); magPaint(); histSync();
   }
   function magClose(fromHistory) {
     if (!mag.on) return;
@@ -5835,10 +5853,28 @@
     magStop();
     const el = $('#bbMag'); if (el) el.hidden = true;
     if (!fromHistory) histSync();
+    if (mag.mode === 'cap') { const r = mag.capRes; mag.capRes = null; if (r) r(mag.capOut || null); mag.capOut = null; return; }
     if (bb.open && !document.hidden) bbCam().then(() => { bbMsg(''); bbPaint(); }).catch(e => bbMsg('⚠ ' + bbErrText(e)));
   }
+  // 📷 adb·OCR 사진 찍기: 돋보기 카메라로 찍어 화면에 보이는 부분을 그림 파일(Blob)로 돌려줌
+  //   닫거나 뒤로 가면 null, 카메라를 못 켜면 'nocam' (그때는 폰 카메라 앱으로)
+  function magCapture() {
+    if (mag.on || mag.busy) return Promise.resolve(null);
+    return new Promise(async res => {
+      mag.capRes = res; mag.capOut = null; mag.busy = true;
+      try { magShow('cap'); await magStart(); }
+      catch (e) { console.warn('magCapture', e); mag.capOut = 'nocam'; magClose(); }
+      finally { mag.busy = false; if (mag.on) magPaint(); }
+    });
+  }
+  // ✅ 이 사진으로 읽기: 멈춘 고화질 사진에서 화면에 보이는 부분만 잘라서
+  function magUse() {
+    const src = $('#magCv'); if (!mag.frozen || !src.width) return;
+    const cv = magCrop(src, false);
+    cv.toBlob(b => { cv.width = cv.height = 0; mag.capOut = b || null; magClose(); }, 'image/jpeg', 0.95);
+  }
   async function magZoom(z) {
-    mag.z = z; store.set('mag.z', String(z));
+    mag.z = z; store.set(magZKey(), String(z));
     const c = magCaps(); let hw = 1;
     if (mag.track && c.zoom && c.zoom.max > 1) {
       hw = Math.max(c.zoom.min || 1, Math.min(z, c.zoom.max));
@@ -5857,7 +5893,7 @@
     const p = $('#magLens');
     if (!p.hidden) { p.hidden = true; magPaint(); return; }
     const cur = magDevIdx();
-    $('#magLensL').innerHTML = mag.devs.map((d, i) => `<button data-mag="dev" data-dev="${esc(d.deviceId)}" class="${i === cur ? 'on' : ''}">렌즈 ${i + 1}${i === 0 ? ' <small>(보통 기본 렌즈)</small>' : ''}</button>`).join('');
+    $('#magLensL').innerHTML = mag.devs.map((d, i) => `<button data-mag="dev" data-dev="${esc(d.deviceId)}" class="${i === cur ? 'on' : ''}">렌즈 ${i + 1}${i === 1 ? ' <small>(기본)</small>' : ''}</button>`).join('');
     p.hidden = false; magPaint();
   }
   async function magLensPick(id) {
@@ -5869,7 +5905,7 @@
     try {
       if (await magStart()) {
         const i = magDevIdx();
-        magMsg(mag.dev !== id ? '⚠ 그 렌즈는 쓸 수 없어서 기본 렌즈로 돌아왔어요' : `🔄 렌즈 ${i + 1}로 바꿨어요\n글씨가 가장 또렷한 렌즈를 쓰세요`, 3000);
+        magMsg(mag.devFail === id ? '⚠ 그 렌즈는 쓸 수 없어서 폰의 기본 렌즈로 돌아왔어요' : `🔄 렌즈 ${i + 1}로 바꿨어요\n글씨가 가장 또렷한 렌즈를 쓰세요`, 3000);
       }
     }
     catch (e) { magMsg('⚠ 렌즈를 바꾸지 못했어요\n' + bbErrText(e), 5000); }
@@ -5962,8 +5998,22 @@
       r.cv.width = r.cv.height = 0;
       mag.frozen = true; mag.fz = mag.z; cv.hidden = false; magVid().hidden = true;
       mag.pz = { s: 1, x: 0, y: 0 }; magXf(); magPaint();
-      magMsg((r.hq ? '⏸ 고화질 사진으로 멈췄어요' : '⏸ 화면을 멈췄어요') + '\n두 손가락으로 더 키울 수 있어요', 2200);
+      magMsg(mag.mode === 'cap' ? '글씨가 또렷하면 ✅ 이 사진으로 읽기\n흐리면 ↺ 다시 찍기'
+        : (r.hq ? '⏸ 고화질 사진으로 멈췄어요' : '⏸ 화면을 멈췄어요') + '\n두 손가락으로 더 키울 수 있어요', 2500);
     } finally { mag.grabbing = false; }
+  }
+  // 지금 화면에 보이는 부분만 잘라 새 그림판으로 (작게 잘렸으면 보기 좋게 키움). fx: ◐ 글씨 진하게도 넣을지
+  function magCrop(src, fx) {
+    const sw = src.width, sh = src.height;
+    const r = $('#magView').getBoundingClientRect(), k = Math.max(r.width / sw, r.height / sh) * mag.css * mag.pz.s;
+    const w = r.width / k, h = r.height / k, x = sw / 2 + (-r.width / 2 - mag.pz.x) / k, y = sh / 2 + (-r.height / 2 - mag.pz.y) / k;
+    const up = Math.min(3, Math.max(1, 1600 / Math.max(w, h)));
+    const cv = document.createElement('canvas'); cv.width = Math.round(w * up); cv.height = Math.round(h * up);
+    const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
+    g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
+    if (fx) g.filter = MAG_FX;
+    g.drawImage(src, x, y, w, h, 0, 0, cv.width, cv.height);
+    return cv;
   }
   // 📷 사진: 지금 화면에 보이는 그대로(키운 부분만) 잘라서 다운로드 폴더로 → 갤러리에서 보임
   //   멈춘 화면이면 그 사진에서, 아니면 지금 고화질로 한 장 찍어서
@@ -5977,15 +6027,7 @@
       try { const r = await magGrab(); if (r) src = tmp = r.cv; } finally { mag.grabbing = false; }
       if (!src || !mag.on) return;
     }
-    const sw = src.width, sh = src.height;
-    const r = $('#magView').getBoundingClientRect(), k = Math.max(r.width / sw, r.height / sh) * mag.css * mag.pz.s;
-    const w = r.width / k, h = r.height / k, x = sw / 2 + (-r.width / 2 - mag.pz.x) / k, y = sh / 2 + (-r.height / 2 - mag.pz.y) / k;
-    const up = Math.min(3, Math.max(1, 1600 / Math.max(w, h))); // 작게 잘렸으면 보기 좋게 키워서 저장
-    const cv = document.createElement('canvas'); cv.width = Math.round(w * up); cv.height = Math.round(h * up);
-    const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
-    g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
-    if (mag.sharp) g.filter = MAG_FX;
-    g.drawImage(src, x, y, w, h, 0, 0, cv.width, cv.height);
+    const cv = magCrop(src, mag.sharp);
     if (tmp) tmp.width = tmp.height = 0;
     const fl = $('#magFlash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
     const d = new Date(), p = n => String(n).padStart(2, '0');
@@ -6007,6 +6049,9 @@
     else if (a === 'torch') magTorch();
     else if (a === 'freeze') magFreeze();
     else if (a === 'shot') magShot();
+    else if (a === 'cap') { if (!mag.frozen) magFreeze(); }
+    else if (a === 'retake') { magUnfreeze(); magMsg(''); }
+    else if (a === 'use') magUse();
     else if (a === 'lens') magLensOpen();
     else if (a === 'dev') magLensPick(b.dataset.dev);
     else if (a === 'lensx') { $('#magLens').hidden = true; magPaint(); }
@@ -7618,7 +7663,19 @@
   }
   function adbPick(gal) { if (ocrBusy) return; $(gal ? '#adbFileG' : '#adbFile').click(); }
   ['#adbFile', '#adbFileG'].forEach(s => $(s).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) adbRead(f); }));
-  $('#adbAgain').addEventListener('click', () => adbPick());
+  // 📷 사진 찍기(adb·OCR): 돋보기 카메라로 (렌즈 2가 기본, 🔄 렌즈 고르기, 초점 맞춘 고화질 사진)
+  //   창을 잠깐 닫고 카메라 화면 → ✅ 이 사진으로 읽기면 그 사진을, 닫기·뒤로 가기면 null. 창은 다시 열림
+  //   카메라를 못 켜는 폰이면 폰 카메라 앱으로 (그다음부터는 바로 카메라 앱)
+  let camApp = false;
+  async function camShoot(dlg, inputSel) {
+    if (camApp) { $(inputSel).click(); return null; }
+    dlg.close();
+    const r = await magCapture();
+    if (!dlg.open) dlg.showModal();
+    if (r === 'nocam') { camApp = true; $(inputSel).click(); return null; }
+    return r instanceof Blob ? new File([r], 'photo.jpg', { type: 'image/jpeg' }) : null;
+  }
+  $('#adbAgain').addEventListener('click', async () => { if (ocrBusy) return; const f = await camShoot(adbDlg, '#adbFile'); if (f) adbRead(f); });
   $('#adbGal').addEventListener('click', () => adbPick(true));
   // 처음 한 번: Termux 준비 스크립트 (~/bin/termux-url-opener). 공유로 받은 주소가 이 앱 모양(숫자만)일 때만 실행
   const ADB_PREP = String.raw`mkdir -p ~/bin && cat > ~/bin/termux-url-opener <<'EOF'
@@ -7661,42 +7718,72 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   $('#adbPrepCp').addEventListener('click', e => adbCopy(ADB_PREP, $('#adbPrep'), '📋 준비 스크립트를 복사했어요. <b>Termux</b>를 열고 길게 눌러 <b>Paste</b> → <b>Enter</b>. <b>설치 완료!</b>가 나오면 끝이에요. (폰마다 한 번만)', e.currentTarget));
   $('#adbX').addEventListener('click', () => adbDlg.close());
   const adbMsg = (t, err) => { const m = $('#adbMsg'); m.hidden = !t; m.innerHTML = t || ''; m.classList.toggle('err', !!err); };
-  // 사진 속 글자 → ①②③. 글자 인식이 ':'를 ';'·'.'로, 'O'를 숫자 0으로 못 읽어도 되게 넉넉히
+  // 사진 속 글자 → ①②③. 무선 디버깅 화면은 형식이 늘 같음:
+  //   ① 화면 위쪽 'IP:포트(5자리)'  ② 팝업의 '코드(6자리)'  ③ 팝업 아래 'IP:포트(5자리)' (①과 같은 IP)
+  //   사진이 기울거나 어긋나 글자를 조금 잘못 읽어도 되게:
+  //   · 숫자가 섞인 곳에서는 숫자와 닮은 글자를 숫자로 (O→0, l→1, S→5, B→8, G→6 …), ':' 자리의 ;·：·. 도 ':'로
+  //   · 한 줄이 둘로 갈라져 읽혀도(IP는 윗줄, :포트는 아랫줄) 이어서 찾음
+  //   · 포트는 꼭 5자리, 코드는 꼭 6자리, IP는 0~255 숫자 4개일 때만 인정
+  const ADB_CONF = { O: '0', o: '0', D: '0', Q: '0', U: '0', I: '1', l: '1', '|': '1', '!': '1', i: '1', L: '1', Z: '2', z: '2', S: '5', s: '5', b: '6', G: '6', T: '7', B: '8', g: '9', q: '9' };
+  // 숫자가 3개 이상 섞인 덩어리만 고침 (낱말 '코드', 'Wi-Fi' 같은 글자는 그대로)
+  const adbNum = l => l.replace(/[0-9OoDQUIl|!iLZzSsbGTBgq.,:;：·\s]{4,}/g, run => (run.match(/\d/g) || []).length >= 3
+    ? run.replace(/[OoDQUIl|!iLZzSsbGTBgq]/g, c => ADB_CONF[c]).replace(/[,·]/g, '.').replace(/[;：]/g, ':') : run);
+  const ADB_OCT = '(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)';
+  const adbPortOk = p => /^\d{5}$/.test(p) && +p >= 10000 && +p <= 65535;
   function adbParse(text) {
-    const lines = String(text || '').split(/\r?\n/).map(l => l.replace(/(?<=[\d.:])[Oo]|[Oo](?=[\d.:])/g, '0').replace(/(?<=\d)[Il|](?=\d)/g, '1'));
-    const ips = [], codes = [];
-    const ipOk = s => s.split('.').every(n => +n <= 255);
-    lines.forEach((l, i) => {
-      const re = /(?<![\d.])(\d{1,3}(?:\s*[.,·]\s*\d{1,3}){3})\s*[:;：.,·]\s*(\d{4,5})(?!\d)/g;
-      let m, hit = false;
-      while ((m = re.exec(l))) { const ip = m[1].replace(/\s/g, '').replace(/[,·]/g, '.'); if (ipOk(ip)) { ips.push({ i, v: ip + ':' + m[2] }); hit = true; } }
-      if (hit) return;
-      // 코드 줄: 숫자 위주의 짧은 줄이면 숫자와 닮은 글자를 숫자로 (036b10 → 036610)
-      let t = l.replace(/\s/g, '');
-      if (t.length <= 9 && (t.match(/\d/g) || []).length >= 4) t = t.replace(/[bG]/g, '6').replace(/[OoDQ]/g, '0').replace(/[Il|!i]/g, '1').replace(/[Ss]/g, '5').replace(/[Zz]/g, '2').replace(/B/g, '8').replace(/[gq]/g, '9').replace(/T/g, '7');
-      const c = t.match(/(?<![\d.:])(\d{6})(?![\d.:])/);
-      if (c) codes.push({ i, v: c[1], near: /코드|code|페어/i.test([lines[i - 2], lines[i - 1], l].join(' ')) });
-    });
-    // 팝업의 코드는 바로 위에 'Wi-Fi 페어링 코드'가 있음. 그 글자를 못 읽었으면 바로 아래(3줄 안)에 IP:포트가 있는 것
-    const code = codes.find(c => c.near) || codes.find(c => ips.some(x => x.i > c.i && x.i <= c.i + 3)) || null;
+    const lines = String(text || '').split(/\r?\n/).map(adbNum), S = lines.join('\n');
+    const lineAt = pos => S.slice(0, pos).split('\n').length - 1;
+    const used = []; // IP:포트로 쓴 자리 (그 안의 숫자를 코드로 또 쓰지 않게)
+    const ips = [];
+    // 1) 'IP:포트' (줄이 갈라져도: 사이 빈칸·줄바꿈 허용). ':'를 못 읽었으면 '.'이나 빈칸이어도 (2차)
+    const scan = sep => {
+      const re = new RegExp(`(?<![\\d.])${ADB_OCT}\\s*\\.\\s*${ADB_OCT}\\s*\\.\\s*${ADB_OCT}\\s*\\.\\s*${ADB_OCT}\\s*${sep}\\s*(\\d{5})(?!\\d)`, 'g');
+      let m;
+      while ((m = re.exec(S))) {
+        const a = m.index, b = a + m[0].length;
+        if (used.some(([x, y]) => a < y && b > x)) continue;
+        if (!adbPortOk(m[5])) continue;
+        used.push([a, b]); ips.push({ pos: a, i: lineAt(a), ip: m.slice(1, 5).join('.'), port: m[5] });
+      }
+    };
+    scan(':'); scan('[.\\s]?');
+    ips.sort((x, y) => x.pos - y.pos);
+    // 2) 6자리 코드 (IP:포트 밖에서, 앞뒤에 다른 숫자·점·콜론이 없는 것). '036 610'처럼 가운데가 띄어 읽혀도
+    const codes = [], ports = [];
+    const free = (a, b) => !used.some(([x, y]) => a < y && b > x);
+    for (const m of S.matchAll(/(?<![\d.:])(\d{3})[ ]?(\d{3})(?![\d.:])/g)) {
+      if (!free(m.index, m.index + m[0].length)) continue;
+      const i = lineAt(m.index), near = /코드|code|페어|pair/i.test([lines[i - 2], lines[i - 1], lines[i]].join(' '));
+      codes.push({ pos: m.index, i, v: m[1] + m[2], near });
+    }
+    // 3) 홀로 있는 5자리 숫자 (IP를 못 읽었을 때 포트만이라도)
+    for (const m of S.matchAll(/(?<![\d.])(\d{5})(?![\d.])/g)) if (free(m.index, m.index + 5) && adbPortOk(m[1])) ports.push({ pos: m.index, v: m[1] });
+    // 코드: '페어링 코드' 글자 근처 → IP:포트 바로 위(3줄 안) → 첫 번째
+    const code = codes.find(c => c.near) || codes.find(c => ips.some(x => x.pos > c.pos && x.i <= c.i + 3)) || codes[0] || null;
     let conn = null, pair = null;
     if (code) {
-      pair = ips.find(x => x.i > code.i) || null;
-      conn = [...ips].reverse().find(x => x.i < code.i) || ips.find(x => x !== pair && x.v !== (pair && pair.v)) || null;
-    } else { conn = ips[0] || null; pair = ips.find(x => x.v !== (conn && conn.v)) || null; }
-    return { conn: conn ? conn.v : '', code: code ? code.v : '', pair: pair ? pair.v : '', ipAll: ips.map(x => x.v.split(':')[0]) };
-  }
-  // 여러 번 읽은 결과 합치기 (먼저 읽은 것 우선). ①과 ③은 같은 폰이라 IP가 같아야 함 → 가장 많이 읽힌 IP(같으면 긴 것)로 맞춤
-  function adbMerge(rs) {
-    const r = { conn: '', code: '', pair: '' }, cnt = new Map();
-    for (const x of rs) {
-      ['conn', 'code', 'pair'].forEach(k => { if (!r[k] && x[k]) r[k] = x[k]; });
-      x.ipAll.forEach(ip => cnt.set(ip, (cnt.get(ip) || 0) + 1));
+      pair = ips.find(x => x.pos > code.pos) || null;
+      conn = [...ips].reverse().find(x => x.pos < code.pos) || ips.find(x => x !== pair && (!pair || x.port !== pair.port)) || null;
+    } else { conn = ips[0] || null; pair = ips.find(x => x !== conn && x.port !== (conn && conn.port)) || null; }
+    // 빠진 칸 채우기: IP는 ①·③이 같으니 있는 쪽 IP + 홀로 읽힌 5자리 포트
+    const ipAny = (conn || pair || ips[0] || {}).ip || '';
+    if (ipAny && code) {
+      if (!pair) { const p = ports.find(x => x.pos > code.pos && (!conn || x.v !== conn.port)); if (p) pair = { ip: ipAny, port: p.v, guess: true }; }
+      if (!conn) { const p = [...ports].reverse().find(x => x.pos < code.pos && (!pair || x.v !== pair.port)); if (p) conn = { ip: ipAny, port: p.v, guess: true }; }
     }
-    const best = [...cnt].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0];
-    if (best) ['conn', 'pair'].forEach(k => { if (r[k]) r[k] = best[0] + ':' + r[k].split(':')[1]; });
-    return r;
+    const f = x => x ? x.ip + ':' + x.port : '';
+    return { conn: f(conn), code: code ? code.v : '', pair: f(pair), ipAll: ips.map(x => x.ip), popup: !!code || !!pair };
   }
+  // 여러 번 읽은 결과 합치기: 칸마다 가장 많이 나온 값 (같으면 먼저 읽은 것)
+  //   ①과 ③은 같은 폰이라 IP가 같아야 함 → 가장 많이 읽힌 IP로 맞추고 포트만 따로 고름
+  function adbMerge(rs) {
+    const vote = vals => { const c = new Map(); vals.filter(Boolean).forEach((v, k) => { const o = c.get(v) || { n: 0, k }; o.n++; c.set(v, o); }); return [...c].sort((a, b) => b[1].n - a[1].n || a[1].k - b[1].k).map(x => x[0])[0] || ''; };
+    const ip = vote(rs.flatMap(x => [...x.ipAll, x.conn.split(':')[0], x.pair.split(':')[0]]));
+    const cp = vote(rs.map(x => x.conn.split(':')[1])), pp = vote(rs.map(x => x.pair.split(':')[1]).filter(p => p !== cp));
+    return { conn: ip && cp ? ip + ':' + cp : '', code: vote(rs.map(x => x.code)), pair: ip && pp ? ip + ':' + pp : '', popup: rs.some(x => x.popup) };
+  }
+  // 다 읽었는지: ①이 있고, 팝업이 보였으면 ②③까지 (팝업 없는 사진이면 ①만으로 끝)
+  const adbDone = m => !!m.conn && (m.popup ? !!(m.code && m.pair) : true);
   // 어둡게 깔린 화면(팝업 뒤쪽 글자)·흐린 사진도 읽히게: 흑백 + 밝기 범위를 끝까지 늘림
   async function adbBoost(file) {
     const bmp = await createImageBitmap(file);
@@ -7711,9 +7798,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     for (let i = 0; i < p.length; i += 4) { const v = Math.max(0, Math.min(255, (p[i] - lo) * 255 / (hi - lo))); p[i] = p[i + 1] = p[i + 2] = Math.round(255 * Math.pow(v / 255, 0.8)); }
     x.putImageData(d, 0, 0); return c;
   }
-  // 사진 읽기: PaddleOCR → 다 못 찾으면 밝게 해서 한 번 더 → 그래도 ①이 없으면 Tesseract
+  // 사진 읽기: PaddleOCR → ①②③이 형식대로 다 안 나오면 밝게 해서 한 번 더 → 그래도 모자라면 Tesseract로 한 번 더 (읽은 것을 모두 모아 칸마다 가장 많이 나온 값)
   async function adbOcr(file) {
-    const rs = [], done = () => { const m = adbMerge(rs); return m.conn && (m.code || m.pair ? m.code && m.pair : true); };
+    const rs = [], done = () => adbDone(adbMerge(rs));
     try {
       const P = await padOpen();
       try {
@@ -7724,16 +7811,17 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
           finally { c.width = c.height = 0; }
         }
       } finally { P.det.release().catch(() => {}); P.rec.release().catch(() => {}); }
-      if (adbMerge(rs).conn) return adbMerge(rs);
+      if (done()) return adbMerge(rs);
     } catch (e) { console.warn('PaddleOCR adb', e); }
     let w = null, img = null;
     try {
       ordProg('📷 다른 방식으로 한 번 더 읽는 중', null);
       const T = await within(tessLoad(), 30000, OCR_SLOW);
-      w = await within(T.createWorker('kor'), 90000, OCR_SLOW);
+      w = await within(T.createWorker('kor+eng'), 90000, OCR_SLOW);
       img = await adbBoost(file);
       const { data } = await w.recognize(img);
       rs.push(adbParse(data.text));
+      if (!done()) { const r2 = await w.recognize(file); rs.push(adbParse(r2.data.text)); } // 밝게 하지 않은 원본으로도
     } catch (e) { console.warn('Tesseract adb', e); if (!rs.length) throw e; }
     finally { if (w) w.terminate().catch(() => {}); if (img) img.width = img.height = 0; }
     return adbMerge(rs);
@@ -7750,6 +7838,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       $('#adbConn').value = r.conn; $('#adbCode').value = r.code; $('#adbPair').value = r.pair;
       adbMsg(!r.conn ? '⚠ 사진에서 IP 주소를 찾지 못했어요. 무선 디버깅 화면이 잘 보이게 다시 찍거나, 아래 칸에 직접 적어 주세요.'
         : r.code && r.pair ? '✅ 숫자를 읽었어요. <b>사진 속 숫자와 같은지</b> 꼭 확인하세요. 틀리면 칸을 눌러 고쳐요.'
+        : r.popup ? '⚠ 팝업의 ' + [!r.code && '② 코드', !r.pair && '③ 포트'].filter(Boolean).join('·') + '를 못 읽었어요. 팝업이 화면 가운데에 크게 나오게 다시 찍거나, 칸에 직접 적어 주세요.'
         : '✅ 연결 주소를 읽었어요. 팝업이 없는 사진이라 <b>연결만</b> 해요. 숫자가 맞는지 확인하세요.', !r.conn);
     } catch (e) { adbMsg('⚠ ' + esc(e.message || '사진을 읽지 못했어요') + '<br>아래 칸에 직접 적어도 돼요.', true); }
     finally { progSel = '#ordMsg'; ocrBusySet(false); $('#adbAgain').disabled = $('#adbGal').disabled = false; adbBuild(); }
@@ -7775,6 +7864,12 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     // 공유 주소: 두 칸이 같은 폰이라 IP는 ①의 것 하나로 (스크립트가 같은 IP에 페어링·연결)
     adbUrl = !A ? '' : `http://127.0.0.1/adb7777/${A.split(':')[0]}/${A.split(':')[1]}` + (pairOk ? `/${code}/${p.port}` : '');
     $('#adbGo').disabled = $('#adbCp').disabled = !adbLine;
+    // 칸마다 형식 표시: ✅ 맞음 / 빨강 '5자리여야 해요' (비어 있으면 표시 없음)
+    const mark = (id, val, ok, bad) => { const k = $('#' + id + 'Ck'), inp = $('#' + id); if (!k) return; k.className = 'adb-ck' + (!val ? '' : ok ? ' ok' : ' bad'); k.textContent = !val ? '' : ok ? '✅' : '⚠ ' + bad; inp.classList.toggle('bad', !!val && !ok); };
+    const ipPortOk = (x, needIp) => !!x && !x.bad && adbPortOk(x.port || '') && (!needIp || !!x.ip);
+    mark('adbConn', v('adbConn'), ipPortOk(c, true), c && c.port && !adbPortOk(c.port) ? '포트는 5자리예요' : '192.168.0.33:46701 모양으로');
+    mark('adbCode', v('adbCode'), code.length === 6, '숫자 6자리예요');
+    mark('adbPair', v('adbPair'), ipPortOk(p, false), p && p.port && !adbPortOk(p.port) ? '포트는 5자리예요' : '192.168.0.33:35201 모양으로');
     // 무선 디버깅 포트는 보통 5자리: 4자리 이하면 한 자리를 못 읽었을 수 있음 (막지는 않고 알림)
     const short = [c && c.port && c.port.length < 5 ? '①' : '', pairOk && p.port.length < 5 ? '③' : ''].filter(Boolean);
     $('#adbWhat').innerHTML = !adbLine ? '' : (pairOk ? '페어링 → 연결 → 7777 켜기' : '연결 → 7777 켜기 (팝업이 없어서 페어링은 안 함)')
@@ -7807,7 +7902,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ocrDlg.scrollTop = 0;
   }
   const ocrPick = gal => { if (!ocrBusy) $(gal ? '#ocrFileG' : '#ocrFile').click(); };
-  $('#ocrCam').addEventListener('click', () => ocrPick());
+  $('#ocrCam').addEventListener('click', async () => { if (ocrBusy) return; const f = await camShoot(ocrDlg, '#ocrFile'); if (f) ocrRead(f); });
   $('#ocrGal').addEventListener('click', () => ocrPick(true));
   $('#ocrX').addEventListener('click', () => ocrDlg.close());
   ['#ocrFile', '#ocrFileG'].forEach(s => $(s).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) ocrRead(f); }));
@@ -8353,6 +8448,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       bbHidden(); // 블박: 지금 파일을 닫고 카메라 끔 (돌아오면 이어서 녹화)
+      if (mag.on && mag.mode === 'cap') magClose(); // adb·OCR 사진 찍기 카메라도 끔 (원래 창으로)
       // 네비: 치다 만 주소·시각 칸도 저장되게 (칸에서 빠져나가면 저장됨)
       const ae = document.activeElement; if (ae && ae.tagName === 'INPUT' && $('#ordList').contains(ae)) ae.blur();
       stopFeed(); if (player.handle) { player.handle.destroy(); player.handle = null; }
@@ -8374,7 +8470,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-64'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-66'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
