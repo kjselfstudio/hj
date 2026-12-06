@@ -1054,6 +1054,13 @@
   .adb-what:empty, .adb-note:empty { display: none; }
   .adb-act { display: flex; gap: 8px; }
   .adb-act .btn { min-height: 46px; } .adb-act .primary { flex: 1; font-size: 15px; font-weight: 800; }
+  .adb-act.sub .btn { flex: 1; min-height: 40px; }
+  .adb-prep { padding: 0 0 8px; margin: 0 0 8px; border-bottom: 1px dashed var(--line); }
+  .adb-prep small { color: var(--muted); font-size: 11.5px; }
+  .adb-prep-r { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+  .adb-prep-r details { flex: 1 1 100%; }
+  .adb-prep-r summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+  .adb-prep-r .adb-cmd { margin-top: 6px; font-size: 11px; max-height: 40vh; overflow: auto; white-space: pre; word-break: normal; }
   .adb-note { margin: 0 !important; font-size: 13px !important; color: var(--text) !important; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--accent); }
   .ord-slots .x {position: absolute; top: -7px; right: -6px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 11px; line-height: 18px; padding: 0; text-align: center; }
   /* 자동차 아이콘 크게, 시간 뒤 '5분 전 기준' + ↻, [지금 출발 | 예약 출발] */
@@ -1771,16 +1778,24 @@
 <dialog id="adbDlg" class="guide adb-dlg">
   <div class="gd-head"><b>🔧 adb 7777 명령어</b><button class="btn primary" id="adbX">닫기</button></div>
   <div class="adb-body">
-    <p class="adb-how">• 설정할 폰의 <b>무선 디버깅</b> 화면(페어링 코드 팝업을 띄운 채)을 <b>다른 폰 카메라로</b> 찍으세요.<br>• 두 폰은 <b>같은 와이파이(또는 핫스팟)</b>에 연결해 두세요.</p>
+    <div class="adb-how">
+      <div class="adb-prep"><b>처음 한 번만: Termux 준비</b> <small>(두 폰 각각)</small><br>
+        <b>📋 준비 스크립트 복사</b>를 누르고 Termux에 붙여넣기 → Enter. <b>설치 완료!</b>가 나오면 끝이에요.
+        <div class="adb-prep-r"><button class="btn small" id="adbPrepCp">📋 준비 스크립트 복사</button><details><summary>스크립트 보기</summary><pre class="adb-cmd" id="adbPrep"></pre></details></div>
+      </div>
+      • 설정할 폰의 <b>무선 디버깅</b> 화면(페어링 코드 팝업을 띄운 채)을 <b>다른 폰 카메라로</b> 찍으세요.<br>• 두 폰은 <b>같은 와이파이(또는 핫스팟)</b>에 연결해 두세요.<br>• <b>▶ Termux로 실행</b> → 공유 창에서 <b>Termux</b>를 고르면 저절로 돼요.
+    </div>
     <div class="ord-msg" id="adbMsg" hidden></div>
     <label class="adb-f"><span><i>①</i> 화면 위쪽 IP 주소 및 포트 <small>연결</small></span><input id="adbConn" inputmode="decimal" autocomplete="off" placeholder="192.168.0.33:46701"></label>
     <label class="adb-f"><span><i>②</i> 팝업의 6자리 코드 <small>페어링</small></span><input id="adbCode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="036610"></label>
     <label class="adb-f"><span><i>③</i> 팝업 아래쪽 IP 주소 및 포트 <small>페어링</small></span><input id="adbPair" inputmode="decimal" autocomplete="off" placeholder="192.168.0.33:35201"></label>
     <pre class="adb-cmd" id="adbCmd"></pre>
     <p class="adb-what" id="adbWhat"></p>
-    <div class="adb-act"><button class="btn" id="adbAgain">📷 다시 찍기</button><button class="btn primary" id="adbGo" disabled>📋 복사하고 Termux 열기</button></div>
+    <div class="adb-act"><button class="btn primary" id="adbGo" disabled>▶ Termux로 실행</button><button class="btn" id="adbCp" disabled>📋 복사만</button></div>
+    <div class="adb-act sub"><button class="btn" id="adbAgain">📷 다시 찍기</button><button class="btn" id="adbGal">🖼 사진 고르기</button></div>
     <p class="adb-note" id="adbNote"></p>
-    <input type="file" id="adbFile" accept="image/*" hidden>
+    <input type="file" id="adbFile" accept="image/*" capture="environment" hidden>
+    <input type="file" id="adbFileG" accept="image/*" hidden>
   </div>
 </dialog>
 
@@ -1842,7 +1857,7 @@
       <li>주소 칸을 누르면 주소 검색 창이 열려요(내 위치 · 즐겨찾기 · 최근 검색).</li>
       <li>길찾기 버튼을 누르면 카카오·네이버·티맵으로 바로 안내해요. 보일 앱은 설정 <b>🧭 길찾기 버튼</b>에서 골라요.</li>
       <li><b>💾 저장</b>으로 오더를 저장칸(4개)에 넣고, 칸을 누르면 다시 불러와요. <b>↻</b>는 시간 다시 계산, <b>전체삭제</b>는 모두 지우기.</li>
-      <li><b>🔧 adb</b>(저장칸 맨 끝): 다른 폰의 무선 디버깅 화면(페어링 팝업을 띄운 채)을 카메라로 찍으면 숫자를 읽어 Termux 명령어를 만들어요. <b>📋 복사하고 Termux 열기</b> → 길게 눌러 붙여넣기 → Enter. 두 폰은 같은 와이파이(또는 핫스팟)여야 해요.</li>
+      <li><b>🔧 adb</b>(저장칸 맨 끝): 다른 폰의 무선 디버깅 화면(페어링 팝업을 띄운 채)을 카메라로 찍으면 숫자를 읽어요. <b>▶ Termux로 실행</b> → 공유 창에서 Termux를 고르면 페어링·연결·7777이 저절로 돼요(처음 한 번은 창 맨 위 <b>Termux 준비</b>를 해 두세요). 두 폰은 같은 와이파이(또는 핫스팟)여야 해요.</li>
     </ul></details>
 
     <details><summary>🎥 블박 <small>휴대폰 블랙박스</small></summary><ul>
@@ -1864,6 +1879,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-47" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-48" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

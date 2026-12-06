@@ -7125,9 +7125,39 @@
   // 이 폰의 Termux가 사진 속 폰과 페어링·연결하고 그 폰에 tcpip 7777 (두 폰은 같은 와이파이)
   // ① 화면 위쪽 IP:포트(연결) ② 팝업 6자리 코드 ③ 팝업 아래쪽 IP:포트(페어링)
   const adbDlg = $('#adbDlg');
-  function adbPick() { if (ocrBusy) return; $('#adbFile').click(); }
-  $('#adbFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) adbRead(f); });
-  $('#adbAgain').addEventListener('click', adbPick);
+  // 🔧 adb · 📷 다시 찍기 = 카메라 바로 (capture), 🖼 사진 고르기 = 갤러리
+  function adbPick(gal) { if (ocrBusy) return; $(gal ? '#adbFileG' : '#adbFile').click(); }
+  ['#adbFile', '#adbFileG'].forEach(s => $(s).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) adbRead(f); }));
+  $('#adbAgain').addEventListener('click', () => adbPick());
+  $('#adbGal').addEventListener('click', () => adbPick(true));
+  // 처음 한 번: Termux 준비 스크립트 (~/bin/termux-url-opener). 공유로 받은 주소가 이 앱 모양(숫자만)일 때만 실행
+  const ADB_PREP = String.raw`mkdir -p ~/bin && cat > ~/bin/termux-url-opener <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+# 고속도로 앱 🔧 adb 에서 공유로 보낸 것만 실행 (다른 주소는 거부)
+u="$1"
+if [[ ! "$u" =~ ^http://127\.0\.0\.1/adb7777/([0-9]{1,3}(\.[0-9]{1,3}){3})/([0-9]{2,5})(/([0-9]{6})/([0-9]{2,5}))?$ ]]; then
+  echo "❌ 모르는 주소예요: $u"; read -p "Enter를 누르면 닫혀요"; exit 1
+fi
+ip=${'$'}{BASH_REMATCH[1]}; cp=${'$'}{BASH_REMATCH[3]}; code=${'$'}{BASH_REMATCH[5]}; pp=${'$'}{BASH_REMATCH[6]}
+A="$ip:$cp"
+[ -n "$code" ] && { echo "== 페어링 =="; adb pair "$ip:$pp" "$code"; }
+echo "== 연결 =="; adb connect "$A"
+if adb -s "$A" tcpip 7777; then echo "✅ 완료! 7777이 켜졌어요"; sleep 2; exit 0; fi
+echo "❌ 실패: 같은 와이파이인지, 팝업을 띄운 화면으로 다시 찍었는지 확인하세요"
+read -p "Enter를 누르면 닫혀요"
+EOF
+chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
+  $('#adbPrep').textContent = ADB_PREP;
+  // 복사: 안 되면 글자를 골라 둠 (길게 눌러 복사)
+  async function adbCopy(text, el, okMsg) {
+    try { await navigator.clipboard.writeText(text); $('#adbNote').innerHTML = okMsg; return true; }
+    catch {
+      const d = el.closest('details'); if (d) d.open = true;
+      const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+      $('#adbNote').innerHTML = '⚠ 자동 복사가 안 됐어요. 골라 둔 글자를 길게 눌러 복사하세요.'; return false;
+    }
+  }
+  $('#adbPrepCp').addEventListener('click', () => adbCopy(ADB_PREP, $('#adbPrep'), '📋 준비 스크립트를 복사했어요. <b>Termux</b>를 열고 길게 눌러 <b>Paste</b> → <b>Enter</b>. <b>설치 완료!</b>가 나오면 끝이에요. (폰마다 한 번만)'));
   $('#adbX').addEventListener('click', () => adbDlg.close());
   const adbMsg = (t, err) => { const m = $('#adbMsg'); m.hidden = !t; m.innerHTML = t || ''; m.classList.toggle('err', !!err); };
   // 사진 속 글자 → ①②③. 글자 인식이 ':'를 ';'·'.'로, 'O'를 숫자 0으로 못 읽어도 되게 넉넉히
@@ -7212,7 +7242,7 @@
     ['adbConn', 'adbCode', 'adbPair'].forEach(id => { $('#' + id).value = ''; });
     adbBuild();
     if (!adbDlg.open) adbDlg.showModal();
-    ocrBusySet(true); progSel = '#adbMsg'; $('#adbAgain').disabled = true;
+    ocrBusySet(true); progSel = '#adbMsg'; $('#adbAgain').disabled = $('#adbGal').disabled = true; $('#adbNote').innerHTML = '';
     ordProg('📷 읽을 준비 중', null);
     try {
       const r = await adbOcr(file);
@@ -7221,10 +7251,11 @@
         : r.code && r.pair ? '✅ 숫자를 읽었어요. <b>사진 속 숫자와 같은지</b> 꼭 확인하세요. 틀리면 칸을 눌러 고쳐요.'
         : '✅ 연결 주소를 읽었어요. 팝업이 없는 사진이라 <b>연결만</b> 해요. 숫자가 맞는지 확인하세요.', !r.conn);
     } catch (e) { adbMsg('⚠ ' + esc(e.message || '사진을 읽지 못했어요') + '<br>아래 칸에 직접 적어도 돼요.', true); }
-    finally { progSel = '#ordMsg'; ocrBusySet(false); $('#adbAgain').disabled = false; adbBuild(); }
+    finally { progSel = '#ordMsg'; ocrBusySet(false); $('#adbAgain').disabled = $('#adbGal').disabled = false; adbBuild(); }
   }
   // 칸 → 명령어. 포트만 적으면 다른 칸의 IP를 씀 (사진 속 폰의 IP라서 localhost는 안 됨)
-  let adbLine = '';
+  // adbLine: Termux에 붙여넣을 명령어, adbUrl: 공유로 Termux(termux-url-opener)에 보낼 주소 (숫자만)
+  let adbLine = '', adbUrl = '';
   function adbBuild() {
     const v = id => $('#' + id).value.replace(/\s+/g, '').replace(/[;：,]/g, ':');
     const split = s => { const m = s.match(/^(\d{1,3}(?:\.\d{1,3}){3}):(\d{2,5})$/); return m ? { ip: m[1], port: m[2] } : /^\d{2,5}$/.test(s) ? { port: s } : s ? { bad: true } : null; };
@@ -7240,28 +7271,29 @@
     const pairOk = A && p && p.port && code.length === 6;
     adbLine = !A ? '' : (pairOk ? `adb pair ${p.ip || ip}:${p.port} ${code} ; ` : '') + `adb connect ${A} && adb -s ${A} tcpip 7777 && exit`;
     $('#adbCmd').innerHTML = adbLine ? '<span class="pr">$ </span>' + esc(adbLine) : `<span class="dim">${err.length ? esc(err.join(' ')) : '① 칸을 채우면 여기에 명령어가 나와요'}</span>`;
-    $('#adbGo').disabled = !adbLine;
+    // 공유 주소: 두 칸이 같은 폰이라 IP는 ①의 것 하나로 (스크립트가 같은 IP에 페어링·연결)
+    adbUrl = !A ? '' : `http://127.0.0.1/adb7777/${A.split(':')[0]}/${A.split(':')[1]}` + (pairOk ? `/${code}/${p.port}` : '');
+    $('#adbGo').disabled = $('#adbCp').disabled = !adbLine;
     // 무선 디버깅 포트는 보통 5자리: 4자리 이하면 한 자리를 못 읽었을 수 있음 (막지는 않고 알림)
     const short = [c && c.port && c.port.length < 5 ? '①' : '', pairOk && p.port.length < 5 ? '③' : ''].filter(Boolean);
-    $('#adbWhat').innerHTML = !adbLine ? '' : (pairOk ? '페어링 → 연결 → 7777 켜기 → 성공하면 Termux가 저절로 닫혀요' : '연결 → 7777 켜기 → 성공하면 Termux가 저절로 닫혀요 (페어링은 안 함)')
+    $('#adbWhat').innerHTML = !adbLine ? '' : (pairOk ? '페어링 → 연결 → 7777 켜기' : '연결 → 7777 켜기 (팝업이 없어서 페어링은 안 함)')
       + (short.length ? `<br><b class="warn">⚠ ${short.join('·')} 포트가 5자리가 아니에요. 사진 속 숫자와 같은지 확인하세요.</b>` : '');
   }
   ['adbConn', 'adbCode', 'adbPair'].forEach(id => $('#' + id).addEventListener('input', adbBuild));
-  // 복사 → Termux 열기. 크롬이 Termux를 못 열면 fallback(같은 주소 #adb-noterm)으로 와서 '직접 열어 주세요'
+  // ▶ Termux로 실행: 안드로이드 공유 → Termux를 고르면 준비 스크립트(termux-url-opener)가 받아서 실행
+  // (크롬은 웹 앱에서 Termux를 바로 열 수 없어서 공유로 넘김)
   $('#adbGo').addEventListener('click', async () => {
-    if (!adbLine) return;
-    let ok = true;
-    try { await navigator.clipboard.writeText(adbLine); } catch { ok = false; }
-    if (!ok) { const r = document.createRange(); r.selectNodeContents($('#adbCmd')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('#adbNote').innerHTML = '⚠ 자동 복사가 안 됐어요. 위 명령어를 길게 눌러 복사한 뒤 Termux에 붙여넣으세요.'; return; }
-    $('#adbNote').innerHTML = '📋 복사했어요. Termux에서 빈 곳을 <b>길게 눌러 Paste</b> → <b>Enter</b>.<br>실패하면 Termux가 닫히지 않고 이유가 보여요. <b>connect</b>가 실패하면 두 폰이 같은 와이파이인지, 팝업을 띄운 화면으로 다시 찍었는지 확인하세요.';
-    const back = location.href.split('#')[0] + '#adb-noterm';
-    location.href = `intent://#Intent;package=com.termux;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;S.browser_fallback_url=${encodeURIComponent(back)};end`;
+    if (!adbUrl) return;
+    if (!navigator.share) { $('#adbNote').innerHTML = '⚠ 이 브라우저는 공유를 못 해요. <b>📋 복사만</b>을 눌러 Termux에 붙여넣으세요.'; return; }
+    try {
+      await navigator.share({ text: adbUrl });
+      $('#adbNote').innerHTML = '▶ Termux로 보냈어요. Termux에 <b>✅ 완료</b>가 나오면 끝이에요.<br>• <b>모르는 주소</b>·<b>termux-url-opener</b> 오류가 나오면 위 <b>처음 한 번만: Termux 준비</b>를 먼저 하세요.<br>• <b>connect</b> 실패면 두 폰이 같은 와이파이인지, 팝업을 띄운 화면으로 다시 찍었는지 확인하세요.';
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // 공유 창을 그냥 닫음
+      $('#adbNote').innerHTML = '⚠ 공유를 못 했어요. <b>📋 복사만</b>을 눌러 Termux에 붙여넣으세요.';
+    }
   });
-  addEventListener('hashchange', () => {
-    if (location.hash !== '#adb-noterm') return;
-    history.replaceState(null, '', location.href.split('#')[0]);
-    $('#adbNote').innerHTML = '📋 복사했어요. Termux를 자동으로 못 열었어요. <b>Termux 앱을 직접 열고</b> 길게 눌러 Paste → Enter 하세요.';
-  });
+  $('#adbCp').addEventListener('click', () => { if (adbLine) adbCopy(adbLine, $('#adbCmd'), '📋 복사했어요. <b>Termux 앱을 열고</b> 빈 곳을 길게 눌러 <b>Paste</b> → <b>Enter</b>. 성공하면 Termux가 저절로 닫혀요.'); });
   // 네비 화면을 보고 있는 동안 1분마다: '5분 전 기준' 글자를 고치고, 20분 지난 자동차 시간은 저절로 새로
   setInterval(() => { if (state.mode === 'ord' && !document.hidden) { ordRun(); ordPaintSoon(); } }, 60000);
   const ordList = $('#ordList');
@@ -7755,7 +7787,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-47'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-48'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
