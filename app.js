@@ -4150,20 +4150,12 @@
   }
   const flwBtnHtml = () => {
     const p = flw.on && flwPaused();
-    return `<button type="button" class="flw-btn ${flw.on ? 'fon' : ''} ${p ? 'paused' : ''}" data-flw title="따라가기 켜기·끄기">${!flw.on ? '🧭 꺼짐' : p ? `⏸ ${Math.ceil((flw.until - Date.now()) / 1000)}초` : '🧭 따라가기'}</button>`;
+    return `<button type="button" class="flw-btn ${flw.on ? 'fon' : ''} ${p ? 'paused' : ''}" data-flw title="따라가기 켜기·끄기">${!flw.on ? '🧭 꺼짐' : p ? '⏸ 잠시 멈춤' : '🧭 따라가기 중'}</button>`;
   };
-  // 탭 옆 버튼과 그 아래 한 줄 안내
+  // 탭 옆 버튼 (따라가기 중 · 잠시 멈춤 · 꺼짐). 그 아래 한 줄 안내는 뺌 (버튼으로 충분)
   function flwInfoPaint() {
     const b = $('#subSeg [data-flw]'); if (b) b.outerHTML = flwBtnHtml();
-    const el = $('#flwInfo'), show = flw.on && flwScreen();
-    el.hidden = !show; if (!show) return;
-    const c = flw.cur, p = flwPaused();
-    el.classList.toggle('paused', p);
-    el.innerHTML = p ? `⏸ 직접 움직여서 잠시 멈췄어요 · <b>${Math.ceil((flw.until - Date.now()) / 1000)}초</b> 뒤 다시 따라가요 <span class="muted">(🧭 누르면 바로)</span>`
-      : flw.st === 'denied' ? '🧭 위치 권한이 없어 따라갈 수 없어요'
-      : flw.st === 'off' ? '🧭 정해 둔 경로 밖이에요 (경로에 들어서면 따라가요)'
-      : c ? `🧭 <b>${esc(roadName(c.road))}</b> ${c.dir === 'down' ? '광주' : esc(c.r.from)} 쪽으로 따라가는 중`
-      : '🧭 1km쯤 달리면 따라가요';
+    $('#flwInfo').hidden = true;
   }
   // 직접 드래그하거나 경로를 고르면 30초 멈춤 (1초마다 남은 시간, 끝나면 다시 따라감)
   function flwPause() {
@@ -7423,7 +7415,7 @@
   function subSegPaint() {
     const g = groupOf(state.mode), el = $('#subSeg');
     el.hidden = !SUBS[g] && g !== 'map' && g !== 'cctv';
-    $('#flwInfo').hidden = !(flw.on && flwScreen()); // 🧭 안내 줄은 휴게소·충전소 경로 화면에서만
+    $('#flwInfo').hidden = true; // 🧭 안내 줄은 뺌 (탭 옆 버튼만)
     // CCTV: [호남고속도로 | 순환도로 | 하행 | 상행]. 호남고속도로 = 광주영업소·산월·동림 등이 든 광주 CCTV 화면,
     // 순환도로 = 산월IC·서창IC·서광주역교차로·풍암IC (광주교통정보센터 영상). 처음(메인)은 모두 꺼짐
     if (g === 'cctv') {
@@ -7537,7 +7529,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-23'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-24'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
