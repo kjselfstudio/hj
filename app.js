@@ -193,6 +193,9 @@
       { find: '서광주역교차로', road: '제2순환도로', type: 'gj' }, { find: '풍암IC', road: '회재로', type: 'gj' },
     ] },
   ];
+  // 메인 [호남고속도로] 메뉴에서만 영상을 180° 돌려 보여 줄 곳 (하행·광주 쪽 방향이 화면 위로 오게, 2026-12-06)
+  //   (지도·검색·즐겨찾기·경로 화면에서는 원래대로)
+  const HONAM_ROT = new Set(['반월', '서광주', '용봉', '문흥']);
   // ===== 광주 시내 CCTV (광주광역시교통정보센터 홈페이지가 쓰는 목록, 2026-12-05 추가) =====
   // 공식 오픈API가 아니라서 목록은 하루 한 번만 받고, 영상은 누를 때만 엶. 영상 주소가 http로 와서 https로 바꿔 씀
   const GJ_LIST = 'https://www.gjtic.go.kr/cctvList';
@@ -433,6 +436,20 @@
   const idxRow = c => c.miss ? [c.name, c.x, c.y, c.miss, c.md] : [c.name, c.x, c.y];
   const idxSave = (type, o) => store.set(LS.index(type), { t: o.t, rej: o.rej || 0, list: o.list.map(idxRow) });
   const dayNum = (d = new Date()) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  // 새로 받은 목록 안전장치 (휴게소 위치·휴게소 충전소에 씀. CCTV 목록은 loadIndex에 같은 규칙)
+  //   prev: 지난 목록(빠진 것은 o.miss·o.md), fresh: 새로 받은 목록, key: 같은 것을 알아보는 값, rej: 지난번까지 연속으로 거절한 횟수
+  //   → { reject: true } 이면 원래 목록을 그대로 쓸 것 / 아니면 { list }: 새 목록 + 아직 3번 안 빠진 지난 것
+  function listGuard(prev, fresh, key, rej = 0) {
+    const prevN = prev ? prev.filter(o => !o.miss).length : 0;
+    if (prevN && fresh.length < prevN * IDX_SHRINK && rej + 1 < IDX_REJ_MAX) return { reject: true, rej: rej + 1 };
+    const got = new Set(fresh.map(key)), today = dayNum(), list = fresh.slice();
+    for (const o of prev || []) {
+      if (got.has(key(o))) continue;
+      const miss = o.md === today ? o.miss || 1 : (o.miss || 0) + 1;
+      if (miss < IDX_MISS_MAX) { o.miss = miss; o.md = today; list.push(o); }
+    }
+    return { list, rej: 0 };
+  }
   function idxSaved(type) {
     const c = store.get(LS.index(type), null, v => isObj(v) && finite(v.t) && isArr(v.list)); if (!c) return null;
     const list = c.list.filter(x => isArr(x) && typeof x[0] === 'string' && finite(x[1]) && finite(x[2]))
@@ -1045,6 +1062,7 @@
     // 영상 위에 반투명 표시: 왼쪽 위 상태·이름, 오른쪽 위 ☆, 왼쪽 아래 노선, 오른쪽 아래 ⋯(위로·아래로·빼기)
     // ⭐ 즐겨찾기 화면은 맨 위에 제목 줄 (어느 화면인지 알 수 있게)
     const head = m.fav ? `<div class="feed-head">⭐ 즐겨찾기 <small>${m.items.length}개 · 화면에 보이는 영상이 모두 재생돼요</small></div>` : '';
+    const honam = !m.fav && state.view === 'm' + honamMenu();
     feed.innerHTML = head + m.items.map((f, i) => {
       const more = `<button class="ov br obtn" data-act="more" title="더보기">⋯</button>
         <div class="moremenu" hidden>
@@ -1059,8 +1077,9 @@
           <div class="ov bl">${esc(f.road ? f.road : '')}</div>${more}</div></div>`;
       }
       const nm = splitName(f.name), on = isStar(f.id), off = feedOff.has(f.id);
+      const rot = honam && nm.road === '호남선' && HONAM_ROT.has(nm.place); // 하행 쪽으로 맞추려고 180° 돌림 (이 메뉴에서만)
       return `<div class="card${off ? ' off' : ''}" data-i="${i}" data-id="${esc(f.id)}"><div class="screen">
-          <video muted playsinline preload="none"></video><div class="msg">${off ? FEED_OFF_MSG : '대기 중'}</div>
+          <video muted playsinline preload="none"${rot ? ' class="rot180"' : ''}></video><div class="msg">${off ? FEED_OFF_MSG : '대기 중'}</div>
           <div class="ov tl"><span class="pill"><span class="live st-idle">대기 중</span><span class="sep">·</span><span class="place">${esc(nm.place)}</span></span></div>
           <div class="ov tr"><button class="obtn star ${on ? 'on' : ''}" data-act="star" title="즐겨찾기">${on ? '★' : '☆'}</button><button class="obtn" data-fs title="크게 보기">⛶</button><button class="obtn vx" data-act="close" title="닫기">✕</button></div>
           <div class="ov bl">${esc(nm.road)}</div>${more}</div></div>`;
@@ -1664,16 +1683,18 @@
     return { t, statusT: t, stations };
   }
   // 저장용으로 줄인 형태
-  const packRegion = reg => ({ t: reg.t, statusT: reg.statusT, s: [...reg.stations.values()].map(st => [st.statId, st.name, st.lat, st.lng, st.hint, st.z, st.busiNm,
-    [...st.chargers.values()].map(c => [c.chgerId, c.chgerType, c.output, c.powerType, c.limitYn ? 1 : 0, c.limitDetail, c.stat, c.statUpdDt])]) });
+  // (충전소 줄 끝 [.., 연속으로 빠진 횟수, 마지막으로 빠진 날]은 새 목록에서 빠졌지만 남겨 둔 충전소. rej = 연속으로 거절한 횟수)
+  const packRegion = reg => ({ t: reg.t, statusT: reg.statusT, rej: reg.rej || 0, s: [...reg.stations.values()].map(st => [st.statId, st.name, st.lat, st.lng, st.hint, st.z, st.busiNm,
+    [...st.chargers.values()].map(c => [c.chgerId, c.chgerType, c.output, c.powerType, c.limitYn ? 1 : 0, c.limitDetail, c.stat, c.statUpdDt])].concat(st.miss ? [st.miss, st.md] : [])) });
   function unpackRegion(o) {
     const stations = new Map();
     for (const a of o.s) {
       if (!isArr(a) || a.length < 8 || !finite(a[2]) || !finite(a[3]) || !isArr(a[7])) continue;
       stations.set(a[0], { statId: a[0], name: String(a[1]), lat: +a[2], lng: +a[3], hint: a[4] || '', z: a[5] || '', busiNm: a[6] || '',
-        chargers: new Map(a[7].filter(isArr).map(c => [String(c[0]), { chgerId: String(c[0]), chgerType: c[1] || '', output: c[2] || '', powerType: c[3] || '', limitYn: !!c[4], limitDetail: c[5] || '', stat: String(c[6] || '9'), statUpdDt: c[7] || '' }])) });
+        chargers: new Map(a[7].filter(isArr).map(c => [String(c[0]), { chgerId: String(c[0]), chgerType: c[1] || '', output: c[2] || '', powerType: c[3] || '', limitYn: !!c[4], limitDetail: c[5] || '', stat: String(c[6] || '9'), statUpdDt: c[7] || '' }])),
+        ...(a[8] > 0 ? { miss: +a[8], md: +a[9] || 0 } : {}) });
     }
-    return { t: o.t, statusT: o.statusT || o.t, stations };
+    return { t: o.t, statusT: o.statusT || o.t, rej: +o.rej || 0, stations };
   }
   // 지역별 휴게소 충전기 전체 (하루 1번). 메모리 캐시도 유효기간 확인, 같은 지역 요청은 공유, 동시 4개 제한
   function evLoadRegion(z, { force = false, signal } = {}) {
@@ -1688,6 +1709,19 @@
       let rows; try { rows = await evGet('getChargerInfo', { numOfRows: 9999, zcode: z, kindDetail: 'C001' }, { timeout: 30000, signal: sig }); }
       finally { ev.busyZ.delete(z); setTimeout(evAgeText); }
       const reg = regionFromRows(rows, Date.now());
+      // 안전장치: 10% 넘게 줄었으면 원래 목록(1시간 뒤 다시), 빠진 충전소는 서로 다른 날 3번 연속 빠질 때까지 남김 (listGuard)
+      //   남겨 둔 충전소는 지금 상태를 모르므로 충전기 상태를 '확인 안 됨'으로
+      let prev = ev.regions[z];
+      if (!prev) { const o = store.get('ev.region.' + z, null, v => isObj(v) && finite(v.t) && isArr(v.s)); if (o) prev = unpackRegion(o); }
+      const g = listGuard(prev && [...prev.stations.values()], [...reg.stations.values()], st => st.statId, prev ? prev.rej || 0 : 0);
+      if (g.reject) {
+        prev.t = reg.t - EV_INFO_TTL + 3600 * 1000; prev.rej = g.rej;
+        ev.regions[z] = prev; delete ev.regionErr[z];
+        store.set('ev.region.' + z, packRegion(prev));
+        return prev;
+      }
+      for (const st of g.list) if (st.miss && !reg.stations.has(st.statId)) { st.chargers.forEach(c => { c.stat = '9'; }); reg.stations.set(st.statId, st); }
+      reg.rej = 0;
       ev.regions[z] = reg; delete ev.regionErr[z];
       store.set('ev.region.' + z, packRegion(reg));
       return reg;
@@ -3433,17 +3467,30 @@
     return list.concat(REST_EXTRA.filter(([code, name]) => !codes.has(code) && !names.has(nk(name))).map(([code, name, road, x, y]) => ({ code, name, road, x, y })));
   }
   // 휴게소 위치(203곳)와 편의시설: 일주일에 한 번 받아 휴대폰에 저장
+  // 저장 한 줄: [코드, 이름, 노선, 경도, 위도] + 빠진 적이 있으면 [.., 연속으로 빠진 횟수, 마지막으로 빠진 날]
+  const restRow = r => r.miss ? [r.code, r.name, r.road, r.x, r.y, r.miss, r.md] : [r.code, r.name, r.road, r.x, r.y];
+  function restsSaved() {
+    const c = store.get('food.rests', null, v => isObj(v) && finite(v.t) && isArr(v.list)); if (!c) return null;
+    return { t: c.t, rej: +c.rej || 0, list: c.list.filter(isArr).map(([code, name, road, x, y, miss, md]) => ({ code, name, road, x, y, ...(miss > 0 ? { miss: +miss, md: +md || 0 } : {}) })) };
+  }
   function foodLoadRests(signal, force) {
-    const c = !force && store.get('food.rests', null, v => isObj(v) && finite(v.t) && isArr(v.list));
-    if (c && Date.now() - c.t < FOOD_REST_TTL) { food.rests = withRestExtra(c.list.map(([code, name, road, x, y]) => ({ code, name, road, x, y }))); food.okAt = Math.max(food.okAt, c.t); return Promise.resolve(food.rests); }
+    const c = !force && restsSaved();
+    if (c && Date.now() - c.t < FOOD_REST_TTL) { food.rests = withRestExtra(c.list); food.okAt = Math.max(food.okAt, c.t); return Promise.resolve(food.rests); }
     return shared('food:rests', sig => foodBusy(async () => {
-      const list = (await foodGetAll('locationinfo/locationinfoRest', sig))
+      const fresh = (await foodGetAll('locationinfo/locationinfoRest', sig))
         .filter(r => r && r.stdRestCd && finite(r.xValue) && finite(r.yValue))
         .map(r => ({ code: String(r.stdRestCd), name: String(r.unitName || ''), road: String(r.routeName || ''), x: +r.xValue, y: +r.yValue }));
-      if (!list.length) throw new Error('휴게소 목록이 비어 있어요');
-      food.rests = withRestExtra(list); food.okAt = Date.now();
-      // 저장은 받은 그대로 (빠진 휴게소는 읽을 때마다 덧붙임)
-      store.set('food.rests', { t: Date.now(), list: list.map(r => [r.code, r.name, r.road, r.x, r.y]) });
+      if (!fresh.length) throw new Error('휴게소 목록이 비어 있어요');
+      // 안전장치: 10% 넘게 줄었으면 원래 목록(1시간 뒤 다시), 빠진 휴게소는 3번 연속 빠질 때까지 남김 (listGuard)
+      const prev = restsSaved(), now = Date.now(), g = listGuard(prev && prev.list, fresh, r => r.code, prev ? prev.rej : 0);
+      if (g.reject) {
+        store.set('food.rests', { t: now - FOOD_REST_TTL + 3600 * 1000, rej: g.rej, list: prev.list.map(restRow) });
+        food.rests = withRestExtra(prev.list); food.okAt = now;
+        return food.rests;
+      }
+      food.rests = withRestExtra(g.list); food.okAt = now;
+      // 저장은 받은 그대로 + 남겨 둔 것 (rest-info.js의 빠진 휴게소는 읽을 때마다 덧붙임)
+      store.set('food.rests', { t: now, rej: 0, list: g.list.map(restRow) });
       return food.rests;
     }), signal);
   }
@@ -7870,7 +7917,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-56'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-57'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
