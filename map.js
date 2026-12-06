@@ -615,7 +615,13 @@
   // 전국 지도: 경로 옆 주요 도시 [이름, 위도, 경도]
   const KCITY = [['서울', 37.5665, 126.978], ['인천', 37.4563, 126.7052], ['수원', 37.2636, 127.0286], ['평택', 36.9921, 127.1129], ['천안', 36.8151, 127.1139],
     ['당진', 36.8898, 126.6459], ['서산', 36.7848, 126.4503], ['보령', 36.3334, 126.6128], ['세종', 36.4800, 127.2890], ['대전', 36.3504, 127.3845],
-    ['논산', 36.1871, 127.0987], ['군산', 35.9676, 126.7366], ['익산', 35.9483, 126.9577], ['전주', 35.8242, 127.1480], ['정읍', 35.5699, 126.8559], ['광주', 35.1595, 126.8526]];
+    ['논산', 36.1871, 127.0987], ['군산', 35.9676, 126.7366], ['익산', 35.9483, 126.9577], ['전주', 35.8242, 127.1480], ['정읍', 35.5699, 126.8559], ['광주', 35.1595, 126.8526],
+    // 다른 도마다 날씨 하나씩 (도청 도시. 줄이거나 옮기면 보임)
+    ['춘천', 37.8813, 127.7298], ['청주', 36.6424, 127.4890], ['안동', 36.5684, 128.7294], ['창원', 35.2280, 128.6811], ['제주', 33.4996, 126.5312]];
+  // 전국 지도: 처음 화면은 서울~광주 길(BOX.korea) 그대로, 줄이거나 옮기면 남한 전체까지 (제주·경북·경남 날씨를 보려고)
+  const PAN_BOX = { korea: [125.9, 33.1, 129.7, 38.7] };
+  // 처음 크기의 K_FAR배보다 더 줄이면(남한 전체를 볼 때) 길 옆 작은 도시 점·날씨와 도드람·방앗간 건물은 숨기고 큰 도시만 (겹쳐서 안 보이므로)
+  const K_FAR = 0.8, KFAR = new Set(['서울', '대전', '전주', '광주', '춘천', '청주', '안동', '창원', '제주']);
   // CCTV 아이콘·IC는 이 배율(처음 크기 대비) 이상 확대했을 때만
   const CAM_K = { sudo: 2.4, seoul: 1.6, incheon: 1.6, suwon: 1.3, gwangju: 0, korea: 7 }; // 광주는 좁아서 처음 화면부터
   const IC_K = { sudo: 2.4, seoul: 1.3, incheon: 1.3, suwon: 1.1, gwangju: 1.3, korea: 7 };
@@ -668,7 +674,7 @@
     giwa: ['#5F5E5A', '#fff', ['참새가 방앗간을 그냥 지나칠쏘냐 🐦', '시원하게 씻고 가요 💦', '짹짹! 쉬었다 가요 😴'], '🐦', 52],
     house: ['#FAC775', '#633806', ['그 시절 그 골목 🌳', '보고 싶다, 우리 강아지 🐾', '거기선 아프지 말고 뛰어놀아 🐶'], '🏡', 50] };
   const LM_3D = 8;
-  const layers = {}, fits = {}, bounds = {};
+  const layers = {}, fits = {}, bounds = {}, pans = {}; // pans = 옮길 수 있는 범위가 처음 화면보다 넓은 지도 (전국)
   let labels = [];
   const cam = { k: 1, tx: 0, ty: 0 };
   let W = 0, H = 0, raf = 0, anim = null, built = false;
@@ -1003,7 +1009,7 @@
       const main = `${c.icon} ${c.temp || ''}`.trim(), h = c.amt ? 36 : 24;
       const wid = Math.round(Math.max(48, 20 + 4 + (c.temp || '').length * 8.8 + 14, (c.amt || '').replace(/❄/g, 'xx').length * 6.6 + 14));
       // 이름표 없이 놓는 표(서울·인천·수원 지도의 메인 지점)는 구 이름보다 먼저 자리 잡기
-      const o = addLabel({ layer: cur, x: px(c.lng), y: py(c.lat), cls: 'wx', pri: anchor ? 6.8 : 7.5, minK: 0, tap: { wx: c.id }, anchor }); o.wx = true;
+      const o = addLabel({ layer: cur, x: px(c.lng), y: py(c.lat), cls: 'wx', pri: anchor ? 6.8 : 7.5, minK: cur === 'korea' && !KFAR.has(c.id) ? K_FAR : 0, tap: { wx: c.id }, anchor }); o.wx = true;
       // 이름을 위에 얹는 표는 이름까지 합쳐 가운데가 맞게 조금 내림 (겹침 검사 상자에 이름도 들어가게)
       const oy = anchor ? 0 : 7;
       el('rect', { x: -wid / 2, y: -h / 2 + oy, width: wid, height: h, rx: 10 }, o.g);
@@ -1582,7 +1588,7 @@
     const want = layerFor();
     if (want !== cur) { show(want, false); toast(`${LNAME[want]} 지도로 바꿨어요`); first = true; }
     const f = fits[cur]; if (!f) return;
-    const k = Math.max(f.k * 0.8, Math.min(kMax(cur), followK || W / 20)); followK = k;
+    const k = Math.max(f.lo, Math.min(kMax(cur), followK || W / 20)); followK = k;
     const t = { k, tx: W / 2 - px(me.lng) * k, ty: H * (dir === 'down' ? 0.36 : 0.64) - py(me.lat) * k };
     if (!first && Math.abs(t.tx - cam.tx) + Math.abs(t.ty - cam.ty) < 10) return; // 10px 넘게 벗어났을 때만 옮김 (휴대폰 부담 줄이기)
     flyTo(t, first ? 450 : 700);
@@ -1783,7 +1789,7 @@
     }
     // 전국: 경로 옆 주요 도시 (서울·광주는 강조)
     if (name === 'korea') for (const [n, lat, lng] of KCITY) {
-      const o = addLabel({ layer: 'korea', x: px(lng), y: py(lat), cls: 'kcity' + (n === '서울' || n === '광주' ? ' end' : ''), pri: 9, minK: 0, n });
+      const o = addLabel({ layer: 'korea', x: px(lng), y: py(lat), cls: 'kcity' + (n === '서울' || n === '광주' ? ' end' : ''), pri: 9, minK: KFAR.has(n) ? 0 : K_FAR, n });
       el('circle', { r: n === '서울' || n === '광주' ? 4.6 : 3.4 }, o.g); el('text', { x: 7, y: 0.5 }, o.g).textContent = n;
       o.w = n.length * 12 + 12; o.h = 16; o.ox = o.w / 2 - 5;
     }
@@ -2035,7 +2041,7 @@
   function lmShow(o) {
     const Y = Math.round(H * 0.42) - 24;
     if (!o.pin && o.y * cam.k + cam.ty <= Y + 8) return;
-    const k = o.pin ? Math.max(fits[cur].k * 0.8, Math.min(kMax(cur), Math.max(cam.k * 1.5, o.kMax * 1.6))) : cam.k;
+    const k = o.pin ? Math.max(fits[cur].lo, Math.min(kMax(cur), Math.max(cam.k * 1.5, o.kMax * 1.6))) : cam.k;
     stopFollow(); flyTo({ k, tx: W / 2 - o.x * k, ty: Y - o.y * k }, 500);
   }
   function buildLabels() {
@@ -2112,7 +2118,13 @@
       const fp = ctx.traffic ? FIT_PAD[name] : [60, 70, 0];
       const b = bounds[name], padT = fp[0] * z, padB = fp[1] * z, padX = 14;
       const k = Math.min((W - padX * 2) / (b.x1 - b.x0), (H - padT - padB) / (b.y1 - b.y0));
-      fits[name] = { k, tx: W / 2 - (b.x0 + b.x1) / 2 * k + fp[2], ty: padT + (H - padT - padB) / 2 - (b.y0 + b.y1) / 2 * k };
+      // lo = 가장 작게 줄일 수 있는 배율 (보통 처음 크기의 0.8배, 전국은 남한 전체가 들어갈 만큼)
+      const pb = PAN_BOX[name]; let lo = k * 0.8;
+      if (pb) {
+        const q = pans[name] || (pans[name] = { x0: px(pb[0]), x1: px(pb[2]), y0: py(pb[3]), y1: py(pb[1]) });
+        lo = Math.min(lo, (W - padX * 2) / (q.x1 - q.x0), (H - padT - padB) / (q.y1 - q.y0));
+      }
+      fits[name] = { k, lo, tx: W / 2 - (b.x0 + b.x1) / 2 * k + fp[2], ty: padT + (H - padT - padB) / 2 - (b.y0 + b.y1) / 2 * k };
     }
   }
   const rel = () => cam.k / fits[cur].k; // 처음 크기 대비 배율
@@ -2183,8 +2195,8 @@
     clipped.add(cur);
   }
   function clampCam() {
-    const f = fits[cur], b = bounds[cur];
-    cam.k = Math.max(f.k * 0.8, Math.min(kMax(cur), cam.k));
+    const f = fits[cur], b = pans[cur] || bounds[cur]; // 전국은 남한 전체 안에서 옮김
+    cam.k = Math.max(f.lo, Math.min(kMax(cur), cam.k));
     const x0 = b.x0 * cam.k + cam.tx, x1 = b.x1 * cam.k + cam.tx, y0 = b.y0 * cam.k + cam.ty, y1 = b.y1 * cam.k + cam.ty;
     if (x0 > W * 0.6) cam.tx -= x0 - W * 0.6; if (x1 < W * 0.4) cam.tx += W * 0.4 - x1;
     if (y0 > H * 0.6) cam.ty -= y0 - H * 0.6; if (y1 < H * 0.4) cam.ty += H * 0.4 - y1;
@@ -2839,7 +2851,7 @@
     const kWant = 1000 / mpp;
     let L = ['seoul', 'incheon', 'suwon', 'gwangju', 'sudo'].find(n => (D[n] ? inRegion(n, lat, lng) : inBox(n, lat, lng, 0)) && fits[n] && kWant >= fits[n].k * 0.85) || 'korea';
     if (L !== cur && !ensureLayer(L)) L = cur;
-    const k = Math.max(fits[L].k * 0.8, Math.min(kMax(L), 1000 / mpp)), x = px(lng), y = py(lat);
+    const k = Math.max(fits[L].lo, Math.min(kMax(L), 1000 / mpp)), x = px(lng), y = py(lat);
     cam.k = k; cam.tx = W / 2 - x * k; cam.ty = H / 2 - y * k;
     if (L !== cur) show(L, false, 'keep'); else { clampCam(); draw(); layout(); }
     kkHint.t = Date.now(); // 돌아오자마자 '더 확대하면…' 안내는 안 띄움
@@ -3085,9 +3097,9 @@
     if (o.fav) return wxOn || facSel !== 'fav';
     if (o.place) return false; // 📍 내 장소: 교통·날씨·반경·시설 화면 모두에서 보임
 
-    if (o.dd) return !!facSel || !!subNet; // 도드람: 시설 화면에서는 휴게소를 가리지 않게 숨김 (날씨 화면에서는 보임). 🚇 지하철을 켜면 숨김
+    if (o.dd) return !!facSel || !!subNet || r < K_FAR; // 도드람: 시설 화면에서는 휴게소를 가리지 않게 숨김 (날씨 화면에서는 보임). 🚇 지하철을 켜면 숨김. 남한 전체로 줄이면 숨김
     // 랜드마크: 날씨 화면에서도 보임 (도드람만 숨김). 배율에 따라 핀↔건물, 합친 이름↔둘
-    if (o.lm) return !!subNet || (o.lm.ddLike && !!facSel) || // 🚇 지하철을 켜면 랜드마크(집 포함) 모두 숨김
+    if (o.lm) return !!subNet || (o.lm.ddLike && (!!facSel || (o.layer === 'korea' && r < K_FAR))) || // 🚇 지하철을 켜면 랜드마크(집 포함) 모두 숨김
  cam.k < o.kMin || cam.k >= o.kMax; // 방앗간은 도드람처럼 시설 화면에서만 숨김 (날씨 화면에서는 보임)
     if (o.evc) return wxOn || !!facSel || !showOn.ev || (r < o.minK && !o.mfav); // 도심 충전소: ⚡충전 버튼으로 켜고 끔
     if (o.rest) {
@@ -3286,7 +3298,7 @@
   function zoomAt(sx, sy, f, smooth) {
     if (!fits[cur]) return; // 화면 크기가 정해지기 전
     if (smooth && f > 1 && kkAtMax(cam.k)) return kkOpen(sx, sy); // 버튼·두 번 탭: 이미 끝까지 확대 → 카카오 지도로
-    const k = Math.max(fits[cur].k * 0.8, Math.min(kMax(cur), cam.k * f)); f = k / cam.k;
+    const k = Math.max(fits[cur].lo, Math.min(kMax(cur), cam.k * f)); f = k / cam.k;
     const target = { k, tx: sx - (sx - cam.tx) * f, ty: sy - (sy - cam.ty) * f };
     if (smooth) kkHint(k);
     // 버튼·두 번 탭 확대(smooth): 다 커지면 지도 연계
@@ -3452,7 +3464,7 @@
         if (f > 1 && kkAtMax(cam.k)) { over *= f; if (over > 1.4) { for (const id of pts.keys()) { try { svg.releasePointerCapture(id); } catch {} } pts.clear(); touching = 0; last = null; root.classList.remove('moving'); kkOpen(s.x, s.y); return; } }
         else if (f < 1) over = Math.max(1, over * f);
       }
-      if (pts.size >= 2 && last.d && s.d) { const f = s.d / last.d; const k = Math.max(fits[cur].k * 0.8, Math.min(kMax(cur), cam.k * f)); const ff = k / cam.k; cam.tx = s.x - (last.x - cam.tx) * ff; cam.ty = s.y - (last.y - cam.ty) * ff; cam.k = k; }
+      if (pts.size >= 2 && last.d && s.d) { const f = s.d / last.d; const k = Math.max(fits[cur].lo, Math.min(kMax(cur), cam.k * f)); const ff = k / cam.k; cam.tx = s.x - (last.x - cam.tx) * ff; cam.ty = s.y - (last.y - cam.ty) * ff; cam.k = k; }
       else { cam.tx += s.x - last.x; cam.ty += s.y - last.y; }
       if (Math.hypot(s.x - last.x, s.y - last.y) > 0.5 || pts.size > 1) moved = moved || Math.hypot(s.x - last.x, s.y - last.y) > 3 || pts.size > 1;
       if (pts.size > 1) pinched = true;
