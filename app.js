@@ -3181,8 +3181,10 @@
     const list = Object.keys(TR_CODES).filter(rd => set.has(rd)); // 원래 순서(긴 노선 먼저) 유지
     mapRegionRoadsCache.set(mapRegion.name, list); return list;
   }
+  // 지도 🚦 정체 버튼: 끈 동안은 지도 지역만 따로 빨리 받는 정체(mapQuick)를 쉼 (사고·정체 화면용 미리 받기는 그대로)
+  let mapTfOn = true; try { mapTfOn = localStorage.getItem('map.tf.off') !== '1'; } catch {}
   function mapQuick() {
-    if (!mapOn() || !state.key || document.hidden || jam.quotaUntil > Date.now()) return;
+    if (!mapOn() || !mapTfOn || !state.key || document.hidden || jam.quotaUntil > Date.now()) return;
     ringJamLoad(); // 광주 지도면 제2순환도로도
     const reg = mapRegion; if (!reg) return;
     for (const rd of mapRegionRoads()) {
@@ -7543,7 +7545,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-28'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-29'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -9586,7 +9588,7 @@
     dir: () => listDir, onDir: d => { listDir = d; }, // 지도 하행/상행(손으로·자동)을 사고·정체 화면도 같이 씀
     rests: mapRests, restEv: mapRestEv, onRest: mapOnRest, incidents: mapIncidents, onInc: mapOnInc, big: () => mapBig,
     // 지도 ⚡충전 버튼: 켜 둔 동안만 충전기 상태를 받음
-    onShow: (k, on) => { if (k === 'ev') { evMapOn = on; if (on) evNeed(); } },
+    onShow: (k, on) => { if (k === 'ev') { evMapOn = on; if (on) evNeed(); } else if (k === 'tf') { mapTfOn = on; if (on) { mapTrafficPaint(); mapQuick(); } } },
     restInfo: mapRestInfo, restFac: mapRestFac, facLoad: mapFacLoad, favs: mapFavs, favIds: mapFavIds, onFav: mapOnFav,
     evCity: mapEvCity, evcText, onEvc: mapOnEvc, // 도심 급속 충전소
     onSendMe: sendMeOpen, // 도구 화면 📤 위치 보내기

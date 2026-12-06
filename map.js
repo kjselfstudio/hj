@@ -151,6 +151,9 @@
   .mv-tog [data-tg="rest"] { --fg: #7c4dff; --tint: rgba(139,92,246,.16); --line: rgba(139,92,246,.55); }
   .mv-tog [data-tg="sh"] { --fg: var(--mv-text); --tint: rgba(100,116,139,.2); --line: rgba(100,116,139,.6); }
   .mv-tog [data-tg="cam"] { --fg: #2f7bff; --tint: rgba(47,123,255,.15); --line: rgba(47,123,255,.55); }
+  .mv-tog [data-tg="tf"] { --fg: #d32f2f; --tint: rgba(229,56,59,.12); --line: rgba(229,56,59,.5); }
+  /* 🚦 정체 끔: 경로선(정체 색)·방향 화살표·노선 이름·정체 범례·갱신 시각 숨김 (사고 점과 범례의 '사고'는 그대로) */
+  .mv.tfoff .traffic, .mv.tfoff .mv-tfinfo, .mv.tfoff .mv-legend.tf span:has(.l-tf), .mv.tfoff .mv-legend.tf:not(:has(.l-inc)) { display: none; }
   .mv-tog [data-tg="ev"] { --fg: #16a34a; --tint: rgba(22,163,74,.15); --line: rgba(22,163,74,.55); }
   /* 반경 도구 버튼 (📡 반경 → 📡 20km…) + 켰을 때만 ✕. 켜면 CCTV·휴게소·쉼터·충전 버튼과 시설 줄은 숨김 */
   .mv-tog [data-tg="rad"] { --fg: #0f9a50; --tint: rgba(63,220,138,.2); --line: rgba(63,220,138,.7); }
@@ -529,6 +532,18 @@
   let trafG = null, dirEl = null, tfInfo = null, dir = 'down'; // 경로 정체 색칠: 하행(광주 방향) / 상행
   // CCTV·휴게소·졸음쉼터·⚡충전 켜기/끄기. 앱을 열면 CCTV만 켜고 나머지는 꺼 둠. 쓰는 동안은 바꾼 대로 기억 (저장은 안 함)
   let togEl = null; const showOn = { rest: false, sh: false, cam: true, ev: false };
+  // 🚦 정체 표시 (교통 화면 경로선): 끄면 폰에 기억해서 다음에 열어도 꺼진 채로
+  const TF_KEY = 'map.tf.off';
+  let tfOn = true; try { tfOn = localStorage.getItem(TF_KEY) !== '1'; } catch {}
+  function tfSet(on) {
+    tfOn = on; try { localStorage.setItem(TF_KEY, on ? '0' : '1'); } catch {}
+    root.classList.toggle('tfoff', !on);
+    const b = togEl && togEl.querySelector('[data-tg="tf"]'); if (b) b.classList.toggle('on', on);
+    if (on) drawTraffic(); // 숨긴 동안 그리지 않았던 정체 선을 지금 자료로
+    if (ctx.onShow) ctx.onShow('tf', on); // 켜면 앱이 지도 지역 정체를 바로 받음
+    toast(`🚦 정체 ${on ? '보이기' : '숨기기 (경로선도 숨김)'}`);
+    if (W) layout(); // 방향 화살표·노선 이름
+  }
   // 시설·즐겨찾기 고르기: null(고르지 않음) / 'fav' 즐겨찾기 / 시설 묶음(index.html 휴게소 거르기와 같은 이름)
   let facEl = null, facStEl = null, facSel = null;
   const FACS = [['fav', '⭐', '즐겨찾기'], ['lpg', '⛽', 'LPG'], ['car', '🔧', '정비'], ['air', '💨', '공기주입기'], ['pharm', '💊', '약국'], ['wash', '🧽', '세차'], ['atm', '🏧', 'ATM']];
@@ -632,6 +647,7 @@
   function build() {
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     root = document.createElement('div'); root.className = 'mv'; box.appendChild(root);
+    root.classList.toggle('tfoff', !tfOn); // 🚦 정체를 꺼 둔 폰
     if (ctx.big && ctx.big()) { LS = 1.3; root.classList.add('big'); }
     svg = el('svg', { 'aria-label': '지도' }, root);
     const defs = el('defs', {}, svg);
@@ -659,7 +675,7 @@
     const ui = document.createElement('div'); ui.className = 'mv-ui'; root.appendChild(ui);
     ui.innerHTML = `<div class="mv-seg">${SEG_ORDER.map(n => `<button data-m="${n}">${LNAME[n]}</button>`).join('')}</div>
       ${ctx.traffic ? `<div class="mv-dir"><button data-d="down" class="${dir === 'down' ? 'on' : ''}">하행</button><button data-d="up" class="${dir === 'up' ? 'on' : ''}">상행</button></div>` : ''}
-      ${ctx.traffic ? `<div class="mv-tog"><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}${ctx.restFac ? '<button data-tg="fc">🔧<span>시설</span></button>' : ''}<button data-tg="rad">📡<span>반경</span></button><button data-tg="radx" class="rdx" hidden aria-label="반경 끄기">✕</button><button data-tg="dst">📏<span>거리</span></button><button data-tg="dstx" class="rdx dsx" hidden aria-label="거리 끄기">✕</button><button data-tg="sub">🚇<span>지하철</span></button><button data-tg="subx" class="rdx sbx" hidden aria-label="지하철 노선 끄기">✕</button></div>` : ''}
+      ${ctx.traffic ? `<div class="mv-tog"><button data-tg="tf" class="${tfOn ? 'on' : ''}">🚦<span>정체</span></button><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}${ctx.restFac ? '<button data-tg="fc">🔧<span>시설</span></button>' : ''}<button data-tg="rad">📡<span>반경</span></button><button data-tg="radx" class="rdx" hidden aria-label="반경 끄기">✕</button><button data-tg="dst">📏<span>거리</span></button><button data-tg="dstx" class="rdx dsx" hidden aria-label="거리 끄기">✕</button><button data-tg="sub">🚇<span>지하철</span></button><button data-tg="subx" class="rdx sbx" hidden aria-label="지하철 노선 끄기">✕</button></div>` : ''}
       ${ctx.traffic ? '<button class="mv-lmb" data-lm="open" title="수도권 전철 노선도">🗺<span>노선도</span></button>' : ''}
       ${ctx.traffic && ctx.restFac ? `<div class="mv-fac">${FACS.map(([k, e, t]) => `<button data-fc="${k}">${e} ${t}</button>`).join('')}</div><div class="mv-facst" hidden></div>` : ''}
       ${ctx.traffic ? `<div class="mv-loc">${navigator.geolocation ? `<button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button>` : ''}<button data-l="pl" class="plb">📍<span>장소</span></button>${navigator.geolocation && ctx.onSendMe ? '<button data-l="send" class="sndb">📤<span>위치 보내기</span></button>' : ''}</div>` : ''}
@@ -689,6 +705,7 @@
       if (k === 'rad' || k === 'radx') { radarBtn(k); return; }
       if (k === 'dst' || k === 'dstx') { dsBtn(k); return; }
       if (k === 'sub' || k === 'subx') { subBtn(k); return; }
+      if (k === 'tf') { tfSet(!tfOn); return; }
       if (k === 'fc') { facOpen(!root.classList.contains('fcopen')); return; }
       if (facSel || radar) return;
       showOn[k] = !showOn[k]; b.classList.toggle('on', showOn[k]);
@@ -776,6 +793,8 @@
   // 경로 정체 색칠: index.html이 구간 목록(정체·서행·원활·정보 없음)을 넘겨줌. 색마다 경로 하나로 그려서 휴대폰 부담을 줄임
   function drawTraffic() {
     if (!trafG || !ctx.traffic) return;
+    // 🚦 정체를 끄면 선은 그리지 않음 (CCTV·휴게소·사고 이름표는 그대로). 켜면 tfSet이 다시 부름
+    if (tfOn) {
     const t = ctx.traffic(dir);
     // 색 조각마다 곡선을 한 번 계산해 저장해 두고, 다음에 같은 조각(같은 색·같은 점)이 오면 그대로 씀. 정체 경계가 바뀐 조각만 새로 계산
     const parts = [], keys = [], used = new Map();
@@ -792,6 +811,7 @@
     if (!tfEls) { trafG.textContent = ''; tfEls = {}; for (const c of ['case', 'none', 'ok', 'slow', 'jam']) tfEls[c] = el('path', { class: 'tf ' + c }, trafG); } // 나쁜 색이 위로
     const sig = keys.join(';');
     if (sig !== tfSig) { tfSig = sig; tfParts = parts; tfKey = ''; tfRender(); } // 색이 그대로면 선은 다시 그리지 않음 (안내 글만 바뀜)
+    }
     if (!camsDone && ctx.cams) { const list = ctx.cams(); if (list) { camsDone = true; addCamLabels(list); } } // CCTV 목록은 늦게 올 수 있음
     if (!restsDone && ctx.rests) { restsDone = true; addRestLabels(ctx.rests() || []); }
     if (!roadsDone && ctx.roadLines) { roadsDone = true; addRoadLabels(ctx.roadLines() || []); }
@@ -2870,8 +2890,8 @@
     if (radar && (o.rest || o.evc || o.inc || (o.tap && o.tap.cam))) return true;
     // 도구 화면(반경만): CCTV·사고·휴게소·졸음쉼터·충전소 숨김
     if (tool && (o.inc || o.rest || o.evc || (o.tap && o.tap.cam))) return true;
-    if (o.rd) return wxOn || tool || !!facSel || r < o.minK || cam.k < o.kAbs; // 노선 이름: 날씨·도구·시설·즐겨찾기 화면에서는 숨김 (경로선이 없으므로)
-    if (o.arw) return wxOn || tool || !!facSel || cam.k < o.kAbs; // 방향 화살표도 경로선과 같이
+    if (o.rd) return wxOn || tool || !!facSel || !tfOn || r < o.minK || cam.k < o.kAbs; // 노선 이름: 날씨·도구·시설·즐겨찾기 화면에서는 숨김 (경로선이 없으므로)
+    if (o.arw) return wxOn || tool || !!facSel || !tfOn || cam.k < o.kAbs; // 방향 화살표도 경로선과 같이
     if (o.fav) return wxOn || facSel !== 'fav';
     if (o.place) return false; // 📍 내 장소: 교통·날씨·반경·시설 화면 모두에서 보임
 
