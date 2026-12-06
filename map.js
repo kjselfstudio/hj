@@ -241,7 +241,7 @@
   .mv:not(.tlon) .mv-loc button.sndb { display: none; }
   /* 🍽 맛집: 네이버 지도 즐겨찾기 폴더(공유 링크)를 엶. 폰에서는 네이버 지도 앱, 컴퓨터에서는 목록 웹페이지 */
   .mv-loc button.mjb { color: #03a94d; }
-  /* 끝까지 확대 → '상세지도(카카오)로 전환할까요?' (아래 가운데, 확대 버튼 왼쪽) */
+  /* 끝까지 확대 → '상세지도로 전환할까요?' (카카오 지도) (아래 가운데, 확대 버튼 왼쪽) */
   .mv-kkask { position: absolute; left: 12px; right: 76px; bottom: 96px; z-index: 6; display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 12px; border-radius: 16px;
     background: var(--mv-halo); border: 1px solid var(--mv-glassln); box-shadow: 0 8px 28px rgba(0, 0, 0, .35); color: var(--mv-text); }
   .mv-kkask[hidden] { display: none; }
@@ -710,7 +710,8 @@
     { n: '고마운 병원', at: [37.54253, 126.83997], k: 'hosp', on: ['seoul'] }, // 강서구 강서로 178
     { n: '추억의 응암동', at: [37.59633, 126.92411], k: 'house', on: ['seoul'] }, // 은평구 응암동 가운데
     // card: 누르면 🚇 역 카드처럼 아래에 장소 카드 (q = 카카오에서 찾을 이름. 없으면 주소만)
-    { n: 'HOME', at: [35.18663, 126.83777], k: 'home', on: ['gwangju'], card: {} },
+    // HOME: 광산구 신창로 20 삼능아파트 102동 (카카오 '삼능아파트 102동' 자리). 카드 제목은 title
+    { n: 'HOME', at: [35.186936, 126.838014], k: 'home', on: ['gwangju'], card: { q: '삼능아파트 102동', title: '🏠 집 · 삼능아파트 102동' } },
     { n: '자동차매매단지', at: [35.1139, 126.8545], k: 'car', on: ['gwangju'], pinK: { gwangju: 12 }, card: { q: '엠플러스광주' } }, // 회재유통길 78. 집과 8km라 처음 화면에선 핀
     // 방앗간 ("참새가 방앗간을 그냥 지나치랴": 지날 때마다 꼭 들러 볼일 보고 씻고 가는 졸음쉼터)
     // 장성졸음쉼터: 호남고속도로 장성읍 유탕리 (천안·순천 방향 같은 자리). 건물은 왼쪽 아래 (영광·고창 쪽 빈 땅)
@@ -2842,7 +2843,7 @@
     const a = kkAskSt;
     if (!a.el) {
       a.el = document.createElement('div'); a.el.className = 'mv-kkask'; a.el.hidden = true;
-      a.el.innerHTML = '<b>🗺 상세지도(카카오)로 전환할까요?</b><div><button data-ka="no">아니요</button><button data-ka="yes" class="y">전환</button></div>';
+      a.el.innerHTML = '<b>🗺 상세지도로 전환할까요?</b><div><button data-ka="no">아니요</button><button data-ka="yes" class="y">전환</button></div>';
       a.el.addEventListener('click', e => {
         const b = e.target.closest('[data-ka]'); if (!b) return;
         kkAskHide();
@@ -3094,7 +3095,7 @@
     let head, extra = '';
     if (sb && !C.s) {
       const m = C.lm;
-      head = `<b>${LM_KIND[m.k][3]} ${escH(m.n)}${p.q !== m.n ? ` <small>${escH(p.q)}</small>` : ''}</b>`;
+      head = m.card && m.card.title ? `<b>${escH(m.card.title)}</b>` : `<b>${LM_KIND[m.k][3]} ${escH(m.n)}${p.q !== m.n ? ` <small>${escH(p.q)}</small>` : ''}</b>`;
     } else if (sb) {
       const s = C.s, L = window.SUBWAY_DATA.L;
       head = `<b>🚇 ${escH(p.q)}</b><div class="sb-ln">${s.k.map(k => `<i style="background:${L[k][1]};color:${subInk(L[k][1])}">${escH(L[k][0])}</i>`).join('')}</div>`;

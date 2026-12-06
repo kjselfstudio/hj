@@ -1054,7 +1054,7 @@
   .adb-what:empty, .adb-note:empty { display: none; }
   .adb-act { display: flex; gap: 8px; }
   .adb-act .btn { min-height: 46px; } .adb-act .primary { flex: 1; font-size: 15px; font-weight: 800; }
-  .adb-act.sub .btn { flex: 1; min-height: 40px; }
+  .adb-act.shot .btn { min-height: 50px; } .adb-act.shot .primary { flex: 1.4; font-size: 16px; } .adb-act.shot .btn:not(.primary) { flex: 1; }
   .adb-prep { padding: 0 0 8px; margin: 0 0 8px; border-bottom: 1px dashed var(--line); }
   .adb-prep small { color: var(--muted); font-size: 11.5px; }
   .adb-prep-r { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
@@ -1785,6 +1785,7 @@
       </div>
       • 설정할 폰의 <b>무선 디버깅</b> 화면(페어링 코드 팝업을 띄운 채)을 <b>다른 폰 카메라로</b> 찍으세요.<br>• 두 폰은 <b>같은 와이파이(또는 핫스팟)</b>에 연결해 두세요.<br>• <b>▶ Termux로 실행</b> → 공유 창에서 <b>Termux</b>를 고르면 저절로 돼요.
     </div>
+    <div class="adb-act shot"><button class="btn primary" id="adbAgain">📷 사진 찍기</button><button class="btn" id="adbGal">🖼 사진 고르기</button></div>
     <div class="ord-msg" id="adbMsg" hidden></div>
     <label class="adb-f"><span><i>①</i> 화면 위쪽 IP 주소 및 포트 <small>연결</small></span><input id="adbConn" inputmode="decimal" autocomplete="off" placeholder="192.168.0.33:46701"></label>
     <label class="adb-f"><span><i>②</i> 팝업의 6자리 코드 <small>페어링</small></span><input id="adbCode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="036610"></label>
@@ -1792,7 +1793,6 @@
     <pre class="adb-cmd" id="adbCmd"></pre>
     <p class="adb-what" id="adbWhat"></p>
     <div class="adb-act"><button class="btn primary" id="adbGo" disabled>▶ Termux로 실행</button><button class="btn" id="adbCp" disabled>📋 복사만</button></div>
-    <div class="adb-act sub"><button class="btn" id="adbAgain">📷 다시 찍기</button><button class="btn" id="adbGal">🖼 사진 고르기</button></div>
     <p class="adb-note" id="adbNote"></p>
     <input type="file" id="adbFile" accept="image/*" capture="environment" hidden>
     <input type="file" id="adbFileG" accept="image/*" hidden>
@@ -1836,7 +1836,7 @@
       <li>지도 위 CCTV 아이콘을 누르면 영상이, 휴게소를 누르면 정보가 나와요.</li>
       <li><b>내 위치</b> · <b>따라가기</b>(운전하는 동안 지도가 나를 따라와요). 지도에 뜬 <b>파란 점을 누르면 내 위치 카드</b>(주소 · 로드뷰 · 주소/좌표 복사 · 카톡 보내기)가 열려요. 위 🔍 검색 맨 위 <b>📍 내 위치</b>도 같아요.</li>
       <li><b>📍 장소</b>: 주소나 장소를 찾아 지도에 표시. <b>🍽 맛집</b>: 네이버 맛집 목록을 열어요.</li>
-      <li>끝까지 확대하면 <b>카카오 상세지도로 전환할지</b> 물어봐요.</li>
+      <li>끝까지 확대하면 <b>상세지도로 전환할지</b> 물어봐요.</li>
       <li>카카오 상세지도 위 버튼: <b>🛰 스카이뷰</b>(위성사진), <b>🚦 교통</b>(시내 도로까지 정체 색), <b>🚇 역 · 🅿 주차 · ⛽ 주유 · 🏪 편의점</b>(가까운 곳 찾기, 같은 버튼을 다시 누르면 지워져요). <b>＋ 더보기</b>를 누르면 식당·카페·숙박·병원·약국·은행도 있어요.</li>
       <li><b>🔎 이 근처</b>: 지금 화면 안에서만 찾아요(예: 세차장, 타이어, 정비소).</li>
       <li><b>🛣 로드뷰 길</b>: 로드뷰가 있는 길이 파랗게 보이고, 파란 길을 누르면 그 자리 로드뷰가 열려요.</li>
@@ -1879,6 +1879,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-48" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-50" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

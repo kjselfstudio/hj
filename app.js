@@ -6953,7 +6953,8 @@
     { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
   }
   // 🏠 집: 지도(광주)의 HOME 자리 (삼능아파트). [📍 내 위치 | 🏠 집]으로 번갈아 고름, 고른 쪽은 기억
-  const HOME = { q: '집', lat: 35.18663, lng: 126.83777, st: 'ok' };
+  // 광산구 신창로 20 삼능아파트 102동 (지도 HOME과 같은 자리)
+  const HOME = { q: '집', addr: '광산구 신창로 20 삼능아파트 102동', lat: 35.186936, lng: 126.838014, st: 'ok' };
   // 처음은 🏠 집, 고른 쪽은 기억 (예전 'start' 값은 그때 기본이 내 위치였어서 안 씀)
   ord.start = ordUi0.src === 'me' ? 'me' : 'home';
   // 내 위치/집 → 오더 1 출발지: 'bus' 대중교통 / 'car' 차량 (기억)
@@ -7105,7 +7106,7 @@
     slotSave(i);
   });
   $('#ordSlots').addEventListener('click', async e => {
-    if (e.target.closest('[data-adb]')) { adbPick(); return; }
+    if (e.target.closest('[data-adb]')) { adbOpen(); return; }
     const x = e.target.closest('[data-slotx]');
     if (x) {
       const i = +x.dataset.slotx, n = (slotsGet()[i] || { list: [] }).list.length;
@@ -7125,7 +7126,12 @@
   // 이 폰의 Termux가 사진 속 폰과 페어링·연결하고 그 폰에 tcpip 7777 (두 폰은 같은 와이파이)
   // ① 화면 위쪽 IP:포트(연결) ② 팝업 6자리 코드 ③ 팝업 아래쪽 IP:포트(페어링)
   const adbDlg = $('#adbDlg');
-  // 🔧 adb · 📷 다시 찍기 = 카메라 바로 (capture), 🖼 사진 고르기 = 갤러리
+  // 🔧 adb: 창을 먼저 열고(안내·준비), 그 안의 📷 사진 찍기 = 카메라 바로 (capture), 🖼 사진 고르기 = 갤러리
+  function adbOpen() {
+    if (!adbDlg.open) adbDlg.showModal();
+    if (!ocrBusy && !$('#adbConn').value) adbMsg('📷 <b>사진 찍기</b>를 눌러 설정할 폰의 무선 디버깅 화면을 찍으세요.');
+    adbDlg.querySelector('.adb-body').scrollTop = 0; adbDlg.scrollTop = 0;
+  }
   function adbPick(gal) { if (ocrBusy) return; $(gal ? '#adbFileG' : '#adbFile').click(); }
   ['#adbFile', '#adbFileG'].forEach(s => $(s).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) adbRead(f); }));
   $('#adbAgain').addEventListener('click', () => adbPick());
@@ -7405,7 +7411,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else h += row('me', '📍', '내 위치', osh.meSt === 'load' ? '위치 찾는 중…' : osh.meSt ? esc(osh.meSt) : '지금 있는 곳의 주소로 찾기', '', 'me');
     if (q.length < 2) {
       h += `<div class="osh-h">⭐ 즐겨찾기 ${favs.length}/${OSH_MAX}</div>`;
-      h += row(add(HOME, 'home'), '🏠', '집', '저장된 집 위치');
+      h += row(add(HOME, 'home'), '🏠', '집', esc(HOME.addr));
       h += row(add(CARLOT, 'home'), '🚗', esc(CARLOT.q), '자동차매매단지 · ' + esc(CARLOT.addr));
       favs.forEach(f => { const k = add(f, 'fav'); h += row(k, '★', nm(f), esc(f.addr), `<button data-odel="${k}" title="즐겨찾기에서 빼기">✕</button>`); });
       if (!favs.length) h += '<div class="osh-none">검색한 후보 오른쪽 ☆를 누르면 여기에 넣어져요 (5개까지).</div>';
@@ -7787,7 +7793,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-48'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-50'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
