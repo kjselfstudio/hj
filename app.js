@@ -7154,16 +7154,27 @@ read -p "Enter를 누르면 닫혀요"
 EOF
 chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   $('#adbPrep').textContent = ADB_PREP;
+  // 아래 안내 칸: 글을 바꾸고 화면을 거기까지 내려서 보이게 (창 맨 아래라 안 보이던 것)
+  const adbNoteSet = h => { const n = $('#adbNote'); n.innerHTML = h; requestAnimationFrame(() => n.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); };
+  // 버튼 글자를 2초 동안 '✅ 복사됐어요' / '⚠ 복사 안 됨'으로 (눌렀는지 바로 알게)
+  function adbFlash(btn, ok) {
+    if (!btn) return;
+    if (!btn.dataset.t) btn.dataset.t = btn.textContent;
+    clearTimeout(btn._ft);
+    btn.textContent = ok ? '✅ 복사됐어요' : '⚠ 복사 안 됨';
+    btn.classList.toggle('cp-ok', ok); btn.classList.toggle('cp-bad', !ok);
+    btn._ft = setTimeout(() => { btn.textContent = btn.dataset.t; btn.classList.remove('cp-ok', 'cp-bad'); }, 2000);
+  }
   // 복사: 안 되면 글자를 골라 둠 (길게 눌러 복사)
-  async function adbCopy(text, el, okMsg) {
-    try { await navigator.clipboard.writeText(text); $('#adbNote').innerHTML = okMsg; return true; }
+  async function adbCopy(text, el, okMsg, btn) {
+    try { await navigator.clipboard.writeText(text); adbFlash(btn, true); adbNoteSet(okMsg); return true; }
     catch {
       const d = el.closest('details'); if (d) d.open = true;
       const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-      $('#adbNote').innerHTML = '⚠ 자동 복사가 안 됐어요. 골라 둔 글자를 길게 눌러 복사하세요.'; return false;
+      adbFlash(btn, false); adbNoteSet('⚠ 자동 복사가 안 됐어요. 골라 둔 글자를 길게 눌러 복사하세요.'); return false;
     }
   }
-  $('#adbPrepCp').addEventListener('click', () => adbCopy(ADB_PREP, $('#adbPrep'), '📋 준비 스크립트를 복사했어요. <b>Termux</b>를 열고 길게 눌러 <b>Paste</b> → <b>Enter</b>. <b>설치 완료!</b>가 나오면 끝이에요. (폰마다 한 번만)'));
+  $('#adbPrepCp').addEventListener('click', e => adbCopy(ADB_PREP, $('#adbPrep'), '📋 준비 스크립트를 복사했어요. <b>Termux</b>를 열고 길게 눌러 <b>Paste</b> → <b>Enter</b>. <b>설치 완료!</b>가 나오면 끝이에요. (폰마다 한 번만)', e.currentTarget));
   $('#adbX').addEventListener('click', () => adbDlg.close());
   const adbMsg = (t, err) => { const m = $('#adbMsg'); m.hidden = !t; m.innerHTML = t || ''; m.classList.toggle('err', !!err); };
   // 사진 속 글자 → ①②③. 글자 인식이 ':'를 ';'·'.'로, 'O'를 숫자 0으로 못 읽어도 되게 넉넉히
@@ -7293,13 +7304,13 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (!navigator.share) { $('#adbNote').innerHTML = '⚠ 이 브라우저는 공유를 못 해요. <b>📋 복사만</b>을 눌러 Termux에 붙여넣으세요.'; return; }
     try {
       await navigator.share({ text: adbUrl });
-      $('#adbNote').innerHTML = '▶ Termux로 보냈어요. Termux에 <b>✅ 완료</b>가 나오면 끝이에요.<br>• <b>모르는 주소</b>·<b>termux-url-opener</b> 오류가 나오면 위 <b>처음 한 번만: Termux 준비</b>를 먼저 하세요.<br>• <b>connect</b> 실패면 두 폰이 같은 와이파이인지, 팝업을 띄운 화면으로 다시 찍었는지 확인하세요.';
+      adbNoteSet('▶ Termux로 보냈어요. Termux에 <b>✅ 완료</b>가 나오면 끝이에요.<br>• <b>모르는 주소</b>·<b>termux-url-opener</b> 오류가 나오면 위 <b>처음 한 번만: Termux 준비</b>를 먼저 하세요.<br>• <b>connect</b> 실패면 두 폰이 같은 와이파이인지, 팝업을 띄운 화면으로 다시 찍었는지 확인하세요.');
     } catch (e) {
       if (e && e.name === 'AbortError') return; // 공유 창을 그냥 닫음
       $('#adbNote').innerHTML = '⚠ 공유를 못 했어요. <b>📋 복사만</b>을 눌러 Termux에 붙여넣으세요.';
     }
   });
-  $('#adbCp').addEventListener('click', () => { if (adbLine) adbCopy(adbLine, $('#adbCmd'), '📋 복사했어요. <b>Termux 앱을 열고</b> 빈 곳을 길게 눌러 <b>Paste</b> → <b>Enter</b>. 성공하면 Termux가 저절로 닫혀요.'); });
+  $('#adbCp').addEventListener('click', e => { if (adbLine) adbCopy(adbLine, $('#adbCmd'), '📋 복사했어요. <b>Termux 앱을 열고</b> 빈 곳을 길게 눌러 <b>Paste</b> → <b>Enter</b>. 성공하면 Termux가 저절로 닫혀요.', e.currentTarget); });
   // 네비 화면을 보고 있는 동안 1분마다: '5분 전 기준' 글자를 고치고, 20분 지난 자동차 시간은 저절로 새로
   setInterval(() => { if (state.mode === 'ord' && !document.hidden) { ordRun(); ordPaintSoon(); } }, 60000);
   const ordList = $('#ordList');
@@ -7793,7 +7804,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-51'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-52'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
