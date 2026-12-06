@@ -4927,6 +4927,8 @@
     return Object.keys(WC).filter(n => T.includes(n)).sort((a, b) => b.length - a.length)[0] || (prov && prov[1])
       || Object.keys(WC).find(n => soundAlikes(T).some(s => s.includes(n))) || '';
   }
+  // 길 안내·남은 시간에서 목적지가 될 수 없는 말 ('따라 갈까' → '따라' 장소 찾기 X)
+  const VC_NOT_PLACE = /^(내|나|여기|저기|거기|지금|현재|내위치|남은|따라|어디|이제|빨리|얼른|언능|그럼|자|좀|같이|함께|다시|또|한번|일단|우리|어서|그냥)$/;
   // 말 → { label 창에 보일 할 일, run 실행 (대답할 한 문장을 돌려줌) }. 모르는 말이면 null
   function vcParse(raw) {
     const t = vcNum(String(raw || '').toLowerCase()).replace(/[.,?!~]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -4937,7 +4939,8 @@
     // 1. 내 위치 보내기
     if (/위치/.test(T) && /전송|보내|공유/.test(T)) return { label: '내 위치 보내기를 열게요', run: vcSendMe };
     // 지도 🧭 따라가기 (내 위치를 따라 지도가 움직임): "따라가기" · "따라가 줘" / "따라가기 꺼" · "따라가기 그만" ('따라가자'가 길 안내로 가지 않게 먼저)
-    if (/따라가|따라와|팔로우/.test(T)) {
+    // '따라갈까' · '따라 간다' · '따라올래'도 (길 안내 '○○ 갈까'로 가서 '따라'를 장소로 찾지 않게)
+    if (/따라(가|갈|간|와|올|오)|팔로우/.test(T)) {
       const off = /꺼|끄|중지|그만|멈춰|멈춤|끝|해제|취소/.test(T);
       return { label: off ? '따라가기를 끌게요' : '지도 따라가기를 켤게요', run: () => vcFollow(!off) };
     }
@@ -4946,7 +4949,7 @@
     if (!/도보|걸어|대중교통|버스|지하철|전철/.test(T)) {
       const em = t.match(/^(.+?)\s*(?:까지|에|으로|로)?\s*(?:(?:남은|걸리는|도착)\s*시간|시간\s*(?:얼마|알려|남았|몇)|얼마나\s*(?:걸려|걸리|걸릴|남았|남음|더\s*가야|가야)|몇\s*(?:분|시간)|몇\s*시(?:에)?\s*도착|언제\s*도착|도착\s*(?:예정|언제))/);
       const dest = em ? vcPlaceQ(em[1]).replace(/\s*(까지|으로|에서|에|로)$/, '').trim() : '';
-      if ((dest.length >= 2 || dest === '집') && !/^(내|나|여기|지금|내위치|남은)$/.test(dest.replace(/\s/g, '')))
+      if ((dest.length >= 2 || dest === '집') && !VC_NOT_PLACE.test(dest.replace(/\s/g, '')))
         return { label: `${dest}까지 남은 시간을 볼게요`, run: () => { vcSayForce = true; return vcRoute(dest, 'eta'); } };
     }
     // 🚗 그냥 "가자" · "출발" · "출발하자" · "고고" · "스타트" · "가볼까": 30분 안에 말한 목적지, 없으면 광주(자동차매매단지)
@@ -4966,7 +4969,7 @@
       || t.match(/^(.+?)\s*(?:으로|로|까지)?\s*(?:가자(?:\s*구|\s*고)?|가\s*줘|가는\s*길(?:\s*알려\s*줘)?|안내\s*해\s*줘|출발(?:\s*하자|\s*해|\s*할까|\s*합시다)?|고고(?:씽)?|가\s*볼까|가\s*보자(?:\s*꾸나)?|갈까|간다|갑시다|스타트|렛츠\s*고|레츠\s*고)$/); // "집으로 가자" · "광주송정역 가는 길" · "광주 출발" · "광주 고고"
     if (rm) {
       const dest = vcPlaceQ(rm[1]).replace(/\s*(까지|으로|에서|에)$/, '').trim(), m2 = rm[2] || '';
-      if ((dest.length >= 2 || dest === '집') && !/^(내|나|여기|지금|내위치)$/.test(dest.replace(/\s/g, ''))) {
+      if ((dest.length >= 2 || dest === '집') && !VC_NOT_PLACE.test(dest.replace(/\s/g, ''))) {
         const how = /도보|걸어/.test(m2) ? 'walk' : /대중|버스|지하철|전철/.test(m2) ? 'bus' : 'car';
         return { label: `${dest}까지 ${{ walk: '걸어가는', bus: '대중교통', car: '차로 가는' }[how]} 길을 찾을게요`, run: () => vcRoute(dest, how) };
       }
@@ -5202,8 +5205,8 @@
   //   car: 🚗 예상 시간을 말하고 [카카오·네이버·티맵] 버튼 반짝 / bus: 🚌 대중교통 바로조회까지 / walk: 도보 버튼 반짝
   //   (다른 앱은 손으로 눌러야 열림: 크롬이 말로 한 뒤 몇 초 지나 다른 앱을 여는 것을 막음)
   async function vcRoute(dest, how) {
-    // 🚗 차 길 안내 · ⏱ 남은 시간 대답은 '🔊 음성 명령 대답'이 꺼져 있어도 소리로 (운전 중 화면을 안 봐도 되게)
-    if (how === 'car' || how === 'eta') vcSayForce = true;
+    // ⏱ 남은 시간 대답은 '🔊 음성 명령 대답'이 꺼져 있어도 소리로 (매매단지·집 길 안내도: 아래)
+    if (how === 'eta') vcSayForce = true;
     await vcMap(mapTabView && mapTabView !== 'weather' ? mapTabView : 'traffic');
     mapSheetClose(true);
     // '집'·'매매단지'는 검색 창 맨 위 🏠 집 · 🚗 엠플러스광주 자리 그대로. 그냥 '광주'도 광주 자동차매매단지 (탁송 기준)
@@ -5217,6 +5220,7 @@
       store.set(OSH_RECENT, [slimPlace(p), ...placeList(OSH_RECENT).filter(r => placeKey(r) !== placeKey(p))].slice(0, OSH_MAX));
     }
     vcLastDest = { dest, t: Date.now() }; // "출발" · "가자"만 말하면 이곳으로
+    if (how === 'car' && (p === CARLOT || p === HOME)) vcSayForce = true; // 🚗 매매단지·집 길 안내만 늘 소리로 (다른 곳은 설정을 따름)
     // 🚗 차 시간: 앱이 받은 내 위치로 카카오 길찾기(실시간 교통)를 바로 (지도가 아직 내 위치를 못 받아 카드에 시간이 없어도)
     let me0 = null, meErr = null; try { me0 = await vcPos(); } catch (e) { meErr = e; }
     if (me0 && MapView.useMe) MapView.useMe(+me0.lat, +me0.lng, me0.acc);
@@ -9093,7 +9097,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-82'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-84'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -10700,11 +10704,11 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const d = n => (WC[n][0] - lat) ** 2 + ((WC[n][1] - lng) * cos) ** 2;
     const n = list.reduce((a, b) => d(b) < d(a) ? b : a, list[0]);
     if (!n) return;
-    if (src) { const km = Math.hypot((WC[n][1] - lng) * 88.2, (WC[n][0] - lat) * 111.32); wxNearNext = { name: n, q: src.q, km }; }
+    if (src) { const km = Math.hypot((WC[n][1] - lng) * 88.2, (WC[n][0] - lat) * 111.32); wxNearNext = { name: n, q: src.q, km, ic: src.ic || '' }; }
     wxCityOpen(n);
   }
   const wxNearLine = name => { const s = wx.near; if (!s || s.name !== name) return ''; const d = s.km < 1 ? Math.round(s.km * 1000) + 'm' : (s.km < 10 ? s.km.toFixed(1) : Math.round(s.km)) + 'km';
-    return `<div class="wx-near" style="margin:-2px 0 8px;font-size:12.5px;font-weight:700;color:var(--muted)">🔍 ${esc(s.q)} 근처 · ${esc(wxFavLabel(name))} 날씨 (약 ${d})</div>`; };
+    return `<div class="wx-near" style="margin:-2px 0 8px;font-size:12.5px;font-weight:700;color:var(--muted)">${s.ic ? esc(s.ic) : '🔍'} ${esc(s.q)} 근처 · ${esc(wxFavLabel(name))} 날씨 (약 ${d})</div>`; };
   // 도시를 누르면: 지금 실황 + 오늘·내일·모레 오전/오후 + 3시간 간격 + 4~10일 (아래 창)
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const dateLabel = ymd => { const d = new Date(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8)); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; };

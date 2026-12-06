@@ -726,9 +726,9 @@
     // 방앗간 ("참새가 방앗간을 그냥 지나치랴": 지날 때마다 꼭 들러 볼일 보고 씻고 가는 졸음쉼터)
     // 장성졸음쉼터: 호남고속도로 장성읍 유탕리 (천안·순천 방향 같은 자리). 건물은 왼쪽 아래 (영광·고창 쪽 빈 땅)
     // 광주 지도에도 (광주 지도 북쪽 장성읍. 건물을 옆으로 빼 두어 고속도로 위 CCTV 아이콘을 가리지 않음)
-    { n: '장성 방앗간', at: [35.3157, 126.7936], k: 'mill', on: ['korea', 'gwangju'], off: [-60, 22], lead: [-30, 12], ddLike: true },
+    { n: '장성 방앗간', at: [35.3157, 126.7936], k: 'mill', on: ['korea', 'gwangju'], off: [-60, 22], lead: [-30, 12], ddLike: true, card: { q: '장성졸음쉼터' } },
     // 서김제졸음쉼터: 서해안고속도로 김제시 청하면 (서울·목포 방향 가운데). 건물은 왼쪽 위 (새만금 바다 위, 군산 이름 왼쪽)
-    { n: '서김제 방앗간', at: [35.8724, 126.8422], k: 'giwa', on: ['korea'], off: [-74, -16], lead: [-34, -14], ddLike: true }
+    { n: '서김제 방앗간', at: [35.8724, 126.8422], k: 'giwa', on: ['korea'], off: [-74, -16], lead: [-34, -14], ddLike: true, card: { q: '서김제졸음쉼터' } }
   ];
   // 모양별 [리본 색, 글자 색, 누르면 하는 말, 핀 아이콘, 건물 높이(px, 말풍선 자리)]
   const LM_KIND = { car: ['#EF9F27', '#412402', '오늘은 몇 대? 🚗', '🚗', 70], wh: ['#888780', '#fff', '오늘도 물류 풀가동 🚚', '🚚', 50],
@@ -2085,11 +2085,16 @@
   function lmTap(o) {
     // 방앗간은 건물이 점에서 off만큼 옆에 있음 (말풍선이 화면 밖으로 나가는지 볼 때)
     const sx = o.x * cam.k + cam.tx + (o.dx || 0) + (o.lm.off ? o.lm.off[0] * LS : 0), sy = o.y * cam.k + cam.ty + (o.dy || 0);
-    // HOME·자동차매매단지: 핀이든 건물이든 장소 카드도 같이 (핀이면 건물이 보이게 확대하면서 카드 위로)
-    if (o.lm.card) { lmCard(o.lm); if (o.pin) return lmShow(o); }
+    // 랜드마크 모두: 핀이든 건물이든 장소 카드도 같이 (핀이면 건물이 보이게 확대하면서 카드 위로). 레이더(안양역)만 반경 도구
+    // 날씨 화면: 지도카드 대신 그곳에서 가장 가까운 도시 날씨 카드 (핀도 확대하지 않음, 건물은 흔들리며 한마디)
+    const wxOn = root.classList.contains('wxon');
+    if (wxOn && ctx.onWxSearch) { ctx.onWxSearch({ q: o.lm.n, lat: o.lm.at[0], lng: o.lm.at[1], ic: LM_KIND[o.lm.k][3] }, cur); if (o.pin) return; }
+    const card = !wxOn && !o.lm.radar;
+    if (card) { lmCard(o.lm); if (o.pin) return lmShow(o); }
     // 레이더 랜드마크(안양역): 핀이든 건물이든 누르면 그 자리 가운데로 반경 도구 켜기 (핀도 확대하지 않음)
     // (반경 도구가 켜져 있을 때 누르면 여기까지 오지 않고 거리 재기)
-    if (o.lm.radar) { radarSet(o.x, o.y, o.lm.radar, o.lm.n); if (o.pin) return; }
+    if (wxOn) { /* 날씨 카드는 위에서 */ }
+    else if (o.lm.radar) { radarSet(o.x, o.y, o.lm.radar, o.lm.n); if (o.pin) return; }
     else if (o.pin) return zoomAt(sx, sy, Math.max(1.5, o.kMax * 1.6 / cam.k), true);
     if (!o.g) return;
     // 한마디가 여럿이면 누를 때마다 차례로
@@ -2104,7 +2109,7 @@
     labelG.appendChild(o.g);
     o.g.classList.remove('alive'); void o.g.getBoundingClientRect(); o.g.classList.add('alive');
     clearTimeout(o.aliveT); o.aliveT = setTimeout(() => { if (o.g) { o.g.classList.remove('alive'); labelG.insertBefore(o.g, labelG.firstChild); } }, 2700);
-    if (o.lm.card) lmShow(o);
+    if (card) lmShow(o);
   }
   // 장소 카드(아래 58%까지)에 건물이 가리지 않게: 점을 지도 높이 42% 조금 위로 옮김 (이미 그 위면 그대로). 핀이면 건물이 보일 만큼 확대도
   function lmShow(o) {
@@ -2661,11 +2666,11 @@
     pcEl.classList.add('sb'); sbC.s = s; sbC.lm = null; sbC.me = null;
     cSet(sbC, cPl({ q: s.n.endsWith('역') ? s.n : s.n + '역', lat: s.lat, lng: s.lng, sw: true }));
   }
-  // 랜드마크(HOME·자동차매매단지) 카드: 역 카드와 같은 자리·같은 모양 (맨 위는 건물 아이콘 + 이름)
+  // 랜드마크 카드: 역 카드와 같은 자리·같은 모양 (맨 위는 건물 아이콘 + 이름). card.q = 카카오에서 찾을 이름 (없으면 랜드마크 이름, 못 찾으면 주소만)
   function lmCard(m) {
     plCard(null);
     pcEl.classList.add('sb'); sbC.s = null; sbC.lm = m; sbC.me = null;
-    cSet(sbC, cPl({ q: m.card.q || m.n, lat: m.at[0], lng: m.at[1] }));
+    cSet(sbC, cPl({ q: (m.card && m.card.q) || m.n, lat: m.at[0], lng: m.at[1] }));
   }
   // 🔵 내 위치 카드 (파란 점을 누르거나 🔍 검색 창의 '내 위치'): 같은 지도카드 모양
   //   위: 주소 · [🗺 상세지도보기] [👁 로드뷰] / [카카오앱 ↗] [네이버앱 ↗]
