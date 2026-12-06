@@ -6683,6 +6683,19 @@
     if (navOn('naverbus')) h.push(`<a class="ord-a nv pub" href="${esc(naverLink('bus', a, b))}">네이버대중교통</a>`);
     return `<div class="ord-as">${h.join('')}</div>`;
   };
+  // 지도(카카오 지도 이어보기)에서 고른 곳 카드에 쓰는 네비 길찾기 도구: 내 위치(a) → 그곳(b) { lat, lng, q: 이름 }
+  // 🚗 예상 시간(카카오 길찾기), 🚌 대중교통(ODsay, 하루 한도 그대로), 길찾기 앱 버튼(⚙ '🧭 길찾기 버튼'에서 켜 둔 것만 + 도보)
+  window.navKit = {
+    car: (a, b) => ordCar(a, b),
+    bus: (a, b) => ordBus(a, b),
+    fmtMin,
+    links(a, b) {
+      const h = mapLinks('car', a, b), w = [];
+      if (navOn('kakaowalk')) w.push(`<a class="ord-a wk" href="${esc(kakaoWalkLink(a, b))}">카카오 도보</a>`);
+      if (navOn('naverwalk')) w.push(`<a class="ord-a nv wk" href="${esc(naverLink('walk', a, b))}">네이버 도보</a>`);
+      return w.length ? h.replace(/<\/div>$/, w.join('') + '</div>') : h;
+    },
+  };
   function ptRow(o, which, label) {
     const p = o[which];
     const chk = p.st === 'ok' && p.chk;
@@ -7530,7 +7543,7 @@
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-27'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-28'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

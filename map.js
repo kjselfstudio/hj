@@ -461,6 +461,20 @@
   .mv-kk { z-index: 20; }
   .mv.kkon .mv-ui { z-index: 21; }
   .mv.kkon .mv-ui > :not(.mv-toast) { visibility: hidden; }
+  /* 카카오 지도에서 누른 곳 카드: 이름·주소, 🚗 예상 시간, 🚌 대중교통, 길찾기 앱 버튼 (네비와 같은 버튼) */
+  .mv-kk .kk-pc { position: absolute; z-index: 6; left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom)); padding: 12px 50px 12px 14px; border-radius: 16px;
+    background: #fff; color: #1b1f24; border: 2px solid #1f6feb; box-shadow: 0 6px 22px rgba(0,0,0,.28); max-height: 55%; overflow-y: auto; }
+  .mv-kk .kk-pc[hidden] { display: none; }
+  .mv-kk.pcon .mv-zoom { bottom: calc(12px + var(--kkpc, 0px) + 10px + env(safe-area-inset-bottom)); }
+  .mv-kk .kk-pc b { display: block; font-size: 16px; font-weight: 900; line-height: 1.3; }
+  .mv-kk .kk-pc .ad { display: block; margin-top: 2px; font-size: 12.5px; color: #6b7280; }
+  .mv-kk .kk-pc .x { position: absolute; top: 9px; right: 9px; width: 36px; height: 36px; border-radius: 10px; border: 1px solid #d5d9df; background: #f4f6f8; color: #1b1f24; font-size: 14px; font-weight: 800; }
+  .mv-kk .kk-pc .ln { margin-top: 8px; font-size: 14px; font-weight: 800; }
+  .mv-kk .kk-pc .ln small { font-weight: 600; color: #6b7280; font-size: 12.5px; }
+  .mv-kk .kk-pc .ln.err { color: #c62828; font-weight: 700; font-size: 13px; }
+  .mv-kk .kk-pc .bus { margin-top: 6px; height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid #c9d3e0; background: #eef4ff; color: #1f4fbf; font-size: 13px; font-weight: 800; }
+  .mv-kk .kk-pc .ord-as { margin-top: 10px; margin-right: -38px; }
+  .mv-kk .kk-pc .ord-a { background: #fff; border-color: #d5d9df; color: #1f6feb; } .mv-kk .kk-pc .ord-a.nv { color: #03a64a; } .mv-kk .kk-pc .ord-a.tm { color: #ef4b7d; }
   .mv-zoom button + button { border-top: 1px solid var(--mv-glassln); }
   .mv-north { position: absolute; right: 12px; top: 12px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--mv-glass); border: 1px solid var(--mv-glassln); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--mv-text); font-size: 11px; font-weight: 800; pointer-events: none; }
   .mv-north::before { content: ""; position: absolute; top: 4px; border: 4px solid transparent; border-bottom: 7px solid var(--mv-accent); border-top: 0; }
@@ -2515,7 +2529,7 @@
     document.body.appendChild(d);
     lm.el = d; lm.v = d.querySelector('.lm-v'); lm.img = d.querySelector('img');
     const msg = d.querySelector('.lm-msg');
-    lm.img.addEventListener('load', () => { msg.hidden = true; lm.iw = lm.img.naturalWidth || 1000; lm.ih = lm.img.naturalHeight || 1000; lmFit(); });
+    lm.img.addEventListener('load', () => { msg.hidden = true; lm.iw = lm.img.naturalWidth || 1000; lm.ih = lm.img.naturalHeight || 1000; lm.base = 0; lmFit(); }); // 노선도가 바뀌면 그림 크기도 다시
     lm.img.addEventListener('error', () => { msg.hidden = false; msg.textContent = '노선도를 받지 못했어요 · 인터넷 연결을 확인하고 다시 열어 주세요'; lm.img.removeAttribute('src'); });
     d.querySelector('.lm-h').addEventListener('click', e => { if (e.target.closest('[data-lz="x"]')) lmClose(); });
     d.querySelector('.lm-z').addEventListener('click', e => {
@@ -2572,10 +2586,40 @@
     lm.img.style.width = (lm.iw * lm.base).toFixed(1) + 'px'; lm.img.style.height = (lm.ih * lm.base).toFixed(1) + 'px';
     lm.img.style.transform = `translate(${lm.tx.toFixed(1)}px,${lm.ty.toFixed(1)}px) scale(${(lm.k / lm.base).toFixed(5)})`;
   }
+  // 광주 지도에서는 광주 도시철도 1호선 노선도: 지하철 자료(OpenStreetMap 역 위치)로 직접 그림
+  // 역을 선 위 순서대로 놓고, 녹동에서 내려가다 돌아서 평동으로 올라가는 U자 모양 (휴대폰 한 화면에 들어오게)
+  let lmGj = null;
+  function lmGjSrc() {
+    if (lmGj) return lmGj;
+    const SD = window.SUBWAY_DATA, G = SD && SD.L.G1; if (!G) return null;
+    const lines = G[2].map(a => { const o = []; let la = 0, lo = 0; for (let i = 0; i < a.length; i += 2) { la += a[i]; lo += a[i + 1]; o.push([lo / 1e5 * 88.2, la / 1e5 * 111.32]); } return o; });
+    const ln = lines.sort((a, b) => b.length - a.length)[0], cum = [0];
+    for (let i = 1; i < ln.length; i++) cum.push(cum[i - 1] + Math.hypot(ln[i][0] - ln[i - 1][0], ln[i][1] - ln[i - 1][1]));
+    // 역마다 선 위에서 가장 가까운 자리(처음부터 몇 km)로 순서를 정함
+    const at = (x, y) => { let bd = Infinity, bt = 0; for (let i = 1; i < ln.length; i++) { const [ax, ay] = ln[i - 1], [bx, by] = ln[i], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)), d = Math.hypot(ax + t * dx - x, ay + t * dy - y); if (d < bd) { bd = d; bt = cum[i - 1] + t * Math.sqrt(L2); } } return bt; };
+    let st = SD.S.filter(s => s[3].split(',').includes('G1')).map(s => ({ n: s[0], t: at(s[2] / 1e5 * 88.2, s[1] / 1e5 * 111.32) })).sort((a, b) => a.t - b.t);
+    if (st.length && st[0].n !== '녹동' && st[st.length - 1].n === '녹동') st.reverse();
+    const n = st.length, half = Math.ceil(n / 2), y0 = 118, dy = 54, xa = 48, xb = 236, yA = y0 + (half - 1) * dy, H = yA + 110, C = G[1];
+    const pos = i => i < half ? [xa, y0 + i * dy] : [xb, yA - (i - half) * dy];
+    const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="410" height="${H}" viewBox="0 0 410 ${H}" font-family="sans-serif"><rect width="410" height="${H}" fill="#fff"/>`
+      + `<text x="24" y="46" font-size="23" font-weight="900" fill="#1b1f24">광주 도시철도 1호선</text><text x="24" y="74" font-size="14" font-weight="600" fill="#6b7280">${esc(st[0] ? st[0].n : '')} ↔ ${esc(st[n - 1] ? st[n - 1].n : '')} · ${n}개 역</text>`
+      + `<path d="M${xa} ${y0}V${yA}C${xa} ${yA + 78} ${xb} ${yA + 78} ${xb} ${yA}V${pos(n - 1)[1]}" fill="none" stroke="${C}" stroke-width="9" stroke-linecap="round"/>`;
+    st.forEach((o, i) => {
+      const [x, y] = pos(i), end = i === 0 || i === n - 1, ktx = o.n === '광주송정';
+      s += `<circle cx="${x}" cy="${y}" r="${end ? 12 : 9}" fill="#fff" stroke="${end ? '#1b1f24' : C}" stroke-width="${end ? 5 : 4}"/>`
+        + `<text x="${x + 21}" y="${y + 6}" font-size="17" font-weight="${end ? 900 : 700}" fill="#1b1f24">${esc(o.n)}${ktx ? '<tspan font-size="12" font-weight="800" fill="#c62828"> KTX·SRT</tspan>' : ''}</text>`;
+    });
+    s += '</svg>';
+    return lmGj = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+  }
   function lmOpen() {
     if (!lm.el) lmBuild();
+    const gjSrc = cur === 'gwangju' ? lmGjSrc() : null, src = gjSrc || LM_SRC, title = gjSrc ? '🚇 광주 도시철도 노선도' : '🚇 수도권 전철 노선도';
+    lm.el.querySelector('.lm-h b').textContent = title; lm.img.alt = title.slice(3);
+    lm.el.querySelector('.lm-src').textContent = gjSrc ? '역 위치 © OpenStreetMap · 2호선은 공사 중이라 빠져 있어요' : '노선도: 위키미디어 공용 (퍼블릭 도메인)';
     lm.el.hidden = false;
-    if (!lm.img.getAttribute('src')) { lm.el.querySelector('.lm-msg').hidden = false; lm.el.querySelector('.lm-msg').textContent = '노선도 받는 중…'; lm.img.src = LM_SRC; }
+    if (lm.img.getAttribute('src') !== src) { const m = lm.el.querySelector('.lm-msg'); m.hidden = false; m.textContent = '노선도 받는 중…'; lm.iw = 0; lm.img.style.transform = 'scale(0)'; lm.img.src = src; }
     else lmFit();
   }
   function lmClose() { if (!lm.el || lm.el.hidden) return false; lm.el.hidden = true; return true; }
@@ -2592,11 +2636,13 @@
   function kkBuild() {
     const d = document.createElement('div'); d.className = 'mv-kk'; d.hidden = true;
     d.innerHTML = `<div class="kk-map"></div><div class="kk-bar"><b>🗺 카카오 지도</b><small></small><button data-k="back">↩ 우리 지도</button></div>`
-      + `<div class="mv-zoom">${navigator.geolocation ? '<button data-k="me" title="내 위치">◎</button>' : ''}<button data-k="in" title="확대">＋</button><button data-k="out" title="축소">−</button></div>`;
+      + `<div class="mv-zoom">${navigator.geolocation ? '<button data-k="me" title="내 위치">◎</button>' : ''}<button data-k="in" title="확대">＋</button><button data-k="out" title="축소">−</button></div><div class="kk-pc" hidden></div>`;
     root.appendChild(d); kk.el = d;
     d.addEventListener('click', e => {
       const b = e.target.closest('[data-k]'); if (!b || !kk.on || !kk.map) return;
       const k = b.dataset.k;
+      if (k === 'pcx') return kkPcHide();
+      if (k === 'bus') return kkBus();
       if (k === 'back') return kkClose();
       if (k === 'me') { if (!me) { toast('내 위치를 찾는 중…'); return; } kk.follow = follow || followPaused; kk.map.panTo(new window.kakao.maps.LatLng(me.lat, me.lng)); return; }
       kk.map.setLevel(kk.map.getLevel() + (k === 'in' ? -1 : 1), { animate: true });
@@ -2626,6 +2672,7 @@
       kk.map = new K.Map(kk.el.querySelector('.kk-map'), { center: ll(c), level: 3 });
       kk.mpp1 = kkMpp() / 4; // 1단계 배율 (한 단계마다 2배)
       K.event.addListener(kk.map, 'dragstart', () => { kk.follow = false; }); // 손으로 옮기면 내 위치 따라가기는 멈춤 (◎로 다시)
+      K.event.addListener(kk.map, 'click', e => kkPick(e.latLng)); // 누른 곳: 핀 + 가장 가까운 장소 카드
       // 도 단위가 보일 만큼(1px ≈ 250m 이상, 눈금 20km쯤) 줄이면 우리 지도로 (그보다 가까이는 카카오에서 마음껏)
       K.event.addListener(kk.map, 'zoom_changed', () => { if (kk.on && kk.mpp1 * Math.pow(2, kk.map.getLevel() - 1) >= KK_BACK_MPP) kkClose(); });
     } else kk.map.relayout();
@@ -2636,7 +2683,7 @@
   }
   function kkClose() {
     if (!kk.on) return;
-    kk.on = false; root.classList.remove('kkon');
+    kk.on = false; root.classList.remove('kkon'); kkPcHide();
     kk.el.classList.add('out'); setTimeout(() => { if (!kk.on) kk.el.hidden = true; }, 230);
     const m = kk.map, c = m.getCenter(), lat = c.getLat(), lng = c.getLng(), mpp = kk.mpp1 * Math.pow(2, m.getLevel() - 1);
     // 보던 자리가 들어 있는 가장 좁은 지도로 (카카오에서 멀리 옮겼을 수도 있음)
@@ -2649,6 +2696,75 @@
     if (L !== cur) show(L, false, 'keep'); else { clampCam(); draw(); layout(); }
     kkHint.t = Date.now(); // 돌아오자마자 '더 확대하면…' 안내는 안 띄움
     if (follow) { followK = cam.k; followGo(true); }
+  }
+  // ---------- 카카오 지도에서 누른 곳: 📍 핀 + 가장 가까운 장소(없으면 건물 이름·주소) 카드 ----------
+  // 카카오 지도의 상호 글자 자체는 누를 수 없어서, 누른 자리 둘레(화면 약 30px)에서 카카오 장소 검색으로 가장 가까운 곳을 찾음.
+  // 카드: 🚗 내 위치에서 예상 시간(네비와 같은 카카오 길찾기), 🚌 [대중교통 바로조회](ODsay 한도 아끼기), 길찾기 앱 버튼
+  // (부동산·학원은 빽빽해서 빼고, 역·관광지·문화시설·관공서·병원·마트·학교는 조금 더 먼 것도 먼저 고름)
+  const KK_CATS = ['SW8', 'FD6', 'CE7', 'CS2', 'MT1', 'HP8', 'PM9', 'BK9', 'OL7', 'PK6', 'AT4', 'CT1', 'PO3', 'SC4', 'AD5', 'PS3', 'CS1'];
+  const KK_BIG = { SW8: 1, AT4: 1, CT1: 1, PO3: 1, HP8: 1, MT1: 1, SC4: 1 };
+  let kkPickN = 0;
+  async function kkPick(ll) {
+    const K = window.kakao.maps, S = K.services, n = ++kkPickN;
+    const at = { lat: ll.getLat(), lng: ll.getLng() };
+    const mpp = kk.mpp1 * Math.pow(2, kk.map.getLevel() - 1), rad = Math.round(Math.max(25, Math.min(300, mpp * 32)));
+    kkPin(at);
+    kk.pl = { lat: at.lat, lng: at.lng, q: '누른 곳', ad: '', cat: '' }; kk.car = { st: 'load' }; kk.bus = null; kkPcPaint();
+    // 가장 가까운 장소 (분류마다 반경 안을 거리순으로 물어보고 가장 가까운 것)
+    const ps = new S.Places(), gc = new S.Geocoder();
+    const cat = c => new Promise(ok => ps.categorySearch(c, (d, st) => ok(st === S.Status.OK ? d : []), { location: ll, radius: rad, sort: S.SortBy.DISTANCE, size: 1 }));
+    const adr = new Promise(ok => gc.coord2Address(at.lng, at.lat, (d, st) => ok(st === S.Status.OK && d[0] ? d[0] : null)));
+    const [lists, a] = await Promise.all([Promise.all(KK_CATS.map(cat)), adr]);
+    if (n !== kkPickN || !kk.on) return;
+    const sc = p => +p.distance - (KK_BIG[p.category_group_code] ? Math.max(15, rad * 0.4) : 0);
+    let best = null; for (const l of lists) for (const p of l) if (!best || sc(p) < sc(best)) best = p;
+    if (best) kk.pl = { lat: +best.y, lng: +best.x, q: best.place_name, ad: best.road_address_name || best.address_name || '', cat: (best.category_name || '').split('>').pop().trim() };
+    else if (a) { const r = a.road_address, b = r && r.building_name; kk.pl = { lat: at.lat, lng: at.lng, q: b || (r ? r.address_name : a.address.address_name), ad: b ? r.address_name : (r ? a.address.address_name : ''), cat: '' }; }
+    kkPin(kk.pl);
+    kkPcPaint(); kkCar(n);
+  }
+  function kkPin(p) {
+    const K = window.kakao.maps, ll = new K.LatLng(p.lat, p.lng);
+    if (!kk.pin) kk.pin = new K.Marker({ position: ll, zIndex: 4 }); else kk.pin.setPosition(ll);
+    kk.pin.setMap(kk.map);
+  }
+  const kkFrom = () => me ? { lat: me.lat, lng: me.lng, q: '내 위치' } : null;
+  async function kkCar(n) {
+    const a = kkFrom(), nk = window.navKit;
+    if (!nk) { kk.car = null; return kkPcPaint(); }
+    if (!a) { kk.car = { st: 'err', err: '내 위치를 아직 못 받았어요 · 위치가 잡히면 다시 눌러 주세요' }; return kkPcPaint(); }
+    try { const r = await nk.car(a, kk.pl); if (n !== kkPickN) return; kk.car = { st: 'ok', min: r.min, km: r.km, toll: r.toll }; }
+    catch (e) { if (n !== kkPickN) return; kk.car = { st: 'err', err: e.message || '예상 시간을 못 받았어요' }; }
+    kkPcPaint();
+  }
+  async function kkBus() {
+    const a = kkFrom(), nk = window.navKit, n = kkPickN; if (!a || !nk || !kk.pl) return;
+    kk.bus = { st: 'load' }; kkPcPaint();
+    try {
+      const r = await nk.bus(a, kk.pl); if (n !== kkPickN) return;
+      if (r.near) kk.bus = { st: 'near' };
+      else { const p = r.paths.slice().sort((x, y) => x.min - y.min)[0]; kk.bus = { st: 'ok', min: p.min, tr: p.tr, pay: p.pay, walk: p.walk, ride: p.steps.filter(s => s.t !== 3).map(s => s.t === 2 ? (s.lanes[0] ? `${s.lanes[0]}번 버스` : '버스') : (s.lanes[0] || (s.t === 1 ? '지하철' : '기차·고속버스'))).slice(0, 4) }; }
+    } catch (e) { if (n !== kkPickN) return; kk.bus = { st: 'err', err: e.message || '대중교통을 못 받았어요' }; }
+    kkPcPaint();
+  }
+  function kkPcPaint() {
+    const pc = kk.el.querySelector('.kk-pc'), p = kk.pl, nk = window.navKit, fm = nk ? nk.fmtMin : m => Math.round(m) + '분';
+    if (!p) return kkPcHide();
+    const c = kk.car, b = kk.bus, a = kkFrom();
+    const car = !c ? '' : c.st === 'load' ? '<div class="ln">🚗 예상 시간 계산 중…</div>' : c.st === 'err' ? `<div class="ln err">🚗 ${escH(c.err)}</div>`
+      : `<div class="ln">🚗 약 ${fm(c.min)} <small>· ${fmtKm(c.km)}km${c.toll ? ` · 통행료 ${Number(c.toll).toLocaleString()}원` : ''}</small></div>`;
+    const bus = !a || !nk ? '' : !b ? '<button class="bus" data-k="bus">🚌 대중교통 바로조회</button>' : b.st === 'load' ? '<div class="ln">🚌 대중교통 찾는 중…</div>'
+      : b.st === 'near' ? '<div class="ln">🚶 걸어갈 만큼 가까워요</div>' : b.st === 'err' ? `<div class="ln err">🚌 ${escH(b.err)}</div>`
+      : `<div class="ln">🚌 약 ${fm(b.min)} <small>· ${b.tr ? `환승 ${b.tr}번` : '환승 없음'}${b.pay ? ` · ${Number(b.pay).toLocaleString()}원` : ''}${b.ride.length ? '<br>' + b.ride.map(escH).join(' → ') : ''}</small></div>`;
+    const links = nk && a ? nk.links(a, p) : '';
+    pc.innerHTML = `<b>📍 ${escH(p.q)}</b>${p.ad || p.cat ? `<span class="ad">${escH([p.cat, p.ad].filter(Boolean).join(' · '))}</span>` : ''}${car}${bus}${links}<button class="x" data-k="pcx" aria-label="닫기">✕</button>`;
+    pc.hidden = false;
+    kk.el.style.setProperty('--kkpc', pc.offsetHeight + 'px'); kk.el.classList.add('pcon');
+  }
+  function kkPcHide() {
+    kkPickN++; kk.pl = null; kk.car = kk.bus = null;
+    if (kk.pin) kk.pin.setMap(null);
+    if (kk.el) { const pc = kk.el.querySelector('.kk-pc'); if (pc) pc.hidden = true; kk.el.classList.remove('pcon'); }
   }
   // 카카오 지도 위 내 위치 점 (따라가는 중이면 지도도 내 위치로)
   function kkMe() {
