@@ -7778,6 +7778,41 @@
     if (!it) throw new Error('none');
     return [1, 2, 3, 4, 5, 6, 7, 8].map(d => it[`dutyTime${d}s`] && it[`dutyTime${d}c`] ? [it[`dutyTime${d}s`], it[`dutyTime${d}c`]] : null);
   }
+  // ---------- 📅 공휴일 (약국 '지금 영업 중' 판단: 공휴일이면 공휴일 영업시간) ----------
+  //   한국천문연구원 '특일 정보' (공공데이터포털, 날씨와 같은 인증키 · 활용신청 필요). 해마다 30일 기억
+  //   신청 전이거나 못 받으면 앱에 넣은 2026년 관공서 공휴일(대체공휴일 · 6/3 지방선거 포함)만
+  const HOL_BUILTIN = new Set(['20260101', '20260216', '20260217', '20260218', '20260301', '20260302', '20260505', '20260524', '20260525',
+    '20260603', '20260606', '20260815', '20260817', '20260924', '20260925', '20260926', '20261003', '20261005', '20261009', '20261225']);
+  const holGot = new Map(); // 해 → Set('YYYYMMDD') (특일 정보에서 받은 것)
+  let holNoAuth = false;
+  const holKey = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  function holIs(d) {
+    const k = holKey(d), got = holGot.get(d.getFullYear());
+    return got ? got.has(k) : HOL_BUILTIN.has(k);
+  }
+  async function holYear(y) {
+    if (holGot.has(y) || holNoAuth) return;
+    const c = store.get(`hol.${y}`, null, v => isObj(v) && isArr(v.days));
+    if (c && Array.isArray(c.days) && Date.now() - c.t < 30 * 864e5) { holGot.set(y, new Set(c.days)); return; }
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 9000);
+    let r;
+    try { r = await fetch('https://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService/getRestDeInfo?' + new URLSearchParams({ serviceKey: wxKey(), solYear: y, numOfRows: 100, pageNo: 1 }), { signal: ac.signal }); }
+    finally { clearTimeout(to); }
+    const t = await r.text();
+    if (r.status === 401 || r.status === 403 || /SERVICE_KEY_IS_NOT_REGISTERED|SERVICE_ACCESS_DENIED|Unauthorized|등록되지 않은/i.test(t)) { holNoAuth = true; return; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const doc = new DOMParser().parseFromString(t, 'text/xml');
+    const days = [...doc.getElementsByTagName('item')].filter(it => (it.getElementsByTagName('isHoliday')[0] || {}).textContent === 'Y')
+      .map(it => ((it.getElementsByTagName('locdate')[0] || {}).textContent || '').trim()).filter(s => /^\d{8}$/.test(s));
+    if (!days.length && !doc.getElementsByTagName('totalCount').length) throw new Error('bad'); // 이상한 답이면 기억하지 않음
+    holGot.set(y, new Set(days)); store.set(`hol.${y}`, { t: Date.now(), days });
+  }
+  let holP = null;
+  function holLoad() {
+    const now = new Date(), ys = [...new Set([now.getFullYear(), new Date(now.getTime() - 864e5).getFullYear()])];
+    if (!holP) holP = Promise.allSettled(ys.map(holYear)).finally(() => { holP = null; });
+    return holP;
+  }
   // 카드 아래 한 줄: 🚗 [카카오][네이버][티맵]  (띄고) [네이버대중교통] / 🚌 [카카오]  (띄고) [네이버대중교통]
   // 대중교통 구간의 카카오 버튼은 '카카오대중교통' (네이버대중교통과 이름을 맞춤)
   // 길찾기 버튼: ⚙ 설정 '🧭 길찾기 버튼'에서 켜 둔 앱만
@@ -7812,6 +7847,8 @@
     // 💊 약국 영업시간 (map.js 카카오 지도 💊 약국 찾기에서 부름)
     pharmNear: (lat, lng) => pharmNear(lat, lng),
     pharmWeek: hpid => pharmWeek(hpid),
+    isHoliday: d => holIs(d), // 그날이 공휴일인지 (받아 둔 것 + 앱에 넣은 2026년 목록)
+    holLoad: () => holLoad(),  // 올해·어제의 해 공휴일 받기 (한 번 받으면 30일 기억)
     busSort: () => busSort, // 네비에서 고른 정렬 (처음 값)
     odsayTxt: () => ordKey('odsay') === DEFAULT_ODSAY_KEY ? `오늘 조회 ${odsayToday()}/${ODSAY_DAY}` : '',
     fit: box => barsFit(box), // 한 줄에 안 들어가는 색 막대는 작게
@@ -9056,7 +9093,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-81'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-82'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

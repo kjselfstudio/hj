@@ -3257,14 +3257,32 @@
   // ---------- 💊 약국 영업시간 (국립중앙의료원 약국 정보: 공공데이터포털 '전국 약국 정보 조회 서비스' 활용신청이 되어 있어야 받아짐) ----------
   //   카카오에서 찾은 약국과 이름이 같고 가까운(150m) 약국, 또는 아주 가까운(30m) 약국을 같은 곳으로 봄
   const phT = s => { s = String(s || '').replace(/\D/g, ''); if (s.length < 3) return ''; s = s.padStart(4, '0'); let h = +s.slice(0, 2); const nx = h >= 24; if (nx) h -= 24; return `${nx ? '다음날 ' : ''}${String(h).padStart(2, '0')}:${s.slice(2)}`; };
-  // 오늘(공휴일 빼고 요일) 문 여는 시간 [시작, 끝] → { txt: '오늘 09:00~21:00', open: true/false/null }
+  // 요일 칸 번호 [월 0 … 일 6, 공휴일 7] (공휴일은 app.js navKit.isHoliday: 받아 둔 특일 정보 또는 앱에 넣은 2026년 목록)
+  const phDay = d => { const nk = window.navKit; return nk && nk.isHoliday && nk.isHoliday(d) ? 7 : (d.getDay() + 6) % 7; };
+  // [시작, 끝] → 숫자 [a, b] (끝이 시작보다 작거나 같으면 다음날: 22:00~02:00 → [2200, 2600])
+  const phWin = w => {
+    if (!w || !w[0] || !w[1]) return null;
+    const a = +String(w[0]).replace(/\D/g, ''), b = +String(w[1]).replace(/\D/g, '');
+    return Number.isFinite(a) && Number.isFinite(b) ? [a, b <= a ? b + 2400 : b] : null;
+  };
+  const phHm = n => phT(String(n).padStart(4, '0'));
+  // 지금 영업 중인지 → { txt: '오늘 09:00~21:00', open: true/false/null(모름) }
+  //   ① 오늘(공휴일이면 공휴일) 영업시간 안이면 영업 중
+  //   ② 어제 영업이 자정을 넘겨 아직 안 끝났으면 영업 중 (어제 09:00~다음날 02:00 → 오늘 01:00은 영업 중)
+  //   요일별 시간(ph.week, 카드를 열면 받음)이 없고 오늘 시간만 있으면(지도 핀): 어제를 몰라서 새벽 자정 넘김·공휴일은 '모름'
   function phToday(ph) {
-    let s = ph.start, e = ph.end;
-    if ((!s || !e) && ph.week) { const w = ph.week[(new Date().getDay() + 6) % 7]; if (w) [s, e] = w; }
-    if (!s || !e) return { txt: '', open: null };
-    const d = new Date(), t = d.getHours() * 100 + d.getMinutes(), a = +s, b = +e;
-    const open = b > 2400 ? (t >= a || t < b - 2400) : b > a ? (t >= a && t < b) : (t >= a || t < b);
-    return { txt: `오늘 ${phT(s)}~${phT(e)}`, open };
+    const now = new Date(), yd = new Date(now.getTime() - 864e5), t = now.getHours() * 100 + now.getMinutes();
+    const ti = phDay(now), hol = ti === 7, known = !!ph.week, day = `오늘${hol ? '(공휴일)' : ''}`;
+    const tw = known ? ph.week[ti] : ph.start && ph.end ? [ph.start, ph.end] : null;
+    const yw = known ? ph.week[phDay(yd)] : null;
+    if (!known && (!tw || hol)) return { txt: tw ? `${day} 영업시간은 카드에서 확인` : '', open: null };
+    const T = phWin(tw), Y = phWin(yw);
+    const txt = T ? `${day} ${phHm(T[0])}~${phHm(T[1])}` : `${day} 휴무`; // 22:00~02:00 → '22:00~다음날 02:00'
+    if (T && t >= T[0] && t < T[1]) return { txt, open: true };
+    if (Y && Y[1] > 2400 && t < Y[1] - 2400) return { txt: `${txt} · 어제 영업이 ${phHm(Y[1] - 2400)}까지`, open: true };
+    // 요일별 시간을 모르는데 오늘 시간이 자정을 넘기는 곳: 새벽(오늘 문 열기 전, 어제 영업이 이어졌을 수 있는 시각)은 모름
+    if (!known && T && T[1] > 2400 && t < T[1] - 2400) return { txt: `${txt} · 새벽 영업은 카드에서 확인`, open: null };
+    return { txt, open: false };
   }
   let phNoAuth = false;
   async function kkPharm(d, c, n) {
@@ -3278,6 +3296,7 @@
       return;
     }
     if (n !== kkNb.n) return;
+    if (nk.holLoad) { await nk.holLoad(); if (n !== kkNb.n) return; } // 📅 오늘·어제가 공휴일인지 먼저
     const nm = s => String(s || '').replace(/\s+/g, '').replace(/약국$/, '');
     const dist = (p, q) => Math.hypot((p.lat - q.lat) * 111320, (p.lng - q.lng) * 111320 * Math.cos(p.lat * Math.PI / 180));
     for (const p of d) {
@@ -3303,9 +3322,9 @@
     if (ph.err) return `<span class="ad">🕘 ${ph.err === 'noauth' ? '영업시간: 공공데이터포털 \'약국 정보 조회 서비스\' 활용신청 후 나와요' : '영업시간을 받지 못했어요'}</span>`;
     if (ph.none) return '<span class="ad">🕘 영업시간 정보가 없는 약국이에요</span>';
     const t = phToday(ph);
-    let h = `<span class="ad ph">${t.open == null ? '🕘 오늘 영업시간 정보 없음' : `${t.open ? '🟢 지금 영업 중' : '🔴 지금은 영업 끝'} · ${escH(t.txt)}`}</span>`;
+    let h = `<span class="ad ph">${t.open == null ? (t.txt ? `🕘 ${escH(t.txt)}` : '🕘 오늘 영업시간 정보 없음') : `${t.open ? '🟢 지금 영업 중' : '🔴 지금은 영업 끝'} · ${escH(t.txt)}`}</span>`;
     if (ph.week) {
-      const D = ['월', '화', '수', '목', '금', '토', '일', '공휴일'], today = (new Date().getDay() + 6) % 7;
+      const D = ['월', '화', '수', '목', '금', '토', '일', '공휴일'], today = phDay(new Date()); // 공휴일이면 '공휴일' 칸
       h += `<div class="ph-wk">${D.map((n, i) => { const w = ph.week[i]; return `<span class="${i === today ? 'on' : ''}"><b>${n}</b>${w ? `${phT(w[0])}~${phT(w[1])}` : '휴무'}</span>`; }).join('')}</div>`;
     }
     return h;
