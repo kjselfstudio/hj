@@ -429,6 +429,9 @@
   .osh-near span { font-size: 12.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
   .osh-near button { flex: 1; min-width: 0; height: 40px; padding: 0 4px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel2); color: var(--text); font-family: inherit; font-size: 14px; font-weight: 800; white-space: nowrap; cursor: pointer; }
   .osh-near button:active { transform: scale(.96); }
+  /* 🧭 네비 검색: 🚻 · 🏪 · 💊 · ⚡ 네 개 */
+  .osh-near.n4 { gap: 5px; padding-left: 12px; padding-right: 12px; }
+  .osh-near.n4 button { padding: 0 2px; font-size: 13.5px; letter-spacing: -.3px; }
   .osh-none { padding: 16px 14px; font-size: 13px; color: var(--muted); line-height: 1.6; }
   .ord-pt input[readonly] { cursor: pointer; }
   #q { width: 100%; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; outline: none; font-size: 16px; color: var(--text); }
@@ -1439,8 +1442,7 @@
   .hj-dt:empty { display: none; }
   /* 경로 고르기: 위 칸 오른쪽 ✏ 도착지 수정 */
   /* 🧭 네비 검색의 내 주변을 카카오 지도로 볼 때: 위 메뉴는 네비 그대로, 교통|도구 줄과 '↩ 간략 지도' 줄은 숨김 */
-  body.navnear #subSeg { display: none !important; }
-  body.navnear .mv-kk .kk-bar { display: none !important; }
+  body.navnear #subSeg { display: none !important; }  body.navnear .mv-kk .kk-bar { display: none !important; }
   body.navnear .mv-kk .kk-tools { top: 10px !important; }
   .hj-pkdest { flex: none; padding: 7px 12px; border: 0; border-radius: 12px; background: #fff; color: #10263f; font-family: inherit; font-size: 14px; font-weight: 900; line-height: 1.2; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
   .hj-tx { flex: 1; min-width: 0; font-size: 19px; font-weight: 800; line-height: 1.25; word-break: keep-all; overflow-wrap: anywhere; } /* '좌회 / 전'처럼 단어 중간에서 끊지 않음 */
@@ -2406,6 +2408,8 @@
       <li><b>🚨 경로 앞 사고</b>: 안내 중에도 고속도로 사고 정보(ITS)를 3분마다 새로 받아요. 경로 앞에 사고가 새로 생기면 “경로 중 사고 발생. 현 위치에서 250킬로미터 지점, ○○IC 부근 교통사고입니다”라고 말하고, 그 사고 <b>10km 앞</b>에서 한 번 더 알려요. 출발할 때 이미 있는 사고는 한 번에 알려 줘요. 지도에 ⚠(고장은 🔧) 마크와 왼쪽 위에 <b>⚠ 사고 ○km 앞</b> 칩이 뜨고, 누르면 사고 내용과 근처 CCTV가 나와요. 시내 도로 사고는 자료에 거의 없어요.</li>
       <li><b>경로 고르기 화면</b>: 위 칸 오른쪽 <b>✏️ 도착지 수정</b>을 누르면 검색 창이 열리고, 고른 곳으로 경로를 다시 찾아요. 아래 [취소]는 경로 고르기를 끝내고 🧭 네비 검색 창으로 가요(안내 중에 새 목적지를 골랐으면 하던 안내로). 바로 옆 <b>🛡 안전운전</b>은 경로 없이 단속카메라만 알려 주는 모드예요.</li>
       <li>🧭 네비 검색 창의 <b>내 주변 🚻 · 🏪 · 💊</b>는 지도 검색처럼 <b>카카오 지도</b>에 핀으로 보여 주고, 맨 위 메뉴는 <b>네비</b> 그대로예요 (교통|도구 줄 · ↩ 간략 지도 없음, 줄여도 간략 지도로 안 바뀜). 휴대폰 뒤로 가기나 맨 위 네비를 누르면 네비 검색 창으로 돌아가요. 길 안내 중이면 네비 지도 위에 핀으로 보여 줘요.</li>
+      <li>🧭 네비 검색 창의 내 주변 <b>⚡ 충전소</b>: 지도 메뉴의 충전소(서울·인천·수원·광주 도심 급속 · 휴게소 충전소)를 카카오 지도에 가까운 순으로 핀을 찍어요 (⚡ 사용 가능/전체 또는 대수). 핀을 누르면 지도와 같은 <b>충전소 카드</b>(충전기 상태 · ☆ 즐겨찾기)가 떠요. 그 밖의 지역은 자료가 없어서 안 나와요.</li>
+      <li>🧭 네비에서 내 주변을 누르면 <b>간략 지도를 거치지 않고</b> 바로 카카오 지도로 열려요.</li>
       <li>⚙ 설정 <b>📏 단속카메라 안내 시점</b>(기본 · 멀리 · 두 번)과 <b>🔴 과속 경고</b>(넘으면 바로 · +5km · +10km, 처음 +5km)로 카메라 알림을 바꿀 수 있어요.</li>
       <li><b>🔀 연속 출구</b>: 갈라지는 곳을 지나 1km 안에 또 갈라짐·회전이 있으면 위 칸에 노란 <b>이어서 ↖ 370m 뒤</b>가 붙고, 500m(시내 300m) 앞과 잠시 후 안내에 “이어서 400미터 뒤 ○○ 방향입니다”를 덧붙여요. 시내 교차로 확대 화면은 큰 지도보다 더 가깝게 보여 주고, 가로 화면에서는 확대 화면 폭이 조금 좁아요.</li>
       <li><b>💾 저장</b>으로 오더를 저장칸(3개)에 넣고, 칸을 누르면 다시 불러와요. <b>↻</b>는 시간 다시 계산, <b>전체삭제</b>는 모두 지우기.</li>
@@ -2442,6 +2446,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-105" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-106" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

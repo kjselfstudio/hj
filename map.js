@@ -2811,6 +2811,7 @@
   //   💊 약국은 카카오에서 찾고, 영업시간은 국립중앙의료원 약국 정보(app.js navKit.pharmNear)에서 같은 약국을 찾아 붙임
   const KK_NB = [['WC', '🚻', '화장실', '#0284c7'], ['CS2', '🏪', '편의점', '#0f9d58'], ['PM9', '💊', '약국', '#059669'], ['SW8', '🚇', '역', '#2f7bff'], ['PK6', '🅿', '주차', '#1d4ed8'], ['OL7', '⛽', '주유', '#e8590c']];
   // ＋ 더보기를 누르면 둘째 줄에 나오는 분류
+  const KK_EV = ['EV', '⚡', '충전소', '#0d9488']; // 🧭 네비 검색의 내 주변 ⚡ 충전소 (위 버튼 줄에는 없음)
   const KK_NB2 = [['FD6', '🍚', '식당', '#f97316'], ['CE7', '☕', '카페', '#8b5e3c'], ['AD5', '🏨', '숙박', '#7c3aed'], ['HP8', '🏥', '병원', '#dc2626'], ['BK9', '🏦', '은행', '#0e7490']];
   const KK_Q = ['Q', '🔎', '', '#db2777']; // 🔎 이 근처에서 찾기 핀
   const kkAtMax = k => !!(W && fits[cur] && k >= kMax(cur) * 0.98);
@@ -2995,6 +2996,9 @@
       else addr();
     }, { location: new K.LatLng(p.lat, p.lng), radius: p.sw ? 700 : 300, sort: S.SortBy.DISTANCE, size: p.sw ? 10 : 5, ...(p.sw ? { category_group_code: 'SW8' } : {}) });
   }
+  // 🧭 네비 내 주변: 간략 지도를 거치지 않게 카카오 지도 칸을 먼저 띄워 둠 (카카오 지도가 열리면 그 자리에 그대로)
+  function kkPre() { if (!kk.el || kk.on) return; kk.el.hidden = false; kk.el.classList.remove('out'); root.classList.add('kkon'); }
+  function kkPreOff() { if (!kk.el || kk.on) return; kk.el.hidden = true; root.classList.remove('kkon'); }
   function kkClose() {
     if (!kk.on) return;
     rvClose(); kkNearClear();
@@ -3224,11 +3228,17 @@
   async function kkNear(code, force) {
     if (kkNb.code === code && !force) { kkNearClear(); return; }
     kkNearClear();
-    const K = window.kakao.maps, S = K.services, nb = KK_NB.concat(KK_NB2).find(x => x[0] === code), n = kkNb.n;
+    const K = window.kakao.maps, S = K.services, nb = KK_NB.concat(KK_NB2, [KK_EV]).find(x => x[0] === code), n = kkNb.n;
     kkNb.code = code; kk.el.querySelectorAll(`[data-kn="${code}"]`).forEach(b => b.classList.add('on'));
     const c = kk.map.getCenter();
     let d = [];
-    if (code === 'WC') { // 🚻 공중화장실: 앱에 넣은 공공데이터에서 가까운 순 (1km → 3km → 10km, 30곳까지)
+    if (code === 'EV') { // ⚡ 충전소: 지도 메뉴의 도심 급속 충전소 · 휴게소 충전소 (app.js evNear). 핀을 누르면 지도와 같은 충전소 카드
+      let L = [];
+      try { L = ctx.evNear ? await ctx.evNear(c.getLat(), c.getLng()) : []; } catch {}
+      if (n !== kkNb.n) return;
+      if (!L.length) { toast('⚡ 30km 안에 충전소 자료가 없어요 (서울·인천·수원·광주 도심 급속과 휴게소만 있어요)'); kkNearClear(); return; }
+      d = L.map(s => ({ place_name: s.name, x: s.lng, y: s.lat, distance: s.m, _ev: s }));
+    } else if (code === 'WC') { // 🚻 공중화장실: 앱에 넣은 공공데이터에서 가까운 순 (1km → 3km → 10km, 30곳까지)
       if (!window.TOILET_DATA) toast('🚻 화장실 자료 받는 중…');
       let T; try { T = await wcLoad(); } catch { if (n === kkNb.n) { toast('🚻 화장실 자료를 받지 못했어요 · 인터넷 연결을 확인해 주세요'); kkNearClear(); } return; }
       if (n !== kkNb.n) return;
@@ -3377,11 +3387,13 @@
       const e = document.createElement('div'); e.className = 'kk-nb'; e.style.setProperty('--c', nb[3]);
       const nm = code === 'SW8' ? p.place_name.replace(/\s+\S*호선$|\s+\S*선$/, '') : p.place_name;
       const w24 = p._wc && /24\s*시/.test(p._wc[4]) ? ' · 24시' : ''; // 🚻 24시간 개방이면 이름표에도
-      e.innerHTML = `<span>${nb[1]}</span><b>${escH(nm)}</b><small>${kkDist(+p.distance)}${w24}</small>`;
-      e.dataset.w = 40 + [...nm].length * 13 + 42 + (w24 ? 30 : 0); // 이름표 폭 어림 (겹침 계산용)
+      const evt = p._ev && p._ev.ev && p._ev.ev.txt && p._ev.ev.txt !== '⚡' ? ' · ' + p._ev.ev.txt : ''; // ⚡ 사용 가능/전체 또는 대수
+      e.innerHTML = `<span>${nb[1]}</span><b>${escH(nm)}</b><small>${kkDist(+p.distance)}${w24}${escH(evt)}</small>`;
+      e.dataset.w = 40 + [...nm].length * 13 + 42 + (w24 ? 30 : 0) + [...evt].length * 8; // 이름표 폭 어림 (겹침 계산용)
       p._el = e; // 💊 영업시간을 받으면 이름표 글자를 바꿈
       e.addEventListener('click', ev => {
         ev.stopPropagation();
+        if (p._ev) { kk.follow = false; if (p._ev.kind === 'evc') { if (ctx.onEvc) ctx.onEvc(p._ev.id); } else if (ctx.onRest) ctx.onRest(p._ev.id); return; } // ⚡ 지도와 같은 충전소·휴게소 카드
         const pl = cPl({ q: p.place_name, lat: +p.y, lng: +p.x, ad: p.road_address_name || p.address_name || '', cat: (p.category_name || '').split('>').pop().trim(), tel: p.phone || '', url: p.place_url || '', kid: p.id || '', cats: p.category_name || '', road: p.road_address_name || '', jib: p.address_name || '', wc: p._wc, ph: p._ph });
         if (code === 'PM9') { pl.pm = true; pl.phRef = p; phWeekGet(pl); } // 💊 영업시간 (아직 안 왔으면 오는 대로 카드에)
         kk.follow = false; kkPin(pl); cSet(kkC, pl);
@@ -3391,7 +3403,7 @@
     // 가장 가까운 3곳이 화면 밖이면 보이게 넓힘
     kkNbLayout();
     // (위 도구 줄·찾기 칸이나 아래 끝에 가려도 안 보이는 것으로 봄)
-    const near = d.slice(0, 3).map(p => new K.LatLng(+p.y, +p.x)), pr = kk.map.getProjection();
+    const near = d.slice(0, code === 'EV' ? 6 : 3).map(p => new K.LatLng(+p.y, +p.x)), pr = kk.map.getProjection(); // ⚡ 충전소는 6곳까지 보이게
     const top = Math.round(kk.el.querySelector('.kk-tools').getBoundingClientRect().bottom - kk.el.getBoundingClientRect().top) + 50;
     const vw = kk.el.clientWidth, vh = kk.el.clientHeight;
     const hid = ll => { const q = pr.containerPointFromCoords(ll); return q.y < top || q.y > vh - 120 || q.x < 30 || q.x > vw - 30; };
@@ -4079,10 +4091,11 @@
   window.MapView = {
     setHome: h => homeSet(h),
     // 🧭 네비 검색의 내 주변(app.js navNearSet): 카카오 지도를 줄여도 간략 지도로 안 넘어감
-    navLock(on) { kk.lock = !!on; },
+    navLock(on) { kk.lock = !!on; if (on) kkPre(); else kkPreOff(); },
     open(container, context) {
       if (!built) { box = container; ctx = context || {}; if (ctx.dir) dir = ctx.dir(); if (!D[cur]) cur = LAYERS.find(n => D[n]) || cur; build(); show(cur, false); idleBuild(); }
       else { if (ctx.dir) setDir(ctx.dir(), 'sync'); if (W) layout(); if (kk.on && kk.map) setTimeout(() => kk.map.relayout(), 0); } // 사고·정체 화면에서 고른 방향과 맞춤
+      if (ctx.kkFirst && ctx.kkFirst()) kkPre(); // 🧭 네비 내 주변: 간략 지도 대신 처음부터 카카오 지도 칸
       locStart(); // 지도를 보는 동안만 위치 받기 (처음 한 번 권한 창)
       mapShown = true; wakeSync();
     },
@@ -4124,10 +4137,10 @@
         if (!me || !mapShown) return;
         const p = { q: '내 위치', lat: me.lat, lng: me.lng, me: true };
         if (kk.on && kk.map) { kkPlace(p); setTimeout(run, 350); return; }
-        if (!W || kk.busy) { if (more()) setTimeout(open, 250); return; }
+        if (!W || kk.busy) { if (more()) setTimeout(open, 250); else kkPreOff(); return; }
         kkOpen(W / 2, H / 2, p).then(() => {
           if (kk.on && kk.map) { setTimeout(run, 600); return; } // 카카오 지도가 내 위치로 옮겨 간 뒤에 찾기
-          if (++fails < 3 && more()) setTimeout(open, 500);
+          if (++fails < 3 && more()) setTimeout(open, 500); else kkPreOff(); // 끝내 못 열면 먼저 띄운 빈 칸을 치움
         });
       };
       const start = () => { if (!W) { if (more()) setTimeout(start, 250); return; } goMe(open); };

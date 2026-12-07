@@ -10741,7 +10741,7 @@
     hjFindPaint(); hjFindPins(true);
   }
   // 🚻 화장실(앱에 넣은 공공데이터) · 🏪 편의점 · 💊 약국(카카오 분류 검색): 내 위치에서 가까운 순 15곳
-  const HJ_NEAR = { WC: ['🚻', '화장실'], CS2: ['🏪', '편의점'], PM9: ['💊', '약국'] };
+  const HJ_NEAR = { WC: ['🚻', '화장실'], CS2: ['🏪', '편의점'], PM9: ['💊', '약국'], EV: ['⚡', '충전소'] };
   let hjWcP = null;
   function hjToilets() {
     if (window.TOILET_DATA) return Promise.resolve(window.TOILET_DATA);
@@ -10763,6 +10763,9 @@
         for (const r of T.rows) { const dy = (r[0] - me.lat) * 111320, dx = (r[1] - me.lng) * kx; if (Math.abs(dy) > 20000 || Math.abs(dx) > 20000) continue; all.push([Math.hypot(dx, dy), r]); }
         all.sort((a, b) => a[0] - b[0]);
         out = all.slice(0, 15).map(([, r]) => ({ q: r[2], sub: r[3] || '', cat: r[9] === 1 ? '개방화장실' : '공중화장실', lat: +r[0], lng: +r[1] }));
+      } else if (code === 'EV') { // ⚡ 지도 메뉴와 같은 충전소 (도심 급속 · 휴게소)
+        out = (await mapEvNear(me.lat, me.lng)).slice(0, 15).map(s => ({ q: s.name, sub: s.ev ? s.ev.txt : '', cat: s.kind === 'evc' ? '급속 충전소' : '휴게소 충전소', lat: s.lat, lng: s.lng }));
+        if (!out.length) err = '30km 안에 충전소 자료가 없어요 (서울·인천·수원·광주 도심과 휴게소만 있어요)';
       } else {
         const H = { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } };
         for (const R of [2000, 5000, 20000]) {
@@ -10957,10 +10960,13 @@
   function hjExitFind() { hjEnd(); hjNavOpen(); }
   // 🧭 네비 검색의 내 주변 🚻🏪💊 (경로 없을 때): 네비를 닫고 지도 검색처럼 카카오 지도에 가까운 순 핀 → 누르면 지도카드 (🧭 HJ네비 버튼)
   //   위 메뉴는 '네비'로 고정하고 '교통 | 도구' 줄 · [↩ 간략 지도]는 숨김 (navNear). 휴대폰 뒤로 가기 → 네비 검색 창
+  //   간략 지도를 거치지 않음: 지도를 열기 전에 navNear를 켜 두면 map.js가 처음부터 카카오 지도 칸을 띄움 (ctx.kkFirst · navLock)
+  //   navWait: 지도 탭으로 바꾸는 동안 render가 navNear를 끄지 않게
   async function hjNearMap(code) {
     hjEnd(true);
-    try { await vcMap('traffic'); } catch { return; }
-    navNearSet(true);
+    navWait = true; navNearSet(true);
+    try { await vcMap('traffic'); } catch { navWait = false; navNearSet(false); return; }
+    navWait = false; navNearSet(true);
     mapSheetClose(true); if (window.MapView && MapView.near) MapView.near(code);
   }
   function navNearSet(on) {
@@ -11957,7 +11963,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (osh.map && !osh.hj) h += row('me', '📍', '내 위치', state.mode === 'wx' || osh.wx ? '지금 있는 곳 날씨 보기' : '지금 있는 곳으로 가서 내 위치 카드 보기', '', 'me');
     // 지도·네비 🔍: 내 주변 🚻 화장실 · 🏪 편의점 · 💊 약국 → 내 위치로 카카오 지도를 열고 가까운 순 핀 (누르면 지도카드)
     //   🧭 길 안내 중(경로가 있음)일 때만 네비 지도 위에 핀 (안내를 끊지 않고 경유지로 넣을 수 있게)
-    if (osh.hj || osh.map && !(state.mode === 'wx' || osh.wx)) h += '<div class="osh-near"><span>내 주변</span><button data-near="WC">🚻 화장실</button><button data-near="CS2">🏪 편의점</button><button data-near="PM9">💊 약국</button></div>';
+    if (osh.hj || osh.map && !(state.mode === 'wx' || osh.wx)) h += `<div class="osh-near${osh.hj ? ' n4' : ''}"><span>내 주변</span><button data-near="WC">🚻 화장실</button><button data-near="CS2">🏪 편의점</button><button data-near="PM9">💊 약국</button>${osh.hj ? '<button data-near="EV">⚡ 충전소</button>' : ''}</div>`;
     else if (osh.me && q === osh.me.q) { const k = add(osh.me, 'me'); h += row(k, '📍', `지금 위치 · ${esc(osh.me.q)}`, esc(osh.me.addr), star(k, osh.me), 'me'); }
     else h += row('me', '📍', '내 위치', osh.meSt === 'load' ? '위치 찾는 중…' : osh.meSt ? esc(osh.meSt) : '지금 있는 곳의 주소로 찾기', '', 'me');
     if (q.length < 2) {
@@ -12235,7 +12241,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   // 날씨 탭(wx)과 지도 탭(map)은 같은 지도(map.js)를 씀. 날씨 탭 = 지도의 날씨 화면, 지도 탭 = [교통 | 도구]
   function mapOn() { return state.mode === 'map' || state.mode === 'wx'; }
-  var navNear = false; // 🧭 네비 검색의 내 주변을 카카오 지도로 보는 중 (위 메뉴 '네비' 고정 · hjNearMap). var: render가 먼저 불려도 되게
+  var navNear = false, navWait = false; // 🧭 네비 검색의 내 주변을 카카오 지도로 보는 중 (위 메뉴 '네비' 고정 · hjNearMap). var: render가 먼저 불려도 되게
   // 지도 탭 버튼. 지금 화면은 지도(map.js)가 알려 줌
   const MAP_VIEWS = [['traffic', '교통'], ['tool', '도구']];
   let mapView = null;
@@ -12368,7 +12374,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-105'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-106'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -12969,6 +12975,22 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     });
     sheetHost().appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.rest = paint; histOverlay();
     paint(); load(false);
+  }
+  // 🧭 네비 내 주변 ⚡ 충전소: 지도 메뉴의 도심 급속 충전소 + 충전기가 있는 휴게소를 가까운 순으로 (3km → 10km → 30km, 5곳이 안 되면 넓힘 · 30곳까지)
+  //   { kind: 'evc'|'rest', id, name, lat, lng, m(거리), ev: { txt } }. 카카오 지도 핀을 누르면 지도와 같은 충전소·휴게소 카드
+  async function mapEvNear(lat, lng) {
+    try { await evcLoad(); } catch {}
+    const kx = 111320 * Math.cos(lat * Math.PI / 180), dist = (a, b) => Math.hypot((a - lat) * 111320, (b - lng) * kx), all = [];
+    for (const s of mapEvCity() || []) all.push({ kind: 'evc', id: s.id, name: s.name, lat: s.lat, lng: s.lng, m: dist(s.lat, s.lng), ev: evcText(s) });
+    try {
+      for (const o of mapRests()) {
+        if (o.kind !== 'r' || !restEvCard(o)) continue;
+        all.push({ kind: 'rest', id: o.id, name: `${o.name}휴게소 (${o.dir === 'up' ? '상행' : '하행'})`, lat: o.lat, lng: o.lng, m: dist(o.lat, o.lng), ev: mapRestEv(o.id) || { txt: '⚡' } });
+      }
+    } catch {}
+    all.sort((a, b) => a.m - b.m);
+    for (const R of [3000, 10000, 30000]) { const d = all.filter(x => x.m <= R).slice(0, 30); if (d.length >= 5 || R === 30000) return d; } // 5곳이 안 되면 넓혀서
+    return [];
   }
   function mapOnFav(f) {
     if (f.kind === 'rest') return mapOnRest(f.id);
@@ -14435,7 +14457,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     // 지도 ⚡충전 버튼: 켜 둔 동안만 충전기 상태를 받음
     onShow: (k, on) => { if (k === 'ev') { evMapOn = on; if (on) evNeed(); } else if (k === 'tf') { mapTfOn = on; if (on) { mapTrafficPaint(); mapQuick(); } } },
     restInfo: mapRestInfo, restFac: mapRestFac, facLoad: mapFacLoad, favs: mapFavs, favIds: mapFavIds, onFav: mapOnFav,
-    evCity: mapEvCity, evcText, onEvc: mapOnEvc, // 도심 급속 충전소
+    kkFirst: () => navNear, // 🧭 네비 내 주변: 간략 지도 없이 카카오 지도부터
+    evCity: mapEvCity, evcText, onEvc: mapOnEvc, evNear: mapEvNear, // 도심 급속 충전소 (evNear: 카카오 지도 ⚡ 충전소 핀)
     onSendMe: sendMeOpen, // 도구 화면 📤 위치 보내기
     onSearch: () => oshOpenMap(), // 지도 🔍 장소 검색 (네비 주소 검색 창을 같이 씀)
     onWxSearch: (p, layer) => wxNearOpen(p.lat, p.lng, layer, p), // 날씨 화면 🔍: 그곳에서 가장 가까운 도시 날씨 창
@@ -14487,7 +14510,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (!bbMode) bbClose(); // 블박을 떠나면 녹화·카메라·전체 화면 끔
     document.body.classList.toggle('bb-mode', bbMode);
     $('#bb').hidden = !bbMode;
-    if (navNear && state.mode !== 'map') navNearSet(false); // 다른 화면으로 가면 '네비 주변 찾기'도 끝
+    if (navNear && !navWait && state.mode !== 'map') navNearSet(false); // 다른 화면으로 가면 '네비 주변 찾기'도 끝 (지도를 여는 중엔 그대로)
     $$('.mode').forEach(b => b.classList.toggle('on', navNear ? b.dataset.hjnav != null : b.dataset.mode === groupOf(state.mode)));
     subSegPaint();
     document.body.classList.toggle('ev-mode', evMode);
