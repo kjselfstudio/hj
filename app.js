@@ -7903,8 +7903,8 @@
   const hjDistTxt = m => m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + 'km' : Math.max(0, Math.round(m / 10) * 10) + 'm';
   const hjDistSay = m => m >= 950 ? `${(Math.round(m / 500) / 2).toString()}킬로미터` : `${Math.max(50, Math.round(m / 50) * 50)}미터`;
   // 받은 경로 정리: 점(ll), 화면 계산용 미터 좌표(xy), 처음부터의 거리(cum), 걸리는 시간(ct), 막힘 구간(runs), 안내 지점(gs)
-  function hjParse(j, dest) {
-    const rt = j && Array.isArray(j.routes) && j.routes.find(x => x.result_code === 0 && x.summary);
+  function hjParse(j, dest, rt0) {
+    const rt = rt0 || (j && Array.isArray(j.routes) && j.routes.find(x => x.result_code === 0 && x.summary));
     if (!rt) { const r0 = j && j.routes && j.routes[0]; throw new Error((r0 && r0.result_msg) || '경로를 찾지 못했어요'); }
     const ll = [], roads = [];
     for (const sc of rt.sections || []) for (const rd of sc.roads || []) {
@@ -7929,7 +7929,7 @@
     // 같은 막힘 색이 이어지는 구간끼리 묶음
     const runs = [];
     for (const r of roads) { const l = runs[runs.length - 1]; if (l && l.ts === r.ts && l.b === r.a) l.b = r.b; else runs.push({ a: r.a, b: r.b, ts: r.ts }); }
-    const R = { ll, xy, cum, ct, k, n, kx, ky, len: cum[n - 1], runs, gs: [], dest, toll: (rt.summary.fare && rt.summary.fare.toll) || 0, t: Date.now() };
+    const R = { ll, xy, cum, ct, k, n, kx, ky, len: cum[n - 1], runs, gs: [], dest, toll: (rt.summary.fare && rt.summary.fare.toll) || 0, dur: rt.summary.duration || T, dist: rt.summary.distance || cum[n - 1], t: Date.now() };
     // 안내 지점: 카카오가 준 '앞 안내부터의 거리'를 더한 값 근처(±800m)에서 경로 선에 가장 가까운 자리
     let hint = 0;
     for (const sc of rt.sections || []) for (const g of sc.guides || []) {
@@ -7989,18 +7989,26 @@
       <div class="hj-msg" hidden></div>
       <div class="hj-side"><button type="button" data-hjb="me" class="hj-me" hidden title="내 위치로">📍</button><button type="button" data-hjb="up" class="hj-up" hidden title="진행 방향 위 / 북쪽 위">⬆</button><button type="button" data-hjb="bb" title="블박 녹화">📹</button><button type="button" data-hjb="mute" title="음성 안내 끄기·켜기">🔊</button></div>
       <div class="hj-poi"></div><div class="hj-poiw"><button type="button" class="hj-cat" data-hjb="cat" title="경로 앞쪽에 보일 것 (누를 때마다 바뀜)"></button></div>
+      <div class="hj-pick" hidden><div class="hj-pkl"></div><div class="hj-pkb"><button type="button" class="hj-pkx" data-hjb="pkx">취소</button><button type="button" class="hj-pkgo" data-hjb="pkgo" disabled>안내 시작</button></div></div>
       <div class="hj-bot"><div class="hj-spd"><b>--</b><small>km/h</small><i class="hj-lim" hidden></i></div><div class="hj-eta"><span class="hj-brand">HJ네비</span><b>--:-- 도착</b><span class="hj-left"></span></div><button type="button" class="hj-end" data-hjb="end">안내 종료</button></div>`;
     document.body.appendChild(d);
     hj.el = d; hj.vid = d.querySelector('.hj-vid');
     d.addEventListener('click', e => {
       const b = e.target.closest('[data-hjb]'); if (!b) return;
       const k = b.dataset.hjb;
-      if (k === 'end') hjAskEnd();
+      if (k === 'end' || k === 'pkx') hjAskEnd();
+      else if (k === 'pkgo') hjPickGo();
+      else if (k === 'pkre') { if (hj.pk) { hj.pk.err = ''; hjPickLoad(); } }
       else if (k === 'mute') { hj.mute = !hj.mute; if (hj.mute) { try { speechSynthesis.cancel(); } catch {} } hjMsg(hj.mute ? '🔇 음성 안내 끔' : '🔊 음성 안내 켬', 1500); hjPaint(); }
       else if (k === 'me') { hj.follow = true; clearTimeout(hj.followT); hj.lvl = 0; hjCam(true); hjPaint(); }
       else if (k === 'bb') hjBb();
       else if (k === 'up') { hj.up = !hj.up; store.set('hj.up', hj.up ? '1' : '0'); hjMsg(hj.up ? '⬆ 진행 방향이 위로' : 'N 북쪽이 위로', 1500); hj.follow = true; hjCam(); hjPaint(); }
       else if (k === 'cat') { hj.cat = HJ_CATS[(HJ_CATS.indexOf(hj.cat) + 1) % HJ_CATS.length]; store.set('hj.cat', hj.cat); hj.poiKey = null; if (hj.cat === 'ev') evNeed(); if (hj.cat === 'cctv') hjCamsLoad(); hjPaint(); }
+    });
+    // 경로 고르기: 아래 칸 · 지도 말풍선
+    d.addEventListener('click', e => {
+      const b = e.target.closest('[data-hjpk]'); if (!b || !hj.picking) return;
+      e.stopPropagation(); hjPickSel(+b.dataset.hjpk);
     });
     // 경로 앞쪽 목록·지도 아이콘을 누르면 그 정보 (CCTV 영상, 휴게소·충전소 정보)
     d.addEventListener('click', e => {
@@ -8402,10 +8410,16 @@
     // 경로: 반투명 테두리 + 막힘 색. 모든 도로 선(고가·다리 포함) 위, 그 위의 첫 글자 층 밑에
     const lys = m.getStyle().layers, lastLine = lys.reduce((a, L, i) => L.type === 'line' ? i : a, -1);
     const above = lys.find((L, i) => i > lastLine && L.type === 'symbol'); if (above) first = above.id;
+    // 경로 고르기: 고르지 않은 경로(회색) + 누르기 쉬운 넓은 투명 선
+    m.addSource('hjp', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    m.addLayer({ id: 'hjp-case', type: 'line', source: 'hjp', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': 'rgba(16,38,63,0.35)', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 7, 10, 9, 14, 14] } }, first || undefined);
+    m.addLayer({ id: 'hjp-line', type: 'line', source: 'hjp', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#8d96a8', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 4, 10, 5.5, 14, 8] } }, first || undefined);
     m.addSource('hjr', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     const lay = { 'line-join': 'round', 'line-cap': 'round' };
     m.addLayer({ id: 'hjr-case', type: 'line', source: 'hjr', layout: lay, paint: { 'line-color': 'rgba(16,38,63,0.5)', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 8, 14, 14, 17, 22] } }, first || undefined); // 반투명 남색 테두리 (노란 서행도 지도 도로와 구분)
     m.addLayer({ id: 'hjr-line', type: 'line', source: 'hjr', layout: lay, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 14, 7, 17, 12] } }, first || undefined);
+    m.addLayer({ id: 'hjp-hit', type: 'line', source: 'hjp', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 30 } }, first || undefined);
+    m.on('click', 'hjp-hit', e => { const ft = e.features && e.features[0]; if (ft && hj.picking) hjPickSel(+ft.properties.i); });
     const stop = e => { if (e && e.originalEvent) hjFollowOff(); };
     m.on('dragstart', stop); m.on('zoomstart', stop);
   }
@@ -8439,8 +8453,8 @@
     return hj.mapP;
   }
   // 경로 그리기: 흰 테두리 + 막힘 색 / 도착 깃발
-  function hjDraw() {
-    const r = hj.r; if (!r) return;
+  function hjDraw(R0) {
+    const r = R0 || hj.r; if (!r) return;
     if (hj.eng === 'ml' && hj.ml) {
       const src = hj.ml.getSource('hjr'); if (!src) return;
       src.setData({ type: 'FeatureCollection', features: r.runs.map(g => ({ type: 'Feature', properties: { c: HJ_TS[g.ts] || '#2f7bff' }, geometry: { type: 'LineString', coordinates: r.ll.slice(g.a, g.b + 1) } })) });
@@ -8499,6 +8513,12 @@
     const q = s => el.querySelector(s), r = hj.r;
     const ic = q('.hj-ic'), dt = q('.hj-dt'), tx = q('.hj-tx');
     requestAnimationFrame(() => { const top = q('.hj-top'); if (top && top.offsetHeight) el.style.setProperty('--hjt', top.offsetHeight + 'px'); }); // 위 안내 상자 높이 → 그 아래에 알림·앞쪽 목록
+    const pkEl = q('.hj-pick'); pkEl.hidden = !hj.picking;
+    if (hj.picking) { // 경로 고르기: 위에 목적지, 아래에 경로 칸
+      ic.textContent = '🧭'; dt.textContent = '';
+      tx.innerHTML = `${hj.pk && hj.pk.list.length ? '경로를 골라 주세요' : hj.fix ? '경로 찾는 중…' : '내 위치 찾는 중…'}<small>${esc(hj.dest.q || '')}</small>`;
+      hjPickPaint(); return;
+    }
     if (hj.arrived) { ic.textContent = '🏁'; dt.textContent = ''; tx.innerHTML = `도착했어요<small>${esc(hj.dest.q || '')}</small>`; }
     else if (!r) { ic.textContent = '🧭'; dt.textContent = ''; tx.innerHTML = `${hj.fix ? '경로 찾는 중…' : '내 위치 찾는 중…'}<small>${esc(hj.dest.q || '')}</small>`; }
     else {
@@ -8571,6 +8591,7 @@
     if (f.spd != null) { hj.spd.push({ t: now, v: f.spd }); }
     while (hj.spd.length && now - hj.spd[0].t > 30000) hj.spd.shift();
     if (hj.dr) { hj.dr = null; hj.calm = now + 10000; } // 터널을 나옴: 잠깐은 '벗어남'으로 보지 않음
+    if (hj.picking) { if (hj.pk && !hj.pk.busy && !hj.pk.err && !hj.pk.list.length) hjPickLoad(); hjPaint(); return; } // 경로 고르는 중: 처음 위치로 후보 경로들
     if (!hj.r) { if (!hj.busy) hjRoute('start'); hjPaint(); return; }
     hjLocate(f);
   }
@@ -8609,12 +8630,29 @@
     if (why === 'off') hjMsg('↺ 경로를 다시 찾는 중…');
     try {
       const ang = f.hd != null && isFinite(f.hd) && (f.spd || 0) > 10 ? `,angle=${Math.round(f.hd)}` : '';
-      const { r, j } = await fetchJson(`https://apis-navi.kakaomobility.com/v1/directions?origin=${f.lng},${f.lat}${ang}&destination=${d.lng},${d.lat}&priority=RECOMMEND&summary=false`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 15000);
+      const o = hj.opt || { p: 'RECOMMEND', avoid: '', alt: 0 };
+      const { r, j } = await fetchJson(hjUrl(f, d, ang, o, o.alt > 0), { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 15000);
       if (run !== hj.run) return;
       if (!r.ok) throw new Error(r.status === 401 ? '카카오 REST API 키가 맞지 않아요' : (j && (j.msg || j.message)) || '카카오 길찾기 오류 ' + r.status);
-      const R = hjParse(j, d), oldEta = hj.r && !hj.arrived ? Date.now() + hjLeftSec() * 1000 : 0;
+      const all = (j && j.routes || []).filter(x => x.result_code === 0 && x.summary).map(x => { try { return hjParse(j, d, x); } catch { return null; } }).filter(Boolean);
+      let R = all[0] || hjParse(j, d);
+      // 대안 경로를 골랐으면: 새로 받은 경로 중 지금 길과 가장 많이 겹치는 것 (5분마다 다른 길로 갑자기 바뀌지 않게)
+      if (o.alt > 0 && hj.r && all.length > 1) R = all.reduce((b, x) => hjSim(x, hj.r) > hjSim(b, hj.r) + 0.02 ? x : b, all[0]);
+      const oldEta = hj.r && !hj.arrived ? Date.now() + hjLeftSec() * 1000 : 0;
+      await hjUse(R, why, oldEta);
+    } catch (e) {
+      if (run !== hj.run) return;
+      hj.upAt = Date.now() - HJ_UPD + 30000; // 30초 뒤 다시
+      hjMsg('⚠ ' + (e.message || '경로를 받지 못했어요') + (hj.r ? ' · 지금 경로로 계속 안내해요' : ' · 잠시 뒤 다시 찾아요'), 6000);
+      if (!hj.r) setTimeout(() => { if (hj.on && run === hj.run && !hj.r) hjRoute('start'); }, 10000);
+    } finally { if (run === hj.run) hj.busy = false; }
+  }
+  // 받은 경로로 안내 (처음 · 벗어나 다시 찾음 · 5분마다 새로)
+  async function hjUse(R, why, oldEta) {
+    const run = hj.run, f = hj.fix;
+    {
 
-      hj.r = R; hj.s = 0; hj.said.clear(); hj.lastM.clear(); hj.off = 0; hj.upAt = Date.now(); hj.calm = Date.now() + 8000;
+      hj.r = R; hj.s = 0; hj.said.clear(); hj.lastM.clear(); hj.off = 0; hj.upAt = R.t || Date.now(); hj.calm = Date.now() + 8000;
       await hjMapReady(); if (run !== hj.run) return;
       hjDraw();
       const left = hjLeftSec();
@@ -8625,13 +8663,167 @@
         const nowEta = Date.now() + left * 1000, df = Math.round((nowEta - oldEta) / 60000);
         if (Math.abs(df) >= 5) { const t = new Date(nowEta); hjMsg(`도착 예정 ${df > 0 ? df + '분 늦어짐' : -df + '분 빨라짐'}`, 6000); hjSay(`교통 상황으로 도착 예정 시각이 ${t.getHours()}시 ${t.getMinutes()}분으로 바뀌었습니다`); hj.qUntil = Date.now() + 1500; }
       }
-      hjLocate(hj.fix || f);
-    } catch (e) {
-      if (run !== hj.run) return;
-      hj.upAt = Date.now() - HJ_UPD + 30000; // 30초 뒤 다시
-      hjMsg('⚠ ' + (e.message || '경로를 받지 못했어요') + (hj.r ? ' · 지금 경로로 계속 안내해요' : ' · 잠시 뒤 다시 찾아요'), 6000);
-      if (!hj.r) setTimeout(() => { if (hj.on && run === hj.run && !hj.r) hjRoute('start'); }, 10000);
-    } finally { if (run === hj.run) hj.busy = false; }
+      if (hj.fix || f) hjLocate(hj.fix || f);
+    }
+  }
+  // ---------- 🧭 경로 고르기 ([HJ네비]를 누르면 매번 먼저) ----------
+  //   추천(+카카오 대안 경로) · 최단 시간 · 무료 도로 · 최단 거리를 한꺼번에 받아 같은 길은 하나로.
+  //   고른 경로는 막힘 색, 나머지는 회색. 선·말풍선·아래 칸을 누르면 그 경로, [안내 시작]으로 출발
+  const HJ_OPTS = [
+    { id: 'rec', p: 'RECOMMEND', alt: true, tag: '추천' },
+    { id: 'time', p: 'TIME', tag: '최단 시간' },
+    { id: 'free', p: 'RECOMMEND', avoid: 'toll', tag: '무료 도로' },
+    { id: 'dist', p: 'DISTANCE', tag: '최단 거리' },
+  ];
+  const HJ_NO = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧'];
+  const hjUrl = (f, d, ang, o, alt) => `https://apis-navi.kakaomobility.com/v1/directions?origin=${f.lng},${f.lat}${ang || ''}&destination=${d.lng},${d.lat}&priority=${o.p}${o.avoid ? '&avoid=' + o.avoid : ''}${alt ? '&alternatives=true' : ''}&summary=false`;
+  // 경로 A의 점 30개 중 경로 B에서 60m 안인 비율 (0~1)
+  function hjSim(A, B) {
+    let hit = 0, n = 0;
+    for (let i = 1; i <= 30; i++) { const p = hjAt(A, A.len * (0.02 + 0.96 * i / 31)); n++; if (hjSnap(B, p.lat, p.lng, 60)) hit++; }
+    return n ? hit / n : 0;
+  }
+  const hjClock = sec => { const t = new Date(Date.now() + sec * 1000); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
+  async function hjPickLoad() {
+    const pk = hj.pk; if (!pk || pk.busy || !hj.fix) return;
+    pk.busy = true; pk.err = ''; hjPaint();
+    const run = hj.run, f = hj.fix, d = hj.dest;
+    const ang = f.hd != null && isFinite(f.hd) && (f.spd || 0) > 10 ? `,angle=${Math.round(f.hd)}` : '';
+    const H = { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } };
+    const res = await Promise.allSettled(HJ_OPTS.map(o => fetchJson(hjUrl(f, d, ang, o, o.alt), H, 15000)));
+    if (run !== hj.run || !hj.picking) return;
+    const list = []; let err = '';
+    res.forEach((x, oi) => {
+      if (x.status !== 'fulfilled') { err = err || (x.reason && x.reason.message) || '경로를 받지 못했어요'; return; }
+      const { r, j } = x.value;
+      if (!r.ok) { err = err || (r.status === 401 ? '카카오 REST API 키가 맞지 않아요' : (j && (j.msg || j.message)) || '카카오 길찾기 오류 ' + r.status); return; }
+      (j.routes || []).forEach((rt, ai) => {
+        if (rt.result_code !== 0 || !rt.summary) { if (!ai) err = err || rt.result_msg || ''; return; }
+        let R; try { R = hjParse(j, d, rt); } catch { return; }
+        const o = HJ_OPTS[oi], tag = ai ? '대안' : o.tag;
+        const same = list.find(y => Math.abs(y.R.len - R.len) < Math.max(400, R.len * 0.02) && hjSim(y.R, R) > 0.93 && hjSim(R, y.R) > 0.93);
+        if (same) { if (!same.tags.includes(tag)) same.tags.push(tag); return; }
+        list.push({ R, tags: [tag], oi, opt: { p: o.p, avoid: o.avoid || '', alt: ai } });
+      });
+    });
+    for (const x of list) if (!x.R.toll && !x.tags.includes('무료 도로')) x.tags.push('무료');
+    pk.busy = false;
+    if (!list.length) { pk.err = err || '경로를 찾지 못했어요'; hjPaint(); return; }
+    pk.list = list.slice(0, 6);
+    const want = store.str('hj.opt', 'rec'), wi = pk.list.findIndex(x => HJ_OPTS[x.oi].id === want && !x.opt.alt);
+    pk.sel = wi >= 0 ? wi : 0;
+    // 말풍선 자리: 다른 경로·이미 놓은 말풍선과 가장 많이 떨어진 곳 (비슷하면 경로 가운데 쪽)
+    const dm = (a, b) => { const dx = (a[0] - b[0]) * 88800, dy = (a[1] - b[1]) * 111000; return Math.sqrt(dx * dx + dy * dy); };
+    const pts = pk.list.map(y => { const st = Math.max(1, Math.floor(y.R.ll.length / 300)); return y.R.ll.filter((_, k) => k % st === 0); });
+    const labs = [];
+    pk.list.forEach((x, xi) => {
+      let best = null;
+      x.cand = [];
+      for (let i = 0; i <= 24; i++) {
+        const p = hjAt(x.R, x.R.len * (0.08 + 0.84 * i / 24)), c = [p.lng, p.lat];
+        let dmin = Infinity;
+        pts.forEach((P, yi) => { if (yi !== xi) for (const q2 of P) { const v = dm(c, q2); if (v < dmin) dmin = v; } });
+        x.cand.push({ lat: p.lat, lng: p.lng, d: dmin, i });
+        let d2 = dmin; for (const L of labs) d2 = Math.min(d2, dm(c, L) * 0.6);
+        const sc = Math.min(d2, x.R.len * 0.15) - Math.abs(i - 12) * x.R.len * 0.002;
+        if (!best || sc > best.sc) best = { sc, lat: p.lat, lng: p.lng };
+      }
+      x.uniq = Math.max(...x.cand.map(c => c.d));
+      x.lab = best; labs.push([best.lng, best.lat]);
+    });
+    await hjMapReady(); if (run !== hj.run || !hj.picking) return;
+    pk.fit = true; hjPaint(); hjPickDraw(); // 아래 칸을 먼저 그려야 높이만큼 비우고 지도를 맞춤
+  }
+  // 새 지도: 말풍선을 화면에서 서로·위아래 상자와 안 겹치고, 다른 경로와 떨어진 곳에 (다른 길과 거의 같은 경로부터 자리 잡음)
+  function hjPickLabPx(m) {
+    const pk = hj.pk, W = m.getContainer().clientWidth || 400, H = m.getContainer().clientHeight || 800;
+    const top = hj.el.querySelector('.hj-top'), pan = hj.el.querySelector('.hj-pick');
+    const y0 = (top ? top.offsetTop + top.offsetHeight : 90) + 44, y1 = H - (pan ? pan.offsetHeight : 240) - 6;
+    const c0 = pk.list[0].cand[12], a = m.project([c0.lng, c0.lat]), b = m.project([c0.lng, c0.lat + 0.01]);
+    const mpp = 1110 / Math.max(0.01, Math.abs(a.y - b.y)); // 1px당 m
+    const rects = [], ord = pk.list.map((x, i) => i).sort((i, j) => pk.list[i].uniq - pk.list[j].uniq);
+    for (const xi of ord) {
+      const x = pk.list[xi], w = 64 + 9 * (fmtMin(x.R.dur / 60).length + x.tags[0].length), h = 34;
+      let best = null;
+      for (const c of x.cand) {
+        const p = m.project([c.lng, c.lat]), r = [p.x - w / 2, p.y - h - 4, p.x + w / 2, p.y];
+        let sc = Math.min(c.d / mpp, 70) - Math.abs(c.i - 12) * 0.6;
+        if (r[1] < y0 || r[3] > y1) sc -= 400;
+        if (r[0] < 4 || r[2] > W - 4) sc -= 150 + Math.max(4 - r[0], r[2] - W + 4);
+        for (const o of rects) { const ox = Math.min(r[2], o[2]) - Math.max(r[0], o[0]), oy = Math.min(r[3], o[3]) - Math.max(r[1], o[1]); if (ox > -6 && oy > -6) sc -= 300 + Math.max(0, ox) * Math.max(0, oy) / 20; }
+        if (!best || sc > best.sc) best = { sc, c, r };
+      }
+      x.lab = { lat: best.c.lat, lng: best.c.lng }; rects.push(best.r);
+    }
+  }
+  function hjPickClear() {
+    (hj.pkm || []).forEach(m => { try { if (m.remove) m.remove(); else m.setMap(null); } catch {} }); hj.pkm = [];
+    (hj.pkov || []).forEach(o => { try { o.setMap(null); } catch {} }); hj.pkov = [];
+    try { const s = hj.ml && hj.ml.getSource('hjp'); if (s) s.setData({ type: 'FeatureCollection', features: [] }); } catch {}
+  }
+  function hjPickDraw() {
+    const pk = hj.pk; if (!pk || !pk.list.length) return;
+    hjPickClear();
+    const sel = pk.list[pk.sel];
+    const bub = (x, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'hj-bub' + (i === pk.sel ? ' on' : ''); b.dataset.hjpk = i; b.innerHTML = `<b>${HJ_NO[i]}</b> ${esc(fmtMin(x.R.dur / 60))}<small>${esc(x.tags[0])}</small>`; return b; };
+    if (hj.eng === 'ml' && hj.ml) {
+      const m = hj.ml, src = m.getSource('hjp');
+      if (src) src.setData({ type: 'FeatureCollection', features: pk.list.map((x, i) => ({ type: 'Feature', properties: { i }, geometry: { type: 'LineString', coordinates: x.R.ll } })).filter(f2 => f2.properties.i !== pk.sel) });
+      hjDraw(sel.R);
+      if (hj.mlCar) hj.mlCar.remove();
+      if (pk.fit) {
+        pk.fit = false;
+        let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+        for (const x of pk.list) for (const p of x.R.ll) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+        const top = hj.el.querySelector('.hj-top'), pan = hj.el.querySelector('.hj-pick');
+        try { m.fitBounds([[x0, y0], [x1, y1]], { padding: { top: (top ? top.offsetHeight : 90) + 64, bottom: (pan ? pan.offsetHeight : 240) + 24, left: 36, right: 36 }, bearing: 0, pitch: 0, duration: 0, maxZoom: 15 }); } catch {}
+        try { hjPickLabPx(m); } catch {}
+      }
+      pk.list.forEach((x, i) => hj.pkm.push(new window.maplibregl.Marker({ element: bub(x, i), anchor: 'bottom' }).setLngLat([x.lab.lng, x.lab.lat]).addTo(m)));
+      return;
+    }
+    const K = window.kakao && window.kakao.maps; if (!K || !hj.map) return;
+    pk.list.forEach((x, i) => {
+      if (i === pk.sel) return;
+      const P = x.R.ll.map(p => new K.LatLng(p[1], p[0]));
+      hj.pkov.push(new K.Polyline({ map: hj.map, path: P, strokeWeight: 11, strokeColor: '#10263f', strokeOpacity: 0.35, zIndex: 1 }));
+      const l = new K.Polyline({ map: hj.map, path: P, strokeWeight: 7, strokeColor: '#8d96a8', strokeOpacity: 1, zIndex: 1 });
+      K.event.addListener(l, 'click', () => hjPickSel(i)); hj.pkov.push(l);
+    });
+    hjDraw(sel.R);
+    pk.list.forEach((x, i) => hj.pkm.push(new K.CustomOverlay({ map: hj.map, position: new K.LatLng(x.lab.lat, x.lab.lng), content: bub(x, i), xAnchor: 0.5, yAnchor: 1, zIndex: i === pk.sel ? 8 : 7 })));
+    if (pk.fit) { pk.fit = false; const bd = new K.LatLngBounds(); for (const x of pk.list) for (let k = 0; k < x.R.ll.length; k += 20) bd.extend(new K.LatLng(x.R.ll[k][1], x.R.ll[k][0])); hj.map.setBounds(bd, 90, 30, 260, 30); }
+  }
+  function hjPickSel(i) {
+    const pk = hj.pk; if (!pk || !pk.list[i] || i === pk.sel) return;
+    pk.sel = i; hjPickDraw(); hjPaint();
+  }
+  // 아래 칸: 경로마다 두 줄 (시간 · 차이 / 거리 · 통행료 · 도착) + 표시
+  function hjPickPaint() {
+    const pk = hj.pk, box = hj.el.querySelector('.hj-pkl'); if (!box) return;
+    const go = hj.el.querySelector('.hj-pkgo');
+    let html;
+    if (pk.busy) html = '<div class="hj-pkmsg">경로 찾는 중… (추천 · 최단 시간 · 무료 도로 · 최단 거리)</div>';
+    else if (pk.err) html = `<div class="hj-pkmsg">⚠ ${esc(pk.err)}</div><button type="button" class="hj-pkre" data-hjb="pkre">다시 찾기</button>`;
+    else if (!pk.list.length) html = `<div class="hj-pkmsg">${hj.fix ? '경로 찾는 중…' : '내 위치 찾는 중…'}</div>`;
+    else {
+      const fast = Math.min(...pk.list.map(x => x.R.dur));
+      html = pk.list.map((x, i) => {
+        const df = x.R.dur - fast;
+        return `<button type="button" data-hjpk="${i}" class="${i === pk.sel ? 'on' : ''}"><b class="no">${HJ_NO[i]}</b><span class="a"><span class="t">${esc(fmtMin(x.R.dur / 60))}${df >= 60 ? `<em>+${esc(fmtMin(df / 60))}</em>` : ''}</span><span class="m">${hjDistTxt(x.R.dist)} · ${x.R.toll ? '통행료 ' + x.R.toll.toLocaleString() + '원' : '통행료 없음'} · ${hjClock(x.R.dur)} 도착</span></span><span class="tg">${x.tags.map(t => `<i>${esc(t)}</i>`).join('')}</span></button>`;
+      }).join('');
+    }
+    const key = html + (pk.list.length ? new Date().getMinutes() : '');
+    if (pk.key !== key) { pk.key = key; box.innerHTML = html; }
+    if (go) go.disabled = !pk.list.length || pk.busy;
+  }
+  function hjPickGo() {
+    const pk = hj.pk; if (!pk || !pk.list.length || pk.busy) return;
+    const x = pk.list[pk.sel];
+    hj.opt = x.opt; store.set('hj.opt', HJ_OPTS[x.oi].id);
+    hj.picking = false; hjPickClear(); hj.el.classList.remove('pick');
+    hj.follow = true; hj.lvl = 0;
+    hjUse(x.R, 'start', 0).then(() => { hjCam(true); hjPaint(); });
   }
   function hjArrive() {
     hj.arrived = true; hj.dr = null;
@@ -8655,6 +8847,7 @@
     hj.run++; Object.assign(hj, { on: true, dest, r: null, fix: null, pos: null, s: 0, spd: [], dr: null, off: 0, busy: false, upAt: Date.now(), arrived: false, follow: true, lvl: 0, gpsAt: 0, calm: 0 });
     hj.said.clear(); hj.lastM.clear(); hj.poiKey = null;
     Object.assign(hj, { sec: null, secDone: new Set(), spdSaid: new Set(), overSaid: new Set(), over: false, limNow: 0, camNow: null });
+    hj.picking = true; hj.pk = { list: [], sel: 0, busy: false, err: '', key: '' }; hj.opt = null; hj.el.classList.add('pick'); // 경로부터 고름
     if (hjSpdMode !== '0') { camLoad().catch(() => {}); try { hjAc = hjAc || new (window.AudioContext || window.webkitAudioContext)(); hjAc.resume(); } catch {} } // 누른 순간에 소리 준비 (나중 삑 소리용)
     hj.el.hidden = false; document.documentElement.classList.add('hjOn');
     hjMsg(''); hjPaint(); histSync();
@@ -8677,12 +8870,12 @@
     [hj.mlCar, hj.mlEnd].forEach(m => { if (m) m.remove(); }); hj.mlCar = hj.mlEnd = null;
     (hj.pms || []).forEach(m => { try { if (m.remove) m.remove(); else m.setMap(null); } catch {} }); hj.pms = []; hj.poiKey = null; hj.poiNow = null;
     if (mapSheet.el && hj.el && hj.el.contains(mapSheet.el)) mapSheetClose(true);
-    hj.r = null; hj.dr = null; hj.sec = null; hj.over = false;
+    hj.r = null; hj.dr = null; hj.sec = null; hj.over = false; hj.picking = false; hj.pk = null; hjPickClear(); if (hj.el) hj.el.classList.remove('pick');
     if (hj.el) hj.el.hidden = true; document.documentElement.classList.remove('hjOn');
     histSync();
   }
   function hjAskEnd() {
-    if (hj.arrived) return hjEnd();
+    if (hj.arrived || hj.picking) return hjEnd(); // 경로 고르는 중이면 묻지 않고 닫음
     if (hj.asking) return; hj.asking = true; // 뒤로 가기를 여러 번 눌러도 창은 하나
     appAsk({ icon: '🧭', title: '안내를 끝낼까요?', text: hj.bbOn ? '블박 녹화도 같이 멈춰요.' : '', yes: '안내 종료', no: '계속 안내' }).then(y => { hj.asking = false; if (y) hjEnd(); });
   }
@@ -9978,7 +10171,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-89'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-90'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
