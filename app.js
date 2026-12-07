@@ -7988,7 +7988,7 @@
       <div class="hj-chips"><span class="hj-chip cam" hidden></span><span class="hj-chip sec" hidden></span><span class="hj-chip dr" hidden></span><span class="hj-chip rec" hidden></span></div>
       <div class="hj-msg" hidden></div>
       <div class="hj-side"><button type="button" data-hjb="me" class="hj-me" hidden title="내 위치로">📍</button><button type="button" data-hjb="up" class="hj-up" hidden title="진행 방향 위 / 북쪽 위">⬆</button><button type="button" data-hjb="bb" title="블박 녹화">📹</button><button type="button" data-hjb="mute" title="음성 안내 끄기·켜기">🔊</button></div>
-      <div class="hj-poiw"><div class="hj-poi"></div><button type="button" class="hj-cat" data-hjb="cat" title="경로 앞쪽에 보일 것 (누를 때마다 바뀜)"></button></div>
+      <div class="hj-poi"></div><div class="hj-poiw"><button type="button" class="hj-cat" data-hjb="cat" title="경로 앞쪽에 보일 것 (누를 때마다 바뀜)"></button></div>
       <div class="hj-bot"><div class="hj-spd"><b>--</b><small>km/h</small><i class="hj-lim" hidden></i></div><div class="hj-eta"><span class="hj-brand">HJ네비</span><b>--:-- 도착</b><span class="hj-left"></span></div><button type="button" class="hj-end" data-hjb="end">안내 종료</button></div>`;
     document.body.appendChild(d);
     hj.el = d; hj.vid = d.querySelector('.hj-vid');
@@ -8299,7 +8299,7 @@
       if (hjOnHw()) rows = rows.concat(hjExits().filter(x => x.s > hj.s + 20).slice(0, 2)).sort((a, b) => a.s - b.s).slice(0, 4);
     }
     hj.poiNow = rows.concat(pins.filter(p => !rows.includes(p)));
-    const html = !hj.cat || !r ? '' : rows.length ? rows.map(x => `<button type="button" data-hjp="${esc(x.key)}"><i>${x.pic || HJ_PIC[x.k]}</i><span class="n">${esc(x.name)}</span>${x.k === 'ev' ? hjEvTxt(x) : ''}<b>${hjDistTxt(x.s - hj.s)}</b><small>${hjEtaAt(x.s)}</small></button>`).join('')
+    const html = !hj.cat || !r ? '' : rows.length ? rows.map(x => `<button type="button" data-hjp="${esc(x.key)}"><span class="l1"><i>${x.pic || HJ_PIC[x.k]}</i><span class="n">${esc(x.name)}</span></span><span class="l2">${x.k === 'ev' ? hjEvTxt(x) : ''}<b>${hjDistTxt(x.s - hj.s)}</b><small>${hjEtaAt(x.s)}</small></span></button>`).join('')
       : `<div class="hj-none">${hj.cat === 'cctv' && !indexList('ex') ? 'CCTV 목록 받는 중…' : hj.cat === 'spd' && !window.CAM_DATA ? '단속카메라 자료 받는 중…' : `경로 앞쪽에 ${HJ_CATN[hj.cat][1]}가 없어요`}</div>`;
     if (box.innerHTML !== html) box.innerHTML = html;
     // 지도 아이콘: 바뀔 때만 다시
@@ -8350,7 +8350,11 @@
   // ---------- 지도: OpenFreeMap(MapLibre) = 진행 방향이 위로 돌아가고 글자는 똑바로. 못 불러오면 카카오 지도(북쪽 위) ----------
   //   OpenFreeMap: 무료·가입 없음·인증키 없음 (지도 자료 © OpenStreetMap, 오른쪽 아래 ⓘ에 출처)
   const HJ_ML = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl', HJ_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
-  const HJ_CAR = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#fff" fill-opacity=".92"/><path d="M20 5 L32 33 L20 26 L8 33 Z" fill="#1f6feb" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>';
+  // 내 차: 위에서 본 자동차 (앞이 위). 몸통(path)만 상태 색 (파랑 · 터널 추정 회색 · 벗어남 빨강)
+  const HJ_CAR = '<svg viewBox="0 0 40 40"><ellipse cx="20" cy="21.5" rx="11.5" ry="17" fill="#000" fill-opacity=".22"/>'
+    + '<path d="M14 5.5 Q20 2 26 5.5 Q29 7.5 29.3 12 L29.5 32.5 Q29.5 37 25.5 37.3 L14.5 37.3 Q10.5 37 10.5 32.5 L10.7 12 Q11 7.5 14 5.5 Z" fill="#1f6feb" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>'
+    + '<rect x="13.3" y="11.2" width="13.4" height="6.6" rx="2.2" fill="#d6ecff"/><rect x="14" y="18.6" width="12" height="9" rx="1.6" fill="#000" fill-opacity=".18"/>'
+    + '<rect x="14" y="28.6" width="12" height="4.6" rx="1.6" fill="#d6ecff" fill-opacity=".9"/><circle cx="14.6" cy="6.9" r="1.3" fill="#fff6a8"/><circle cx="25.4" cy="6.9" r="1.3" fill="#fff6a8"/></svg>';
   let hjMlP = null;
   function hjMlLoad() {
     if (window.maplibregl) return Promise.resolve(window.maplibregl);
@@ -8395,10 +8399,12 @@
       const tf = L.layout && L.layout['text-field'];
       if (tf != null && /name/.test(JSON.stringify(tf))) m.setLayoutProperty(L.id, 'text-field', ['coalesce', ['get', 'name:ko'], ['get', 'name']]);
     }
-    // 경로: 흰 테두리 + 막힘 색 (지명 글자 밑에)
+    // 경로: 반투명 테두리 + 막힘 색. 모든 도로 선(고가·다리 포함) 위, 그 위의 첫 글자 층 밑에
+    const lys = m.getStyle().layers, lastLine = lys.reduce((a, L, i) => L.type === 'line' ? i : a, -1);
+    const above = lys.find((L, i) => i > lastLine && L.type === 'symbol'); if (above) first = above.id;
     m.addSource('hjr', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     const lay = { 'line-join': 'round', 'line-cap': 'round' };
-    m.addLayer({ id: 'hjr-case', type: 'line', source: 'hjr', layout: lay, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 6, 14, 11, 17, 18] } }, first || undefined);
+    m.addLayer({ id: 'hjr-case', type: 'line', source: 'hjr', layout: lay, paint: { 'line-color': 'rgba(16,38,63,0.5)', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 8, 14, 14, 17, 22] } }, first || undefined); // 반투명 남색 테두리 (노란 서행도 지도 도로와 구분)
     m.addLayer({ id: 'hjr-line', type: 'line', source: 'hjr', layout: lay, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 14, 7, 17, 12] } }, first || undefined);
     const stop = e => { if (e && e.originalEvent) hjFollowOff(); };
     m.on('dragstart', stop); m.on('zoomstart', stop);
@@ -8446,7 +8452,7 @@
     const K = window.kakao && window.kakao.maps; if (!K || !hj.map) return;
     hj.ov.forEach(o => o.setMap(null)); hj.ov = [];
     const P = r.ll.map(p => new K.LatLng(p[1], p[0]));
-    hj.ov.push(new K.Polyline({ map: hj.map, path: P, strokeWeight: 12, strokeColor: '#ffffff', strokeOpacity: 0.95, zIndex: 1 }));
+    hj.ov.push(new K.Polyline({ map: hj.map, path: P, strokeWeight: 13, strokeColor: '#10263f', strokeOpacity: 0.5, zIndex: 1 }));
     for (const g of r.runs) hj.ov.push(new K.Polyline({ map: hj.map, path: P.slice(g.a, g.b + 1), strokeWeight: 7, strokeColor: HJ_TS[g.ts] || '#2f7bff', strokeOpacity: 1, zIndex: 2 }));
     const end = document.createElement('div'); end.className = 'hj-flag'; end.textContent = '🏁';
     hj.ov.push(new K.CustomOverlay({ map: hj.map, position: new K.LatLng(hj.dest.lat, hj.dest.lng), content: end, xAnchor: 0.2, yAnchor: 1, zIndex: 3 }));
@@ -8460,7 +8466,7 @@
       const m = hj.ml, ll = [p.lng, p.lat];
       if (!hj.mlCar) {
         const w = document.createElement('div'); w.className = 'hj-carm'; w.innerHTML = `<div class="hj-car">${HJ_CAR}</div>`;
-        hj.mlCar = new window.maplibregl.Marker({ element: w, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(ll).addTo(m);
+        hj.mlCar = new window.maplibregl.Marker({ element: w, rotationAlignment: 'map', pitchAlignment: 'viewport' }).setLngLat(ll).addTo(m);
       } else hj.mlCar.setLngLat(ll).addTo(m);
       hj.mlCar.setRotation(p.hd || 0);
       const inner = hj.mlCar.getElement().firstChild; inner.classList.toggle('dr', !!hj.dr); inner.classList.toggle('off', !!p.off);
@@ -8492,6 +8498,7 @@
     const el = hj.el; if (!el || !hj.on) return;
     const q = s => el.querySelector(s), r = hj.r;
     const ic = q('.hj-ic'), dt = q('.hj-dt'), tx = q('.hj-tx');
+    requestAnimationFrame(() => { const top = q('.hj-top'); if (top && top.offsetHeight) el.style.setProperty('--hjt', top.offsetHeight + 'px'); }); // 위 안내 상자 높이 → 그 아래에 알림·앞쪽 목록
     if (hj.arrived) { ic.textContent = '🏁'; dt.textContent = ''; tx.innerHTML = `도착했어요<small>${esc(hj.dest.q || '')}</small>`; }
     else if (!r) { ic.textContent = '🧭'; dt.textContent = ''; tx.innerHTML = `${hj.fix ? '경로 찾는 중…' : '내 위치 찾는 중…'}<small>${esc(hj.dest.q || '')}</small>`; }
     else {
@@ -9971,7 +9978,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-88'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-89'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

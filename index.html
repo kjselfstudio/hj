@@ -1421,10 +1421,11 @@
   .hj-ic { flex: none; width: 60px; height: 60px; border-radius: 13px; background: #1f6feb; display: grid; place-items: center; font-size: 40px; font-weight: 900; line-height: 1; }
   .hj-dt { flex: none; font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
   .hj-dt:empty { display: none; }
-  .hj-tx { flex: 1; min-width: 0; font-size: 19px; font-weight: 800; line-height: 1.25; }
+  .hj-tx { flex: 1; min-width: 0; font-size: 19px; font-weight: 800; line-height: 1.25; word-break: keep-all; overflow-wrap: anywhere; } /* '좌회 / 전'처럼 단어 중간에서 끊지 않음 */
   .hj-tx small { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 600; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hj-chips { position: absolute; left: 10px; right: 10px; top: calc(98px + env(safe-area-inset-top)); z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: none; }
-  .hj-chip { padding: 6px 12px; border-radius: 999px; background: rgba(16,38,63,.92); font-size: 13.5px; font-weight: 800; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+  /* 알림(🚨 단속 · ⏱ 구간단속 · 🚇 터널 · ● REC): 위 안내 상자 아래 왼쪽 / 앞쪽 목록: 오른쪽 (--hjt = 안내 상자 높이) */
+  .hj-chips { position: absolute; left: 10px; top: calc(var(--hjt, 84px) + 18px + env(safe-area-inset-top)); z-index: 5; max-width: calc(54% - 16px); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
+  .hj-chip { padding: 6px 11px; border-radius: 14px; background: rgba(16,38,63,.92); font-size: 13.5px; font-weight: 800; line-height: 1.3; word-break: keep-all; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
   .hj-chip[hidden] { display: none; }
   .hj-chip.rec { background: #e5484d; animation: hjRec 1.6s infinite; }
   @keyframes hjRec { 50% { opacity: .75; } }
@@ -1449,7 +1450,7 @@
   .hj-car.dr path { fill: #8b94a3; } .hj-car.off path { fill: #e5484d; }
   .hj-flag { font-size: 30px; line-height: 1; filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
   /* 새 지도(MapLibre): 차 표시는 지도가 돌리므로 안쪽은 그대로 */
-  .hj-carm { width: 40px; height: 40px; }
+  .hj-carm, .hj-carm .hj-car { width: 46px; height: 46px; }
   .hj-carm .hj-car { transition: none; transform: none; }
   .hj-side button.hj-up { font-size: 22px; font-weight: 900; color: #1f6feb; }
   .hj-side button.hj-up.n { color: #e5484d; font-family: inherit; }
@@ -1457,17 +1458,20 @@
   .hj .maplibregl-ctrl-attrib { font-size: 10px; }
   .hj .map-sheet { z-index: 30; bottom: calc(86px + env(safe-area-inset-bottom)); }
   /* 경로 앞쪽 📷 CCTV · 🍴 휴게소 · ⚡ 충전소: 왼쪽 아래 목록 + 누를 때마다 바뀌는 버튼 */
-  .hj-poiw { position: absolute; left: 10px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 5; width: min(300px, calc(100% - 84px)); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-  .hj-poi { width: 100%; display: flex; flex-direction: column; gap: 4px; }
+  .hj-poiw { position: absolute; left: 10px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 5; }
+  /* 앞쪽 목록: 오른쪽 위, 좁은 두 줄 칸 (이름 / 거리 · 도착 시각) */
+  .hj-poi { position: absolute; right: 10px; top: calc(var(--hjt, 84px) + 18px + env(safe-area-inset-top)); z-index: 5; width: min(44%, 210px); display: flex; flex-direction: column; gap: 4px; }
   .hj-poi:empty { display: none; }
-  .hj-poi button { display: flex; align-items: center; gap: 6px; width: 100%; padding: 7px 10px; border: 0; border-radius: 11px; background: rgba(16,38,63,.92); color: #fff; font-family: inherit; font-size: 14px; text-align: left; box-shadow: 0 2px 8px rgba(0,0,0,.3); cursor: pointer; }
+  .hj-poi button { display: flex; flex-direction: column; align-items: stretch; gap: 1px; width: 100%; padding: 5px 9px; border: 0; border-radius: 11px; background: rgba(16,38,63,.9); color: #fff; font-family: inherit; font-size: 14px; text-align: left; box-shadow: 0 2px 8px rgba(0,0,0,.3); cursor: pointer; }
+  .hj-poi button .l1, .hj-poi button .l2 { display: flex; align-items: center; gap: 5px; min-width: 0; }
+  .hj-poi button .l2 { padding-left: 1px; }
   .hj-poi button i { font-style: normal; flex: none; }
   .hj-poi button .n { flex: 1; min-width: 0; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hj-poi button em { flex: none; font-style: normal; font-size: 12px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: #22b35a; }
   .hj-poi button em.zero { background: #e5484d; }
   .hj-poi button b { flex: none; font-variant-numeric: tabular-nums; color: #ffd34d; }
   .hj-poi button small { flex: none; font-size: 12px; opacity: .8; font-variant-numeric: tabular-nums; }
-  .hj-none { padding: 6px 10px; border-radius: 10px; background: rgba(16,38,63,.85); font-size: 13px; font-weight: 700; }
+  .hj-none { padding: 6px 10px; border-radius: 10px; background: rgba(16,38,63,.85); font-size: 13px; font-weight: 700; word-break: keep-all; }
   .hj-cat { display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 14px 0 10px; border: 0; border-radius: 999px; background: #fff; color: #111; font-family: inherit; font-size: 15px; font-weight: 800; box-shadow: 0 2px 10px rgba(0,0,0,.3); cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .hj-cat span { font-size: 20px; }
   .hj-cat.off { color: #777; }
@@ -1488,7 +1492,8 @@
   .hj-evt { padding: 3px 8px; border-radius: 8px; background: rgba(127,127,127,.15); font-size: 12.5px; }
   @media (orientation: landscape) and (max-height: 500px) {
     .hj-top { right: auto; width: min(420px, 55%); }
-    .hj-chips { top: calc(10px + env(safe-area-inset-top)); left: auto; right: 10px; justify-content: flex-end; width: 40%; }
+    .hj-chips { max-width: calc(55% - 20px); }
+    .hj-poi { top: calc(10px + env(safe-area-inset-top)); width: min(38%, 240px); }
   }
   /* 주소 칸 ✕ (칸 안 오른쪽 끝, 📍 표시 왼쪽) */
   .ord-pt input { padding-right: 32px; }
@@ -2112,7 +2117,7 @@
       <li>주소 칸을 누르면 주소 검색 창이 열려요(내 위치 · 즐겨찾기 · 최근 검색).</li>
       <li>길찾기 버튼을 누르면 카카오·네이버·티맵으로 바로 안내해요. 보일 앱은 설정 <b>🧭 길찾기 버튼</b>에서 골라요.</li>
       <li><b>HJ네비</b>(파란 버튼, 늘 맨 앞): 다른 앱으로 넘어가지 않고 이 앱 안에서 지금 위치부터 바로 길안내해요. 다음 안내(방향·남은 거리)는 위에, 도착 시각·남은 시간·속도는 아래에 보이고 음성으로도 미리 알려 줘요. 경로를 벗어나면 다시 찾고, 5분마다 막힘 정보를 새로 받아요. 터널에서 GPS가 끊기면 들어가기 전 평균 속도로 위치를 계산해요(🚇 표시). <b>📹</b>를 누르면 지도는 그대로 두고 블박 녹화가 돼요(● REC). 🔊로 음성을 끄고, <b>안내 종료</b>나 뒤로 가기로 끝내요. 안내 중에는 앱을 앞에 띄워 두세요.</li>
-      <li>HJ네비 지도는 <b>진행 방향이 위</b>로 돌아가고 글자는 똑바로 서 있어요(OpenFreeMap). <b>⬆</b>를 누르면 북쪽 위(<b>N</b>)로 바뀌어요. 속도에 따라 저절로 넓게·가깝게 보여요. 왼쪽 아래 버튼을 누를 때마다 <b>📷 CCTV → 🍴 휴게소 → ⚡ 충전소 → 끔</b>으로 바뀌고, 이 경로 위·내 차 앞쪽에 있는 것만 거리·도착 예상 시각과 함께 보여요(휴게소는 내 방향 쪽만). 누르면 CCTV 영상·휴게소 정보·충전기 상태가 열려요. 고속도로를 달릴 때는 🚪 IC 출구·🎫 톨게이트도 같이 나와요.</li>
+      <li>HJ네비 지도는 <b>진행 방향이 위</b>로 돌아가고 글자는 똑바로 서 있어요(OpenFreeMap). <b>⬆</b>를 누르면 북쪽 위(<b>N</b>)로 바뀌어요. 속도에 따라 저절로 넓게·가깝게 보여요. 왼쪽 아래 버튼을 누를 때마다 <b>📷 CCTV → 🍴 휴게소 → ⚡ 충전소 → 끔</b>으로 바뀌고, 이 경로 위·내 차 앞쪽에 있는 것만 <b>오른쪽 위</b>에 거리·도착 예상 시각과 함께 보여요(휴게소는 내 방향 쪽만). 🚨 단속 · ⏱ 구간단속 · 🚇 터널 알림은 왼쪽 위에 떠요. 경로선 색은 교통 상황(초록 원활 · 노랑 서행 · 주황 지체 · 빨강 정체 · 검붉은 사고 · 파랑 정보 없음)이에요. 누르면 CCTV 영상·휴게소 정보·충전기 상태가 열려요. 고속도로를 달릴 때는 🚪 IC 출구·🎫 톨게이트도 같이 나와요.</li>
       <li><b>🚨 단속카메라</b>: HJ네비 경로 앞의 과속·신호·구간단속 카메라를 고속도로 600m · 일반 도로 300m 앞에서 알려 줘요(위에 🚨 표시 + 음성). 속도 동그라미 위에 제한 속도가 붙고, 넘으면 빨갛게 깜빡이며 삑 소리가 나요. 구간단속에서는 ⏱ 평균 속도·남은 거리가 계속 보이고, 평균이 넘으면 "몇 km/h 이하로" 가야 맞춰지는지도 보여 줘요. 왼쪽 아래 버튼을 🚨 단속카메라로 바꾸면 앞쪽 카메라 목록이 나와요. 끄기·화면만·음성까지는 설정 <b>🚨 HJ네비 단속카메라</b>에서 골라요.</li>
       <li>🎤 “○○까지 <b>HJ네비</b>로”라고 말하면 그곳 지도 카드를 열고 <b>HJ네비</b> 버튼이 반짝여요. 누르면 안내가 시작돼요.</li>
       <li><b>💾 저장</b>으로 오더를 저장칸(3개)에 넣고, 칸을 누르면 다시 불러와요. <b>↻</b>는 시간 다시 계산, <b>전체삭제</b>는 모두 지우기.</li>
@@ -2149,6 +2154,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-88" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-89" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
