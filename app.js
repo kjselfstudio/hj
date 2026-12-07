@@ -4762,7 +4762,7 @@
   let trapBack = false; // 앱이 덫을 치우려고 스스로 되돌리는 중
   let bigEl = null, bigWatch = null; // ⛶ 크게 보기 중인 영상 칸 (bigOpen·bigClose는 아래 ⛶ 부분)
   const atHome = () => state.mode === 'cctv' && isHome();
-  const overlayOpen = () => !!bigEl || !!(document.getElementById('bbMag') && !document.getElementById('bbMag').hidden) ||$('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el || !!(window.MapView && MapView.rvOpen && MapView.rvOpen());
+  const overlayOpen = () => !!bigEl || !!(document.getElementById('bbMag') && !document.getElementById('bbMag').hidden) ||$('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el || !!(window.MapView && MapView.rvOpen && MapView.rvOpen()) || !!(hj && hj.on);
   function histSync() {
     if (trapBack) return; // 되돌리기가 끝나면(popstate) 다시 맞춤
     const want = !atHome() || overlayOpen(), has = !!(history.state && history.state.trap);
@@ -4772,6 +4772,11 @@
   const histOverlay = histSync, histOverlayClosed = histSync; // 창이 열릴 때·화면에서 직접 닫았을 때
   window.addEventListener('popstate', () => {
     if (trapBack) { trapBack = false; histSync(); return; } // 앱이 스스로 되돌린 것
+    // 🧭 HJ네비 안내 중: 바로 끝내지 않고 물어봄 (👁 로드뷰가 위에 열려 있으면 그것부터)
+    if (hj.on && !mag.on && !bigEl && !(window.MapView && MapView.rvOpen && MapView.rvOpen())) {
+      if (mapSheet.el) mapSheetClose(true); else hjAskEnd(); // 안내 화면 위 CCTV·휴게소 창부터 닫음
+      histSync(); return;
+    }
     // 블박 녹화 중 뒤로 가기: 바로 나가지 않고 물어봄 (실수로 녹화가 멈추지 않게)
     if (state.mode === 'bb' && bbRecording() && !overlayOpen()) {
       histSync();
@@ -5663,6 +5668,13 @@
     return { write: blob => ws.write(blob), close: () => ws.close() };
   }
   // 카메라: 뒤쪽 카메라 1280×720 (가로). 마이크 권한이 없으면 영상만
+  // 🧭 HJ네비 상태 (아래 HJ네비 부분에서 씀. 블박이 먼저 참고해서 여기서 만듦)
+  //   r: 받은 경로, s: 경로 처음부터 지금 위치까지 거리(m), fix: 마지막 GPS, spd: 최근 30초 속도, dr: 터널 추정 { v, s0, t0 }
+  var hj = { on: false, el: null, map: null, vid: null, dest: null, r: null, watch: null, fix: null, s: 0, spd: [], dr: null, calm: 0, off: 0, said: new Set(), lastM: new Map(),
+    busy: false, reAt: 0, upAt: 0, qUntil: 0, tick: null, car: null, ov: [], follow: true, followT: null, lvl: 0, mute: false, bbOn: false, bbBusy: false, gpsAt: 0, arrived: false, eta: 0, msgT: null, run: 0 };
+  // 카메라를 쓰는 곳: 블박 화면 또는 🧭 HJ네비의 📹 (HJ네비는 지도 위에 안 보이게 둔 작은 영상 칸)
+  const bbLive = () => bb.open || !!(hj && hj.bbOn);
+  const bbVidEl = () => (hj && hj.bbOn && hj.vid) || $('#bbVid');
   function bbCam() {
     if (bb.camP) return bb.camP; // 켜는 중이면 그것을 같이 기다림
     const p = bb.camP = bbCam0().finally(() => { if (bb.camP === p) bb.camP = null; });
@@ -5680,9 +5692,9 @@
       if (!e || !['NotAllowedError', 'NotFoundError', 'NotReadableError', 'OverconstrainedError'].includes(e.name)) throw e;
       s = await navigator.mediaDevices.getUserMedia({ video }); bb.noMic = true;
     }
-    if (!bb.open || mag.on) { s.getTracks().forEach(t => t.stop()); return null; } // 기다리는 사이 화면을 나감 (또는 🔍 돋보기를 엶)
+    if (!bbLive() || mag.on) { s.getTracks().forEach(t => t.stop()); return null; } // 기다리는 사이 화면을 나감 (또는 🔍 돋보기를 엶)
     bb.stream = s; bbMicApply();
-    const v = $('#bbVid'); v.srcObject = s; v.play().catch(() => {});
+    const v = bbVidEl(); v.srcObject = s; v.play().catch(() => {});
     // 영상 크기를 알아야 글자 넣을 그림판 크기를 정함
     if (!v.videoWidth) await new Promise(r => { v.addEventListener('loadedmetadata', r, { once: true }); setTimeout(r, 3000); });
     return s;
@@ -5724,7 +5736,7 @@
   // 카메라 화면을 그림판에 옮겨 그리고 아래에 글자를 새긴 뒤, 그 그림판을 녹화 (소리는 카메라 것 그대로)
   //   크기는 파일 하나 동안 고정. 중간에 카메라 크기가 바뀌면 검은 여백을 두고 맞춰 그림
   function bbComp(cam) {
-    const v = $('#bbVid'), w = v.videoWidth, h = v.videoHeight;
+    const v = bbVidEl(), w = v.videoWidth, h = v.videoHeight;
     if (!w || !h || !HTMLCanvasElement.prototype.captureStream) return null;
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
     const g = cv.getContext('2d', { alpha: false });
@@ -5753,6 +5765,7 @@
   function bbCamStop() {
     if (bb.stream) bb.stream.getTracks().forEach(t => t.stop());
     bb.stream = null; const v = $('#bbVid'); if (v) v.srcObject = null;
+    if (hj && hj.vid) hj.vid.srcObject = null;
   }
   const bbMicApply = () => { if (bb.stream) bb.stream.getAudioTracks().forEach(t => { t.enabled = bb.mic; }); };
   // 10분짜리 파일 하나 시작
@@ -5778,7 +5791,7 @@
     rec.start(1000); // 받는 대로 파일에 씀 (webm은 1초마다, mp4는 브라우저가 약 5초마다 내줌 → 앱이 갑자기 꺼져도 마지막 몇 초만 잃음)
     bb.seg = seg;
     // 미리보기 사진: 녹화 3초 뒤 화면 한 장을 작게 저장 (글자 새긴 그림판이 있으면 그것, 없으면 카메라 화면)
-    setTimeout(() => { if (bb.active.has(name)) bbThBlob(ov ? ov.cv : $('#bbVid')).then(b => bbThPut(name, b)).catch(() => {}); }, 3000);
+    setTimeout(() => { if (bb.active.has(name)) bbThBlob(ov ? ov.cv : bbVidEl()).then(b => bbThPut(name, b)).catch(() => {}); }, 3000);
     clearTimeout(bb.timer); bb.timer = setTimeout(bbRotate, BB_SEG_MS);
     bbPrune();
     return seg;
@@ -5819,13 +5832,13 @@
       bbSay('저장에 실패했어요. 공간을 비우고 다시 녹화합니다');
       bbMsg('⚠ 영상을 저장하지 못했어요\n' + why + '\n오래된 영상을 지우고 새 파일로 다시 녹화해요…');
       await seg.done; await bbPrune(); await bbPrune(4); // 평소(10분 영상 2개)보다 넉넉히 4개만큼 빈자리
-      if (!bb.open || !bb.want || bb.seg || document.hidden) return; // 그사이 나갔거나 앱을 내림 (돌아오면 bbOpen이 다시 녹화)
+      if (!bbLive() || !bb.want || bb.seg || document.hidden) return; // 그사이 나갔거나 앱을 내림 (돌아오면 bbOpen이 다시 녹화)
       await bbSegStart();
       bb.saveErr = false;
       bbMsg('✓ 새 파일로 다시 녹화하고 있어요', 6000);
       bbSay('다시 녹화합니다');
     } catch (e) {
-      if (bb.seg || !bb.open) return;
+      if (bb.seg || !bbLive()) return;
       clearInterval(bb.tick); bb.tick = null; bb.want = false; bb.saveErr = true;
       bbSay('저장할 수 없어 녹화를 멈췄습니다');
       bbMsg('⚠ 저장할 수 없어 녹화를 멈췄어요\n' + bbErrText(e || err) + '\n휴대폰 저장공간을 비우거나, 설정 🎥 블박에서 보관 기간을 줄인 뒤 다시 녹화해 주세요.');
@@ -5942,7 +5955,7 @@
     return out.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   }
   // 카메라가 실제로 주는 화질 (가로·세로 중 짧은 쪽). 카메라가 꺼져 있으면 설정값
-  const bbResNow = () => { const v = $('#bbVid'), s = v && Math.min(v.videoWidth, v.videoHeight); return s && bb.stream ? s : bbRes(); };
+  const bbResNow = () => { const v = bbVidEl(), s = v && Math.min(v.videoWidth, v.videoHeight); return s && bb.stream ? s : bbRes(); };
   // 블박 상태 칸 둘째 줄: "2026.12.07 (월) 13:05:09"
   function bbNowText() {
     const d = new Date(), p = n => String(n).padStart(2, '0');
@@ -7749,7 +7762,7 @@
     const tm = me ? tmapLink({ q: '내 위치', ...me }, b) : it('tmap', 'com.skt.tmap.ku', `route?goalname=${encodeURIComponent(ordShort(b.q))}&goalx=${b.lng}&goaly=${b.lat}`);
     const all = [['kakao', '카카오', '', it('kakaomap', 'net.daum.android.map', `route?ep=${b.lat},${b.lng}&by=CAR`)], ['naver', '네이버', 'nv', naverLink('car', null, b)], ['tmap', '티맵', 'tm', tm]];
     let on = all.filter(x => navOn(x[0])); if (!on.length) on = all;
-    return `<div class="ord-as rs-go"><span class="rs-gol">🧭 길찾기</span>${on.map(x => `<a class="ord-a ${x[2]}" href="${esc(x[3])}">${x[1]}</a>`).join('')}</div>`;
+    return `<div class="ord-as rs-go"><span class="rs-gol">🧭 길찾기</span>${hjBtn(b)}${on.map(x => `<a class="ord-a ${x[2]}" href="${esc(x[3])}">${x[1]}</a>`).join('')}</div>`;
   }
   // ---------- 💊 약국 영업시간: 국립중앙의료원 '전국 약국 정보 조회 서비스' (공공데이터포털, 날씨와 같은 인증키) ----------
   //   공공데이터포털에서 이 서비스 활용신청을 해야 받아짐 (안 되어 있으면 'noauth' → 카드에 안내). 답은 XML
@@ -7823,6 +7836,7 @@
   // 길찾기 버튼: ⚙ 설정 '🧭 길찾기 버튼'에서 켜 둔 앱만
   const mapLinks = (kind, a, b) => {
     const car = kind === 'car', h = [];
+    if (car) h.push(hjBtn(b)); // 🧭 HJ네비: 늘 맨 앞 (지금 내 위치에서 b로)
     if (navOn(car ? 'kakao' : 'kakaobus')) h.push(`<a class="ord-a" href="${kakaoLink(kind, a, b)}" target="_blank" rel="noopener">${car ? '카카오' : '카카오대중교통'}</a>`);
     if (car && navOn('naver')) h.push(`<a class="ord-a nv" href="${esc(naverLink('car', a, b))}">네이버</a>`);
     if (car && navOn('tmap')) h.push(`<a class="ord-a tm" href="${esc(tmapLink(a, b))}">티맵</a>`);
@@ -7859,6 +7873,677 @@
     odsayTxt: () => ordKey('odsay') === DEFAULT_ODSAY_KEY ? `오늘 조회 ${odsayToday()}/${ODSAY_DAY}` : '',
     fit: box => barsFit(box), // 한 줄에 안 들어가는 색 막대는 작게
   };
+
+  // =====================================================================
+  // 🧭 HJ네비: 앱 안 길안내 (지금 내 위치 → 고른 곳)
+  //   · 카카오모빌리티 자동차 길찾기로 경로를 받아 카카오 지도 위에 막힘 색으로 그림
+  //   · 위: 다음 안내(방향·남은 거리), 아래: 도착 시각·남은 시간·거리·속도, 음성으로 미리 알림
+  //   · 경로를 벗어나면 다시 찾고, 5분마다 막힘 정보를 새로 받아 도착 시각을 고침
+  //   · 터널(GPS 끊김): 들어가기 전 30초 평균 속도로 경로 선을 따라 내 위치를 옮김 → GPS가 다시 잡히면 실제 위치로
+  //   · 📹 블박: 지도는 그대로 두고 뒤에서 블박 녹화 (● REC만 보임). 녹화 파일은 블박 녹화 목록에 그대로 쌓임
+  // =====================================================================
+  const HJ_TS = { 1: '#e5484d', 2: '#ff8a00', 3: '#f2c200', 4: '#22b35a', 6: '#7a0010' }; // 막힘 색 (0 정보 없음 = 파랑)
+  const HJ_HW = new Set([7, 8, 9, 10, 11, 12, 42, 43, 44, 45, 46, 47, 48, 49, 84, 85, 86, 300, 301]); // 고속도로 쪽 안내
+  const HJ_UPD = 5 * 60000; // 막힘 정보 새로 받기 간격
+  // 안내 종류 → 화살표
+  function hjIc(t) {
+    if (t === 101) return '🏁'; if (t === 301) return '🍴'; if (t === 300 || t === 84 || t === 85) return '🎫'; if (t === 1000) return '📍';
+    if (t === 61 || t === 62) return '⛴';
+    if ([3, 23, 35, 75].includes(t)) return '↶';
+    if ([1, 26, 38, 78].includes(t)) return '↰';
+    if ([2, 20, 32, 72].includes(t)) return '↱';
+    if ([24, 25, 36, 37, 76, 77].includes(t)) return '↙';
+    if ([21, 22, 33, 34, 73, 74].includes(t)) return '↘';
+    if ([5, 8, 11, 27, 28, 39, 40, 43, 46, 48, 79, 80, 82].includes(t)) return '↖';
+    if ([6, 7, 9, 12, 18, 19, 30, 31, 44, 47, 49, 70, 71, 83].includes(t)) return '↗';
+    return '⬆';
+  }
+  const hjDistTxt = m => m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + 'km' : Math.max(0, Math.round(m / 10) * 10) + 'm';
+  const hjDistSay = m => m >= 950 ? `${(Math.round(m / 500) / 2).toString()}킬로미터` : `${Math.max(50, Math.round(m / 50) * 50)}미터`;
+  // 받은 경로 정리: 점(ll), 화면 계산용 미터 좌표(xy), 처음부터의 거리(cum), 걸리는 시간(ct), 막힘 구간(runs), 안내 지점(gs)
+  function hjParse(j, dest) {
+    const rt = j && Array.isArray(j.routes) && j.routes.find(x => x.result_code === 0 && x.summary);
+    if (!rt) { const r0 = j && j.routes && j.routes[0]; throw new Error((r0 && r0.result_msg) || '경로를 찾지 못했어요'); }
+    const ll = [], roads = [];
+    for (const sc of rt.sections || []) for (const rd of sc.roads || []) {
+      const v = rd.vertexes || [], a = Math.max(0, ll.length - 1);
+      for (let k = 0; k + 1 < v.length; k += 2) {
+        const q = ll[ll.length - 1];
+        if (q && Math.abs(q[0] - v[k]) < 1e-7 && Math.abs(q[1] - v[k + 1]) < 1e-7) continue;
+        ll.push([+v[k], +v[k + 1]]);
+      }
+      const b = ll.length - 1;
+      if (b > a) roads.push({ a, b, ts: rd.traffic_state || 0, dur: rd.duration || 0 });
+    }
+    const n = ll.length;
+    if (n < 2) throw new Error('경로 모양을 받지 못했어요');
+    const kx = 111320 * Math.cos(ll[0][1] * Math.PI / 180), ky = 110540;
+    const xy = ll.map(p => [p[0] * kx, p[1] * ky]), cum = [0];
+    for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]);
+    const ct = new Array(n).fill(0); let T = 0;
+    for (const r of roads) { const L = Math.max(1, cum[r.b] - cum[r.a]); for (let i = r.a; i <= r.b; i++) ct[i] = T + r.dur * (cum[i] - cum[r.a]) / L; T += r.dur; }
+    for (let i = 1; i < n; i++) if (ct[i] < ct[i - 1]) ct[i] = ct[i - 1];
+    const k = T > 0 ? (rt.summary.duration || T) / T : 1; // 도로별 시간 합을 전체 예상 시간에 맞춤
+    // 같은 막힘 색이 이어지는 구간끼리 묶음
+    const runs = [];
+    for (const r of roads) { const l = runs[runs.length - 1]; if (l && l.ts === r.ts && l.b === r.a) l.b = r.b; else runs.push({ a: r.a, b: r.b, ts: r.ts }); }
+    const R = { ll, xy, cum, ct, k, n, kx, ky, len: cum[n - 1], runs, gs: [], dest, toll: (rt.summary.fare && rt.summary.fare.toll) || 0, t: Date.now() };
+    // 안내 지점: 카카오가 준 '앞 안내부터의 거리'를 더한 값 근처(±800m)에서 경로 선에 가장 가까운 자리
+    let hint = 0;
+    for (const sc of rt.sections || []) for (const g of sc.guides || []) {
+      hint += g.distance || 0;
+      if (g.type === 100) continue;
+      const x = g.x * kx, y = g.y * ky, near = hjNear(R, x, y, hjIdx(R, hint - 800), hjIdx(R, hint + 800) + 1);
+      R.gs.push({ s: near ? near.s : Math.min(hint, R.len), type: g.type, txt: (g.guidance || '').trim(), name: (g.name || '').trim(), lat: +g.y, lng: +g.x });
+    }
+    R.gs.sort((a, b) => a.s - b.s);
+    return R;
+  }
+  // 거리 s(m)가 들어 있는 점 번호
+  function hjIdx(r, s) {
+    if (s <= 0) return 0; if (s >= r.len) return r.n - 1;
+    let lo = 0, hi = r.n - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r.cum[m] <= s) lo = m; else hi = m; }
+    return lo;
+  }
+  // 점 i0~i1 사이 경로 선에서 (x, y)와 가장 가까운 자리 { i, s, d }
+  function hjNear(r, x, y, i0, i1) {
+    let best = null;
+    for (let i = Math.max(0, i0); i < Math.min(r.n - 1, i1); i++) {
+      const a = r.xy[i], b = r.xy[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+      let t = L2 ? ((x - a[0]) * dx + (y - a[1]) * dy) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const d = Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t);
+      if (!best || d < best.d) best = { i, d, s: r.cum[i] + Math.sqrt(L2) * t };
+    }
+    return best;
+  }
+  // 경로 위 거리 s 자리의 { lat, lng, hd: 진행 방향(북 0°, 시계 방향) }
+  function hjAt(r, s) {
+    const i = Math.min(hjIdx(r, s), r.n - 2), L = r.cum[i + 1] - r.cum[i], t = L > 0 ? Math.min(1, Math.max(0, (s - r.cum[i]) / L)) : 0;
+    const a = r.ll[i], b = r.ll[i + 1];
+    const hd = (Math.atan2(r.xy[i + 1][0] - r.xy[i][0], r.xy[i + 1][1] - r.xy[i][1]) * 180 / Math.PI + 360) % 360;
+    return { lng: a[0] + (b[0] - a[0]) * t, lat: a[1] + (b[1] - a[1]) * t, hd };
+  }
+  const hjCtAt = (r, s) => { const i = Math.min(hjIdx(r, s), r.n - 2), L = r.cum[i + 1] - r.cum[i], t = L > 0 ? Math.min(1, Math.max(0, (s - r.cum[i]) / L)) : 0; return r.ct[i] + (r.ct[i + 1] - r.ct[i]) * t; };
+  const hjLeftSec = () => hj.r ? Math.max(0, (hj.r.ct[hj.r.n - 1] - hjCtAt(hj.r, hj.s)) * hj.r.k) : 0;
+  const hjAvg = () => hj.spd.length ? hj.spd.reduce((a, x) => a + x.v, 0) / hj.spd.length : 0;
+  // 음성 (끄기 🔇를 안 눌렀으면 늘. 하던 말은 멈추고. qUntil 전에는 앞 말 뒤에 이어서)
+  function hjSay(text) {
+    if (hj.mute || !text) return;
+    const ss = window.speechSynthesis; if (!ss || !window.SpeechSynthesisUtterance) return;
+    try { if (Date.now() > hj.qUntil) vcHush(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = 1.05; const v = (ss.getVoices() || []).find(x => /^ko/i.test(x.lang)); if (v) u.voice = v; ss.speak(u); } catch {}
+  }
+  function hjMsg(t, ms) {
+    const el = hj.el && hj.el.querySelector('.hj-msg'); if (!el) return;
+    clearTimeout(hj.msgT); el.textContent = t || ''; el.hidden = !t;
+    if (t && ms) hj.msgT = setTimeout(() => { el.hidden = true; }, ms);
+  }
+  function hjBuild() {
+    if (hj.el) return;
+    const d = document.createElement('div'); d.className = 'hj'; d.id = 'hjNav'; d.hidden = true;
+    d.innerHTML = `<div class="hj-map"></div><video class="hj-vid" muted playsinline autoplay></video>
+      <div class="hj-top"><div class="hj-ic">🧭</div><div class="hj-dt"></div><div class="hj-tx">내 위치 찾는 중…</div></div>
+      <div class="hj-chips"><span class="hj-chip dr" hidden></span><span class="hj-chip rec" hidden></span></div>
+      <div class="hj-msg" hidden></div>
+      <div class="hj-side"><button type="button" data-hjb="me" class="hj-me" hidden title="내 위치로">📍</button><button type="button" data-hjb="up" class="hj-up" hidden title="진행 방향 위 / 북쪽 위">⬆</button><button type="button" data-hjb="bb" title="블박 녹화">📹</button><button type="button" data-hjb="mute" title="음성 안내 끄기·켜기">🔊</button></div>
+      <div class="hj-poiw"><div class="hj-poi"></div><button type="button" class="hj-cat" data-hjb="cat" title="경로 앞쪽에 보일 것 (누를 때마다 바뀜)"></button></div>
+      <div class="hj-bot"><div class="hj-spd"><b>--</b><small>km/h</small></div><div class="hj-eta"><span class="hj-brand">HJ네비</span><b>--:-- 도착</b><span class="hj-left"></span></div><button type="button" class="hj-end" data-hjb="end">안내 종료</button></div>`;
+    document.body.appendChild(d);
+    hj.el = d; hj.vid = d.querySelector('.hj-vid');
+    d.addEventListener('click', e => {
+      const b = e.target.closest('[data-hjb]'); if (!b) return;
+      const k = b.dataset.hjb;
+      if (k === 'end') hjAskEnd();
+      else if (k === 'mute') { hj.mute = !hj.mute; if (hj.mute) { try { speechSynthesis.cancel(); } catch {} } hjMsg(hj.mute ? '🔇 음성 안내 끔' : '🔊 음성 안내 켬', 1500); hjPaint(); }
+      else if (k === 'me') { hj.follow = true; clearTimeout(hj.followT); hj.lvl = 0; hjCam(true); hjPaint(); }
+      else if (k === 'bb') hjBb();
+      else if (k === 'up') { hj.up = !hj.up; store.set('hj.up', hj.up ? '1' : '0'); hjMsg(hj.up ? '⬆ 진행 방향이 위로' : 'N 북쪽이 위로', 1500); hj.follow = true; hjCam(); hjPaint(); }
+      else if (k === 'cat') { hj.cat = HJ_CATS[(HJ_CATS.indexOf(hj.cat) + 1) % HJ_CATS.length]; store.set('hj.cat', hj.cat); hj.poiKey = null; if (hj.cat === 'ev') evNeed(); if (hj.cat === 'cctv') hjCamsLoad(); hjPaint(); }
+    });
+    // 경로 앞쪽 목록·지도 아이콘을 누르면 그 정보 (CCTV 영상, 휴게소·충전소 정보)
+    d.addEventListener('click', e => {
+      const b = e.target.closest('[data-hjp]'); if (!b) return;
+      e.stopPropagation();
+      const x = hj.poiNow && hj.poiNow.find(y => y.key === b.dataset.hjp); if (x) hjPoiOpen(x);
+    });
+  }
+  // ---------- 경로 앞쪽 📷 CCTV · 🍴 휴게소 · ⚡ 충전소 (버튼을 누를 때마다 📷 → 🍴 → ⚡ → 끔) ----------
+  //   카카오가 준 이 경로 선 위(가까이)에 있고, 내 차 앞쪽인 것만. 휴게소·휴게소 충전소는 내가 가는 방향 쪽만
+  //   고속도로를 달릴 때(평균 60km/h 이상)는 경로 안내의 🚪 IC 출구·🎫 톨게이트도 목록에 같이
+  const HJ_CATS = ['cctv', 'rest', 'ev', ''], HJ_CATN = { cctv: ['📷', 'CCTV'], rest: ['🍴', '휴게소'], ev: ['⚡', '충전소'], '': ['📍', '앞쪽 표시 끔'] };
+  hj.cat = HJ_CATS.includes(store.str('hj.cat', 'cctv')) ? store.str('hj.cat', 'cctv') : 'cctv';
+  hj.up = store.str('hj.up', '1') !== '0';
+  // 경로 선을 약 400m 칸으로 나눠 둠 (가까운 구간만 재려고)
+  const HJ_G = 0.004;
+  function hjGrid(r) {
+    if (r.grid) return r.grid;
+    const g = new Map();
+    for (let i = 0; i < r.n - 1; i++) {
+      const a = r.ll[i], b = r.ll[i + 1];
+      const x0 = Math.floor(Math.min(a[0], b[0]) / HJ_G), x1 = Math.floor(Math.max(a[0], b[0]) / HJ_G), y0 = Math.floor(Math.min(a[1], b[1]) / HJ_G), y1 = Math.floor(Math.max(a[1], b[1]) / HJ_G);
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x + ',' + y; let l = g.get(k); if (!l) g.set(k, l = []); l.push(i); }
+    }
+    let x0 = 180, x1 = -180, y0 = 90, y1 = -90; for (const p of r.ll) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+    r.box = [x0 - 0.01, y0 - 0.01, x1 + 0.01, y1 + 0.01];
+    return r.grid = g;
+  }
+  // 경로 선에서 maxM 안이면 { i 구간, s 거리, d 떨어진 거리 }
+  function hjSnap(r, lat, lng, maxM) {
+    const g = hjGrid(r), b = r.box;
+    if (lng < b[0] || lng > b[2] || lat < b[1] || lat > b[3]) return null;
+    const cx = Math.floor(lng / HJ_G), cy = Math.floor(lat / HJ_G), k = maxM > 300 ? 2 : 1, x = lng * r.kx, y = lat * r.ky, seen = new Set();
+    let best = null;
+    for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) {
+      const l = g.get((cx + i) + ',' + (cy + j)); if (!l) continue;
+      for (const si of l) { if (seen.has(si)) continue; seen.add(si); const o = hjNear(r, x, y, si, si + 1); if (o && (!best || o.d < best.d)) best = o; }
+    }
+    return best && best.d <= maxM ? best : null;
+  }
+  // 그 구간의 진행 방향과 (dx, dy) 방향이 같은 쪽이면 1, 반대면 -1, 옆이면 0
+  function hjSame(r, i, dx, dy) {
+    const a = r.xy[i], b = r.xy[i + 1], ux = b[0] - a[0], uy = b[1] - a[1], L = Math.hypot(ux, uy) * Math.hypot(dx, dy);
+    if (!L) return 0; const c = (ux * dx + uy * dy) / L; return c > 0.5 ? 1 : c < -0.5 ? -1 : 0;
+  }
+  // 오른쪽에 있으면 true (우리나라는 오른쪽 통행 → 내 방향 휴게소는 오른쪽)
+  function hjRight(r, i, lat, lng) {
+    const a = r.xy[i], b = r.xy[i + 1], ux = b[0] - a[0], uy = b[1] - a[1], vx = lng * r.kx - a[0], vy = lat * r.ky - a[1];
+    return ux * vy - uy * vx < 0;
+  }
+  const hjRestBase = n => n.replace(/[(（][^)）]*[)）]/g, '').replace(/[가-힣]+방향$/, '');
+  let hjRestRows = null;
+  function hjRests() { // REST_NODES: '종류,이름,위도,경도,링크/링크' (링크 = 노선:시작위도:시작경도:끝위도:끝경도, 1e5 단위)
+    if (hjRestRows) return hjRestRows;
+    return hjRestRows = REST_NODES.split(';').map(row => {
+      const [kind, name, la, ln, lk] = row.split(',');
+      return { kind, name, lat: la / 1e5, lng: ln / 1e5, links: (lk || '').split('/').map(l => l.split(':').map(Number)).filter(a => a.length === 5) };
+    });
+  }
+  let hjCamAsk = 0;
+  function hjCamsLoad() {
+    if (indexList('ex') || Date.now() - hjCamAsk < 60000) return;
+    hjCamAsk = Date.now();
+    loadIndex('ex').then(() => { if (hj.r) { hj.r.poi = null; hj.poiKey = null; hjPaint(); } }, () => {});
+  }
+  // 이 경로의 종류별 목록 (경로가 바뀔 때만 다시 계산). ev는 충전기 상태가 바뀌어도 자리는 같아서 그대로
+  function hjPoiList(cat) {
+    const r = hj.r; if (!r || !cat) return [];
+    r.poi = r.poi || {};
+    if (r.poi[cat]) return r.poi[cat];
+    const out = [];
+    if (cat === 'cctv') {
+      if (!indexList('ex')) hjCamsLoad();
+      const seen = new Set();
+      for (const t of ['ex', 'its', 'gj']) for (const c of indexList(t) || []) {
+        if (seen.has(c.id)) continue;
+        const o = hjSnap(r, c.y, c.x, t === 'ex' ? 120 : 80); if (!o) continue;
+        seen.add(c.id); out.push({ k: 'cctv', key: 'c:' + c.id, id: c.id, s: o.s, lat: c.y, lng: c.x, name: splitName(c.name).place });
+      }
+      if (!indexList('ex')) return out; // 아직 못 받음: 받으면 다시 (저장 안 함)
+    } else if (cat === 'rest') {
+      const by = new Map();
+      for (const row of hjRests()) {
+        if (row.kind !== 'r') continue;
+        const o = hjSnap(r, row.lat, row.lng, 600); if (!o) continue;
+        let same = 0;
+        for (const [, fy, fx, ty, tx] of row.links) same += hjSame(r, o.i, (tx - fx) / 1e5 * r.kx, (ty - fy) / 1e5 * r.ky);
+        if (same < 0 || (same === 0 && !hjRight(r, o.i, row.lat, row.lng))) continue; // 반대 방향 휴게소
+        const base = hjRestBase(row.name), g = by.get(base) || { k: 'rest', key: 'r:' + base, name: base, n: 0, s: 0, lat: 0, lng: 0 };
+        if (g.n && Math.abs(g.s / g.n - o.s) > 3000) continue; // 같은 이름이 멀리 또 있으면 처음 것만
+        g.n++; g.s += o.s; g.lat += row.lat; g.lng += row.lng; by.set(base, g);
+      }
+      for (const g of by.values()) out.push({ ...g, s: g.s / g.n, lat: g.lat / g.n, lng: g.lng / g.n });
+    } else if (cat === 'ev') {
+      const rests = hjPoiList('rest'), by = new Map();
+      for (const st of allStations()) {
+        if (!finite(st.lat) || !finite(st.lng)) continue;
+        const hw = /휴게소/.test(st.name), o = hjSnap(r, st.lat, st.lng, hw ? 600 : 300); if (!o) continue;
+        // 휴게소 충전소: 내 방향 휴게소(2km 안)이거나 오른쪽에 있는 것만
+        if (hw && !rests.some(x => Math.abs(x.s - o.s) < 2000 && kmBetween(x.lat, x.lng, st.lat, st.lng) < 1.5) && !hjRight(r, o.i, st.lat, st.lng)) continue;
+        const nm = st.name.replace(/\s*\(.*\)\s*$/, '').trim(), k = nm + '|' + Math.round(o.s / 300);
+        const g = by.get(k); if (g) { g.sts.push(st); continue; }
+        by.set(k, { k: 'ev', key: 'e:' + k, name: nm, s: o.s, lat: st.lat, lng: st.lng, hw, sts: [st] });
+      }
+      out.push(...by.values());
+    }
+    out.sort((a, b) => a.s - b.s);
+    return r.poi[cat] = out;
+  }
+  // 고속도로 🚪 IC 출구 · 🎫 톨게이트 (경로 안내에서)
+  const HJ_EXIT = new Set([7, 8, 9, 42, 43, 44]);
+  const hjOnHw = () => (hj.dr ? hj.dr.v : hjAvg()) >= 60;
+  function hjExits() {
+    const r = hj.r; if (!r) return [];
+    if (!r.exits) r.exits = r.gs.filter(g => HJ_EXIT.has(g.type) || g.type === 300).map((g, i) => ({ k: g.type === 300 ? 'toll' : 'ic', key: 'g:' + i, s: g.s, lat: g.lat, lng: g.lng,
+      name: g.type === 300 ? g.name || '톨게이트' : (g.name || g.txt || 'IC 출구').replace(/\s*(방면으로|방향으로).*$/, '') }));
+    return r.exits;
+  }
+  const HJ_PIC = { cctv: '📷', rest: '🍴', ev: '⚡', ic: '🚪', toll: '🎫' };
+  const hjEtaAt = s => { const r = hj.r, t = new Date(Date.now() + Math.max(0, hjCtAt(r, s) - hjCtAt(r, hj.s)) * r.k * 1000); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
+  function hjEvTxt(x) {
+    const s = cardStats({ stations: x.sts }, { noFilter: true });
+    return !s.hasData || s.stale ? '' : `<em class="${s.free ? '' : 'zero'}">${s.free}/${s.all}</em>`;
+  }
+  // 목록(앞쪽 3개, 고속도로면 IC·톨게이트 섞어 4개) + 지도 아이콘(앞쪽 12개)
+  function hjPoiPaint() {
+    const el = hj.el; if (!el) return;
+    const cb = el.querySelector('.hj-cat'), [ci, cn] = HJ_CATN[hj.cat];
+    cb.innerHTML = `<span>${ci}</span>${cn}`; cb.classList.toggle('off', !hj.cat);
+    const r = hj.r, box = el.querySelector('.hj-poi');
+    let rows = [], pins = [];
+    if (r && hj.cat && !hj.arrived) {
+      const ahead = hjPoiList(hj.cat).filter(x => x.s > hj.s + 20);
+      pins = ahead.filter(x => x.s - hj.s < 40000).slice(0, 12);
+      rows = ahead.slice(0, 3);
+      if (hjOnHw()) rows = rows.concat(hjExits().filter(x => x.s > hj.s + 20).slice(0, 2)).sort((a, b) => a.s - b.s).slice(0, 4);
+    }
+    hj.poiNow = rows.concat(pins.filter(p => !rows.includes(p)));
+    const html = !hj.cat || !r ? '' : rows.length ? rows.map(x => `<button type="button" data-hjp="${esc(x.key)}"><i>${HJ_PIC[x.k]}</i><span class="n">${esc(x.name)}</span>${x.k === 'ev' ? hjEvTxt(x) : ''}<b>${hjDistTxt(x.s - hj.s)}</b><small>${hjEtaAt(x.s)}</small></button>`).join('')
+      : `<div class="hj-none">${hj.cat === 'cctv' && !indexList('ex') ? 'CCTV 목록 받는 중…' : `경로 앞쪽에 ${HJ_CATN[hj.cat][1]}가 없어요`}</div>`;
+    if (box.innerHTML !== html) box.innerHTML = html;
+    // 지도 아이콘: 바뀔 때만 다시
+    const key = hj.eng + '|' + pins.map(x => x.key).join(',');
+    if (key === hj.poiKey) return;
+    hj.poiKey = key;
+    (hj.pms || []).forEach(m => { try { if (m.remove) m.remove(); else m.setMap(null); } catch {} }); hj.pms = [];
+    for (const x of pins) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'hj-pm k-' + x.k; b.dataset.hjp = x.key; b.textContent = HJ_PIC[x.k];
+      if (hj.eng === 'ml' && hj.ml) hj.pms.push(new window.maplibregl.Marker({ element: b, anchor: 'bottom' }).setLngLat([x.lng, x.lat]).addTo(hj.ml));
+      else if (hj.eng === 'kk' && hj.map && window.kakao) hj.pms.push(new kakao.maps.CustomOverlay({ map: hj.map, position: new kakao.maps.LatLng(x.lat, x.lng), content: b, xAnchor: 0.5, yAnchor: 1, zIndex: 6 }));
+    }
+  }
+  // 앞쪽 것을 누르면: CCTV 영상(앞쪽 CCTV 3개 목록) / 휴게소 정보(메뉴·충전기) / 충전기 상태 / IC 근처 CCTV
+  function hjPoiOpen(x) {
+    if (x.k === 'cctv') {
+      const list = hjPoiList('cctv').filter(y => y.s >= x.s - 1).slice(0, 3).map(y => ({ c: camById(y.id), m: Math.max(0, y.s - hj.s) })).filter(y => y.c);
+      if (list.length) mapSheetOpen(`📷 ${x.name}`, list, '');
+      return;
+    }
+    if (x.k === 'ic' || x.k === 'toll') { mapOnIc(x.name, x.lat, x.lng); return; }
+    // 휴게소(또는 휴게소 충전소): 앱 지도의 휴게소 창이 있으면 그것 (메뉴·편의시설·충전기)
+    const want = x.k === 'rest' ? x.name : x.hw ? hjRestBase(x.name.replace(/\s*(전기차)?\s*충전소$/, '')) : '';
+    if (want) {
+      let best = null, bd = 3;
+      for (const o of mapRests()) { if (o.kind !== 'r' || o.base !== want && !want.startsWith(o.base) && !o.base.startsWith(want)) continue; const d = kmBetween(o.lat, o.lng, x.lat, x.lng); if (d < bd) { bd = d; best = o; } }
+      if (best) { mapOnRest(best.id); return; }
+      if (x.k === 'rest') { if (!indexList('ex')) hjCamsLoad(); mapSheetOpen(`🍴 ${x.name} 근처 CCTV`, camsNear(x.lat, x.lng, 3000, 3), '3km 안에 고속도로 CCTV가 없어요'); return; }
+    }
+    if (x.k === 'ev') hjEvSheet(x);
+  }
+  function hjEvSheet(x) {
+    mapSheetClose(true);
+    const el = document.createElement('div'); el.className = 'map-sheet';
+    const paint = () => {
+      const s = cardStats({ stations: x.sts }, { noFilter: true });
+      const tiers = [...s.tiers].map(([t, c]) => `<span class="hj-evt">${esc(t)} <b>${c.free}</b>/${c.all}</span>`).join('');
+      const biz = [...new Set(x.sts.map(z => z.busiNm).filter(Boolean))].join(', ');
+      el.innerHTML = `<div class="ms-head"><b>⚡ ${esc(x.name)}</b><button class="ms-x" title="닫기">✕</button></div><div class="rs-body"><div class="rs-sec">${s.hasData
+        ? `사용 가능 <b>${s.free}</b> / ${s.all}대${s.broken ? ` · 고장·점검 ${s.broken}` : ''}${tiers ? `<div class="hj-evts">${tiers}</div>` : ''}` : '충전기 상태를 받는 중이에요 (잠시 뒤 다시 눌러 주세요)'}</div>`
+        + `<div class="rs-note">${hjDistTxt(Math.max(0, x.s - hj.s))} 앞 · ${hjEtaAt(x.s)} 도착 예상${biz ? ' · ' + esc(biz) : ''}</div></div>`;
+    };
+    el.addEventListener('click', e => { if (e.target.closest('.ms-x')) mapSheetClose(); });
+    sheetHost().appendChild(el); mapSheet.el = el; mapSheet.list = []; histOverlay();
+    paint(); evNeed();
+  }
+  // ---------- 지도: OpenFreeMap(MapLibre) = 진행 방향이 위로 돌아가고 글자는 똑바로. 못 불러오면 카카오 지도(북쪽 위) ----------
+  //   OpenFreeMap: 무료·가입 없음·인증키 없음 (지도 자료 © OpenStreetMap, 오른쪽 아래 ⓘ에 출처)
+  const HJ_ML = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl', HJ_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+  const HJ_CAR = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#fff" fill-opacity=".92"/><path d="M20 5 L32 33 L20 26 L8 33 Z" fill="#1f6feb" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>';
+  let hjMlP = null;
+  function hjMlLoad() {
+    if (window.maplibregl) return Promise.resolve(window.maplibregl);
+    if (hjMlP) return hjMlP;
+    hjMlP = new Promise((ok, no) => {
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = HJ_ML + '.css'; document.head.appendChild(l);
+      const s = document.createElement('script'); s.src = HJ_ML + '.js';
+      s.onload = () => window.maplibregl ? ok(window.maplibregl) : no(new Error('maplibre'));
+      s.onerror = () => { s.remove(); no(new Error('load')); };
+      document.head.appendChild(s);
+      setTimeout(() => no(new Error('timeout')), 15000);
+    });
+    hjMlP.catch(() => { hjMlP = null; });
+    return hjMlP;
+  }
+  // 손으로 지도를 움직이면 따라가기를 잠깐 멈춤 (15초 뒤 저절로 내 위치로)
+  function hjFollowOff() {
+    if (!hj.on) return;
+    hj.follow = false; hjPaint(); clearTimeout(hj.followT);
+    hj.followT = setTimeout(() => { hj.follow = true; hj.lvl = 0; hjCam(true); hjPaint(); }, 15000);
+  }
+  async function hjMlInit() {
+    const ML = await hjMlLoad();
+    const c = hj.fix || hj.dest, box = hj.el.querySelector('.hj-map');
+    const m = new ML.Map({ container: box, style: HJ_STYLE, center: [c.lng, c.lat], zoom: 16, pitch: hj.up ? 50 : 0, bearing: 0,
+      attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, localIdeographFontFamily: 'sans-serif', fadeDuration: 0 });
+    hj.ml = m;
+    m.touchZoomRotate.disableRotation();
+    m.addControl(new ML.AttributionControl({ compact: true }), 'bottom-right');
+    await new Promise((ok, no) => {
+      const t = setTimeout(() => no(new Error('timeout')), 15000);
+      const bad = e => { clearTimeout(t); no(e && e.error || new Error('style')); };
+      m.once('error', bad);
+      m.once('load', () => { clearTimeout(t); m.off('error', bad); ok(); });
+    });
+    // 글자: 한글 이름 먼저 (도로 번호 방패 등 이름이 아닌 글자는 그대로). 가게·건물 아이콘(poi)은 빼서 깔끔하게
+    let first = null;
+    for (const L of m.getStyle().layers) {
+      if (L.type !== 'symbol') continue;
+      if (!first) first = L.id;
+      if (/poi/i.test(L.id)) { m.setLayoutProperty(L.id, 'visibility', 'none'); continue; }
+      const tf = L.layout && L.layout['text-field'];
+      if (tf != null && /name/.test(JSON.stringify(tf))) m.setLayoutProperty(L.id, 'text-field', ['coalesce', ['get', 'name:ko'], ['get', 'name']]);
+    }
+    // 경로: 흰 테두리 + 막힘 색 (지명 글자 밑에)
+    m.addSource('hjr', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    const lay = { 'line-join': 'round', 'line-cap': 'round' };
+    m.addLayer({ id: 'hjr-case', type: 'line', source: 'hjr', layout: lay, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 6, 14, 11, 17, 18] } }, first || undefined);
+    m.addLayer({ id: 'hjr-line', type: 'line', source: 'hjr', layout: lay, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 14, 7, 17, 12] } }, first || undefined);
+    const stop = e => { if (e && e.originalEvent) hjFollowOff(); };
+    m.on('dragstart', stop); m.on('zoomstart', stop);
+  }
+  async function hjKkInit() {
+    await window.kkSdk();
+    const K = window.kakao.maps;
+    if (!hj.map) {
+      const c = hj.fix || hj.dest;
+      hj.map = new K.Map(hj.el.querySelector('.hj-map'), { center: new K.LatLng(c.lat, c.lng), level: 3 });
+      K.event.addListener(hj.map, 'dragstart', hjFollowOff);
+      K.event.addListener(hj.map, 'zoom_start', () => { if (hj.zoomMe) return; hjFollowOff(); });
+    }
+  }
+  const hjResize = () => { try { if (hj.eng === 'ml' && hj.ml) hj.ml.resize(); else if (hj.eng === 'kk' && hj.map) hj.map.relayout(); } catch {} };
+  // 지도 준비 (한 번 만들면 다음 안내에도 그대로 씀)
+  function hjMapReady() {
+    if (hj.mapP) return hj.mapP.then(e => { hjResize(); return e; });
+    hj.mapP = (async () => {
+      if (!hj.mlFail) {
+        try { await hjMlInit(); hj.eng = 'ml'; hjPaint(); return 'ml'; }
+        catch (e) {
+          hj.mlFail = true;
+          if (hj.ml) { try { hj.ml.remove(); } catch {} hj.ml = null; }
+          hj.el.querySelector('.hj-map').innerHTML = '';
+          hjMsg('새 지도를 불러오지 못해 카카오 지도(북쪽 위)로 안내해요', 5000);
+        }
+      }
+      await hjKkInit(); hj.eng = 'kk'; hjPaint(); return 'kk';
+    })();
+    hj.mapP.catch(() => { hj.mapP = null; });
+    return hj.mapP;
+  }
+  // 경로 그리기: 흰 테두리 + 막힘 색 / 도착 깃발
+  function hjDraw() {
+    const r = hj.r; if (!r) return;
+    if (hj.eng === 'ml' && hj.ml) {
+      const src = hj.ml.getSource('hjr'); if (!src) return;
+      src.setData({ type: 'FeatureCollection', features: r.runs.map(g => ({ type: 'Feature', properties: { c: HJ_TS[g.ts] || '#2f7bff' }, geometry: { type: 'LineString', coordinates: r.ll.slice(g.a, g.b + 1) } })) });
+      const at = [hj.dest.lng, hj.dest.lat];
+      if (!hj.mlEnd) { const e = document.createElement('div'); e.className = 'hj-flag'; e.textContent = '🏁'; hj.mlEnd = new window.maplibregl.Marker({ element: e, anchor: 'bottom-left' }).setLngLat(at).addTo(hj.ml); }
+      else hj.mlEnd.setLngLat(at).addTo(hj.ml);
+      return;
+    }
+    const K = window.kakao && window.kakao.maps; if (!K || !hj.map) return;
+    hj.ov.forEach(o => o.setMap(null)); hj.ov = [];
+    const P = r.ll.map(p => new K.LatLng(p[1], p[0]));
+    hj.ov.push(new K.Polyline({ map: hj.map, path: P, strokeWeight: 12, strokeColor: '#ffffff', strokeOpacity: 0.95, zIndex: 1 }));
+    for (const g of r.runs) hj.ov.push(new K.Polyline({ map: hj.map, path: P.slice(g.a, g.b + 1), strokeWeight: 7, strokeColor: HJ_TS[g.ts] || '#2f7bff', strokeOpacity: 1, zIndex: 2 }));
+    const end = document.createElement('div'); end.className = 'hj-flag'; end.textContent = '🏁';
+    hj.ov.push(new K.CustomOverlay({ map: hj.map, position: new K.LatLng(hj.dest.lat, hj.dest.lng), content: end, xAnchor: 0.2, yAnchor: 1, zIndex: 3 }));
+  }
+  // 내 차 표시 + 따라가기
+  //   새 지도: 진행 방향이 위(⬆) 또는 북쪽 위(N). 차는 화면 아래쪽, 앞쪽 길이 멀리 보이게 기울임
+  //   속도에 따라 단계 없이 확대·축소 (20km/h 이하 가장 가깝게 ~ 100km/h 넘으면 넓게), 시내 회전 지점 300m 앞은 가깝게
+  function hjCam(force) {
+    const p = hj.pos; if (!p) return;
+    if (hj.eng === 'ml' && hj.ml) {
+      const m = hj.ml, ll = [p.lng, p.lat];
+      if (!hj.mlCar) {
+        const w = document.createElement('div'); w.className = 'hj-carm'; w.innerHTML = `<div class="hj-car">${HJ_CAR}</div>`;
+        hj.mlCar = new window.maplibregl.Marker({ element: w, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(ll).addTo(m);
+      } else hj.mlCar.setLngLat(ll).addTo(m);
+      hj.mlCar.setRotation(p.hd || 0);
+      const inner = hj.mlCar.getElement().firstChild; inner.classList.toggle('dr', !!hj.dr); inner.classList.toggle('off', !!p.off);
+      if (!hj.follow) return;
+      const v = hj.dr ? hj.dr.v : hjAvg();
+      let z = Math.max(14.4, Math.min(17.2, 17.2 - Math.max(0, v - 20) * 0.035));
+      const g = hj.r && hj.r.gs.find(x => x.s > hj.s + 3);
+      if (g && g.type !== 101 && g.s - hj.s < 300 && v < 70) z = Math.max(z, 17);
+      const H = m.getContainer().clientHeight || 600;
+      m.easeTo({ center: ll, bearing: hj.up ? (p.hd || 0) : 0, pitch: hj.up ? 50 : 0, zoom: z, offset: [0, hj.up ? Math.round(H * 0.2) : 0], duration: force ? 0 : 950, easing: t => t, essential: true });
+      return;
+    }
+    const K = window.kakao && window.kakao.maps; if (!K || !hj.map) return;
+    const ll = new K.LatLng(p.lat, p.lng);
+    if (!hj.car) {
+      const c = document.createElement('div'); c.className = 'hj-car';
+      c.innerHTML = HJ_CAR;
+      hj.car = new K.CustomOverlay({ map: hj.map, position: ll, content: c, xAnchor: 0.5, yAnchor: 0.5, zIndex: 9 });
+    } else hj.car.setPosition(ll);
+    const el = hj.car.getContent();
+    el.style.transform = `rotate(${Math.round(p.hd || 0)}deg)`; el.classList.toggle('dr', !!hj.dr); el.classList.toggle('off', !!p.off);
+    if (!hj.follow) return;
+    const v = hj.dr ? hj.dr.v : hjAvg(), lv = v >= 80 ? 6 : v >= 45 ? 5 : 3;
+    if (force || lv !== hj.lvl) { hj.lvl = lv; hj.zoomMe = true; hj.map.setLevel(lv); setTimeout(() => { hj.zoomMe = false; }, 400); }
+    hj.map.setCenter(ll);
+  }
+  // 화면 글자
+  function hjPaint() {
+    const el = hj.el; if (!el || !hj.on) return;
+    const q = s => el.querySelector(s), r = hj.r;
+    const ic = q('.hj-ic'), dt = q('.hj-dt'), tx = q('.hj-tx');
+    if (hj.arrived) { ic.textContent = '🏁'; dt.textContent = ''; tx.innerHTML = `도착했어요<small>${esc(hj.dest.q || '')}</small>`; }
+    else if (!r) { ic.textContent = '🧭'; dt.textContent = ''; tx.innerHTML = `${hj.fix ? '경로 찾는 중…' : '내 위치 찾는 중…'}<small>${esc(hj.dest.q || '')}</small>`; }
+    else {
+      const g = r.gs.find(x => x.s > hj.s + 3) || r.gs[r.gs.length - 1];
+      const m = g ? Math.max(0, g.s - hj.s) : r.len - hj.s;
+      ic.textContent = g ? hjIc(g.type) : '⬆'; dt.textContent = hjDistTxt(m);
+      const main = g ? (g.type === 301 || g.type === 300) && g.name ? g.name : g.txt || '직진' : '직진';
+      const sub = g && g.name && g.name !== main && g.type !== 101 ? g.name : g && g.type === 101 ? hj.dest.q || '' : '';
+      tx.innerHTML = `${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ''}`;
+    }
+    const left = hjLeftSec(), now = Date.now();
+    if (r && !hj.arrived) {
+      const at = new Date(now + left * 1000), p2 = n => String(n).padStart(2, '0');
+      q('.hj-eta b').textContent = `${p2(at.getHours())}:${p2(at.getMinutes())} 도착`;
+      q('.hj-left').textContent = `${fmtMin(left / 60)} · ${hjDistTxt(r.len - hj.s)}${r.toll ? ` · 통행료 ${r.toll.toLocaleString()}원` : ''}`;
+    } else if (hj.arrived) { q('.hj-eta b').textContent = '도착'; q('.hj-left').textContent = ''; }
+    const v = hj.dr ? hj.dr.v : hj.fix && now - hj.gpsAt < 5000 && hj.fix.spd != null ? hj.fix.spd : null;
+    q('.hj-spd b').textContent = v == null ? '--' : Math.round(v < 4 ? 0 : v);
+    const dr = q('.hj-chip.dr'); dr.hidden = !hj.dr; if (hj.dr) dr.textContent = `🚇 GPS 끊김 · 평균 ${Math.round(hj.dr.v)}km/h로 위치 계산 중`;
+    const rec = q('.hj-chip.rec'), on = !!bb.seg && hj.bbOn; rec.hidden = !on; if (on) rec.textContent = `● REC ${bbClock(now - bb.t0)}`;
+    const bbb = q('[data-hjb="bb"]'); bbb.classList.toggle('on', on); bbb.disabled = hj.bbBusy; bbb.title = on ? '블박 녹화 멈추기' : '블박 녹화 시작';
+    q('[data-hjb="mute"]').textContent = hj.mute ? '🔇' : '🔊';
+    q('.hj-me').hidden = hj.follow;
+    const up = q('.hj-up'); up.hidden = hj.eng !== 'ml'; up.textContent = hj.up ? '⬆' : 'N'; up.classList.toggle('n', !hj.up);
+    hjPoiPaint();
+  }
+  // 음성 안내: 고속도로는 2km·1km·500m, 일반 도로는 1km·300m, 그리고 바로 앞(잠시 후). 휴게소·톨게이트는 1km 앞 한 번
+  function hjVoice() {
+    const r = hj.r; if (!r || hj.arrived) return;
+    const gi = r.gs.findIndex(x => x.s > hj.s + 3); if (gi < 0) return;
+    const g = r.gs[gi], m = g.s - hj.s, hw = HJ_HW.has(g.type) || (hj.dr ? hj.dr.v : hjAvg()) >= 70;
+    const info = g.type === 300 || g.type === 301;
+    const ths = info ? [1000] : g.type === 101 ? [500, 0] : hw ? [2000, 1000, 500, 0] : [1000, 300, 0];
+    const near = hw ? 180 : 60; // '잠시 후' 거리
+    const hit = ths.filter(th => th ? m <= th + 30 && m > near : m <= near);
+    if (!hit.length) return;
+    const th = Math.min(...hit), key = gi + ':' + th;
+    if (hj.said.has(key)) return;
+    ths.filter(x => x >= th).forEach(x => hj.said.add(gi + ':' + x)); // 지나간 더 먼 알림은 건너뜀
+    if (info && m < 300) return;
+    // 같은 안내를 방금 비슷한 거리에서 말했으면 건너뜀 (속도가 바뀌어 일반 도로↔고속도로 알림 거리가 바뀔 때 550m·500m 겹침)
+    const last = hj.lastM.get(gi);
+    if (th && last != null && m > last * 0.6) return;
+    hj.lastM.set(gi, m);
+    const nm = g.name && g.name !== g.txt && !/에서/.test(g.txt) ? g.name : ''; // '회전교차로에서 12시 방향'에는 교차로 이름을 안 붙임
+    // name은 교차로 이름(세평삼거리), txt는 '수원역 방면으로 유턴' → "300미터 앞 세평삼거리에서 수원역 방면으로 유턴입니다"
+    const what = g.type === 101 ? '목적지입니다' : g.type === 301 ? `${nm || '휴게소'}입니다` : g.type === 300 ? `${nm || '톨게이트'}입니다` : `${nm ? nm + '에서 ' : ''}${g.txt || '직진'}입니다`;
+    // 바로 다음 안내가 가까이 붙어 있으면 이어서 알려 줌
+    const g2 = r.gs[gi + 1], then = th === 0 && g2 && g2.type !== 101 && g2.s - g.s < 300 ? ` 이어서 ${g2.txt || '직진'}입니다` : '';
+    hjSay((th ? `${hjDistSay(m)} 앞 ` : '잠시 후 ') + what + then);
+  }
+  // GPS 한 번: 경로 위로 맞추고, 벗어났으면 다시 찾기
+  function hjFix(p) {
+    if (!hj.on) return;
+    const c = p.coords, now = Date.now();
+    const f = { lat: c.latitude, lng: c.longitude, acc: c.accuracy || 99, spd: c.speed != null && isFinite(c.speed) && c.speed >= 0 ? c.speed * 3.6 : null, hd: c.heading, t: now };
+    if (f.acc > 100) return; // 터널 안에서 튀는 엉터리 위치는 버림 (끊긴 것으로 봄)
+    const o = hj.fix;
+    if (f.spd == null && o && now - o.t >= 1000) { const km = kmBetween(o.lat, o.lng, f.lat, f.lng); f.spd = km * 1000 < (o.acc + f.acc) / 3 ? 0 : km / ((now - o.t) / 3600000); }
+    if (f.spd != null && f.spd > 220) f.spd = null; // 위치가 튀어서 나온 말도 안 되는 속도는 버림
+    hj.fix = f; hj.gpsAt = now;
+    if (f.spd != null) { hj.spd.push({ t: now, v: f.spd }); }
+    while (hj.spd.length && now - hj.spd[0].t > 30000) hj.spd.shift();
+    if (hj.dr) { hj.dr = null; hj.calm = now + 10000; } // 터널을 나옴: 잠깐은 '벗어남'으로 보지 않음
+    if (!hj.r) { if (!hj.busy) hjRoute('start'); hjPaint(); return; }
+    hjLocate(f);
+  }
+  function hjLocate(f) {
+    const r = hj.r, now = Date.now(), x = f.lng * r.kx, y = f.lat * r.ky;
+    let b = hjNear(r, x, y, hjIdx(r, hj.s - 300), hjIdx(r, hj.s + 3000) + 1);
+    if (!b || b.d > 60) { const g = hjNear(r, x, y, 0, r.n); if (g && g.d < 40) b = g; }
+    const lim = Math.max(40, Math.min(f.acc, 80) * 1.3);
+    if (b && b.d <= lim) {
+      hj.off = 0; hj.s = b.s; const a = hjAt(r, b.s); hj.pos = { lat: a.lat, lng: a.lng, hd: a.hd };
+    } else {
+      hj.off++; hj.pos = { lat: f.lat, lng: f.lng, hd: f.hd != null && isFinite(f.hd) ? f.hd : (hj.pos && hj.pos.hd) || 0, off: true };
+      if (hj.off >= 3 && now > hj.calm && now - hj.reAt > 12000 && !hj.arrived) hjRoute('off');
+    }
+    if (!hj.arrived && (r.len - hj.s < 25 || kmBetween(f.lat, f.lng, hj.dest.lat, hj.dest.lng) * 1000 < 30)) return hjArrive();
+    hjCam(); hjVoice(); hjPaint();
+  }
+  // 1초마다: 터널 추정 · 화면 · 5분마다 새 경로
+  function hjTick() {
+    if (!hj.on) return;
+    const now = Date.now();
+    if (hj.r && !hj.arrived && hj.gpsAt && now - hj.gpsAt > 4000) {
+      if (!hj.dr) { const v = hjAvg(); if (v >= 15) hj.dr = { v, s0: hj.s, t0: hj.gpsAt }; }
+      if (hj.dr) {
+        const dt = (now - hj.dr.t0) / 1000;
+        if (dt < 900) { hj.s = Math.min(hj.r.len - 30, hj.dr.s0 + hj.dr.v / 3.6 * dt); const a = hjAt(hj.r, hj.s); hj.pos = { lat: a.lat, lng: a.lng, hd: a.hd }; hjCam(); hjVoice(); }
+      }
+    }
+    if (hj.r && !hj.arrived && !hj.dr && now - hj.upAt > HJ_UPD && now - hj.gpsAt < 5000) hjRoute('upd');
+    hjPaint();
+  }
+  // 경로 받기. why: start 처음 / off 벗어남 / upd 5분마다 / back 앱으로 돌아옴
+  async function hjRoute(why) {
+    if (hj.busy || !hj.fix || !hj.on) return;
+    hj.busy = true; hj.reAt = Date.now(); const run = hj.run, f = hj.fix, d = hj.dest;
+    if (why === 'off') hjMsg('↺ 경로를 다시 찾는 중…');
+    try {
+      const ang = f.hd != null && isFinite(f.hd) && (f.spd || 0) > 10 ? `,angle=${Math.round(f.hd)}` : '';
+      const { r, j } = await fetchJson(`https://apis-navi.kakaomobility.com/v1/directions?origin=${f.lng},${f.lat}${ang}&destination=${d.lng},${d.lat}&priority=RECOMMEND&summary=false`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 15000);
+      if (run !== hj.run) return;
+      if (!r.ok) throw new Error(r.status === 401 ? '카카오 REST API 키가 맞지 않아요' : (j && (j.msg || j.message)) || '카카오 길찾기 오류 ' + r.status);
+      const R = hjParse(j, d), oldEta = hj.r && !hj.arrived ? Date.now() + hjLeftSec() * 1000 : 0;
+      hj.r = R; hj.s = 0; hj.said.clear(); hj.lastM.clear(); hj.off = 0; hj.upAt = Date.now(); hj.calm = Date.now() + 8000;
+      await hjMapReady(); if (run !== hj.run) return;
+      hjDraw();
+      const left = hjLeftSec();
+      // 시작·다시 찾음 알림을 먼저 말하고, 바로 앞 안내는 그 뒤에 이어서
+      if (why === 'start') { hjMsg(''); hjSay(`HJ네비 안내를 시작합니다. ${fmtMin(left / 60)}, ${hjDistSay(R.len)} 거리입니다`); hj.qUntil = Date.now() + 1500; }
+      else if (why === 'off') { hjMsg('✓ 새 경로로 안내해요', 2500); hjSay('경로를 다시 찾았습니다'); hj.qUntil = Date.now() + 1500; }
+      else if (oldEta) {
+        const nowEta = Date.now() + left * 1000, df = Math.round((nowEta - oldEta) / 60000);
+        if (Math.abs(df) >= 5) { const t = new Date(nowEta); hjMsg(`도착 예정 ${df > 0 ? df + '분 늦어짐' : -df + '분 빨라짐'}`, 6000); hjSay(`교통 상황으로 도착 예정 시각이 ${t.getHours()}시 ${t.getMinutes()}분으로 바뀌었습니다`); hj.qUntil = Date.now() + 1500; }
+      }
+      hjLocate(hj.fix || f);
+    } catch (e) {
+      if (run !== hj.run) return;
+      hj.upAt = Date.now() - HJ_UPD + 30000; // 30초 뒤 다시
+      hjMsg('⚠ ' + (e.message || '경로를 받지 못했어요') + (hj.r ? ' · 지금 경로로 계속 안내해요' : ' · 잠시 뒤 다시 찾아요'), 6000);
+      if (!hj.r) setTimeout(() => { if (hj.on && run === hj.run && !hj.r) hjRoute('start'); }, 10000);
+    } finally { if (run === hj.run) hj.busy = false; }
+  }
+  function hjArrive() {
+    hj.arrived = true; hj.dr = null;
+    if (hj.watch != null) { navigator.geolocation.clearWatch(hj.watch); hj.watch = null; }
+    hjSay('목적지에 도착했습니다. 안내를 종료합니다');
+    hjCam(); hjPaint();
+    setTimeout(() => { if (hj.on && hj.arrived) hjEnd(); }, 6000);
+  }
+  function hjGps() {
+    if (hj.watch != null || !navigator.geolocation) return;
+    hj.watch = navigator.geolocation.watchPosition(hjFix, e => {
+      if (e.code === 1) { hjMsg('⚠ 위치 권한이 꺼져 있어요. 크롬 설정에서 위치를 허용해 주세요'); if (hj.watch != null) { navigator.geolocation.clearWatch(hj.watch); hj.watch = null; } }
+    }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
+  }
+  // 시작: { q: 이름, lat, lng }
+  async function hjStart(dest) {
+    if (!dest || !isFinite(dest.lat) || !isFinite(dest.lng)) return;
+    if (!navigator.geolocation) { vcToast('이 기기에서는 위치를 쓸 수 없어요'); return; }
+    if (hj.on) hjEnd(true);
+    hjBuild();
+    hj.run++; Object.assign(hj, { on: true, dest, r: null, fix: null, pos: null, s: 0, spd: [], dr: null, off: 0, busy: false, upAt: Date.now(), arrived: false, follow: true, lvl: 0, gpsAt: 0, calm: 0 });
+    hj.said.clear(); hj.lastM.clear(); hj.poiKey = null;
+    hj.el.hidden = false; document.documentElement.classList.add('hjOn');
+    hjMsg(''); hjPaint(); histSync();
+    if (hj.cat === 'cctv') hjCamsLoad(); else if (hj.cat === 'ev') evNeed();
+    hjMapReady().then(() => { if (hj.on) { hjDraw(); hjCam(true); hjPaint(); } }, () => hjMsg('⚠ 지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요'));
+    hjGps();
+    clearInterval(hj.tick); hj.tick = setInterval(hjTick, 1000);
+  }
+  // 끝: 경로·GPS·녹화 모두 멈춤
+  function hjEnd(quiet) {
+    if (!hj.on) return;
+    hj.on = false; hj.run++;
+    if (hj.watch != null) { navigator.geolocation.clearWatch(hj.watch); hj.watch = null; }
+    clearInterval(hj.tick); hj.tick = null; clearTimeout(hj.followT);
+    if (!quiet) { try { speechSynthesis.cancel(); } catch {} }
+    if (hj.bbOn) hjBbStop(quiet);
+    hj.ov.forEach(o => o.setMap(null)); hj.ov = []; if (hj.car) { hj.car.setMap(null); hj.car = null; }
+    // 새 지도: 경로·차·깃발·앞쪽 아이콘 치움 (지도는 다음 안내에 그대로 씀)
+    try { const src = hj.ml && hj.ml.getSource('hjr'); if (src) src.setData({ type: 'FeatureCollection', features: [] }); } catch {}
+    [hj.mlCar, hj.mlEnd].forEach(m => { if (m) m.remove(); }); hj.mlCar = hj.mlEnd = null;
+    (hj.pms || []).forEach(m => { try { if (m.remove) m.remove(); else m.setMap(null); } catch {} }); hj.pms = []; hj.poiKey = null; hj.poiNow = null;
+    if (mapSheet.el && hj.el && hj.el.contains(mapSheet.el)) mapSheetClose(true);
+    hj.r = null; hj.dr = null;
+    if (hj.el) hj.el.hidden = true; document.documentElement.classList.remove('hjOn');
+    histSync();
+  }
+  function hjAskEnd() {
+    if (hj.arrived) return hjEnd();
+    if (hj.asking) return; hj.asking = true; // 뒤로 가기를 여러 번 눌러도 창은 하나
+    appAsk({ icon: '🧭', title: '안내를 끝낼까요?', text: hj.bbOn ? '블박 녹화도 같이 멈춰요.' : '', yes: '안내 종료', no: '계속 안내' }).then(y => { hj.asking = false; if (y) hjEnd(); });
+  }
+  // 📹 블박: 블박 화면의 녹화를 그대로 씀 (10분 파일·보관 개수·영상 글자 같음)
+  async function hjBb() {
+    if (hj.bbBusy) return;
+    if (hj.bbOn) { hjBbStop(); return; }
+    if (mag.on) magClose(true);
+    hj.bbBusy = true; hj.bbOn = true; hjPaint();
+    try {
+      bbGpsOn(); bbMsg('');
+      await bbRecStart();
+      if (!bb.seg) { const why = ($('#bbMsg') && $('#bbMsg').textContent || '').replace(/^⚠\s*/, ''); hjBbStop(true); hjMsg('⚠ 블박을 켜지 못했어요' + (why ? '\n' + why : ''), 8000); }
+    } finally { hj.bbBusy = false; hjPaint(); }
+  }
+  function hjBbStop(quiet) {
+    const was = !!bb.seg;
+    hj.bbOn = false;
+    bbRecStop().then(() => { if (!hj.bbOn && !bb.open) bbCamStop(); });
+    if (!bb.open) { bbCamStop(); bbGpsOff(); }
+    if (was && !quiet) bbSay('녹화를 중지합니다');
+    hjPaint();
+  }
+  // 앱을 내림: 녹화 파일을 닫고 카메라 끔 (돌아오면 새 파일로 이어서), 터널 추정도 멈춤
+  function hjHidden() {
+    if (!hj.on) return;
+    if (hj.bbOn) { bbRecStop(true); bbCamStop(); }
+    hj.dr = null; hj.gpsAt = 0;
+  }
+  function hjShown() {
+    if (!hj.on) return;
+    setTimeout(() => { hjResize(); hjCam(true); }, 0);
+    if (hj.bbOn && bb.want && !bb.seg) bbRecStart().then(hjPaint);
+    if (hj.r && !hj.arrived && Date.now() - hj.upAt > 60000) hj.upAt = 0; // 1분 넘게 나가 있었으면 다음 GPS에 새 경로
+  }
+  // [HJ네비] 버튼: 네비 화면의 🚗 구간, 지도카드, 충전소·휴게소 창
+  const hjBtn = b => b && isFinite(+b.lat) && isFinite(+b.lng) ? `<button type="button" class="ord-a hj" data-hjlat="${+b.lat}" data-hjlng="${+b.lng}" data-hjq="${esc(ordShort(b.q || '') || '목적지')}">HJ네비</button>` : '';
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-hjlat]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    hjStart({ q: b.dataset.hjq, lat: +b.dataset.hjlat, lng: +b.dataset.hjlng });
+  }, true);
   function ptRow(o, which, label) {
     const p = o[which];
     const chk = p.st === 'ok' && p.chk;
@@ -9088,6 +9773,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       bbHidden(); // 블박: 지금 파일을 닫고 카메라 끔 (돌아오면 이어서 녹화)
+      hjHidden(); // 🧭 HJ네비: 📹 녹화 파일을 닫고 카메라 끔, 터널 추정 멈춤
       if (mag.on && mag.mode === 'cap') magClose(); // adb·OCR 사진 찍기 카메라도 끔 (원래 창으로)
       // 네비: 치다 만 주소·시각 칸도 저장되게 (칸에서 빠져나가면 저장됨)
       const ae = document.activeElement; if (ae && ae.tagName === 'INPUT' && $('#ordList').contains(ae)) ae.blur();
@@ -9097,6 +9783,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       return;
     }
     trafficTick(false); // 사고·정체: 돌아오면 바로 다시 받기 (3분 지났으면 새로)
+    hjShown(); // 🧭 HJ네비: 지도 다시 맞추고 📹 녹화 이어서
     if (state.mode === 'bb') { bbOpen(); return; } // 블박: 카메라 다시 켜고, 녹화 중이었으면 새 파일로 이어서
     if (state.mode === 'ev') { evOpen(); return; }
     evBgKick(); // 전기차충전도 돌아오면 바로
@@ -9110,7 +9797,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-85'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-87'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -9223,6 +9910,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     return state.stars.find(s => s.id === id) || null;
   }
   const mapSheet = { el: null, handle: null, list: [] };
+  // 창을 붙일 곳: 🧭 HJ네비 안내 중이면 안내 화면 위, 아니면 지도 화면
+  const sheetHost = () => (hj && hj.on && hj.el) || $('#mapBox');
   function mapSheetClose(keepHist) { // keepHist === true: 뒤로 가기로 닫혔거나 곧 다른 창을 열 것이라 기록은 그대로 둠
     const had = !!mapSheet.el;
     if (mapSheet.handle) { mapSheet.handle.destroy(); mapSheet.handle = null; }
@@ -9466,7 +10155,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       }
       const b = e.target.closest('[data-mscam]'); if (b && !b.classList.contains('on')) mapSheetPlay(b.dataset.mscam);
     });
-    $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = list; histOverlay();
+    sheetHost().appendChild(el); mapSheet.el = el; mapSheet.list = list; histOverlay();
     if (list.length) mapSheetPlay(list[0].c.id);
   }
   function mapOnCam(id) { // CCTV 아이콘: 그 영상 + 가까운 CCTV 2개 (5km 안, 같은 종류: 고속도로끼리·광주 시내끼리)
@@ -9476,7 +10165,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     mapSheetOpen(splitName(cam.name).place, [{ c: cam, m: 0 }, ...near.filter(x => x.c.id !== id).slice(0, 2)], '', cam.type === 'gj' ? `<div class="ms-info src">영상: ${GJ_SRC}</div>` : '');
   }
   function mapOnIc(name, lat, lng) { // IC·JC: 3km 안 CCTV 3개, 가까운 순
-    if (!indexList('ex')) { loadIndex('ex').then(() => { if (mapOn()) mapOnIc(name, lat, lng); }).catch(() => {}); return; }
+    if (!indexList('ex')) { loadIndex('ex').then(() => { if (mapOn() || hj.on) mapOnIc(name, lat, lng); }).catch(() => {}); return; }
     mapSheetOpen(`${name} 근처 CCTV`, camsNear(lat, lng, 3000, 3), '3km 안에 고속도로 CCTV가 없어요');
   }
   // ---------- 지도: 경로 위 사고 마크 (하행/상행 따로) ----------
@@ -9707,7 +10396,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       if (e.target.closest('[data-evcfav]')) { toggleEvcFav(st); paint(); favToast(isEvcFav(st.id)); return; }
       if (e.target.closest('[data-evcref]')) { evc.err.delete(st.id); load(true); }
     });
-    $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.rest = paint; histOverlay();
+    sheetHost().appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.rest = paint; histOverlay();
     paint(); load(false);
   }
   function mapOnFav(f) {
@@ -9776,7 +10465,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
         toggleEvFav(card); paint(); favToast(isEvFav(card)); return;
       }
     });
-    $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.rest = paint; histOverlay();
+    sheetHost().appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.rest = paint; histOverlay();
     paint();
     // 충전소가 있는 휴게소면 충전기 상태를 받기 시작 (받으면 evBgTick이 이 창을 다시 그림)
     if (restEvCard(o)) evNeed();
