@@ -2930,7 +2930,12 @@
     }
     return (jamBoxes[key] = out);
   }
-  const JAM_TTL = 5 * 60 * 1000, JAM_POLL = 5 * 60 * 1000, JAM_OLD = 10 * 60 * 1000; // ITS 정체 자료가 5분 단위로 만들어져서 5분마다
+  // ITS 정체 자료는 5분 단위지만 호출 수(월 한도)를 줄이려고 10분마다 (2026-12-07: 일주일에 5만 건). 회색은 20분 넘은 자료
+  const JAM_TTL = 10 * 60 * 1000, JAM_POLL = 10 * 60 * 1000, JAM_OLD = 20 * 60 * 1000;
+  // '전체' 자료 노선(서부내륙: 한 번에 범위 8개 = 8건)은 20분마다 (10분 갱신 두 번에 한 번), 회색은 30분 넘은 자료
+  const JAM_ALL_TTL = 19 * 60 * 1000, JAM_ALL_OLD = 30 * 60 * 1000;
+  const jamIsAll = rd => String(TR_CODES[rd] || '').startsWith('all:');
+  const jamOld = rd => jamIsAll(rd) ? JAM_ALL_OLD : JAM_OLD;
   const JAM_MIN_DELAY = 20; // 경로 전체 지연(+분)이 이보다 작으면 정체 목록에서 뺌
   const JAM_SPEED = { jam: 30, slow: 30 }, FREE_SPEED = 100; // 정체는 30km/h 미만만 (서행은 보지 않음), 평소 100km/h 기준으로 지연 계산
   // 노선 14개를 한꺼번에 요청 (크롬은 같은 서버에 보통 6개씩 보내고 나머지는 자리가 나는 대로).
@@ -2968,6 +2973,7 @@
     const code = TR_CODES[road]; if (!code) return Promise.resolve(null);
     const mem = jam.roads[road];
     if (!force && !jam.err[road] && mem && Date.now() - mem.okAt < JAM_TTL) return Promise.resolve(mem);
+    if (jamIsAll(road) && !jam.err[road] && mem && Date.now() - mem.okAt < JAM_ALL_TTL) return Promise.resolve(mem); // 서부내륙: 새로 받기(↻ 포함)여도 20분마다만
     return shared(`tr:${code}:${road}`, sig => jamQueue.run(async () => {
       if (!state.key) throw new Error('ITS 인증키가 없어요');
       jam.reqAt[road] = Date.now();
@@ -3000,8 +3006,8 @@
   // 속도 자료가 바뀌지 않았으면 계산 결과를 그대로 씀 (경로 줄 펼치기·접기는 화면만 다시 그림)
   // 받은 지 10분 넘은 노선 자료는 쓰지 않음 (앱을 한참 뒤에 다시 열었을 때 예전 정체가 먼저 보이지 않게).
   // 새로 받기에 실패했을 때만 예전 자료를 '⚠ 12:30 자료' 경고와 함께 씀
-  const JAM_STALE = 15 * 60 * 1000; // 새로 받기에 실패해도 예전 자료는 15분까지만 (그 뒤는 회색 · 한도 초과로 몇 시간째 빨간색이 남던 문제)
-  const jamData = rd => { const d = jam.roads[rd]; return d && (Date.now() - d.okAt < JAM_OLD || (jam.err[rd] && !jam.loading && Date.now() - d.okAt < JAM_STALE)) ? d : null; };
+  const JAM_STALE = 5 * 60 * 1000; // 새로 받기에 실패해도 예전 자료는 회색 기준 + 5분까지만 (그 뒤는 회색 · 한도 초과로 몇 시간째 빨간색이 남던 문제)
+  const jamData = rd => { const d = jam.roads[rd], o = jamOld(rd); return d && (Date.now() - d.okAt < o || (jam.err[rd] && !jam.loading && Date.now() - d.okAt < o + JAM_STALE)) ? d : null; };
   const jamCache = new Map();
   function jamForRoute(r, dir) {
     const key = `${r.id}|${dir}`, hitC = jamCache.get(key);
@@ -3011,7 +3017,7 @@
     // 갱신 실패·오래된 자료 표시는 시간이 지나면 바뀌므로 매번
     const used = [...new Set(r.segs.map(s => s.road))].filter(jamData);
     const stale = used.filter(rd => jam.err[rd]).map(rd => `${roadName(rd)} ${hhmm(jam.roads[rd].dataAt || jam.roads[rd].okAt)} 자료`);
-    const old = used.some(rd => jam.roads[rd].dataAt && Date.now() - jam.roads[rd].dataAt > JAM_OLD);
+    const old = used.some(rd => jam.roads[rd].dataAt && Date.now() - jam.roads[rd].dataAt > jamOld(rd));
     return { ...core, stale, old };
   }
   function jamCore(r, dir) {
@@ -3100,20 +3106,22 @@
     const roads = Object.keys(TR_CODES), have = roads.filter(jamData);
     const failed = roads.filter(rd => jam.err[rd]);
     let line, recent = false;
-    // 5분 안에 받은 자료가 있으면 초록색 그대로 (뒤에서 갱신 중이면 회색 '갱신 중'만), 자료가 없거나 5분 넘었을 때만 빨간 '받는 중'
+    // 10분 안에 받은 자료가 있으면 초록색 그대로 (뒤에서 갱신 중이면 회색 '갱신 중'만), 자료가 없거나 10분 넘었을 때만 빨간 '받는 중'
+    //   기준 시각·초록은 10분마다 받는 노선으로 (20분마다 받는 서부내륙은 빼고 봄)
     if (!have.length) line = failed.length ? `<span class="warn">⚠ 정체 정보를 받지 못했어요 (${esc(jam.err[failed[0]])})</span>` : jam.loading ? '' : '정체 정보 받는 중…';
     else {
-      const dataAt = Math.min(...have.map(rd => jam.roads[rd].dataAt || jam.roads[rd].okAt));
+      const main = have.filter(rd => !jamIsAll(rd)), base = main.length ? main : have;
+      const dataAt = Math.min(...base.map(rd => jam.roads[rd].dataAt || jam.roads[rd].okAt));
       const okAt = Math.max(...have.map(rd => jam.roads[rd].okAt));
-      recent = Date.now() - Math.min(...have.map(rd => jam.roads[rd].okAt)) < JAM_TTL;
-      const fresh = recent && !failed.length && Date.now() - dataAt < JAM_OLD;
+      recent = Date.now() - Math.min(...base.map(rd => jam.roads[rd].okAt)) < (main.length ? JAM_TTL : JAM_ALL_TTL);
+      const fresh = recent && !failed.length && Date.now() - dataAt < (main.length ? JAM_OLD : JAM_ALL_OLD);
       line = failed.length === roads.length ? `<span class="warn">⚠ 갱신 실패 · 마지막 정상 수신 ${hhmm(okAt)}</span>`
         : `<span class="${fresh ? 'fresh' : ''}">교통정보 ${hhmm(dataAt)} 기준 · ${agoText(okAt)} 수신</span>`;
       if (failed.length && failed.length < roads.length) line += ` · <span class="warn">⚠ ${failed.length <= 3 ? esc(failed.map(roadName).join(', ')) : failed.length + '개 노선'} 갱신 실패</span>`;
     }
     // 받는 동안은 빨간 깜빡임 (충전 화면과 같게). 5분 안 자료가 있으면 그 자료는 초록 그대로 두고 '갱신 중 n/11'
     if (jam.loading) {
-      const done = roads.filter(rd => jam.roads[rd] && !jam.err[rd] && jam.roads[rd].okAt >= (jam.cycleAt || 0)).length;
+      const done = roads.filter(rd => jam.roads[rd] && !jam.err[rd] && (jam.roads[rd].okAt >= (jam.cycleAt || 0) || (jamIsAll(rd) && Date.now() - jam.roads[rd].okAt < JAM_ALL_TTL))).length; // 이번에 쉬는 서부내륙은 받은 것으로
       line += (line ? ' · ' : '') + `<span class="loading">${recent ? '갱신 중' : '받는 중'} ${done}/${roads.length}</span>`;
     }
     if (jam.quotaUntil > Date.now()) line += ` · <span class="warn">⚠ 교통정보 한도 초과${itsK.dead ? ' (메인·백업 키 모두)' : ''} · ${hhmm(jam.quotaUntil)}에 다시 시도</span>`;
@@ -3262,9 +3270,10 @@
         else { cur = { c, pts: pts.slice() }; segs[c].push(cur.pts); }
       }
     }
-    let text = have.length ? `${hhmm(Math.min(...have.map(rd => jam.roads[rd].dataAt || jam.roads[rd].okAt)))} 기준` : '';
+    const hb = have.some(rd => !jamIsAll(rd)) ? have.filter(rd => !jamIsAll(rd)) : have; // 기준 시각은 10분마다 받는 노선으로
+    let text = have.length ? `${hhmm(Math.min(...hb.map(rd => jam.roads[rd].dataAt || jam.roads[rd].okAt)))} 기준` : '';
     if (jam.loading) {
-      const done = roads.filter(rd => jam.roads[rd] && !jam.err[rd] && jam.roads[rd].okAt >= (jam.cycleAt || 0)).length;
+      const done = roads.filter(rd => jam.roads[rd] && !jam.err[rd] && (jam.roads[rd].okAt >= (jam.cycleAt || 0) || (jamIsAll(rd) && Date.now() - jam.roads[rd].okAt < JAM_ALL_TTL))).length; // 이번에 쉬는 서부내륙은 받은 것으로
       text += (text ? ' · ' : '') + `${have.length ? '갱신 중' : '받는 중'} ${done}/${roads.length}`;
     } else if (!have.length) {
       const lastOk = Math.max(0, ...roads.map(rd => jam.roads[rd] ? jam.roads[rd].okAt : 0)), quota = jam.quotaUntil > Date.now() || /두 개/.test(itsKeyNote());
@@ -12344,7 +12353,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-103'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-104'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
