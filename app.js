@@ -4836,21 +4836,33 @@
   let trapBack = false; // 앱이 덫을 치우려고 스스로 되돌리는 중
   let bigEl = null, bigWatch = null; // ⛶ 크게 보기 중인 영상 칸 (bigOpen·bigClose는 아래 ⛶ 부분)
   const atHome = () => state.mode === 'cctv' && isHome();
-  const overlayOpen = () => !!bigEl || !!(document.getElementById('bbMag') && !document.getElementById('bbMag').hidden) ||$('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el || !!(window.MapView && MapView.rvOpen && MapView.rvOpen()) || !!(hj && hj.on);
-  // 덫은 손으로 누른 직후(제스처)에 5칸까지 쌓아 둠: 크롬(안드로이드)은 손으로 누르지 않은 때(뒤로 가기 처리 중) 올린 기록의
-  // 바로 아래 칸을 뒤로 가기에서 건너뛰어서, 뒤로 가기를 연달아 누르면 앱이 닫혀 버림 (예: 충전소 카드 닫고 → 한 번 더 → 앱 닫힘).
-  // 그래서 뒤로 가기 처리 중에는 남은 덫이 있으면 새로 올리지 않고, 다 써서 없을 때만 한 칸 올림. 칸 번호: { trap: 1~5 }
+  const overlayOpen = () => !!bigEl || !!(document.getElementById('bbMag') && !document.getElementById('bbMag').hidden) ||$('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el || !!(window.MapView && MapView.rvOpen && MapView.rvOpen()) || !!(hj && hj.on) || !!navNear;
+  // 크롬(안드로이드) 뒤로 가기 건너뛰기: 손으로 누른 적이 없는 기록 칸에서 새 칸을 올리면 그 칸은 휴대폰 뒤로 가기에서 건너뜀.
+  //   (한 번에 여러 칸을 올리면 중간 칸들은 눌린 적이 없어서 다 건너뜀 → 뒤로 가기 두 번에 앱이 닫혔음)
+  // 그래서 화면을 한 번 누를 때마다(지금 칸이 눌린 상태) 덫을 한 칸씩만 쌓음 (5칸까지). 뒤로 가기 처리 중에는
+  // 남은 칸이 있으면 새로 올리지 않고, 다 써서 없을 때만 한 칸 올림. 칸 번호: { trap: 1~5 }
   const HIST_DEPTH = 5;
+  let histTap = false, histDrop = 0; // histTap: 손으로 누른 뒤 아직 이 칸에서 덫을 안 올림 · histDrop: 덫 치우기 예약
+  addEventListener('click', () => { histTap = true; setTimeout(histSync, 0); }, true);
+  addEventListener('keydown', () => { histTap = true; }, true);
   function histSync() {
     if (trapBack) return; // 되돌리기가 끝나면(popstate) 다시 맞춤
     const want = !atHome() || overlayOpen(), has = (history.state && +history.state.trap) || 0;
     if (want) {
-      const ua = navigator.userActivation, top = !ua || ua.isActive ? HIST_DEPTH : 1;
-      for (let i = has; i < top; i++) history.pushState({ trap: i + 1 }, '');
-    } else if (has) { trapBack = true; history.back(); } // 칸이 여러 개면 popstate마다 한 칸씩 끝까지 치움
+      if (!has || histTap && has < HIST_DEPTH) { history.pushState({ trap: has + 1 }, ''); histTap = false; }
+    } else if (has && !histDrop) {
+      // 덫 치우기는 0.3초 뒤에 다시 보고: 네비를 닫자마자 다시 여는 것처럼 잠깐 '메인 화면'이 되는 순간에 치웠다가
+      // 손으로 누르지 않은 때 다시 올리면 크롬이 그 칸을 건너뛰어 앱이 닫힘
+      histDrop = setTimeout(() => {
+        histDrop = 0;
+        const h = (history.state && +history.state.trap) || 0;
+        if (!trapBack && h && atHome() && !overlayOpen()) { trapBack = true; history.back(); } // 칸이 여러 개면 popstate마다 한 칸씩 끝까지 치움
+      }, 300);
+    }
   }
   const histOverlay = histSync, histOverlayClosed = histSync; // 창이 열릴 때·화면에서 직접 닫았을 때
   window.addEventListener('popstate', () => {
+    histTap = false; // 되돌아온 칸은 아직 눌린 적이 없음 (여기서 덫을 쌓으면 크롬이 건너뜀)
     if (trapBack) { trapBack = false; histSync(); return; } // 앱이 스스로 되돌린 것
     // 🧭 HJ네비 안내 중: 바로 끝내지 않고 물어봄 (👁 로드뷰가 위에 열려 있으면 그것부터)
     if (hj.on && !mag.on && !bigEl && !(window.MapView && MapView.rvOpen && MapView.rvOpen())) {
@@ -8445,6 +8457,20 @@
     if (hjSpdMode !== '2') return;
     hj.qUntil = Date.now() + 60000; hjSay(text); hj.qUntil = Date.now() + 2500;
   }
+  // 🔁 방금(5분 안) 같은 자리에서 말한 카메라·보호구역은 다시 말하지 않음
+  //   (안전운전 → 경로 안내로 넘어갈 때 · 안내를 다시 시작할 때 · 보호구역 모양 자료가 늦게 와서 다시 계산할 때)
+  const hjHeard = [];
+  const hjCamG = t => 'sgbx'.includes(t) ? 'cam' : 'c' + t;
+  function hjHeardHas(g, lat, lng, rad) {
+    const now = Date.now();
+    for (let i = hjHeard.length - 1; i >= 0; i--) {
+      const h = hjHeard[i]; if (now - h.at > 300000) { hjHeard.splice(i, 1); continue; }
+      if (h.g === g && kmBetween(h.lat, h.lng, lat, lng) * 1000 < rad) return true;
+    }
+    return false;
+  }
+  function hjHeardAdd(g, lat, lng) { hjHeard.push({ g, lat, lng, at: Date.now() }); if (hjHeard.length > 80) hjHeard.shift(); }
+  function hjHeardOnce(g, lat, lng, rad) { if (!isFinite(lat) || !isFinite(lng)) return true; if (hjHeardHas(g, lat, lng, rad)) return false; hjHeardAdd(g, lat, lng); return true; }
   function hjSpdWhat(nx) {
     const zn = nx.zone ? `${HJ_ZONE[nx.zone]}보호구역, ` : '', lim = nx.lim ? `제한 속도 ${nx.lim}` : '';
     return nx.t === 'k' ? `구간 단속 시작, 제한 속도 ${nx.lim}${nx.total ? `, 구간 ${hjDistSay(Math.round(nx.total / 100) * 100)}` : ''}입니다` : nx.t === 'e' ? '구간 단속 종료 지점입니다' : nx.t === 'g' ? `${zn}신호 단속${lim ? ', ' + lim : ''}입니다` : `${zn}${nx.t === 'b' ? '신호 과속' : '과속'} 단속${lim ? ', ' + lim : ''}입니다`;
@@ -8461,7 +8487,7 @@
       hj.secDone.add(x.key);
       const past = Math.max(0, hj.s - x.s);
       hj.sec = { key: x.key, lim: x.lim, total: x.total, done: past, base: 0, r: hj.r, s0: x.s, t0: now - past / Math.max(10, v || x.lim) * 3600, warnAt: 0, avg: 0 };
-      if (!hj.spdSaid.has(x.key)) { hj.spdSaid.add(x.key); hjSpdSay(`구간 단속 시작, 제한 속도 ${x.lim}입니다`); }
+      if (!hj.spdSaid.has(x.key)) { hj.spdSaid.add(x.key); if (hjHeardOnce('ck', x.lat, x.lng, 100)) hjSpdSay(`구간 단속 시작, 제한 속도 ${x.lim}입니다`); }
     }
     const sec = hj.sec;
     if (sec) {
@@ -8488,7 +8514,7 @@
         if (nx.lim && nx.t !== 'e') hj.limNow = hj.limNow ? Math.min(hj.limNow, nx.lim) : nx.lim;
         if (!hj.spdSaid.has(nx.key) && m > 25) {
           hj.spdSaid.add(nx.key); if (m <= th2 + 150) hj.spdSaid.add(nx.key + ':2'); // 이미 가까우면 두 번째는 안 함
-          hjSpdSay(`${hjDistSay(Math.max(50, Math.round(m / 50) * 50))} 앞 ${hjSpdWhat(nx)}`);
+          if (hjHeardOnce(hjCamG(nx.t), nx.lat, nx.lng, 60)) hjSpdSay(`${hjDistSay(Math.max(50, Math.round(m / 50) * 50))} 앞 ${hjSpdWhat(nx)}`);
         } else if (hjCamAt === 'd' && m <= th2 && m > 25 && hj.spdSaid.has(nx.key) && !hj.spdSaid.has(nx.key + ':2')) {
           hj.spdSaid.add(nx.key + ':2');
           hjSpdSay(`${hjDistSay(Math.max(50, Math.round(m / 50) * 50))} 앞 ${hjSpdWhat(nx)}`);
@@ -8532,7 +8558,7 @@
       const key = `p:${Math.round(c.lat * 1e5)},${Math.round(c.lng * 1e5)},${c.t}`;
       if (c.t === 'k' && c.len && (!hj.sec || hj.sec.key !== key)) {
         hj.sec = { key, lim: c.lim, total: c.len * 1000, done: 0, odo0: S.odo, t0: now, warnAt: 0, avg: 0, left: c.len * 1000, need: 0 };
-        if (!S.said.has(key) || now - S.said.get(key) > 600000) { S.said.set(key, now); hjSpdSay(`구간 단속 시작, 제한 속도 ${c.lim}입니다`); }
+        if (!S.said.has(key) || now - S.said.get(key) > 600000) { S.said.set(key, now); if (hjHeardOnce('ck', c.lat, c.lng, 100)) hjSpdSay(`구간 단속 시작, 제한 속도 ${c.lim}입니다`); }
       } else if (c.t === 'e' && hj.sec && hj.sec.done > 300) {
         const a = hj.sec.avg; hj.sec = null;
         hjSpdSay(`구간 단속이 끝났습니다${a > 5 && a < 200 ? `. 평균 속도 ${Math.round(a)}킬로미터입니다` : ''}`);
@@ -8579,7 +8605,7 @@
         if (nx.lim && nx.t !== 'e') hj.limNow = hj.limNow ? Math.min(hj.limNow, nx.lim) : nx.lim;
         const sd = S.said.get(nx.key);
         const th2 = hjCamTh2(nx.hw || hw), sd2 = S.said.get(nx.key + ':2');
-        if ((!sd || now - sd > 600000) && m > 25) { S.said.set(nx.key, now); if (m <= th2 + 150) S.said.set(nx.key + ':2', now); hjSpdSay(`${hjDistSay(Math.max(50, Math.round(m / 50) * 50))} 앞 ${hjSpdWhat(nx)}`); }
+        if ((!sd || now - sd > 600000) && m > 25) { S.said.set(nx.key, now); if (m <= th2 + 150) S.said.set(nx.key + ':2', now); if (hjHeardOnce(hjCamG(nx.t), nx.lat, nx.lng, 60)) hjSpdSay(`${hjDistSay(Math.max(50, Math.round(m / 50) * 50))} 앞 ${hjSpdWhat(nx)}`); }
         else if (hjCamAt === 'd' && m <= th2 && m > 25 && sd && (!sd2 || sd2 < sd)) { S.said.set(nx.key + ':2', now); hjSpdSay(`${hjDistSay(Math.max(50, Math.round(m / 50) * 50))} 앞 ${hjSpdWhat(nx)}`); } // '두 번': 가까이에서 한 번 더
       }
     }
@@ -8871,6 +8897,13 @@
       }, () => {});
     } catch {}
   }
+  // 지도 출처 줄(OpenFreeMap © …): MapLibre는 처음에 펼친 채로 열고 지도를 끌어야 접혀서, 운전 중엔 왼쪽 아래 버튼을 가림.
+  //   펼쳐져 있을 때만 ⓘ로 접음 (1초마다 hjTick에서 확인). 손으로 ⓘ를 눌러 펼쳤으면 5초 뒤에
+  function hjAttribFold() {
+    const a = hj.el && hj.el.querySelector('.hj-map .maplibregl-ctrl-attrib.maplibregl-compact-show'); if (!a) return;
+    if (Date.now() - (hj.attTap || 0) < 5000) return;
+    a.classList.remove('maplibregl-compact-show'); a.removeAttribute('open');
+  }
   async function hjMlInit() {
     const ML = await hjMlLoad();
     const c = hj.fix || hj.dest || hjLastPos(), box = hj.el.querySelector('.hj-map');
@@ -8879,6 +8912,7 @@
     hj.ml = m;
     m.touchZoomRotate.disableRotation();
     m.addControl(new ML.AttributionControl({ compact: true }), 'bottom-right');
+    box.addEventListener('click', e => { if (e.target.closest('.maplibregl-ctrl-attrib-button')) hj.attTap = Date.now(); }, true); // ⓘ를 손으로 누름 → 5초 뒤에 접음
     await new Promise((ok, no) => {
       const t = setTimeout(() => no(new Error('timeout')), 15000);
       const bad = e => { clearTimeout(t); no(e && e.error || new Error('style')); };
@@ -9678,6 +9712,7 @@
       o.connect(g); g.connect(hjAc.destination); o.start(t); o.stop(t + 0.4);
     } catch {}
   }
+  const hjZoneG = z => 'z' + z.k + (z.k === 'old' ? z.t : '');
   const hjZoneTxt = (z, m) => {
     const ahead = m > 40 ? `${hjDistSay(m)} 앞 ` : '';
     return z.k === 'kid' ? `${ahead}어린이 보호구역입니다. 시속 30킬로미터 이하로 주행하세요` : z.k === 'old' ? `${ahead}${z.t === 2 ? '장애인' : '노인'} 보호구역입니다. 천천히 주행하세요` : `${ahead}보행자 사고 다발 지역입니다. 주의하세요`;
@@ -9695,7 +9730,11 @@
       if (z.k === 'bump' && z.s < s - 5) continue;
       const bm = z.k === 'bump' ? z.s - s : m;
       if (!best || bm < best.m) best = { k: z.k, t: z.t, m: bm, inside: inside && z.k !== 'bump' };
-      if (!hj.zSaid.has(z.key)) { hj.zSaid.add(z.key); if (z.k === 'bump') hjZoneSay('', true); else hjZoneSay(hjZoneTxt(z, m)); }
+      if (!hj.zSaid.has(z.key)) {
+        hj.zSaid.add(z.key);
+        if (z.k === 'bump') hjZoneSay('', true);
+        else { const e = hjAt(r, Math.max(z.s0, s)); if (hjHeardOnce(hjZoneG(z), e.lat, e.lng, 250)) hjZoneSay(hjZoneTxt(z, m)); } // 🔁 들어가는 자리 250m 안에서 방금 말했으면 다시 안 함
+      }
     }
     hj.zNow = best;
   }
@@ -9723,7 +9762,7 @@
       if (m == null) continue;
       if (!best || m < best.m) best = { k: z.k, t: z.t, m, inside };
       const key = 'zp:' + z.id, sd = zs.get(key);
-      if (!sd || now - sd > 600000) { zs.set(key, now); hjZoneSay(hjZoneTxt(z, m)); }
+      if (!sd || now - sd > 600000) { zs.set(key, now); if (hjHeardOnce(hjZoneG(z), f.lat + m * cs / ky, f.lng + m * sn / kx, 250)) hjZoneSay(hjZoneTxt(z, m)); }
     }
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of A.grid.get((cy + i) + ',' + (cx + j)) || []) {
       if (!hj.zCat[p.k]) continue;
@@ -9736,7 +9775,7 @@
       if (m == null) continue;
       if (!best || m < best.m) best = { k: p.k, t: p.t, m, inside };
       const key = p.k + ':' + p.lat.toFixed(4) + ',' + p.lng.toFixed(4), sd = zs.get(key);
-      if ((!sd || now - sd > 600000) && (p.k !== 'kid' && p.k !== 'old' || m <= 300)) { zs.set(key, now); if (p.k === 'bump') hjZoneSay('', true); else hjZoneSay(hjZoneTxt(p, m)); }
+      if ((!sd || now - sd > 600000) && (p.k !== 'kid' && p.k !== 'old' || m <= 300)) { zs.set(key, now); if (p.k === 'bump') hjZoneSay('', true); else if (hjHeardOnce(hjZoneG(p), f.lat + m * cs / ky, f.lng + m * sn / kx, 250)) hjZoneSay(hjZoneTxt(p, m)); }
     }
     hj.zNow = best;
   }
@@ -10088,7 +10127,7 @@
     if (hj.r && !hj.arrived && !hj.dr && !hj.busy && hj.fix && now - hj.upAt > 10 * 60000 && now - (hj.wdAt || 0) > 60000) { hj.wdAt = now; hjRoute('upd'); }
     hjRedFix(now);
     hjParkCheck(); hjTollCheck(); hjFastPend(); ttPump(); ttJunc(); hjRedChk();
-    try { hjIncTick(now); } catch {} // 🚨 경로 앞 사고
+    try { hjIncTick(now); } catch {} try { hjAttribFold(); } catch {} // 🚨 경로 앞 사고
     hjPaint();
   }
   // 🔄 경로를 받을 때 넣을 진행 방향: 달리는 중이면 GPS 방향, 서 있으면 15분 안에 차로(시속 15km 넘게) 달려와 이 자리(40m 안)에 선 마지막 방향. 모르면 null
@@ -10906,7 +10945,7 @@
   async function hjStart(dest) {
     if (!dest || !isFinite(dest.lat) || !isFinite(dest.lng)) return;
     if (!navigator.geolocation) { vcToast('이 기기에서는 위치를 쓸 수 없어요'); return; }
-    if (navNear) { navNearSet(false); try { MapView.back(); } catch {} }
+    navNearEnd(); // 🧭 주변 찾기 중이었으면 카카오 지도를 닫고 그 전 화면으로
     if (hj.on) hjEnd(true);
     hjBuild();
     hj.run++; Object.assign(hj, { on: true, dest, r: null, fix: null, pos: null, s: 0, spd: [], dr: null, off: 0, busy: false, upAt: Date.now(), arrived: false, follow: true, lvl: 0, gpsAt: 0, calm: 0, side: null, wrongN: 0, wrongAt: 0, wwP: null, incInit: false, incT0: 0, incQ: null, incSaid: new Map(), incAhead: null });
@@ -10929,7 +10968,7 @@
   //   noFind: 🎤 "안전운전"이면 검색 칸 없이 안전운전만
   function hjNavOpen(noFind) {
     if (!navigator.geolocation) { vcToast('이 기기에서는 위치를 쓸 수 없어요'); return; }
-    if (navNear) { navNearSet(false); try { MapView.back(); } catch {} }
+    navNearEnd(); // 🧭 주변 찾기 중이었으면 카카오 지도를 닫고 그 전 화면으로
     if (hj.on) { if (!noFind) hjFindOpen(); else if (!hj.safe && !hj.r) hjSafe(); return; }
     hjBuild();
     hj.run++; Object.assign(hj, { on: true, dest: null, r: null, fix: null, pos: null, s: 0, spd: [], dr: null, off: 0, busy: false, upAt: Date.now(), arrived: false, follow: true, lvl: 0, gpsAt: 0, calm: 0, picking: false, pk: null, opt: null, menuOpen: !noFind });
@@ -10980,9 +11019,12 @@
   //   위 메뉴는 '네비'로 고정하고 '교통 | 도구' 줄 · [↩ 간략 지도]는 숨김 (navNear). 휴대폰 뒤로 가기 → 네비 검색 창
   //   간략 지도를 거치지 않음: 지도를 열기 전에 navNear를 켜 두면 map.js가 처음부터 카카오 지도 칸을 띄움 (ctx.kkFirst · navLock)
   //   navWait: 지도 탭으로 바꾸는 동안 render가 navNear를 끄지 않게
+  //   navNearFrom: 주변 찾기 전에 보던 화면 (끝나면 지도 탭이 아니라 그 화면으로: 네비를 닫으면 원래 화면)
+  let navNearFrom = null;
   async function hjNearMap(code) {
+    if (!navNear) navNearFrom = state.mode !== 'map' ? { mode: state.mode, view: state.view } : null;
+    navWait = true; navNearSet(true); // 네비를 닫기 전에 켬: 그 사이 '메인 화면'으로 보이지 않게 (뒤로 가기 기록 유지)
     hjEnd(true);
-    navWait = true; navNearSet(true);
     try { await vcMap('traffic'); } catch { navWait = false; navNearSet(false); return; }
     navWait = false; navNearSet(true);
     mapSheetClose(true); if (window.MapView && MapView.near) MapView.near(code);
@@ -10993,7 +11035,14 @@
     $$('.mode').forEach(b => b.classList.toggle('on', navNear ? b.dataset.hjnav != null : b.dataset.mode === groupOf(state.mode)));
   }
   // 네비 주변 찾기 화면에서 뒤로 가기: 카카오 지도를 닫고 🧭 네비 검색 창으로
-  function navNearBack() { navNearSet(false); if (window.MapView && MapView.back) MapView.back(); hjNavOpen(); }
+  function navNearBack() { navNearEnd(); hjNavOpen(); }
+  // 주변 찾기 끝 (네비로 돌아가거나 안내 시작): 카카오 지도를 닫고, 그 전에 보던 화면(CCTV 등)으로 되돌림
+  function navNearEnd() {
+    if (!navNear) return;
+    const from = navNearFrom; navNearFrom = null;
+    navNearSet(false); try { if (window.MapView && MapView.back) MapView.back(); } catch {}
+    if (from && state.mode === 'map') { state.mode = from.mode; state.view = from.view; render(); }
+  }
   // 📹 블박: 블박 화면의 녹화를 그대로 씀 (10분 파일·보관 개수·영상 글자 같음)
   async function hjBb() {
     if (hj.bbBusy) return;
@@ -12401,7 +12450,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-112'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-115'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
