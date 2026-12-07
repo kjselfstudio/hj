@@ -1437,6 +1437,8 @@
   .hj-ic { flex: none; width: 60px; height: 60px; border-radius: 13px; background: #1f6feb; display: grid; place-items: center; font-size: 40px; font-weight: 900; line-height: 1; }
   .hj-dt { flex: none; font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
   .hj-dt:empty { display: none; }
+  /* 경로 고르기: 위 칸 오른쪽 ✏ 도착지 수정 */
+  .hj-pkdest { flex: none; padding: 7px 12px; border: 0; border-radius: 12px; background: #fff; color: #10263f; font-family: inherit; font-size: 14px; font-weight: 900; line-height: 1.2; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
   .hj-tx { flex: 1; min-width: 0; font-size: 19px; font-weight: 800; line-height: 1.25; word-break: keep-all; overflow-wrap: anywhere; } /* '좌회 / 전'처럼 단어 중간에서 끊지 않음 */
   .hj-tx small { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 600; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* 🎨 색깔유도선 띠 · ↗ 차로 미리 (안내 칸 둘째 줄 앞) */
@@ -1593,6 +1595,9 @@
   .hj-pkb { flex: none; display: flex; gap: 8px; }
   .hj-pkb button { height: 50px; border: 0; border-radius: 13px; font-family: inherit; font-size: 17px; font-weight: 900; color: #fff; cursor: pointer; }
   .hj-pkx { flex: 1; background: #4a5568; }
+  /* 🛡 안전운전: 경로 고르기를 그만두고 단속카메라만 */
+  .hj-pks { flex: 1.35; background: #0f8a5f; display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 15px !important; white-space: nowrap; padding: 0 4px; }
+  .hj-pks i { display: grid; place-items: center; } .hj-pks i svg { width: 20px; height: 20px; display: block; }
   .hj-pkv { flex: 1.25; background: #fff; color: #111 !important; font-size: 15px !important; white-space: nowrap; }
   .hj-pkv.on { background: #7c3aed; color: #fff !important; }
   .hj-pkgo { flex: 1.9; background: #1f6feb; }
@@ -1687,6 +1692,9 @@
   .hj-viaf .hj-fn { left: 50%; transform: translateX(-50%); border-color: #7c3aed; }
   /* ⚠ 주의 구간 칩 */
   .hj-chip.zone { background: #fff; color: #111; border: 2px solid #f5b301; }
+  /* 🚨 경로 앞 사고 칩: 눌러서 사고 내용 · 근처 CCTV */
+  .hj-chip.inc { background: #e5484d; color: #fff; border: 2px solid #fff; pointer-events: auto; cursor: pointer; }
+  .hj-chip.inc.brk { background: #ff8a00; }
   .hj-chip.zone.k-acc { border-color: #e5484d; } .hj-chip.zone.k-bump { border-color: #8b5cf6; }
   /* 설정: 🚗 내 차 · ⚠ 종류 */
   .hj-carset { display: flex; gap: 10px; align-items: center; }
@@ -2192,7 +2200,13 @@
   <p style="margin-top:8px;font-size:12px">켜면 하루 중 처음 화면을 누를 때 경로(수도권 → 충청 → 전북 → 광주) 기상청 브리핑을 소리로 읽어 줘요. 휴대폰 브라우저는 화면을 한 번 누르기 전에는 소리를 낼 수 없어서, 앱을 열자마자가 아니라 처음 누를 때 읽어요. 읽는 중에 그만두려면 지도 날씨 창의 ⏹ 그만을 누르세요.</p>
   <h3>🚨 HJ네비 단속카메라</h3>
   <div class="seg" id="hjSpdSeg"><button data-hjspd="0">끄기</button><button data-hjspd="1">화면만</button><button data-hjspd="2">음성까지</button></div>
-  <p style="margin-top:8px;font-size:12px">HJ네비로 안내받을 때 경로 앞 과속·신호·구간단속 카메라를 알려 줘요(고속도로 600m · 일반 도로 300m 앞). 제한 속도를 넘으면 속도 동그라미가 빨개지고, '음성까지'면 삑 소리와 함께 "속도를 줄이세요"라고 말해요. 구간단속에서는 평균 속도와 남은 거리를 계속 보여 줘요. 자료: 경찰청 전국무인교통단속카메라표준데이터(이동식 카메라는 없어요). 새 카메라는 늦게 반영될 수 있어요.</p>
+  <p style="margin-top:8px;font-size:12px">HJ네비로 안내받을 때 경로 앞 과속·신호·구간단속 카메라를 알려 줘요(아래 '안내 시점'). 제한 속도를 '과속 경고'만큼 넘으면 속도 동그라미가 빨개지고, '음성까지'면 삑 소리와 함께 "속도를 줄이세요"라고 말해요. 구간단속에서는 평균 속도와 남은 거리를 계속 보여 줘요. 자료: 경찰청 전국무인교통단속카메라표준데이터(이동식 카메라는 없어요). 새 카메라는 늦게 반영될 수 있어요.</p>
+  <h3>📏 단속카메라 안내 시점</h3>
+  <div class="seg" id="hjCamAtSeg"><button data-hjcamat="n">기본</button><button data-hjcamat="f">멀리</button><button data-hjcamat="d">두 번</button></div>
+  <p style="margin-top:8px;font-size:12px">기본: 고속도로 600m · 일반 도로 300m 앞에서 한 번. 멀리: 1km · 500m 앞에서 한 번. 두 번: 1km · 500m 앞에서 한 번, 300m · 150m 앞에서 한 번 더.</p>
+  <h3>🔴 과속 경고</h3>
+  <div class="seg" id="hjOverSeg"><button data-hjover="1">바로</button><button data-hjover="5">+5km</button><button data-hjover="10">+10km</button></div>
+  <p style="margin-top:8px;font-size:12px">카메라·구간단속 제한 속도보다 고른 만큼(바로 = 1km) 넘게 달릴 때만 빨간 속도 · 삑 소리 · "속도를 줄이세요"로 알려요. 구간단속 평균 속도 경고도 같아요. 처음 값은 +5km예요.</p>
   <h3>⚠ HJ네비 주의 구간</h3>
   <div class="seg" id="hjZoneSeg"><button data-hjzone="0">끄기</button><button data-hjzone="1">화면만</button><button data-hjzone="2">음성까지</button></div>
   <div class="seg hj-zc" id="hjZoneCat" style="margin-top:8px"><button data-hjzc="kid">🚸 어린이</button><button data-hjzc="old">👴 노인·장애인</button><button data-hjzc="bump">〰 과속방지턱</button><button data-hjzc="acc">⚠ 사고다발</button></div>
@@ -2385,6 +2399,10 @@
       <li><b>🐷 도드람 · 🐦 방앗간 응원</b>: 광주 방향으로 안내 중일 때만, 도드람(태인IC 옆) 1km 앞에서 "잠시 후 도드람을 지나갑니다. 광주까지 1시간이면 가겠죠…", 장성 방앗간(장성졸음쉼터) 1km 앞에서 "잠시 후 방앗간을 지나갑니다. 시원하게 다시 출발해요!"라고 한 번 말해 줘요. 올라갈 때는 조용해요.</li>
       <li>🎤 말로 길 안내: 장소 이름만 말하면(“경복궁”) 그곳 <b>지도 카드</b>가 열려요. “경복궁까지 <b>안내해 줘</b>” · “경복궁 길 안내” · “경복궁 <b>HJ네비</b>로”는 지도 카드 없이 HJ네비 <b>경로 고르기</b> 화면부터 떠요. “광주가자”와 그냥 “가자” · “출발” · “스타트”는 <b>⚙ 설정 👤 사용자</b>의 🚗 광주 주소로(HJ = 광주 자동차매매단지, DI = 수완세영리첼아파트), “집가자” · “집으로 가자”는 그 사용자의 🏠 집으로 경로 고르기가 떠요. “매매단지 가자”는 사용자와 상관없이 광주 자동차매매단지로 가요.</li>
       <li><b>↺ 반대 방향 출발</b>: 출발할 때 내 위치가 길 <b>왼편</b>(반대 차로 쪽)이면 바로 반대 방향으로 경로를 다시 찾아 유턴하거나 다른 길로 안내해요. 처음 600m 안에서 경로와 거꾸로 달려도 지금 방향으로 다시 찾아요. 차가 서 있을 때는 방금까지 달려온 방향(15분 안)을 출발 방향으로 써요.</li>
+      <li><b>🚨 경로 앞 사고</b>: 안내 중에도 고속도로 사고 정보(ITS)를 3분마다 새로 받아요. 경로 앞에 사고가 새로 생기면 “경로 중 사고 발생. 현 위치에서 250킬로미터 지점, ○○IC 부근 교통사고입니다”라고 말하고, 그 사고 <b>10km 앞</b>에서 한 번 더 알려요. 출발할 때 이미 있는 사고는 한 번에 알려 줘요. 지도에 ⚠(고장은 🔧) 마크와 왼쪽 위에 <b>⚠ 사고 ○km 앞</b> 칩이 뜨고, 누르면 사고 내용과 근처 CCTV가 나와요. 시내 도로 사고는 자료에 거의 없어요.</li>
+      <li><b>경로 고르기 화면</b>: 위 칸 오른쪽 <b>✏️ 도착지 수정</b>을 누르면 검색 창이 열리고, 고른 곳으로 경로를 다시 찾아요. 아래 [취소]는 경로 고르기를 끝내고 🧭 네비 검색 창으로 가요(안내 중에 새 목적지를 골랐으면 하던 안내로). 바로 옆 <b>🛡 안전운전</b>은 경로 없이 단속카메라만 알려 주는 모드예요.</li>
+      <li>🧭 네비 검색 창의 <b>내 주변 🚻 · 🏪 · 💊</b>는 경로가 없어도 네비 지도 위에 가까운 순 번호 핀으로 보여 줘요 (앱 지도로 넘어가지 않아요).</li>
+      <li>⚙ 설정 <b>📏 단속카메라 안내 시점</b>(기본 · 멀리 · 두 번)과 <b>🔴 과속 경고</b>(넘으면 바로 · +5km · +10km, 처음 +5km)로 카메라 알림을 바꿀 수 있어요.</li>
       <li><b>🔀 연속 출구</b>: 갈라지는 곳을 지나 1km 안에 또 갈라짐·회전이 있으면 위 칸에 노란 <b>이어서 ↖ 370m 뒤</b>가 붙고, 500m(시내 300m) 앞과 잠시 후 안내에 “이어서 400미터 뒤 ○○ 방향입니다”를 덧붙여요. 시내 교차로 확대 화면은 큰 지도보다 더 가깝게 보여 주고, 가로 화면에서는 확대 화면 폭이 조금 좁아요.</li>
       <li><b>💾 저장</b>으로 오더를 저장칸(3개)에 넣고, 칸을 누르면 다시 불러와요. <b>↻</b>는 시간 다시 계산, <b>전체삭제</b>는 모두 지우기.</li>
       <li><b>🔤 OCR</b>(저장칸 3번 옆): 사진을 찍거나 갤러리에서 고르면 사진 속 글자를 읽어요. <b>📷 사진 찍기</b>는 돋보기 카메라(초광각 아닌 기본 카메라가 기본, 🔄 렌즈 고르기, 1x~10x, 처음엔 2x)로 찍고 <b>✅ 이 사진으로 읽기</b>를 누르면 화면에 보이는 부분을 읽어요. 읽은 글자는 고칠 수 있고, <b>📋 전체 복사</b> 또는 아래 줄을 눌러 그 줄만 복사해요. 휴대폰 안에서만 읽어요(처음 한 번은 읽기 자료를 받아요).</li>
@@ -2420,6 +2438,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-101" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-103" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
