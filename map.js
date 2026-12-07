@@ -4132,7 +4132,8 @@
       const t0 = Date.now(), more = () => mapShown && Date.now() - t0 < 8000;
       let fails = 0;
       // 'Q:술집'처럼 주면 그 말로 🔎 이 근처 찾기 (🎤 "술 먹으러 가자")
-      const run = () => { if (kk.on && kk.map) { if (code.startsWith('Q:')) kkFind(code.slice(2)); else kkNear(code, true); } };
+      // code가 빈 글자면 🗺 카카오 지도 열기: 내 위치로 카카오 지도만 (전에 찍은 주변 핀은 지움)
+      const run = () => { if (kk.on && kk.map) { if (!code) kkNearClear(); else if (code.startsWith('Q:')) kkFind(code.slice(2)); else kkNear(code, true); } };
       const open = () => {
         if (!me || !mapShown) return;
         const p = { q: '내 위치', lat: me.lat, lng: me.lng, me: true };

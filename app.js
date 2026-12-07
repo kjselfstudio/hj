@@ -11972,7 +11972,11 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (osh.map && !osh.hj) h += row('me', '📍', '내 위치', state.mode === 'wx' || osh.wx ? '지금 있는 곳 날씨 보기' : '지금 있는 곳으로 가서 내 위치 카드 보기', '', 'me');
     // 지도·네비 🔍: 내 주변 🚻 화장실 · 🏪 편의점 · 💊 약국 → 내 위치로 카카오 지도를 열고 가까운 순 핀 (누르면 지도카드)
     //   🧭 길 안내 중(경로가 있음)일 때만 네비 지도 위에 핀 (안내를 끊지 않고 경유지로 넣을 수 있게)
-    if (osh.hj || osh.map && !(state.mode === 'wx' || osh.wx)) h += `<div class="osh-near${osh.hj ? ' n4' : ''}"><span>내 주변</span><button data-near="WC">🚻 화장실</button><button data-near="CS2">🏪 편의점</button><button data-near="PM9">💊 약국</button>${osh.hj ? '<button data-near="EV">⚡ 충전소</button>' : ''}</div>`;
+    if (osh.hj || osh.map && !(state.mode === 'wx' || osh.wx)) {
+      h += '<div class="osh-near n4"><span>내 주변</span><button data-near="WC">🚻 화장실</button><button data-near="CS2">🏪 편의점</button><button data-near="PM9">💊 약국</button><button data-near="EV">⚡ 충전소</button></div>';
+      // 🗺 카카오 지도 열기: 내 위치로 카카오 지도만 (핀 없음). 🧭 길 안내 중(경로 있음)에는 안내를 끊지 않게 숨김
+      if (!(osh.hj && hj.on && hj.r)) h += '<div class="osh-kk"><button data-kkopen>🗺 카카오 지도 열기</button></div>';
+    }
     else if (osh.me && q === osh.me.q) { const k = add(osh.me, 'me'); h += row(k, '📍', `지금 위치 · ${esc(osh.me.q)}`, esc(osh.me.addr), star(k, osh.me), 'me'); }
     else h += row('me', '📍', '내 위치', osh.meSt === 'load' ? '위치 찾는 중…' : osh.meSt ? esc(osh.meSt) : '지금 있는 곳의 주소로 찾기', '', 'me');
     if (q.length < 2) {
@@ -12061,6 +12065,11 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (db) { const it = osh.items[+db.dataset.odel]; if (it) store.set(OSH_FAV, placeList(OSH_FAV).filter(f => placeKey(f) !== placeKey(it.p))); oshPaint(); return; }
     const rb = e.target.closest('[data-rdel]');
     if (rb) { const it = osh.items[+rb.dataset.rdel]; if (it) store.set(OSH_RECENT, placeList(OSH_RECENT).filter(f => placeKey(f) !== placeKey(it.p))); oshPaint(); return; }
+    // 🗺 카카오 지도 열기: 네비 검색이면 위 메뉴 '네비' 그대로(hjNearMap), 지도 검색이면 지도 메뉴의 카카오 지도
+    if (e.target.closest('[data-kkopen]')) {
+      if (osh.hj) { oshClose(); hjNearMap(''); return; }
+      oshClose(); if (window.MapView && MapView.near) MapView.near(''); return;
+    }
     const nb = e.target.closest('[data-near]');
     // 🧭 안내 중(경로 있음)이면 네비 지도 위에 번호 핀. 경로가 없으면 카카오 지도 주변 찾기 (위 메뉴는 '네비'로 고정: hjNearMap)
     if (nb && osh.hj && hj.on && hj.r) { const via = osh.hjVia; oshClose(); hjNearRun(nb.dataset.near, via); return; }
@@ -12383,7 +12392,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-107'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-109'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
