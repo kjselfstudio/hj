@@ -1417,7 +1417,8 @@
   html.hjOn, html.hjOn body { overflow: hidden; }
   .hj .hj-map { position: absolute; inset: 0; width: 100%; height: 100%; } /* 새 지도 CSS(.maplibregl-map: relative)보다 먼저 */
   .hj-vid { position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
-  .hj-top { position: absolute; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px; background: #10263f; box-shadow: 0 4px 16px rgba(0,0,0,.35); }
+  .hj-top { position: absolute; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px; background: rgba(16,38,63,.45); box-shadow: 0 2px 8px rgba(0,0,0,.18); } /* 반투명: 밑의 지도가 비쳐 보이게 */
+  .hj-top .hj-dt, .hj-top .hj-tx { text-shadow: 0 1px 2px rgba(0,0,0,.55); }
   .hj-ic { flex: none; width: 60px; height: 60px; border-radius: 13px; background: #1f6feb; display: grid; place-items: center; font-size: 40px; font-weight: 900; line-height: 1; }
   .hj-dt { flex: none; font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
   .hj-dt:empty { display: none; }
@@ -1459,6 +1460,11 @@
   .hj-carm, .hj-carm .hj-car { width: 46px; height: 46px; }
   .hj-carm .hj-car { transition: none; transform: none; }
   .hj-side button.hj-up { font-size: 22px; font-weight: 900; color: #1f6feb; }
+  /* 📍 현위치 (손으로 지도를 옮겼을 때만): 내 차와 같은 파란 화살표 + 작은 '현위치' 글자, 둥근 네모로 다른 동그란 버튼과 구분 */
+  .hj-side button.hj-me { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; height: 58px; border-radius: 15px; color: #1f6feb; }
+  .hj-side button.hj-me[hidden] { display: none; }
+  .hj-me svg { width: 24px; height: 24px; fill: #1f6feb; stroke: #fff; stroke-width: 1.2; stroke-linejoin: round; }
+  .hj-me small { font-size: 9.5px; font-weight: 800; letter-spacing: -.3px; line-height: 1; }
   .hj-side button.hj-up.n { color: #e5484d; font-family: inherit; }
   .hj .maplibregl-ctrl-bottom-right { bottom: calc(84px + env(safe-area-inset-bottom)); }
   .hj .maplibregl-ctrl-attrib { font-size: 10px; }
@@ -1687,8 +1693,14 @@
     .hj-pick { left: auto; width: min(420px, 50%); max-height: calc(100% - 20px); top: auto; border-radius: 18px 0 0 0; }
   }
   @media (orientation: landscape) and (max-height: 500px) {
-    .hj-top { right: auto; width: min(420px, 55%); }
+    /* 가로: 위 안내 칸을 작게 (지도를 덜 가리게) */
+    .hj-top { right: auto; width: min(330px, 40%); padding: 6px 10px; gap: 8px; border-radius: 12px; }
+    .hj-ic { width: 42px; height: 42px; font-size: 28px; border-radius: 10px; } .hj-ic .hj-arw { width: 34px; height: 34px; }
+    .hj-dt { font-size: 23px; } .hj-tx { font-size: 15px; } .hj-tx small { font-size: 12px; margin-top: 0; }
     .hj-chips { max-width: calc(55% - 20px); }
+    /* 가로: 📷 CCTV 고르기 버튼을 🧭 주변 버튼 오른쪽으로 (세로로 쌓이면 겹침) */
+    .hj-poiw { left: 66px; }
+    .hj-side button.hj-me { height: 50px; border-radius: 12px; } .hj-me svg { width: 20px; height: 20px; } .hj-me small { font-size: 8.5px; }
     .hj-poi { top: calc(10px + env(safe-area-inset-top)); right: 66px; width: min(30%, 170px); }
     .hj-side { bottom: calc(80px + env(safe-area-inset-bottom)); gap: 6px; }
     .hj-side button { width: 44px; height: 44px; font-size: 20px; }
@@ -2348,6 +2360,7 @@
       <li><b>🎨 색깔유도선 · 차로 미리</b>: 고속도로에서 IC로 빠지거나 JC에서 갈라질 때 2km 앞에서 "오른쪽(왼쪽) 차로로 미리 이동하세요"라고 알려 주고 위 안내에 <b>오른쪽 ↗ 차로로</b>가 붙어요. 도로공사 노면 색깔유도선 자료가 있는 나들목·분기점은 1km·500m 앞에서 "<b>분홍색 유도선을 따라가세요</b>"처럼 색을 말해 주고 위에 색 띠가 보여요. 몇 번째 차로인지는 알 수 없어요(차로 자료는 공개되지 않아요).</li>
       <li><b>안내 종료</b>(또는 뒤로 가기·도착)를 누르면 바로 나가지 않고 <b>🛡 안전운전</b> / <b>🚪 나가기</b> / ↩ 계속 안내 중에서 골라요. <b>🚪 나가기</b>는 안내를 끝내고 🧭 네비 검색 창을 띄워서 다음 목적지를 바로 찾게 해 줘요(검색 창에서 ← 를 누르면 HJ네비가 닫혀요). 안전운전은 경로 없이 진행 방향 앞쪽 단속카메라만 알려 줘요(구간단속 평균 속도 포함, 블박 녹화는 그대로). 카메라 방향 자료가 없어서 맞은편 차로 카메라를 알릴 때도 있어요.</li>
       <li><b>경로 고르기</b>: HJ네비를 누를 때마다 먼저 <b>추천 · 최단 시간 · 무료 도로 · 최단 거리</b> 경로를 한꺼번에 찾아 지도에 보여 줘요(같은 길은 하나로 합쳐요). 고른 경로는 교통 색, 나머지는 회색이에요. 지도 위 번호·시간 말풍선이나 회색 선, 아래 칸(시간 · 거리 · 통행료 · 도착 시각)을 눌러 고르고 <b>안내 시작</b>을 누르세요. 안내 중 경로를 다시 찾을 때도 고른 방식(무료 도로 등)을 그대로 써요.</li>
+      <li><b>현위치 버튼</b>: 지도를 손으로 옮기면 오른쪽에 파란 화살표 <b>현위치</b> 버튼이 나와요. 누르면 내 차로 돌아가 다시 따라가요(15초 지나면 저절로). 위쪽 안내 칸은 반투명이라 밑의 지도가 비쳐 보이고, 가로 화면에서는 더 작아져요. 고속도로에서 카카오가 주는 "○시 방향"(휴게소·IC 옆 그냥 직진)은 안내하지 않고, 고속도로를 달리는 동안은 지도 위 도로 번호 표지(1번 · 310번 같은 것)를 숨겨요. 오른쪽 📷 CCTV 목록은 거의 다 온 곳(고속도로 500m · 일반도로 100m 안)을 빼고 그다음 것을 보여 줘요.</li>
       <li><b>🐷 도드람 · 🐦 방앗간 응원</b>: 광주 방향으로 안내 중일 때만, 도드람(태인IC 옆) 1km 앞에서 "잠시 후 도드람을 지나갑니다. 광주까지 1시간이면 가겠죠…", 장성 방앗간(장성졸음쉼터) 1km 앞에서 "잠시 후 방앗간을 지나갑니다. 시원하게 다시 출발해요!"라고 한 번 말해 줘요. 올라갈 때는 조용해요.</li>
       <li>🎤 “○○까지 <b>HJ네비</b>로”라고 말하면 그곳 지도 카드를 열고 <b>HJ네비</b> 버튼이 반짝여요. 누르면 안내가 시작돼요.</li>
       <li><b>💾 저장</b>으로 오더를 저장칸(3개)에 넣고, 칸을 누르면 다시 불러와요. <b>↻</b>는 시간 다시 계산, <b>전체삭제</b>는 모두 지우기.</li>
@@ -2384,6 +2397,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-97" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-98" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

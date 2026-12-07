@@ -8027,7 +8027,11 @@
       hint += g.distance || 0;
       if (g.type === 100) continue;
       const x = g.x * kx, y = g.y * ky, near = hjNear(R, x, y, hjIdx(R, hint - 800), hjIdx(R, hint + 800) + 1);
-      R.gs.push({ s: near ? near.s : Math.min(hint, R.len), type: g.type, txt: (g.guidance || '').trim(), name: (g.name || '').trim(), lat: +g.y, lng: +g.x });
+      const s = near ? near.s : Math.min(hint, R.len), txt = (g.guidance || '').trim(), name = (g.name || '').trim();
+      // '12시 방향'(카카오가 휴게소·IC 옆 갈림을 회전교차로 식으로 줌)은 그냥 직진이라 안내에서 뺌 (화면 위 칸·음성 모두)
+      //   고속도로 위이거나, 이름이 IC·JC·TG·휴게소·쉼터일 때 (광주 제2순환도로 '신가IC 12시 방향'도). 시내 회전교차로는 그대로
+      if (/^12시\s*방향/.test(txt) && ((hjHwAt(R, Math.max(0, s - 150)) && hjHwAt(R, Math.min(R.len, s + 150))) || /(IC|JC|TG|나들목|분기점|휴게소|쉼터)$/.test(name))) continue;
+      R.gs.push({ s, type: g.type, txt, name, lat: +g.y, lng: +g.x });
     }
     R.gs.sort((a, b) => a.s - b.s);
     return R;
@@ -8078,7 +8082,7 @@
       <div class="hj-top"><div class="hj-ic">🧭</div><div class="hj-dt"></div><div class="hj-tx">내 위치 찾는 중…</div></div>
       <div class="hj-chips"><span class="hj-chip cam" hidden></span><span class="hj-chip sec" hidden></span><span class="hj-chip via" hidden></span><span class="hj-chip zone" hidden></span><span class="hj-chip dr" hidden></span><span class="hj-chip rec" hidden></span></div>
       <div class="hj-msg" hidden></div>
-      <div class="hj-side"><button type="button" data-hjb="me" class="hj-me" hidden title="내 위치로">📍</button><button type="button" data-hjb="up" class="hj-up" hidden title="진행 방향 위 / 북쪽 위">⬆</button><button type="button" data-hjb="bb" title="블박 녹화">📹</button><button type="button" data-hjb="mute" title="음성 안내 끄기·켜기">🔊</button><button type="button" data-hjb="find" class="hj-findb" title="장소 검색">🔍</button></div>
+      <div class="hj-side"><button type="button" data-hjb="me" class="hj-me" hidden title="내 위치로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19.5 20.5 12 16.2 4.5 20.5Z"/></svg><small>현위치</small></button><button type="button" data-hjb="up" class="hj-up" hidden title="진행 방향 위 / 북쪽 위">⬆</button><button type="button" data-hjb="bb" title="블박 녹화">📹</button><button type="button" data-hjb="mute" title="음성 안내 끄기·켜기">🔊</button><button type="button" data-hjb="find" class="hj-findb" title="장소 검색">🔍</button></div>
       <div class="hj-find" hidden><div class="hj-fq"><button type="button" class="hj-fqt" data-hjb="fre" title="다시 찾기">🔍 <span></span></button><button type="button" class="hj-fx" data-hjb="fx" aria-label="검색 닫기">✕</button></div><div class="hj-fl"></div></div>
       <div class="hj-endp" hidden><div class="hj-ept"></div><div class="hj-epb"><button type="button" class="hj-eps" data-hjb="safe"><i>${HJ_SHIELD}</i><b>안전운전</b><small>경로 없이 단속카메라만</small></button><button type="button" class="hj-epx" data-hjb="exit"><i>${HJ_EXITI}</i><b>나가기</b><small>다른 곳 검색</small></button></div><button type="button" class="hj-epr" data-hjb="resume">↩ 계속 안내</button></div>
       <div class="hj-poi"></div><div class="hj-poiw"><button type="button" class="hj-cat" data-hjb="cat" title="경로 앞쪽에 보일 것 (누를 때마다 바뀜)"></button></div>
@@ -8545,7 +8549,8 @@
     if (r && hj.cat && !hj.arrived) {
       const ahead = hjPoiList(hj.cat).filter(x => x.s > hj.s + 20);
       pins = ahead.filter(x => x.s - hj.s < 40000).slice(0, 12);
-      rows = ahead.slice(0, 3);
+      // 📷 CCTV 목록: 거의 다 온 것은 목록에서 뺌 (고속도로 500m · 일반도로 100m 안). 지도 아이콘은 그대로
+      rows = (hj.cat === 'cctv' ? ahead.filter(x => x.s - hj.s > (hjHwAt(r, x.s) ? 500 : 100)) : ahead).slice(0, 3);
       if (hjOnHw()) rows = rows.concat(hjExits().filter(x => x.s > hj.s + 20).slice(0, 2)).sort((a, b) => a.s - b.s).slice(0, 4);
     }
     hj.poiNow = rows.concat(pins.filter(p => !rows.includes(p)));
@@ -8669,6 +8674,14 @@
       if (tf != null && /name/.test(JSON.stringify(tf))) m.setLayoutProperty(L.id, 'text-field', ['coalesce', ['get', 'name:ko'], ['get', 'name']]);
     }
     return first;
+  }
+  // 고속도로를 달리는 동안은 지도 위 도로 번호 표지(1번 · 310번 같은 방패)를 숨김 (내려오면 다시). 1초마다 hjTick에서
+  function hjShieldTick() {
+    const m = hj.ml; if (!m || hj.eng !== 'ml') return;
+    const on = hj.r ? hjHwAt(hj.r, hj.s) : hj.safe && hjOnHw(), vis = on ? 'none' : 'visible';
+    if (hj.shieldVis === vis && hj.shieldMap === m) return;
+    hj.shieldVis = vis; hj.shieldMap = m;
+    for (const L of m.getStyle().layers) if (/shield/.test(L.id)) { try { m.setLayoutProperty(L.id, 'visibility', vis); } catch {} }
   }
   // ---------- 🌙 지도 밝기 (설정 '🌙 HJ네비 지도'): auto 해 지면 어둡게 · light · dark ----------
   //   지도 층 색을 바꿈 (경로·우리 표시 층 hj*는 그대로). 처음 색은 기억해 두었다가 밝게로 돌릴 때 씀
@@ -8942,7 +8955,8 @@
       const m = hj.ml, ll = [p.lng, p.lat];
       if (!hj.mlCar) {
         const w = document.createElement('div'); w.className = 'hj-carm'; w.innerHTML = `<div class="hj-car">${hjCarSvg()}</div>`;
-        hj.mlCar = new window.maplibregl.Marker({ element: w, rotationAlignment: 'map', pitchAlignment: 'viewport' }).setLngLat(ll).setRotation(p.hd || 0).addTo(m);
+        // subpixelPositioning: 소수점 픽셀 그대로 (끄면 0.5px 자리에서 매 프레임 반올림이 바뀌어 차가 1px씩 위아래로 떨림)
+        hj.mlCar = new window.maplibregl.Marker({ element: w, rotationAlignment: 'map', pitchAlignment: 'viewport', subpixelPositioning: true }).setLngLat(ll).setRotation(p.hd || 0).addTo(m);
       } else if (!hj.mlCar._map) hj.mlCar.addTo(m);
       const inner = hj.mlCar.getElement().firstChild; inner.classList.toggle('dr', !!hj.dr); inner.classList.toggle('off', !!p.off && !p.pre);
       hjAniTo(force);
@@ -9764,6 +9778,7 @@
   function hjTick() {
     if (!hj.on) return;
     const now = Date.now();
+    try { hjShieldTick(); } catch {}
     if (hj.r && !hj.arrived && hj.gpsAt && now - hj.gpsAt > (hjInTun() ? 2000 : 4000)) { // 터널 안(TomTom)이면 2초만 끊겨도
       if (!hj.dr && !hj.join && !hj.still) { const v = hjAvg(); if (v >= 15) hj.dr = { v, s0: hj.s, t0: hj.gpsAt }; } // 🅿 경로 진입 전·정차 중에는 위치 계산 안 함
       if (hj.dr) {
@@ -11891,7 +11906,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-97'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-98'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
