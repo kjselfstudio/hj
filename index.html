@@ -194,6 +194,21 @@
   /* 설정 화면 테마 버튼 7개: 4개씩 두 줄 */
   #themeSeg { flex-wrap: wrap; }
   #themeSeg button { flex: 1 0 25%; padding: 8px 6px; }
+  /* 설정 👤 사용자: 집 · 광주 주소 줄 */
+  .usr-ad { display: grid; gap: 6px; margin-top: 8px; }
+  .usr-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
+  .usr-row > b { flex: none; font-size: 14px; }
+  .usr-row > span { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; }
+  .usr-row > span small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+  .usr-row em { font-style: normal; font-weight: 400; font-size: 12px; color: var(--muted); }
+  .usr-row > button, .usr-q button { flex: none; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); font-size: 13px; }
+  .usr-row.ed { display: block; }
+  .usr-q { display: flex; gap: 6px; margin-top: 6px; }
+  .usr-q input { flex: 1; min-width: 0; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); }
+  .usr-l { display: grid; gap: 4px; margin-top: 6px; max-height: 220px; overflow: auto; }
+  .usr-l button { text-align: left; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; font-size: 14px; }
+  .usr-l button small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+  .usr-l i { font-size: 12px; color: var(--muted); padding: 4px 2px; }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
@@ -1428,6 +1443,8 @@
   .hj-tx small .hj-cgl, .hj-tx small .hj-lane { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 6px; font-style: normal; font-weight: 900; color: #fff; vertical-align: 1px; }
   .hj-tx small .hj-cgl { background: var(--c); box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
   .hj-tx small .hj-lane { background: #1f6feb; }
+  .hj-tx small:has(.hj-then) { white-space: normal; } /* 유도선 띠 + 이어서 띠가 한 줄에 안 들어가면 다음 줄로 (잘리지 않게) */
+  .hj-tx small .hj-then { display: inline-block; white-space: nowrap; margin-top: 2px; margin-right: 6px; padding: 1px 8px; border-radius: 6px; font-style: normal; font-weight: 900; color: #10263f; background: #ffd43b; vertical-align: 1px; }
   /* 알림(🚨 단속 · ⏱ 구간단속 · 🚇 터널 · ● REC): 위 안내 상자 아래 왼쪽 / 앞쪽 목록: 오른쪽 (--hjt = 안내 상자 높이) */
   .hj-chips { position: absolute; left: 10px; top: calc(var(--hjt, 84px) + 18px + env(safe-area-inset-top)); z-index: 5; max-width: calc(54% - 16px); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
   .hj-chip { padding: 6px 11px; border-radius: 14px; background: rgba(16,38,63,.92); font-size: 13.5px; font-weight: 800; line-height: 1.3; word-break: keep-all; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
@@ -1684,7 +1701,7 @@
   .seg.hj-zc button { flex: 1 0 45%; padding: 8px 4px; font-size: 13px; }
   .seg.hj-zc button:not(.on) { opacity: .55; text-decoration: line-through; }
   @media (orientation: landscape) and (max-height: 500px) {
-    .hj-jv { top: calc(10px + env(safe-area-inset-top)); right: 62px; width: min(36%, 300px); max-width: none; }
+    .hj-jv { top: calc(10px + env(safe-area-inset-top)); right: 62px; width: min(29%, 240px); max-width: none; }
     .hj-jvm, .hj-jvi { height: min(52vh, 200px); }
     .hj-lft { top: 56%; gap: 6px; } .hj-zm button { width: 42px; height: 38px; font-size: 20px; } .hj-zm .hj-zlv { height: 24px; } .hj-qk { width: 46px; height: 46px; }
     .hj-pb, .hj-fast { left: auto; right: 62px; width: min(420px, 50%); bottom: calc(80px + env(safe-area-inset-bottom)); }
@@ -2147,6 +2164,10 @@
 <dialog id="settings">
   <!-- 인증키는 앱 안에 들어 있는 것만 씀 (설정에서 보이지 않게 뺌) -->
   <button type="button" class="guide-open" id="guideOpen"><span class="gi">📖</span><span><b>앱 설명 · 사용법</b><small>메뉴마다 뭘 하는지, 어떻게 쓰는지</small></span><span class="ga">›</span></button>
+  <h3>👤 사용자</h3>
+  <div class="seg" id="usrSeg"><button data-usr="hj">HJ</button><button data-usr="di">DI</button><button data-usr="etc">기타</button></div>
+  <div class="usr-ad" id="usrAd"></div>
+  <p style="margin-top:8px;font-size:12px">고른 사용자의 🏠 집 · 🚗 광주 주소로 '집가자' · '광주가자'를 안내하고, 지도의 🏠 집 건물도 그 자리로 옮겨요. '고치기'를 눌러 아파트·상호·주소로 찾아 바꿀 수 있어요. 🚗 자동차매매단지 건물과 '매매단지 가자'는 그대로예요.</p>
   <h3>🎨 화면 테마</h3>
   <div class="seg" id="themeSeg"><button data-theme="auto">자동</button><button data-theme="dark">다크</button><button data-theme="light">라이트</button><button data-theme="cream">크림</button><button data-theme="mint">민트</button><button data-theme="pastel">파스텔</button><button data-theme="fantastic">판타스틱</button></div>
   <p style="margin-top:8px;font-size:12px">'자동'은 휴대폰의 다크/라이트 설정을 따라가요. 시작 화면도 밤·낮 그림으로 바뀌어요. 크림·민트·파스텔·판타스틱은 라이트 바탕에 색만 바뀌어요. 판타스틱은 무지개가 계속 움직여서 배터리를 조금 더 써요. 영상 화면은 항상 어둡게 보여요.</p>
@@ -2175,7 +2196,7 @@
   <h3>⚠ HJ네비 주의 구간</h3>
   <div class="seg" id="hjZoneSeg"><button data-hjzone="0">끄기</button><button data-hjzone="1">화면만</button><button data-hjzone="2">음성까지</button></div>
   <div class="seg hj-zc" id="hjZoneCat" style="margin-top:8px"><button data-hjzc="kid">🚸 어린이</button><button data-hjzc="old">👴 노인·장애인</button><button data-hjzc="bump">〰 과속방지턱</button><button data-hjzc="acc">⚠ 사고다발</button></div>
-  <p style="margin-top:8px;font-size:12px">경로 앞쪽(안전운전은 가는 방향 앞쪽)의 주의 구간을 알려 줘요. 🚸 어린이·👴 노인·장애인 보호구역은 300m 앞에서 "어린이 보호구역입니다, 시속 30km 이하", 〰 과속방지턱은 시내 도로에서 100m 앞에 '띵' 소리, ⚠ 보행자 사고 다발 지역은 200m 앞에서 알려요. 아래 줄은 누를 때마다 종류별로 켜고 꺼져요. 자료: 공공데이터포털 전국 어린이·노인장애인 보호구역·과속방지턱·교통사고다발지역 표준데이터(과속방지턱은 일부 지역만 있어요).</p>
+  <p style="margin-top:8px;font-size:12px">경로 앞쪽(안전운전은 가는 방향 앞쪽)의 주의 구간을 알려 줘요. 🚸 어린이·👴 노인·장애인 보호구역은 300m 앞에서 "어린이 보호구역입니다, 시속 30km 이하", 〰 과속방지턱은 시내 도로에서 100m 앞에 '띵' 소리, ⚠ 보행자 사고 다발 지역은 200m 앞에서 알려요. 아래 줄은 누를 때마다 종류별로 켜고 꺼져요. 자료: 공공데이터포털 전국 어린이·노인장애인 보호구역·과속방지턱·교통사고다발지역 표준데이터(과속방지턱은 일부 지역만 있어요). 🚸 보호구역은 경찰청 ‘전국 보호구역 현황’에 실제 구역 모양(도로 면)이 있는 곳(광주·서울·인천·경기 등)은 그 모양 안으로 들어가는 곳부터 알려 주고, 자료가 없는 곳은 예전처럼 시설에서 약 300m로 봐요. 구역 모양은 지나가는 시·군·구마다 한 번 받아 30일 동안 휴대폰에 기억해요.</p>
   <h3>🔊 HJ네비 안내 음성</h3>
   <div class="navrow"><span style="white-space:nowrap">크기</span><div class="seg" id="hjVolSeg"><button data-hjvol="0.5">작게</button><button data-hjvol="0.8">보통</button><button data-hjvol="1">크게</button></div></div>
   <div class="navrow"><span style="white-space:nowrap">빠르기</span><div class="seg" id="hjRateSeg"><button data-hjrate="0.9">느리게</button><button data-hjrate="1.05">보통</button><button data-hjrate="1.25">빠르게</button></div></div>
@@ -2357,12 +2378,14 @@
       <li>맨 위 <b>네비</b> 메뉴(또는 🎤 "네비"): 지도 🔍와 같은 검색 창이 떠요(🚻 화장실 · 🏪 편의점 · 💊 약국 · ⭐ 즐겨찾기(🏠 집 포함) · 🕘 최근 검색 · 🎤 말로 찾기). 고르면 바로 경로 고르기부터 시작해요. 내 주변 🚻·🏪·💊는 지도 검색처럼 카카오 지도에 가까운 순으로 핀이 찍히고, 핀을 누르면 지도카드(🧭 HJ네비 버튼)가 나와요(길 안내 중에 🔍로 연 검색이면 네비 지도에 핀). 검색을 닫으면 🛡 안전운전으로 단속카메라만 알려 줘요(🎤 "안전운전"도 같아요). 예전 네비(오더 길찾기)는 <b>오더</b> 메뉴예요(🎤 "오더").</li>
       <li><b>경로 고르기 화면</b>: 고른 경로를 한 번 더 누르면(두 번 누르기) 바로 안내를 시작해요. 경로 위 사고·고장은 <b>⚠·🔧</b>로 보이고(고른 경로 위는 진하게 깜빡임) 칸에 "⚠ 사고 n"이 붙어요. 누르면 사고 내용과 근처 CCTV 영상이 열려요. <b>📍 경유지</b>로 들렀다 갈 곳을 검색해 넣으면 경유지를 넣은 경로로 다시 찾아요(다시 누르면 빼기).</li>
       <li><b>🔍 검색</b>: 오른쪽 🔊 아래 🔍를 누르면 같은 검색 창이 떠요. 안내 중에 고른 곳은 지도에 핀으로 보이고, 🚻·🏪·💊나 "<b>○○ 지도에서 모두 보기</b>"(예: 주유소, 스타벅스 → 키보드 [검색]도 같아요)는 가까운 순으로 목록과 지도에 번호가 나와요. 하나를 누르고 <b>🏁 목적지로</b>(경로 고르기부터) 또는 <b>📍 경유지로</b>(그곳을 들렀다 가는 경로, 지나면 목적지로 계속)를 고르세요. 목적지를 바꾸다 <b>취소</b>하면 하던 안내로 돌아가요.</li>
-      <li><b>🎨 색깔유도선 · 차로 미리</b>: 고속도로에서 IC로 빠지거나 JC에서 갈라질 때 2km 앞에서 "오른쪽(왼쪽) 차로로 미리 이동하세요"라고 알려 주고 위 안내에 <b>오른쪽 ↗ 차로로</b>가 붙어요. 도로공사 노면 색깔유도선 자료가 있는 나들목·분기점은 1km·500m 앞에서 "<b>분홍색 유도선을 따라가세요</b>"처럼 색을 말해 주고 위에 색 띠가 보여요. 몇 번째 차로인지는 알 수 없어요(차로 자료는 공개되지 않아요).</li>
+      <li><b>🎨 색깔유도선 · 차로 미리</b>: 고속도로에서 IC로 빠지거나 JC에서 갈라질 때 2km 앞에서 "오른쪽(왼쪽) 차로로 미리 이동하세요"라고 알려 주고 위 안내에 <b>오른쪽 ↗ 차로로</b>가 붙어요. 도로공사 노면 색깔유도선 자료가 있는 나들목·분기점은 1km·500m 앞에서 "<b>분홍색 유도선을 따라가세요</b>"처럼 색을 말해 주고 위에 색 띠가 보여요. 몇 번째 차로인지는 알 수 없어요(차로 자료는 공개되지 않아요). 오른쪽 위 갈라짐 그림은 TomTom 차로 정보가 있는 곳만 차로 수와 가는 차로를 그리고, 없으면 차로 수를 짐작하지 않고 본선(회색)과 빠지는 길(유도선 색) 두 갈래만 보여 줘요. 교차로 차로는 들어오는 방향과 나가는 방향(좌회전·직진·우회전)별로 따로 기억해요.</li>
       <li><b>안내 종료</b>(또는 뒤로 가기·도착)를 누르면 바로 나가지 않고 <b>🛡 안전운전</b> / <b>🚪 나가기</b> / ↩ 계속 안내 중에서 골라요. <b>🚪 나가기</b>는 안내를 끝내고 🧭 네비 검색 창을 띄워서 다음 목적지를 바로 찾게 해 줘요(검색 창에서 ← 를 누르면 HJ네비가 닫혀요). 안전운전은 경로 없이 진행 방향 앞쪽 단속카메라만 알려 줘요(구간단속 평균 속도 포함, 블박 녹화는 그대로). 카메라 방향 자료가 없어서 맞은편 차로 카메라를 알릴 때도 있어요.</li>
       <li><b>경로 고르기</b>: HJ네비를 누를 때마다 먼저 <b>추천 · 최단 시간 · 무료 도로 · 최단 거리</b> 경로를 한꺼번에 찾아 지도에 보여 줘요(같은 길은 하나로 합쳐요). 고른 경로는 교통 색, 나머지는 회색이에요. 지도 위 번호·시간 말풍선이나 회색 선, 아래 칸(시간 · 거리 · 통행료 · 도착 시각)을 눌러 고르고 <b>안내 시작</b>을 누르세요. 안내 중 경로를 다시 찾을 때도 고른 방식(무료 도로 등)을 그대로 써요.</li>
       <li><b>현위치 버튼</b>: 지도를 손으로 옮기면 오른쪽에 파란 화살표 <b>현위치</b> 버튼이 나와요. 누르면 내 차로 돌아가 다시 따라가요(15초 지나면 저절로). 위쪽 안내 칸은 반투명이라 밑의 지도가 비쳐 보이고, 가로 화면에서는 더 작아져요. 고속도로에서 카카오가 주는 "○시 방향"(휴게소·IC 옆 그냥 직진)은 안내하지 않고, 고속도로를 달리는 동안은 지도 위 도로 번호 표지(1번 · 310번 같은 것)를 숨겨요. 오른쪽 📷 CCTV 목록은 거의 다 온 곳(고속도로 500m · 일반도로 100m 안)을 빼고 그다음 것을 보여 줘요.</li>
       <li><b>🐷 도드람 · 🐦 방앗간 응원</b>: 광주 방향으로 안내 중일 때만, 도드람(태인IC 옆) 1km 앞에서 "잠시 후 도드람을 지나갑니다. 광주까지 1시간이면 가겠죠…", 장성 방앗간(장성졸음쉼터) 1km 앞에서 "잠시 후 방앗간을 지나갑니다. 시원하게 다시 출발해요!"라고 한 번 말해 줘요. 올라갈 때는 조용해요.</li>
-      <li>🎤 “○○까지 <b>HJ네비</b>로”라고 말하면 그곳 지도 카드를 열고 <b>HJ네비</b> 버튼이 반짝여요. 누르면 안내가 시작돼요.</li>
+      <li>🎤 말로 길 안내: 장소 이름만 말하면(“경복궁”) 그곳 <b>지도 카드</b>가 열려요. “경복궁까지 <b>안내해 줘</b>” · “경복궁 길 안내” · “경복궁 <b>HJ네비</b>로”는 지도 카드 없이 HJ네비 <b>경로 고르기</b> 화면부터 떠요. “광주가자”와 그냥 “가자” · “출발” · “스타트”는 <b>⚙ 설정 👤 사용자</b>의 🚗 광주 주소로(HJ = 광주 자동차매매단지, DI = 수완세영리첼아파트), “집가자” · “집으로 가자”는 그 사용자의 🏠 집으로 경로 고르기가 떠요. “매매단지 가자”는 사용자와 상관없이 광주 자동차매매단지로 가요.</li>
+      <li><b>↺ 반대 방향 출발</b>: 출발할 때 내 위치가 길 <b>왼편</b>(반대 차로 쪽)이면 바로 반대 방향으로 경로를 다시 찾아 유턴하거나 다른 길로 안내해요. 처음 600m 안에서 경로와 거꾸로 달려도 지금 방향으로 다시 찾아요. 차가 서 있을 때는 방금까지 달려온 방향(15분 안)을 출발 방향으로 써요.</li>
+      <li><b>🔀 연속 출구</b>: 갈라지는 곳을 지나 1km 안에 또 갈라짐·회전이 있으면 위 칸에 노란 <b>이어서 ↖ 370m 뒤</b>가 붙고, 500m(시내 300m) 앞과 잠시 후 안내에 “이어서 400미터 뒤 ○○ 방향입니다”를 덧붙여요. 시내 교차로 확대 화면은 큰 지도보다 더 가깝게 보여 주고, 가로 화면에서는 확대 화면 폭이 조금 좁아요.</li>
       <li><b>💾 저장</b>으로 오더를 저장칸(3개)에 넣고, 칸을 누르면 다시 불러와요. <b>↻</b>는 시간 다시 계산, <b>전체삭제</b>는 모두 지우기.</li>
       <li><b>🔤 OCR</b>(저장칸 3번 옆): 사진을 찍거나 갤러리에서 고르면 사진 속 글자를 읽어요. <b>📷 사진 찍기</b>는 돋보기 카메라(초광각 아닌 기본 카메라가 기본, 🔄 렌즈 고르기, 1x~10x, 처음엔 2x)로 찍고 <b>✅ 이 사진으로 읽기</b>를 누르면 화면에 보이는 부분을 읽어요. 읽은 글자는 고칠 수 있고, <b>📋 전체 복사</b> 또는 아래 줄을 눌러 그 줄만 복사해요. 휴대폰 안에서만 읽어요(처음 한 번은 읽기 자료를 받아요).</li>
       <li><b>🔧 adb</b>(저장칸 맨 끝): 다른 폰의 무선 디버깅 화면(페어링 팝업을 띄운 채)을 카메라로 찍으면 숫자를 읽어요. <b>📷 사진 찍기</b>는 돋보기 카메라로 찍어요(기본 카메라가 기본, 렌즈 고르기). <b>▶ Termux로 실행</b> → 공유 창에서 Termux를 고르면 페어링·연결·7777이 저절로 돼요(처음 한 번은 창 맨 위 <b>Termux 준비</b>를 해 두세요). 두 폰은 같은 와이파이(또는 핫스팟)여야 해요.</li>
@@ -2397,6 +2420,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-98" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-101" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

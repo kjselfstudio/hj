@@ -4956,7 +4956,7 @@
     if (!cmd) {
       const q = vcPlaceQ(text);
       if (q.length >= 2 && state.key && vcCamHit(q)) cmd = { label: `'${q}' CCTV를 검색할게요`, run: () => vcSearch('cctv', q) };
-      else if (q.length >= 2) cmd = { label: `'${q}' 지도에서 찾을게요`, run: () => vcPlace(q, alts) };
+      else if (q.length >= 2) cmd = { label: `'${q}' 지도 카드를 열게요`, run: () => vcPlaceCard(q, alts) };
     }
     $('#vcTxt').textContent = text;
     if (!cmd) { vcState('err', '잘 못 알아들었어요. 아래처럼 말해 보세요', null); vcBuzz(true); vcSay('잘 못 들었어요'); return; }
@@ -5024,14 +5024,14 @@
       if ((dest.length >= 2 || dest === '집') && !VC_NOT_PLACE.test(dest.replace(/\s/g, '')))
         return { label: `${dest}까지 남은 시간을 볼게요`, run: () => { vcSayForce = true; return vcRoute(dest, 'eta'); } };
     }
-    // 🚗 그냥 "가자" · "출발" · "출발하자" · "고고" · "스타트" · "가볼까": 30분 안에 말한 목적지, 없으면 광주(자동차매매단지)
+    // 🚗 그냥 "가자" · "출발" · "출발하자" · "고고" · "스타트" · "가볼까": 늘 광주(자동차매매단지)로 HJ네비
     // 🍚 "밥 먹으러 가자" · "점심 먹자" · "배고파" → 카카오 지도 내 주변 식당 / 🍺 "술 먹으러 가자" · "한잔하러 가자" → 내 주변 술집 / ☕ "커피 마시러 가자" → 카페
     if (/(^|\s)(밥|식사|점심|저녁|아침|끼니)\s*(먹|하러|하자|하고)|배\s*고파|배\s*고프|밥\s*먹자/.test(t)) return { label: '내 주변 식당을 찾을게요', run: () => vcNearPlace('FD6', '식당') };
     if (/(^|\s)(술|맥주|소주|막걸리|한\s*잔|한잔)\s*(먹|마시|하러|하자|하고|땡|가자|할까)/.test(t)) return { label: '내 주변 술집을 찾을게요', run: () => vcNearPlace('Q:술집', '술집') };
     if (/(^|\s)(커피|카페)\s*(마시|먹|가자|하러|한\s*잔)/.test(t)) return { label: '내 주변 카페를 찾을게요', run: () => vcNearPlace('CE7', '카페') };
     if (/^(자|이제|언능|얼른|빨리|어서|그럼|그만)?(가자|가자구|가자고|가즈아|가보자|가보자꾸나|가볼까|갈까|간다|가요|갑시다|고고|고고씽|스타트|렛츠고|레츠고|출발|출발하자|출발해|출발할까|출발합시다)$/.test(T)) {
-      const dest = vcLastDest && Date.now() - vcLastDest.t < 30 * 60000 ? vcLastDest.dest : '광주';
-      return { label: `${dest}까지 차로 가는 길을 찾을게요`, run: () => vcRoute(dest, 'car') };
+      // 최근에 말한 목적지와 상관없이 늘 광주 자동차매매단지 (HJ네비 경로 고르기부터)
+      return { label: `${vcHjName(CARLOT)}까지 HJ네비 경로를 고를게요`, run: () => vcHjGo(CARLOT, '광주') };
     }
     // 길 안내: "삼화온천까지 도보로 알려줘" · "삼화온천 대중교통" · "삼화온천까지 네비로" · "삼화온천 가는 길" · "삼화온천까지 가자"
     //   (방법 말 뒤에는 '로·알려 줘·가자' 같은 끝말만 → '광주 버스터미널'은 장소 검색으로)
@@ -5044,6 +5044,10 @@
       if ((dest.length >= 2 || dest === '집') && !VC_NOT_PLACE.test(dest.replace(/\s/g, ''))) {
         const how = /도보|걸어/.test(m2) ? 'walk' : /대중|버스|지하철|전철/.test(m2) ? 'bus' : 'car';
         const hjw = /^(hj)?(네비|내비)/.test(m2); // '네비로'·'HJ네비로': 장소 카드를 열고 [HJ네비] 버튼이 반짝
+        const hp = how === 'car' && vcHjDest(dest); // 🚗 '광주가자'·'집으로 가자': 지도 카드 없이 HJ네비 경로 고르기부터
+        if (hp) return { label: `${vcHjName(hp)}까지 HJ네비 경로를 고를게요`, run: () => vcHjGo(hp, dest) };
+        // 🧭 '경복궁까지 안내해 줘'·'경복궁 길 안내'·'경복궁 네비로': 지도 카드 없이 HJ네비 경로 고르기부터
+        if (how === 'car' && (hjw || /안내/.test(t))) return { label: `${dest}까지 HJ네비 경로를 고를게요`, run: () => vcHjPlace(dest) };
         return { label: hjw ? `${dest} 장소 카드를 열게요` : `${dest}까지 ${{ walk: '걸어가는', bus: '대중교통', car: '차로 가는' }[how]} 길을 찾을게요`, run: () => vcRoute(dest, how, hjw) };
       }
     }
@@ -5280,6 +5284,43 @@
   // 길 안내: 카카오에서 그곳을 찾아(첫 후보) 지도 장소 카드를 열고
   //   car: 🚗 예상 시간을 말하고 [카카오·네이버·티맵] 버튼 반짝 / bus: 🚌 대중교통 바로조회까지 / walk: 도보 버튼 반짝
   //   (다른 앱은 손으로 눌러야 열림: 크롬이 말로 한 뒤 몇 초 지나 다른 앱을 여는 것을 막음)
+  // 🚗 집 · 광주(자동차매매단지): 음성으로 가자고 하면 지도 카드 없이 HJ네비를 켜고 경로 고르기 화면부터 (고른 뒤 [안내 시작])
+  //   '집' = 👤 사용자의 집 · '광주' = 사용자의 광주 주소 (HJ: 자동차매매단지 · DI: 수완세영리첼아파트) · '매매단지'·'엠플러스'는 늘 진짜 매매단지
+  const vcHjDest = d => { const hk = String(d || '').replace(/\s/g, ''); return /^(집|우리집|자택)$/.test(hk) ? HOME : /매매단지|엠플러스/.test(hk) ? LOT_REAL : /^광주$/.test(hk) ? CARLOT : null; };
+  const vcHjName = p => p === HOME ? '집' : p.lot ? '광주 자동차매매단지' : p.q;
+  function vcHjGo(p, dest) {
+    if (!(isFinite(p.lat) && isFinite(p.lng))) { // 기타 사용자: 주소를 아직 안 넣음
+      vcClean(); openSettings(); setTimeout(() => { const e = $('#usrSeg'); if (e) e.scrollIntoView({ block: 'center' }); }, 300);
+      return `설정에서 ${p === HOME ? '집' : '광주'} 주소를 넣어 주세요`;
+    }
+    vcLastDest = { dest, t: Date.now() };
+    vcClean(); hjStart({ q: p === HOME ? '집' : p.q, lat: +p.lat, lng: +p.lng });
+    return `${vcHjName(p)}까지 경로를 골라 주세요`;
+  }
+  // 말한 장소 이름 → 카카오 검색 첫 곳 (최근 검색에도 넣음) · 못 찾으면 null
+  async function vcFind(dest, alts) {
+    const qs = [dest, ...soundAlikes(dest)];
+    for (const a0 of alts || []) { const a = vcPlaceQ(a0); if (a.length >= 2 && qs.length < 5 && !qs.includes(a)) qs.push(a); }
+    let list = []; try { list = await kkSuggestMany(qs.slice(0, 4)); } catch {}
+    const p = list[0]; if (!p) return null;
+    store.set(OSH_RECENT, [slimPlace(p), ...placeList(OSH_RECENT).filter(r => placeKey(r) !== placeKey(p))].slice(0, OSH_MAX));
+    return p;
+  }
+  async function vcHjPlace(dest) {
+    const hp = vcHjDest(dest); if (hp) return vcHjGo(hp, dest);
+    const p = await vcFind(dest); if (!p) return vcPlace(dest, []); // 못 찾으면 검색 창에 넣어 둠
+    vcLastDest = { dest, t: Date.now() };
+    vcClean(); hjStart({ q: ordShort(p.q || '') || dest, lat: +p.lat, lng: +p.lng });
+    return `${ordShort(p.q || '') || dest}까지 경로를 골라 주세요`;
+  }
+  // 📍 장소 이름만 ('경복궁'): 검색 첫 곳의 지도 카드 (못 찾으면 검색 창 후보)
+  async function vcPlaceCard(q, alts) {
+    const p = await vcFind(q, alts); if (!p) return vcPlace(q, alts);
+    await vcMap(mapTabView && mapTabView !== 'weather' ? mapTabView : 'traffic');
+    mapSheetClose(true);
+    MapView.search({ ...p, lat: +p.lat, lng: +p.lng });
+    return `${p.q} 장소 카드예요`;
+  }
   async function vcRoute(dest, how, hjw) {
     // ⏱ 남은 시간 대답은 '🔊 음성 명령 대답'이 꺼져 있어도 소리로 (매매단지·집 길 안내도: 아래)
     if (how === 'eta') vcSayForce = true;
@@ -5287,7 +5328,8 @@
     mapSheetClose(true);
     // '집'·'매매단지'는 검색 창 맨 위 🏠 집 · 🚗 엠플러스광주 자리 그대로. 그냥 '광주'도 광주 자동차매매단지 (탁송 기준)
     const hk = dest.replace(/\s/g, '');
-    let p = /^(집|우리집|자택)$/.test(hk) ? HOME : /매매단지|엠플러스|^광주$/.test(hk) ? CARLOT : null;
+    let p = vcHjDest(hk); // 👤 사용자의 집·광주 주소 (매매단지·엠플러스는 진짜 매매단지)
+    if (p && !(isFinite(p.lat) && isFinite(p.lng))) return `설정에서 ${p === HOME ? '집' : '광주'} 주소를 넣어 주세요`;
     if (!p) {
       const qs = [dest, ...soundAlikes(dest)].slice(0, 4);
       let list = []; try { list = await kkSuggestMany(qs); } catch {}
@@ -5296,7 +5338,7 @@
       store.set(OSH_RECENT, [slimPlace(p), ...placeList(OSH_RECENT).filter(r => placeKey(r) !== placeKey(p))].slice(0, OSH_MAX));
     }
     vcLastDest = { dest, t: Date.now() }; // "출발" · "가자"만 말하면 이곳으로
-    if (how === 'car' && (p === CARLOT || p === HOME)) vcSayForce = true; // 🚗 매매단지·집 길 안내만 늘 소리로 (다른 곳은 설정을 따름)
+    if (how === 'car' && (p === CARLOT || p === HOME || p === LOT_REAL)) vcSayForce = true; // 🚗 매매단지·집 길 안내만 늘 소리로 (다른 곳은 설정을 따름)
     // 🚗 차 시간: 앱이 받은 내 위치로 카카오 길찾기(실시간 교통)를 바로 (지도가 아직 내 위치를 못 받아 카드에 시간이 없어도)
     let me0 = null, meErr = null; try { me0 = await vcPos(); } catch (e) { meErr = e; }
     if (me0 && MapView.useMe) MapView.useMe(+me0.lat, +me0.lng, me0.acc);
@@ -9071,7 +9113,10 @@
       // 고속도로 갈라짐 2km 안: 🎨 유도선 색(1.2km 안, 자료가 있는 곳) 또는 ↗ 차로 미리
       const side = m <= 2000 ? hjLaneSide(g) : '', cg = side && m <= 1200 ? hjCgl(r, g) : '';
       const tag = cg ? `<i class="hj-cgl" style="--c:${CGL_CSS[cg]}">${CGL_NM[cg]} 유도선</i>` : side && m >= 400 ? `<i class="hj-lane">${side === 'L' ? '↖ 왼쪽' : '오른쪽 ↗'} 차로로</i>` : '';
-      tx.innerHTML = `${esc(main)}${sub || tag ? `<small>${tag}${esc(sub)}</small>` : ''}`;
+      // 🔀 연속 출구: 1km 뒤 안에 또 갈라짐·회전이 있으면 "이어서 ↖ 370m 뒤" (지금 안내 2km 안에서)
+      const g2 = g && r.gs[r.gs.indexOf(g) + 1], gap = g2 ? g2.s - g.s : Infinity;
+      const then = g2 && m <= 2000 && gap < 1000 && g2.type !== 101 && HJ_TURN.test(hjIc(g2.type)) ? `<i class="hj-then">이어서 ${HJ_TARW[hjIc(g2.type)] || ''} ${hjDistTxt(gap)} 뒤</i>` : '';
+      tx.innerHTML = `${esc(main)}${sub || tag || then ? `<small>${tag}${then}${esc(sub)}</small>` : ''}`;
     }
     const left = hjLeftSec(), now = Date.now();
     if (!hj.safe) { // 🚦 교통 hh:mm 기준 (경로를 받은 시각) · 15분 넘으면 ⚠ n분 전
@@ -9208,14 +9253,19 @@
       ? (g.type === 101 ? '목적지' : g.type === 1000 ? '경유지' : g.type === 301 ? nm || '휴게소' : HJ_TOLL.has(g.type) ? (nm || '톨게이트').replace(/TG$/, ' 톨게이트') + fee : `${hw && nm ? nm + ' ' : ''}${cut(g.txt)}`)
       : g.type === 101 ? '목적지입니다' : g.type === 1000 ? '경유지입니다' : g.type === 301 ? `${nm || '휴게소'}입니다` : HJ_TOLL.has(g.type) ? `${(nm || '톨게이트').replace(/TG$/, ' 톨게이트')}입니다${fee}` : `${nm ? nm + '에서 ' : ''}${g.txt || '직진'}입니다`;
     // 바로 다음 안내가 가까이 붙어 있으면 이어서 알려 줌
-    const g2 = r.gs[gi + 1], then = th === 0 && g2 && g2.type !== 101 && g2.s - g.s < 300 ? (sh ? `, 이어서 ${cut(g2.txt)}` : ` 이어서 ${g2.txt || '직진'}입니다`) : '';
+    //   300m 안: 잠시 후에 "이어서 ○○입니다"
+    //   300m~1km 뒤에 또 갈라짐·회전: 500m(시내 300m) 앞과 잠시 후에 "이어서 400미터 뒤 ○○입니다" (연속 출구)
+    const g2 = r.gs[gi + 1], gap = g2 ? g2.s - g.s : Infinity;
+    const near2 = g2 && g2.type !== 101 && (gap < 300 || (gap < 1000 && HJ_TURN.test(hjIc(g2.type))));
+    const then = near2 && (th === 0 || (th === (hw ? 500 : 300) && gap >= 150))
+      ? (sh ? `, 이어서 ${cut(g2.txt)}` : gap < 300 ? ` 이어서 ${g2.txt || '직진'}입니다` : `. 이어서 ${hjDistSay(Math.max(100, Math.round(gap / 100) * 100))} 뒤 ${g2.txt || '직진'}입니다`) : '';
     // 고속도로 갈라짐: 2km 앞은 차로 미리, 1km·500m 앞은 색깔유도선
     const side = hw ? hjLaneSide(g) : '', cg = side && th && th <= 1000 ? hjCgl(r, g) : '';
     const lane = sh ? (side && th >= 2000 ? `, ${side === 'L' ? '왼쪽' : '오른쪽'} 차로` : cg ? `, ${CGL_NM[cg]} 유도선` : '')
       : side && th >= 2000 ? ` ${side === 'L' ? '왼쪽' : '오른쪽'} 차로로 미리 이동하세요` : cg ? ` ${CGL_NM[cg]} 유도선을 따라가세요` : '';
     // 🛣 회전(좌·우·유턴)은 TomTom 차로: "1, 2차로 이용하세요" (간단히: ", 1, 2차로")
     const ln = g.lanes && th && th <= 1000 && /^(l|r|u|hl|hr)$/.test(hjIc(g.type)) ? g.lanes.use.map(i => i + 1).join(', ') + '차로' : '';
-    hjSay((th ? `${hjDistSay(m)} 앞 ` : '잠시 후 ') + what + then + lane + (ln ? (sh ? ', ' + ln : ' ' + ln + ' 이용하세요') : ''));
+    hjSay((th ? `${hjDistSay(m)} 앞 ` : '잠시 후 ') + what + lane + (ln ? (sh ? ', ' + ln : ' ' + ln + ' 이용하세요') : '') + then);
   }
   // ---------- ＋/－ 한 단계씩 (자동 확대 위에 더함, 다음에도 기억) · 가운데 숫자를 누르면 자동(0) ----------
   function hjZoomStep(d) {
@@ -9323,7 +9373,8 @@
       m.getSource('jv').setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { c: col }, geometry: { type: 'LineString', coordinates: pts } }] });
       m.getSource('jva').setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { c: col }, geometry: { type: 'Polygon', coordinates: [tri] } }] });
       const c = hjAt(r, Math.min(r.len, g.s + (hw ? 30 : 5))), hd = hjAt(r, Math.max(0, g.s - (hw ? 120 : 50))).hd;
-      m.jumpTo({ center: [c.lng, c.lat], zoom: hw ? 15.7 : 16.9, bearing: hd, pitch: 45 });
+      // 시내 확대 화면은 큰 지도(교차로 앞 17~17.2)보다 확실히 크게
+      m.jumpTo({ center: [c.lng, c.lat], zoom: hw ? 15.7 : 18.2, bearing: hd, pitch: 45 });
     } catch {}
     hjDarkApply(m);
   }
@@ -9333,22 +9384,25 @@
     J.car.setLngLat([hj.dp.lng, hj.dp.lat]); J.car.setRotation(hj.dp.hd);
   }
   // 🎨 고속도로 갈라짐 그림: 아래에서 위로 멀어지는 차로들. 가는 차로 무리는 갈라지는 쪽으로 휘고, 나머지는 본선으로 곧게.
-  //   차로 수·가는 차로는 TomTom 차로 정보(g.lanes)가 있으면 그것으로, 없으면 4차로 중 갈라지는 쪽 2차로
+  //   차로 수·가는 차로는 TomTom 차로 정보(g.lanes)가 있을 때만. 없으면 차로 수를 짐작하지 않고
+  //   본선(회색)과 빠지는 길(유도선 색) 두 갈래만 (gen: 차선·차로 수 없이 갈라지는 방향과 색만)
   function hjJvIll(r, g) {
     const box = hj.el.querySelector('.hj-jvi'); if (!box) return;
     const k = hjIc(g.type), side = /l$/.test(k) ? 'L' : 'R', dk = hjDarkNow();
     const cg = hjLaneSide(g) ? hjCgl(r, g) : '', col = cg ? CGL_CSS[cg] : '#2f7bff';
     const dir = ((g.txt || '').match(/^(.+?)\s*(방면|방향)으로/) || [])[1] || '';
     const word = (dir.split(/[\s,·]+/).filter(Boolean)[0] || g.name || '').replace(/(IC|JC|TG)$/, '').slice(0, 5);
-    const Ln = g.lanes; let N, take;
+    const Ln = g.lanes; let N, take, gen = false;
     if (Ln && Ln.n >= 2 && Ln.use.length && Ln.use.length < Ln.n) { N = Math.min(8, Ln.n); take = new Set(Ln.use.filter(i => i < N)); }
-    else { N = 4; take = new Set(side === 'R' ? [2, 3] : [0, 1]); }
+    else { gen = true; N = 2; take = new Set([side === 'R' ? 1 : 0]); }
     if (!take.size) take = new Set([side === 'R' ? N - 1 : 0]);
     const B = [...Array(N).keys()].filter(i => take.has(i)), M = [...Array(N).keys()].filter(i => !take.has(i));
     const wb = 270 / N, Y = 210, f = n => n.toFixed(1);
-    const top = i => { // 차로 i의 위쪽 [왼쪽 x, 오른쪽 x, y]
-      if (take.has(i)) { const j = B.indexOf(i), w = 19, c = side === 'R' ? 262 : 38, x = c - B.length * w / 2 + j * w; return [x, x + w, 64]; }
-      const j = M.indexOf(i), w = 15, c = side === 'R' ? 120 : 180, x = c - M.length * w / 2 + j * w; return [x, x + w, 36];
+    // 차로 i의 위쪽 [왼쪽 x, 오른쪽 x, y] (두 갈래 그림은 길 하나씩이라 넓게)
+    //   빠지는 쪽은 안쪽(230·70)에: 세로 화면 틀은 양옆이 잘려 가운데 약 200만 보임
+    const top = i => {
+      if (take.has(i)) { const j = B.indexOf(i), w = gen ? 36 : 19, c = side === 'R' ? 230 : 70, x = c - B.length * w / 2 + j * w; return [x, x + w, 64]; }
+      const j = M.indexOf(i), w = gen ? 32 : 15, c = side === 'R' ? 120 : 180, x = c - M.length * w / 2 + j * w; return [x, x + w, 36];
     };
     const edge = (xb, xt, yt) => `C${f(xb)} 150 ${f(xt)} ${yt + 52} ${f(xt)} ${yt}`;
     const road = dk ? '#3d424b' : '#5b5f66', sky = dk ? '#1a2532' : '#cfe3f3', gr = dk ? '#1d2a21' : '#bcd9a0';
@@ -9360,13 +9414,15 @@
       const solidL = i === 0 || take.has(i) !== take.has(i - 1), solidR = i === N - 1 || take.has(i) !== take.has(i + 1);
       if (solidL) lines += `<path d="M${f(x0)} ${Y} ${edge(x0, t0, yt)}" stroke="#fff" stroke-width="2.4" fill="none"/>`;
       lines += `<path d="M${f(x1)} ${Y} ${edge(x1, t1, yt)}" stroke="#fff" stroke-width="${solidR ? 2.4 : 2}" fill="none"${solidR ? '' : ' stroke-dasharray="11 9"'}/>`;
-      if (take.has(i)) { // 가는 차로 가운데 ^ 표시 두 개
+      if (take.has(i)) { // 가는 차로 가운데 ^ 표시 두 개 (아래 방면 글씨와 안 겹치게 조금 위에)
         const cx = (x0 + x1) / 2, ct = (t0 + t1) / 2, bz = t => { const u = 1 - t; return [u * u * u * cx + 3 * u * u * t * cx + 3 * u * t * t * ct + t * t * t * ct, u * u * u * Y + 3 * u * u * t * 150 + 3 * u * t * t * (yt + 52) + t * t * t * yt]; };
-        for (const t of [0.42, 0.68]) { const [px, py] = bz(t), s = 7 * (1 - t * 0.6); marks += `<path d="M${f(px - s)} ${f(py + s * 0.7)} L${f(px)} ${f(py - s * 0.5)} L${f(px + s)} ${f(py + s * 0.7)}" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`; }
+        for (const t of [0.52, 0.78]) { const [px, py] = bz(t), s = (gen ? 12 : 7) * (1 - t * 0.6); marks += `<path d="M${f(px - s)} ${f(py + s * 0.7)} L${f(px)} ${f(py - s * 0.5)} L${f(px + s)} ${f(py + s * 0.7)}" stroke="#fff" stroke-width="${gen ? 3.6 : 2.6}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`; }
       }
     }
-    const bx = B.reduce((a, i) => a + 15 + (i + 0.5) * wb, 0) / B.length, fs = Math.max(15, Math.min(24, wb * B.length / Math.max(2, word.length) * 0.9));
-    const txt = word ? `<text x="${f(bx)}" y="198" text-anchor="middle" font-size="${f(fs)}" font-weight="800" fill="#fff" stroke="rgba(0,0,0,.35)" stroke-width="3" paint-order="stroke">${esc(word)}</text>` : '';
+    // 방면 글씨: 세로 화면 틀에 보이는 가운데(약 56~244) 안에 다 들어가게, 아래 왼쪽 거리 칸(○○m)보다 위에
+    const fs = Math.max(14, Math.min(22, wb * B.length / Math.max(2, word.length) * 0.9, 170 / Math.max(1, word.length))), tw = fs * word.length * 1.02;
+    const bx = Math.min(244 - tw / 2, Math.max(56 + tw / 2, B.reduce((a, i) => a + 15 + (i + 0.5) * wb, 0) / B.length));
+    const txt = word ? `<text x="${f(bx)}" y="170" text-anchor="middle" font-size="${f(fs)}" font-weight="800" fill="#fff" stroke="rgba(0,0,0,.35)" stroke-width="3" paint-order="stroke">${esc(word)}</text>` : '';
     box.innerHTML = `<svg viewBox="0 0 300 210" preserveAspectRatio="xMidYMid slice"><rect width="300" height="40" fill="${sky}"/><rect y="38" width="300" height="172" fill="${gr}"/>${lanes}${lines}${marks}${txt}</svg>`;
   }
   // ↩ 유턴할 곳: 도로 위에 U자 화살표 (1km 안 · 지나면 사라짐). 진행 방향으로 눕혀서 지도와 같이 돎
@@ -9525,15 +9581,28 @@
     const A = zoneAll();
     if (!A) { zoneLoad().then(() => { if (hj.on) hjPaint(); }, () => {}); return null; }
     hjGrid(r);
+    if (!r.zpGo) zpRoute(r).catch(() => {}); // 🚸 경로가 지나는 시군구의 보호구역 모양 (받으면 r.zone을 비워 다시 계산)
     const b = r.box, out = [];
     for (const k of ['kid', 'old', 'bump', 'acc']) {
       const [mx, rad] = HJ_ZR[k];
       for (const p of A[k]) {
         if (p.lng < b[0] || p.lng > b[2] || p.lat < b[1] || p.lat > b[3]) continue;
         const o = hjSnap(r, p.lat, p.lng, mx); if (!o) continue;
+        if ((k === 'kid' || k === 'old') && zpCovered(p.lat, p.lng)) continue; // 실제 모양 자료가 있는 곳은 그걸로
         const half = rad ? Math.sqrt(Math.max(0, rad * rad - o.d * o.d)) : 0, hw = hjHwAt(r, o.s);
         if (hw && k !== 'acc') continue; // 고속도로 위는 보호구역·방지턱 없음
         out.push({ k, t: p.t, s: o.s, s0: Math.max(0, o.s - half), s1: o.s + half, key: k + ':' + p.lat.toFixed(4) + ',' + p.lng.toFixed(4) });
+      }
+    }
+    // 🚸 실제 모양: 경로가 모양 안을 지나는 구간 그대로 (모양 없이 점만 있는 곳은 예전처럼 300m 원)
+    for (const list of ZP.mem.values()) for (const z of list) {
+      const [la, ln] = z.c; if (ln < b[0] - 0.01 || ln > b[2] + 0.01 || la < b[1] - 0.01 || la > b[3] + 0.01) continue;
+      if (z.ring) {
+        zpSpans(r, z).forEach(([s0, s1], i) => { const s = (s0 + s1) / 2; if (!hjHwAt(r, s)) out.push({ k: z.k, t: z.t, s, s0, s1: Math.max(s1, s0 + 10), key: 'zp:' + z.id + ':' + i }); });
+      } else {
+        const [mx, rad] = HJ_ZR[z.k], o = hjSnap(r, la, ln, mx); if (!o || hjHwAt(r, o.s)) continue;
+        const half = Math.sqrt(Math.max(0, rad * rad - o.d * o.d));
+        out.push({ k: z.k, t: z.t, s: o.s, s0: Math.max(0, o.s - half), s1: o.s + half, key: 'zp:' + z.id });
       }
     }
     out.sort((a, c) => a.s0 - c.s0);
@@ -9586,8 +9655,26 @@
     const rad = hd * Math.PI / 180, sn = Math.sin(rad), cs = Math.cos(rad), kx = 111320 * Math.cos(f.lat * Math.PI / 180), ky = 110540;
     const cy = Math.floor(f.lat * 100), cx = Math.floor(f.lng * 100);
     let best = null;
+    const zc = zpCell(f.lat, f.lng); if (S.zpc !== zc) { S.zpc = zc; zpNeedAt(f.lat, f.lng).catch(() => {}); } // 🚸 이 시군구 보호구역 모양 (2km 칸이 바뀔 때)
+    // 🚸 실제 모양: 지금 안이면 '안', 진행 방향 300m 안에 들어가면 남은 거리
+    for (const z of zpNear(f.lat, f.lng, 1)) {
+      if (!hj.zCat[z.k]) continue;
+      let m = null, inside = false;
+      if (z.ring) {
+        if (zpIn(z, f.lat, f.lng)) { inside = true; m = 0; }
+        else for (let a = 10; a <= 300; a += 10) if (zpIn(z, f.lat + a * cs / ky, f.lng + a * sn / kx)) { m = a; break; }
+      } else {
+        const dx = (z.lng - f.lng) * kx, dy = (z.lat - f.lat) * ky, al = dx * sn + dy * cs, lt = dx * cs - dy * sn, d = Math.hypot(dx, dy);
+        if (d < 300 && al > -150) { inside = true; m = 0; } else if (d < 600 && al > 0 && Math.abs(lt) < 300) m = d - 300;
+      }
+      if (m == null) continue;
+      if (!best || m < best.m) best = { k: z.k, t: z.t, m, inside };
+      const key = 'zp:' + z.id, sd = zs.get(key);
+      if (!sd || now - sd > 600000) { zs.set(key, now); hjZoneSay(hjZoneTxt(z, m)); }
+    }
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of A.grid.get((cy + i) + ',' + (cx + j)) || []) {
       if (!hj.zCat[p.k]) continue;
+      if ((p.k === 'kid' || p.k === 'old') && zpCovered(p.lat, p.lng)) continue; // 실제 모양 자료가 있는 곳은 위에서
       const dx = (p.lng - f.lng) * kx, dy = (p.lat - f.lat) * ky, al = dx * sn + dy * cs, lt = dx * cs - dy * sn, d = Math.hypot(dx, dy);
       let m = null, inside = false;
       if (p.k === 'kid' || p.k === 'old') { if (d < 300 && al > -150) { inside = true; m = 0; } else if (d < 600 && al > 0 && Math.abs(lt) < 300) m = d - 300; }
@@ -9601,6 +9688,159 @@
     hj.zNow = best;
   }
   function hjZoneReset(keep) { hj.zNow = null; if (!keep || !hj.zSaid) hj.zSaid = new Set(); }
+  // ---------- 🚸 보호구역 실제 모양 (경찰청_전국 보호구역 현황, 공공데이터포털 15142010) ----------
+  //   시군구마다 한 번 받아 30일 기억 (휴대폰). 구역 모양(도로 면) 안으로 경로가 들어가는 곳부터 '보호구역'
+  //   자료가 있는 곳 근처 2km는 예전 점(시설에서 300m 원)을 안 씀. 자료가 없는 곳은 예전 그대로
+  //   시군구 코드는 카카오가 주는 지금 코드 (광주는 전남광주통합특별시라 12xxx: 광산구 12330 · 북구 12300. 예전 29xxx로는 0건)
+  const ZP = { mem: new Map(), busy: new Set(), fail: new Map(), grid: null, sggAt: null, gBusy: new Set() };
+  const ZP_KEY = 'hj.zp.', ZP_IDX = 'hj.zpIdx', ZP_MAX = 30;
+  // 좌표계 EPSG:5181 (GRS80 · 중부원점 38°N 127°E · 200000/500000) → 위도·경도
+  function zpTm(x, y) {
+    const a = 6378137, f = 1 / 298.257222101, e2 = f * (2 - f), lat0 = 38 * Math.PI / 180, lon0 = 127 * Math.PI / 180;
+    const A0 = 1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 ** 3 / 256, A2 = 3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * e2 ** 3 / 1024, A4 = 15 * e2 * e2 / 256 + 45 * e2 ** 3 / 1024, A6 = 35 * e2 ** 3 / 3072;
+    const Mf = p => a * (A0 * p - A2 * Math.sin(2 * p) + A4 * Math.sin(4 * p) - A6 * Math.sin(6 * p));
+    const mu = (Mf(lat0) + (y - 500000)) / (a * A0), e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+    const p1 = mu + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * Math.sin(2 * mu) + (21 * e1 * e1 / 16 - 55 * e1 ** 4 / 32) * Math.sin(4 * mu) + (151 * e1 ** 3 / 96) * Math.sin(6 * mu) + (1097 * e1 ** 4 / 512) * Math.sin(8 * mu);
+    const ep2 = e2 / (1 - e2), s = Math.sin(p1), c = Math.cos(p1), t = Math.tan(p1), C1 = ep2 * c * c, T1 = t * t;
+    const N1 = a / Math.sqrt(1 - e2 * s * s), R1 = a * (1 - e2) / (1 - e2 * s * s) ** 1.5, D = (x - 200000) / N1;
+    const lat = p1 - (N1 * t / R1) * (D * D / 2 - (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ep2) * D ** 4 / 24 + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ep2 - 3 * C1 * C1) * D ** 6 / 720);
+    const lon = lon0 + (D - (1 + 2 * T1 + C1) * D ** 3 / 6 + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * D ** 5 / 120) / c;
+    return [lat * 180 / Math.PI, lon * 180 / Math.PI];
+  }
+  // 받은 한 줄 → [종류(1 어린이 2 노인 3 장애인), 번호, 모양들[[위도×1e5, 경도×1e5, 차이…]], 점들[[위도×1e5, 경도×1e5]]]
+  function zpRow(it) {
+    if (!it || it.useYn === 'N') return null;
+    const ty = +it.fcltTypeCd; if (!(ty >= 1 && ty <= 3)) return null;
+    const wkt = String(it.fturGeomVl || ''), polys = [], pts = [];
+    const ll = s => s.trim().split(/\s*,\s*/).map(v => { const [x, y] = v.split(/\s+/).map(Number); const [la, ln] = zpTm(x, y); return [Math.round(la * 1e5), Math.round(ln * 1e5)]; }).filter(p => isFinite(p[0]) && isFinite(p[1]));
+    for (const m of wkt.matchAll(/\(\(\s*([-\d.,\s]+?)\s*\)/g)) { // 모양의 바깥 테두리만 (구멍은 무시)
+      const ring = ll(m[1]); if (ring.length >= 3) { const e = [ring[0][0], ring[0][1]]; for (let i = 1; i < ring.length; i++) e.push(ring[i][0] - ring[i - 1][0], ring[i][1] - ring[i - 1][1]); polys.push(e); } else pts.push(...ring);
+    }
+    if (!polys.length && !pts.length) for (const m of wkt.matchAll(/POINT\s*\(\s*([-\d.\s]+?)\s*\)/g)) pts.push(...ll(m[1]));
+    if (!polys.length && !pts.length) return null;
+    return [ty, String(it.ptznMngNo || ''), polys, polys.length ? [] : pts.slice(0, 1)];
+  }
+  // 기억해 둔 줄 → 쓰기 좋은 모양 { k, t, id, ring: [[위도, 경도]…], box, c } / 점 { k, t, id, lat, lng }
+  function zpUnpack(rows) {
+    const out = [];
+    for (const [ty, id, polys, pts] of rows || []) {
+      const k = ty === 1 ? 'kid' : 'old', t = ty === 3 ? 2 : 1;
+      polys.forEach((e, n) => {
+        const ring = []; let la = e[0], ln = e[1]; ring.push([la / 1e5, ln / 1e5]);
+        for (let i = 2; i + 1 < e.length; i += 2) { la += e[i]; ln += e[i + 1]; ring.push([la / 1e5, ln / 1e5]); }
+        let a0 = 90, a1 = -90, b0 = 180, b1 = -180, sa = 0, sb = 0;
+        for (const [y, x] of ring) { a0 = Math.min(a0, y); a1 = Math.max(a1, y); b0 = Math.min(b0, x); b1 = Math.max(b1, x); sa += y; sb += x; }
+        out.push({ k, t, id: id + '#' + n, ring, box: [b0, a0, b1, a1], c: [sa / ring.length, sb / ring.length] });
+      });
+      for (const [y, x] of pts) out.push({ k, t, id, lat: y / 1e5, lng: x / 1e5, c: [y / 1e5, x / 1e5] });
+    }
+    return out;
+  }
+  function zpIdx() { return store.get(ZP_IDX, {}, isObj); }
+  function zpSave(sgg, rows) {
+    const day = Math.round(Date.now() / 86400000), idx = zpIdx();
+    idx[sgg] = day;
+    const ks = Object.keys(idx).sort((a, b) => idx[a] - idx[b]);
+    while (ks.length > ZP_MAX) { const o = ks.shift(); delete idx[o]; try { localStorage.removeItem(ZP_KEY + o); } catch {} }
+    for (let i = 0; i < 6; i++) {
+      try { localStorage.setItem(ZP_KEY + sgg, JSON.stringify([day, rows])); break; }
+      catch { const o = ks.find(x => x !== sgg); if (!o) break; ks.splice(ks.indexOf(o), 1); delete idx[o]; try { localStorage.removeItem(ZP_KEY + o); } catch {} } // 휴대폰 저장 공간이 차면 오래된 시군구부터 지움
+    }
+    store.set(ZP_IDX, idx);
+  }
+  function zpCached(sgg) {
+    try { const v = JSON.parse(localStorage.getItem(ZP_KEY + sgg) || 'null'); if (Array.isArray(v) && Date.now() / 86400000 - v[0] < 30) return v[1]; } catch {}
+    return null;
+  }
+  function zpPut(sgg, rows) {
+    ZP.mem.set(sgg, zpUnpack(rows)); ZP.grid = null;
+    if (hj.r) hj.r.zone = null; // 경로 위 보호구역을 다시 계산
+  }
+  // 시군구 하나: 기억 → 없으면 받기 (1000개씩 여러 쪽). 실패하면 10분 뒤에 다시
+  async function zpLoad(sgg) {
+    if (!/^\d{5}$/.test(sgg) || ZP.mem.has(sgg) || ZP.busy.has(sgg) || Date.now() - (ZP.fail.get(sgg) || 0) < 600000) return;
+    const c = zpCached(sgg); if (c) { zpPut(sgg, c); return; }
+    ZP.busy.add(sgg);
+    try {
+      const rows = [];
+      for (let pg = 1; pg <= 8; pg++) {
+        const { r, j } = await fetchJson(`https://apis.data.go.kr/1320000/safetyzonedtlinfo/getdtllist?serviceKey=${encodeURIComponent(DEFAULT_EV_KEY)}&sggCd=${sgg}&numOfRows=1000&pageNo=${pg}`, {}, 20000);
+        const R = j && j.response, code = R && R.header && R.header.resultCode;
+        if (code === 'ERR_03') break; // 이 시군구는 자료 없음 (광주 등)
+        if (!r.ok || code !== '00') throw new Error('zone ' + (code || r.status));
+        const items = [].concat((R.body && R.body.items && R.body.items.item) || []);
+        for (const it of items) { const x = zpRow(it); if (x) rows.push(x); }
+        if (items.length < 1000 || pg * 1000 >= (+R.body.totalCount || 0)) break;
+      }
+      zpSave(sgg, rows); zpPut(sgg, rows);
+    } catch { ZP.fail.set(sgg, Date.now()); }
+    finally { ZP.busy.delete(sgg); }
+  }
+  // 이 자리의 시군구 코드 (카카오 좌표 → 법정동 코드 앞 5자리) · 약 2km 칸마다 한 번, 휴대폰에 기억
+  const zpCell = (lat, lng) => Math.floor(lat * 50) + ',' + Math.floor(lng * 50);
+  async function zpSgg(lat, lng) {
+    const G = ZP.sggAt || (ZP.sggAt = store.get('hj.zpG', {}, isObj)), ck = zpCell(lat, lng);
+    if (G[ck]) return G[ck];
+    if (ZP.gBusy.has(ck)) return null;
+    ZP.gBusy.add(ck);
+    try {
+      const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/local/geo/coord2regioncode.json?x=${lng.toFixed(5)}&y=${lat.toFixed(5)}`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 8000);
+      const d = r.ok && j && (j.documents || []).find(x => x.region_type === 'B');
+      const s = d && String(d.code || '').slice(0, 5); if (!/^\d{5}$/.test(s || '')) return null;
+      G[ck] = s; const ks = Object.keys(G); if (ks.length > 3000) delete G[ks[0]];
+      store.set('hj.zpG', G);
+      return s;
+    } catch { return null; } finally { ZP.gBusy.delete(ck); }
+  }
+  async function zpNeedAt(lat, lng) { const s = await zpSgg(lat, lng); if (s) await zpLoad(s); }
+  // 경로: 고속도로가 아닌 곳을 3km마다 + 출발·도착 (같은 2km 칸은 한 번만)
+  async function zpRoute(r) {
+    if (r.zpGo) return; r.zpGo = true;
+    const cells = new Map();
+    for (let s = 0; s <= r.len + 2999; s += 3000) {
+      const x = Math.min(s, r.len); if (x > 0 && x < r.len && hjHwAt(r, x)) continue;
+      const p = hjAt(r, x), ck = zpCell(p.lat, p.lng); if (!cells.has(ck)) cells.set(ck, p);
+    }
+    for (const p of [...cells.values()].slice(0, 40)) { if (hj.r !== r) return; await zpNeedAt(p.lat, p.lng); }
+  }
+  // 받은 보호구역 모양을 1km 칸으로 묶음 (가까운 것만 보려고)
+  function zpGrid() {
+    if (ZP.grid) return ZP.grid;
+    const g = new Map();
+    for (const list of ZP.mem.values()) for (const z of list) { const k = Math.floor(z.c[0] * 100) + ',' + Math.floor(z.c[1] * 100); let l = g.get(k); if (!l) g.set(k, l = []); l.push(z); }
+    return ZP.grid = g;
+  }
+  function zpNear(lat, lng, n) {
+    const g = zpGrid(), cy = Math.floor(lat * 100), cx = Math.floor(lng * 100), out = [];
+    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const l = g.get((cy + i) + ',' + (cx + j)); if (l) out.push(...l); }
+    return out;
+  }
+  // 예전 점 자료를 안 써도 되는 곳 (새 자료가 2km 안에 있음)
+  const zpCovered = (lat, lng) => zpNear(lat, lng, 2).length > 0;
+  // 점이 모양 안(또는 테두리 6m 안)인지
+  function zpIn(z, lat, lng) {
+    const b = z.box; if (lng < b[0] - 1e-4 || lng > b[2] + 1e-4 || lat < b[1] - 1e-4 || lat > b[3] + 1e-4) return false;
+    const R = z.ring; let ins = false;
+    for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [yi, xi] = R[i], [yj, xj] = R[j]; if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) ins = !ins; }
+    if (ins) return true;
+    const kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540;
+    for (let i = 0, j = R.length - 1; i < R.length; j = i++) {
+      const ax = (R[j][1] - lng) * kx, ay = (R[j][0] - lat) * ky, bx = (R[i][1] - lng) * kx, by = (R[i][0] - lat) * ky, dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+      const t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0; if (Math.hypot(ax + t * dx, ay + t * dy) < 6) return true;
+    }
+    return false;
+  }
+  // 경로가 이 모양 안을 지나는 구간들 [[s0, s1]…]
+  function zpSpans(r, z) {
+    const o = hjSnap(r, z.c[0], z.c[1], 500); if (!o) return [];
+    const out = []; let a = null, last = -1;
+    for (let s = Math.max(0, o.s - 600); s <= Math.min(r.len, o.s + 600); s += 6) {
+      const p = hjAt(r, s);
+      if (zpIn(z, p.lat, p.lng)) { if (a == null || s - last > 20) { if (a != null) out.push([a, last]); a = s; } last = s; }
+    }
+    if (a != null) out.push([a, last]);
+    return out;
+  }
   // ---------- 🔀 더 빠른 길 (5분마다 새 경로를 받을 때 대안 경로도): 물어보고 바꿈 ----------
   //   5분 이상 · 남은 시간의 5% 이상 빠를 때만. 도착 10분 전이나 안내 지점 1km 안·말하는 중이면 미뤘다가. 15분 안에는 5분 더 빨라져야 다시
   function hjFastAsk(c) {
@@ -9714,6 +9954,7 @@
     let b = hjNear(r, x, y, hjIdx(r, hj.s - 300), hjIdx(r, hj.s + 3000) + 1);
     if (!b || b.d > 60) { const g = hjNear(r, x, y, hjIdx(r, hj.s - 300), r.n); if (g && g.d < 30) b = g; } // 크게 건너뛰는 것은 앞쪽만
     const lim = Math.max(30, Math.min(f.acc, 50) * 1.2);
+    hjSideCheck(f, b, r, now); hjWrongWay(f, b, r, now); // 🔄 출발할 때 도로 왼편 · 반대 방향으로 감 → 방향을 넣어 다시 찾음
     const still = hjStill(f, now); // 🅿 멈춰 있음: GPS가 오차 안에서만 흔들림
     // 🅿 경로에 들어가기 전(주차장·아파트 단지 안): 경로는 가까운 큰 도로에서 시작하므로 차는 실제 자리에 그리고 경로 시작점까지 점선.
     //   경로 위(12m 안팎)에 올라서면 그때부터 경로를 따라감. 그동안은 '벗어남'으로 보지 않음 (400m 넘게 멀어지면 다시 찾기)
@@ -9796,13 +10037,54 @@
     hjParkCheck(); hjTollCheck(); hjFastPend(); ttPump(); ttJunc(); hjRedChk();
     hjPaint();
   }
-  // 경로 받기. why: start 처음 / off 벗어남 / upd 5분마다 / back 앱으로 돌아옴
-  async function hjRoute(why) {
+  // 🔄 경로를 받을 때 넣을 진행 방향: 달리는 중이면 GPS 방향, 서 있으면 15분 안에 차로(시속 15km 넘게) 달려와 이 자리(40m 안)에 선 마지막 방향. 모르면 null
+  function hjStartHd(f) {
+    if (f.hd != null && isFinite(f.hd) && (f.spd || 0) > 10) return f.hd;
+    const P = trk.pts, now = Date.now(), near = p => kmBetween(p.lat, p.lng, f.lat, f.lng) * 1000 <= 40;
+    let i = P.length - 1;
+    while (i >= 0 && near(P[i])) i--; // 이 자리에 와 있던 점들은 건너뜀
+    if (i < 0 || i + 1 >= P.length) return null;
+    const a = P[i], b = P[i + 1];
+    if (now - b.t > 15 * 60000 || b.t - a.t > 30000 || a.acc > 30 || b.acc > 30) return null;
+    const m = kmBetween(a.lat, a.lng, b.lat, b.lng) * 1000; if (m < 15 || m / ((b.t - a.t) / 1000) * 3.6 < 15) return null; // 걸어서 온 것은 안 씀
+    const ky = Math.cos(f.lat * Math.PI / 180);
+    return (Math.atan2((f.lng - a.lng) * ky, f.lat - a.lat) * 180 / Math.PI + 360) % 360;
+  }
+  // 🔄 출발할 때 도로 왼편(반대편 차로)인가: 경로를 받은 뒤 15초 동안, 서 있거나 천천히 갈 때 GPS(오차 10m 안)가
+  //   경로 선보다 왼쪽으로 평균 8m 넘게(마지막 3번 모두 5m 넘게) 떨어져 있으면 반대 방향을 넣어 바로 다시 찾음 (유턴 또는 다른 길)
+  function hjSideCheck(f, b, r, now) {
+    const S = hj.side; if (!S || S.r !== r || S.done) return;
+    if (now - S.t0 > 15000 || hj.s > 60 || (f.dev || 0) > 12) { S.done = true; return; }
+    if (!b || f.acc > 10 || b.d > 40) return;
+    const a = hjAt(r, b.s), rad = a.hd * Math.PI / 180, dx = (f.lng - a.lng) * r.kx, dy = (f.lat - a.lat) * r.ky;
+    S.v.push(Math.sin(rad) * dy - Math.cos(rad) * dx); // + 왼쪽 · - 오른쪽 (m)
+    if (S.v.length < 3) return;
+    const L = S.v.slice(-5), avg = L.reduce((x, y) => x + y, 0) / L.length;
+    if (avg >= 8 && S.v.slice(-3).every(v => v >= 5) && !hj.busy && !hj.arrived) { S.done = true; hj.wrongAt = now; hjRoute('side', (a.hd + 180) % 360); }
+    else if (S.v.length >= 8) S.done = true;
+  }
+  // 🔄 경로 앞부분(600m 안)에서 경로와 반대쪽(120° 넘게)으로 움직임: 천천히(휴대폰 속도 6km/h)라도 2번 연속이면 지금 방향을 넣어 다시 찾음
+  //   (경로 시작 전 🅿 모드에서는 원래 400m 멀어져야 다시 찾았음)
+  function hjWrongWay(f, b, r, now) {
+    // 방향: 휴대폰이 준 방향, 없으면 10초 안에 움직인 자리(8m · 오차의 80% 넘게)로 계산
+    const P = hj.wwP, far = P && now - P.t < 10000;
+    let mh = f.hd != null && isFinite(f.hd) ? f.hd : null;
+    if (mh == null && far && kmBetween(P.lat, P.lng, f.lat, f.lng) * 1000 >= Math.max(8, f.acc * 0.8)) mh = (Math.atan2((f.lng - P.lng) * Math.cos(f.lat * Math.PI / 180), f.lat - P.lat) * 180 / Math.PI + 360) % 360;
+    if (mh != null || !far) hj.wwP = { lat: f.lat, lng: f.lng, t: now };
+    const ok = b && b.s < 600 && b.d <= 40 && mh != null && (f.dev || 0) >= 6 && f.acc <= 25 && hjAng(mh, hjAt(r, b.s).hd) > 120;
+    hj.wrongN = ok ? (hj.wrongN || 0) + 1 : mh == null && far ? hj.wrongN : 0; // 아직 덜 움직여 방향을 모르면 세던 것 그대로
+    // 30초에 한 번까지 (카카오가 방향을 무시하고 같은 길을 줘도 계속 다시 찾지 않게)
+    if (hj.wrongN >= 2 && now > hj.calm && now - hj.reAt > 4000 && now - (hj.wrongAt || 0) > 30000 && !hj.busy && !hj.arrived) { hj.wrongN = 0; hj.wrongAt = now; if (hj.side) hj.side.done = true; hjRoute('wrong', mh); }
+  }
+  // 경로 받기. why: start 처음 / off 벗어남 / upd 5분마다 / back 앱으로 돌아옴 / side 출발할 때 도로 왼편 / wrong 반대 방향으로 감
+  //   hd: 넣을 진행 방향 (side·wrong)
+  async function hjRoute(why, hd) {
     if (hj.busy || !hj.fix || !hj.on) return;
     hj.busy = true; hj.reAt = Date.now(); const run = hj.run, f = hj.fix, d = hj.dest;
     if (why === 'off') hjMsg('↺ 경로를 다시 찾는 중…');
+    if (why === 'side' || why === 'wrong') hjMsg('↺ 반대 방향이에요 · 경로를 다시 찾는 중…');
     try {
-      const ang = f.hd != null && isFinite(f.hd) && (f.spd || 0) > 10 ? `,angle=${Math.round(f.hd)}` : '';
+      const ah = hd != null && isFinite(hd) ? hd : hjStartHd(f), ang = ah != null ? `,angle=${Math.round(ah)}` : '';
       const o = hj.opt || { p: 'RECOMMEND', avoid: '', alt: 0 };
       const ask = why === 'upd' && hj.fastOn && !hj.via; // 5분마다: 대안 경로도 같이 받아 더 빠른 길이 있는지
       const { r, j } = await fetchJson(hjUrl(f, d, ang, o, o.alt > 0 || ask), { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 15000);
@@ -9844,6 +10126,7 @@
       // 시작·다시 찾음 알림을 먼저 말하고, 바로 앞 안내는 그 뒤에 이어서
       if (why === 'start') { hjMsg(''); hjStartSay(R, left); }
       else if (why === 'off') { hjMsg('✓ 새 경로로 안내해요', 2500); hjSay('경로를 다시 찾았습니다'); hj.qUntil = Date.now() + 1500; }
+      else if (why === 'side' || why === 'wrong') { hjMsg('✓ 🔄 지금 방향으로 새 경로를 안내해요', 3000); hjSay('반대 방향이라 경로를 다시 찾았습니다'); hj.qUntil = Date.now() + 1500; }
       else if (why === 'fast') { hjMsg('✓ 🔀 빠른 길로 바꿨어요', 3000); hjSay(`빠른 길로 안내합니다. 목적지까지 ${fmtMin(left / 60)}입니다`); hj.qUntil = Date.now() + 1500; }
       else if (why === 'park') { hjMsg(`✓ 🅿 ${hj.dest.q}(으)로 안내해요`, 3000); hjSay('주차장으로 안내합니다'); hj.qUntil = Date.now() + 1500; }
       else if (why === 'via') { hjMsg(`✓ 📍 ${hj.via ? hj.via.q : '경유지'} 들렀다 가는 경로예요`, 3500); hjSay(`경유지를 넣은 경로로 안내합니다. 목적지까지 ${fmtMin(left / 60)}입니다`); hj.qUntil = Date.now() + 1500; }
@@ -9957,8 +10240,9 @@
     else if (s1 <= s0 || Math.abs(s1 - s0 - x.len) > Math.max(60, x.len * 0.15)) return null;
     return [s0, s1];
   }
-  // 교차로 기억 (휴대폰): 안내 자리 좌표(약 10m) + 들어오는 방향(45°) → 차로 { dirs, use, fol } 또는 0(없음)
-  const ttCkKey = (r, g) => `${Math.round(g.lat * 1e4)},${Math.round(g.lng * 1e4)},${Math.round(hjAt(r, Math.max(0, g.s - 15)).hd / 45) % 8}`;
+  // 교차로 기억 (휴대폰): 안내 자리 좌표(약 10m) + 들어오는 방향(45°) + 나가는 방향(45°) → 차로 { dirs, use, fol } 또는 0(없음)
+  //   use(가는 차로)는 좌회전·직진·우회전마다 다르므로 나가는 방향까지 같아야 같은 것으로 씀 (예전 키는 안 맞아서 저절로 안 씀)
+  const ttCkKey = (r, g) => `${Math.round(g.lat * 1e4)},${Math.round(g.lng * 1e4)},${Math.round(hjAt(r, Math.max(0, g.s - 15)).hd / 45) % 8},${Math.round(hjAt(r, Math.min(r.len, g.s + 50)).hd / 45) % 8}`;
   function ttCache() { if (!tt.ck) tt.ck = store.get('hj.ttLn', {}, isObj); return tt.ck; }
   function ttCacheSet(k, v) {
     const c = ttCache(); c[k] = [v, Math.round(Date.now() / 86400000)];
@@ -9967,6 +10251,7 @@
   }
   function ttCacheGet(k) { const e = ttCache()[k]; return e && Date.now() / 86400000 - e[1] < 60 ? e[0] : undefined; } // 60일 지나면 다시 물음
   const HJ_TURN = /^(l|r|u|hl|hr|sl|sr)$/;
+  const HJ_TARW = { l: '←', r: '→', u: '↩', sl: '↖', sr: '↗', hl: '↙', hr: '↘' }; // 위 칸 '이어서' 작은 화살표
   // 받은 TomTom 자료 + 기억해 둔 교차로 차로를 경로 R에 얹음: R.lanes [{ s, dirs, use, fol, g }] · R.lims [{ s0, s1, kmh }] · R.tuns [{ s0, s1 }]
   function ttApply(R) {
     if (!R) return;
@@ -10120,7 +10405,8 @@
     const pk = hj.pk; if (!pk || pk.busy || !hj.fix) return;
     pk.busy = true; pk.err = ''; hjPaint();
     const run = hj.run, f = hj.fix, d = hj.dest;
-    const ang = f.hd != null && isFinite(f.hd) && (f.spd || 0) > 10 ? `,angle=${Math.round(f.hd)}` : '';
+    const ah = hjStartHd(f), ang = ah != null ? `,angle=${Math.round(ah)}` : '';
+    pk.ang = ah != null; // 방향을 넣어 받은 경로면 '도로 왼편' 확인은 안 함
     const H = { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } };
     const res = await Promise.allSettled(HJ_OPTS.map(o => fetchJson(hjUrl(f, d, ang, o, o.alt), H, 15000)));
     if (run !== hj.run || !hj.picking) return;
@@ -10320,6 +10606,7 @@
     hj.opt = x.opt; store.set('hj.opt', HJ_OPTS[x.oi].id); hj.prev = null;
     hj.picking = false; hjPickClear(); hj.el.classList.remove('pick');
     hj.follow = true; hj.lvl = 0;
+    hj.side = pk.ang ? null : { r: x.R, t0: Date.now(), v: [] }; // 🔄 방향 없이 받은 경로: 처음 몇 초 도로 왼편인지 봄
     hjUse(x.R, 'start', 0).then(() => { hjCam(true); hjPaint(); });
   }
   // 경로 고르기 [취소]: 안내·안전운전 중에 🔍로 새 목적지를 골랐으면 하던 것으로 돌아감, 아니면 닫기
@@ -10510,7 +10797,7 @@
     if (!navigator.geolocation) { vcToast('이 기기에서는 위치를 쓸 수 없어요'); return; }
     if (hj.on) hjEnd(true);
     hjBuild();
-    hj.run++; Object.assign(hj, { on: true, dest, r: null, fix: null, pos: null, s: 0, spd: [], dr: null, off: 0, busy: false, upAt: Date.now(), arrived: false, follow: true, lvl: 0, gpsAt: 0, calm: 0 });
+    hj.run++; Object.assign(hj, { on: true, dest, r: null, fix: null, pos: null, s: 0, spd: [], dr: null, off: 0, busy: false, upAt: Date.now(), arrived: false, follow: true, lvl: 0, gpsAt: 0, calm: 0, side: null, wrongN: 0, wrongAt: 0, wwP: null });
     hj.said.clear(); hj.lastM.clear(); hj.poiKey = null; hj.lmSaid = null;
     Object.assign(hj, { sec: null, secDone: new Set(), spdSaid: new Set(), overSaid: new Set(), tunSaid: new Set(), over: false, limNow: 0, camNow: null });
     Object.assign(tt, { geo: null, want: false, tries: 0 }); // 🛣 TomTom 자료는 안내마다 새로
@@ -10864,11 +11151,31 @@
   // 🏠 집: 지도(광주)의 HOME 자리 (삼능아파트). [📍 내 위치 | 🏠 집]으로 번갈아 고름, 고른 쪽은 기억
   // 광산구 신창로 20 삼능아파트 102동 (지도 HOME과 같은 자리)
   const HOME = { q: '집', addr: '광산구 신창로 20 삼능아파트 102동', lat: 35.186936, lng: 126.838014, st: 'ok' };
+  // ---------- 👤 사용자 (설정): HJ(처음) · DI · 기타. 사용자마다 🏠 집 · 🚗 광주 주소 (설정에서 고침) ----------
+  //   🎤 "집가자"·"광주가자"(그냥 "가자"·"출발"도), 검색 창 맨 위 🏠·🚗 줄, 오더 출발 🏠 집, 광주 지도의 🏠 집 건물이 이 주소를 따라감
+  //   (광주 지도의 매매단지 건물·순환도로 끝점은 그대로)
+  const USR_DEF = {
+    hj: { home: { name: '삼능아파트 102동', addr: '광산구 신창로 20 삼능아파트 102동', lat: 35.186936, lng: 126.838014 }, gj: { name: '엠플러스광주', addr: '서구 회재유통길 78', lat: 35.11343, lng: 126.85447, lot: true } },
+    di: { home: { name: '수완세영리첼아파트', addr: '광산구 풍영로 294-23', lat: 35.198946, lng: 126.817993 }, gj: { name: '수완세영리첼아파트', addr: '광산구 풍영로 294-23', lat: 35.198946, lng: 126.817993 } },
+    etc: { home: null, gj: null }
+  };
+  const USR_NM = { hj: 'HJ', di: 'DI', etc: '기타' };
+  let usr = USR_DEF[store.str('usr', 'hj')] ? store.str('usr', 'hj') : 'hj';
+  const usrAddr = () => store.get('usr.addr', {}, isObj); // 설정에서 고친 주소 { hj: { home, gj }, di: …, etc: … }
+  const usrGet = (u, k) => { const a = usrAddr()[u]; return a && k in a ? a[k] : USR_DEF[u][k]; };
+  const usrOk = p => !!(p && isFinite(p.lat) && isFinite(p.lng));
+  function usrApplyHome() {
+    const h = usrGet(usr, 'home'), ok = usrOk(h);
+    Object.assign(HOME, { addr: ok ? h.addr || h.name : '', lat: ok ? +h.lat : NaN, lng: ok ? +h.lng : NaN, name: ok ? h.name : '' });
+    window.HJ_HOME = ok ? { lat: +h.lat, lng: +h.lng, name: h.name } : null;
+    if (window.MapView && MapView.setHome) MapView.setHome(window.HJ_HOME);
+  }
+  usrApplyHome();
   // 처음은 🏠 집, 고른 쪽은 기억 (예전 'start' 값은 그때 기본이 내 위치였어서 안 씀)
   ord.start = ordUi0.src === 'me' ? 'me' : 'home';
   // 내 위치/집 → 오더 1 출발지: 'bus' 대중교통 / 'car' 차량 (기억)
   ord.meMode = ordUi0.meMode === 'car' ? 'car' : 'bus';
-  const startPt = () => ord.start === 'home' ? HOME : ord.me;
+  const startPt = () => ord.start === 'home' && finite(+HOME.lat) && finite(+HOME.lng) ? HOME : ord.me; // 👤 집 주소가 비어 있으면 내 위치
   // 오더 1 출발지가 광주일 때만 [내 위치|집] 줄: 주소 칸 글자 + 카카오가 찾은 주소로 판단 (경기도 광주시는 뺌)
   const isGwangju = p => {
     const s = [p.q, p.addr, p.gaddr].filter(Boolean).join(' ');
@@ -11423,6 +11730,56 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const isOshFav = p => placeList(OSH_FAV).some(f => placeKey(f) === placeKey(p));
   // 🚗 엠플러스광주: 지도(광주)의 🚗 자동차매매단지 자리 (서구 회재유통길 78). 🏠 집처럼 늘 있는 줄 (즐겨찾기 5개에 안 셈)
   const CARLOT = { q: '엠플러스광주', addr: '서구 회재유통길 78', lat: 35.11343, lng: 126.85447, st: 'ok' };
+  // 👤 사용자의 🚗 광주 주소 (HJ = 엠플러스광주 자동차매매단지 · DI = 수완세영리첼아파트 · 기타 = 직접)
+  function usrApplyLot() {
+    const g = usrGet(usr, 'gj'), ok = usrOk(g);
+    Object.assign(CARLOT, { q: ok ? g.name : '광주', addr: ok ? g.addr || '' : '', lat: ok ? +g.lat : NaN, lng: ok ? +g.lng : NaN, lot: !!(ok && g.lot) });
+  }
+  usrApplyLot();
+  const LOT_REAL = { ...USR_DEF.hj.gj, q: '엠플러스광주', st: 'ok' }; // 🎤 '매매단지 가자'는 사용자와 상관없이 진짜 매매단지
+  // 설정 화면: 👤 사용자 [HJ][DI][기타] + 고른 사용자의 🏠 집 · 🚗 광주 주소 (누르면 카카오 검색으로 고침)
+  const usrShort = s => String(s || '').replace(/^(전남광주통합특별시|광주광역시)\s+/, '');
+  function usrPaint() {
+    $$('#usrSeg button').forEach(b => b.classList.toggle('on', b.dataset.usr === usr));
+    const box = $('#usrAd'); if (!box) return;
+    const ed = usrPaint.ed, row = (k, ic, lb) => {
+      const p = usrGet(usr, k), ok = usrOk(p), own = usrAddr()[usr] && k in usrAddr()[usr];
+      if (ed && ed.k === k) return `<div class="usr-row ed"><b>${ic} ${lb}</b><div class="usr-q"><input id="usrQ" type="search" placeholder="아파트·상호·주소" enterkeyhint="search" autocomplete="off" value="${esc(ed.q || '')}"><button type="button" data-usra="find">찾기</button><button type="button" data-usra="x">취소</button></div>`
+        + `<div class="usr-l">${ed.busy ? '<i>찾는 중…</i>' : ed.err ? `<i>${esc(ed.err)}</i>` : (ed.list || []).map((x, i) => `<button type="button" data-usrp="${i}">${esc(x.q)}<small>${esc(usrShort(x.addr || x.road || ''))}</small></button>`).join('')}</div></div>`;
+      return `<div class="usr-row"><b>${ic} ${lb}</b><span>${ok ? `${esc(p.name)}<small>${esc(usrShort(p.addr || ''))}</small>` : '<em>비어 있음 · 고치기를 눌러 넣어 주세요</em>'}</span>`
+        + `<button type="button" data-usre="${k}">고치기</button>${own && USR_DEF[usr][k] ? `<button type="button" data-usrr="${k}" title="처음 주소로">↺</button>` : ''}${own && !USR_DEF[usr][k] && ok ? `<button type="button" data-usrr="${k}" title="지우기">✕</button>` : ''}</div>`;
+    };
+    box.innerHTML = row('home', '🏠', '집') + row('gj', '🚗', '광주');
+    if (ed) { const q = $('#usrQ'); if (q && !ed.busy && !ed.list) q.focus(); }
+  }
+  function usrSet(k, p) {
+    const A = usrAddr(); A[usr] = A[usr] || {};
+    if (p === undefined) delete A[usr][k]; else A[usr][k] = p;
+    store.set('usr.addr', A); usrApplyHome(); usrApplyLot(); usrPaint.ed = null; usrPaint();
+  }
+  async function usrFind() {
+    const ed = usrPaint.ed, q = ($('#usrQ') && $('#usrQ').value || '').trim(); if (!ed) return;
+    ed.q = q; if (q.length < 2) { ed.err = '두 글자 넘게 넣어 주세요'; ed.list = null; return usrPaint(); }
+    ed.busy = true; ed.err = ''; usrPaint();
+    try { ed.list = await kkSuggestMany([q]); if (!ed.list.length) ed.err = '찾지 못했어요'; } catch (e) { ed.err = (e && e.message) || '찾지 못했어요'; ed.list = null; }
+    ed.busy = false; if (usrPaint.ed === ed) usrPaint();
+  }
+  if ($('#usrSeg')) {
+    $('#usrSeg').addEventListener('click', e => {
+      const b = e.target.closest('[data-usr]'); if (!b) return;
+      usr = b.dataset.usr; store.set('usr', usr); usrPaint.ed = null; usrApplyHome(); usrApplyLot(); usrPaint();
+    });
+    $('#usrAd').addEventListener('click', e => {
+      const t = e.target.closest('button'); if (!t) return;
+      if (t.dataset.usre) { usrPaint.ed = { k: t.dataset.usre, q: '' }; return usrPaint(); }
+      if (t.dataset.usrr) return usrSet(t.dataset.usrr, USR_DEF[usr][t.dataset.usrr] ? undefined : null);
+      if (t.dataset.usra === 'x') { usrPaint.ed = null; return usrPaint(); }
+      if (t.dataset.usra === 'find') return usrFind();
+      if (t.dataset.usrp != null) { const x = usrPaint.ed && usrPaint.ed.list && usrPaint.ed.list[+t.dataset.usrp]; if (x) usrSet(usrPaint.ed.k, { name: x.q, addr: usrShort(x.addr || x.road || ''), lat: +x.lat, lng: +x.lng }); }
+    });
+    $('#usrAd').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'usrQ') { e.preventDefault(); usrFind(); } });
+    usrPaint();
+  }
   // 잠깐 즐겨찾기로 넣었던 '광주 자동차매매단지'는 빼고 표시도 지움 (위 줄로 바뀜)
   if (store.str('ord.favSeed') === '1') {
     store.set(OSH_FAV, placeList(OSH_FAV).filter(f => f.q !== '광주 자동차매매단지'));
@@ -11504,8 +11861,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else h += row('me', '📍', '내 위치', osh.meSt === 'load' ? '위치 찾는 중…' : osh.meSt ? esc(osh.meSt) : '지금 있는 곳의 주소로 찾기', '', 'me');
     if (q.length < 2) {
       h += `<div class="osh-h">⭐ 즐겨찾기 ${favs.length}/${OSH_MAX}</div>`;
-      h += row(add(HOME, 'home'), '🏠', '집', esc(HOME.addr));
-      h += row(add(CARLOT, 'home'), '🚗', esc(CARLOT.q), '자동차매매단지 · ' + esc(CARLOT.addr));
+      if (usrOk(HOME)) h += row(add(HOME, 'home'), '🏠', '집', esc(HOME.addr));
+      if (finite(CARLOT.lat) && finite(CARLOT.lng)) h += row(add(CARLOT, 'home'), '🚗', esc(CARLOT.q), (CARLOT.lot ? '자동차매매단지 · ' : '광주 · ') + esc(CARLOT.addr));
       favs.forEach(f => { const k = add(f, 'fav'); h += row(k, '★', nm(f), esc(f.addr), `<button data-odel="${k}" title="즐겨찾기에서 빼기">✕</button>`); });
       if (!favs.length) h += '<div class="osh-none">검색한 후보 오른쪽 ☆를 누르면 여기에 넣어져요 (5개까지).</div>';
       if (recent.length) {
@@ -11906,7 +12263,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-98'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-101'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

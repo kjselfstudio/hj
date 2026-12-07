@@ -4063,7 +4063,21 @@
     else setCam(fits[name]);
   }
 
+  // 🏠 집 건물: 설정 👤 사용자의 집 주소로 옮김 (app.js가 window.HJ_HOME = { lat, lng, name } · 바꾸면 MapView.setHome). 매매단지는 그대로
+  //   집 주소가 비어 있으면(기타) 건물을 지도 밖으로
+  const LM_HOME = LM.find(m => m.n === 'HOME');
+  function homeSet(h) {
+    if (!LM_HOME) return;
+    const ok = h && isFinite(h.lat) && isFinite(h.lng);
+    LM_HOME.at = ok ? [+h.lat, +h.lng] : [0, 0];
+    LM_HOME.card = { q: ok ? h.name || '' : '', title: ok ? '🏠 집 · ' + (h.name || '') : '🏠 집' };
+    if (!built) return;
+    for (const o of labels) if (o.lm === LM_HOME) { o.x = px(LM_HOME.at[1]); o.y = py(LM_HOME.at[0]); }
+    if (W) layout();
+  }
+  if ('HJ_HOME' in window) homeSet(window.HJ_HOME);
   window.MapView = {
+    setHome: h => homeSet(h),
     open(container, context) {
       if (!built) { box = container; ctx = context || {}; if (ctx.dir) dir = ctx.dir(); if (!D[cur]) cur = LAYERS.find(n => D[n]) || cur; build(); show(cur, false); idleBuild(); }
       else { if (ctx.dir) setDir(ctx.dir(), 'sync'); if (W) layout(); if (kk.on && kk.map) setTimeout(() => kk.map.relayout(), 0); } // 사고·정체 화면에서 고른 방향과 맞춤
