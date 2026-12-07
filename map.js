@@ -2998,11 +2998,12 @@
   }
   // 🧭 네비 내 주변: 간략 지도를 거치지 않게 카카오 지도 칸을 먼저 띄워 둠 (카카오 지도가 열리면 그 자리에 그대로)
   function kkPre() { if (!kk.el || kk.on) return; kk.el.hidden = false; kk.el.classList.remove('out'); root.classList.add('kkon'); }
-  function kkPreOff() { if (!kk.el || kk.on) return; kk.el.hidden = true; root.classList.remove('kkon'); }
+  function kkPreOff() { if (!kk.el || kk.on || kk.el.hidden) return; kk.el.hidden = true; root.classList.remove('kkon'); if (ctx.onKk) ctx.onKk(false); }
   function kkClose() {
     if (!kk.on) return;
     rvClose(); kkNearClear();
     kk.on = false; root.classList.remove('kkon'); kkPcHide();
+    if (ctx.onKk) ctx.onKk(false); // 앱: 쉬던 정체 받기를 다시
     kk.el.classList.add('out'); setTimeout(() => { if (!kk.on) kk.el.hidden = true; }, 230);
     const m = kk.map, c = m.getCenter(), lat = c.getLat(), lng = c.getLng(), mpp = kk.mpp1 * Math.pow(2, m.getLevel() - 1);
     // 보던 자리가 들어 있는 가장 좁은 지도로 (카카오에서 멀리 옮겼을 수도 있음)

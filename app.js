@@ -3436,7 +3436,9 @@
     if (state.mode === 'cctv' && !isMenuView() && !isHome() && route()) paintRouteIncidents(route());
   }
   // HJ네비 화면이 떠 있으면 ITS는 쉼 (네비는 카카오 교통정보. 끝나면 hjEnd가 다시 깨움)
-  function itsRest() { return typeof hj !== 'undefined' && !!(hj && hj.on && hj.el && !hj.el.hidden); }
+  // ITS 정체·사고 받기를 쉼: 🧭 HJ네비 화면이 떠 있을 때 · 🗺 카카오 지도를 보는 동안(간략 지도의 정체 색이 안 보임. 닫으면 mapOnKk가 다시 깨움)
+  //   navNear(🧭 네비 내 주변·카카오 지도 열기)는 지도를 열기 전부터 켜지므로 지도가 뜨는 순간에도 받지 않음
+  function itsRest() { return typeof hj !== 'undefined' && !!(hj && hj.on && hj.el && !hj.el.hidden) || !!navNear || state.mode === 'map' && !!document.querySelector('#mapBox .mv.kkon'); }
   // 받을 노선 (ITS 호출 줄이기): 정체 화면은 전부 · 지도는 보는 지역 노선(전국 지도면 전부, 🚦 끔이면 없음) · CCTV 경로 화면은 그 경로 노선 · 나머지는 사고 정보만
   function trafficRoads() {
     if (state.mode === 'jam') return jamOrder(mapOn() ? mapRegionRoads() : []);
@@ -4862,6 +4864,7 @@
     else if (window.MapView && MapView.rvBack && MapView.rvBack()) {} // 👁 로드뷰 (🚏 정류장 번호로 연 것도)
     else if ($('#oshSheet').classList.contains('show')) oshClose(true); // 네비 주소 검색 창
     else if ($('#sheet').classList.contains('show')) closeSheet(true);
+    else if (mapSheet.el && state.mode === 'map' && $('#mapBox .mv.kkon')) { if (!mapSheetBack()) mapSheetClose(true); } // 카카오 지도 위 충전소·휴게소 카드부터 닫음 (카카오 지도는 그대로)
     else if (navNear && state.mode === 'map' && !mapSheet.el) navNearBack(); // 🧭 네비 주변 찾기(카카오 지도) → 네비 검색 창
     else if (state.mode === 'map' && window.MapView && MapView.back && MapView.back()) {} // 지도 위 노선도 창·카카오 지도
     else if (mapSheet.el) { if (!mapSheetBack()) mapSheetClose(true); } // 레이더 창은 연 창으로 돌아감
@@ -12392,7 +12395,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-109'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-111'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -14476,6 +14479,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     onShow: (k, on) => { if (k === 'ev') { evMapOn = on; if (on) evNeed(); } else if (k === 'tf') { mapTfOn = on; if (on) { mapTrafficPaint(); mapQuick(); } } },
     restInfo: mapRestInfo, restFac: mapRestFac, facLoad: mapFacLoad, favs: mapFavs, favIds: mapFavIds, onFav: mapOnFav,
     kkFirst: () => navNear, // 🧭 네비 내 주변: 간략 지도 없이 카카오 지도부터
+    // 카카오 지도를 닫고 간략 지도로 돌아오면 쉬던 ITS 정체 받기를 다시 (10분 안 자료는 그대로 씀)
+    onKk: on => { if (!on) setTimeout(() => { if (mapOn()) { trafficTick(false); mapQuick(); } }, 300); },
     evCity: mapEvCity, evcText, onEvc: mapOnEvc, evNear: mapEvNear, // 도심 급속 충전소 (evNear: 카카오 지도 ⚡ 충전소 핀)
     onSendMe: sendMeOpen, // 도구 화면 📤 위치 보내기
     onSearch: () => oshOpenMap(), // 지도 🔍 장소 검색 (네비 주소 검색 창을 같이 씀)
