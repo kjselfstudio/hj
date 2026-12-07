@@ -4837,11 +4837,17 @@
   let bigEl = null, bigWatch = null; // ⛶ 크게 보기 중인 영상 칸 (bigOpen·bigClose는 아래 ⛶ 부분)
   const atHome = () => state.mode === 'cctv' && isHome();
   const overlayOpen = () => !!bigEl || !!(document.getElementById('bbMag') && !document.getElementById('bbMag').hidden) ||$('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el || !!(window.MapView && MapView.rvOpen && MapView.rvOpen()) || !!(hj && hj.on);
+  // 덫은 손으로 누른 직후(제스처)에 5칸까지 쌓아 둠: 크롬(안드로이드)은 손으로 누르지 않은 때(뒤로 가기 처리 중) 올린 기록의
+  // 바로 아래 칸을 뒤로 가기에서 건너뛰어서, 뒤로 가기를 연달아 누르면 앱이 닫혀 버림 (예: 충전소 카드 닫고 → 한 번 더 → 앱 닫힘).
+  // 그래서 뒤로 가기 처리 중에는 남은 덫이 있으면 새로 올리지 않고, 다 써서 없을 때만 한 칸 올림. 칸 번호: { trap: 1~5 }
+  const HIST_DEPTH = 5;
   function histSync() {
     if (trapBack) return; // 되돌리기가 끝나면(popstate) 다시 맞춤
-    const want = !atHome() || overlayOpen(), has = !!(history.state && history.state.trap);
-    if (want && !has) history.pushState({ trap: 1 }, '');
-    else if (!want && has) { trapBack = true; history.back(); }
+    const want = !atHome() || overlayOpen(), has = (history.state && +history.state.trap) || 0;
+    if (want) {
+      const ua = navigator.userActivation, top = !ua || ua.isActive ? HIST_DEPTH : 1;
+      for (let i = has; i < top; i++) history.pushState({ trap: i + 1 }, '');
+    } else if (has) { trapBack = true; history.back(); } // 칸이 여러 개면 popstate마다 한 칸씩 끝까지 치움
   }
   const histOverlay = histSync, histOverlayClosed = histSync; // 창이 열릴 때·화면에서 직접 닫았을 때
   window.addEventListener('popstate', () => {
@@ -12395,7 +12401,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-111'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-112'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
