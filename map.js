@@ -2900,7 +2900,7 @@
       // 누른 곳: 핀 + 가장 가까운 장소 카드 (🛣 로드뷰 길을 켠 동안은 그 자리 로드뷰)
       K.event.addListener(kk.map, 'click', e => kkOpt.rvl ? rvAt(e.latLng) : kkPick(e.latLng));
       // 도 단위가 보일 만큼(1px ≈ 250m 이상, 눈금 20km쯤) 줄이면 우리 지도로 (그보다 가까이는 카카오에서 마음껏)
-      K.event.addListener(kk.map, 'zoom_changed', () => { if (kk.on && kk.mpp1 * Math.pow(2, kk.map.getLevel() - 1) >= KK_BACK_MPP) { kkClose(); return; } kkRedoZoom(); });
+      K.event.addListener(kk.map, 'zoom_changed', () => { if (kk.on && !kk.lock && kk.mpp1 * Math.pow(2, kk.map.getLevel() - 1) >= KK_BACK_MPP) { kkClose(); return; } kkRedoZoom(); });
       kkLayer('sky', kkOpt.sky, true); kkLayer('tf', kkOpt.tf, true); // 켜 두었던 스카이뷰·교통
       K.event.addListener(kk.map, 'idle', () => { kkNbLayout(); if (kk.dragged) { kk.dragged = false; kkRedoCheck(); } }); // 주변 찾기 핀 이름표 다시 (겹치면 아이콘만)
       // 손으로 끈 것만 🔄 다시 찾기 판단 (찾기가 넓힌 것·◎·확대는 아님). idle이 늦거나 먼저 와도 놓치지 않게 dragend 뒤에도 한 번 더
@@ -4078,6 +4078,8 @@
   if ('HJ_HOME' in window) homeSet(window.HJ_HOME);
   window.MapView = {
     setHome: h => homeSet(h),
+    // 🧭 네비 검색의 내 주변(app.js navNearSet): 카카오 지도를 줄여도 간략 지도로 안 넘어감
+    navLock(on) { kk.lock = !!on; },
     open(container, context) {
       if (!built) { box = container; ctx = context || {}; if (ctx.dir) dir = ctx.dir(); if (!D[cur]) cur = LAYERS.find(n => D[n]) || cur; build(); show(cur, false); idleBuild(); }
       else { if (ctx.dir) setDir(ctx.dir(), 'sync'); if (W) layout(); if (kk.on && kk.map) setTimeout(() => kk.map.relayout(), 0); } // 사고·정체 화면에서 고른 방향과 맞춤

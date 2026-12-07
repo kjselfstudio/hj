@@ -4862,6 +4862,7 @@
     else if (window.MapView && MapView.rvBack && MapView.rvBack()) {} // 👁 로드뷰 (🚏 정류장 번호로 연 것도)
     else if ($('#oshSheet').classList.contains('show')) oshClose(true); // 네비 주소 검색 창
     else if ($('#sheet').classList.contains('show')) closeSheet(true);
+    else if (navNear && state.mode === 'map' && !mapSheet.el) navNearBack(); // 🧭 네비 주변 찾기(카카오 지도) → 네비 검색 창
     else if (state.mode === 'map' && window.MapView && MapView.back && MapView.back()) {} // 지도 위 노선도 창·카카오 지도
     else if (mapSheet.el) { if (!mapSheetBack()) mapSheetClose(true); } // 레이더 창은 연 창으로 돌아감
     else if (!atHome()) { state.mode = 'cctv'; state.view = 'home'; render(); } // 메인 화면으로
@@ -10884,6 +10885,7 @@
   async function hjStart(dest) {
     if (!dest || !isFinite(dest.lat) || !isFinite(dest.lng)) return;
     if (!navigator.geolocation) { vcToast('이 기기에서는 위치를 쓸 수 없어요'); return; }
+    if (navNear) { navNearSet(false); try { MapView.back(); } catch {} }
     if (hj.on) hjEnd(true);
     hjBuild();
     hj.run++; Object.assign(hj, { on: true, dest, r: null, fix: null, pos: null, s: 0, spd: [], dr: null, off: 0, busy: false, upAt: Date.now(), arrived: false, follow: true, lvl: 0, gpsAt: 0, calm: 0, side: null, wrongN: 0, wrongAt: 0, wwP: null, incInit: false, incT0: 0, incQ: null, incSaid: new Map(), incAhead: null });
@@ -10906,6 +10908,7 @@
   //   noFind: 🎤 "안전운전"이면 검색 칸 없이 안전운전만
   function hjNavOpen(noFind) {
     if (!navigator.geolocation) { vcToast('이 기기에서는 위치를 쓸 수 없어요'); return; }
+    if (navNear) { navNearSet(false); try { MapView.back(); } catch {} }
     if (hj.on) { if (!noFind) hjFindOpen(); else if (!hj.safe && !hj.r) hjSafe(); return; }
     hjBuild();
     hj.run++; Object.assign(hj, { on: true, dest: null, r: null, fix: null, pos: null, s: 0, spd: [], dr: null, off: 0, busy: false, upAt: Date.now(), arrived: false, follow: true, lvl: 0, gpsAt: 0, calm: 0, picking: false, pk: null, opt: null, menuOpen: !noFind });
@@ -10953,11 +10956,20 @@
   // 🚪 나가기: 안내를 끝내고 🧭 네비 검색 창으로 (다음 목적지 바로 찾기). 검색 창에서 ← 를 누르면 그때 HJ네비가 닫힘
   function hjExitFind() { hjEnd(); hjNavOpen(); }
   // 🧭 네비 검색의 내 주변 🚻🏪💊 (경로 없을 때): 네비를 닫고 지도 검색처럼 카카오 지도에 가까운 순 핀 → 누르면 지도카드 (🧭 HJ네비 버튼)
+  //   위 메뉴는 '네비'로 고정하고 '교통 | 도구' 줄 · [↩ 간략 지도]는 숨김 (navNear). 휴대폰 뒤로 가기 → 네비 검색 창
   async function hjNearMap(code) {
     hjEnd(true);
-    try { await vcMap(mapTabView && mapTabView !== 'weather' ? mapTabView : 'traffic'); } catch { return; }
+    try { await vcMap('traffic'); } catch { return; }
+    navNearSet(true);
     mapSheetClose(true); if (window.MapView && MapView.near) MapView.near(code);
   }
+  function navNearSet(on) {
+    navNear = !!on; document.body.classList.toggle('navnear', navNear);
+    if (window.MapView && MapView.navLock) MapView.navLock(navNear); // 카카오 지도를 줄여도 간략 지도로 안 넘어감
+    $$('.mode').forEach(b => b.classList.toggle('on', navNear ? b.dataset.hjnav != null : b.dataset.mode === groupOf(state.mode)));
+  }
+  // 네비 주변 찾기 화면에서 뒤로 가기: 카카오 지도를 닫고 🧭 네비 검색 창으로
+  function navNearBack() { navNearSet(false); if (window.MapView && MapView.back) MapView.back(); hjNavOpen(); }
   // 📹 블박: 블박 화면의 녹화를 그대로 씀 (10분 파일·보관 개수·영상 글자 같음)
   async function hjBb() {
     if (hj.bbBusy) return;
@@ -12035,8 +12047,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const rb = e.target.closest('[data-rdel]');
     if (rb) { const it = osh.items[+rb.dataset.rdel]; if (it) store.set(OSH_RECENT, placeList(OSH_RECENT).filter(f => placeKey(f) !== placeKey(it.p))); oshPaint(); return; }
     const nb = e.target.closest('[data-near]');
-    // 🧭 네비 안에서는 늘 네비 지도 위에 가까운 순 번호 핀 (앱 지도 메뉴·카카오/간략 지도로 넘어가지 않음)
-    if (nb && osh.hj && hj.on) { const via = osh.hjVia; oshClose(); hjNearRun(nb.dataset.near, via); return; }
+    // 🧭 안내 중(경로 있음)이면 네비 지도 위에 번호 핀. 경로가 없으면 카카오 지도 주변 찾기 (위 메뉴는 '네비'로 고정: hjNearMap)
+    if (nb && osh.hj && hj.on && hj.r) { const via = osh.hjVia; oshClose(); hjNearRun(nb.dataset.near, via); return; }
     if (nb && osh.hj) { oshClose(); hjNearMap(nb.dataset.near); return; }
     if (nb) { oshClose(); if (window.MapView && MapView.near) MapView.near(nb.dataset.near); return; }
     const r = e.target.closest('.osh-row'); if (!r) return;
@@ -12223,6 +12235,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   // 날씨 탭(wx)과 지도 탭(map)은 같은 지도(map.js)를 씀. 날씨 탭 = 지도의 날씨 화면, 지도 탭 = [교통 | 도구]
   function mapOn() { return state.mode === 'map' || state.mode === 'wx'; }
+  var navNear = false; // 🧭 네비 검색의 내 주변을 카카오 지도로 보는 중 (위 메뉴 '네비' 고정 · hjNearMap). var: render가 먼저 불려도 되게
   // 지도 탭 버튼. 지금 화면은 지도(map.js)가 알려 줌
   const MAP_VIEWS = [['traffic', '교통'], ['tool', '도구']];
   let mapView = null;
@@ -12303,8 +12316,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     // 🧭 [네비]: 화면을 바꾸지 않고 HJ네비를 검색 칸부터 (블박 화면이면 블박을 닫고)
     if (b.dataset.hjnav != null) {
       if (state.mode === 'bb') { if (!(await bbLeaveOk())) return; setMode('cctv'); }
+      if (navNear) { navNearBack(); return; } // 네비 주변 찾기 중 [네비]: 네비 검색 창으로
       hjNavOpen(); return;
     }
+    if (navNear) { navNearSet(false); if (b.dataset.mode === 'map') { render(); return; } } // [지도]: 보통 지도로 (교통 | 도구 줄 다시)
     // 블박 녹화 중에 다른 메뉴를 누르면 먼저 물어봄
     if (state.mode === 'bb' && b.dataset.mode !== 'bb' && !(await bbLeaveOk())) return;
     // 위 메뉴의 날씨: 전국 지도부터 (메인 화면 날씨 카드로 들어올 때는 그 카드가 고른 지도 그대로)
@@ -12353,7 +12368,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-104'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-105'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -14472,7 +14487,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (!bbMode) bbClose(); // 블박을 떠나면 녹화·카메라·전체 화면 끔
     document.body.classList.toggle('bb-mode', bbMode);
     $('#bb').hidden = !bbMode;
-    $$('.mode').forEach(b => b.classList.toggle('on', b.dataset.mode === groupOf(state.mode)));
+    if (navNear && state.mode !== 'map') navNearSet(false); // 다른 화면으로 가면 '네비 주변 찾기'도 끝
+    $$('.mode').forEach(b => b.classList.toggle('on', navNear ? b.dataset.hjnav != null : b.dataset.mode === groupOf(state.mode)));
     subSegPaint();
     document.body.classList.toggle('ev-mode', evMode);
     document.body.classList.toggle('inc-mode', incMode);
