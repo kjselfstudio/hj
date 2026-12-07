@@ -8656,9 +8656,18 @@
       let best = null, bd = 3;
       for (const o of mapRests()) { if (o.kind !== 'r' || o.base !== want && !want.startsWith(o.base) && !o.base.startsWith(want)) continue; const d = kmBetween(o.lat, o.lng, x.lat, x.lng); if (d < bd) { bd = d; best = o; } }
       if (best) { mapOnRest(best.id); return; }
-      if (x.k === 'rest') { if (!indexList('ex')) hjCamsLoad(); mapSheetOpen(`🍴 ${x.name} 근처 CCTV`, camsNear(x.lat, x.lng, 3000, 3), '3km 안에 고속도로 CCTV가 없어요'); return; }
+      if (x.k === 'rest') { hjRestNone(x); return; }
     }
     if (x.k === 'ev') hjEvSheet(x);
+  }
+  // 앱 지도 자료에 없는 휴게소(일부 민자 구간 등): 같은 모양의 휴게소 카드에 '상세 정보 없음' + 남은 거리·도착 예상
+  function hjRestNone(x) {
+    mapSheetClose(true);
+    const el = document.createElement('div'); el.className = 'map-sheet rest-sheet';
+    el.innerHTML = `<div class="ms-head"><b>🍴 ${esc(x.name)}</b><button class="ms-x" title="닫기">✕</button></div><div class="rs-body"><div class="rs-sec">상세 정보 없음</div>`
+      + `<div class="rs-note">${hjDistTxt(Math.max(0, x.s - hj.s))} 앞 · ${hjEtaAt(x.s)} 도착 예상</div></div>`;
+    el.addEventListener('click', e => { if (e.target.closest('.ms-x')) mapSheetClose(); });
+    sheetHost().appendChild(el); mapSheet.el = el; mapSheet.list = []; histOverlay();
   }
   function hjEvSheet(x) {
     mapSheetClose(true);
@@ -12374,7 +12383,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-106'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-107'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
