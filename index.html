@@ -1892,7 +1892,11 @@
   .tp-st li small.tp-bi { color: var(--muted); font-weight: 700; }
   .osh-near.n5 { gap: 4px; padding-left: 10px; padding-right: 10px; }
   .osh-near.n5 span { font-size: 11.5px; }
-  .osh-near.n5 button { padding: 0 1px; font-size: 12.5px; letter-spacing: -.5px; }  /* 🕐 지금 출발하면 몇 시 도착 + ↻ */
+  .osh-near.n5 button { padding: 0 1px; font-size: 12.5px; letter-spacing: -.5px; }
+  /* 내 주변 6개: '내 주변' 글자 한 줄 + 버튼 3개씩 두 줄 (🚏 ⛽ ⚡ / 🏪 🚻 💊) */
+  .osh-near.n6 { flex-wrap: wrap; gap: 6px; padding: 7px 12px 10px; }
+  .osh-near.n6 span { flex-basis: 100%; font-size: 12px; }
+  .osh-near.n6 button { flex: 1 1 calc(33.3% - 6px); height: 38px; font-size: 14px; }  /* 🕐 지금 출발하면 몇 시 도착 + ↻ */
   .ta-eta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 7px; padding: 7px 8px 7px 10px; border-radius: 10px; background: var(--panel2); font-size: 13px; color: var(--muted); }
   .ta-eta:empty { display: none; }
   .ta-eta .ta-t b { font-size: 16px; color: var(--text); }
@@ -2544,6 +2548,8 @@
       <li><b>🚨 경로 앞 사고</b>: 안내 중에도 고속도로 사고 정보(ITS)를 3분마다 새로 받아요. 경로 앞에 사고가 새로 생기면 “경로 중 사고 발생. 현 위치에서 250킬로미터 지점, ○○IC 부근 교통사고입니다”라고 말하고, 그 사고 <b>10km 앞</b>에서 한 번 더 알려요. 출발할 때 이미 있는 사고는 한 번에 알려 줘요. 지도에 ⚠(고장은 🔧) 마크와 왼쪽 위에 <b>⚠ 사고 ○km 앞</b> 칩이 뜨고, 누르면 사고 내용과 근처 CCTV가 나와요. 시내 도로 사고는 자료에 거의 없어요.</li>
       <li><b>경로 고르기 화면</b>: 위 칸 오른쪽 <b>✏️ 도착지 수정</b>을 누르면 검색 창이 열리고, 고른 곳으로 경로를 다시 찾아요. 아래 [취소]는 경로 고르기를 끝내고 🧭 네비 검색 창으로 가요(안내 중에 새 목적지를 골랐으면 하던 안내로). 바로 옆 <b>🛡 안전운전</b>은 경로 없이 단속카메라만 알려 주는 모드예요.</li>
       <li>🧭 네비 검색 창의 <b>내 주변 🚻 · 🏪 · 💊</b>는 지도 검색처럼 <b>카카오 지도</b>에 핀으로 보여 주고, 맨 위 메뉴는 <b>네비</b> 그대로예요 (교통|도구 줄 · ↩ 간략 지도 없음, 줄여도 간략 지도로 안 바뀜). 휴대폰 뒤로 가기나 맨 위 네비를 누르면 네비 검색 창으로 돌아가요. 길 안내 중이면 네비 지도 위에 핀으로 보여 줘요.</li>
+      <li>🔍 검색의 내 주변은 <b>🚏 정류장 · ⛽ 주유소 · ⚡ 충전소 / 🏪 편의점 · 🚻 화장실 · 💊 약국</b> 두 줄이에요. <b>⛽ 주유소</b>는 오피넷(한국석유공사) 가격으로 가까운 주유소를 보여 줘요: 핀에 브랜드 마크(SK · GS · S-OIL · HD · 알뜰)와 휘발유 가격, 이 중 가장 싼 곳은 💰. 핀을 누르면 <b>주유소 카드</b>에 휘발유 · 경유 · 고급휘발유 · LPG 가격, 셀프 · 세차 · 정비 · 편의점, 주소 · 전화, 가격 기준 시각이 나와요. 길 안내 중에 누르면 네비 목록에 가격과 함께 나와요. 지도 위 도구 줄의 ⛽ 주유도 같아요.</li>
+      <li>🏷 네비 지도를 <b>가까이 볼 때</b>(줌 15 이상)는 카카오 분류 이름표가 작게 붙어요: 🏛 공공기관 · 🎓 학교 · 🏥 큰 병원(종합 · 대학병원만) · 🛒 대형마트 · 🎭 문화시설 · 📸 관광명소 · 🏦 은행 · 🅿 주차장 · ⛽ 주유소(브랜드 마크). 지도 가운데 둘레를 카카오에 물어 하루 동안 기억하고, 시속 80km 넘게 달릴 때는 묻지 않아요. 지하철역은 지도 자료 그대로예요.</li>
       <li>🧭 네비 검색 창의 내 주변 <b>⚡ 충전소</b>: 지도 메뉴의 충전소(서울·인천·수원·광주 도심 급속 · 휴게소 충전소)를 카카오 지도에 가까운 순으로 핀을 찍어요 (⚡ 사용 가능/전체 또는 대수). 핀을 누르면 지도와 같은 <b>충전소 카드</b>(충전기 상태 · ☆ 즐겨찾기)가 떠요. 그 밖의 지역은 자료가 없어서 안 나와요.</li>
       <li>🧭 네비에서 내 주변을 누르면 <b>간략 지도를 거치지 않고</b> 바로 카카오 지도로 열려요.</li>
       <li>🧭 네비 검색 · 🗺 지도 검색 모두 내 주변 줄이 🚻 · 🏪 · 💊 · <b>⚡ 충전소</b>이고, 그 아래 <b>🗺 카카오 지도 열기</b>를 누르면 핀 없이 내 위치로 카카오 지도가 바로 열려요 (네비 검색에서는 위 메뉴 네비 그대로 · 길 안내 중에는 안 보여요).</li>
@@ -2586,6 +2592,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-129" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-131" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

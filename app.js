@@ -9128,7 +9128,83 @@
         for (const row of (D.rows || '').split(';')) { const a = row.split('|'); if (a.length < 4 || !LM_K[a[0]]) continue; fs.push({ type: 'Feature', properties: { k: a[0], n: a[1] }, geometry: { type: 'Point', coordinates: [a[3] / 1e5, a[2] / 1e5] } }); }
         const src = m.getSource('lm'); if (src) src.setData({ type: 'FeatureCollection', features: fs });
       }, () => {});
+      // 🏷 카카오 분류 이름표 (가까이 볼 때만 · 주요시설보다 작게)
+      for (const k in LMK) {
+        if (m.hasImage('lk-' + k)) continue;
+        const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d');
+        x.beginPath(); x.arc(20, 20, 17, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 3; x.strokeStyle = LMK[k][1]; x.stroke();
+        x.font = '19px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(LMK[k][0], 20, 22);
+        m.addImage('lk-' + k, x.getImageData(0, 0, 40, 40), { pixelRatio: 2 });
+      }
+      for (const co in HJ_OIL) { // ⛽ 주유소는 브랜드 마크 (그림 파일을 받은 뒤에 넣음 · 알뜰은 글자)
+        if (m.hasImage('lk-oil-' + co)) continue;
+        const draw = img => {
+          if (m.hasImage('lk-oil-' + co)) return;
+          const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d');
+          x.beginPath(); x.arc(20, 20, 17, 0, Math.PI * 2); x.fillStyle = img ? '#fff' : '#0a8f3c'; x.fill(); x.lineWidth = 3; x.strokeStyle = '#e8590c'; x.stroke();
+          if (img) { const w = 24, h = Math.min(24, w * (img.naturalHeight || 1) / (img.naturalWidth || 1)); x.drawImage(img, 20 - w / 2, 20 - h / 2, w, h); }
+          else { x.fillStyle = '#fff'; x.font = 'bold 11px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(HJ_OIL[co][2], 20, 21); }
+          try { m.addImage('lk-oil-' + co, x.getImageData(0, 0, 40, 40), { pixelRatio: 2 }); } catch {}
+        };
+        if (!HJ_OIL[co][0]) draw(null);
+        else { const im = new Image(); im.onload = () => draw(im); im.src = HJ_OIL[co][0] + '?v=2'; }
+      }
+      m.addSource('lmk', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      m.addLayer({ id: 'lmk', type: 'symbol', source: 'lmk', minzoom: LMK_Z,
+        layout: { ...lay(['get', 'ic'], ['get', 'n']), 'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.8, 18, 1], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 10.5, 18, 12.5], 'symbol-sort-key': ['get', 'o'] }, paint }, before);
+      lmkPaint();
     } catch {}
+  }
+  // ---------- 🏷 카카오 분류 이름표: 공공기관 · 학교 · 큰 병원 · 대형마트 · 문화시설 · 관광명소 · 은행 · 주차장 · 주유소(브랜드 마크) ----------
+  //   네비 지도를 가까이 볼 때(줌 15 이상)만. 지도 가운데 둘레 칸(약 1km)을 카카오에 물어 하루 동안 기억 (같은 칸은 다시 안 물음)
+  //   빨리 달릴 때(시속 80km 넘음)는 묻지 않음 · 주요시설 이름표(landmark-data.js)와 120m 안에 겹치면 뺌 · 지하철역은 지도 자료 그대로
+  //   병원은 카카오 분류가 '종합병원'·'대학병원'인 곳만 (동네 의원·치과·한의원 빼고)
+  const LMK = { PO3: ['🏛', '#5f6368', 2], HP8: ['🏥', '#d93025', 1], MT1: ['🛒', '#e8710a', 3], SC4: ['🎓', '#7b3fa0', 4], CT1: ['🎭', '#00897b', 5], AT4: ['📸', '#0f9d58', 6], OL7: ['⛽', '#e8590c', 7], BK9: ['🏦', '#0e7490', 8], PK6: ['🅿', '#1d4ed8', 9] };
+  const LMK_Z = 15, LMK_C = 0.01; // 줌 15부터 · 칸 크기 0.01°(약 0.9×1.1km)
+  const lmk = { cells: new Map(), q: [], busy: 0, key: '' };
+  function lmkPaint() {
+    const m = hj.ml, src = m && m.getSource && m.getSource('lmk'); if (!src) return;
+    const fs = [], seen = new Set(), L = window.LM_DATA ? (window.LM_DATA.rows || '').split(';').map(r => r.split('|')).filter(a => a.length >= 4).map(a => [a[2] / 1e5, a[3] / 1e5]) : [];
+    for (const c of lmk.cells.values()) for (const f of c.fs || []) {
+      if (seen.has(f.id)) continue; seen.add(f.id);
+      if (L.some(p => Math.abs(p[0] - f.lat) < 0.0012 && Math.abs(p[1] - f.lng) < 0.0015 && kmBetween(p[0], p[1], f.lat, f.lng) < 0.12)) continue; // 주요시설과 겹침
+      fs.push({ type: 'Feature', properties: { ic: f.ic, n: f.n, o: f.o }, geometry: { type: 'Point', coordinates: [f.lng, f.lat] } });
+    }
+    src.setData({ type: 'FeatureCollection', features: fs });
+  }
+  function lmkTick() {
+    const m = hj.ml; if (!hj.on || hj.eng !== 'ml' || !m || !m.getSource || !m.getSource('lmk')) return;
+    if (m.getZoom() < LMK_Z - 0.3 || hjNowV() > 80) return;
+    const c = m.getCenter(), cy = Math.floor(c.lat / LMK_C), cx = Math.floor(c.lng / LMK_C), now = Date.now();
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { // 가운데 칸 + 둘레 8칸 (가까운 칸부터)
+      const k = (cy + i) + ',' + (cx + j), o = lmk.cells.get(k);
+      if (o && (o.busy || now - o.t < 864e5)) continue;
+      lmk.cells.set(k, { t: now, busy: true, fs: o ? o.fs : [] }); lmk.q.push([Math.abs(i) + Math.abs(j), k, cy + i, cx + j]);
+    }
+    lmk.q.sort((a, b) => a[0] - b[0]);
+    while (lmk.busy < 2 && lmk.q.length) { const [, k, y, x] = lmk.q.shift(); lmk.busy++; lmkCell(k, y, x).finally(() => { lmk.busy--; }); }
+  }
+  async function lmkCell(k, y, x) {
+    const H = { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, rect = `${(x * LMK_C).toFixed(4)},${(y * LMK_C).toFixed(4)},${((x + 1) * LMK_C).toFixed(4)},${((y + 1) * LMK_C).toFixed(4)}`, fs = [];
+    let bad = false;
+    for (const code in LMK) {
+      try {
+        const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/local/search/category.json?category_group_code=${code}&rect=${rect}&size=15`, H, 8000);
+        if (!r.ok) { bad = true; continue; }
+        for (const d of (j && j.documents) || []) {
+          const cat = d.category_name || '';
+          if (code === 'HP8' && !/종합병원|대학병원/.test(cat)) continue;
+          if (code === 'BK9' && /365|ATM|자동화|코너/i.test(d.place_name + ' ' + cat)) continue; // 🏦 현금인출기(365 코너)는 빼고 지점만
+          if (code === 'CT1' && (!/영화관|공연장|극장|미술관|박물관|전시관|기념관|과학관|도서관|문화원|문화센터|아트센터|예술회관|컨벤션/.test(cat) || /스튜디오|공방|갤러리|스페이스|카페|김냇과|소극장/.test(d.place_name))) continue; // 🎭 큰 문화시설만 (작은 스튜디오·공방 빼고)
+          if (code === 'PK6' && !/공영|공용|환승|노외/.test(cat + ' ' + d.place_name)) continue; // 🅿 건물·상가 부설 주차장은 너무 많아서 공영 주차장만
+          let ic = 'lk-' + code;
+          if (code === 'OL7') { const br = cat.split('>').pop().trim(), co = /LPG|가스/.test(br) ? '' : hjOilCode(br + ' ' + d.place_name); if (co && HJ_OIL[co]) ic = 'lk-oil-' + co; } // 브랜드는 카카오 분류 끝(예: GS칼텍스)
+          fs.push({ id: d.id, n: d.place_name, lat: +d.y, lng: +d.x, ic, o: LMK[code][2] });
+        }
+      } catch { bad = true; }
+    }
+    lmk.cells.set(k, { t: bad && !fs.length ? Date.now() - 864e5 + 300000 : Date.now(), busy: false, fs }); // 못 받았으면 5분 뒤 다시
+    if (hj.on) lmkPaint();
   }
   // 지도 출처 줄(OpenFreeMap © …): MapLibre는 처음에 펼친 채로 열고 지도를 끌어야 접혀서, 운전 중엔 왼쪽 아래 버튼을 가림.
   //   펼쳐져 있을 때만 ⓘ로 접음 (1초마다 hjTick에서 확인). 손으로 ⓘ를 눌러 펼쳤으면 5초 뒤에
@@ -10378,7 +10454,7 @@
     if (hj.busy && hj.reAt && now - hj.reAt > 60000) hj.busy = false;
     if (hj.r && !hj.arrived && !hj.dr && !hj.busy && hj.fix && now - hj.upAt > 10 * 60000 && now - (hj.wdAt || 0) > 60000) { hj.wdAt = now; hjRoute('upd'); }
     hjRedFix(now);
-    hjParkCheck(); hjTollCheck(); hjFastPend(); ttPump(); ttJunc(); hjRedChk(); ktTick();
+    hjParkCheck(); hjTollCheck(); hjFastPend(); ttPump(); ttJunc(); hjRedChk(); ktTick(); lmkTick();
     try { hjIncTick(now); } catch {} try { hjAttribFold(); } catch {} // 🚨 경로 앞 사고
     hjPaint();
   }
@@ -10466,6 +10542,9 @@
       else if (hj.join) hj.preKey = '';
       hjJvHide(); hjZoneReset(true); if (why !== 'upd') hjFastClose();
       await hjMapReady(); if (run !== hj.run) return;
+      // 🚦 카카오맵 교통 색을 먼저 읽고 나서 선을 그림 (길찾기 빨강이 잠깐 보였다 바뀌지 않게). 그동안은 원래 선 그대로
+      //   5분마다 새로 받은 경로는 3초까지, 처음·다시 찾은 경로는 안내 말이 늦지 않게 1초까지만 기다림 (늦으면 읽는 대로 바뀜)
+      await ktFirst(R, why === 'upd' ? 3000 : 1000); if (run !== hj.run) return;
       hjDraw();
       const left = hjLeftSec();
       // 시작·다시 찾음 알림을 먼저 말하고, 바로 앞 안내는 그 뒤에 이어서
@@ -10480,7 +10559,6 @@
         if (Math.abs(df) >= 5) { const t = new Date(nowEta); hjMsg(`도착 예정 ${df > 0 ? df + '분 늦어짐' : -df + '분 빨라짐'}`, 6000); hjSay(`교통 상황으로 도착 예정 시각이 ${t.getHours()}시 ${t.getMinutes()}분으로 바뀌었습니다`); hj.qUntil = Date.now() + 1500; }
       }
       if (hj.fix || f) hjLocate(hj.fix || f);
-      ktTick(); // 🚦 카카오맵 교통 색으로 앞 6km 다시 칠함
       ttApply(R); // 🛣 이미 받은 TomTom 차로·제한 속도·터널을 새 경로에 얹음
       if (why !== 'upd' || !tt.geo) { tt.want = true; tt.tries = 0; ttPump(); }
     }
@@ -10775,43 +10853,71 @@
     }
     return 0;
   }
+  //   순서: ① 읽을 자리(20m 간격)를 먼저 다 정하고 ② 필요한 그림을 내 자리에서 가까운 것부터 한꺼번에 요청(동시에 받음)
+  //   ③ 앞 1km를 읽으면 바로 그만큼 먼저 칠하고 ④ 나머지 6km까지 읽어서 다시 칠함
   async function ktRun(R) {
-    const i0 = hjIdx(R, Math.max(0, hj.s - 50)), i1 = Math.min(R.n - 1, hjIdx(R, hj.s + 6000) + 1), seg = new Array(R.n - 1).fill(0), sl = [];
-    let got = 0;
+    const i0 = hjIdx(R, Math.max(0, hj.s - 50)), i1 = Math.min(R.n - 1, hjIdx(R, hj.s + 6000) + 1), seg = new Array(R.n - 1).fill(0), sl = [], pts = [];
     for (let k = i0; k < i1; k++) {
       const L = R.cum[k + 1] - R.cum[k]; sl[k] = L; if (L < 0.5) continue;
-      const hx = (R.xy[k + 1][0] - R.xy[k][0]) / L, hy = (R.xy[k + 1][1] - R.xy[k][1]) / L, m = Math.max(1, Math.round(L / 20)), H = [0, 0, 0, 0, 0];
+      const hx = (R.xy[k + 1][0] - R.xy[k][0]) / L, hy = (R.xy[k + 1][1] - R.xy[k][1]) / L, m = Math.max(1, Math.round(L / 20));
       for (let j = 0; j < m; j++) {
         const t = (j + 0.5) / m, [X, Y] = ktTm(R.ll[k][1] + (R.ll[k + 1][1] - R.ll[k][1]) * t, R.ll[k][0] + (R.ll[k + 1][0] - R.ll[k][0]) * t);
-        H[await ktAt(X, Y, hy, -hx)]++;
+        pts.push({ k, X, Y, rx: hy, ry: -hx });
       }
-      let best = 0; for (let c = 1; c <= 4; c++) if (H[c] > H[best] || (!best && H[c])) best = c;
-      if (best && H[best]) { seg[k] = best; got++; }
     }
-    if (!got || hj.r !== R) return;
+    const tk = (X, Y) => [Math.floor((Y + 60000) / 256), Math.floor((X + 30000) / 256)];
+    for (const p of pts) { ktTile(...tk(p.X, p.Y)); ktTile(...tk(p.X + p.rx * 10, p.Y + p.ry * 10)); } // 요청만 (기억해 둔 그림이면 그대로)
+    const s1 = hj.s + 1000; let k1 = -1, H = [0, 0, 0, 0, 0], kc = -1;
+    const fin = k => { // 한 조각(점 k~k+1)의 색 = 그 조각에서 가장 많이 읽힌 색
+      if (kc >= 0) { let best = 0; for (let c = 1; c <= 4; c++) if (H[c] > H[best] || (!best && H[c])) best = c; if (best && H[best]) seg[kc] = best; }
+      H = [0, 0, 0, 0, 0]; kc = k;
+    };
+    for (const p of pts) {
+      if (p.k !== kc) {
+        fin(p.k);
+        if (k1 < 0 && R.cum[p.k] > s1) { k1 = p.k; if (hj.r !== R) return; ktPaint(R, seg, sl, i0, k1, false); } // 앞 1km 먼저
+      }
+      H[await ktAt(p.X, p.Y, p.rx, p.ry)]++;
+    }
+    fin(-1);
+    if (hj.r !== R) return;
+    R.ktEnd = R.cum[i1];
+    ktPaint(R, seg, sl, i0, i1, true);
+  }
+  // 읽은 색(seg)을 경로 색에 얹음. 다 읽었으면(all) 6km 너머는 길찾기 색, 아직 읽는 중이면 안 읽은 곳은 지금 색 그대로
+  function ktPaint(R, seg, sl, i0, i1, all) {
+    const sg = seg.slice();
+    if (!sg.some(Boolean)) return;
     // 교차로의 짧은 조각(가로지르는 길 색이 잡힘)은 앞뒤 색이 같으면 그 색으로
     for (let k = i0 + 1; k < i1 - 1; k++) {
-      let p = k - 1, q = k + 1; while (p > i0 && !seg[p]) p--; while (q < i1 - 1 && !seg[q]) q++;
-      if (seg[p] && seg[p] === seg[q] && seg[k] !== seg[p] && (!seg[k] || sl[k] < 35)) seg[k] = seg[p];
+      let p = k - 1, q = k + 1; while (p > i0 && !sg[p]) p--; while (q < i1 - 1 && !sg[q]) q++;
+      if (sg[p] && sg[p] === sg[q] && sg[k] !== sg[p] && (!sg[k] || sl[k] < 35)) sg[k] = sg[p];
     }
     const ts = new Array(R.n - 1).fill(0);
-    for (const g of R.runs0) for (let k = g.a; k < g.b; k++) ts[k] = g.ts;
-    for (let k = i0; k < i1; k++) if (seg[k]) ts[k] = seg[k];
+    for (const g of all ? R.runs0 : R.runs) for (let k = g.a; k < g.b; k++) ts[k] = g.ts;
+    for (let k = i0; k < i1; k++) if (sg[k]) ts[k] = sg[k];
     const now = Date.now(); R.kfix = (R.kfix || []).filter(f => f.t > now);
     for (const f of R.kfix) for (let k = f.a; k < f.b; k++) ts[k] = 4; // 🚦 달려 보니 잘 뚫린 구간 (hjRedFix)
     const runs = [];
     for (let k = 0; k < R.n - 1; k++) { const l = runs[runs.length - 1]; if (l && l.ts === ts[k]) l.b = k + 1; else runs.push({ a: k, b: k + 1, ts: ts[k] }); }
     for (const g of runs) { const o = R.runs.find(x => x.a === g.a && x.b === g.b && x.ts === g.ts); if (o) { g.chk = o.chk; g.q = o.q; } } // TomTom 확인 결과는 그대로
     const same = runs.length === R.runs.length && runs.every((g, i) => g.a === R.runs[i].a && g.b === R.runs[i].b && g.ts === R.runs[i].ts);
-    R.ktEnd = R.cum[i1];
     if (same) return;
-    R.runs = runs; if (hj.r === R) hjDraw();
+    R.runs = runs; R.ktOk = true; if (hj.r === R && !R.ktHold) hjDraw(); // 새 경로를 그리려고 기다리는 중(ktHold)이면 hjUse가 그림
   }
   function ktTick() {
     const R = hj.r; if (!R || KT.busy || hj.arrived || hj.safe || hj.picking) return;
     const now = Date.now(); if (R.ktAt && now - R.ktAt < 300000 && !(R.ktEnd != null && hj.s > R.ktEnd - 2000 && now - R.ktAt > 30000)) return; // 읽어 둔 끝 2km 앞까지 오면 그 전에라도 (받은 그림은 다시 안 받음)
     R.ktAt = now; KT.busy = true;
     ktRun(R).catch(() => { }).finally(() => { KT.busy = false; });
+  }
+  // 새 경로: 카카오 색 읽기를 시작하고 ms까지 기다림 (그 안에 다 읽으면 바로 그 색으로 그림)
+  async function ktFirst(R, ms) {
+    if (hj.safe || hj.picking || hj.arrived) return;
+    R.ktAt = Date.now(); R.ktHold = true; KT.busy = true;
+    const p = ktRun(R).catch(() => { }).finally(() => { KT.busy = false; });
+    await Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+    R.ktHold = false;
   }
   // 지금 자리의 도로 제한 속도 (TomTom) · 없으면 0
   function hjLimRoad() {
@@ -11178,8 +11284,74 @@
     F.list = [{ ...x, sub: p.addr && p.addr !== p.q ? p.addr : '', cat: p.cat || '', km: me ? kmBetween(me.lat, me.lng, x.lat, x.lng) : null }]; F.sel = 0;
     hjFindPaint(); hjFindPins(true);
   }
+  // ---------- ⛽ 주유소 가격 (오피넷 · 한국석유공사) ----------
+  //   오피넷은 웹페이지에서 바로 부르는 걸 막아 둬서(CORS 없음) 우리 Cloudflare 중계(hj-proxy /oil/…)로 받음. 인증키는 중계 안에만 있음
+  //   오피넷 좌표는 KATEC(베셀 타원체 · 중심 38°N 128°E · ×0.9999 · 400000/600000)라 위도·경도와 서로 바꿔서 씀 (실제 위치와 약 5m 안)
+  const OIL_BRN = { SKE: 'SK에너지', GSC: 'GS칼텍스', HDO: 'HD현대오일뱅크', SOL: 'S-OIL', RTE: '알뜰주유소', RTO: '알뜰주유소', RTX: '고속도로 알뜰', NHO: '농협 알뜰', ETC: '자가상표', E1G: 'E1', SKG: 'SK가스' };
+  const OIL_HJ = { SKE: 'SK', SKG: 'SK', GSC: 'GS', HDO: 'HD', SOL: 'S', RTE: 'AD', RTO: 'AD', RTX: 'AD', NHO: 'AD' }; // → HJ_OIL 마크
+  const OIL_PRD = { B027: '휘발유', D047: '경유', B034: '고급휘발유', K015: 'LPG', C004: '등유' };
+  const OIL_E = (() => {
+    const D = Math.PI / 180, W = { a: 6378137, f: 1 / 298.257223563 }, B = { a: 6377397.155, f: 1 / 299.1528128 };
+    const KE = { ...B, lat0: 38, lon0: 128, k0: 0.9999, x0: 400000, y0: 600000 };
+    const ser = e2 => [1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 ** 3 / 256, 3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * e2 ** 3 / 1024, 15 * e2 * e2 / 256 + 45 * e2 ** 3 / 1024, 35 * e2 ** 3 / 3072];
+    const tmF = (lat, lng, E) => {
+      const e2 = E.f * (2 - E.f), ep2 = e2 / (1 - e2), p = lat * D, [A0, A2, A4, A6] = ser(e2), M = q => E.a * (A0 * q - A2 * Math.sin(2 * q) + A4 * Math.sin(4 * q) - A6 * Math.sin(6 * q));
+      const s = Math.sin(p), c = Math.cos(p), t = Math.tan(p), N = E.a / Math.sqrt(1 - e2 * s * s), T = t * t, C = ep2 * c * c, A = (lng - E.lon0) * D * c;
+      return [E.x0 + E.k0 * N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * A ** 5 / 120),
+        E.y0 + E.k0 * (M(p) - M(E.lat0 * D) + N * t * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * A ** 6 / 720))];
+    };
+    const tmI = (x, y, E) => {
+      const e2 = E.f * (2 - E.f), ep2 = e2 / (1 - e2), [A0, A2, A4, A6] = ser(e2), Mf = q => E.a * (A0 * q - A2 * Math.sin(2 * q) + A4 * Math.sin(4 * q) - A6 * Math.sin(6 * q));
+      const mu = (Mf(E.lat0 * D) + (y - E.y0) / E.k0) / (E.a * A0), e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+      const p1 = mu + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * Math.sin(2 * mu) + (21 * e1 * e1 / 16 - 55 * e1 ** 4 / 32) * Math.sin(4 * mu) + (151 * e1 ** 3 / 96) * Math.sin(6 * mu) + (1097 * e1 ** 4 / 512) * Math.sin(8 * mu);
+      const s = Math.sin(p1), c = Math.cos(p1), t = Math.tan(p1), C1 = ep2 * c * c, T1 = t * t, N1 = E.a / Math.sqrt(1 - e2 * s * s), R1 = E.a * (1 - e2) / (1 - e2 * s * s) ** 1.5, Dd = (x - E.x0) / (N1 * E.k0);
+      const lat = p1 - (N1 * t / R1) * (Dd * Dd / 2 - (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ep2) * Dd ** 4 / 24 + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ep2 - 3 * C1 * C1) * Dd ** 6 / 720);
+      return [lat / D, E.lon0 + (Dd - (1 + 2 * T1 + C1) * Dd ** 3 / 6 + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * Dd ** 5 / 120) / c / D];
+    };
+    const toX = (lat, lng, E) => { const e2 = E.f * (2 - E.f), p = lat * D, l = lng * D, N = E.a / Math.sqrt(1 - e2 * Math.sin(p) ** 2); return [N * Math.cos(p) * Math.cos(l), N * Math.cos(p) * Math.sin(l), N * (1 - e2) * Math.sin(p)]; };
+    const frX = ([X, Y, Z], E) => { const e2 = E.f * (2 - E.f), r = Math.hypot(X, Y); let p = Math.atan2(Z, r * (1 - e2)); for (let i = 0; i < 6; i++) { const N = E.a / Math.sqrt(1 - e2 * Math.sin(p) ** 2); p = Math.atan2(Z + e2 * N * Math.sin(p), r); } return [p / D, Math.atan2(Y, X) / D]; };
+    // 베셀(한국 옛 측지계) ↔ 세계 측지계: 7변수 변환 (proj4의 KATEC 값)
+    const [tx, ty, tz, rx, ry, rz, sc] = [-115.80, 474.99, 674.11, 1.16, -2.31, -1.63, 6.43], as = D / 3600, k = 1 + sc * 1e-6, X = rx * as, Y = ry * as, Z = rz * as;
+    const b2w = ([x, y, z]) => [tx + k * (x - Z * y + Y * z), ty + k * (Z * x + y - X * z), tz + k * (-Y * x + X * y + z)];
+    const w2b = ([x, y, z]) => { const a = (x - tx) / k, b = (y - ty) / k, c = (z - tz) / k; return [a + Z * b - Y * c, -Z * a + b + X * c, Y * a - X * b + c]; };
+    return { toK: (lat, lng) => { const [a, b] = frX(w2b(toX(lat, lng, W)), B); return tmF(a, b, KE); }, toW: (x, y) => { const [a, b] = tmI(x, y, KE); return frX(b2w(toX(a, b, B)), W); } };
+  })();
+  const oilMem = new Map();
+  const oilGet = async path => {
+    const { r, j } = await fetchJson(`${TA_PROXY}/oil/${path}`, {}, 10000);
+    if (!r.ok) throw new Error(r.status === 500 ? '주유소 가격 중계에 오피넷 키가 없어요' : `주유소 가격 오류 ${r.status}`);
+    return (j && j.RESULT && j.RESULT.OIL) || [];
+  };
+  // 내 자리에서 가까운 주유소 (3km, 3곳 안 되면 5km · 가까운 순 20곳) → [{ id, name, br, brn, co, lat, lng, m, gas, dsl, self, low }]
+  //   휘발유·경유 가격을 한꺼번에 (오피넷은 종류마다 따로 물어야 함) · 같은 자리(약 100m)는 5분 동안 기억
+  async function oilNear(lat, lng) {
+    const mk = lat.toFixed(3) + ',' + lng.toFixed(3), m0 = oilMem.get(mk); if (m0 && Date.now() - m0.t < 300000) return m0.v;
+    const [x, y] = OIL_E.toK(lat, lng), at = `x=${x.toFixed(1)}&y=${y.toFixed(1)}`;
+    let gas = [], R = 3000;
+    for (R of [3000, 5000]) { gas = await oilGet(`aroundAll.do?${at}&radius=${R}&prodcd=B027&sort=2`); if (gas.length >= 3) break; }
+    let dsl = []; try { dsl = await oilGet(`aroundAll.do?${at}&radius=${R}&prodcd=D047&sort=2`); } catch {}
+    const M = new Map();
+    for (const [L, f] of [[gas, 'gas'], [dsl, 'dsl']]) for (const o of L) {
+      let s = M.get(o.UNI_ID);
+      if (!s) { const [la, ln] = OIL_E.toW(+o.GIS_X_COOR, +o.GIS_Y_COOR); s = { id: o.UNI_ID, name: String(o.OS_NM || '').trim(), br: o.POLL_DIV_CD, lat: la, lng: ln, m: +o.DISTANCE || 0 }; s.brn = OIL_BRN[s.br] || ''; s.co = OIL_HJ[s.br] || ''; s.self = /셀프/.test(s.name); M.set(o.UNI_ID, s); }
+      if (+o.PRICE > 0) s[f] = +o.PRICE;
+    }
+    const v = [...M.values()].sort((a, b) => a.m - b.m).slice(0, 20);
+    const lo = Math.min(...v.filter(s => s.gas).map(s => s.gas)); v.forEach(s => { s.low = s.gas === lo && v.length > 2; }); // 💰 이 중 휘발유 가장 싼 곳
+    oilMem.set(mk, { t: Date.now(), v }); return v;
+  }
+  // 주유소 한 곳 자세히: 주소 · 전화 · 종류별 가격 · 세차 · 정비 · 편의점 · LPG
+  async function oilDetail(id) {
+    const o = (await oilGet(`detailById.do?id=${encodeURIComponent(id)}`))[0]; if (!o) throw new Error('정보 없음');
+    const pr = {}; let tm = '';
+    for (const p of o.OIL_PRICE || []) { if (+p.PRICE > 0) pr[p.PRODCD] = +p.PRICE; const t = `${p.TRADE_DT || ''}${p.TRADE_TM || ''}`; if (t > tm) tm = t; }
+    return { adr: String(o.NEW_ADR || o.VAN_ADR || '').replace(/\s+/g, ' ').trim(), jib: String(o.VAN_ADR || '').trim(), tel: String(o.TEL || '').trim(), pr, tm,
+      wash: o.CAR_WASH_YN === 'Y', maint: o.MAINT_YN === 'Y', cvs: o.CVS_YN === 'Y', lpg: o.LPG_YN === 'Y', kp: o.KPETRO_YN === 'Y' };
+  }
+  const oilWon = v => v ? v.toLocaleString('ko-KR') + '원' : '';
+  const oilLine = s => [s.gas ? `휘발유 ${oilWon(s.gas)}` : '', s.dsl ? `경유 ${oilWon(s.dsl)}` : ''].filter(Boolean).join(' · ');
   // 🚻 화장실(앱에 넣은 공공데이터) · 🏪 편의점 · 💊 약국(카카오 분류 검색): 내 위치에서 가까운 순 15곳
-  const HJ_NEAR = { BUS: ['🚏', '정류장'], WC: ['🚻', '화장실'], CS2: ['🏪', '편의점'], PM9: ['💊', '약국'], EV: ['⚡', '충전소'] };
+  const HJ_NEAR = { BUS: ['🚏', '정류장'], OIL: ['⛽', '주유소'], WC: ['🚻', '화장실'], CS2: ['🏪', '편의점'], PM9: ['💊', '약국'], EV: ['⚡', '충전소'] };
   let hjWcP = null;
   function hjToilets() {
     if (window.TOILET_DATA) return Promise.resolve(window.TOILET_DATA);
@@ -11205,6 +11377,9 @@
         const L = await stNear(me.lat, me.lng);
         out = L.slice(0, 15).map(s => ({ q: s.name, sub: s.no ? '정류장 ' + s.no : '', cat: '정류장', lat: s.lat, lng: s.lng, bus: s }));
         if (!out.length) err = L.note || '가까운 정류장이 없어요';
+      } else if (code === 'OIL') { // ⛽ 오피넷 주유소: 브랜드 · 휘발유·경유 가격 (💰 이 중 가장 싼 곳)
+        out = (await oilNear(me.lat, me.lng)).slice(0, 15).map(s => ({ q: s.name, sub: oilLine(s) + (s.low ? ' · 💰최저' : ''), cat: [s.brn, s.self ? '셀프' : ''].filter(Boolean).join(' '), lat: s.lat, lng: s.lng, oil: s }));
+        if (!out.length) err = '5km 안에 주유소 가격 정보가 없어요';
       } else if (code === 'EV') { // ⚡ 지도 메뉴와 같은 충전소 (도심 급속 · 휴게소)
         out = (await mapEvNear(me.lat, me.lng)).slice(0, 15).map(s => ({ q: s.name, sub: s.ev ? s.ev.txt : '', cat: s.kind === 'evc' ? '급속 충전소' : '휴게소 충전소', lat: s.lat, lng: s.lng }));
         if (!out.length) err = '30km 안에 충전소 자료가 없어요 (서울·인천·수원·광주 도심과 휴게소만 있어요)';
@@ -13286,7 +13461,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     // 지도·네비 🔍: 내 주변 🚻 화장실 · 🏪 편의점 · 💊 약국 → 내 위치로 카카오 지도를 열고 가까운 순 핀 (누르면 지도카드)
     //   🧭 길 안내 중(경로가 있음)일 때만 네비 지도 위에 핀 (안내를 끊지 않고 경유지로 넣을 수 있게)
     if (osh.hj || osh.map && !(state.mode === 'wx' || osh.wx)) {
-      h += '<div class="osh-near n5"><span>내 주변</span><button data-near="BUS">🚏 정류장</button><button data-near="EV">⚡ 충전소</button><button data-near="CS2">🏪 편의점</button><button data-near="WC">🚻 화장실</button><button data-near="PM9">💊 약국</button></div>';
+      h += '<div class="osh-near n6"><span>내 주변</span><button data-near="BUS">🚏 정류장</button><button data-near="OIL">⛽ 주유소</button><button data-near="EV">⚡ 충전소</button><button data-near="CS2">🏪 편의점</button><button data-near="WC">🚻 화장실</button><button data-near="PM9">💊 약국</button></div>';
       // 🗺 카카오 지도 열기: 내 위치로 카카오 지도만 (핀 없음). 🧭 길 안내 중(경로 있음)에는 안내를 끊지 않게 숨김
       if (!(osh.hj && hj.on && hj.r)) h += '<div class="osh-kk"><button data-kkopen>🗺 카카오 지도 열기</button></div>';
     }
@@ -13705,7 +13880,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-129'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-131'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -15793,6 +15968,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     onKk: on => { if (!on) oshMapRet = null; if (!on) setTimeout(() => { if (mapOn()) { trafficTick(false); mapQuick(); } }, 300); },
     busNear: stNear, onBusStop: stCardOpen, // 🚏 카카오 지도 주변 정류장 핀 → 정류장 카드
     evCity: mapEvCity, evcText, onEvc: mapOnEvc, evNear: mapEvNear, // 도심 급속 충전소 (evNear: 카카오 지도 ⚡ 충전소 핀)
+    oilNear, oilDetail, oilMark: co => HJ_OIL[co] || null, oilPrd: OIL_PRD, // ⛽ 카카오 지도 주유소 핀 (오피넷 가격 · 브랜드 마크)
     onSendMe: sendMeOpen, // 도구 화면 📤 위치 보내기
     onSearch: () => oshOpenMap(), // 지도 🔍 장소 검색 (네비 주소 검색 창을 같이 씀)
     onWxSearch: (p, layer) => wxNearOpen(p.lat, p.lng, layer, p), // 날씨 화면 🔍: 그곳에서 가장 가까운 도시 날씨 창

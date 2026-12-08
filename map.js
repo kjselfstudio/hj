@@ -502,6 +502,17 @@
   .kk-nb.dot { padding: 2px; gap: 0; }
   .kk-nb.dot b, .kk-nb.dot small { display: none; }
   .kk-nb.shut { opacity: .62; } .kk-nb.shut small { color: #b91c1c; } /* 💊 지금 영업이 끝난 약국은 흐리게 */
+  /* ⛽ 주유소 핀: 브랜드 마크(흰 동그라미) · 알뜰 글자 · 가장 싼 곳은 가격을 초록 굵게 */
+  .kk-nb span.lg { background: #fff; box-shadow: inset 0 0 0 1px #e5e7eb; }
+  .kk-nb span.lg img { width: 16px; height: 16px; object-fit: contain; }
+  .kk-nb span.ab { width: auto; min-width: 20px; padding: 0 4px; border-radius: 10px; background: #0a8f3c; color: #fff; font-size: 9.5px; font-weight: 900; }
+  .kk-nb.low small { color: #0a8f3c; font-weight: 900; }
+  .oil-pr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 4px; }
+  .oil-pr span { padding: 4px 9px; border-radius: 9px; background: rgba(232,89,12,.12); color: #c2410c; font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .oil-pr span b { margin-right: 5px; font-size: 12px; font-weight: 800; color: inherit; opacity: .75; }
+  .oil-pr span.no { background: rgba(127,127,127,.15); color: inherit; font-size: 13px; }
+  .oil-pr .oil-lg { height: 22px; width: auto; max-width: 64px; padding: 3px 5px; border-radius: 6px; background: #fff; box-shadow: inset 0 0 0 1px #e5e7eb; object-fit: contain; }
+  .oil-pr .oil-ab { padding: 3px 7px; border-radius: 6px; background: #0a8f3c; color: #fff; font-style: normal; font-size: 12px; font-weight: 900; }
   /* 💊 영업시간 · 🚻 개방시간 줄 + 요일별 영업시간 */
   .mv-kk .kk-pc .ad.ph { color: #111827; font-weight: 700; } .mv-kk .kk-pc .ad.wc-src { font-size: 11px; color: #9ca3af; }
   .mv-kk .kk-pc .ph-wk { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px 8px; margin: 4px 0 2px; font-size: 11.5px; color: #4b5563; }
@@ -2819,7 +2830,7 @@
   // 주변 찾기 [카카오 분류 코드, 아이콘, 버튼 글자, 핀 색]
   //   WC 🚻 화장실은 카카오 분류가 없어서 공공데이터(toilet-data.js: 행정안전부 전국공중화장실표준데이터, 경로 지역만)에서 찾음
   //   💊 약국은 카카오에서 찾고, 영업시간은 국립중앙의료원 약국 정보(app.js navKit.pharmNear)에서 같은 약국을 찾아 붙임
-  const KK_NB = [['WC', '🚻', '화장실', '#0284c7'], ['CS2', '🏪', '편의점', '#0f9d58'], ['PM9', '💊', '약국', '#059669'], ['SW8', '🚇', '역', '#2f7bff'], ['PK6', '🅿', '주차', '#1d4ed8'], ['OL7', '⛽', '주유', '#e8590c']];
+  const KK_NB = [['WC', '🚻', '화장실', '#0284c7'], ['CS2', '🏪', '편의점', '#0f9d58'], ['PM9', '💊', '약국', '#059669'], ['SW8', '🚇', '역', '#2f7bff'], ['PK6', '🅿', '주차', '#1d4ed8'], ['OIL', '⛽', '주유', '#e8590c']]; // ⛽ 주유는 오피넷(가격·브랜드)으로 (예전 카카오 OL7로 불러도 같음)
   // ＋ 더보기를 누르면 둘째 줄에 나오는 분류
   const KK_EV = ['EV', '⚡', '충전소', '#0d9488']; // 🧭 네비 검색의 내 주변 ⚡ 충전소 (위 버튼 줄에는 없음)
   const KK_NB2 = [['FD6', '🍚', '식당', '#f97316'], ['CE7', '☕', '카페', '#8b5e3c'], ['AD5', '🏨', '숙박', '#7c3aed'], ['HP8', '🏥', '병원', '#dc2626'], ['BK9', '🏦', '은행', '#0e7490']];
@@ -3093,7 +3104,7 @@
     const l1 = [cats, km != null ? `내 위치에서 직선 ${km < 1 ? Math.round(km * 1000) + 'm' : fmtKm(km) + 'km'}` : ''].filter(Boolean).join(' · ');
     const road = p.road || (p.ad && !p.jib ? p.ad : ''), jib = p.jib && p.jib !== road ? p.jib : '';
     let h = l1 ? `<span class="ad">${escH(l1)}</span>` : '';
-    if (p.wc) h += wcHtml(p.wc); else if (p.pm) h += phHtml(p.ph); // 🚻 개방시간·칸 수 / 💊 영업시간
+    if (p.wc) h += wcHtml(p.wc); else if (p.pm) h += phHtml(p.ph); else if (p.oil) h += oilHtml(p.oil); // 🚻 개방시간·칸 수 / 💊 영업시간 / ⛽ 가격
     if (road) h += `<span class="ad ra">${escH(road)}</span>`;
     if (jib) h += `<span class="ad ja">지번 ${escH(jib)}</span>`;
     // 카카오 상세: 카카오맵 앱의 그 장소 화면 (앱이 없으면 카카오 장소 웹 화면)
@@ -3241,6 +3252,7 @@
   // force: 같은 버튼이 켜져 있어도 지우지 않고 다시 찾기 (🔍 검색 창의 '내 주변' 버튼)
   //   scr: 🚏 정류장 새로고침 = 지금 화면 안의 정류장만, 지도는 그대로 (넓히지 않음)
   async function kkNear(code, force, scr) {
+    if (code === 'OL7') code = 'OIL'; // 🎤 "주유소" 등 예전 코드로 불러도 오피넷 주유소
     if (kkNb.code === code && !force) { kkNearClear(); return; }
     kkNearClear();
     const K = window.kakao.maps, S = K.services, nb = KK_NB.concat(KK_NB2, [KK_EV, KK_BUS]).find(x => x[0] === code), n = kkNb.n;
@@ -3260,6 +3272,13 @@
       if (!L.length) { toast('🚏 ' + (err || L.note || '가까운 정류장이 없어요')); kkNearClear(); return; }
       d = L.map(s => ({ place_name: s.name, x: s.lng, y: s.lat, distance: s.m, _bus: s }));
       if (scr) { const bd = kk.map.getBounds(); d = d.filter(p => bd.contain(new K.LatLng(+p.y, +p.x))); if (!d.length) { toast('🚏 이 화면 안에 정류장이 없어요 · 지도를 정류장 쪽으로 옮겨 주세요'); kkNearClear(); return; } }
+    } else if (code === 'OIL') { // ⛽ 주유소: 오피넷(앱 oilNear) 가까운 순 · 브랜드 마크 + 휘발유 가격. 핀을 누르면 주유소 카드(종류별 가격 · 세차 등)
+      let L = [], err = '';
+      if (!ctx.oilNear) err = '앱을 새로 고쳐 주세요';
+      else { toast('⛽ 주유소 가격 받는 중…'); try { L = await ctx.oilNear(c.getLat(), c.getLng()); } catch (e) { err = (e && e.message) || ''; } }
+      if (n !== kkNb.n) return;
+      if (!L.length) { toast('⛽ ' + (err || '5km 안에 주유소 가격 정보가 없어요')); kkNearClear(); return; }
+      d = L.map(s => ({ place_name: s.name, x: s.lng, y: s.lat, distance: s.m, _oil: s }));
     } else if (code === 'WC') { // 🚻 공중화장실: 앱에 넣은 공공데이터에서 가까운 순 (1km → 3km → 10km, 30곳까지)
       if (!window.TOILET_DATA) toast('🚻 화장실 자료 받는 중…');
       let T; try { T = await wcLoad(); } catch { if (n === kkNb.n) { toast('🚻 화장실 자료를 받지 못했어요 · 인터넷 연결을 확인해 주세요'); kkNearClear(); } return; }
@@ -3376,6 +3395,27 @@
     const cnt = r[6] + r[7] + r[8] ? `🚹 대변기 ${r[6]} · 소변기 ${r[7]}  🚺 대변기 ${r[8]}` : '';
     return `<span class="ad ph">🕘 ${r[4] ? escH(r[4]) : '개방시간 정보 없음'}</span>${cnt ? `<span class="ad">${cnt}</span>` : ''}${tags.length ? `<span class="ad">${tags.join(' · ')}</span>` : ''}<span class="ad wc-src">공공데이터(행정안전부) 기준이라 실제와 다를 수 있어요</span>`;
   }
+  // ⛽ 주유소 핀 아이콘: 브랜드 마크(SK·GS·S-OIL·HD) · 알뜰 · 그 밖은 ⛽
+  function oilIc(o) {
+    const mk = ctx.oilMark ? ctx.oilMark(o.co) : null;
+    if (mk && mk[0]) return `<span class="lg"><img src="${mk[0]}?v=2" alt="${escH(mk[1])}"></span>`;
+    if (mk) return `<span class="ab">${escH(mk[2])}</span>`;
+    return '<span>⛽</span>';
+  }
+  // ⛽ 주유소 카드: 종류별 가격 칸 · 셀프·세차·정비·편의점 · 가격 기준 시각
+  function oilHtml(O) {
+    const s = O.s, d = O.det, P = ctx.oilPrd || {}, pr = d ? d.pr : { B027: s.gas, D047: s.dsl };
+    const mk = ctx.oilMark ? ctx.oilMark(s.co) : null;
+    const lg = mk && mk[0] ? `<img class="oil-lg" src="${mk[0]}?v=2" alt="">` : mk ? `<em class="oil-ab">${escH(mk[2])}</em>` : '';
+    const cells = ['B027', 'D047', 'B034', 'K015'].filter(k => pr[k]).map(k => `<span><b>${P[k] || k}</b>${pr[k].toLocaleString('ko-KR')}원</span>`).join('');
+    let h = `<div class="oil-pr">${lg}${cells || '<span class="no">가격 정보 없음</span>'}</div>`;
+    const tm = d && d.tm && d.tm.length >= 12 ? `${+d.tm.slice(4, 6)}/${+d.tm.slice(6, 8)} ${d.tm.slice(8, 10)}:${d.tm.slice(10, 12)}` : '';
+    const tags = [s.low ? '💰 이 근처에서 휘발유 가장 싼 곳' : '', s.self ? '셀프' : '', d && d.wash ? '🚿 세차' : '', d && d.maint ? '🔧 정비' : '', d && d.cvs ? '🏪 편의점' : '', d && d.lpg ? 'LPG 충전' : '', d && d.kp ? '✅ 품질인증' : ''].filter(Boolean);
+    if (tags.length) h += `<span class="ad ph">${escH(tags.join(' · '))}</span>`;
+    h += `<span class="ad">${!d && !O.err ? '주소·전화·다른 기름 가격 받는 중…' : O.err ? '⚠ ' + escH(O.err) : ''}</span>`;
+    h += `<span class="ad wc-src">오피넷(한국석유공사) 가격${tm ? ` · ${tm} 기준` : ''} · 실제와 다를 수 있어요</span>`;
+    return h;
+  }
   // 핀이 빽빽하면: 가까운 순으로 이름표를 붙이고 (확대·이동이 끝날 때마다 다시)
   //   이름표는 위 가운데 → 앞 이름표나 다른 핀 자리를 가리면 핀 아래 오른쪽·왼쪽 (옆 핀이 없는 쪽 먼저) → 그래도 겹치면 아이콘만
   function kkNbLayout() {
@@ -3425,8 +3465,11 @@
       const e = document.createElement('div'); e.className = 'kk-nb'; e.style.setProperty('--c', nb[3]);
       const nm = code === 'SW8' ? p.place_name.replace(/\s+\S*호선$|\s+\S*선$/, '') : p.place_name;
       const w24 = p._wc && /24\s*시/.test(p._wc[4]) ? ' · 24시' : ''; // 🚻 24시간 개방이면 이름표에도
-      const evt = p._ev && p._ev.ev && p._ev.ev.txt && p._ev.ev.txt !== '⚡' ? ' · ' + p._ev.ev.txt : p._bus && p._bus.no ? ' · ' + p._bus.no : ''; // 🚏 정류장 번호 // ⚡ 사용 가능/전체 또는 대수
-      e.innerHTML = `<span>${nb[1]}</span><b>${escH(nm)}</b><small>${kkDist(+p.distance)}${w24}${escH(evt)}</small>`;
+      const o = p._oil; // ⛽ 주유소: 휘발유 가격(없으면 경유) · 💰 이 중 가장 싼 곳
+      const evt = o ? (o.gas || o.dsl ? ` · ${(o.gas || o.dsl).toLocaleString('ko-KR')}원${o.gas ? '' : '(경유)'}${o.low ? ' 💰' : ''}` : '')
+        : p._ev && p._ev.ev && p._ev.ev.txt && p._ev.ev.txt !== '⚡' ? ' · ' + p._ev.ev.txt : p._bus && p._bus.no ? ' · ' + p._bus.no : ''; // 🚏 정류장 번호 // ⚡ 사용 가능/전체 또는 대수
+      e.innerHTML = `${o ? oilIc(o) : `<span>${nb[1]}</span>`}<b>${escH(nm)}</b><small>${kkDist(+p.distance)}${w24}${escH(evt)}</small>`;
+      if (o && o.low) e.classList.add('low');
       e.dataset.w = 40 + [...nm].length * 13 + 42 + (w24 ? 30 : 0) + [...evt].length * 8; // 이름표 폭 어림 (겹침 계산용)
       e.dataset.nm = String(nm).replace(/\s+/g, ''); // 길 건너 같은 이름 정류장 찾기용
       p._el = e; // 💊 영업시간을 받으면 이름표 글자를 바꿈
@@ -3434,6 +3477,13 @@
         ev.stopPropagation();
         if (p._bus) { kk.follow = false; if (ctx.onBusStop) ctx.onBusStop(p._bus); return; } // 🚏 정류장 카드
         if (p._ev) { kk.follow = false; if (p._ev.kind === 'evc') { if (ctx.onEvc) ctx.onEvc(p._ev.id); } else if (ctx.onRest) ctx.onRest(p._ev.id); return; } // ⚡ 지도와 같은 충전소·휴게소 카드
+        if (o) { // ⛽ 주유소 카드: 먼저 받은 휘발유·경유 가격, 자세한 정보(주소·전화·고급휘발유·LPG·세차…)는 받는 대로
+          const pl = cPl({ q: p.place_name, lat: +p.y, lng: +p.x, ad: '', cat: [o.brn, o.self ? '셀프' : ''].filter(Boolean).join(' '), tel: '', url: '', kid: '', cats: ['주유소', o.brn].filter(Boolean).join(' > '), road: '', jib: '' });
+          pl.oil = { s: o, det: null, err: '' };
+          kk.follow = false; kkPin(pl); cSet(kkC, pl);
+          if (ctx.oilDetail) ctx.oilDetail(o.id).then(dt => { pl.oil.det = dt; pl.road = dt.adr; pl.jib = dt.jib; pl.tel = dt.tel; }, e => { pl.oil.err = (e && e.message) || '자세한 정보를 못 받았어요'; }).then(() => { if (kkC.pl === pl) cPaint(kkC); });
+          return;
+        }
         const pl = cPl({ q: p.place_name, lat: +p.y, lng: +p.x, ad: p.road_address_name || p.address_name || '', cat: (p.category_name || '').split('>').pop().trim(), tel: p.phone || '', url: p.place_url || '', kid: p.id || '', cats: p.category_name || '', road: p.road_address_name || '', jib: p.address_name || '', wc: p._wc, ph: p._ph });
         if (code === 'PM9') { pl.pm = true; pl.phRef = p; phWeekGet(pl); } // 💊 영업시간 (아직 안 왔으면 오는 대로 카드에)
         kk.follow = false; kkPin(pl); cSet(kkC, pl);
