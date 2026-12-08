@@ -1444,6 +1444,69 @@
   #hjNav[hidden] { display: none; }
   html.hjOn, html.hjOn body { overflow: hidden; }
   .hj .hj-map { position: absolute; inset: 0; width: 100%; height: 100%; } /* 새 지도 CSS(.maplibregl-map: relative)보다 먼저 */
+  /* 🚗 경로 고르기 인트로 (2초, 만화풍): 하늘·언덕·구름이 뒤로 흐르고 차가 달려 들어왔다가 슝 빠지며 화면을 쓸어 냄 */
+  .hji { position: absolute; inset: 0; z-index: 60; overflow: hidden; cursor: pointer; -webkit-tap-highlight-color: transparent; background: linear-gradient(#49b9ff, #bfeaff 62%); animation: hjiWipe 2s linear both; }
+  .hji * { pointer-events: none; }
+  .hji svg { display: block; overflow: visible; }
+  @keyframes hjiWipe { 0%, 83% { clip-path: inset(0 0 0 0); animation-timing-function: cubic-bezier(.5,0,.9,.7); } 100% { clip-path: inset(0 0 0 100%); } }
+  .hji-sun { position: absolute; right: 8vw; top: 9%; width: 16vmin; height: 16vmin; border-radius: 50%; background: #ffe14d; border: 4px solid #10263f; box-shadow: 0 0 0 10px rgba(255,225,77,.35), 0 0 0 22px rgba(255,225,77,.18); animation: hjiPulse .5s ease-in-out infinite alternate; }
+  @keyframes hjiPulse { to { box-shadow: 0 0 0 14px rgba(255,225,77,.4), 0 0 0 30px rgba(255,225,77,.15); } }
+  .hji-burst { position: absolute; left: 50%; top: 30%; width: 300vmin; height: 300vmin; margin: -150vmin 0 0 -150vmin; opacity: 0; animation: hjiBurst 2s ease-out both, hjiSpin 2s linear both; }
+  @keyframes hjiBurst { 0%, 30% { opacity: 0; } 40% { opacity: .55; } 75% { opacity: .22; } 100% { opacity: .1; } }
+  @keyframes hjiSpin { to { transform: rotate(14deg); } }
+  .hji-cloud { position: absolute; width: 30vmin; animation: hjiCloud 2.2s linear both; }
+  .hji-cloud.c2 { width: 22vmin; animation-duration: 1.6s; }
+  .hji-cloud.c3 { width: 26vmin; animation-duration: 1.9s; }
+  @keyframes hjiCloud { from { transform: translateX(var(--x0, 100vw)); } to { transform: translateX(calc(var(--x0, 100vw) - 55vw)); } }
+  .hji-hill { position: absolute; left: 0; width: 200vw; height: 27%; bottom: 33%; animation: hjiHill 4s linear both; }
+  .hji-hill.h2 { height: 17%; animation-duration: 2s; }
+  .hji-hill svg { width: 100%; height: 100%; }
+  @keyframes hjiHill { to { transform: translateX(-50%); } }
+  .hji-road { position: absolute; left: 0; right: 0; bottom: 0; height: 34%; background: #474e5c; border-top: 5px solid #10263f; }
+  .hji-road::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 12px; background: repeating-linear-gradient(90deg, #e5484d 0 34px, #fff 34px 68px); border-bottom: 4px solid #10263f; animation: hjiCurb .14s linear infinite; }
+  .hji-road::after { content: ''; position: absolute; left: 0; right: 0; top: 58%; height: 9px; margin-top: -4px; background: repeating-linear-gradient(90deg, #fff 0 70px, transparent 70px 130px); animation: hjiLane .1s linear infinite; }
+  @keyframes hjiCurb { to { background-position: -68px 0; } }
+  @keyframes hjiLane { to { background-position: -130px 0; } }
+  .hji-sl { position: absolute; left: 0; height: 4px; width: 34vw; border-radius: 2px; background: rgba(255,255,255,.85); animation: hjiSl .32s linear infinite; }
+  @keyframes hjiSl { from { transform: translateX(110vw); } to { transform: translateX(-40vw); } }
+  .hji-car { position: absolute; left: 50%; bottom: 12%; width: min(78vw, 56vh); margin-left: calc(min(78vw, 56vh) / -2); animation: hjiCar 2s both; }
+  @keyframes hjiCar {
+    0% { transform: translateX(-120vw) skewX(-14deg); animation-timing-function: cubic-bezier(.2,.8,.3,1); }
+    28% { transform: translateX(5vw) skewX(10deg); animation-timing-function: ease-in-out; }
+    38% { transform: translateX(-1.5vw) skewX(-4deg); }
+    46%, 74% { transform: translateX(0) skewX(0); }
+    80% { transform: translateX(-6vw) scaleX(.9) skewX(6deg); animation-timing-function: cubic-bezier(.5,0,.8,.6); }
+    94%, 100% { transform: translateX(140vw) scaleX(1.3) skewX(-16deg); }
+  }
+  .hji-body { animation: hjiBob .2s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+  @keyframes hjiBob { from { transform: translateY(0) rotate(0); } to { transform: translateY(-4px) rotate(-1.2deg); } }
+  .hji-wh { animation: hjiWheel .34s linear infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes hjiWheel { to { transform: rotate(360deg); } }
+  .hji-puff { transform-box: fill-box; transform-origin: center; animation: hjiPuff .5s ease-out infinite; }
+  @keyframes hjiPuff { from { transform: translate(0, 0) scale(.35); opacity: .95; } to { transform: translate(-46px, -16px) scale(1.7); opacity: 0; } }
+  .hji-wd { transform-box: fill-box; transform-origin: 80% 80%; opacity: 0; }
+  .hji-wd.w1 { animation: hjiWd1 2s both; }
+  .hji-wd.w2 { animation: hjiWd2 2s both; }
+  @keyframes hjiWd1 { 0%, 14% { opacity: 0; transform: scale(0) rotate(-30deg); } 22% { opacity: 1; transform: scale(1.3) rotate(-10deg); } 28%, 62% { opacity: 1; transform: scale(1) rotate(-12deg); } 70%, 100% { opacity: 0; transform: scale(.6) rotate(-12deg); } }
+  @keyframes hjiWd2 { 0%, 76% { opacity: 0; transform: scale(0); } 82% { opacity: 1; transform: scale(1.25); } 100% { opacity: 1; transform: scale(1); } }
+  .hji-title { position: absolute; left: 50%; top: 9%; width: min(86vw, 74vh); margin-left: calc(min(86vw, 74vh) / -2); transform-origin: 50% 60%; animation: hjiPop 2s both; }
+  @keyframes hjiPop {
+    0%, 27% { transform: scale(0) rotate(-24deg); opacity: 0; }
+    36% { transform: scale(1.22) rotate(-3deg); opacity: 1; animation-timing-function: ease-out; }
+    42% { transform: scale(.94) rotate(-7deg); }
+    48%, 80% { transform: scale(1) rotate(-6deg); }
+    90%, 100% { transform: scale(1.06) rotate(-6deg); }
+  }
+  .hji-sub { position: absolute; left: 50%; top: calc(9% + min(86vw, 74vh) * .53); transform: translateX(-50%); max-width: 86vw; padding: 7px 20px 8px; border-radius: 18px; background: #fff; border: 3px solid #10263f; box-shadow: 3px 4px 0 #10263f; color: #10263f; text-align: center; opacity: 0; animation: hjiSub 2s both; }
+  .hji-sub b { display: block; font-size: clamp(16px, 4.8vmin, 24px); font-weight: 900; white-space: nowrap; }
+  .hji-sub small { display: block; margin-top: 1px; font-size: clamp(12px, 3.5vmin, 17px); font-weight: 800; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hji-sub i { font-style: normal; display: inline-block; overflow: hidden; vertical-align: bottom; width: 1.1em; text-align: left; animation: hjiDots .6s steps(3) infinite; }
+  @keyframes hjiDots { from { width: .37em; } to { width: 1.1em; } }
+  @media (orientation: landscape) { /* 가로: 제목·안내 글을 왼쪽 위로 (가운데 차와 안 겹치게) */
+    .hji-title { left: 28%; top: 4%; width: 60vh; margin-left: -30vh; }
+    .hji-sub { left: 28%; top: calc(4% + 60vh * .53); }
+  }
+  @keyframes hjiSub { 0%, 40% { opacity: 0; transform: translate(-50%, 18px); } 50%, 100% { opacity: 1; transform: translate(-50%, 0); } }
   .hj-vid { position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
   .hj-top { position: absolute; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px; background: rgba(16,38,63,.45); box-shadow: 0 2px 8px rgba(0,0,0,.18); } /* 반투명: 밑의 지도가 비쳐 보이게 */
   .hj-top .hj-dt, .hj-top .hj-tx { text-shadow: 0 1px 2px rgba(0,0,0,.55); }
@@ -2621,6 +2684,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-145" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-146" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

@@ -11514,7 +11514,7 @@
     Object.assign(hj, { dest: p, via: null, r: null, s: 0, arrived: false, safe: false, sf: null, ending: false, sec: null, over: false, limNow: 0, camNow: null, off: 0, dr: null, follow: true, incInit: false, incT0: 0, incQ: null, incSaid: new Map() });
     hj.said.clear(); hj.lastM.clear(); hj.poiKey = null; hj.lmSaid = null;
     Object.assign(tt, { geo: null, want: false, tries: 0 }); // 🛣 TomTom 자료는 안내마다 새로
-    hj.picking = true; hj.pk = { list: [], sel: 0, busy: false, err: '', key: '' }; hj.el.classList.add('pick');
+    hj.picking = true; hj.pk = { list: [], sel: 0, busy: false, err: '', key: '' }; hj.el.classList.add('pick'); hjIntro();
     hjPaint();
     if (hj.fix) hjPickLoad();
   }
@@ -11776,6 +11776,76 @@
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }); // 늘 새 위치 (묵은 위치는 늦게 반영되고 차가 튐)
   }
   // 시작: { q: 이름, lat, lng }
+  // ---------- 🚗 경로 고르기 인트로 (2초, 만화풍, 누르면 건너뜀) ----------
+  //   그동안 뒤에서 내 위치를 잡고 경로 4가지를 찾음. 2초가 되면 경로가 아직이어도 넘어감 (그때는 '경로 찾는 중…')
+  //   그림은 코드로만 그림 (받을 파일 없음). 모양은 index.html의 .hji
+  let hjiArt = '';
+  function hjIntroArt() {
+    if (hjiArt) return hjiArt;
+    const R = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }; // 늘 같은 '들쭉날쭉'
+    const P = a => a.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+    // 만화 집중선 (가운데에서 바깥으로 뾰족한 삼각형)
+    let lines = '';
+    for (let i = 0; i < 56; i++) {
+      const a = (i / 56) * Math.PI * 2 + R(i, 1) * 0.06, w = 0.012 + R(i, 2) * 0.02, r0 = 18 + R(i, 3) * 10;
+      lines += `<polygon points="${P([[Math.cos(a - w) * 150, Math.sin(a - w) * 150], [Math.cos(a + w) * 150, Math.sin(a + w) * 150], [Math.cos(a) * r0, Math.sin(a) * r0]])}"/>`;
+    }
+    // 제목 폭발 말풍선
+    const star = [];
+    for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2, o = i % 2 === 0, j = 0.92 + R(i, 4) * 0.12; star.push([150 + Math.cos(a) * (o ? 146 : 116) * j, 80 + Math.sin(a) * (o ? 76 : 56) * j]); }
+    const cloud = '<svg viewBox="0 0 100 56"><path d="M22 50Q4 50 6 36Q8 24 22 26Q24 8 44 10Q58 0 70 14Q92 12 92 32Q98 50 80 50Z" fill="#fff" stroke="#10263f" stroke-width="3.5" stroke-linejoin="round"/></svg>';
+    // 바퀴: 바람개비 모양 휠 + 노란 점 하나 (도는 게 눈에 보이게 좌우가 다른 무늬) + 위쪽 속도 곡선(안 돎)
+    const wheel = x => `<path d="M${x - 24} 84A25 25 0 0 1 ${x - 6} 70M${x - 28} 96A29 29 0 0 1 ${x - 20} 74" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+      <g class="hji-wh"><circle cx="${x}" cy="94" r="19" fill="#1c1f26" stroke="#10263f" stroke-width="4"/><circle cx="${x}" cy="94" r="12.5" fill="#e9eef5" stroke="#10263f" stroke-width="2.5"/>
+      <path d="M${x} 94Q${x - 2} 85 ${x + 5} 83.5L${x + 2} 94ZM${x} 94Q${x + 9} 92 ${x + 9} 99.5L${x} 96ZM${x} 94Q${x - 7} 100 ${x - 12} 95L${x - 2} 93Z" fill="#1f6feb" stroke="#10263f" stroke-width="1.5" stroke-linejoin="round"/>
+      <circle cx="${x}" cy="94" r="3" fill="#10263f"/><circle cx="${x + 0.5}" cy="${94 - 15.5}" r="2.6" fill="#ffd43b"/></g>`;
+    const word = (cls, x, y, t, fill, fs) => `<g class="hji-wd ${cls}"><text x="${x}" y="${y}" font-size="${fs}" font-weight="900" fill="${fill}" stroke="#10263f" stroke-width="6" stroke-linejoin="round" paint-order="stroke">${t}</text></g>`;
+    hjiArt = `<div class="hji-sun"></div>
+      <svg class="hji-burst" viewBox="-100 -100 200 200" fill="#10263f">${lines}</svg>
+      <div class="hji-cloud" style="top:20%;--x0:62vw">${cloud}</div><div class="hji-cloud c2" style="top:36%;--x0:92vw">${cloud}</div><div class="hji-cloud c3" style="top:4%;--x0:6vw">${cloud}</div><div class="hji-cloud c2" style="top:30%;--x0:22vw">${cloud}</div>
+      <div class="hji-hill"><svg viewBox="0 0 200 40" preserveAspectRatio="none"><path d="M0 40V22Q12 4 25 18Q38 30 50 14Q62 2 75 16Q88 28 100 22Q112 4 125 18Q138 30 150 14Q162 2 175 16Q188 28 200 22V40Z" fill="#8fdc8a" stroke="#10263f" stroke-width="4" vector-effect="non-scaling-stroke"/></svg></div>
+      <div class="hji-hill h2"><svg viewBox="0 0 200 40" preserveAspectRatio="none"><path d="M0 40V26Q25 6 50 26Q75 40 100 26Q125 6 150 26Q175 40 200 26V40Z" fill="#4cb56a" stroke="#10263f" stroke-width="4" vector-effect="non-scaling-stroke"/></svg></div>
+      <div class="hji-road"></div>
+      <i class="hji-sl" style="top:44%;animation-delay:-.05s"></i><i class="hji-sl" style="top:56%;width:22vw;animation-delay:-.2s"></i><i class="hji-sl" style="top:73%;width:40vw;animation-delay:-.12s"></i><i class="hji-sl" style="top:88%;width:28vw;animation-delay:-.27s"></i><i class="hji-sl" style="top:30%;width:18vw;animation-delay:-.17s"></i>
+      <div class="hji-car"><svg viewBox="0 0 240 120">
+        <circle class="hji-puff" cx="8" cy="86" r="10" fill="#fff" stroke="#10263f" stroke-width="3"/><circle class="hji-puff" cx="8" cy="86" r="10" fill="#fff" stroke="#10263f" stroke-width="3" style="animation-delay:-.17s"/><circle class="hji-puff" cx="8" cy="86" r="10" fill="#fff" stroke="#10263f" stroke-width="3" style="animation-delay:-.34s"/>
+        <ellipse cx="122" cy="113" rx="102" ry="7" fill="rgba(0,0,0,.28)"/>
+        <g class="hji-body">
+          <path d="M231 57L292 44V82L231 68Z" fill="rgba(255,230,90,.6)"/>
+          <path d="M22 94Q10 94 10 82V66Q10 54 24 52L68 47L94 20Q100 14 110 14H160Q171 14 178 22L202 47L216 51Q232 55 232 72V82Q232 94 220 94Z" fill="#1f6feb" stroke="#10263f" stroke-width="5" stroke-linejoin="round"/>
+          <path d="M13 74H229" stroke="#ffd43b" stroke-width="7"/>
+          <path d="M80 47L100 25Q103 21 108 21H131V47Z" fill="#bfe9ff" stroke="#10263f" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M139 21H160Q166 21 170 26L191 47H139Z" fill="#bfe9ff" stroke="#10263f" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M108 27L100 37M118 27L113 34M166 29L172 36" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M135 47V91" stroke="#10263f" stroke-width="3"/><rect x="143" y="57" width="15" height="5" rx="2.5" fill="#10263f"/>
+          <ellipse cx="225" cy="62" rx="6" ry="7" fill="#fff59d" stroke="#10263f" stroke-width="3"/>
+          <rect x="8" y="58" width="9" height="11" rx="3" fill="#e5484d" stroke="#10263f" stroke-width="3"/>
+        </g>
+        ${wheel(62)}${wheel(184)}
+        ${word('w1', -10, 36, '부릉!', '#ffd43b', 30)}${word('w2', -44, 66, '슝~', '#fff', 36)}
+      </svg></div>
+      <div class="hji-title"><svg viewBox="0 0 300 160">
+        <polygon points="${P(star.map(p => [p[0] + 6, p[1] + 7]))}" fill="#10263f"/>
+        <polygon points="${P(star)}" fill="#ffd43b" stroke="#10263f" stroke-width="6" stroke-linejoin="round"/>
+        <text x="154" y="104" text-anchor="middle" font-size="58" font-weight="900" textLength="214" lengthAdjust="spacingAndGlyphs" fill="#10263f" stroke="#10263f" stroke-width="10" stroke-linejoin="round">빙구네비</text>
+        <text x="150" y="99" text-anchor="middle" font-size="58" font-weight="900" textLength="214" lengthAdjust="spacingAndGlyphs" fill="#fff" stroke="#10263f" stroke-width="9" stroke-linejoin="round" paint-order="stroke">빙구네비</text>
+      </svg></div>`;
+    return hjiArt;
+  }
+  function hjIntro() {
+    if (!hj.el) return;
+    hjIntroEnd();
+    const el = document.createElement('div'); el.className = 'hji';
+    const to = hj.dest && hj.dest.q ? `<small>📍 ${esc(hj.dest.q)}</small>` : '';
+    el.innerHTML = hjIntroArt() + `<div class="hji-sub"><b>경로 찾는 중<i>...</i></b>${to}</div>`;
+    el.addEventListener('click', e => { e.stopPropagation(); hjIntroEnd(); }); // 누르면 건너뜀
+    hj.el.appendChild(el);
+    hj.introT = setTimeout(hjIntroEnd, 2000);
+  }
+  function hjIntroEnd() {
+    clearTimeout(hj.introT); hj.introT = null;
+    const el = hj.el && hj.el.querySelector('.hji'); if (el) el.remove();
+  }
   async function hjStart(dest) {
     if (!dest || !isFinite(dest.lat) || !isFinite(dest.lng)) return;
     if (!navigator.geolocation) { vcToast('이 기기에서는 위치를 쓸 수 없어요'); return; }
@@ -11789,7 +11859,7 @@
     hj.picking = true; hj.pk = { list: [], sel: 0, busy: false, err: '', key: '' }; hj.opt = null; hj.el.classList.add('pick'); // 경로부터 고름
     Object.assign(hj, { safe: false, sf: null, ending: false, via: null, prev: null, find: null }); hj.el.classList.remove('safe', 'ending', 'finding');
     if (hjSpdMode !== '0') { camLoad().catch(() => {}); try { hjAc = hjAc || new (window.AudioContext || window.webkitAudioContext)(); hjAc.resume(); } catch {} } // 누른 순간에 소리 준비 (나중 삑 소리용)
-    hj.el.hidden = false; document.documentElement.classList.add('hjOn');
+    hj.el.hidden = false; document.documentElement.classList.add('hjOn'); hjIntro();
     hjMsg(''); hjPaint(); histSync();
     if (hj.cat === 'cctv') hjCamsLoad(); else if (hj.cat === 'ev') evNeed();
     hjMapReady().then(() => { if (hj.on) { hjDraw(); hjCam(true); hjPaint(); } }, () => hjMsg('⚠ 지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요'));
@@ -11821,7 +11891,7 @@
   // 끝: 경로·GPS·녹화 모두 멈춤
   function hjEnd(quiet) {
     if (!hj.on) return;
-    hj.on = false; hj.run++;
+    hj.on = false; hj.run++; hjIntroEnd();
     if (hj.watch != null) { navigator.geolocation.clearWatch(hj.watch); hj.watch = null; }
     clearInterval(hj.tick); hj.tick = null; clearTimeout(hj.followT);
     if (!quiet) { try { speechSynthesis.cancel(); } catch {} }
@@ -14154,7 +14224,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-145'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-146'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
