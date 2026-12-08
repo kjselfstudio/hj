@@ -2295,10 +2295,8 @@
   <p style="margin-top:8px;font-size:12px">경로 앞쪽(안전운전은 가는 방향 앞쪽)의 주의 구간을 알려 줘요. 🚸 어린이·👴 노인·장애인 보호구역은 300m 앞에서 "어린이 보호구역입니다, 시속 30km 이하", 〰 과속방지턱은 시내 도로에서 100m 앞에 '띵' 소리, ⚠ 보행자 사고 다발 지역은 200m 앞에서 알려요. 아래 줄은 누를 때마다 종류별로 켜고 꺼져요(👴 노인·장애인은 처음엔 꺼져 있어요). 자료: 공공데이터포털 전국 어린이·노인장애인 보호구역·과속방지턱·교통사고다발지역 표준데이터(과속방지턱은 일부 지역만 있어요). 🚸 보호구역은 경찰청 ‘전국 보호구역 현황’에 실제 구역 모양(도로 면)이 있는 곳(광주·서울·인천·경기 등)은 그 모양 안으로 들어가는 곳부터 알려 주고, 자료가 없는 곳은 예전처럼 시설에서 약 300m로 봐요. 구역 모양은 지나가는 시·군·구마다 한 번 받아 30일 동안 휴대폰에 기억해요.</p>
   <h3>🔊 빙구네비 안내 음성</h3>
   <div class="navrow"><span style="white-space:nowrap">크기</span><div class="seg" id="hjVolSeg"><button data-hjvol="0.5">작게</button><button data-hjvol="0.8">보통</button><button data-hjvol="1">크게</button></div></div>
-  <div class="navrow"><span style="white-space:nowrap">빠르기</span><div class="seg" id="hjRateSeg"><button data-hjrate="1.05">보통</button><button data-hjrate="1.2">약간 빠르게</button><button data-hjrate="1.35">빠르게</button></div></div>
-  <div class="navrow"><span style="white-space:nowrap">목소리</span><select id="hjVoiceSel" class="hj-vsel"><option value="">휴대폰 기본 목소리</option></select></div>
-  <div class="navrow"><span style="white-space:nowrap">음 높이</span><div class="seg" id="hjPitchSeg"><button data-hjpitch="low">낮게 (남자 느낌)</button><button data-hjpitch="mid">기본</button><button data-hjpitch="high">높게</button></div></div>
-  <p id="hjVoiceNote" style="margin-top:6px;font-size:12px"></p>
+  <div class="navrow"><span style="white-space:nowrap">빠르기</span><div class="seg" id="hjRateSeg"><button data-hjrate="1.05">보통</button><button data-hjrate="1.12">약간 빠르게</button><button data-hjrate="1.2">빠르게</button></div></div>
+
   <div class="navrow"><span style="white-space:nowrap">안내 말</span><div class="seg" id="hjDetSeg"><button data-hjdet="full">자세히</button><button data-hjdet="short">간단히</button></div></div>
   <div class="navrow"><span style="white-space:nowrap">빠른 길</span><div class="seg" id="hjFastSeg"><button data-hjfast="1">물어보기</button><button data-hjfast="0">안 물어봄</button></div></div>
   <div class="tools" style="margin-top:8px"><button class="btn small" id="hjVoiceTest">🔊 들어보기</button></div>
@@ -2444,7 +2442,7 @@
       <li><b>교통</b>: 경로선 색이 <b style="color:#e53935">빨강 정체</b> · <b style="color:#e8a100">노랑 서행</b> · <b style="color:#2e9e4f">초록 원활</b>이에요. 🚦정체 · CCTV · 휴게소 · 쉼터 · 충전 버튼으로 지도 위 표시를 켜고 꺼요.</li>
       <li>지도 위 CCTV 아이콘을 누르면 영상이, 휴게소를 누르면 정보가 나와요. 휴게소·⚡ 충전소 창 아래 <b>🧭 길찾기 [카카오][네이버][티맵]</b>으로 지금 위치에서 바로 길안내를 받아요.</li>
       <li><b>내 위치</b> · <b>따라가기</b>(운전하는 동안 지도가 나를 따라와요). 지도에 뜬 <b>파란 점을 누르면 내 위치 카드</b>(주소 · 로드뷰 · 주소/좌표 복사 · 카톡 보내기)가 열려요. 위 🔍 검색 맨 위 <b>📍 내 위치</b>도 같아요.</li>
-      <li>🔍 검색의 <b>내 주변 🚏 정류장 · ⚡ 충전소 · 🏪 편의점 · 🚻 화장실 · 💊 약국</b>: 내 위치로 카카오 지도를 열고 가까운 곳을 핀으로 보여 줘요. 핀을 누르면 길찾기 카드가 나와요. <b>🚏 정류장</b> 핀을 누르면 <b>정류장 카드</b>가 떠서 이 정류장에 서는 버스와 버스마다 도착 시간 3줄(지금 오는 차 · 다음 · 다다음)이 나와요. 버스를 누르면 그 노선의 기점↔종점 · 첫차 · 막차 · 배차 · 지나는 정류장이 나오고, 지금 다니는 버스 자리에 <b>🚌</b>(차 번호 뒤 4자리 · 혼잡)가 붙어요(서울 · 경기 · 광주). 광주는 광주 버스정보로 다음 · 다다음 차가 몇 정거장 전인지까지 나와요. 실시간이 모자라면 배차간격으로 계산한 시간에 <b>약</b>을 붙여요.
+      <li>🔍 검색의 <b>내 주변 🚏 정류장 · ⚡ 충전소 · 🏪 편의점 · 🚻 화장실 · 💊 약국</b>: 내 위치로 카카오 지도를 열고 가까운 곳을 핀으로 보여 줘요. 핀을 누르면 길찾기 카드가 나와요. <b>🚏 정류장</b> 핀을 누르면 <b>정류장 카드</b>가 떠서 이 정류장에 서는 버스와 버스마다 도착 시간 3줄(지금 오는 차 · 다음 · 다다음)이 나와요. 버스를 누르면 그 노선의 기점↔종점 · 첫차 · 막차 · 배차 · 지나는 정류장이 나오고, 지금 다니는 버스 자리에 <b>🚌</b>(차 번호 뒤 4자리 · 혼잡)가 붙어요(서울 · 경기 · 광주 · 인천). 광주 · 인천은 다음 · 다다음 차가 몇 정거장 전인지까지 나와요. 실시간이 모자라면 배차간격으로 계산한 시간에 <b>약</b>을 붙여요.
         <br>지도를 끌어 옮기거나 확대·축소하면 위에 <b>🔄 이 화면에서 다시 찾기</b>가 떠요 (카카오 지도 위쪽 ⛽ · 🅿 · 🍚 같은 버튼과 🔎 이 근처 찾기도 같아요).
         <br>🚻 화장실은 공공데이터(행정안전부 공중화장실, 수도권·충청·전라·광주)라 개방시간·칸 수·장애인 화장실·비상벨이 같이 나와요(실제와 다를 수 있어요). 처음 한 번 자료를 받아요(약 1.8MB).
         <br>💊 약국은 <b>오늘 영업시간과 지금 영업 중인지</b>, 요일별 영업시간이 나와요(국립중앙의료원 자료). 영업이 끝난 약국은 핀이 흐려요. 공휴일에는 공휴일 영업시간으로, 새벽에는 어제 영업이 자정을 넘겨 이어지는지까지 보고 판단해요 (공휴일: 한국천문연구원 특일 정보, 신청 전에는 앱에 넣은 2026년 공휴일).</li>
@@ -2455,7 +2453,7 @@
       <li><b>🛣 로드뷰 길</b>: 로드뷰가 있는 길이 파랗게 보이고, 파란 길을 누르면 그 자리 로드뷰가 열려요.</li>
       <li>장소 카드의 <b>👁 로드뷰</b>: 그 자리 거리 사진을 보여 줘요. 건물 입구나 주차장 진입로를 미리 확인할 때 좋아요.</li>
       <li>대중교통 경로의 <b>🚏 정류장 번호</b>(예: 🚏 02005 👁)를 누르면 그 정류장 로드뷰가 열려요. 길 건너 같은 이름 정류장과 헷갈리지 않게 미리 봐 두세요. 뒤로 가기나 닫기로 닫혀요.</li>
-      <li>대중교통 경로의 <b>🚌 버스 · 🚇 지하철 줄 끝</b>에 도착 시간이 한 줄에 하나씩 3줄로 보여요(지금 오는 차 · 다음 · 다다음). 초록 글씨는 실시간, 보통 글씨는 시간표, <b>약</b>은 배차간격으로 계산한 거예요. 걸어가는 동안 지나갈 차는 줄을 그어요. 버스는 서울(서울시) · 경기(경기도) · 광주(광주 버스정보, 다음 · 다다음 차는 실제 버스 위치로 센 정거장 수 + <b>약</b> 시간) · 인천 등(국토부 TAGO) 실시간이고, 지하철은 서울은 실시간 + 시간표, 그 밖은 시간표예요. <b>노선 이름(알약)</b>을 누르면 노선 상세가 떠요: 버스는 기점↔종점 · 첫차·막차·배차 · 도착 3줄 · <b>🚌 탈 곳 앞 6정거장</b>(버스가 지금 어디쯤 오는지, 서울 · 경기 · 광주) · 탈 곳부터 내릴 곳까지 정류장, 지하철은 다음 열차 10대 · 첫차·막차 · 지나는 역(내릴 역 · 나가는 출구 · 빠른 환승). 정류장·역 목록은 새로 찾은 경로부터 나와요.</li>
+      <li>대중교통 경로의 <b>🚌 버스 · 🚇 지하철 줄 끝</b>에 그 버스 · 지하철이 <b>지금</b> 그 정류장 · 역에 오는 시간이 한 줄에 하나씩 3줄로 보여요(지금 오는 차 · 다음 · 다다음). 앞 구간 시간을 더하지 않아서 노선 팝업과 같은 숫자예요(경로 전체 도착 시각은 맨 위 🕐에). 초록 글씨는 실시간, 보통 글씨는 시간표, <b>약</b>은 노선 배차간격으로 계산한 거예요. 버스는 서울(서울시) · 경기(경기도) · 광주(광주 버스정보) · 인천(인천 버스정보) · 그 밖(국토부 TAGO) 실시간이고, 광주 · 인천은 다음 · 다다음 차도 실제 버스 위치로 센 정거장 수 + <b>약</b> 시간이 나와요, 지하철은 서울은 실시간 + 시간표, 그 밖은 시간표예요. <b>노선 이름(알약)</b>을 누르면 노선 상세가 떠요: 버스는 기점↔종점 · 첫차·막차·배차 · 도착 3줄 · <b>🚌 탈 곳 앞 6정거장</b>(버스가 지금 어디쯤 오는지, 서울 · 경기 · 광주 · 인천) · 탈 곳부터 내릴 곳까지 정류장, 지하철은 다음 열차 10대 · 첫차·막차 · 지나는 역(내릴 역 · 나가는 출구 · 빠른 환승). 정류장·역 목록은 새로 찾은 경로부터 나와요.</li>
       <li>경로 위 <b>🕐 지금 출발하면 몇 시 도착</b>은 걷는 시간 + 기다리는 시간(도착정보) + 타는 시간(버스는 카카오 지금 막힘)으로 계산해요. 화면에 보이는 경로만 5분 동안 30초마다 새로 받고, 그 뒤는 <b>↻</b>로 새로 받아요. ↻는 ODsay 조회 횟수를 쓰지 않아요.</li>
       <li>탈 버스가 <b>운행 종료</b>이거나 지하철 막차가 지났으면 <b>🔀 경로 다시 찾기</b>가 나와요. 누를 때만 ODsay 1번을 써요.</li>
       <li><b>도구</b>: 📡 반경(내 위치에서 몇 km 원), 📏 거리(두 곳 사이 직선거리), 🚇 지하철 노선, 📤 위치 보내기(카톡으로 내 위치 전송).</li>
@@ -2533,6 +2531,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-119" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-120" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
