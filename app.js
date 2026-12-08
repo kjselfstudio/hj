@@ -6863,6 +6863,49 @@
 
     dlg.close(); render();
   });
+  // ---------- 💾 설정 저장 · 불러오기: 휴대폰에 기억한 설정·즐겨찾기·최근 검색을 파일 하나로 ----------
+  //   다시 받으면 되는 임시 자료(CCTV·충전소 목록, 교통·보호구역 자료, 공휴일, 블박 영상 기록 등)는 빼고.
+  //   같은 주소(github.io)를 쓰는 다른 페이지 자료가 섞이지 않게 이 앱이 쓰는 이름만
+  const BK_OK = /^(bb|brf|bus|cctv|ev|food|hj|jam|mag|map|ord|order|st|ta|ui|usr|wx)(\.|$)/;
+  const BK_NO = /^(cctv\.index\.|ev\.region\.|ev\.hit1\.|hj\.zp\.|hj\.zpIdx$|hj\.zpG$|food\.fac\.|food\.rests$|food\.menus$|hol\.|its\.k$|ta\.node$|ta\.stn$|st\.ri$|jam\.par$|bb\.(kept|sent|lock)$|order\.odsayN$|order\.bus$)|\.broken$/;
+  const BK_LB = [['ord.favPlaces', '⭐ 네비 즐겨찾기'], ['ord.recentPlaces', '🕘 최근 검색'], ['cctv.stars', '📹 CCTV 즐겨찾기'], ['map.places', '📍 지도 내 장소'], ['wx.favs.v2', '🌤 날씨 즐겨찾기'], ['ev.favs', '⚡ 충전소 즐겨찾기'], ['food.favs', '🍜 휴게소 즐겨찾기'], ['order.list', '📦 오더']];
+  const bkKeys = () => { let ks = []; try { ks = Object.keys(localStorage); } catch {} return ks.filter(k => BK_OK.test(k) && !BK_NO.test(k)).sort(); };
+  function bkSum(data) { // "⭐ 네비 즐겨찾기 5 · 🕘 최근 검색 12 · … · 설정 48가지"
+    const out = [];
+    for (const [k, n] of BK_LB) { if (data[k] == null) continue; let c = 0; try { const v = JSON.parse(data[k]); c = isArr(v) ? v.length : isObj(v) ? Object.keys(v).length : 0; } catch {} if (c) out.push(`${n} ${c}`); }
+    return [...out, `설정 ${Object.keys(data).length}가지`].join(' · ');
+  }
+  function bkFile() {
+    const data = {}; for (const k of bkKeys()) { try { const v = localStorage.getItem(k); if (v != null) data[k] = v; } catch {} }
+    const d = new Date(), p = n => String(n).padStart(2, '0'), ymd = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+    const name = `빙구네비-설정-${ymd}.txt`; // .txt: 휴대폰 공유(카톡·드라이브)로 보낼 수 있는 종류 (안은 JSON)
+    return { data, name, file: new File([JSON.stringify({ app: '빙구네비', v: 1, ver: MAP_VER, at: d.getTime(), data })], name, { type: 'text/plain' }) };
+  }
+  const bkMsg = t => { const o = $('#bkOut'); if (o) o.textContent = t; };
+  if ($('#bkShare')) $('#bkShare').addEventListener('click', async () => { // 📤 카톡 '나에게'·구글 드라이브 등으로 보내기
+    const B = bkFile();
+    if (!(navigator.canShare && navigator.canShare({ files: [B.file] }))) { bkMsg('⚠ 이 휴대폰은 파일 보내기가 안 돼요 · 💾 폰에 저장을 눌러 주세요'); return; }
+    try { await navigator.share({ files: [B.file], title: B.name }); bkMsg(`📤 보냈어요 (${B.name}) · ${bkSum(B.data)}`); }
+    catch (e) { bkMsg(e && e.name === 'AbortError' ? '보내기를 그만뒀어요' : '⚠ 보내지 못했어요 · 💾 폰에 저장을 눌러 주세요'); }
+  });
+  if ($('#bkDown')) $('#bkDown').addEventListener('click', () => { // 💾 다운로드 폴더에 파일로
+    const B = bkFile(), a = document.createElement('a'); a.href = URL.createObjectURL(B.file); a.download = B.name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    bkMsg(`💾 다운로드 폴더에 저장했어요 (${B.name}) · ${bkSum(B.data)}`);
+  });
+  if ($('#bkLoad')) $('#bkLoad').addEventListener('click', () => $('#bkPick').click());
+  if ($('#bkPick')) $('#bkPick').addEventListener('change', async e => { // 📥 고른 파일을 먼저 보여 주고, 확인하면 덮어쓴 뒤 앱을 새로 엶
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+    let j = null; try { j = JSON.parse(await f.text()); } catch {}
+    if (!j || j.app !== '빙구네비' || !isObj(j.data)) { bkMsg('⚠ 빙구네비 설정 파일이 아니에요'); return; }
+    const data = {}; for (const k of Object.keys(j.data)) if (BK_OK.test(k) && !BK_NO.test(k) && typeof j.data[k] === 'string') data[k] = j.data[k];
+    if (!Object.keys(data).length) { bkMsg('⚠ 파일 안에 설정이 없어요'); return; }
+    const at = finite(j.at) ? new Date(j.at) : null, when = at ? `${at.getMonth() + 1}월 ${at.getDate()}일 ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : '';
+    if (!confirm(`${when ? when + '에 ' : ''}저장한 설정이에요${j.ver ? ` (버전 ${j.ver})` : ''}.\n\n${bkSum(data).replace(/ · /g, '\n')}\n\n지금 폰의 설정·즐겨찾기·최근 검색을 이걸로 바꿀까요?\n(파일에 없는 설정은 그대로 둬요)`)) { bkMsg('불러오기를 그만뒀어요'); return; }
+    let n = 0; for (const k in data) { try { localStorage.setItem(k, data[k]); n++; } catch {} }
+    bkMsg(`📥 ${n}가지를 불러왔어요 · 앱을 새로 열어요…`);
+    setTimeout(() => location.reload(), 900);
+  });
   const toolOut = t => { $('#toolOut').textContent = t; };
   $('#toolIndex').addEventListener('click', async () => {
     toolOut('CCTV 목록 받는 중…');
@@ -9141,7 +9184,7 @@
       m.addLayer({ id: 'lm-sub', type: 'symbol', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 13.5, filter: ['all', ['==', ['get', 'class'], 'railway'], ['==', ['get', 'subclass'], 'subway']],
         layout: lay('lm-sub', ['case', ['in', '역', nm], nm, ['concat', nm, '역']]), paint }, before);
       m.addSource('lm', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      for (const [id, z, ks] of [['lm-3', 12, ['b', 's', 'h', 'u', 'g', 'e']], ['lm-2', 10, ['t']], ['lm-1', 8, ['a']]])
+      for (const [id, z, ks] of LM_LAY)
         m.addLayer({ id, type: 'symbol', source: 'lm', minzoom: z, filter: ['in', ['get', 'k'], ['literal', ks]], layout: lay(['concat', 'lm-', ['get', 'k']], ['get', 'n']), paint }, before);
       lmLoad().then(D => {
         const fs = [];
@@ -9174,8 +9217,33 @@
       m.addSource('lmk', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       m.addLayer({ id: 'lmk', type: 'symbol', source: 'lmk', minzoom: LMK_Z,
         layout: { ...lay(['get', 'ic'], ['get', 'n']), 'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.8, 18, 1], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 10.5, 18, 12.5], 'symbol-sort-key': ['get', 'o'] }, paint }, before);
-      lmkPaint();
+      lmkPaint(); hjLmApply();
     } catch {}
+  }
+  // ---------- 🏷 지도 이름표 종류별 켜기·끄기 (설정 · 주요시설 이름표와 가까이 볼 때 이름표를 같은 종류로 묶음) ----------
+  const LM_T = [['sub', '🚇 지하철역'], ['t', '🚄 기차역'], ['b', '🚌 터미널'], ['a', '✈️ 공항'], ['s', '🏟 경기장'], ['hos', '🏥 병원'], ['edu', '🎓 학교'], ['gov', '🏛 공공기관'], ['spot', '📸 명소'], ['mart', '🛒 대형마트'], ['cul', '🎭 문화시설'], ['oil', '⛽ 주유소'], ['bank', '🏦 은행'], ['park', '🅿 주차장']];
+  const LM_TK = { t: 't', b: 'b', a: 'a', s: 's', h: 'hos', u: 'edu', g: 'gov', e: 'spot', PO3: 'gov', HP8: 'hos', MT1: 'mart', SC4: 'edu', CT1: 'cul', AT4: 'spot', OL7: 'oil', BK9: 'bank', PK6: 'park' };
+  const LM_LAY = [['lm-3', 12, ['b', 's', 'h', 'u', 'g', 'e']], ['lm-2', 10, ['t']], ['lm-1', 8, ['a']]];
+  const hjLmOff = new Set(store.str('hj.lmOff', '').split(',').filter(Boolean));
+  function hjLmApply() {
+    const m = hj.ml; if (!m || !m.getLayer) return;
+    const offK = Object.keys(LM_TK).filter(k => hjLmOff.has(LM_TK[k]));
+    try {
+      for (const [id, , ks] of LM_LAY) if (m.getLayer(id)) m.setFilter(id, ['in', ['get', 'k'], ['literal', ks.filter(k => !offK.includes(k))]]);
+      if (m.getLayer('lm-sub')) m.setLayoutProperty('lm-sub', 'visibility', hjLmOff.has('sub') ? 'none' : 'visible');
+      if (m.getLayer('lmk')) m.setFilter('lmk', ['!', ['in', ['get', 'c'], ['literal', offK]]]);
+    } catch {}
+  }
+  if ($('#hjLmSeg')) {
+    const el = $('#hjLmSeg');
+    el.innerHTML = LM_T.map(([k, n]) => `<button type="button" data-hjlm="${k}">${n}</button>`).join('');
+    const lp = () => el.querySelectorAll('[data-hjlm]').forEach(b => b.classList.toggle('on', !hjLmOff.has(b.dataset.hjlm)));
+    lp();
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-hjlm]'); if (!b) return;
+      const k = b.dataset.hjlm; if (hjLmOff.has(k)) hjLmOff.delete(k); else hjLmOff.add(k);
+      store.set('hj.lmOff', [...hjLmOff].join(',')); lp(); hjLmApply();
+    });
   }
   // ---------- 🏷 카카오 분류 이름표: 공공기관 · 학교 · 큰 병원 · 대형마트 · 문화시설 · 관광명소 · 은행 · 주차장 · 주유소(브랜드 마크) ----------
   //   네비 지도를 가까이 볼 때(줌 15 이상)만. 지도 가운데 둘레 칸(약 1km)을 카카오에 물어 하루 동안 기억 (같은 칸은 다시 안 물음)
@@ -9190,7 +9258,7 @@
     for (const c of lmk.cells.values()) for (const f of c.fs || []) {
       if (seen.has(f.id)) continue; seen.add(f.id);
       if (L.some(p => Math.abs(p[0] - f.lat) < 0.0012 && Math.abs(p[1] - f.lng) < 0.0015 && kmBetween(p[0], p[1], f.lat, f.lng) < 0.12)) continue; // 주요시설과 겹침
-      fs.push({ type: 'Feature', properties: { ic: f.ic, n: f.n, o: f.o }, geometry: { type: 'Point', coordinates: [f.lng, f.lat] } });
+      fs.push({ type: 'Feature', properties: { ic: f.ic, n: f.n, o: f.o, c: f.c || '' }, geometry: { type: 'Point', coordinates: [f.lng, f.lat] } });
     }
     src.setData({ type: 'FeatureCollection', features: fs });
   }
@@ -9221,7 +9289,7 @@
           if (code === 'PK6' && !/공영|공용|환승|노외/.test(cat + ' ' + d.place_name)) continue; // 🅿 건물·상가 부설 주차장은 너무 많아서 공영 주차장만
           let ic = 'lk-' + code;
           if (code === 'OL7') { const br = cat.split('>').pop().trim(), co = /LPG|가스/.test(br) ? '' : hjOilCode(br + ' ' + d.place_name); if (co && HJ_OIL[co]) ic = 'lk-oil-' + co; } // 브랜드는 카카오 분류 끝(예: GS칼텍스)
-          fs.push({ id: d.id, n: d.place_name, lat: +d.y, lng: +d.x, ic, o: LMK[code][2] });
+          fs.push({ id: d.id, n: d.place_name, lat: +d.y, lng: +d.x, ic, o: LMK[code][2], c: code });
         }
       } catch { bad = true; }
     }
@@ -13961,7 +14029,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-136'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-137'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

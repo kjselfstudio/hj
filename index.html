@@ -1775,6 +1775,7 @@
   .seg.hj-carc button i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); border: 1px solid rgba(127,127,127,.6); }
   .seg.hj-zc button { flex: 1 0 45%; padding: 8px 4px; font-size: 13px; }
   .seg.hj-zc button:not(.on) { opacity: .55; text-decoration: line-through; }
+  .seg.hj-lmseg button { flex: 1 0 31%; padding: 8px 2px; font-size: 12.5px; } /* 🏷 이름표 14가지: 한 줄에 3개 */
   @media (orientation: landscape) and (max-height: 500px) {
     .hj-jv { top: calc(10px + env(safe-area-inset-top)); right: 62px; width: min(29%, 240px); max-width: none; }
     .hj-jvm, .hj-jvi { height: min(52vh, 200px); }
@@ -2378,6 +2379,9 @@
   <h3>🏢 빙구네비 건물 높이</h3>
   <div class="seg" id="hjBldSeg"><button data-hjbld="0">평면</button><button data-hjbld="0.5">낮게</button><button data-hjbld="1">실제</button><button data-hjbld="1.5">높게</button></div>
   <p style="margin-top:8px;font-size:12px">기울기: 진행 방향 위(⬆)일 때 지도를 얼마나 눕힐지예요. 눕힐수록 앞길이 멀리 보여요(북쪽 위는 늘 똑바로). 건물 높이: 지도를 가깝게 볼 때 솟아 보이는 건물 높이예요(평면 = 바닥 모양만). 높이 자료가 없는 건물은 낮게 보여요. 둘 다 안내 중 ⚙ 빠른 설정에서도 바로 바꿀 수 있어요.</p>
+  <h3>🏷 빙구네비 지도 이름표</h3>
+  <div class="seg hj-zc hj-lmseg" id="hjLmSeg"></div>
+  <p style="margin-top:8px;font-size:12px">빙구네비 지도에 보일 이름표 종류예요. 누를 때마다 켜고 꺼져요(흐리게 줄이 그어진 것 = 꺼짐). 기차역·터미널·공항·경기장과 큰 병원·대학·관공서는 멀리서도, 대형마트·문화시설·주유소(브랜드 마크)·은행·공영 주차장과 학교·공공기관·명소는 가까이 볼 때 나와요. 바로 지도에 반영돼요.</p>
   <h3>🎥 블박</h3>
   <div class="navrow"><span style="white-space:nowrap">화질</span><div class="seg" id="bbResSeg"><button data-bbres="1080">1080p</button><button data-bbres="720">720p</button></div></div>
   <p style="margin-top:8px;font-size:12px">1080p가 더 선명해요(번호판 등). 720p는 용량이 반도 안 되고 폰이 덜 뜨거워져요. 다음에 블박을 열 때부터 적용돼요.</p>
@@ -2390,6 +2394,15 @@
   <div class="navrow"><span style="white-space:nowrap">지난 영상</span><div class="seg" id="bbDelSeg"><button data-bbdel="1">1일</button><button data-bbdel="2">2일</button><button data-bbdel="3">3일</button><button data-bbdel="7">7일</button><button data-bbdel="0">전체</button></div></div>
   <div class="tools" style="margin-top:8px"><button class="btn small danger" id="bbDelGo">지난 영상 지우기</button></div>
   <p id="bbUse" style="margin-top:8px;font-size:12px">고른 기간보다 오래된 영상을 바로 지워요. 지금 녹화 중인 영상은 지우지 않아요.</p>
+  <h3>💾 설정 저장 · 불러오기</h3>
+  <div class="tools">
+    <button class="btn small" id="bkShare">📤 보내기 (카톡·드라이브)</button>
+    <button class="btn small" id="bkDown">💾 폰에 저장</button>
+    <button class="btn small" id="bkLoad">📥 불러오기</button>
+    <input type="file" id="bkPick" accept=".txt,.json,text/plain,application/json" hidden>
+  </div>
+  <p id="bkOut" style="margin-top:8px;font-size:12px;font-weight:700"></p>
+  <p style="margin-top:4px;font-size:12px">즐겨찾기(네비·CCTV·날씨·충전소·휴게소), 최근 검색, 집·차 정보, 오더, 네비·음성·지도·블박 설정을 파일 하나(빙구네비-설정-날짜.txt)로 만들어요. <b>보내기</b>는 카톡 '나에게'나 구글 드라이브로, <b>폰에 저장</b>은 다운로드 폴더에 넣어요. 폰을 바꾸거나 크롬 기록을 지웠을 때 <b>불러오기</b>로 그 파일을 고르면, 무엇이 들었는지 먼저 보여 주고 확인하면 그대로 되살린 뒤 앱을 새로 열어요. CCTV·충전소 목록 같은 임시 자료와 블박 영상은 들어가지 않아요(다시 받으면 돼요).</p>
   <h3>🔧 관리</h3>
   <div class="tools">
     <button class="btn small" id="toolIndex">CCTV 목록 새로 받기</button>
@@ -2601,6 +2614,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-136" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-137" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
