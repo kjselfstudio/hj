@@ -502,6 +502,8 @@
   .kk-nb.dot { padding: 2px; gap: 0; }
   .kk-nb.dot b, .kk-nb.dot small { display: none; }
   .kk-nb.shut { opacity: .62; } .kk-nb.shut small { color: #b91c1c; } /* 💊 지금 영업이 끝난 약국은 흐리게 */
+  .kk-nb.late { border-color: #6d28d9; } .kk-nb.late small { color: #6d28d9; font-weight: 900; } /* 🕛 24시간 · 🌙 심야로 지금 여는 약국 */
+  .ph-late { color: #6d28d9; font-weight: 800; }
   /* ⛽ 주유소 핀: 브랜드 마크(흰 동그라미) · 알뜰 글자 · 가장 싼 곳은 가격을 초록 굵게 */
   .kk-nb span.lg { width: auto; height: 20px; padding: 0 4px; border-radius: 5px; background: #fff; box-shadow: inset 0 0 0 1px #d0d4da; }
   .kk-nb span.lg img { display: block; width: auto; height: 15px; max-width: 58px; object-fit: contain; }
@@ -3365,9 +3367,17 @@
       let m = list.find(q => nm(q.name) === nm(p.place_name) && dist(at, q) < 150);
       if (!m) { const near = list.map(q => [dist(at, q), q]).sort((a, b) => a[0] - b[0])[0]; if (near && near[0] < 30) m = near[1]; }
       p._ph = m ? { ...m } : { none: true };
-      const t = m ? phToday(p._ph) : null, sm = p._el && p._el.querySelector('small');
-      if (sm && t && t.open != null) { sm.textContent = `${kkDist(+p.distance)} · ${t.open ? '영업 중' : '영업 끝'}`; p._el.classList.toggle('shut', !t.open); }
+      if (m && nk.pharmLate) p._ph.lt = nk.pharmLate(m.start, m.end); // 🕛 24시간 · 🌙 심야 (오늘 영업시간으로)
+      const t = m ? phToday(p._ph) : null, sm = p._el && p._el.querySelector('small'), lt = p._ph.lt;
+      if (sm && t && t.open != null) {
+        const tx = `${kkDist(+p.distance)} · ${t.open ? (lt ? lt.txt : '영업 중') : '영업 끝'}`; sm.textContent = tx;
+        p._el.classList.toggle('shut', !t.open); p._el.classList.toggle('late', !!(t.open && lt));
+        p._el.dataset.w = 40 + [...(p._el.querySelector('b') || {}).textContent || ''].length * 13 + 10 + [...tx].length * 8; // 글자가 길어졌으니 겹침 계산 폭도
+      }
     }
+    // 🌙 밤(22~06시)에는 지금 여는 약국 이름표를 먼저 자리 잡게 (닫은 곳은 뒤로 · 자리가 없으면 아이콘만)
+    if (nk.nightNow && nk.nightNow()) { const sh = o => o.getContent().firstChild.classList.contains('shut') ? 1 : 0; kkNb.pins = kkNb.pins.map((o, i) => [o, i]).sort((a, b) => sh(a[0]) - sh(b[0]) || a[1] - b[1]).map(x => x[0]); }
+    kkNbLayout();
     if (kkC.pl && kkC.pl.phRef) { const p = d.find(x => x === kkC.pl.phRef); if (p) { kkC.pl.ph = p._ph; phWeekGet(kkC.pl); cPaint(kkC); } }
   }
   // 카드를 열면 요일별 영업시간도 (한 번 받은 약국은 기억)
@@ -3384,6 +3394,7 @@
     if (ph.none) return '<span class="ad">🕘 영업시간 정보가 없는 약국이에요</span>';
     const t = phToday(ph);
     let h = `<span class="ad ph">${t.open == null ? (t.txt ? `🕘 ${escH(t.txt)}` : '🕘 오늘 영업시간 정보 없음') : `${t.open ? '🟢 지금 영업 중' : '🔴 지금은 영업 끝'} · ${escH(t.txt)}`}</span>`;
+    if (ph.lt) h += `<span class="ad ph-late">${ph.lt.k === '24' ? '🕛 24시간 약국' : `🌙 심야 약국 · 오늘 ${escH(ph.lt.txt.replace(/^🌙\s*/, ''))}`}</span>`; // 오늘 영업시간 기준
     if (ph.week) {
       const D = ['월', '화', '수', '목', '금', '토', '일', '공휴일'], today = phDay(new Date()); // 공휴일이면 '공휴일' 칸
       h += `<div class="ph-wk">${D.map((n, i) => { const w = ph.week[i]; return `<span class="${i === today ? 'on' : ''}"><b>${n}</b>${w ? `${phT(w[0])}~${phT(w[1])}` : '휴무'}</span>`; }).join('')}</div>`;
@@ -3439,7 +3450,7 @@
       const pick = pair ? [side[0], side[1]].find(free) || [side[0], side[1]].find(loose) || (free('up') ? 'up' : undefined)
         : ['up', ...side].find(k => (k === 'up' || inV(box[k])) && free(k)) || side.find(free);
       e.classList.toggle('dot', !pick); for (const k of ['sr', 'sl', 'ur', 'ul']) e.classList.toggle(k, pick === k);
-      o.setZIndex(pick ? 6 : 4);
+      o.setZIndex((pick ? 6 : 4) - (e.classList.contains('shut') ? 1 : 0)); // 💊 문 닫은 약국은 여는 약국 밑으로
       if (pick) boxes.push(box[pick]);
     });
   }

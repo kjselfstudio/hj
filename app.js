@@ -8046,6 +8046,21 @@
     pharmMem.set(key, { t: Date.now(), v });
     return v;
   }
+  // 💊 오늘 영업시간('0900'·'2500')으로 24시간·심야 → { k: '24' | 'late', txt } 또는 null (밤 10시 넘어서까지 열면 심야)
+  function pharmLate(s, e) {
+    s = String(s || '').replace(/\D/g, ''); e = String(e || '').replace(/\D/g, ''); if (!s || !e) return null;
+    const a = +s, b = +e <= a ? +e + 2400 : +e;
+    if (b - a >= 2359) return { k: '24', txt: '🕛 24시간' };
+    if (b < 2200) return null;
+    const h = Math.floor(b / 100) % 24, m = b % 100;
+    return { k: 'late', txt: b === 2400 ? '🌙 자정까지' : `🌙 ${b > 2400 ? '새벽 ' : ''}${h}시${m ? ' ' + m + '분' : ''}까지` };
+  }
+  // 오늘 영업시간으로 지금 여는지 (자정을 넘기는 곳은 새벽에도 어제처럼 열었다고 봄) → true/false/null(모름)
+  function pharmNow(s, e) {
+    s = String(s || '').replace(/\D/g, ''); e = String(e || '').replace(/\D/g, ''); if (!s || !e) return null;
+    const n = new Date(), t = n.getHours() * 100 + n.getMinutes(), a = +s, b = +e <= a ? +e + 2400 : +e;
+    return (t >= a && t < b) || (b > 2400 && t < b - 2400);
+  }
   // 요일별 영업시간 [월, 화, 수, 목, 금, 토, 일, 공휴일] → [시작, 끝] 또는 null(휴무)
   async function pharmWeek(hpid) {
     const it = (await pharmGet('getParmacyBassInfoInqire', { HPID: hpid, numOfRows: 1 }))[0];
@@ -8124,6 +8139,8 @@
     // 💊 약국 영업시간 (map.js 카카오 지도 💊 약국 찾기에서 부름)
     pharmNear: (lat, lng) => pharmNear(lat, lng),
     pharmWeek: hpid => pharmWeek(hpid),
+    pharmLate: (s, e) => pharmLate(s, e), // 🕛 24시간 · 🌙 심야
+    nightNow: () => { const h = new Date().getHours(); return h >= 22 || h < 6; }, // 밤(22~06시)에는 지금 여는 약국 먼저
     isHoliday: d => holIs(d), // 그날이 공휴일인지 (받아 둔 것 + 앱에 넣은 2026년 목록)
     holLoad: () => holLoad(),  // 올해·어제의 해 공휴일 받기 (한 번 받으면 30일 기억)
     busSort: () => busSort, // 네비에서 고른 정렬 (처음 값)
@@ -11407,6 +11424,23 @@
       document.head.appendChild(s);
     }).catch(e => { hjWcP = null; throw e; }));
   }
+  // 💊 네비 가까운 약국 목록에 영업시간 (국립중앙의료원 약국 정보에서 같은 이름·150m 안 또는 30m 안 약국)
+  async function hjPharmMark(out, me) {
+    let list; try { list = await pharmNear(me.lat, me.lng); } catch { return; } // 영업시간을 못 받아도 목록은 그대로
+    const nm = s => String(s || '').replace(/\s+/g, '').replace(/약국$/, '');
+    for (const x of out) {
+      const dm = q => kmBetween(x.lat, x.lng, q.lat, q.lng) * 1000;
+      let m = list.find(q => nm(q.name) === nm(x.q) && dm(q) < 150);
+      if (!m) { const nr = list.map(q => [dm(q), q]).sort((a, b) => a[0] - b[0])[0]; if (nr && nr[0] < 30) m = nr[1]; }
+      if (!m) continue;
+      const op = pharmNow(m.start, m.end), lt = pharmLate(m.start, m.end);
+      if (op == null) continue;
+      x.open = op; x.cat = op ? `🟢 영업 중${lt ? ' · ' + lt.txt : ''}` : `🔴 영업 끝${lt ? ' · 🌙 심야 약국' : ''}`;
+    }
+    const h = new Date().getHours();
+    const rk = x => x.open === true ? 0 : x.open === false ? 2 : 1; // 여는 곳 → 모르는 곳 → 닫은 곳
+    if (h >= 22 || h < 6) out.sort((a, b) => rk(a) - rk(b)); // 🌙 밤에는 지금 여는 약국 먼저 (그 안에서는 가까운 순 그대로)
+  }
   async function hjNearRun(code, via) {
     const nb = HJ_NEAR[code]; if (!nb || !hj.on) return;
     const F = hjFindShow(`${nb[0]} 가까운 ${nb[1]}`, via), me = hj.fix || hj.pos || hjLastPos();
@@ -11437,6 +11471,7 @@
           const d = (j && j.documents) || [];
           if (d.length) { out = d.map(d => ({ q: d.place_name, sub: d.road_address_name || d.address_name || '', cat: (d.category_name || '').split(' > ').pop(), lat: +d.y, lng: +d.x })); break; }
         }
+        if (code === 'PM9' && out.length) await hjPharmMark(out, me); // 💊 영업 중 · 🕛 24시간 · 🌙 심야 (밤에는 여는 곳 먼저)
       }
     } catch (e) { err = e.message === 'data' || e.message === 'load' ? '화장실 자료를 받지 못했어요 · 인터넷 연결을 확인해 주세요' : e.message || '찾지 못했어요'; }
     if (hj.find !== F) return;
@@ -13926,7 +13961,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-135'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-136'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
