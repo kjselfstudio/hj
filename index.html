@@ -1788,6 +1788,27 @@
   .ord-rt li small { color: var(--muted); }
   .ord-rt li.walk { color: var(--muted); align-items: center; }
   .ord-busre { width: 100%; margin: 2px 0 6px; }
+  /* 🚏 버스·지하철 줄 끝 도착 3개: 첫 차 크게(실시간 초록 · 시간표 보통 · 약 흐리게), 그다음 둘은 아래 작게 */
+  .ord-rt li .tw { flex: none; margin-left: auto; align-self: center; padding-left: 4px; max-width: 46%; }
+  .ord-rt .ta { display: block; text-align: right; font-size: 13px; line-height: 1.35; white-space: nowrap; }
+  .ord-rt .ta b { color: #16a34a; font-weight: 800; font-size: 14.5px; }
+  .ord-rt .ta em { font-style: normal; font-weight: 800; color: var(--text); font-size: 14.5px; }
+  .ord-rt .ta i { font-style: normal; color: var(--muted); }
+  .ord-rt .ta s { color: var(--muted); opacity: .75; font-size: 12px; }
+  .ord-rt .ta u { text-decoration: none; font-size: 10.5px; opacity: .8; margin-left: 1px; }
+  .ord-rt .ta .n2 { display: block; font-size: 12px; color: var(--muted); }
+  .ord-rt .ta .n2 b, .ord-rt .ta .n2 em { font-size: 12px; }
+  .ord-rt .ta .end { color: #e5484d; font-size: 13px; }
+  .ord-rt .ta small { font-size: 10.5px; }
+  /* 🕐 지금 출발하면 몇 시 도착 + ↻ */
+  .ta-eta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 7px; padding: 7px 8px 7px 10px; border-radius: 10px; background: var(--panel2); font-size: 13px; color: var(--muted); }
+  .ta-eta:empty { display: none; }
+  .ta-eta .ta-t b { font-size: 16px; color: var(--text); }
+  .ta-eta .ag { font-size: 11.5px; }
+  .ta-eta .ta-rf { margin-left: auto; flex: none; width: 34px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 17px; font-weight: 800; }
+  .ta-eta .ta-rf.spin { animation: taSpin .8s linear infinite; }
+  @keyframes taSpin { to { transform: rotate(360deg); } }
+  .ta-eta .ta-re { width: 100%; margin-top: 4px; }
   /* 걷는 줄 오른쪽 [카카오 도보] [네이버 도보]: 둘이면 위아래로 (글 칸이 너무 좁아지지 않게) */
   .ord-rt li .wkbs { flex: none; margin-left: auto; display: flex; flex-direction: column; gap: 4px; }
   .ord-rt li .ord-a.wk { flex: none; padding: 5px 9px; font-size: 12px; white-space: nowrap; text-align: center; }
@@ -2382,6 +2403,9 @@
       <li><b>🛣 로드뷰 길</b>: 로드뷰가 있는 길이 파랗게 보이고, 파란 길을 누르면 그 자리 로드뷰가 열려요.</li>
       <li>장소 카드의 <b>👁 로드뷰</b>: 그 자리 거리 사진을 보여 줘요. 건물 입구나 주차장 진입로를 미리 확인할 때 좋아요.</li>
       <li>대중교통 경로의 <b>🚏 정류장 번호</b>(예: 🚏 02005 👁)를 누르면 그 정류장 로드뷰가 열려요. 길 건너 같은 이름 정류장과 헷갈리지 않게 미리 봐 두세요. 뒤로 가기나 닫기로 닫혀요.</li>
+      <li>대중교통 경로의 <b>🚌 버스 · 🚇 지하철 줄 끝</b>에 도착 3개가 보여요. 초록 글씨는 실시간, 보통 글씨는 시간표, <b>약</b>은 배차간격으로 계산한 거예요. 걸어가는 동안 지나갈 차는 줄을 그어요. 버스는 서울(서울시), 광주·인천·경기 등(국토부 TAGO) 실시간이고, 지하철은 시간표예요.</li>
+      <li>경로 위 <b>🕐 지금 출발하면 몇 시 도착</b>은 걷는 시간 + 기다리는 시간(도착정보) + 타는 시간(버스는 카카오 지금 막힘)으로 계산해요. 화면에 보이는 경로만 5분 동안 30초마다 새로 받고, 그 뒤는 <b>↻</b>로 새로 받아요. ↻는 ODsay 조회 횟수를 쓰지 않아요.</li>
+      <li>탈 버스가 <b>운행 종료</b>이거나 지하철 막차가 지났으면 <b>🔀 경로 다시 찾기</b>가 나와요. 누를 때만 ODsay 1번을 써요.</li>
       <li><b>도구</b>: 📡 반경(내 위치에서 몇 km 원), 📏 거리(두 곳 사이 직선거리), 🚇 지하철 노선, 📤 위치 보내기(카톡으로 내 위치 전송).</li>
       <li><b>🗺 노선도</b>: 수도권 전철 노선도를 크게 볼 수 있어요.</li>
     </ul></details>
@@ -2457,6 +2481,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-115" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-117" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
