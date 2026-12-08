@@ -2814,6 +2814,7 @@
   const KK_EV = ['EV', '⚡', '충전소', '#0d9488']; // 🧭 네비 검색의 내 주변 ⚡ 충전소 (위 버튼 줄에는 없음)
   const KK_NB2 = [['FD6', '🍚', '식당', '#f97316'], ['CE7', '☕', '카페', '#8b5e3c'], ['AD5', '🏨', '숙박', '#7c3aed'], ['HP8', '🏥', '병원', '#dc2626'], ['BK9', '🏦', '은행', '#0e7490']];
   const KK_Q = ['Q', '🔎', '', '#db2777']; // 🔎 이 근처에서 찾기 핀
+  const KK_BUS = ['BUS', '🚏', '정류장', '#16a34a']; // 🔍 검색 창의 내 주변 🚏 정류장 (핀을 누르면 앱의 정류장 카드)
   const kkAtMax = k => !!(W && fits[cur] && k >= kMax(cur) * 0.98);
   // 끝까지 확대했을 때 알려 주던 '더 확대하면 카카오 지도로 이어져요'는 뺌 (사용자 요청). 부르는 곳은 그대로 두고 아무것도 안 함
   function kkHint() {}
@@ -3157,6 +3158,7 @@
     const k = b.dataset.pcb;
     if (k === 'x') cHide(C);
     else if (k === 'bus') cBus(C);
+    else if (k === 'kre') { kkBusMem.delete(cBusKey(C)); C.bus = null; cBus(C); } // 🚏 운행 종료 → 🔀 경로 다시 찾기 (ODsay 1번)
     else if (k === 'rv' && C.pl) rvOpen(C.pl);
     else if (k === 'kk' && C.pl) { const p = { ...C.pl, me: !!C.me }; cHide(C); srchGo(p); }
     else if (k === 'cpx' && C.pl) cCopy(`${C.pl.lat.toFixed(5)}, ${C.pl.lng.toFixed(5)}`, '좌표를 복사했어요');
@@ -3229,7 +3231,7 @@
   async function kkNear(code, force) {
     if (kkNb.code === code && !force) { kkNearClear(); return; }
     kkNearClear();
-    const K = window.kakao.maps, S = K.services, nb = KK_NB.concat(KK_NB2, [KK_EV]).find(x => x[0] === code), n = kkNb.n;
+    const K = window.kakao.maps, S = K.services, nb = KK_NB.concat(KK_NB2, [KK_EV, KK_BUS]).find(x => x[0] === code), n = kkNb.n;
     kkNb.code = code; kk.el.querySelectorAll(`[data-kn="${code}"]`).forEach(b => b.classList.add('on'));
     const c = kk.map.getCenter();
     let d = [];
@@ -3239,6 +3241,12 @@
       if (n !== kkNb.n) return;
       if (!L.length) { toast('⚡ 30km 안에 충전소 자료가 없어요 (서울·인천·수원·광주 도심 급속과 휴게소만 있어요)'); kkNearClear(); return; }
       d = L.map(s => ({ place_name: s.name, x: s.lng, y: s.lat, distance: s.m, _ev: s }));
+    } else if (code === 'BUS') { // 🚏 정류장: 앱(app.js stNear · 서울시 · 경기도 · TAGO)에서 가까운 순. 핀을 누르면 정류장 카드(버스별 도착 3줄)
+      let L = [], err = '';
+      try { L = ctx.busNear ? await ctx.busNear(c.getLat(), c.getLng()) : []; } catch (e) { err = (e && e.message) || ''; }
+      if (n !== kkNb.n) return;
+      if (!L.length) { toast('🚏 ' + (err || L.note || '가까운 정류장이 없어요')); kkNearClear(); return; }
+      d = L.map(s => ({ place_name: s.name, x: s.lng, y: s.lat, distance: s.m, _bus: s }));
     } else if (code === 'WC') { // 🚻 공중화장실: 앱에 넣은 공공데이터에서 가까운 순 (1km → 3km → 10km, 30곳까지)
       if (!window.TOILET_DATA) toast('🚻 화장실 자료 받는 중…');
       let T; try { T = await wcLoad(); } catch { if (n === kkNb.n) { toast('🚻 화장실 자료를 받지 못했어요 · 인터넷 연결을 확인해 주세요'); kkNearClear(); } return; }
@@ -3388,12 +3396,13 @@
       const e = document.createElement('div'); e.className = 'kk-nb'; e.style.setProperty('--c', nb[3]);
       const nm = code === 'SW8' ? p.place_name.replace(/\s+\S*호선$|\s+\S*선$/, '') : p.place_name;
       const w24 = p._wc && /24\s*시/.test(p._wc[4]) ? ' · 24시' : ''; // 🚻 24시간 개방이면 이름표에도
-      const evt = p._ev && p._ev.ev && p._ev.ev.txt && p._ev.ev.txt !== '⚡' ? ' · ' + p._ev.ev.txt : ''; // ⚡ 사용 가능/전체 또는 대수
+      const evt = p._ev && p._ev.ev && p._ev.ev.txt && p._ev.ev.txt !== '⚡' ? ' · ' + p._ev.ev.txt : p._bus && p._bus.no ? ' · ' + p._bus.no : ''; // 🚏 정류장 번호 // ⚡ 사용 가능/전체 또는 대수
       e.innerHTML = `<span>${nb[1]}</span><b>${escH(nm)}</b><small>${kkDist(+p.distance)}${w24}${escH(evt)}</small>`;
       e.dataset.w = 40 + [...nm].length * 13 + 42 + (w24 ? 30 : 0) + [...evt].length * 8; // 이름표 폭 어림 (겹침 계산용)
       p._el = e; // 💊 영업시간을 받으면 이름표 글자를 바꿈
       e.addEventListener('click', ev => {
         ev.stopPropagation();
+        if (p._bus) { kk.follow = false; if (ctx.onBusStop) ctx.onBusStop(p._bus); return; } // 🚏 정류장 카드
         if (p._ev) { kk.follow = false; if (p._ev.kind === 'evc') { if (ctx.onEvc) ctx.onEvc(p._ev.id); } else if (ctx.onRest) ctx.onRest(p._ev.id); return; } // ⚡ 지도와 같은 충전소·휴게소 카드
         const pl = cPl({ q: p.place_name, lat: +p.y, lng: +p.x, ad: p.road_address_name || p.address_name || '', cat: (p.category_name || '').split('>').pop().trim(), tel: p.phone || '', url: p.place_url || '', kid: p.id || '', cats: p.category_name || '', road: p.road_address_name || '', jib: p.address_name || '', wc: p._wc, ph: p._ph });
         if (code === 'PM9') { pl.pm = true; pl.phRef = p; phWeekGet(pl); } // 💊 영업시간 (아직 안 왔으면 오는 대로 카드에)
