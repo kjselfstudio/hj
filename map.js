@@ -4212,11 +4212,19 @@
     rvOpen: () => !!(rv.el && !rv.el.hidden),
     back() { if (!built) return false; if (rvClose()) return true; if (lmClose()) return true; if (kk.on) { kkClose(); return true; } return false; },
     // 🔍 검색 창의 '📍 내 위치': 날씨 화면이면 내 위치 날씨(⭐ 줄의 내 위치와 같음), 아니면 내 위치로 가서 내 위치 지도카드
-    meHere() {
+    //   region: 🎤 "날씨" — 전국 지도를 보고 있어도 내 위치 지역 지도(광주면 광주 지도)로 바꿈
+    //   🎤로 지도 탭을 막 열었으면 지도 크기(W)가 아직 0일 수 있어서 8초 동안 기다렸다가
+    meHere(region) {
       if (!built) return;
-      if (kk.on) kkClose();
-      if (root.classList.contains('wxon')) return goMe(layer => { if (me && ctx.onWxMe) ctx.onWxMe(me.lat, me.lng, layer); });
-      goMe(() => { if (me) meCardOpen({ ...me }); });
+      const t0 = Date.now();
+      const go = () => {
+        if (!mapShown) return;
+        if (!W) { if (Date.now() - t0 < 8000) setTimeout(go, 250); return; }
+        if (kk.on) kkClose();
+        if (root.classList.contains('wxon')) return goMe(layer => { if (me && ctx.onWxMe) ctx.onWxMe(me.lat, me.lng, layer); }, region);
+        goMe(() => { if (me) meCardOpen({ ...me }); }, region);
+      };
+      go();
     },
     // 🔍 검색 창에서 고른 곳 { q, lat, lng, addr, cat, tel, url, kid, cats, road, jib }
     //   🎤로 지도 탭을 막 열었으면 지도 크기(W)가 아직 0이거나 카카오 지도가 열리는 중일 수 있어서 8초 동안 기다렸다가

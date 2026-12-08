@@ -5452,6 +5452,10 @@
   async function vcWeather(city) {
     await vcMap('weather');
     wxCityOpen(city);
+    return vcWxSay(city);
+  }
+  // 날씨 창이 열린 도시의 지금 기온·비 소식을 짧게 말함
+  async function vcWxSay(city) {
     const c = WC[city], g = wxGrid(c[0], c[1]);
     let n = null; try { n = await vcWait(() => { const x = wxNow(g, 0); return x && x.temp != null ? x : null; }, 8000, 300); } catch {}
     if (!n) return `${city} 날씨 열었어요`;
@@ -5497,7 +5501,15 @@
     if (city) { wxCityOpen(city); rdrOpen({ wx: city, cs: wx.cs, brf: false }); return `${city} 레이더영상이에요`; }
     rdrOpen(null); return '경로 레이더영상이에요';
   }
+  // 🎤 "날씨": 날씨 지도를 내 위치 지역(광주면 광주 지도)으로 옮기고 내 위치에서 가장 가까운 지점의 날씨 창 (지도 🔍 '📍 내 위치'와 같음)
+  //   지도가 못 옮기면(위치 권한 등) 전처럼 전국 지점 중 가장 가까운 곳의 날씨 창만
   async function vcWeatherHere() {
+    await vcMap('weather');
+    if (window.MapView && MapView.meHere) {
+      mapSheetClose(true); MapView.meHere(true);
+      let city = null; try { city = await vcWait(() => mapSheet.wx || null, 15000, 200); } catch {}
+      if (city) return vcWxSay(city);
+    }
     const p = await vcPos(), d = n => kmBetween(p.lat, p.lng, WC[n][0], WC[n][1]);
     return vcWeather(Object.keys(WC).reduce((a, b) => d(b) < d(a) ? b : a));
   }
@@ -14029,7 +14041,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-137'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-138'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
