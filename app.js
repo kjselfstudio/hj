@@ -7519,6 +7519,90 @@
       return lines.map(l => l.items.sort((a, b) => a.x0 - b.x0).map(i => i.t).join(' ')).join('\n');
     } finally { img.close(); }
   }
+  // ---------- 🔤 OCR 전용: 기울어진 사진도 읽기 (1206-127) ----------
+  //   위 padDetect·padRecog·padRead(📂 업로드·🔧 adb가 씀)는 그대로 두고 🔤 OCR만 이쪽을 씀
+  //   폰으로 찍은 종이·간판은 조금만 기울어도 똑바른 네모가 윗줄·아랫줄 글자를 같이 잘라 엉뚱하게 읽힘
+  //   → 글자 덩어리마다 기울기(모멘트)를 재서 기운 네모로 잘라 똑바로 세운 뒤 읽음
+  async function padDetectRot(P, img) {
+    const W0 = img.width, H0 = img.height, s = Math.min(1, 2560 / Math.max(W0, H0));
+    const w = Math.max(32, Math.round(W0 * s / 32) * 32), h = Math.max(32, Math.round(H0 * s / 32) * 32);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
+    const input = padTensor(P.ort, x, w, h, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]);
+    c.width = c.height = 0;
+    const out = await P.det.run({ [P.det.inputNames[0]]: input });
+    const prob = out[P.det.outputNames[0]].data, lab = new Uint8Array(w * h), st = new Int32Array(w * h), pix = new Int32Array(w * h), comps = [];
+    let np = 0;
+    for (let i = 0; i < w * h; i++) {
+      if (prob[i] <= 0.3 || lab[i]) continue;
+      let sp = 0, sum = 0; const a = np;
+      st[sp++] = i; lab[i] = 1;
+      while (sp) {
+        const k = st[--sp], kx = k % w;
+        sum += prob[k]; pix[np++] = k;
+        if (kx > 0 && !lab[k - 1] && prob[k - 1] > 0.3) { lab[k - 1] = 1; st[sp++] = k - 1; }
+        if (kx < w - 1 && !lab[k + 1] && prob[k + 1] > 0.3) { lab[k + 1] = 1; st[sp++] = k + 1; }
+        if (k >= w && !lab[k - w] && prob[k - w] > 0.3) { lab[k - w] = 1; st[sp++] = k - w; }
+        if (k < w * (h - 1) && !lab[k + w] && prob[k + w] > 0.3) { lab[k + w] = 1; st[sp++] = k + w; }
+      }
+      const n = np - a; if (n < 10 || sum / n < 0.6) continue;
+      // 덩어리의 가운데·기울기 (2차 모멘트) · 길쭉한 정도
+      let mx = 0, my = 0; for (let j = a; j < np; j++) { mx += pix[j] % w; my += (pix[j] - pix[j] % w) / w; } mx /= n; my /= n;
+      let sxx = 0, syy = 0, sxy = 0; for (let j = a; j < np; j++) { const dx = pix[j] % w - mx, dy = (pix[j] - pix[j] % w) / w - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+      const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), tr = (sxx + syy) / 2, df = Math.sqrt(((sxx - syy) / 2) ** 2 + sxy * sxy);
+      comps.push({ a, b: np, n, mx, my, th, el: Math.sqrt((tr + df) / Math.max(1e-6, tr - df)) });
+    }
+    // 사진 전체 기울기: 길쭉한(줄 모양) 덩어리 기울기의 가운뎃값 (픽셀 수로 무게)
+    const L = comps.filter(o => o.el >= 3 && Math.abs(o.th) < Math.PI / 4).sort((p, q) => p.th - q.th);
+    let tg = 0; if (L.length) { const tot = L.reduce((t, o) => t + o.n, 0); let acc = 0; for (const o of L) { acc += o.n; if (acc >= tot / 2) { tg = o.th; break; } } }
+    const sc = (W0 / w + H0 / h) / 2, boxes = [];
+    for (const o of comps) {
+      // 길쭉하고 전체 기울기와 비슷하면 제 기울기, 아니면(짧은 낱말·숫자) 전체 기울기
+      const t = o.el >= 2 && Math.abs(o.th - tg) < 0.35 ? o.th : tg, cs = Math.cos(t), sn = Math.sin(t);
+      let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+      for (let j = o.a; j < o.b; j++) { const dx = pix[j] % w - o.mx, dy = (pix[j] - pix[j] % w) / w - o.my, u = dx * cs + dy * sn, v = -dx * sn + dy * cs; if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v; }
+      const bw = u1 - u0 + 1, bh = v1 - v0 + 1, d = bw * bh * 1.5 / (2 * (bw + bh)), uc = (u0 + u1) / 2, vc = (v0 + v1) / 2;
+      const cx = (o.mx + 0.5 + uc * cs - vc * sn) * W0 / w, cy = (o.my + 0.5 + uc * sn + vc * cs) * H0 / h;
+      const bx = { cx, cy, w: (bw + 2 * d) * sc, h: (bh + 2 * d) * sc, a: t };
+      if (bx.h >= 6 && bx.w >= 4) boxes.push(bx);
+    }
+    return { boxes, tg };
+  }
+  // 기운 네모 하나를 똑바로 세워 높이 48로 잘라 읽음 → { t: 글자, sc: 자신 있는 정도(0~1) }
+  async function padRecogRot(P, img, b) {
+    const H = 48, k = H / b.h, W = Math.max(16, Math.min(3200, Math.ceil(b.w * k)));
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    x.translate(W / 2, H / 2); x.scale(k, k); x.rotate(-b.a); x.translate(-b.cx, -b.cy); x.drawImage(img, 0, 0);
+    const input = padTensor(P.ort, x, W, H, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]);
+    c.width = c.height = 0;
+    const out = await P.rec.run({ [P.rec.inputNames[0]]: input });
+    const o = out[P.rec.outputNames[0]], T = o.dims[1], C = o.dims[2], d = o.data;
+    let s = '', prev = -1, ps = 0, pn = 0;
+    for (let t = 0; t < T; t++) {
+      let m = -Infinity, mi = 0;
+      for (let q = 0; q < C; q++) { const v = d[t * C + q]; if (v > m) { m = v; mi = q; } }
+      if (mi !== 0 && mi !== prev) { s += P.dict[mi] || ''; ps += m; pn++; }
+      prev = mi;
+    }
+    return { t: s, sc: pn ? Math.max(0, Math.min(1, ps / pn)) : 0 };
+  }
+  // 사진 한 장 → { text, sc }: 기울기를 따라 줄을 묶고(위→아래), 줄 안에서는 왼쪽부터. 자신 없는 덩어리(0.35 미만)는 뺌
+  async function padReadRot(P, file, onPc, end) {
+    const stop = () => { if (Date.now() > end) throw new Error('글자 읽기가 너무 오래 걸려요'); };
+    const img = await createImageBitmap(file);
+    try {
+      const { boxes, tg } = await padDetectRot(P, img), items = [], cs = Math.cos(tg), sn = Math.sin(tg);
+      for (let i = 0; i < boxes.length; i++) { stop(); const r = await padRecogRot(P, img, boxes[i]); if (r.t.trim() && r.sc >= 0.35) items.push({ ...boxes[i], ...r, u: boxes[i].cx * cs + boxes[i].cy * sn, v: -boxes[i].cx * sn + boxes[i].cy * cs }); onPc((i + 1) / boxes.length); }
+      items.sort((p, q) => p.v - q.v);
+      const lines = [];
+      for (const it of items) { const Ln = lines.find(l => Math.abs(l.v - it.v) < it.h * 0.5); if (Ln) Ln.items.push(it); else lines.push({ v: it.v, items: [it] }); }
+      const text = lines.map(l => l.items.sort((p, q) => p.u - q.u).map(i => i.t).join(' ')).join('\n');
+      const n = items.reduce((a, i) => a + i.t.length, 0);
+      return { text, sc: n ? items.reduce((a, i) => a + i.sc * i.t.length, 0) / n : 0, n };
+    } finally { img.close(); }
+  }
   // 중간 사진에서 오류가 나면 앞에서 읽은 오더(e.found)와 다 읽은 장 수(e.done)를 오류에 실어 보냄
   // → 뒤 사진만 예전 방식으로 읽음 (앞 사진을 다시 읽지 않게)
   async function padReadShots(files) {
@@ -8133,7 +8217,7 @@
     // 같은 막힘 색이 이어지는 구간끼리 묶음
     const runs = [];
     for (const r of roads) { const l = runs[runs.length - 1]; if (l && l.ts === r.ts && l.b === r.a) l.b = r.b; else runs.push({ a: r.a, b: r.b, ts: r.ts }); }
-    const R = { ll, xy, cum, ct, k, n, kx, ky, len: cum[n - 1], runs, gs: [], dest, rdn: roads.map(x => ({ a: x.a, b: x.b, name: x.name })), viaS: viaI != null && viaI > 0 ? cum[viaI] : null, toll: (rt.summary.fare && rt.summary.fare.toll) || 0, dur: rt.summary.duration || T, dist: rt.summary.distance || cum[n - 1], t: Date.now() };
+    const R = { ll, xy, cum, ct, k, n, kx, ky, len: cum[n - 1], runs, runs0: runs.map(x => ({ a: x.a, b: x.b, ts: x.ts })), gs: [], dest, rdn: roads.map(x => ({ a: x.a, b: x.b, name: x.name })), viaS: viaI != null && viaI > 0 ? cum[viaI] : null, toll: (rt.summary.fare && rt.summary.fare.toll) || 0, dur: rt.summary.duration || T, dist: rt.summary.distance || cum[n - 1], t: Date.now() };
     // 안내 지점: 카카오가 준 '앞 안내부터의 거리'를 더한 값 근처(±800m)에서 경로 선에 가장 가까운 자리
     let hint = 0;
     for (const sc of rt.sections || []) for (const g of sc.guides || []) {
@@ -8762,7 +8846,9 @@
       if (hjOnHw()) rows = rows.concat(hjExits().filter(x => x.s > hj.s + 20).slice(0, 2)).sort((a, b) => a.s - b.s).slice(0, 4);
     }
     hj.poiNow = rows.concat(pins.filter(p => !rows.includes(p)));
-    const html = !hj.cat || !r ? '' : rows.length ? rows.map(x => `<button type="button" data-hjp="${esc(x.key)}"><span class="l1"><i>${x.pic || HJ_PIC[x.k]}</i><span class="n">${esc(x.name)}</span></span><span class="l2"><b>${hjDistTxt(x.s - hj.s)}</b>${x.k === 'ev' ? hjEvTxt(x) : x.k === 'rest' ? hjOilHtml(x) : ''}</span><span class="l3">${hjEtaAt(x.s)} 도착</span></button>`).join('')
+    // '경로 앞쪽에 ~가 없어요'는 4초만 (계속 떠 있으면 지도 위 🏁 목적지 이름표를 가림)
+    if (rows.length || !hj.cat || !r) hj.noneAt = null; else if (!hj.noneAt || hj.noneAt.c !== hj.cat) hj.noneAt = { c: hj.cat, t: Date.now() };
+    const html = !hj.cat || !r || (hj.noneAt && Date.now() - hj.noneAt.t > 4000) ? '' : rows.length ? rows.map(x => `<button type="button" data-hjp="${esc(x.key)}"><span class="l1"><i>${x.pic || HJ_PIC[x.k]}</i><span class="n">${esc(x.name)}</span></span><span class="l2"><b>${hjDistTxt(x.s - hj.s)}</b>${x.k === 'ev' ? hjEvTxt(x) : x.k === 'rest' ? hjOilHtml(x) : ''}</span><span class="l3">${hjEtaAt(x.s)} 도착</span></button>`).join('')
       : `<div class="hj-none">${hj.cat === 'cctv' && !indexList('ex') ? 'CCTV 목록 받는 중…' : hj.cat === 'spd' && !window.CAM_DATA ? '단속카메라 자료 받는 중…' : `경로 앞쪽에 ${HJ_CATN[hj.cat][1]}가 없어요`}</div>`;
     if (box.innerHTML !== html) box.innerHTML = html;
     // 지도 아이콘: 바뀔 때만 다시
@@ -10292,7 +10378,7 @@
     if (hj.busy && hj.reAt && now - hj.reAt > 60000) hj.busy = false;
     if (hj.r && !hj.arrived && !hj.dr && !hj.busy && hj.fix && now - hj.upAt > 10 * 60000 && now - (hj.wdAt || 0) > 60000) { hj.wdAt = now; hjRoute('upd'); }
     hjRedFix(now);
-    hjParkCheck(); hjTollCheck(); hjFastPend(); ttPump(); ttJunc(); hjRedChk();
+    hjParkCheck(); hjTollCheck(); hjFastPend(); ttPump(); ttJunc(); hjRedChk(); ktTick();
     try { hjIncTick(now); } catch {} try { hjAttribFold(); } catch {} // 🚨 경로 앞 사고
     hjPaint();
   }
@@ -10394,6 +10480,7 @@
         if (Math.abs(df) >= 5) { const t = new Date(nowEta); hjMsg(`도착 예정 ${df > 0 ? df + '분 늦어짐' : -df + '분 빨라짐'}`, 6000); hjSay(`교통 상황으로 도착 예정 시각이 ${t.getHours()}시 ${t.getMinutes()}분으로 바뀌었습니다`); hj.qUntil = Date.now() + 1500; }
       }
       if (hj.fix || f) hjLocate(hj.fix || f);
+      ktTick(); // 🚦 카카오맵 교통 색으로 앞 6km 다시 칠함
       ttApply(R); // 🛣 이미 받은 TomTom 차로·제한 속도·터널을 새 경로에 얹음
       if (why !== 'upd' || !tt.geo) { tt.want = true; tt.tries = 0; ttPump(); }
     }
@@ -10628,6 +10715,7 @@
     if (now - hj.rf.t0 < 30000) return;
     hj.rf = null;
     r.runs.splice(k, 1, ...(i > g.a ? [{ a: g.a, b: i, ts: 1 }, { a: i, b: g.b, ts: 4 }] : [{ a: g.a, b: g.b, ts: 4 }]));
+    (r.kfix || (r.kfix = [])).push({ a: Math.max(g.a, i), b: g.b, t: now + 600000 }); // 카카오맵 색을 다시 읽어도 10분은 초록 그대로
     hjDraw(); hjMsg('🚦 막힘 없이 달리고 있어요 · 이 구간은 원활로 표시', 3000);
   }
   // 🚦 앞 5km 안 빨간 구간: TomTom 실시간 속도로 한 번 확인 → 잘 달리는 중(평소의 70% 넘고 40km/h 넘음)이면 '확인 필요'(주황 점선)
@@ -10646,6 +10734,84 @@
         g.q = 1; if (hj.r === r) hjDraw(); // 글자 알림 없이 주황 점선으로만
       }
     }).finally(() => { tt.busy = false; });
+  }
+  // 🚦 카카오맵 교통 색을 경로 색으로: 길찾기 API는 긴 도로 하나를 한 색으로 줌 (예: 죽봉대로 2.7km 전체가 '정체').
+  //   카카오맵 교통 레이어는 짧은 구간마다 색이 달라서, 같은 자리가 카카오맵은 노랑인데 네비는 빨강인 일이 있었음.
+  //   그래서 카카오맵이 그리는 교통 그림(타일 256px · 1px = 1m)을 받아 경로 오른쪽(가는 방향 차선)의 색을 읽음.
+  //   앞 6km만 · 5분마다 다시(카카오 교통 정보가 약 5분마다 바뀜 · 데이터 아끼기) · 못 읽은 곳(그림에 선이 없음 · 인터넷 문제)은 길찾기 색 그대로
+  const KT = { tiles: new Map(), busy: false };
+  function ktTm(lat, lng) { // 위도·경도 → EPSG:5181 (카카오 지도 좌표 = 이 값 × 2.5)
+    const a = 6378137, f = 1 / 298.257222101, e2 = f * (2 - f), ep2 = e2 / (1 - e2), d = Math.PI / 180, p = lat * d, p0 = 38 * d;
+    const A0 = 1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 ** 3 / 256, A2 = 3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * e2 ** 3 / 1024, A4 = 15 * e2 * e2 / 256 + 45 * e2 ** 3 / 1024, A6 = 35 * e2 ** 3 / 3072;
+    const M = q => a * (A0 * q - A2 * Math.sin(2 * q) + A4 * Math.sin(4 * q) - A6 * Math.sin(6 * q));
+    const s = Math.sin(p), c = Math.cos(p), t = Math.tan(p), N = a / Math.sqrt(1 - e2 * s * s), T = t * t, C = ep2 * c * c, A = (lng - 127) * d * c;
+    return [200000 + N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * A ** 5 / 120),
+      500000 + M(p) - M(p0) + N * t * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * A ** 6 / 720)];
+  }
+  function ktTile(row, col) { // 타일 한 장의 픽셀 (5분 가까이 기억)
+    const k = row + '/' + col, now = Date.now(), c = KT.tiles.get(k);
+    if (c && now - c.t < 280000) return c.p;
+    if (KT.tiles.size > 300) KT.tiles.clear();
+    const p = fetch(`https://ctt-image.kakaocdn.net/mapserver/file/realtimeroad/L3/${row}/${col}.png`, { cache: 'no-cache' })
+      .then(r => r.ok ? r.blob() : null).then(b => b && createImageBitmap(b)).then(im => {
+        if (!im) return null;
+        const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(256, 256) : Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
+        const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 256, 256); return x.getImageData(0, 0, 256, 256).data;
+      }).catch(() => null);
+    KT.tiles.set(k, { t: now, p }); return p;
+  }
+  // 픽셀 색 → 1 정체(빨강) · 2 지체(주황) · 3 서행(노랑) · 4 원활(초록) · 0 선 아님(흰 테두리 · 빈 곳 · 섞인 색)
+  const ktCls = (D, i) => {
+    const r = D[i], g = D[i + 1], b = D[i + 2]; if (!(D[i + 3] >= 200)) return 0;
+    if (r > 200 && g < 100 && b < 100) return 1; if (r > 200 && g >= 100 && g < 165 && b < 70) return 2;
+    if (r > 200 && g >= 170 && g < 230 && b < 110) return 3; if (g > 150 && r < 120 && b < 120) return 4; return 0;
+  };
+  async function ktAt(X, Y, rx, ry) { // 경로 점에서 오른쪽으로 0~10m 사이 첫 교통 선의 색
+    for (let o = 0; o <= 10; o++) {
+      const gx = (X + rx * o + 30000) / 256, gy = (Y + ry * o + 60000) / 256, col = Math.floor(gx), row = Math.floor(gy);
+      const D = await ktTile(row, col); if (!D) return 0;
+      const x = Math.min(255, Math.floor((gx - col) * 256)), y = Math.min(255, Math.floor((1 - (gy - row)) * 256)), c = ktCls(D, (y * 256 + x) * 4);
+      if (c) return c;
+    }
+    return 0;
+  }
+  async function ktRun(R) {
+    const i0 = hjIdx(R, Math.max(0, hj.s - 50)), i1 = Math.min(R.n - 1, hjIdx(R, hj.s + 6000) + 1), seg = new Array(R.n - 1).fill(0), sl = [];
+    let got = 0;
+    for (let k = i0; k < i1; k++) {
+      const L = R.cum[k + 1] - R.cum[k]; sl[k] = L; if (L < 0.5) continue;
+      const hx = (R.xy[k + 1][0] - R.xy[k][0]) / L, hy = (R.xy[k + 1][1] - R.xy[k][1]) / L, m = Math.max(1, Math.round(L / 20)), H = [0, 0, 0, 0, 0];
+      for (let j = 0; j < m; j++) {
+        const t = (j + 0.5) / m, [X, Y] = ktTm(R.ll[k][1] + (R.ll[k + 1][1] - R.ll[k][1]) * t, R.ll[k][0] + (R.ll[k + 1][0] - R.ll[k][0]) * t);
+        H[await ktAt(X, Y, hy, -hx)]++;
+      }
+      let best = 0; for (let c = 1; c <= 4; c++) if (H[c] > H[best] || (!best && H[c])) best = c;
+      if (best && H[best]) { seg[k] = best; got++; }
+    }
+    if (!got || hj.r !== R) return;
+    // 교차로의 짧은 조각(가로지르는 길 색이 잡힘)은 앞뒤 색이 같으면 그 색으로
+    for (let k = i0 + 1; k < i1 - 1; k++) {
+      let p = k - 1, q = k + 1; while (p > i0 && !seg[p]) p--; while (q < i1 - 1 && !seg[q]) q++;
+      if (seg[p] && seg[p] === seg[q] && seg[k] !== seg[p] && (!seg[k] || sl[k] < 35)) seg[k] = seg[p];
+    }
+    const ts = new Array(R.n - 1).fill(0);
+    for (const g of R.runs0) for (let k = g.a; k < g.b; k++) ts[k] = g.ts;
+    for (let k = i0; k < i1; k++) if (seg[k]) ts[k] = seg[k];
+    const now = Date.now(); R.kfix = (R.kfix || []).filter(f => f.t > now);
+    for (const f of R.kfix) for (let k = f.a; k < f.b; k++) ts[k] = 4; // 🚦 달려 보니 잘 뚫린 구간 (hjRedFix)
+    const runs = [];
+    for (let k = 0; k < R.n - 1; k++) { const l = runs[runs.length - 1]; if (l && l.ts === ts[k]) l.b = k + 1; else runs.push({ a: k, b: k + 1, ts: ts[k] }); }
+    for (const g of runs) { const o = R.runs.find(x => x.a === g.a && x.b === g.b && x.ts === g.ts); if (o) { g.chk = o.chk; g.q = o.q; } } // TomTom 확인 결과는 그대로
+    const same = runs.length === R.runs.length && runs.every((g, i) => g.a === R.runs[i].a && g.b === R.runs[i].b && g.ts === R.runs[i].ts);
+    R.ktEnd = R.cum[i1];
+    if (same) return;
+    R.runs = runs; if (hj.r === R) hjDraw();
+  }
+  function ktTick() {
+    const R = hj.r; if (!R || KT.busy || hj.arrived || hj.safe || hj.picking) return;
+    const now = Date.now(); if (R.ktAt && now - R.ktAt < 300000 && !(R.ktEnd != null && hj.s > R.ktEnd - 2000 && now - R.ktAt > 30000)) return; // 읽어 둔 끝 2km 앞까지 오면 그 전에라도 (받은 그림은 다시 안 받음)
+    R.ktAt = now; KT.busy = true;
+    ktRun(R).catch(() => { }).finally(() => { KT.busy = false; });
   }
   // 지금 자리의 도로 제한 속도 (TomTom) · 없으면 0
   function hjLimRoad() {
@@ -12864,12 +13030,16 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     try {
       const P = await padOpen();
       try {
-        txt = ocrClean(await padRead(P, file, f => ordProg('📷 사진 읽는 중', f), Date.now() + 180000));
-        if (!txt) { // 어둡거나 흐린 사진: 밝게 해서 한 번 더
+        // 기울어진 사진도 읽는 OCR 전용 방식 (1206-127). 글자가 적거나 자신 없으면 밝게 해서 한 번 더 → 더 잘 읽힌 쪽
+        //   잘 읽힌 정도 = 글자 수 × 자신 있는 정도
+        let r = await padReadRot(P, file, f => ordProg('📷 사진 읽는 중', f), Date.now() + 180000);
+        if (!r.n || r.sc < 0.85) {
           const c = await adbBoost(file);
-          try { txt = ocrClean(await padRead(P, c, f => ordProg('📷 밝게 해서 한 번 더 읽는 중', f), Date.now() + 180000)); }
+          try { const r2 = await padReadRot(P, c, f => ordProg('📷 밝게 해서 한 번 더 읽는 중', f), Date.now() + 180000); if (r2.n * r2.sc > r.n * r.sc) r = r2; }
+          catch (e) { console.warn('OCR 밝게', e); }
           finally { c.width = c.height = 0; }
         }
+        txt = ocrClean(r.text);
       } finally { P.det.release().catch(() => {}); P.rec.release().catch(() => {}); }
       if (txt) return txt;
     } catch (e) { console.warn('PaddleOCR ocr', e); padErr = e; }
@@ -13535,7 +13705,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-126'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-129'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

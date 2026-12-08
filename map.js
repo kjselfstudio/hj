@@ -3386,13 +3386,18 @@
     kkNb.pins.forEach((o, i) => {
       const e = o.getContent().firstChild, q = P[i], w = +e.dataset.w || 120;
       const pts = P.filter((p, j) => j !== i).map(p => [p.x - 12, p.y - 30, p.x + 12, p.y + 2]); // 다른 핀 자리
-      let nb = null, nd = 1e9; for (const p of P) { const d = Math.hypot(p.x - q.x, p.y - q.y); if (p !== q && d < nd) { nd = d; nb = p; } }
+      let nb = null, nd = 1e9, nbI = -1; P.forEach((p, j) => { const d = Math.hypot(p.x - q.x, p.y - q.y); if (j !== i && d < nd) { nd = d; nb = p; nbI = j; } });
       // 옆 핀이 왼쪽이면 아래 오른쪽 → 위 오른쪽 → 아래 왼쪽 → 위 왼쪽 (오른쪽이면 반대). 길 건너 둘이면 오른쪽 핀은 아래 오른쪽, 왼쪽 핀은 왼쪽
       const side = nb && nb.x > q.x ? ['sl', 'ul', 'sr', 'ur'] : ['sr', 'ur', 'sl', 'ul'];
       const box = { up: [q.x - w / 2, q.y - 38, q.x + w / 2, q.y], sr: [q.x - 15, q.y + 6, q.x - 15 + w, q.y + 36], sl: [q.x + 15 - w, q.y + 6, q.x + 15, q.y + 36], ur: [q.x - 15, q.y - 38, q.x - 15 + w, q.y], ul: [q.x + 15 - w, q.y - 38, q.x + 15, q.y] };
       const vw = kk.el.clientWidth, inV = b => b[0] >= 0 && b[2] <= vw; // 옆으로 붙이는 이름표는 화면 안에 들어오는 쪽 먼저
       const free = k => !boxes.some(c => ov(box[k], c)) && !pts.some(c => ov(box[k], c));
-      const pick = ['up', ...side].find(k => (k === 'up' || inV(box[k])) && free(k)) || side.find(free);
+      // 🚏 길 건너 같은 이름 정류장 둘: 화면 끝이라 이름표가 조금 잘려도 오른쪽 핀은 오른쪽, 왼쪽 핀은 왼쪽 (어느 쪽 정류장인지 헷갈리지 않게)
+      const pair = nb && nd < 150 && e.dataset.nm && kkNb.pins[nbI].getContent().firstChild.dataset.nm === e.dataset.nm;
+      //   둘이 바짝 붙어 있으면 짝 정류장 핀 자리는 봐주고, 이름표끼리는 6px까지 겹쳐도 그 쪽에
+      const loose = k => { const b = [box[k][0] + 6, box[k][1], box[k][2] - 6, box[k][3]]; return !boxes.some(c => ov(b, c)) && !P.some((p, j) => j !== i && j !== nbI && ov(b, [p.x - 12, p.y - 30, p.x + 12, p.y + 2])); };
+      const pick = pair ? [side[0], side[1]].find(free) || [side[0], side[1]].find(loose) || (free('up') ? 'up' : undefined)
+        : ['up', ...side].find(k => (k === 'up' || inV(box[k])) && free(k)) || side.find(free);
       e.classList.toggle('dot', !pick); for (const k of ['sr', 'sl', 'ur', 'ul']) e.classList.toggle(k, pick === k);
       o.setZIndex(pick ? 6 : 4);
       if (pick) boxes.push(box[pick]);
@@ -3423,6 +3428,7 @@
       const evt = p._ev && p._ev.ev && p._ev.ev.txt && p._ev.ev.txt !== '⚡' ? ' · ' + p._ev.ev.txt : p._bus && p._bus.no ? ' · ' + p._bus.no : ''; // 🚏 정류장 번호 // ⚡ 사용 가능/전체 또는 대수
       e.innerHTML = `<span>${nb[1]}</span><b>${escH(nm)}</b><small>${kkDist(+p.distance)}${w24}${escH(evt)}</small>`;
       e.dataset.w = 40 + [...nm].length * 13 + 42 + (w24 ? 30 : 0) + [...evt].length * 8; // 이름표 폭 어림 (겹침 계산용)
+      e.dataset.nm = String(nm).replace(/\s+/g, ''); // 길 건너 같은 이름 정류장 찾기용
       p._el = e; // 💊 영업시간을 받으면 이름표 글자를 바꿈
       e.addEventListener('click', ev => {
         ev.stopPropagation();
