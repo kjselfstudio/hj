@@ -302,7 +302,7 @@
   // 노선 대표 선(ROAD_LINES)에 없는 갈래·구간은 따로 그린 선(SEG_LINES)으로 실제 도로 모양을 맞춤
   const segL = (r, line, ...path) => ({ ...seg(r, ...path), line });
   // '호남' → '호남선'. '제2순환도로'·'상무대로'처럼 '로'로 끝나는 시내 도로 이름은 그대로
-  const roadName = r => r.endsWith('선') || r.endsWith('로') ? r : r + '선';
+  const roadName = r => { r = String(r || '').replace(/\s*\([^)]*\)\s*$/, ''); return r.endsWith('선') || r.endsWith('로') ? r : r + '선'; }; // 남해선(순천-부산) → 남해선
 
   const SH_TO_SEOCHEON = [P.seopyeongtaekJC, P.haengdamdo, P.dangjin, P.seosan, P.haemi, P.hongseong, P.daecheon, P.chunjangdae, P.seocheon];
   const SH_TO_GIMJE = [...SH_TO_SEOCHEON, P.donggunsan, P.gimjeJC];
@@ -8337,6 +8337,8 @@
     });
     // 경로 고르기: 아래 칸 · 지도 말풍선
     d.addEventListener('click', e => {
+      const ic = e.target.closest('[data-hjincl]'); // 경로 카드의 사고 표시: 경로는 그대로, 사고 목록(1건이면 바로 CCTV)
+      if (ic && hj.picking) { e.stopPropagation(); hjIncList(+ic.dataset.hjincl); return; }
       const b = e.target.closest('[data-hjpk]'); if (!b || !hj.picking) return;
       e.stopPropagation(); hjPickTap(+b.dataset.hjpk);
     });
@@ -11132,6 +11134,50 @@
     R.incAt = inc.okAt;
     return R.inc = out.sort((a, c) => a.s - c.s);
   }
+  // 🛣 경로 카드에 보일 큰 도로: 고속도로 · 고속화도로 · 도시고속도로 · 자동차전용도로 (가는 순서, 2km 넘게 + 긴 길은 전체의 3% 넘게 타는 것만)
+  //   카카오 도로 이름에 '도시고속·자동차전용'이 안 붙어서, 이름으로 아는 길은 따로 적음
+  const HJ_BIGRD = /고속도로|고속화도로|순환도로|내부순환로|간선도로|도시고속|자동차전용|올림픽대로|강변북로|강남순환로|분당수서|분당내곡|신월여의|봉담과천로|수원외곽|인천대교|영종대교|빛고을대로|동서고가로|번영로|관문대로|신천대로|앞산순환로|만덕|황령/;
+  function hjMainRoads(R) {
+    if (R.mr) return R.mr;
+    const len = new Map(), order = [], min = Math.max(2000, (R.len || 0) * 0.03);
+    for (const x of R.rdn || []) { const n = x.name; if (!n || !HJ_BIGRD.test(n)) continue; if (!len.has(n)) { len.set(n, 0); order.push(n); } len.set(n, len.get(n) + (R.cum[x.b] - R.cum[x.a])); }
+    return R.mr = order.filter(n => len.get(n) >= min);
+  }
+  function hjMainRoads2(R) { // 큰 도로를 안 타면(무료 도로·시내) 길게 타는 도로 3개까지 (전체의 10%·3km 넘게)
+    if (R.mr2) return R.mr2;
+    const len = new Map(), order = [], min = Math.max(3000, (R.len || 0) * 0.1);
+    for (const x of R.rdn || []) { const n = x.name; if (!n) continue; if (!len.has(n)) { len.set(n, 0); order.push(n); } len.set(n, len.get(n) + (R.cum[x.b] - R.cum[x.a])); }
+    const top = new Set(order.filter(n => len.get(n) >= min).sort((a, b) => len.get(b) - len.get(a)).slice(0, 3));
+    return R.mr2 = order.filter(n => top.has(n));
+  }
+  // 남해고속도로(순천-부산) → 남해고속 · 남해제2고속도로지선 → 남해제2지선 · 제3경인고속화도로 → 제3경인고속화
+  const hjRoadShort = n => n.replace(/\s*\(.*\)\s*$/, '').replace(/고속도로지선$/, '지선').replace(/고속화도로$/, '고속화').replace(/고속도로$/, '고속');
+  // 사고 종류: 교통사고 · 고장 · 낙하물 · 공사 등 (도로공사 자료의 세부 종류)
+  const hjIncType = e => e.kind === 'acc' ? '교통' : (e.detail && e.detail !== '기타' ? e.detail : '고장').replace(/차량$/, '');
+  function hjIncChip(its, i) { // 경로 카드의 사고 표시 (누르면 사고 목록 → CCTV)
+    if (!its.length) return '';
+    const ks = [...new Set(its.map(it => hjIncType(it.e)))], ic = its.some(it => it.e.kind === 'acc') ? '⚠' : '🔧';
+    return `<i class="inc" data-hjincl="${i}">${ic} 사고${ks.length === 1 ? `(${esc(ks[0])}) ${its.length}` : ` ${its.length} (${esc(ks.slice(0, 2).join('·'))})`} ›</i>`;
+  }
+  function hjIncPlace(R, it) { // 사고 자리 근처(앞뒤 5km) 안내 지점의 IC·JC 이름
+    let nm = '', bd = 5001;
+    for (const g of R.gs || []) { const d = Math.abs(g.s - it.s); if (d < bd && /IC|JC|TG|나들목|분기점|요금소|휴게소/.test(g.name || '')) { bd = d; nm = g.name; } }
+    return nm;
+  }
+  function hjIncList(i) { // 사고가 1건이면 바로 CCTV, 2건 넘으면 먼저 목록에서 고름
+    const pk = hj.pk, x = pk && pk.list[i]; if (!x) return;
+    const its = hjIncFor(x.R); if (!its.length) return;
+    hjPickIncs();
+    if (its.length === 1) { hjIncOpen(its[0].e.id); return; }
+    const rows = its.map((it, k) => {
+      const e = it.e, nm = hjIncPlace(x.R, it);
+      return `<button type="button" class="${e.kind === 'brk' ? 'brk' : ''}" data-hjinco="${esc(e.id)}"><b>${k + 1}. ${e.kind === 'brk' ? '🔧' : '⚠'} ${esc(e.kind === 'acc' ? '교통사고' : hjIncType(e))}</b><span>${esc(roadName(e.road || '고속도로'))}${nm ? ' · ' + esc(nm) + ' 부근' : ''}</span><em>${hjDistTxt(it.s)} 앞 ›</em></button>`;
+    }).join('');
+    mapSheetOpen(`${HJ_NO[i]} 경로 사고 ${its.length}건 · 누르면 근처 CCTV`, [], '', `<div class="ms-incl">${rows}</div>`);
+    const el = mapSheet.el;
+    el.querySelectorAll('[data-hjinco]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); hjIncOpen(b.dataset.hjinco, () => hjIncList(i)); }));
+    const none = el.querySelector('.ms-none'); if (none) none.remove();
+  }
   function hjPickIncs() { // 모든 후보 경로의 사고 (같은 사고는 하나, 고른 경로 위면 on)
     const pk = hj.pk, m = new Map(); if (!pk) return [];
     pk.list.forEach((x, i) => { for (const it of hjIncFor(x.R)) { const o = m.get(it.e.id); if (!o) m.set(it.e.id, { e: it.e, on: i === pk.sel }); else if (i === pk.sel) o.on = true; } });
@@ -11143,19 +11189,20 @@
     b.className = 'hj-incm' + (it.e.kind === 'brk' ? ' brk' : '') + (it.on ? ' on' : ''); b.dataset.hjinc = it.e.id; b.textContent = it.e.kind === 'brk' ? '🔧' : '⚠';
     b.title = '사고 · 근처 CCTV'; return b;
   }
-  function hjIncOpen(id) {
+  function hjIncOpen(id, back) { // back: 사고 목록에서 왔으면 '◀ 사고 목록' 버튼
     const it = hj.incNow && hj.incNow.get(id); if (!it) return;
     const e = it.e, acc = e.kind === 'acc', kindName = acc ? '교통사고' : e.detail || '고장·장애물';
     const lines = [[e.dir, e.lanes, e.block].filter(Boolean).join(' · '), e.msg, `발생 ${fmtTime(e.start) || '-'}${ymdToMs(e.start) ? ' · ' + sinceText(ymdToMs(e.start)) : ''}`].filter(Boolean);
-    const info = `<div class="ms-info ${acc ? 'acc' : 'brk'}">${lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>`;
+    const info = (back ? '<button type="button" class="ms-back">◀ 사고 목록</button>' : '') + `<div class="ms-info ${acc ? 'acc' : 'brk'}">${lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>`;
     const title = `${acc ? '⚠' : '🔧'} ${roadName(e.road || '고속도로')} ${kindName}`;
     const open = () => {
       const near = nearestCam(e), cams = near ? [{ c: near.c, m: near.m }] : [];
       for (const x of camsNear(e.y, e.x, 5000, 5)) if (cams.length < 3 && !cams.some(q => q.c.id === x.c.id)) cams.push(x);
-      mapSheetOpen(title, cams, '5km 안에 고속도로 CCTV가 없어요', info);
+      mapSheetOpen(title, cams, '5km 안에 고속도로 CCTV가 없어요', info); backOn();
     };
+    const backOn = () => { const bk = back && mapSheet.el && mapSheet.el.querySelector('.ms-back'); if (bk) bk.addEventListener('click', ev => { ev.stopPropagation(); back(); }); };
     if (indexList('ex')) return open();
-    mapSheetOpen(title, [], 'CCTV 불러오는 중…', info);
+    mapSheetOpen(title, [], 'CCTV 불러오는 중…', info); backOn();
     const el = mapSheet.el;
     loadIndex('ex').then(() => { if (mapSheet.el === el && hj.on) open(); }, () => { const n = mapSheet.el === el && el.querySelector('.ms-none'); if (n) n.textContent = 'CCTV를 불러오지 못했어요'; });
   }
@@ -11225,9 +11272,12 @@
     else if (!pk.list.length) html = `<div class="hj-pkmsg">${hj.fix ? '경로 찾는 중…' : '내 위치 찾는 중…'}</div>`;
     else {
       const rm = d => Math.max(1, Math.round(d / 60)), fast = Math.min(...pk.list.map(x => rm(x.R.dur))); // 화면에 보이는 분끼리 비교 (25분인데 하나만 +1분 붙는 일 없게)
+      // 큰 도로를 타는 경로끼리 비교해서, 다른 경로에 없는 도로는 굵게 (어디서 갈리는지). 큰 도로가 없는 경로는 길게 타는 도로를 보통 글씨로
+      const mrs = pk.list.map(x => hjMainRoads(x.R)), big = mrs.filter(L => L.length), all = n => big.every(L => L.includes(n));
       html = pk.list.map((x, i) => {
-        const df = rm(x.R.dur) - fast;
-        return `<button type="button" data-hjpk="${i}" class="${i === pk.sel ? 'on' : ''}"><b class="no">${HJ_NO[i]}</b><span class="a"><span class="t">${esc(fmtMin(x.R.dur / 60))}${df >= 1 ? `<em>+${esc(fmtMin(df))}</em>` : ''}</span><span class="m">${hjDistTxt(x.R.dist)} · ${x.R.toll ? '통행료 ' + x.R.toll.toLocaleString() + '원' : '통행료 없음'} · ${hjClock(x.R.dur)} 도착</span></span><span class="tg">${(n => n ? `<i class="inc">⚠ 사고 ${n}</i>` : '')(hjIncFor(x.R).length)}${x.tags.map(t => `<i>${esc(t)}</i>`).join('')}</span></button>`;
+        const df = rm(x.R.dur) - fast, mr = mrs[i].length ? mrs[i] : hjMainRoads2(x.R), bold = n => mrs[i].length && big.length > 1 && !all(n);
+        const rd = mr.length ? `<span class="rd">${mrs[i].length ? '🛣' : '🚗'} ${mr.slice(0, 4).map(n => bold(n) ? `<b>${esc(hjRoadShort(n))}</b>` : esc(hjRoadShort(n))).join(' → ')}${mr.length > 4 ? ' …' : ''}</span>` : '';
+        return `<button type="button" data-hjpk="${i}" class="${i === pk.sel ? 'on' : ''}"><b class="no">${HJ_NO[i]}</b><span class="a"><span class="t">${esc(fmtMin(x.R.dur / 60))}${df >= 1 ? `<em>+${esc(fmtMin(df))}</em>` : ''}</span><span class="m">${hjDistTxt(x.R.dist)} · ${x.R.toll ? '통행료 ' + x.R.toll.toLocaleString() + '원' : '통행료 없음'} · ${hjClock(x.R.dur)} 도착</span>${rd}</span><span class="tg">${hjIncChip(hjIncFor(x.R), i)}${x.tags.map(t => `<i>${esc(t)}</i>`).join('')}</span></button>`;
       }).join('');
     }
     const key = html + (pk.list.length ? new Date().getMinutes() : '');
@@ -13883,7 +13933,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-133'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-134'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
