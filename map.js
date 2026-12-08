@@ -508,6 +508,16 @@
   .mv-kk .kk-pc .ph-wk span { white-space: nowrap; } .mv-kk .kk-pc .ph-wk b { margin-right: 3px; color: #111827; } .mv-kk .kk-pc .ph-wk .on { color: #059669; font-weight: 800; }
   .mv-kk .kk-pc .ph-wk span:last-child { grid-column: span 2; }
   .kk-nb::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--c); border-bottom: 0; }
+  /* 이름표가 위로 가면 옆 핀을 가릴 때: 핀 아래 오른쪽(sr)·왼쪽(sl)에 붙이고 꼬리는 위로 (길 건너 같은 이름 정류장 둘) */
+  /*   핀 자리 = 크기 없는 틀(.kk-nbw)의 왼쪽 위. 이름표가 아이콘만(dot)으로 줄어도 핀 자리에서 안 밀림 */
+  .kk-nbw { position: relative; width: 0; height: 0; }
+  .kk-nbw > .kk-nb { position: absolute; left: 0; bottom: 0; transform: translateX(-50%); }
+  .kk-nbw > .kk-nb.sr { top: 8px; bottom: auto; left: -15px; margin: 0; transform: none; }
+  .kk-nbw > .kk-nb.sl { top: 8px; bottom: auto; left: auto; right: -15px; margin: 0; transform: none; }
+  .kk-nbw > .kk-nb.ur { left: -15px; transform: none; } .kk-nbw > .kk-nb.ul { left: auto; right: -15px; transform: none; } /* 위 오른쪽·왼쪽 (꼬리는 아래) */
+  .kk-nb.ur::after { left: 15px; } .kk-nb.ul::after { left: auto; right: 15px; margin-left: 0; margin-right: -6px; }
+  .kk-nb.sr::after, .kk-nb.sl::after { bottom: auto; top: -8px; border: 6px solid transparent; border-bottom-color: var(--c); border-top: 0; }
+  .kk-nb.sr::after { left: 15px; } .kk-nb.sl::after { left: auto; right: 15px; margin-left: 0; margin-right: -6px; }
   /* 👁 로드뷰: 화면 가득 */
   .mv-rv { position: absolute; inset: 0; z-index: 40; background: #111; touch-action: none; }
   .mv-rv.fix { position: fixed; z-index: 10050; } /* 지도 화면 밖에서 연 로드뷰 (🚏 정류장 번호): 화면 전체 위 */
@@ -3208,6 +3218,7 @@
   function kkRedo(on) {
     const b = kk.el && kk.el.querySelector('.kk-redo'); if (!b) return;
     if (on) { const t = kk.el.querySelector('.kk-tools'); b.style.top = Math.round(t.getBoundingClientRect().bottom - kk.el.getBoundingClientRect().top + 8) + 'px'; }
+    if (on) b.textContent = kkNb.code === 'BUS' ? '🔄 이 화면 정류장 새로고침' : '🔄 이 화면에서 다시 찾기';
     b.hidden = !on;
   }
   function kkRedoCheck() {
@@ -3224,11 +3235,12 @@
     kkRedo(false);
     if (!kk.on || !kk.map || !kkNb.code) return;
     if (kkNb.code === 'Q') { if (kkNb.q) kkFind(kkNb.q); return; }
-    kkNear(kkNb.code, true);
+    kkNear(kkNb.code, true, kkNb.code === 'BUS'); // 🚏 정류장은 지금 화면 안에 있는 곳만 다시
   }
   const kkDist = m => m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(1)}km`;
   // force: 같은 버튼이 켜져 있어도 지우지 않고 다시 찾기 (🔍 검색 창의 '내 주변' 버튼)
-  async function kkNear(code, force) {
+  //   scr: 🚏 정류장 새로고침 = 지금 화면 안의 정류장만, 지도는 그대로 (넓히지 않음)
+  async function kkNear(code, force, scr) {
     if (kkNb.code === code && !force) { kkNearClear(); return; }
     kkNearClear();
     const K = window.kakao.maps, S = K.services, nb = KK_NB.concat(KK_NB2, [KK_EV, KK_BUS]).find(x => x[0] === code), n = kkNb.n;
@@ -3247,6 +3259,7 @@
       if (n !== kkNb.n) return;
       if (!L.length) { toast('🚏 ' + (err || L.note || '가까운 정류장이 없어요')); kkNearClear(); return; }
       d = L.map(s => ({ place_name: s.name, x: s.lng, y: s.lat, distance: s.m, _bus: s }));
+      if (scr) { const bd = kk.map.getBounds(); d = d.filter(p => bd.contain(new K.LatLng(+p.y, +p.x))); if (!d.length) { toast('🚏 이 화면 안에 정류장이 없어요 · 지도를 정류장 쪽으로 옮겨 주세요'); kkNearClear(); return; } }
     } else if (code === 'WC') { // 🚻 공중화장실: 앱에 넣은 공공데이터에서 가까운 순 (1km → 3km → 10km, 30곳까지)
       if (!window.TOILET_DATA) toast('🚻 화장실 자료 받는 중…');
       let T; try { T = await wcLoad(); } catch { if (n === kkNb.n) { toast('🚻 화장실 자료를 받지 못했어요 · 인터넷 연결을 확인해 주세요'); kkNearClear(); } return; }
@@ -3263,8 +3276,9 @@
       for (const r of [1000, 3000, 10000]) { d = await ask(r); if (n !== kkNb.n) return; if (d.length) break; }
       if (!d.length) { toast(`${nb[1]} 10km 안에 ${nb[2]} 없어요`); kkNearClear(); return; }
     }
-    kkNb.c = c; kkPins(d, nb, c);
-    toast(`${nb[1]} 가까운 ${nb[2]} ${d.length}곳 · 가까운 순 (가운데 기준 ${kkDist(+d[0].distance)}부터)`);
+    kkNb.c = c; kkPins(d, nb, c, scr);
+    if (code === 'BUS') kkRedo(true); // 🚏 정류장 핀이 있는 동안은 새로고침 버튼을 늘 보임
+    toast(scr ? `🚏 이 화면 정류장 ${d.length}곳 새로 받았어요` : `${nb[1]} 가까운 ${nb[2]} ${d.length}곳 · 가까운 순 (가운데 기준 ${kkDist(+d[0].distance)}부터)`);
     if (code === 'PM9') kkPharm(d, c, n); // 💊 영업시간은 받는 대로 핀·카드에
   }
   // 🚻 화장실 자료(toilet-data.js, 약 1.8MB)는 처음 누를 때만 받음. 지도 파일과 같은 버전 번호를 붙여서 새 자료를 올리면 새로 받음
@@ -3362,17 +3376,27 @@
     const cnt = r[6] + r[7] + r[8] ? `🚹 대변기 ${r[6]} · 소변기 ${r[7]}  🚺 대변기 ${r[8]}` : '';
     return `<span class="ad ph">🕘 ${r[4] ? escH(r[4]) : '개방시간 정보 없음'}</span>${cnt ? `<span class="ad">${cnt}</span>` : ''}${tags.length ? `<span class="ad">${tags.join(' · ')}</span>` : ''}<span class="ad wc-src">공공데이터(행정안전부) 기준이라 실제와 다를 수 있어요</span>`;
   }
-  // 핀이 빽빽하면: 가까운 순으로 이름표를 붙이고, 앞 이름표와 겹치는 핀은 아이콘만 (확대·이동이 끝날 때마다 다시)
+  // 핀이 빽빽하면: 가까운 순으로 이름표를 붙이고 (확대·이동이 끝날 때마다 다시)
+  //   이름표는 위 가운데 → 앞 이름표나 다른 핀 자리를 가리면 핀 아래 오른쪽·왼쪽 (옆 핀이 없는 쪽 먼저) → 그래도 겹치면 아이콘만
   function kkNbLayout() {
     if (!kkNb.pins.length || !kk.map) return;
     const pr = kk.map.getProjection(), boxes = [];
-    for (const o of kkNb.pins) {
-      const e = o.getContent(), q = pr.containerPointFromCoords(o.getPosition()), w = +e.dataset.w || 120;
-      const b = [q.x - w / 2, q.y - 38, q.x + w / 2, q.y];
-      const hit = boxes.some(c => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]);
-      e.classList.toggle('dot', hit); o.setZIndex(hit ? 4 : 6);
-      if (!hit) boxes.push(b);
-    }
+    const P = kkNb.pins.map(o => pr.containerPointFromCoords(o.getPosition()));
+    const ov = (b, c) => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1];
+    kkNb.pins.forEach((o, i) => {
+      const e = o.getContent().firstChild, q = P[i], w = +e.dataset.w || 120;
+      const pts = P.filter((p, j) => j !== i).map(p => [p.x - 12, p.y - 30, p.x + 12, p.y + 2]); // 다른 핀 자리
+      let nb = null, nd = 1e9; for (const p of P) { const d = Math.hypot(p.x - q.x, p.y - q.y); if (p !== q && d < nd) { nd = d; nb = p; } }
+      // 옆 핀이 왼쪽이면 아래 오른쪽 → 위 오른쪽 → 아래 왼쪽 → 위 왼쪽 (오른쪽이면 반대). 길 건너 둘이면 오른쪽 핀은 아래 오른쪽, 왼쪽 핀은 왼쪽
+      const side = nb && nb.x > q.x ? ['sl', 'ul', 'sr', 'ur'] : ['sr', 'ur', 'sl', 'ul'];
+      const box = { up: [q.x - w / 2, q.y - 38, q.x + w / 2, q.y], sr: [q.x - 15, q.y + 6, q.x - 15 + w, q.y + 36], sl: [q.x + 15 - w, q.y + 6, q.x + 15, q.y + 36], ur: [q.x - 15, q.y - 38, q.x - 15 + w, q.y], ul: [q.x + 15 - w, q.y - 38, q.x + 15, q.y] };
+      const vw = kk.el.clientWidth, inV = b => b[0] >= 0 && b[2] <= vw; // 옆으로 붙이는 이름표는 화면 안에 들어오는 쪽 먼저
+      const free = k => !boxes.some(c => ov(box[k], c)) && !pts.some(c => ov(box[k], c));
+      const pick = ['up', ...side].find(k => (k === 'up' || inV(box[k])) && free(k)) || side.find(free);
+      e.classList.toggle('dot', !pick); for (const k of ['sr', 'sl', 'ur', 'ul']) e.classList.toggle(k, pick === k);
+      o.setZIndex(pick ? 6 : 4);
+      if (pick) boxes.push(box[pick]);
+    });
   }
   // 🔎 이 근처에서 찾기: 지금 화면 안에서 이름·종류로 (화면 안에 없으면 가운데에서 5km 안)
   async function kkFind(q) {
@@ -3389,7 +3413,7 @@
     toast(`🔎 '${q}' ${d.length}곳${wide ? ' · 화면 안에 없어서 5km 안에서 찾았어요' : ' · 가까운 순'}`);
   }
   // 찾은 곳 핀 (아이콘 + 이름 + 가운데에서 거리). 누르면 장소 카드
-  function kkPins(d, nb, c) {
+  function kkPins(d, nb, c, keep) { // keep: 지도를 넓히지 않음 (🚏 화면 새로고침)
     kkNb.auto = Date.now(); // 찾기가 핀에 맞춰 넓히는 확대·축소는 🔄 다시 찾기로 치지 않음
     const K = window.kakao.maps, code = nb[0];
     kkNb.pins = d.map(p => {
@@ -3408,7 +3432,8 @@
         if (code === 'PM9') { pl.pm = true; pl.phRef = p; phWeekGet(pl); } // 💊 영업시간 (아직 안 왔으면 오는 대로 카드에)
         kk.follow = false; kkPin(pl); cSet(kkC, pl);
       });
-      return new K.CustomOverlay({ position: new K.LatLng(+p.y, +p.x), content: e, xAnchor: 0.5, yAnchor: 1, zIndex: 5, clickable: true, map: kk.map });
+      const wr = document.createElement('div'); wr.className = 'kk-nbw'; wr.appendChild(e); // 크기 없는 틀 = 핀 자리
+      return new K.CustomOverlay({ position: new K.LatLng(+p.y, +p.x), content: wr, xAnchor: 0, yAnchor: 0, zIndex: 5, clickable: true, map: kk.map });
     });
     // 가장 가까운 3곳이 화면 밖이면 보이게 넓힘
     kkNbLayout();
@@ -3417,7 +3442,7 @@
     const top = Math.round(kk.el.querySelector('.kk-tools').getBoundingClientRect().bottom - kk.el.getBoundingClientRect().top) + 50;
     const vw = kk.el.clientWidth, vh = kk.el.clientHeight;
     const hid = ll => { const q = pr.containerPointFromCoords(ll); return q.y < top || q.y > vh - 120 || q.x < 30 || q.x > vw - 30; };
-    if (near.some(hid)) { const b = new K.LatLngBounds(); b.extend(c); near.forEach(ll => b.extend(ll)); kk.follow = false; kk.map.setBounds(b, top, 40, 140, 40); if (kk.map.getLevel() < 3) kk.map.setLevel(3); }
+    if (!keep && near.some(hid)) { const b = new K.LatLngBounds(); b.extend(c); near.forEach(ll => b.extend(ll)); kk.follow = false; kk.map.setBounds(b, top, 40, 140, 40); if (kk.map.getLevel() < 3) kk.map.setLevel(3); }
   }
   // ---------- 👁 로드뷰: 장소 카드의 버튼 → 그 자리에서 가장 가까운 거리 사진을 화면 가득, 그곳을 바라보게 ----------
   const rv = { el: null, v: null, cl: null, mk: null, to: null };
