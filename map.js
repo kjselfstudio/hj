@@ -220,6 +220,21 @@
   .lm-ov .lm-z button { width: 44px; height: 44px; border: 0; background: none; color: #1b1f24; font-size: 20px; }
   .lm-ov .lm-z button + button { border-top: 1px solid #d5d9df; }
   .lm-ov .lm-src { position: absolute; left: 10px; bottom: calc(8px + env(safe-area-inset-bottom)); font-size: 10.5px; color: #8a929c; pointer-events: none; }
+  /* 📍 노선도 위 내 위치: 역 자리에 파란 점 + 퍼지는 물결, 그 위에 파란 핀 (확대·축소해도 크기 그대로) */
+  .lm-ov .lm-me { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 2; --lift: 6px; }
+  .lm-ov .lm-me[hidden] { display: none; }
+  .lm-ov .lm-me::before { content: ''; position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; border-radius: 50%; background: rgba(30,110,240,.16); border: 2px solid rgba(30,110,240,.45); box-sizing: border-box; } /* 늘 보이는 연한 원 */
+  .lm-ov .lm-me-ring { position: absolute; left: -34px; top: -34px; width: 68px; height: 68px; border-radius: 50%; background: rgba(30,110,240,.32); border: 3px solid rgba(30,110,240,.7); box-sizing: border-box; animation: lmMeRing 1.8s ease-out infinite; }
+  .lm-ov .lm-me-dot { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border-radius: 50%; background: #1e6ef0; border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.35); box-sizing: border-box; }
+  .lm-ov .lm-me-pin { position: absolute; left: -21px; top: calc(-55px - var(--lift)); filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); animation: lmMeBob 1.8s ease-in-out infinite; transform-origin: 50% 100%; }
+  .lm-ov .lm-me.lbl .lm-me-dot { display: none; }
+  @keyframes lmMeRing { 0% { transform: scale(.35); opacity: 1; } 100% { transform: scale(1.25); opacity: 0; } }
+  @keyframes lmMeBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  .lm-ov .lm-mec { position: absolute; left: 10px; top: 10px; z-index: 3; display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px 0 10px; border-radius: 19px; border: 0;
+    background: #1557d6; color: #fff; font-size: 13.5px; font-weight: 700; box-shadow: 0 3px 12px rgba(21,87,214,.4); }
+  .lm-ov .lm-mec[hidden] { display: none; }
+  .lm-ov .lm-mec i { width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.35); }
+  .lm-ov .lm-mec b { font-weight: 900; }
   .lm-ov .lm-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; font-size: 14px; font-weight: 700; color: #6b7280; }
   /* 화면 세 가지: 교통(정체·CCTV·사고·휴게소·시설·따라가기) / 날씨 / 도구(tlon: 📡 반경만. 경로선 없음) */
   .mv-mode button[data-v="tool"].on { background: #0f9a50; color: #fff; }
@@ -1632,6 +1647,7 @@
   const GEO = { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 };
   const setMe = p => {
     me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 0, t: p.timestamp || Date.now() }; drawMe(); kkMe();
+    if (lm.el && !lm.el.hidden) lmMeUpdate(); // 노선도를 보고 있으면 📍도
     autoDir(p); if (follow) followGo(false);
   };
   function locStart() {
@@ -2720,13 +2736,19 @@
     const d = document.createElement('div'); d.className = 'lm-ov'; d.hidden = true;
     d.innerHTML = `<div class="lm-h"><b>🚇 수도권 전철 노선도</b><button data-lz="x" aria-label="닫기">✕</button></div>`
       + `<div class="lm-v"><div class="lm-msg">노선도 받는 중…</div><img alt="수도권 전철 노선도" draggable="false"><div class="lm-z"><button data-lz="in" aria-label="확대">＋</button><button data-lz="out" aria-label="축소">−</button><button data-lz="fit" aria-label="전체 보기">⟲</button></div>`
+      + `<div class="lm-me" hidden><span class="lm-me-ring"></span><span class="lm-me-dot"></span><svg class="lm-me-pin" viewBox="0 0 40 52" width="42" height="55" aria-hidden="true"><defs><linearGradient id="lmPinG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa9ff"/><stop offset="1" stop-color="#1557d6"/></linearGradient></defs>`
+      + `<path d="M20 50C20 50 4.5 31 4.5 19.5a15.5 15.5 0 0 1 31 0C35.5 31 20 50 20 50Z" fill="url(#lmPinG)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><circle cx="20" cy="19.5" r="6.5" fill="#fff"/><circle cx="20" cy="19.5" r="3.2" fill="#1557d6"/></svg></div>`
+      + `<button class="lm-mec" hidden></button>`
       + `<div class="lm-src">노선도: 위키미디어 공용 (퍼블릭 도메인)</div></div>`;
     document.body.appendChild(d);
     lm.el = d; lm.v = d.querySelector('.lm-v'); lm.img = d.querySelector('img');
     const msg = d.querySelector('.lm-msg');
-    lm.img.addEventListener('load', () => { msg.hidden = true; lm.iw = lm.img.naturalWidth || 1000; lm.ih = lm.img.naturalHeight || 1000; lm.base = 0; lmFit(); }); // 노선도가 바뀌면 그림 크기도 다시
+    lm.img.addEventListener('load', () => { msg.hidden = true; lm.iw = lm.img.naturalWidth || 1000; lm.ih = lm.img.naturalHeight || 1000; lm.base = 0; lmFit(); lmMeUpdate(); }); // 노선도가 바뀌면 그림 크기도 다시
     lm.img.addEventListener('error', () => { msg.hidden = false; msg.textContent = '노선도를 받지 못했어요 · 인터넷 연결을 확인하고 다시 열어 주세요'; lm.img.removeAttribute('src'); });
     d.querySelector('.lm-h').addEventListener('click', e => { if (e.target.closest('[data-lz="x"]')) lmClose(); });
+    const chip = d.querySelector('.lm-mec');
+    chip.addEventListener('pointerdown', e => e.stopPropagation()); // 끌기로 잡히지 않게
+    chip.addEventListener('click', lmMeGo);
     d.querySelector('.lm-z').addEventListener('click', e => {
       const b = e.target.closest('[data-lz]'); if (!b) return;
       if (b.dataset.lz === 'fit') return lmFit();
@@ -2780,44 +2802,189 @@
     }
     lm.img.style.width = (lm.iw * lm.base).toFixed(1) + 'px'; lm.img.style.height = (lm.ih * lm.base).toFixed(1) + 'px';
     lm.img.style.transform = `translate(${lm.tx.toFixed(1)}px,${lm.ty.toFixed(1)}px) scale(${(lm.k / lm.base).toFixed(5)})`;
+    lmMePlace();
   }
-  // 광주 지도에서는 광주 도시철도 1호선 노선도: 지하철 자료(OpenStreetMap 역 위치)로 직접 그림
-  // 역을 선 위 순서대로 놓고, 녹동에서 내려가다 돌아서 평동으로 올라가는 U자 모양 (휴대폰 한 화면에 들어오게)
-  let lmGj = null;
+  // 광주 지도에서는 광주 도시철도 1호선 노선도: 지하철 자료(OpenStreetMap 선로 모양·역 위치)로 직접 그림 (2026-12-08 다시 그림)
+  // 실제 선로 모양을 따라가되 자잘한 꺾임은 펴서(300m 안쪽) 부드러운 곡선으로. 위가 북쪽, 가로·세로 같은 비율(실제 지도와 같은 모양)
+  // 역 이름: 동서로 달리는 구간은 비스듬히 위·아래 번갈아, 남북으로 달리는 구간(금남로~녹동)은 오른쪽에 가로로
+  // 📍 내 위치는 선 위 실제 자리 (lmGjGeo)
+  let lmGj = null, lmGjGeo = null;
+  const GJ_LAB = { '평동': 'L', '도산': 'R2', '광주송정': 'L', '송정공원': 'u', '공항': 'u', '김대중컨벤션센터': 'd', '상무': 'u', '운천': 'd', '쌍촌': 'u', '화정': 'd', '농성': 'u',
+    '돌고개': 'd', '양동시장': 'u', '금남로5가': 'd', '금남로4가': 'R3', '문화전당': 'R', '남광주': 'R', '학동·증심사입구': 'R', '소태': 'R', '녹동': 'R' };
   function lmGjSrc() {
     if (lmGj) return lmGj;
     const SD = window.SUBWAY_DATA, G = SD && SD.L.G1; if (!G) return null;
-    const lines = G[2].map(a => { const o = []; let la = 0, lo = 0; for (let i = 0; i < a.length; i += 2) { la += a[i]; lo += a[i + 1]; o.push([lo / 1e5 * 88.2, la / 1e5 * 111.32]); } return o; });
-    const ln = lines.sort((a, b) => b.length - a.length)[0], cum = [0];
-    for (let i = 1; i < ln.length; i++) cum.push(cum[i - 1] + Math.hypot(ln[i][0] - ln[i - 1][0], ln[i][1] - ln[i - 1][1]));
-    // 역마다 선 위에서 가장 가까운 자리(처음부터 몇 km)로 순서를 정함
-    const at = (x, y) => { let bd = Infinity, bt = 0; for (let i = 1; i < ln.length; i++) { const [ax, ay] = ln[i - 1], [bx, by] = ln[i], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)), d = Math.hypot(ax + t * dx - x, ay + t * dy - y); if (d < bd) { bd = d; bt = cum[i - 1] + t * Math.sqrt(L2); } } return bt; };
-    let st = SD.S.filter(s => s[3].split(',').includes('G1')).map(s => ({ n: s[0], t: at(s[2] / 1e5 * 88.2, s[1] / 1e5 * 111.32) })).sort((a, b) => a.t - b.t);
-    if (st.length && st[0].n !== '녹동' && st[st.length - 1].n === '녹동') st.reverse();
-    const n = st.length, half = Math.ceil(n / 2), y0 = 118, dy = 54, xa = 48, xb = 236, yA = y0 + (half - 1) * dy, H = yA + 110, C = G[1];
-    const pos = i => i < half ? [xa, y0 + i * dy] : [xb, yA - (i - half) * dy];
-    const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="410" height="${H}" viewBox="0 0 410 ${H}" font-family="sans-serif"><rect width="410" height="${H}" fill="#fff"/>`
-      + `<text x="24" y="46" font-size="23" font-weight="900" fill="#1b1f24">광주 도시철도 1호선</text><text x="24" y="74" font-size="14" font-weight="600" fill="#6b7280">${esc(st[0] ? st[0].n : '')} ↔ ${esc(st[n - 1] ? st[n - 1].n : '')} · ${n}개 역</text>`
-      + `<path d="M${xa} ${y0}V${yA}C${xa} ${yA + 78} ${xb} ${yA + 78} ${xb} ${yA}V${pos(n - 1)[1]}" fill="none" stroke="${C}" stroke-width="9" stroke-linecap="round"/>`;
+    const kx = lng => lng * 91.0, ky = lat => lat * 111.32; // km (북위 35도)
+    const tracks = G[2].map(a => { const o = []; let la = 0, lo = 0; for (let i = 0; i < a.length; i += 2) { la += a[i]; lo += a[i + 1]; o.push([kx(lo / 1e5), ky(la / 1e5)]); } return o; });
+    const raw = tracks.sort((a, b) => b.length - a.length)[0];
+    // 1) 자잘한 꺾임 펴기 (더글러스-포이커)
+    const simp = (P, tol) => {
+      if (P.length < 3) return P.slice();
+      const [ax, ay] = P[0], [bx, by] = P[P.length - 1], L = Math.hypot(bx - ax, by - ay) || 1e-9;
+      let bi = 0, bd = 0;
+      for (let i = 1; i < P.length - 1; i++) { const d = Math.abs((bx - ax) * (ay - P[i][1]) - (ax - P[i][0]) * (by - ay)) / L; if (d > bd) { bd = d; bi = i; } }
+      if (bd <= tol) return [P[0], P[P.length - 1]];
+      const a = simp(P.slice(0, bi + 1), tol), b = simp(P.slice(bi), tol);
+      return a.slice(0, -1).concat(b);
+    };
+    // 2) 곡선이 지나갈 점: 역(실제 자리)을 선로 순서대로 + 역 사이가 1.5km 넘으면 그 사이 선로 모양 점(꺾임 편 것)
+    const cum = [0]; for (let i = 1; i < raw.length; i++) cum.push(cum[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
+    const along = (x, y) => { let bd = Infinity, bt = 0; for (let i = 1; i < raw.length; i++) { const [ax, ay] = raw[i - 1], [bx, by] = raw[i], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-12, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)), dd = Math.hypot(ax + t * dx - x, ay + t * dy - y); if (dd < bd) { bd = dd; bt = cum[i - 1] + t * Math.sqrt(L2); } } return bt; };
+    let st = SD.S.filter(s => s[3].split(',').includes('G1')).map(s => { const x = kx(s[2] / 1e5), y = ky(s[1] / 1e5); return { n: s[0], x, y, t: along(x, y) }; }).sort((a, b) => a.t - b.t);
+    const mids = simp(raw, 0.2).map(p => ({ p, t: along(p[0], p[1]) }));
+    const P = [];
     st.forEach((o, i) => {
-      const [x, y] = pos(i), end = i === 0 || i === n - 1, ktx = o.n === '광주송정';
-      s += `<circle cx="${x}" cy="${y}" r="${end ? 12 : 9}" fill="#fff" stroke="${end ? '#1b1f24' : C}" stroke-width="${end ? 5 : 4}"/>`
-        + `<text x="${x + 21}" y="${y + 6}" font-size="17" font-weight="${end ? 900 : 700}" fill="#1b1f24">${esc(o.n)}${ktx ? '<tspan font-size="12" font-weight="800" fill="#c62828"> KTX·SRT</tspan>' : ''}</text>`;
+      o.k = P.length; P.push([o.x, o.y]);
+      const nx = st[i + 1]; if (nx && nx.t - o.t > 1.5) for (const q of mids) if (q.t > o.t + 0.5 && q.t < nx.t - 0.5) P.push(q.p);
     });
-    s += '</svg>';
+    // 3) 부드러운 곡선: 점들을 지나는 캣멀롬 곡선 → 3차 베지어. 내 위치 자리 찾기용으로 촘촘한 점도
+    const bz = [], dense = [];
+    for (let i = 0; i < P.length - 1; i++) {
+      const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      bz.push([p1, c1, c2, p2]);
+      for (let k = i ? 1 : 0; k <= 16; k++) { const t = k / 16, u = 1 - t, f = j => u * u * u * p1[j] + 3 * u * u * t * c1[j] + 3 * u * t * t * c2[j] + t * t * t * p2[j]; dense.push([f(0), f(1)]); }
+    }
+    const near = (x, y) => { // 곡선 위 가장 가까운 점 { x, y, d(km), i(조각 번호) }
+      let b = { x: dense[0][0], y: dense[0][1], d: Infinity, i: 0 };
+      for (let i = 1; i < dense.length; i++) {
+        const [ax, ay] = dense[i - 1], [bx, by] = dense[i], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-12;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)), qx = ax + t * dx, qy = ay + t * dy, d = Math.hypot(qx - x, qy - y);
+        if (d < b.d) b = { x: qx, y: qy, d, i };
+      }
+      return b;
+    };
+    // 3) 화면 배치: 그림 폭 640 (약 14.5km) · 위 제목, 오른쪽은 남북 구간 역 이름 자리
+    const xs = dense.map(p => p[0]), ys = dense.map(p => p[1]);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    const S = 640 / (maxX - minX), PL = 70, PT = 190, PR = 175, PB = 120;
+    const sx = x => PL + (x - minX) * S, sy = y => PT + (maxY - y) * S;
+    const Wd = Math.round(PL + (maxX - minX) * S + PR), H = Math.round(PT + (maxY - minY) * S + PB), C = G[1];
+    const f1 = v => v.toFixed(1);
+    const d = bz.map(([a, b, c, e], i) => `${i ? '' : `M${f1(sx(a[0]))} ${f1(sy(a[1]))}`}C${f1(sx(b[0]))} ${f1(sy(b[1]))} ${f1(sx(c[0]))} ${f1(sy(c[1]))} ${f1(sx(e[0]))} ${f1(sy(e[1]))}`).join('');
+    // 역: 곡선이 지나는 실제 자리 (선로 순서). 제목은 녹동 ↔ 평동
+    const n = st.length, esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const ends = st.length && st[st.length - 1].n === '녹동' ? [st[n - 1], st[0]] : [st[0], st[n - 1]];
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}" font-family="sans-serif"><rect width="${Wd}" height="${H}" fill="#fff"/>`
+      + `<text x="34" y="62" font-size="30" font-weight="900" fill="#1b1f24">광주 도시철도 1호선</text><text x="34" y="96" font-size="17" font-weight="600" fill="#6b7280">${esc(ends[0] ? ends[0].n : '')} ↔ ${esc(ends[1] ? ends[1].n : '')} · ${n}개 역 · 실제 노선 모양</text>`
+      + `<g transform="translate(${Wd - 52} 62)" fill="#9aa3ad" font-size="15" font-weight="800" text-anchor="middle"><path d="M0 -26L9 0L0 -6L-9 0Z" fill="#9aa3ad"/><text y="20">북</text></g>`
+      + `<path d="${d}" fill="none" stroke="${C}" stroke-opacity=".16" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>`
+      + `<path d="${d}" fill="none" stroke="${C}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`;
+    lmGjPos = new Map();
+    let side = 0, labels = '';
+    st.forEach((o, i) => {
+      const x = sx(o.x), y = sy(o.y), end = i === 0 || i === n - 1, ktx = o.n === '광주송정';
+      const a = P[Math.max(0, o.k - 1)], b = P[Math.min(P.length - 1, o.k + 1)];
+      let ang = Math.atan2(-(b[1] - a[1]), b[0] - a[0]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang <= -90) ang += 180; // 화면에서 선의 기울기 (아래로 갈수록 +)
+      const vert = o.x > minX + (maxX - minX) * 0.75 && Math.abs(ang) > 55; // 동쪽 끝에서 남북으로 달리는 구간(금남로~녹동)
+      const diag = !vert && Math.abs(ang) >= 22; // 비스듬히 달리는 구간(평동~송정공원): 이름이 선과 나란하면 겹치니 가로로 양옆
+      lmGjPos.set(lmNm(o.n), { x, y, top: y - 13 });
+      s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${end ? 12 : 9}" fill="#fff" stroke="${end ? '#1b1f24' : C}" stroke-width="${end ? 5 : 4}"/>`;
+      const nm = `${esc(o.n)}${ktx ? '<tspan font-size="13" font-weight="800" fill="#c62828"> KTX·SRT</tspan>' : ''}`, fw = end ? 900 : 700;
+      // 1호선 역 이름 자리 (화면을 보고 정함): R 오른쪽 · R2 오른쪽 아래 · R3 오른쪽 조금 위 · L 왼쪽 · u 비스듬히 위 · d 비스듬히 아래. 표에 없는 역은 아래 자동 배치
+      const fix = GJ_LAB[o.n], tx = (lx, ly, anc) => `<text x="${f1(lx)}" y="${f1(ly)}"${anc ? ` text-anchor="${anc}"` : ''} font-size="18" font-weight="${fw}" fill="#1b1f24">${nm}</text>`;
+      if (fix === 'R') labels += tx(x + 20, y + 6);
+      else if (fix === 'R2') labels += tx(x + 15, y + 21);
+      else if (fix === 'R3') labels += tx(x + 15, y - 4); // 오른쪽 조금 위 (바로 아래 역 이름과 안 붙게)
+      else if (fix === 'L') labels += tx(x - 19, y + 6, 'end');
+      else if (fix === 'u') labels += `<text transform="translate(${f1(x + 9)} ${f1(y - 15)}) rotate(-38)" font-size="18" font-weight="${fw}" fill="#1b1f24">${nm}</text>`;
+      else if (fix === 'd') labels += `<text transform="translate(${f1(x - 9)} ${f1(y + 27)}) rotate(-38)" text-anchor="end" font-size="18" font-weight="${fw}" fill="#1b1f24">${nm}</text>`;
+      else if (vert) labels += tx(x + 20, y + 6);
+      else if (diag) {
+        const A = side++ % 2 === 0, rise = ang < 0; // rise: 오른쪽 위로 올라가는 선 → 이름은 왼쪽 위 / 오른쪽 아래
+        const [lx, ly, anc] = rise ? (A ? [x - 15, y - 6, 'end'] : [x + 15, y + 19, 'start']) : (A ? [x + 15, y - 6, 'start'] : [x - 15, y + 19, 'end']);
+        labels += `<text x="${f1(lx)}" y="${f1(ly)}" text-anchor="${anc}" font-size="18" font-weight="${fw}" fill="#1b1f24">${nm}</text>`;
+      } else {
+        const up = side++ % 2 === 0; // 위·아래 번갈아 비스듬히
+        labels += up ? `<text transform="translate(${f1(x + 9)} ${f1(y - 15)}) rotate(-38)" font-size="18" font-weight="${fw}" fill="#1b1f24">${nm}</text>`
+          : `<text transform="translate(${f1(x - 9)} ${f1(y + 27)}) rotate(-38)" text-anchor="end" font-size="18" font-weight="${fw}" fill="#1b1f24">${nm}</text>`;
+      }
+    });
+    s += labels + '</svg>';
+    lmGjGeo = (lat, lng) => { const p = near(kx(lng), ky(lat)); return { x: sx(p.x), y: sy(p.y), km: p.d }; };
     return lmGj = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
   }
   function lmOpen() {
     if (!lm.el) lmBuild();
     const gjSrc = cur === 'gwangju' ? lmGjSrc() : null, src = gjSrc || LM_SRC, title = gjSrc ? '🚇 광주 도시철도 노선도' : '🚇 수도권 전철 노선도';
     lm.el.querySelector('.lm-h b').textContent = title; lm.img.alt = title.slice(3);
-    lm.el.querySelector('.lm-src').textContent = gjSrc ? '역 위치 © OpenStreetMap · 2호선은 공사 중이라 빠져 있어요' : '노선도: 위키미디어 공용 (퍼블릭 도메인)';
+    lm.el.querySelector('.lm-src').textContent = gjSrc ? '노선 모양·역 위치 © OpenStreetMap · 2호선은 공사 중이라 빠져 있어요' : '노선도: 위키미디어 공용 (퍼블릭 도메인)';
     lm.el.hidden = false;
-    if (lm.img.getAttribute('src') !== src) { const m = lm.el.querySelector('.lm-msg'); m.hidden = false; m.textContent = '노선도 받는 중…'; lm.iw = 0; lm.img.style.transform = 'scale(0)'; lm.img.src = src; }
-    else lmFit();
+    if (lm.img.getAttribute('src') !== src) { const m = lm.el.querySelector('.lm-msg'); m.hidden = false; m.textContent = '노선도 받는 중…'; lm.iw = 0; lmMeAt = null; lm.img.style.transform = 'scale(0)'; lm.img.src = src; lmMePlace(); lm.el.querySelector('.lm-mec').hidden = true; }
+    else { lmFit(); lmMeUpdate(); }
+    if (!me) locStart(); // 내 위치를 아직 모르면 받기 시작 (오면 setMe가 📍를 그림)
   }
   function lmClose() { if (!lm.el || lm.el.hidden) return false; lm.el.hidden = true; return true; }
+  // ---------- 📍 노선도 위 내 위치 (2026-12-08) ----------
+  // 지금 연 노선도의 역 가운데 내 위치에서 가장 가까운 역이 2km 안이면 그 역에 📍 (광주에 있으면 수도권 노선도엔 표시 안 함)
+  // 수도권 노선도: 그림(SVG) 속 역 이름 글자의 자리·기울기로 이름표 상자를 계산 · 광주 노선도: 앱이 그린 역 동그라미 자리
+  // 📍는 노선도 그림 밖(위)에 따로 얹어서 확대·축소해도 크기가 그대로
+  const LM_ME_KM = 2;
+  const lmNm = s => String(s).replace(/\s/g, '').replace(/\(.*?\)/g, '').replace(/역$/, '');
+  let lmLabs = null, lmLabsP = null;
+  function lmLabels() { // 수도권 노선도 역 이름표: 이름 → { x, y(가운데), top(위 끝) } (그림 좌표)
+    if (lmLabs) return Promise.resolve(lmLabs);
+    return lmLabsP || (lmLabsP = fetch(LM_SRC).then(r => r.text()).then(svg => {
+      const m = new Map();
+      for (const t of svg.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/g)) {
+        const tm = /matrix\(([^)]+)\)/.exec(t[1]); if (!tm) continue;
+        const [a, b, c, d, e, f] = tm[1].trim().split(/[\s,]+/).map(Number);
+        const parts = t[2].includes('<tspan') ? [...t[2].matchAll(/<tspan\b([^>]*)>([^<]*)<\/tspan>/g)].map(p => ({ x: +(/\bx="([-\d.]+)"/.exec(p[1]) || [0, 0])[1], y: +(/\by="([-\d.]+)"/.exec(p[1]) || [0, 0])[1], s: p[2].trim() }))
+          : [{ x: 0, y: 0, s: t[2].replace(/<[^>]+>/g, '').trim() }];
+        const name = lmNm(parts.map(p => p.s).join('')); if (!name || m.has(name)) continue;
+        // 글자 상자(글자 크기 20: 한글 1칸, 숫자·영문 0.6칸) → 기울기(matrix) 적용한 네 모서리
+        const pts = [];
+        for (const p of parts) { const w = [...p.s].reduce((s, ch) => s + (/[가-힣]/.test(ch) ? 20 : 12), 0); for (const [lx, ly] of [[p.x, p.y - 17], [p.x + w, p.y - 17], [p.x, p.y + 4], [p.x + w, p.y + 4]]) pts.push([a * lx + c * ly + e, b * lx + d * ly + f]); }
+        const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+        m.set(name, { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, top: Math.min(...ys) });
+      }
+      return (lmLabs = m);
+    }).catch(e => { lmLabsP = null; throw e; }));
+  }
+  let lmGjPos = null; // 광주 노선도 역 동그라미: 이름 → { x, y, top } (lmGjSrc가 채움)
+  // 📍 자리 찾기: 이 노선도에 그 역이 있어야 함 (가까운 역부터 2km 안에서)
+  async function lmMeFind() {
+    if (!me) return null;
+    const gj = lm.img.getAttribute('src') === lmGj;
+    let SD; try { SD = await subLoad(); } catch { return null; }
+    const pos = gj ? lmGjPos : await lmLabels().catch(() => null); if (!pos) return null;
+    const near = SD.S.filter(s => gj ? s[3].split(',').includes('G1') : !s[3].split(',').includes('G1'))
+      .map(s => ({ n: s[0], km: kmBetween(me.lat, me.lng, s[1] / 1e5, s[2] / 1e5) })).filter(s => s.km <= LM_ME_KM).sort((a, b) => a.km - b.km);
+    for (const s of near) {
+      const p = pos.get(lmNm(s.n)); if (!p) continue;
+      if (gj && lmGjGeo) { const g = lmGjGeo(me.lat, me.lng); return { x: g.x, y: g.y, top: g.y - 10, n: s.n, km: s.km }; } // 광주: 선 위 실제 내 자리
+      return { ...p, n: s.n, km: s.km };
+    }
+    return null;
+  }
+  let lmMeAt = null, lmMeRun = 0;
+  async function lmMeUpdate() {
+    if (!lm.el || lm.el.hidden) return;
+    const run = ++lmMeRun, at = await lmMeFind(); if (run !== lmMeRun) return;
+    lmMeAt = at;
+    const chip = lm.el.querySelector('.lm-mec');
+    chip.hidden = !at;
+    if (at) chip.innerHTML = `<i></i>내 위치 · <b>${String(at.n).replace(/&/g, '&amp;').replace(/</g, '&lt;')}역</b> ${at.km < 1 ? Math.round(at.km * 100) * 10 + 'm' : at.km.toFixed(1) + 'km'}`;
+    lmMePlace();
+  }
+  // 그림이 움직일 때마다 📍 자리를 화면 좌표로 (그림 좌표 × 배율 + 이동)
+  function lmMePlace() {
+    const pin = lm.el && lm.el.querySelector('.lm-me'); if (!pin) return;
+    if (!lmMeAt || !lm.iw) { pin.hidden = true; return; }
+    const sx = lm.tx + lmMeAt.x * lm.k, sy = lm.ty + lmMeAt.y * lm.k, top = lm.ty + lmMeAt.top * lm.k;
+    pin.hidden = false;
+    pin.classList.toggle('lbl', lm.img.getAttribute('src') !== lmGj && lm.k > 0.45); // 수도권: 역 이름이 크게 보이면 가운데 점은 빼서 이름을 가리지 않게
+    pin.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`;
+    pin.style.setProperty('--lift', `${Math.max(6, sy - top + 4).toFixed(1)}px`); // 핀 끝이 역 이름 바로 위를 가리키게
+  }
+  // 📍 칩을 누르면 그 역이 화면 가운데 오게 (작으면 읽을 만큼 확대)
+  function lmMeGo() {
+    if (!lmMeAt || !lm.iw) return;
+    // 수도권: 역 이름이 약 16px로 읽힐 만큼(그림 배율 0.8) · 광주: 역 이름이 약 16px (그림 배율 0.9), 적어도 전체 보기의 2배
+    const r = lm.v.getBoundingClientRect(), want = lm.img.getAttribute('src') === lmGj ? Math.max(0.9, lm.base * 2) : 0.8;
+    const k = Math.max(lm.k, Math.min(lm.kMin * 14, want));
+    lm.k = k; lm.tx = r.width / 2 - lmMeAt.x * k; lm.ty = r.height / 2 - lmMeAt.y * k; lmApply(true);
+  }
   // ---------- 🗺 카카오 지도 이어보기: 우리 지도를 끝까지 확대한 뒤 더 확대하면 같은 자리를 카카오 지도로 (골목·건물·상호) ----------
   // 들어갈 때: 우리 지도와 같은 배율(Lmax 단계)로 띄운 뒤 누른 곳을 붙잡고 한 단계 더 확대.
   // 카카오에서는 도시가 다 보일 만큼까지는 마음껏 줄이고 늘림. 도 단위가 보일 만큼(KK_BACK_MPP) 줄이거나
