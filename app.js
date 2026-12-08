@@ -11866,6 +11866,7 @@
     if (!dest || !isFinite(dest.lat) || !isFinite(dest.lng)) return;
     if (!navigator.geolocation) { vcToast('이 기기에서는 위치를 쓸 수 없어요'); return; }
     navNearEnd(); // 🧭 주변 찾기 중이었으면 카카오 지도를 닫고 그 전 화면으로
+    if (tpShown()) tpClose(); // 🚏 정류장 카드·노선 상세에서 [빙구네비]를 눌렀으면 그 창은 닫음 (버튼 클릭은 문서가 먼저 가로채서 창까지 안 감)
     if (hj.on) hjEnd(true);
     hjBuild();
     hj.run++; Object.assign(hj, { on: true, dest, r: null, fix: null, pos: null, s: 0, spd: [], dr: null, off: 0, busy: false, upAt: Date.now(), arrived: false, follow: true, lvl: 0, gpsAt: 0, calm: 0, side: null, wrongN: 0, wrongAt: 0, wwP: null, incInit: false, incT0: 0, incQ: null, incSaid: new Map(), incAhead: null });
@@ -12865,7 +12866,6 @@
     if (e.target === tp.el || e.target.closest('.tp-x')) { tpClose(); return; }
     if (e.target.closest('.tp-bk')) { tpBack(); return; }
     if (e.target.closest('.tp-rf')) { tpLoad(true); return; }
-    if (e.target.closest('[data-hjlat]')) { tpClose(); return; } // 🧭 빙구네비 버튼: 창을 닫고 안내 (버튼 일은 문서 쪽에서)
     const rv = e.target.closest('[data-tprv]'); if (rv && tp.cur && tp.cur.at) { const p = tp.cur.at; if (window.MapView && MapView.roadview) MapView.roadview({ q: p.q, lat: p.lat, lng: p.lng }); return; }
     if (tp.cur && tp.cur.click) tp.cur.click(e);
   }
@@ -14240,7 +14240,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-147'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-148'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
