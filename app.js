@@ -2798,19 +2798,24 @@
     const d = new Date(ms), now = new Date(), hm = hhmm(ms);
     return d.toDateString() === now.toDateString() ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
   }
+  // 같은 사고 번호 색: 먼저 만나는 사고부터 빨강 → 다홍 → 진분홍 → 분홍 → 연분홍 (6번째부터 다시 빨강). [바탕, 글자]
+  //   도로 메뉴 사고 화면(경로 줄·사고 카드)과 🧭 네비 경로 고르기(카드 칩·지도 표시)가 같이 씀
+  const INC_COL = [['#e00012', '#fff'], ['#f0412d', '#fff'], ['#d6246e', '#fff'], ['#f0609a', '#fff'], ['#f7a3bf', '#5a0a24']];
+  const incCol = n => INC_COL[(n - 1) % INC_COL.length];
+  const incNum = n => { const c = incCol(n); return `<b class="incn" style="background:${c[0]};color:${c[1]}">${n}</b>`; };
   const incCount = items => { const c = { acc: 0, brk: 0, wx: 0 }; items.forEach(it => { if (it.e.kind in c) c[it.e.kind]++; }); return c; };
   function cntHtml(c, unit = '') {
     if (!c.acc && !c.brk && !c.wx) return '<span class="ok">등록 사고 없음</span>';
     return [c.acc ? `<span class="acc">사고 ${c.acc}${unit}</span>` : '', c.brk ? `<span class="cor">고장·장애물 ${c.brk}${unit}</span>` : '', c.wx ? `<span class="etc">기상·재난 ${c.wx}${unit}</span>` : ''].filter(Boolean).join(' ');
   }
-  function incCardHtml(it) {
+  function incCardHtml(it, n) { // n: 같은 사고 번호 (여러 경로 줄에 같은 사고가 있으면 같은 번호·색)
     const e = it.e, near = nearestCam(e);
     const kindName = e.kind === 'acc' ? '교통사고' : e.kind === 'brk' ? (e.detail || '고장·장애물') : e.type || '돌발';
     const title = `${e.road || '고속도로'} ${kindName}${e.kind !== 'brk' && e.detail && e.detail !== e.type ? ` · ${e.detail}` : ''}`;
     const where = [it.where, e.dir, e.lanes, e.block].filter(Boolean).join(' · ');
     // 카드 색: 교통사고 빨강, 고장·장애물 주황, 기상·재난 기본
-    return `<div class="inc-card ${e.kind === 'acc' ? 'acc' : e.kind === 'brk' ? 'cor' : 'etc'}" data-incid="${esc(e.id)}">
-      <div class="ic-title">${e.kind === 'acc' ? '⚠' : e.kind === 'brk' ? '🔧' : '🌧'} ${esc(title)}</div>
+    return `<div class="inc-card ${e.kind === 'acc' ? 'acc' : e.kind === 'brk' ? 'cor' : 'etc'}" data-incid="${esc(e.id)}"${n ? ` style="border-left:5px solid ${incCol(n)[0]}"` : ''}>
+      <div class="ic-title">${n ? incNum(n) + ' ' : ''}${e.kind === 'acc' ? '⚠' : e.kind === 'brk' ? '🔧' : '🌧'} ${esc(title)}</div>
       ${where ? `<div class="ic-where">${esc(where)}</div>` : ''}
       ${e.msg ? `<div class="ic-msg">${esc(e.msg)}</div>` : ''}
       <div class="ic-time">발생 ${esc(fmtTime(e.start) || '-')}${ymdToMs(e.start) ? ' · ' + esc(sinceText(ymdToMs(e.start))) : ''}</div>
@@ -2839,6 +2844,13 @@
     for (const items of byRoute.values()) for (const it of items) for (const d of ['down', 'up']) if (it.abs === d || it.abs === 'both') ids[d].add(it.e.id);
     dirSegPaint($('#incDirSeg'), { down: ids.down.size, up: ids.up.size });
     const html = [], d = listDir;
+    // 같은 사고 번호: 달리는 방향 순서 (하행은 광주에서 먼 쪽부터, 상행은 광주에서 가까운 쪽부터). 광주까지 남은 길(경로 길이 - 위치)로 셈
+    const rem = new Map();
+    for (const r of EV_ROUTES) {
+      const T = r.incTot || (r.incTot = r.segs.reduce((a, s) => a + pathLen(s.path), 0));
+      for (const it of byRoute.get(r.id)) if (it.abs === d || it.abs === 'both') { const v = T - it.pos, o = rem.get(it.e.id); if (o == null || v > o) rem.set(it.e.id, v); }
+    }
+    const no = new Map([...rem].sort((a, b) => d === 'up' ? a[1] - b[1] : b[1] - a[1]).map(([id], k) => [id, k + 1]));
     for (const o of ORIGINS) {
       html.push(`<div class="inc-sec">${d === 'up' ? `광주 → ${o}` : `${o} → 광주`} <small>${d === 'up' ? '상행' : '하행'}</small></div>`);
       for (const r of EV_ROUTES.filter(x => x.from === o)) {
@@ -2846,8 +2858,8 @@
         if (d === 'up') items.reverse();
         const key = `${d}|${r.id}`, open = inc.open.has(key);
         const label = (d === 'up' ? r.label.split('→').reverse() : r.label.split('→')).join(' → ');
-        html.push(`<div class="inc-row ${open ? 'open' : ''}" data-inckey="${key}"><span class="lbl">${r.area ? `<span class="from">${esc(r.area)}</span>` : ''}${esc(label)}</span><span class="cnt">${cntHtml(incCount(items))}</span></div>`);
-        if (open) html.push(`<div class="inc-detail">${items.length ? items.map(incCardHtml).join('') : '<div class="none">등록된 사고가 없어요</div>'}</div>`);
+        html.push(`<div class="inc-row ${open ? 'open' : ''}" data-inckey="${key}"><span class="lbl">${r.area ? `<span class="from">${esc(r.area)}</span>` : ''}${esc(label)}</span><span class="cnt">${cntHtml(incCount(items))}${items.length ? `<span class="incns">${[...new Set(items.map(it => no.get(it.e.id)).filter(Boolean))].sort((a, b) => a - b).map(incNum).join('')}</span>` : ''}</span></div>`);
+        if (open) html.push(`<div class="inc-detail">${items.length ? items.map(it => incCardHtml(it, no.get(it.e.id))).join('') : '<div class="none">등록된 사고가 없어요</div>'}</div>`);
       }
     }
     $('#incList').innerHTML = html.join('');
@@ -2882,7 +2894,7 @@
     if (!list) { box.innerHTML = inc.err && !inc.loading ? `<div class="incbar"><span class="muted">⚠ 사고정보: ${esc(inc.err)}</span></div>` : '<div class="incbar"><span class="inc-age"></span></div>'; incAgeText(); return; }
     const items = incForRoute(evr, list).filter(it => it.abs === cctvDir || it.abs === 'both');
     if (cctvDir === 'up') items.reverse();
-    box.innerHTML = `<div class="incbar">${cntHtml(incCount(items), '건')}<span class="inc-age"></span></div>` + items.map(incCardHtml).join('');
+    box.innerHTML = `<div class="incbar">${cntHtml(incCount(items), '건')}<span class="inc-age"></span></div>` + items.map(it => incCardHtml(it)).join('');
     incAgeText();
   }
   function renderRouteIncidents(r) { paintRouteIncidents(r); trafficTick(false); }
@@ -11245,9 +11257,7 @@
   // 사고 종류: 교통사고 · 고장 · 낙하물 · 공사 등 (도로공사 자료의 세부 종류)
   const hjIncType = e => e.kind === 'acc' ? '교통' : (e.detail && e.detail !== '기타' ? e.detail : '고장').replace(/차량$/, '');
   // 사고 번호 색: 가까운 사고부터 빨강 → 다홍 → 진분홍 → 분홍 → 연분홍 (6번째부터 다시 빨강). [바탕, 글자]
-  const HJ_INC_COL = [['#e00012', '#fff'], ['#f0412d', '#fff'], ['#d6246e', '#fff'], ['#f0609a', '#fff'], ['#f7a3bf', '#5a0a24']];
-  const hjIncCol = n => HJ_INC_COL[(n - 1) % HJ_INC_COL.length];
-  const hjIncNum = n => { const c = hjIncCol(n); return `<b class="incn" style="background:${c[0]};color:${c[1]}">${n}</b>`; };
+  const hjIncCol = incCol, hjIncNum = incNum; // 색·번호 모양은 도로 메뉴 사고 화면과 같음 (INC_COL)
   function hjIncChip(its, i) { // 경로 카드의 사고 표시 (누르면 사고 목록 → CCTV). 같은 사고는 어느 경로 카드에서든 같은 번호·색
     if (!its.length) return '';
     const ks = [...new Set(its.map(it => hjIncType(it.e)))], ic = its.some(it => it.e.kind === 'acc') ? '⚠' : '🔧', m = hj.incNow;
@@ -14051,7 +14061,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-139'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-140'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

@@ -1986,6 +1986,8 @@
   .inc-row .lbl { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; }
   .inc-row .lbl .from { color: var(--accent); margin-right: 6px; font-size: 12px; }
   .inc-row .cnt { font-size: 12px; font-weight: 700; display: flex; gap: 8px; flex: none; }
+  .inc-row .cnt .incns { display: inline-flex; align-items: center; gap: 1px; } /* 같은 사고 번호 (경로 줄마다 같은 번호·색) */
+  .inc-card .ic-title b.incn { margin: 0 2px 0 0; }
   .inc-row::after { content: "▾"; color: var(--muted); } .inc-row.open::after { content: "▴"; }
   .cnt .acc, .incbar .acc { color: var(--accTx); } .cnt .cor, .incbar .cor { color: var(--corTx); }
   .cnt .etc, .incbar .etc { color: var(--muted); } .cnt .ok, .incbar .ok { color: var(--ev); }
@@ -2618,6 +2620,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-139" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-140" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
