@@ -11143,13 +11143,6 @@
     for (const x of R.rdn || []) { const n = x.name; if (!n || !HJ_BIGRD.test(n)) continue; if (!len.has(n)) { len.set(n, 0); order.push(n); } len.set(n, len.get(n) + (R.cum[x.b] - R.cum[x.a])); }
     return R.mr = order.filter(n => len.get(n) >= min);
   }
-  function hjMainRoads2(R) { // 큰 도로를 안 타면(무료 도로·시내) 길게 타는 도로 3개까지 (전체의 10%·3km 넘게)
-    if (R.mr2) return R.mr2;
-    const len = new Map(), order = [], min = Math.max(3000, (R.len || 0) * 0.1);
-    for (const x of R.rdn || []) { const n = x.name; if (!n) continue; if (!len.has(n)) { len.set(n, 0); order.push(n); } len.set(n, len.get(n) + (R.cum[x.b] - R.cum[x.a])); }
-    const top = new Set(order.filter(n => len.get(n) >= min).sort((a, b) => len.get(b) - len.get(a)).slice(0, 3));
-    return R.mr2 = order.filter(n => top.has(n));
-  }
   // 남해고속도로(순천-부산) → 남해고속 · 남해제2고속도로지선 → 남해제2지선 · 제3경인고속화도로 → 제3경인고속화
   const hjRoadShort = n => n.replace(/\s*\(.*\)\s*$/, '').replace(/고속도로지선$/, '지선').replace(/고속화도로$/, '고속화').replace(/고속도로$/, '고속');
   // 사고 종류: 교통사고 · 고장 · 낙하물 · 공사 등 (도로공사 자료의 세부 종류)
@@ -11272,11 +11265,11 @@
     else if (!pk.list.length) html = `<div class="hj-pkmsg">${hj.fix ? '경로 찾는 중…' : '내 위치 찾는 중…'}</div>`;
     else {
       const rm = d => Math.max(1, Math.round(d / 60)), fast = Math.min(...pk.list.map(x => rm(x.R.dur))); // 화면에 보이는 분끼리 비교 (25분인데 하나만 +1분 붙는 일 없게)
-      // 큰 도로를 타는 경로끼리 비교해서, 다른 경로에 없는 도로는 굵게 (어디서 갈리는지). 큰 도로가 없는 경로는 길게 타는 도로를 보통 글씨로
+      // 큰 도로를 타는 경로끼리 비교해서, 다른 경로에 없는 도로는 굵게 (어디서 갈리는지). 큰 도로가 없는 경로(무료 도로·시내)는 도로 줄 없음
       const mrs = pk.list.map(x => hjMainRoads(x.R)), big = mrs.filter(L => L.length), all = n => big.every(L => L.includes(n));
       html = pk.list.map((x, i) => {
-        const df = rm(x.R.dur) - fast, mr = mrs[i].length ? mrs[i] : hjMainRoads2(x.R), bold = n => mrs[i].length && big.length > 1 && !all(n);
-        const rd = mr.length ? `<span class="rd">${mrs[i].length ? '🛣' : '🚗'} ${mr.slice(0, 4).map(n => bold(n) ? `<b>${esc(hjRoadShort(n))}</b>` : esc(hjRoadShort(n))).join(' → ')}${mr.length > 4 ? ' …' : ''}</span>` : '';
+        const df = rm(x.R.dur) - fast, mr = mrs[i], bold = n => big.length > 1 && !all(n);
+        const rd = mr.length ? `<span class="rd">🛣 ${mr.slice(0, 4).map(n => bold(n) ? `<b>${esc(hjRoadShort(n))}</b>` : esc(hjRoadShort(n))).join(' → ')}${mr.length > 4 ? ' …' : ''}</span>` : '';
         return `<button type="button" data-hjpk="${i}" class="${i === pk.sel ? 'on' : ''}"><b class="no">${HJ_NO[i]}</b><span class="a"><span class="t">${esc(fmtMin(x.R.dur / 60))}${df >= 1 ? `<em>+${esc(fmtMin(df))}</em>` : ''}</span><span class="m">${hjDistTxt(x.R.dist)} · ${x.R.toll ? '통행료 ' + x.R.toll.toLocaleString() + '원' : '통행료 없음'} · ${hjClock(x.R.dur)} 도착</span>${rd}</span><span class="tg">${hjIncChip(hjIncFor(x.R), i)}${x.tags.map(t => `<i>${esc(t)}</i>`).join('')}</span></button>`;
       }).join('');
     }
@@ -13933,7 +13926,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-134'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-135'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
