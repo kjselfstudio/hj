@@ -1794,7 +1794,8 @@
     .hj-top { right: auto; width: min(330px, 40%); padding: 6px 10px; gap: 8px; border-radius: 12px; }
     .hj-ic { width: 42px; height: 42px; font-size: 28px; border-radius: 10px; } .hj-ic .hj-arw { width: 34px; height: 34px; }
     .hj-dt { font-size: 23px; } .hj-tx { font-size: 15px; } .hj-tx small { font-size: 12px; margin-top: 0; }
-    .hj-chips { max-width: calc(55% - 20px); }
+    /* 가로: 키가 낮아 왼쪽 ＋/자동/－ 칸과 안내 칩이 겹쳐서, 칩을 그 칸 오른쪽으로 */
+    .hj-chips { left: 62px; max-width: calc(55% - 72px); }
     /* 가로: 📷 CCTV 고르기 버튼을 🧭 주변 버튼 오른쪽으로 (세로로 쌓이면 겹침) */
     .hj-poiw { left: 66px; }
     .hj-side button.hj-me { height: 50px; border-radius: 12px; } .hj-me svg { width: 20px; height: 20px; } .hj-me small { font-size: 8.5px; }
@@ -2620,6 +2621,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-140" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-141" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

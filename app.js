@@ -9647,7 +9647,8 @@
     // 🚨 경로 앞 사고 칩 (가장 가까운 것 · 누르면 사고 내용 + 근처 CCTV)
     const icc = q('.hj-chip.inc'), ia = !hj.arrived && !hj.safe && hj.incAhead && hj.incAhead[0];
     icc.hidden = !ia;
-    if (ia) { const t = `${ia.e.kind === 'brk' ? '🔧 고장' : '⚠ 사고'} ${hjDistTxt(ia.s - hj.s)} 앞${hj.incAhead.length > 1 ? ` · 외 ${hj.incAhead.length - 1}건` : ''}`; if (icc.textContent !== t) icc.textContent = t; icc.dataset.hjinc = ia.e.id; icc.classList.toggle('brk', ia.e.kind === 'brk'); }
+    // 번호: 지도 ⚠ 표시와 같음 (가장 가까운 사고가 1 · 빨강, 다음 사고들은 '외' 뒤에 번호로)
+    if (ia) { const n = hj.incAhead.length, t = `${incNum(1)} ${ia.e.kind === 'brk' ? '🔧 고장' : '⚠ 사고'} ${hjDistTxt(ia.s - hj.s)} 앞${n > 1 ? ` · 외 ${Array.from({ length: Math.min(n, 4) - 1 }, (_, k) => incNum(k + 2)).join('')}${n > 4 ? ` 등 ${n - 1}건` : ''}` : ''}`; if (icc.dataset.h !== t) { icc.dataset.h = t; icc.innerHTML = t; } icc.dataset.hjinc = ia.e.id; icc.classList.toggle('brk', ia.e.kind === 'brk'); }
     const vc = q('.hj-chip.via'), vs =hj.via && r && r.viaS != null && !hj.arrived ? r.viaS - hj.s : null;
     vc.hidden = vs == null; if (vs != null) vc.textContent = `📍 경유 ${hj.via.q} · ${hjDistTxt(Math.max(0, vs))} · ${hjEtaAt(r.viaS)}`;
     const sc = q('.hj-chip.sec'), sec = hj.sec;
@@ -11336,7 +11337,7 @@
     // 3분마다 사고 정보 새로 (네비 화면에서는 다른 ITS 받기는 쉼. 사고 한 번만)
     if (!document.hidden && state.key && !inc.loading && !(jam.quotaUntil > now) && now - Math.max(inc.okAt || 0, hj.incAsk || 0) > HJ_INC_POLL) { hj.incAsk = now; incLoad({ force: true }).catch(() => {}); }
     const ahead = hjIncFor(hj.r).filter(it => it.s > hj.s + 30);
-    hj.incAhead = ahead; hj.incNow = new Map(ahead.map(it => [it.e.id, { e: it.e, on: true }]));
+    hj.incAhead = ahead; hj.incNow = new Map(ahead.map((it, k) => [it.e.id, { e: it.e, on: true, n: k + 1 }]));
     hjIncMarks(ahead);
     // 말하기: 하던 안내가 있으면 끝날 때까지 (20초까지) 기다렸다가
     if (hj.incQ) {
@@ -11363,9 +11364,10 @@
     if (key === (hj.incKey || '')) return;
     (hj.incm || []).forEach(m => { try { if (m.remove) m.remove(); else m.setMap(null); } catch {} }); hj.incm = []; hj.incKey = key;
     if (!key) return;
-    if (hj.eng === 'ml' && hj.ml) { for (const it of list) hj.incm.push(new window.maplibregl.Marker({ subpixelPositioning: true, element: hjIncEl({ e: it.e, on: true }) }).setLngLat([it.e.x, it.e.y]).addTo(hj.ml)); return; }
+    // 번호: 앞에 있는 순서 (가장 가까운 사고가 1 · 빨강). 사고 칩의 번호와 같음
+    if (hj.eng === 'ml' && hj.ml) { list.forEach((it, k) => hj.incm.push(new window.maplibregl.Marker({ subpixelPositioning: true, element: hjIncEl({ e: it.e, on: true, n: k + 1 }) }).setLngLat([it.e.x, it.e.y]).addTo(hj.ml))); return; }
     const K = window.kakao && window.kakao.maps; if (!K || !hj.map) { hj.incKey = ''; return; }
-    for (const it of list) hj.incm.push(new K.CustomOverlay({ map: hj.map, position: new K.LatLng(it.e.y, it.e.x), content: hjIncEl({ e: it.e, on: true }), xAnchor: 0.5, yAnchor: 0.5, zIndex: 9 }));
+    list.forEach((it, k) => hj.incm.push(new K.CustomOverlay({ map: hj.map, position: new K.LatLng(it.e.y, it.e.x), content: hjIncEl({ e: it.e, on: true, n: k + 1 }), xAnchor: 0.5, yAnchor: 0.5, zIndex: 9 })));
   }
   function hjPickSel(i) {
     const pk = hj.pk; if (!pk || !pk.list[i] || i === pk.sel) return;
@@ -14061,7 +14063,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-140'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-141'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
