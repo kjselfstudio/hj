@@ -11776,8 +11776,9 @@
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }); // 늘 새 위치 (묵은 위치는 늦게 반영되고 차가 튐)
   }
   // 시작: { q: 이름, lat, lng }
-  // ---------- 🚗 경로 고르기 인트로 (2초, 만화풍, 누르면 건너뜀) ----------
-  //   그동안 뒤에서 내 위치를 잡고 경로 4가지를 찾음. 2초가 되면 경로가 아직이어도 넘어감 (그때는 '경로 찾는 중…')
+  // ---------- 🚗 경로 고르기 인트로 (3초, 만화풍, 누르면 건너뜀) ----------
+  //   그동안 뒤에서 내 위치를 잡고 경로 4가지를 찾음. 3초가 돼도 아직 찾는 중이면 찾을 때까지 최대 5초
+  //   (5초가 지나도 못 찾았으면 넘어감 → 그때는 '경로 찾는 중…')
   //   그림은 코드로만 그림 (받을 파일 없음). 모양은 index.html의 .hji
   let hjiArt = '';
   function hjIntroArt() {
@@ -11802,7 +11803,7 @@
     const word = (cls, x, y, t, fill, fs) => `<g class="hji-wd ${cls}"><text x="${x}" y="${y}" font-size="${fs}" font-weight="900" fill="${fill}" stroke="#10263f" stroke-width="6" stroke-linejoin="round" paint-order="stroke">${t}</text></g>`;
     hjiArt = `<div class="hji-sun"></div>
       <svg class="hji-burst" viewBox="-100 -100 200 200" fill="#10263f">${lines}</svg>
-      <div class="hji-cloud" style="top:20%;--x0:62vw">${cloud}</div><div class="hji-cloud c2" style="top:36%;--x0:92vw">${cloud}</div><div class="hji-cloud c3" style="top:4%;--x0:6vw">${cloud}</div><div class="hji-cloud c2" style="top:30%;--x0:22vw">${cloud}</div>
+      <div class="hji-cloud" style="top:20%;animation-delay:-.96s">${cloud}</div><div class="hji-cloud c2" style="top:36%;animation-delay:-.26s">${cloud}</div><div class="hji-cloud c3" style="top:4%;animation-delay:-1.8s">${cloud}</div><div class="hji-cloud c2" style="top:30%;animation-delay:-1.29s">${cloud}</div>
       <div class="hji-hill"><svg viewBox="0 0 200 40" preserveAspectRatio="none"><path d="M0 40V22Q12 4 25 18Q38 30 50 14Q62 2 75 16Q88 28 100 22Q112 4 125 18Q138 30 150 14Q162 2 175 16Q188 28 200 22V40Z" fill="#8fdc8a" stroke="#10263f" stroke-width="4" vector-effect="non-scaling-stroke"/></svg></div>
       <div class="hji-hill h2"><svg viewBox="0 0 200 40" preserveAspectRatio="none"><path d="M0 40V26Q25 6 50 26Q75 40 100 26Q125 6 150 26Q175 40 200 26V40Z" fill="#4cb56a" stroke="#10263f" stroke-width="4" vector-effect="non-scaling-stroke"/></svg></div>
       <div class="hji-road"></div>
@@ -11840,7 +11841,22 @@
     el.innerHTML = hjIntroArt() + `<div class="hji-sub"><b>경로 찾는 중<i>...</i></b>${to}</div>`;
     el.addEventListener('click', e => { e.stopPropagation(); hjIntroEnd(); }); // 누르면 건너뜀
     hj.el.appendChild(el);
-    hj.introT = setTimeout(hjIntroEnd, 2000);
+    // 3초(나가는 장면 포함)에 끝냄. 그때 경로를 아직 찾는 중이면 찾을 때까지 기다리되 최대 5초
+    const t0 = Date.now();
+    const tick = () => {
+      if (!el.isConnected) return;
+      const pk = hj.pk, ready = !hj.on || !hj.picking || !pk || (!pk.busy && (pk.list.length > 0 || !!pk.err));
+      if (ready || Date.now() - t0 >= HJI_MAX - HJI_OUT) hjIntroOut(!!(pk && pk.list.length));
+      else hj.introT = setTimeout(tick, 100);
+    };
+    hj.introT = setTimeout(tick, HJI_MIN - HJI_OUT);
+  }
+  const HJI_MIN = 3000, HJI_MAX = 5000, HJI_OUT = 480; // 인트로 길이 (ms): 기본 3초, 경로를 아직 찾는 중이면 최대 5초, 그중 마지막 0.48초가 나가는 장면
+  function hjIntroOut(found) { // 차가 슝 빠지며 화면을 쓸어 냄 (경로를 찾았으면 '경로를 찾았어요!')
+    const el = hj.el && hj.el.querySelector('.hji'); if (!el) return;
+    if (found) { const s = el.querySelector('.hji-sub'); s.classList.add('ok'); s.querySelector('b').textContent = '경로를 찾았어요!'; }
+    el.classList.add('out');
+    clearTimeout(hj.introT); hj.introT = setTimeout(hjIntroEnd, HJI_OUT);
   }
   function hjIntroEnd() {
     clearTimeout(hj.introT); hj.introT = null;
@@ -14224,7 +14240,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-146'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-147'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
