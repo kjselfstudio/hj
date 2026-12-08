@@ -503,9 +503,9 @@
   .kk-nb.dot b, .kk-nb.dot small { display: none; }
   .kk-nb.shut { opacity: .62; } .kk-nb.shut small { color: #b91c1c; } /* 💊 지금 영업이 끝난 약국은 흐리게 */
   /* ⛽ 주유소 핀: 브랜드 마크(흰 동그라미) · 알뜰 글자 · 가장 싼 곳은 가격을 초록 굵게 */
-  .kk-nb span.lg { background: #fff; box-shadow: inset 0 0 0 1px #e5e7eb; }
-  .kk-nb span.lg img { width: 16px; height: 16px; object-fit: contain; }
-  .kk-nb span.ab { width: auto; min-width: 20px; padding: 0 4px; border-radius: 10px; background: #0a8f3c; color: #fff; font-size: 9.5px; font-weight: 900; }
+  .kk-nb span.lg { width: auto; height: 20px; padding: 0 4px; border-radius: 5px; background: #fff; box-shadow: inset 0 0 0 1px #d0d4da; }
+  .kk-nb span.lg img { display: block; width: auto; height: 15px; max-width: 58px; object-fit: contain; }
+  .kk-nb span.ab { width: auto; min-width: 20px; padding: 0 5px; border-radius: 5px; background: #0a8f3c; color: #fff; font-size: 9.5px; font-weight: 900; }
   .kk-nb.low small { color: #0a8f3c; font-weight: 900; }
   .oil-pr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 4px; }
   .oil-pr span { padding: 4px 9px; border-radius: 9px; background: rgba(232,89,12,.12); color: #c2410c; font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; }

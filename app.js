@@ -8808,7 +8808,8 @@
   // ⛽ 앞쪽 휴게소 목록: 주유소 정유사 로고 (도로공사 주유소 자료 → 없으면 rest-info.js 카카오맵 정보) + LPG
   //   로고: oil/ 폴더 (위키미디어 공용의 회사 로고 SVG) · 알뜰(ex-OIL)·모르는 곳은 글자 배지
   //   로고 파일이 없는 곳은 브랜드 색 글자 배지 [파일, 이름, 배지 글자, 배지 class]
-  const HJ_OIL = { SK: ['oil/sk.svg', 'SK에너지', 'SK', 'sk'], GS: ['oil/gs.svg', 'GS칼텍스', 'GS', 'gs'], S: ['oil/soil.svg', 'S-OIL', 'S-OIL', 'so'], HD: ['oil/hd.svg', 'HD현대오일뱅크', 'HD', 'hd'], AD: [null, '알뜰주유소', '알뜰', 'ad'] };
+  // [로고 그림, 이름, 짧은 글자, css, [바탕색, 글자색] ← 로고 그림이 없는 알뜰 배지 색]
+  const HJ_OIL = { SK: ['oil/sk.svg', 'SK에너지', 'SK', 'sk', ['#e4002b', '#fff']], GS: ['oil/gs.svg', 'GS칼텍스', 'GS', 'gs', ['#005bac', '#fff']], S: ['oil/soil.svg', 'S-OIL', 'S-OIL', 'so', ['#ffd200', '#111']], HD: ['oil/hd.svg', 'HD현대오일뱅크', 'HD', 'hd', ['#00a19a', '#fff']], AD: [null, '알뜰주유소', '알뜰', 'ad', ['#0a8f3c', '#fff']] };
   const hjOilCode = t => { t = String(t || ''); return /S-?OIL|에쓰오일|에스오일/i.test(t) ? 'S' : /SK/i.test(t) ? 'SK' : /GS/i.test(t) ? 'GS' : /현대|HD|오일뱅크/i.test(t) ? 'HD' : /알뜰|ex-?oil/i.test(t) ? 'AD' : ''; };
   let hjFuelAsk = 0;
   function hjRestOil(x) {
@@ -9136,15 +9137,17 @@
         x.font = '19px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(LMK[k][0], 20, 22);
         m.addImage('lk-' + k, x.getImageData(0, 0, 40, 40), { pixelRatio: 2 });
       }
-      for (const co in HJ_OIL) { // ⛽ 주유소는 브랜드 마크 (그림 파일을 받은 뒤에 넣음 · 알뜰은 글자)
+      for (const co in HJ_OIL) { // ⛽ 주유소는 휴게소 목록처럼 가로로 긴 흰 상자에 로고를 크게 (원 안에 넣으면 작아서 안 보임 · 알뜰은 글자)
         if (m.hasImage('lk-oil-' + co)) continue;
         const draw = img => {
           if (m.hasImage('lk-oil-' + co)) return;
-          const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d');
-          x.beginPath(); x.arc(20, 20, 17, 0, Math.PI * 2); x.fillStyle = img ? '#fff' : '#0a8f3c'; x.fill(); x.lineWidth = 3; x.strokeStyle = '#e8590c'; x.stroke();
-          if (img) { const w = 24, h = Math.min(24, w * (img.naturalHeight || 1) / (img.naturalWidth || 1)); x.drawImage(img, 20 - w / 2, 20 - h / 2, w, h); }
-          else { x.fillStyle = '#fff'; x.font = 'bold 11px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(HJ_OIL[co][2], 20, 21); }
-          try { m.addImage('lk-oil-' + co, x.getImageData(0, 0, 40, 40), { pixelRatio: 2 }); } catch {}
+          const H = 40, lh = 30, lw = img ? Math.min(116, Math.round(lh * (img.naturalWidth || 1) / (img.naturalHeight || 1))) : 0;
+          const c = document.createElement('canvas'), x = c.getContext('2d'), font = 'bold 22px "Noto Sans KR","Malgun Gothic",sans-serif';
+          x.font = font; const W = img ? lw + 16 : Math.ceil(x.measureText(HJ_OIL[co][2]).width) + 20; c.width = W; c.height = H;
+          x.beginPath(); x.roundRect ? x.roundRect(1.5, 1.5, W - 3, H - 3, 9) : x.rect(1.5, 1.5, W - 3, H - 3); x.fillStyle = img ? '#fff' : HJ_OIL[co][4][0]; x.fill(); x.lineWidth = 3; x.strokeStyle = img ? '#d0d4da' : '#fff'; x.stroke();
+          if (img) x.drawImage(img, 8, (H - lh) / 2, lw, lh);
+          else { x.font = font; x.fillStyle = HJ_OIL[co][4][1]; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(HJ_OIL[co][2], W / 2, H / 2 + 1); }
+          try { m.addImage('lk-oil-' + co, x.getImageData(0, 0, W, H), { pixelRatio: 2 }); } catch {}
         };
         if (!HJ_OIL[co][0]) draw(null);
         else { const im = new Image(); im.onload = () => draw(im); im.src = HJ_OIL[co][0] + '?v=2'; }
@@ -11221,10 +11224,10 @@
     else if (pk.err) html = `<div class="hj-pkmsg">⚠ ${esc(pk.err)}</div><button type="button" class="hj-pkre" data-hjb="pkre">다시 찾기</button>`;
     else if (!pk.list.length) html = `<div class="hj-pkmsg">${hj.fix ? '경로 찾는 중…' : '내 위치 찾는 중…'}</div>`;
     else {
-      const fast = Math.min(...pk.list.map(x => x.R.dur));
+      const rm = d => Math.max(1, Math.round(d / 60)), fast = Math.min(...pk.list.map(x => rm(x.R.dur))); // 화면에 보이는 분끼리 비교 (25분인데 하나만 +1분 붙는 일 없게)
       html = pk.list.map((x, i) => {
-        const df = x.R.dur - fast;
-        return `<button type="button" data-hjpk="${i}" class="${i === pk.sel ? 'on' : ''}"><b class="no">${HJ_NO[i]}</b><span class="a"><span class="t">${esc(fmtMin(x.R.dur / 60))}${df >= 60 ? `<em>+${esc(fmtMin(df / 60))}</em>` : ''}</span><span class="m">${hjDistTxt(x.R.dist)} · ${x.R.toll ? '통행료 ' + x.R.toll.toLocaleString() + '원' : '통행료 없음'} · ${hjClock(x.R.dur)} 도착</span></span><span class="tg">${(n => n ? `<i class="inc">⚠ 사고 ${n}</i>` : '')(hjIncFor(x.R).length)}${x.tags.map(t => `<i>${esc(t)}</i>`).join('')}</span></button>`;
+        const df = rm(x.R.dur) - fast;
+        return `<button type="button" data-hjpk="${i}" class="${i === pk.sel ? 'on' : ''}"><b class="no">${HJ_NO[i]}</b><span class="a"><span class="t">${esc(fmtMin(x.R.dur / 60))}${df >= 1 ? `<em>+${esc(fmtMin(df))}</em>` : ''}</span><span class="m">${hjDistTxt(x.R.dist)} · ${x.R.toll ? '통행료 ' + x.R.toll.toLocaleString() + '원' : '통행료 없음'} · ${hjClock(x.R.dur)} 도착</span></span><span class="tg">${(n => n ? `<i class="inc">⚠ 사고 ${n}</i>` : '')(hjIncFor(x.R).length)}${x.tags.map(t => `<i>${esc(t)}</i>`).join('')}</span></button>`;
       }).join('');
     }
     const key = html + (pk.list.length ? new Date().getMinutes() : '');
@@ -13880,7 +13883,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-131'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-133'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
