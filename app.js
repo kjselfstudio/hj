@@ -11244,10 +11244,16 @@
   const hjRoadShort = n => n.replace(/\s*\(.*\)\s*$/, '').replace(/고속도로지선$/, '지선').replace(/고속화도로$/, '고속화').replace(/고속도로$/, '고속');
   // 사고 종류: 교통사고 · 고장 · 낙하물 · 공사 등 (도로공사 자료의 세부 종류)
   const hjIncType = e => e.kind === 'acc' ? '교통' : (e.detail && e.detail !== '기타' ? e.detail : '고장').replace(/차량$/, '');
-  function hjIncChip(its, i) { // 경로 카드의 사고 표시 (누르면 사고 목록 → CCTV)
+  // 사고 번호 색: 가까운 사고부터 빨강 → 다홍 → 진분홍 → 분홍 → 연분홍 (6번째부터 다시 빨강). [바탕, 글자]
+  const HJ_INC_COL = [['#e00012', '#fff'], ['#f0412d', '#fff'], ['#d6246e', '#fff'], ['#f0609a', '#fff'], ['#f7a3bf', '#5a0a24']];
+  const hjIncCol = n => HJ_INC_COL[(n - 1) % HJ_INC_COL.length];
+  const hjIncNum = n => { const c = hjIncCol(n); return `<b class="incn" style="background:${c[0]};color:${c[1]}">${n}</b>`; };
+  function hjIncChip(its, i) { // 경로 카드의 사고 표시 (누르면 사고 목록 → CCTV). 같은 사고는 어느 경로 카드에서든 같은 번호·색
     if (!its.length) return '';
-    const ks = [...new Set(its.map(it => hjIncType(it.e)))], ic = its.some(it => it.e.kind === 'acc') ? '⚠' : '🔧';
-    return `<i class="inc" data-hjincl="${i}">${ic} 사고${ks.length === 1 ? `(${esc(ks[0])}) ${its.length}` : ` ${its.length} (${esc(ks.slice(0, 2).join('·'))})`} ›</i>`;
+    const ks = [...new Set(its.map(it => hjIncType(it.e)))], ic = its.some(it => it.e.kind === 'acc') ? '⚠' : '🔧', m = hj.incNow;
+    const ns = its.map(it => { const o = m && m.get(it.e.id); return o && o.n; });
+    if (ns.some(n => !n)) return `<i class="inc" data-hjincl="${i}">${ic} 사고${ks.length === 1 ? `(${esc(ks[0])}) ${its.length}` : ` ${its.length} (${esc(ks.slice(0, 2).join('·'))})`} ›</i>`;
+    return `<i class="inc" data-hjincl="${i}">${ic} 사고${ks.length === 1 ? `(${esc(ks[0])})` : ''} ${ns.sort((a, b) => a - b).map(hjIncNum).join('')} ›</i>`;
   }
   function hjIncPlace(R, it) { // 사고 자리 근처(앞뒤 5km) 안내 지점의 IC·JC 이름
     let nm = '', bd = 5001;
@@ -11260,23 +11266,26 @@
     hjPickIncs();
     if (its.length === 1) { hjIncOpen(its[0].e.id); return; }
     const rows = its.map((it, k) => {
-      const e = it.e, nm = hjIncPlace(x.R, it);
-      return `<button type="button" class="${e.kind === 'brk' ? 'brk' : ''}" data-hjinco="${esc(e.id)}"><b>${k + 1}. ${e.kind === 'brk' ? '🔧' : '⚠'} ${esc(e.kind === 'acc' ? '교통사고' : hjIncType(e))}</b><span>${esc(roadName(e.road || '고속도로'))}${nm ? ' · ' + esc(nm) + ' 부근' : ''}</span><em>${hjDistTxt(it.s)} 앞 ›</em></button>`;
+      const e = it.e, nm = hjIncPlace(x.R, it), o = hj.incNow && hj.incNow.get(e.id), n = o && o.n; // 경로 카드·지도와 같은 번호·색
+      return `<button type="button" class="${e.kind === 'brk' ? 'brk' : ''}" data-hjinco="${esc(e.id)}"${n ? ` style="border-left-color:${hjIncCol(n)[0]}"` : ''}><b>${n ? hjIncNum(n) : k + 1 + '.'} ${e.kind === 'brk' ? '🔧' : '⚠'} ${esc(e.kind === 'acc' ? '교통사고' : hjIncType(e))}</b><span>${esc(roadName(e.road || '고속도로'))}${nm ? ' · ' + esc(nm) + ' 부근' : ''}</span><em>${hjDistTxt(it.s)} 앞 ›</em></button>`;
     }).join('');
     mapSheetOpen(`${HJ_NO[i]} 경로 사고 ${its.length}건 · 누르면 근처 CCTV`, [], '', `<div class="ms-incl">${rows}</div>`);
     const el = mapSheet.el;
     el.querySelectorAll('[data-hjinco]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); hjIncOpen(b.dataset.hjinco, () => hjIncList(i)); }));
     const none = el.querySelector('.ms-none'); if (none) none.remove();
   }
-  function hjPickIncs() { // 모든 후보 경로의 사고 (같은 사고는 하나, 고른 경로 위면 on)
+  function hjPickIncs() { // 모든 후보 경로의 사고 (같은 사고는 하나, 고른 경로 위면 on). 출발지에서 가까운 순으로 번호 n (1부터)
     const pk = hj.pk, m = new Map(); if (!pk) return [];
-    pk.list.forEach((x, i) => { for (const it of hjIncFor(x.R)) { const o = m.get(it.e.id); if (!o) m.set(it.e.id, { e: it.e, on: i === pk.sel }); else if (i === pk.sel) o.on = true; } });
+    pk.list.forEach((x, i) => { for (const it of hjIncFor(x.R)) { const o = m.get(it.e.id); if (!o) m.set(it.e.id, { e: it.e, on: i === pk.sel, s: it.s }); else { if (i === pk.sel) o.on = true; if (it.s < o.s) o.s = it.s; } } });
+    const all = [...m.values()].sort((a, b) => a.s - b.s); all.forEach((o, k) => { o.n = k + 1; });
     hj.incNow = m;
-    return [...m.values()];
+    return all;
   }
-  function hjIncEl(it) {
+  function hjIncEl(it) { // 지도 위 사고 표시: 번호가 있으면(경로 고르기) 경로 카드와 같은 번호·색
     const b = document.createElement('button'); b.type = 'button';
-    b.className = 'hj-incm' + (it.e.kind === 'brk' ? ' brk' : '') + (it.on ? ' on' : ''); b.dataset.hjinc = it.e.id; b.textContent = it.e.kind === 'brk' ? '🔧' : '⚠';
+    b.className = 'hj-incm' + (it.e.kind === 'brk' ? ' brk' : '') + (it.on ? ' on' : '') + (it.n ? ' num' : ''); b.dataset.hjinc = it.e.id;
+    b.textContent = (it.e.kind === 'brk' ? '🔧' : '⚠') + (it.n ? it.n : '');
+    if (it.n) { const c = hjIncCol(it.n); b.style.background = c[0]; b.style.color = c[1]; }
     b.title = '사고 · 근처 CCTV'; return b;
   }
   function hjIncOpen(id, back) { // back: 사고 목록에서 왔으면 '◀ 사고 목록' 버튼
@@ -11364,6 +11373,7 @@
       const rm = d => Math.max(1, Math.round(d / 60)), fast = Math.min(...pk.list.map(x => rm(x.R.dur))); // 화면에 보이는 분끼리 비교 (25분인데 하나만 +1분 붙는 일 없게)
       // 큰 도로를 타는 경로끼리 비교해서, 다른 경로에 없는 도로는 굵게 (어디서 갈리는지). 큰 도로가 없는 경로(무료 도로·시내)는 도로 줄 없음
       const mrs = pk.list.map(x => hjMainRoads(x.R)), big = mrs.filter(L => L.length), all = n => big.every(L => L.includes(n));
+      hjPickIncs(); // 사고 번호(가까운 순)를 먼저 매겨 둠 → 카드의 사고 칩과 지도 표시가 같은 번호
       html = pk.list.map((x, i) => {
         const df = rm(x.R.dur) - fast, mr = mrs[i], bold = n => big.length > 1 && !all(n);
         const rd = mr.length ? `<span class="rd">🛣 ${mr.slice(0, 4).map(n => bold(n) ? `<b>${esc(hjRoadShort(n))}</b>` : esc(hjRoadShort(n))).join(' → ')}${mr.length > 4 ? ' …' : ''}</span>` : '';
@@ -14041,7 +14051,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-138'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-139'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

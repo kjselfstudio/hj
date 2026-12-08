@@ -1659,6 +1659,10 @@
   .hj-incm { width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: #e5484d; color: #fff; font-size: 16px; font-weight: 900; line-height: 1; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.4); cursor: pointer; opacity: .6; z-index: 5; }
   .hj-incm.brk { background: #ff8a00; }
   .hj-incm.on { opacity: 1; width: 36px; height: 36px; animation: hjInc 1.4s infinite; }
+  /* 경로 고르기: 사고 번호 (가까운 순 · 빨강부터 덜 빨간 색) — 경로 카드 칩과 지도 표시가 같은 번호·색 */
+  .hj-incm.num { width: auto; min-width: 32px; padding: 0 8px 0 6px; border-radius: 16px; font-size: 15px; gap: 1px; grid-auto-flow: column; }
+  .hj-incm.num.on { min-width: 36px; height: 36px; border-radius: 18px; font-size: 16px; }
+  b.incn { display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 4px; margin-left: 2px; border-radius: 10px; border: 1.5px solid #fff; font-size: 12px !important; font-weight: 900; line-height: 1; vertical-align: middle; box-sizing: border-box; }
   @keyframes hjInc { 50% { box-shadow: 0 0 0 7px rgba(229,72,77,.3), 0 2px 6px rgba(0,0,0,.4); } }
   .hj-pkgo:disabled { opacity: .45; }
   .hj-bub { display: flex; align-items: center; gap: 4px; padding: 5px 9px; border: 2px solid #8d96a8; border-radius: 12px; background: #fff; color: #111; font-family: inherit; font-size: 13.5px; font-weight: 900; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.3); cursor: pointer; font-variant-numeric: tabular-nums; }
@@ -2614,6 +2618,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-138" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-139" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
