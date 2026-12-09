@@ -3908,10 +3908,11 @@
   }
   const kkFresh = () => Date.now() - kkJam.okAt < JAM_OLD;
   // 받을 경로: trafficRoads()와 같은 노선 (정체 화면은 전부 · 지도는 보는 지역 노선부터 · CCTV 경로 화면은 그 경로)
-  function kkJamLoad(force) {
+  // all: 보는 화면과 상관없이 앱 경로 전체 (앱을 켜고 3초 뒤 한 번 미리 받기 · 1206-209)
+  function kkJamLoad(force, all) {
     clearTimeout(kkJam.timer);
     if (!jamKk() || document.hidden || itsRest() || state.mode === 'bb' || kkJam.running) return;
-    const roads = trafficRoads(); if (!roads.length) return;
+    const roads = all ? jamOrder([]) : trafficRoads(); if (!roads.length) return;
     const rank = rd => { const i = roads.indexOf(rd); return i < 0 ? 1e9 : i; }, jobs = [];
     for (const t of [...kkTripsAll(), ...KK_EXTRA]) {
       const rk = Math.min(...[...t.roads].map(rank)); if (rk >= 1e9) continue;
@@ -18142,6 +18143,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   render();
   trafficTick(false); // 사고·정체는 어느 화면에서든 바로 뒤에서 받기 시작 (경부선 먼저, 휴대폰에 저장하지 않음)
+  // 🚦 카카오 정체는 몇 초면 받으니 앱을 켜고 3초 뒤 경로 전체를 한 번 미리 (교통·도로 탭을 열면 바로 색이 나오게 · 1206-209)
+  //   메인 화면에서는 정체를 받지 않던 것을 이 한 번만. 그 뒤로는 교통·도로 화면을 보는 동안 5분마다
+  setTimeout(() => kkJamLoad(false, true), 3000);
   if (broken.length) {
     const names = { 'cctv.stars': 'CCTV 즐겨찾기', 'cctv.menus': '광주 메뉴', 'ev.favs': '충전소 즐겨찾기', 'food.favs': '휴게소 즐겨찾기', 'cctv.lastRoute': '마지막 경로', 'ev.lastRoute': '마지막 충전 경로' };
     showBanner(`저장된 ${[...new Set(broken.map(k => names[k] || '설정'))].join(', ')}을(를) 읽지 못해 초기화했어요.`);
