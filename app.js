@@ -8739,7 +8739,7 @@
   }
   // [경로 안내] 버튼: 누르면 내 위치 → b 길찾기 화면 (지도 탭 카카오 지도). walk: 5km 안이면 [도보] 탭으로 (🚏 정류장)
   const RT_GO_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 21.2 12 12 21.2 2.8 12z"/><path d="M9.5 15v-3.2h5"/><path d="m12.6 9.2 2.4 2.6-2.4 2.6"/></svg>';
-  const rtGoBtn = (b, walk) => b && isFinite(+b.lat) && isFinite(+b.lng) ? `<button type="button" class="rt-go2" data-rtgo data-q="${esc(ordShort(b.q || '') || '목적지')}" data-lat="${+b.lat}" data-lng="${+b.lng}"${walk ? ' data-walk' : ''}>${RT_GO_SVG}<span>경로 안내</span></button>` : '';
+  const rtGoBtn = (b, walk) => b && isFinite(+b.lat) && isFinite(+b.lng) ? `<button type="button" class="rt-go2" data-rtgo2 data-q="${esc(ordShort(b.q || '') || '목적지')}" data-lat="${+b.lat}" data-lng="${+b.lng}"${walk ? ' data-walk' : ''}>${RT_GO_SVG}<span>경로 안내</span></button>` : '';
   // 🧭 빙구네비가 경로 안내 중(목적지·경로를 고르는 중 포함)인가
   const hjGuidingNow = () => { try { return !!(hj.on && (hj.r || hj.dest || hj.picking)); } catch { return false; } }; // 앱 시작 중(hj 만들기 전)에 그려도 괜찮게
   // 지금 내 위치: 지도가 아는 곳 → 없으면 네비가 받은 곳
@@ -8760,12 +8760,14 @@
     if (window.MapView && MapView.route) go(); else loadMapFiles().then(() => window.MapView && MapView.route && go());
   }
   document.addEventListener('click', e => {
-    const t = e.target.closest && e.target.closest('[data-rtgo]'); if (!t) return;
+    // [경로 안내] 버튼만 (data-rtgo2). 검색 창의 [길찾기](data-rtgo)는 그 창이 처리 — 같은 이름을 써서 길찾기를 가로챘던 것 고침 (2026-12-10)
+    const t = e.target.closest && e.target.closest('[data-rtgo2]'); if (!t || !isFinite(+t.dataset.lat) || !isFinite(+t.dataset.lng)) return;
     e.preventDefault(); e.stopPropagation();
     const me = rtMyPos(); if (!me) { vcToast('내 위치를 아직 못 받았어요 · 잠시 뒤 다시 눌러 주세요'); return; }
     const b = { q: t.dataset.q, lat: +t.dataset.lat, lng: +t.dataset.lng };
+    // (2026-12-10) 🚏 정류장(data-walk): 5km 이내 [도보] · 넘으면 [자동차] / ⚡ 충전소 · 🛣 휴게소: 늘 [자동차]
     const walk = t.dataset.walk != null && kmBetween(me.lat, me.lng, b.lat, b.lng) <= 5;
-    rtGoMap({ q: '내 위치', lat: me.lat, lng: me.lng, me: true }, b, walk ? 'walk' : '');
+    rtGoMap({ q: '내 위치', lat: me.lat, lng: me.lng, me: true }, b, walk ? 'walk' : 'car');
   }, true);
   // [도보 바로안내] (대중교통 결과의 걷는 구간 · 오더의 걷는 구간): 그 구간 출발 → 도착 도보 길찾기. 출발을 모르면 내 위치에서
   document.addEventListener('click', e => {
@@ -8916,7 +8918,7 @@
     rtWalk: (a, b) => rtWalk(a, b),
     carLinks: (a, b) => mapLinks('car', a, b).replace(/<a class="ord-a nv pub"[^>]*>[^<]*<\/a>/, ''), // 빙구네비 · 카카오 · 네이버 · 티맵 (⚙ 길찾기 버튼에서 켠 것 · 대중교통 버튼은 빼고)
     busLinks: (a, b) => mapLinks('bus', a, b), // 카카오대중교통 · 네이버대중교통
-    rtEdit: () => oshOpenMap(), // [바꾸기]: 출발지·도착지 칸이 있는 검색 창
+    rtEdit: () => oshOpenMap(null, 'from'), // [수정]: 출발지·도착지 칸이 있는 검색 창 · 출발지 칸을 고른 채로 (2026-12-10)
     rtSync: (a, b) => { rtSt.from = a; rtSt.to = b; }, // 길찾기 화면에서 ⇅ 바꾸기 · 내 위치에서 다시 찾기
     srcIc: src => srcIc(src), // 경로 출처 그림 (카카오 · TMAP)
   };
@@ -16376,10 +16378,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   // 지도 🔍: 같은 검색 창(글자·🎤·즐겨찾기·최근·카카오 후보). 고르면 지도가 그곳으로 가서 카카오 지도로 열고 장소 카드
   //   back: 카카오 지도에서 뒤로 가기로 돌아옴 → 전에 친 글자 그대로 후보를 다시 보여 줌 (키보드는 안 띄움)
-  function oshOpenMap(back) {
+  function oshOpenMap(back, pick) {
     oshMapRet = null;
     Object.assign(osh, { id: null, w: null, map: true, hj: false, list: null, err: '', vq: back ? back.vq : null, me: null, meSt: '', msg: '' }); osh.run++; osh.meRun++;
-    rtSt.pick = ''; rtTitle();
+    rtSt.pick = pick === 'from' || pick === 'to' ? pick : ''; rtTitle(); // pick: 길찾기 [수정]이면 출발지 칸
     $('#oshQ').value = back ? back.q : '';
     $('#oshSheet').classList.remove('hjx'); $('#oshSheet').classList.add('show'); $('#oshList').scrollTop = 0; histOverlay();
     oshSearch(true);
@@ -16891,7 +16893,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-239'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1209-243'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

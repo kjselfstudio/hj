@@ -2806,7 +2806,7 @@
     cSet(sbC, cPl({ q: (m.card && m.card.q) || m.n, lat: m.at[0], lng: m.at[1] }));
   }
   // 🔵 내 위치 카드 (파란 점을 누르거나 🔍 검색 창의 '내 위치'): 같은 지도카드 모양
-  //   위: 주소 · [🗺 상세지도보기] [👁 로드뷰] / [카카오앱 ↗] [네이버앱 ↗]
+  //   위: 주소 · [🗺 상세지도보기] [👁 로드뷰]
   //   아래 띠: 🛣 고속도로 줄 · 좌표 · [📋 주소 복사] [📋 좌표 복사] · [📤 위치 보내기 (카톡)]
   function meCardOpen(p) {
     if (!p) return;
@@ -3440,17 +3440,9 @@
     if (p.wc) h += wcHtml(p.wc); else if (p.pm) h += phHtml(p.ph); else if (p.oil) h += oilHtml(p.oil); // 🚻 개방시간·칸 수 / 💊 영업시간 / ⛽ 가격
     if (road) h += `<span class="ad ra">${escH(road)}</span>`;
     if (jib) h += `<span class="ad ja">지번 ${escH(jib)}</span>`;
-    // 카카오 상세: 카카오맵 앱의 그 장소 화면 (앱이 없으면 카카오 장소 웹 화면)
-    const web = p.url ? p.url : `https://map.kakao.com/link/map/${encodeURIComponent(p.q)},${p.lat},${p.lng}`;
-    // 🚇 역은 카카오맵 앱이 장소 번호로 열면 '네트워크 연결을 확인해 주세요'가 떠서 역 이름 검색(그 자리 기준)으로 엶
-    const kq = p.sw ? `search?q=${encodeURIComponent(p.q)}&p=${p.lat},${p.lng}` : p.kid ? `place?id=${p.kid}` : `look?p=${p.lat},${p.lng}`;
-    const kd = andr ? intentUrl('kakaomap', 'net.daum.android.map', kq, web) : web;
-    // 네이버 검색어: 카카오 장소(역 포함)면 이름, 주소·'집' 같은 곳이면 도로명 주소 (이름으로는 못 찾음)
-    const nq = encodeURIComponent(p.kid || p.sw ? p.q : road || jib || p.q), nv = intentUrl('nmap', 'com.nhn.android.nmap', `search?query=${nq}&appname=io.github.kjselfstudio`, `https://m.map.naver.com/search2/search.naver?query=${nq}`);
-    const tb = a => /^https?:/.test(a) ? ' target="_blank" rel="noopener"' : '';
-    // 첫 줄: 📞 전화 · 🗺 상세지도보기(우리 지도 카드만) · 👁 로드뷰 (앱 안에서) / 아랫줄: 카카오앱 ↗ · 네이버앱 ↗ (↗ = 앱 밖으로 열림)
-    h += `<div class="ord-as kd">${p.tel ? `<a class="ord-a tel" href="tel:${escH(p.tel.replace(/[^\d+]/g, ''))}">📞 ${escH(p.tel)}</a>` : ''}${kkBtn ? '<button type="button" class="ord-a sk" data-pcb="kk">🗺 상세지도보기</button>' : ''}<button type="button" class="ord-a rv" data-pcb="rv">👁 로드뷰</button>${ctx.onFavPlace ? '<button type="button" class="ord-a fv" data-pcb="fav">⭐ 즐겨찾기</button>' : ''}</div>`
-      + `<div class="ord-as kd kd2"><a class="ord-a kk" href="${escH(kd)}"${tb(kd)}>카카오앱 ↗</a><a class="ord-a nv" href="${escH(nv)}"${tb(nv)}>네이버앱 ↗</a></div>`;
+    // (2026-12-10) [카카오앱 ↗][네이버앱 ↗]은 뺌: 앱으로 넘기는 길안내는 [경로 안내] → 길찾기 화면 아래 버튼
+    // 📞 전화 · 🗺 상세지도보기(우리 지도 카드만) · 👁 로드뷰 (앱 안에서) · ⭐ 즐겨찾기
+    h += `<div class="ord-as kd">${p.tel ? `<a class="ord-a tel" href="tel:${escH(p.tel.replace(/[^\d+]/g, ''))}">📞 ${escH(p.tel)}</a>` : ''}${kkBtn ? '<button type="button" class="ord-a sk" data-pcb="kk">🗺 상세지도보기</button>' : ''}<button type="button" class="ord-a rv" data-pcb="rv">👁 로드뷰</button>${ctx.onFavPlace ? '<button type="button" class="ord-a fv" data-pcb="fav">⭐ 즐겨찾기</button>' : ''}</div>`;
     return h;
   }
   // 카드 그리기. 🚇 역 카드는 맨 위에 노선 색 칩, 도보 버튼(네이버·카카오), [🗺 카카오 지도에서 보기]
@@ -3509,7 +3501,8 @@
       const a = kkFrom(); if (!a) { toast('내 위치를 아직 못 받았어요 · 잠시 뒤 다시 눌러 주세요'); return true; }
       const p = C.pl, b = { q: p.q, lat: p.lat, lng: p.lng };
       // 🚇 역은 걸어가는 곳: 5km 안이면 [도보] 탭으로. 나머지는 지난번에 쓴 탭
-      const mode = C.s && Math.hypot((p.lng - a.lng) * 88.2, (p.lat - a.lat) * 111.32) <= 5 ? 'walk' : '';
+      // (2026-12-10) 장소·역 카드 모두: 직선 5km 이내면 [도보], 넘으면 [자동차] 탭으로 열림
+    const mode = Math.hypot((p.lng - a.lng) * 88.2, (p.lat - a.lat) * 111.32) <= 5 ? 'walk' : 'car';
       cHide(C);
       if (window.MapView && MapView.route) MapView.route({ ...a, me: true }, b, 'card', mode);
     }
@@ -3683,7 +3676,7 @@
     if (rt.fol) { rtFolPaint(); return; }
     const nk = window.navKit, d = rt[rt.mode];
     const hd = `<div class="rt-hd"><div class="rt-ab"><span><i class="a">출발</i><em>${escH(rt.a.q)}</em></span><span><i class="b">도착</i><em>${escH(rt.b.q)}</em></span></div>`
-      + `<button data-rt="sw" title="출발·도착 바꾸기" aria-label="출발·도착 바꾸기">${RT_IC.sw}</button><button data-rt="ed">바꾸기</button><button data-rt="x" aria-label="닫기">✕</button></div>`;
+      + `<button data-rt="sw" title="출발·도착 바꾸기" aria-label="출발·도착 바꾸기">${RT_IC.sw}</button><button data-rt="ed">수정</button><button data-rt="x" aria-label="닫기">✕</button></div>`;
     const md = `<div class="rt-md">${[['car', '자동차'], ['bus', '대중교통'], ['walk', '도보']].map(([k, t]) => `<button data-rm="${k}" class="${rt.mode === k ? 'on' : ''}">${RT_IC[k]}<span>${t}</span></button>`).join('')}</div>`;
     let bd = '', big = false;
     if (rt.mode === 'bus') {
