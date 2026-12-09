@@ -1575,8 +1575,12 @@
   .hj-info .hi b { font-size: 17px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 5px; }
   .hj-info .hi-wx b i { font-style: normal; font-size: 22px; line-height: 1; }
   .hj-info .hi-wx b em { font-style: normal; color: #f5b301; font-variant-numeric: tabular-nums; }
-  @media (orientation: landscape) { .hj-bot .hj-eta { flex: 0 1 auto; } .hj-bot .hj-end { margin-left: auto; } .hj-info:not([hidden]) + .hj-end { margin-left: 0; } }
-  .hj-end { flex: none; height: 46px; padding: 0 16px; border-radius: 12px; border: 0; background: #e5484d; color: #fff; font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+  @media (orientation: landscape) { .hj-bot .hj-eta { flex: 0 1 auto; } .hj-bot .hj-msw { margin-left: auto; } .hj-info:not([hidden]) + .hj-msw { margin-left: 0; } }
+  /* 아래 오른쪽: [🔁 지도 전환] [안내 종료] 정사각형 두 개 (안내 종료는 두 줄) */
+  .hj-end { flex: none; width: 58px; height: 58px; padding: 0; border-radius: 14px; border: 0; background: #e5484d; color: #fff; font-family: inherit; font-size: 15px; font-weight: 800; line-height: 1.2; cursor: pointer; }
+  .hj-msw { flex: none; width: 58px; height: 58px; padding: 0; margin-right: -4px; border-radius: 14px; border: 0; background: #1f6feb; color: #fff; font-family: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
+  .hj-msw .hj-sv { width: 24px; height: 24px; display: block; } .hj-msw small { font-size: 11px; font-weight: 800; line-height: 1; letter-spacing: -.3px; }
+  .hj-msw:disabled { opacity: .55; }
   .hj-car { width: 40px; height: 40px; transition: transform .4s; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
   .hj-car svg { width: 100%; height: 100%; display: block; }
   .hj-car.dr svg { filter: grayscale(1) brightness(.85); opacity: .75; } .hj-car.off .halo { fill: #e5484d; fill-opacity: .4; stroke: #e5484d; stroke-width: 2; }
@@ -1690,6 +1694,22 @@
   #hjNav.safe .hj-ic { background: #22b35a; }
   /* 📍 경유지 */
   .hj-chip.via { background: #fff; color: #111; border: 2px solid #7c3aed; }
+  /* ✏ 경유 수정 창 (경로 고르기 위쪽): 출발 현위치 · 경유 1~5 [수정][삭제] · ＋ 경유 추가 · 도착 목적지 */
+  .hj-vedit { position: absolute; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 8; max-height: 52%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 16px; background: #10263f; color: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+  .hj-vedit[hidden] { display: none; }
+  .hj-veh { display: flex; align-items: center; gap: 8px; padding-bottom: 2px; }
+  .hj-veh b { font-size: 16px; font-weight: 900; } .hj-veh small { font-size: 13px; font-weight: 700; color: #b9a4ff; }
+  .hj-veh button { margin-left: auto; height: 32px; padding: 0 14px; border: 0; border-radius: 10px; background: #1f6feb; color: #fff; font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+  .hj-vedit .r { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 6px 4px 4px; border-radius: 11px; background: rgba(255,255,255,.08); }
+  .hj-vedit .r.fix { background: rgba(255,255,255,.04); }
+  .hj-vedit .r span { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hj-vedit .r.fix span { color: #c9d4e3; }
+  .hj-vedit .d { flex: none; min-width: 34px; height: 26px; padding: 0 6px; display: grid; place-items: center; border-radius: 8px; font-style: normal; font-size: 12px; font-weight: 900; }
+  .hj-vedit .d.st { background: #2f7bff; } .hj-vedit .d.v { background: #7c3aed; font-size: 14px; } .hj-vedit .d.en { background: #e5484d; }
+  .hj-vedit .r button { flex: none; height: 32px; padding: 0 11px; border: 0; border-radius: 9px; background: #fff; color: #1d3557; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+  .hj-vedit .r button.del { background: rgba(229,72,77,.18); color: #ff8a8d; }
+  .hj-vedit .add { height: 38px; border: 2px dashed rgba(185,164,255,.6); border-radius: 11px; background: transparent; color: #d6c9ff; font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+  @media (orientation: landscape) { .hj-vedit { right: auto; width: min(380px, 46%); max-height: calc(100% - 20px); } }
   .hj-flag.hj-viaf { padding: 3px 8px; border: 2px solid #fff; border-radius: 10px; background: #7c3aed; color: #fff; font-size: 13px; font-weight: 900; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
   /* 경로 고르기 (빙구네비 누를 때마다): 아래 경로 칸 + 지도 위 번호·시간 말풍선 */
   #hjNav.pick .hj-bot, #hjNav.pick .hj-side, #hjNav.pick .hj-poi, #hjNav.pick .hj-poiw, #hjNav.pick .hj-chips, #hjNav.pick .hj-msg { display: none; }
@@ -2814,6 +2834,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-181" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-183" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
