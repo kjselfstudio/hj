@@ -8580,7 +8580,7 @@
       <div class="hj-lft"><div class="hj-zm"><button type="button" data-hjb="zin" aria-label="한 단계 가깝게">＋</button><button type="button" data-hjb="zlv" class="hj-zlv" title="누르면 자동(0)으로">자동</button><button type="button" data-hjb="zout" aria-label="한 단계 넓게">－</button></div>
         <button type="button" class="hj-qk" data-hjb="qk" title="내 주변 화장실·편의점·약국·주차장 (누를 때마다 바뀜)"></button><button type="button" class="hj-qs" data-hjb="qs" title="빠른 설정" aria-label="빠른 설정">${HJ_SI.gear}</button></div>
       <div class="hj-qsp" hidden></div>
-      <div class="hj-jv" hidden><div class="hj-sign"></div><button type="button" class="hj-jvx" data-hjb="jvx" aria-label="이 확대 화면 닫기">✕</button><div class="hj-jvm"></div><div class="hj-jvi"></div><div class="hj-jvr"></div><div class="hj-jvrl">🗺 지도로</div><div class="hj-jvc"><button type="button" data-hjb="rvzo" aria-label="로드뷰 넓게">－</button><button type="button" data-hjb="rvn" aria-label="가는 방향으로 되돌리기"><i><svg viewBox="0 0 24 24"><path d="M12 2.5 L16 12 H8 Z" fill="#ef4444"/><path d="M12 21.5 L8 12 H16 Z" fill="#fff"/></svg></i></button><button type="button" data-hjb="rvzi" aria-label="로드뷰 가깝게">＋</button></div><div class="hj-jvt"></div></div><div class="hj-ln" hidden></div>
+      <div class="hj-jv" hidden><div class="hj-sign"></div><button type="button" class="hj-jvx" data-hjb="jvx" aria-label="이 확대 화면 닫기">✕</button><div class="hj-jvm"></div><div class="hj-jvi"></div><div class="hj-jvr"></div><div class="hj-jvrl">🗺 지도로</div><div class="hj-jvc"><button type="button" data-hjb="rvzo" aria-label="로드뷰 넓게">－</button><button type="button" data-hjb="rvn" aria-label="가는 방향으로 되돌리기"><i><svg viewBox="0 0 24 24"><path d="M5.6 9.2 A7.2 7.2 0 1 1 5.2 14.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M3.2 4.6 L5.8 10.2 L11.2 7.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button><button type="button" data-hjb="rvzi" aria-label="로드뷰 가깝게">＋</button></div><div class="hj-jvt"></div></div><div class="hj-ln" hidden></div>
       <div class="hj-pb" hidden></div><div class="hj-fast" hidden></div><div class="hj-lp" hidden></div><div class="hj-mc" hidden></div><div class="hj-rvp" hidden><div class="hj-rvh"><b></b><button type="button" data-hjb="rvre" title="처음 방향으로" aria-label="처음 방향으로">↺</button><button type="button" data-hjb="rvx" aria-label="로드뷰 닫기">✕</button></div><div class="hj-rvb"><div class="hj-rvv"></div><div class="hj-rvm"></div></div></div>
       <div class="hj-pick" hidden><div class="hj-pkl"></div><div class="hj-pkb"><button type="button" class="hj-pkx" data-hjb="pkx">취소</button><button type="button" class="hj-pks" data-hjb="pksafe" title="경로 없이 단속카메라만"><i>${HJ_SHIELD}</i>안전운전</button><button type="button" class="hj-pkv" data-hjb="pkvia"><i>${HJ_VIAIC}</i><span>경유지</span></button><button type="button" class="hj-pkgo" data-hjb="pkgo" disabled>안내 시작</button></div></div>
       <div class="hj-bot"><div class="hj-spd"><b>--</b><small>km/h</small><i class="hj-lim" hidden></i></div><div class="hj-eta"><span class="hj-brand">빙구네비</span><b>--:-- 도착</b><span class="hj-left"></span></div><div class="hj-info" hidden><div class="hi hi-here"><small>현재 위치</small><b>…</b></div><div class="hi hi-to"><small>목적지</small><b></b></div><div class="hi hi-wx"><small>도착지 날씨</small><b></b></div></div><button type="button" class="hj-end" data-hjb="end">안내 종료</button></div>`;
@@ -8612,9 +8612,19 @@
       else if (k === 'bb') hjBb();
       else if (k === 'up') { hj.up = !hj.up; store.set('hj.up', hj.up ? '1' : '0'); hjMsg(hj.up ? '⬆ 진행 방향이 위로' : 'N 북쪽이 위로', 1500); hj.follow = true; hjCam(); hjPaint(); }
       else if (k === 'cat') { hj.cat = HJ_CATS[(HJ_CATS.indexOf(hj.cat) + 1) % HJ_CATS.length]; store.set('hj.cat', hj.cat); hj.poiKey = null; if (hj.cat === 'ev') evNeed(); if (hj.cat === 'cctv') hjCamsLoad(); hjPaint(); }
-      else if (k === 'rvzi' || k === 'rvzo' || k === 'rvn') { // 🧪 확대 화면 로드뷰: 가로 버튼 (－ 넓게 · 🧭 가는 방향으로 · ＋ 가깝게)
+      else if (k === 'rvzi' || k === 'rvzo' || k === 'rvn') { // 🧪 확대 화면 로드뷰: 가로 버튼 (－ 넓게 · ↺ 처음 화면(가는 방향 정면)으로 · ＋ 가깝게)
         const bx = hj.el.querySelector('.hj-jvr'), rv = bx && bx._rv; if (!rv) return;
-        try { if (k === 'rvn') rv.setViewpoint(bx._pv); else { const v = rv.getViewpoint(); rv.setViewpoint({ pan: v.pan, tilt: v.tilt, zoom: Math.max(-3, Math.min(3, Math.round(v.zoom) + (k === 'rvzi' ? 1 : -1))) }); } } catch {}
+        // ＋/－는 사진 아래쪽(내 앞 도로)을 기준으로: 카카오는 가운데 기준이라, 한 단계마다 사진을 아래로(－는 위로) 기울여 아래쪽이 제자리에 남게.
+        //   카카오 로드뷰는 1°가 약 3.8px(창이 크면 더 넓게 보임) · 한 단계마다 1.22배 → 아래 끝 각도 = 창 높이/2 ÷ (3.8 × 1.22^단계)
+        //   그 차이만큼 기울임 (시험으로 잼). 위로 올려 보지는 않음(0° 아래로 안 감)
+        const bot = z => bx.clientHeight / 2 / (3.8 * Math.pow(1.22, z)); // 단계 z에서 화면 가운데 → 아래 끝 각도
+        try {
+          if (k === 'rvn') rv.setViewpoint(bx._pv);
+          else {
+            const v = rv.getViewpoint(), z0 = Math.round(v.zoom), z1 = Math.max(-3, Math.min(3, z0 + (k === 'rvzi' ? 1 : -1)));
+            if (z1 !== z0) rv.setViewpoint({ pan: v.pan, tilt: Math.max(0, Math.min(60, v.tilt + bot(z0) - bot(z1))), zoom: z1 });
+          }
+        } catch {}
       }
       else if (k === 'zin' || k === 'zout' || k === 'zlv') hjZoomStep(k === 'zin' ? 1 : k === 'zout' ? -1 : 0);
       else if (k === 'qk') { hj.qk = HJ_QKS[(HJ_QKS.indexOf(hj.qk) + 1) % HJ_QKS.length]; store.set('hj.qk', hj.qk); hjQkClear(); hjPbClose(); if (hj.qk) hjQkLoad(true); hjPaint(); }
@@ -10523,7 +10533,6 @@
           const on = () => { const c = box._cb; box._cb = null; if (c) c(); };
           K.event.addListener(rv, 'init', on); K.event.addListener(rv, 'panoid_changed', on);
           new ResizeObserver(() => { if (box.clientWidth) try { rv.relayout(); } catch {} }).observe(box); // 정사각형으로 바뀌면 사진도 다시 맞춤
-          K.event.addListener(rv, 'viewpoint_changed', () => { const n = box.parentElement && box.parentElement.querySelector('.hj-jvc i'); if (n) try { n.style.transform = `rotate(${(-rv.getViewpoint().pan).toFixed(1)}deg)`; } catch {} }); // 🧭 바늘 = 북쪽
         }
         box._pv = pv;
         const go = () => { try { rv.relayout(); rv.setViewpoint(pv); } catch {} end(true); };
@@ -15095,7 +15104,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-178'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-181'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
