@@ -5500,7 +5500,7 @@
     else if ($('#oshSheet').classList.contains('show')) oshClose(true); // 네비 주소 검색 창
     else if ($('#sheet').classList.contains('show')) closeSheet(true);
     else if (mapSheet.el && state.mode === 'map' && $('#mapBox .mv.kkon')) { if (!mapSheetBack()) mapSheetClose(true); } // 카카오 지도 위 충전소·휴게소 카드부터 닫음 (카카오 지도는 그대로)
-    else if (navNear && state.mode === 'map' && !mapSheet.el) navNearBack(); // 🧭 네비 주변 찾기(카카오 지도) → 네비 검색 창
+    else if (navNear && state.mode === 'map' && !mapSheet.el) { if (navKind === 'map') navNearEnd(); else navNearBack(); } // 🧭 네비 주변 찾기(카카오 지도) → 네비 검색 창 · 위 메뉴 [지도] → 그 전 화면 (교통에서 왔으면 간략 지도)
     else if (state.mode === 'map' && window.MapView && MapView.back && oshMapBack()) {} // 지도 위 노선도 창·카카오 지도 (🔍 검색에서 열었으면 검색 창으로)
     else if (mapSheet.el) { if (!mapSheetBack()) mapSheetClose(true); } // 레이더 창은 연 창으로 돌아감
     else if (!atHome()) { state.mode = 'cctv'; state.view = 'home'; render(); } // 메인 화면으로
@@ -13541,10 +13541,15 @@
     navWait = false; navNearSet(true);
     mapSheetClose(true); if (window.MapView && MapView.near) MapView.near(code);
   }
+  // 🗺 위 메뉴 [지도] (1206-208): 네비의 '카카오 지도 열기'와 같은 화면 (내 위치 카카오 지도, 위 메뉴는 '지도'에 불)
+  //   navKind: 'hj' = 네비에서 연 것(뒤로 가기 → 네비 검색 창) · 'map' = 위 메뉴 [지도](뒤로 가기 → 그 전 화면)
+  async function kkMapOpen() { navKind = 'map'; await hjNearMap(''); }
+  const navOnBtn = b => navKind === 'map' ? b.dataset.kkmap != null : b.dataset.hjnav != null;
   function navNearSet(on) {
     navNear = !!on; document.body.classList.toggle('navnear', navNear);
     if (window.MapView && MapView.navLock) MapView.navLock(navNear); // 카카오 지도를 줄여도 간략 지도로 안 넘어감
-    $$('.mode').forEach(b => b.classList.toggle('on', navNear ? b.dataset.hjnav != null : b.dataset.mode === groupOf(state.mode)));
+    $$('.mode').forEach(b => b.classList.toggle('on', navNear ? navOnBtn(b) : b.dataset.mode === groupOf(state.mode)));
+    if (!navNear) navKind = 'hj';
   }
   // 네비 주변 찾기 화면에서 뒤로 가기: 카카오 지도를 닫고 🧭 네비 검색 창으로
   function navNearBack() { navNearEnd(); hjNavOpen(); }
@@ -15779,7 +15784,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   // 날씨 탭(wx)과 지도 탭(map)은 같은 지도(map.js)를 씀. 날씨 탭 = 지도의 날씨 화면, 지도 탭 = [교통 | 도구]
   function mapOn() { return state.mode === 'map' || state.mode === 'wx'; }
-  var navNear = false, navWait = false; // 🧭 네비 검색의 내 주변을 카카오 지도로 보는 중 (위 메뉴 '네비' 고정 · hjNearMap). var: render가 먼저 불려도 되게
+  var navNear = false, navWait = false, navKind = 'hj'; // 🧭 네비 검색의 내 주변을 카카오 지도로 보는 중 (위 메뉴 '네비' 고정 · hjNearMap). var: render가 먼저 불려도 되게
   // 지도 탭 버튼. 지금 화면은 지도(map.js)가 알려 줌
   const MAP_VIEWS = [['traffic', '교통'], ['tool', '도구']];
   let mapView = null;
@@ -15863,7 +15868,14 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       if (navNear) { navNearBack(); return; } // 네비 주변 찾기 중 [네비]: 네비 검색 창으로
       hjNavOpen(); return;
     }
-    if (navNear) { navNearSet(false); if (b.dataset.mode === 'map') { render(); return; } } // [지도]: 보통 지도로 (교통 | 도구 줄 다시)
+    // 🗺 [지도]: 카카오 지도 (네비에서 연 카카오 지도를 보고 있었으면 불만 '지도'로)
+    if (b.dataset.kkmap != null) {
+      if (state.mode === 'bb') { if (!(await bbLeaveOk())) return; setMode('cctv'); }
+      if (navNear) { navKind = 'map'; navNearSet(true); return; }
+      kkMapOpen(); return;
+    }
+    // [교통]: 보통 간략 지도로 (교통 | 도구 줄 다시). 위 메뉴 [지도]에서 왔으면 카카오 지도는 닫음
+    if (navNear) { const k = navKind; navNearSet(false); if (b.dataset.mode === 'map') { if (k === 'map') { try { if (window.MapView && MapView.back) MapView.back(); } catch {} } render(); return; } }
     // 블박 녹화 중에 다른 메뉴를 누르면 먼저 물어봄
     if (state.mode === 'bb' && b.dataset.mode !== 'bb' && !(await bbLeaveOk())) return;
     // 위 메뉴의 날씨: 전국 지도부터 (메인 화면 날씨 카드로 들어올 때는 그 카드가 고른 지도 그대로)
@@ -18077,7 +18089,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     document.body.classList.toggle('bb-mode', bbMode);
     $('#bb').hidden = !bbMode;
     if (navNear && !navWait && state.mode !== 'map') navNearSet(false); // 다른 화면으로 가면 '네비 주변 찾기'도 끝 (지도를 여는 중엔 그대로)
-    $$('.mode').forEach(b => b.classList.toggle('on', navNear ? b.dataset.hjnav != null : b.dataset.mode === groupOf(state.mode)));
+    $$('.mode').forEach(b => b.classList.toggle('on', navNear ? navOnBtn(b) : b.dataset.mode === groupOf(state.mode)));
     subSegPaint();
     document.body.classList.toggle('ev-mode', evMode);
     document.body.classList.toggle('inc-mode', incMode);
