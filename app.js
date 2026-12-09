@@ -10532,7 +10532,7 @@
     return m <= (hw ? 1000 : 300) && m >= -20;
   }
   // 로드뷰 가로 버튼(－ 🧭 ＋)을 사진 맨 위(하늘 쪽)에: 표지판 높이가 바뀌어도 사진 바로 위에 붙게
-  function hjJvcTop(el) { const c = el.querySelector('.hj-jvc'), t = (el.querySelector('.hj-jvr').offsetTop + 6) + 'px'; if (c && c.style.top !== t) c.style.top = t; }
+  function hjJvcTop(el) { const t = (el.querySelector('.hj-jvr').offsetTop + 6) + 'px'; for (const c of el.querySelectorAll('.hj-jvc, .hj-jvf')) if (c.style.top !== t) c.style.top = t; } // ⛶ 버튼도 사진 오른쪽 위 안에
   function hjJvShow(g, gi, m) {
     const r = hj.r, el = hj.el.querySelector('.hj-jv'); if (!r || !el) return;
     if (!hjJvWant(g, m)) return hjJvHide();
@@ -15409,7 +15409,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-195'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-196'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

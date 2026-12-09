@@ -1896,14 +1896,15 @@
   .hj-jvf { display: none; position: absolute; top: 9px; right: 47px; z-index: 3; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: #123a8c; place-items: center; cursor: pointer; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35); }
   .hj-jvf svg { width: 18px; height: 18px; display: block; } .hj-jvf svg.off, .hj-jv.full .hj-jvf svg.on { display: none; } .hj-jv.full .hj-jvf svg.off { display: block; }
   .hj-jv.rv .hj-jvf { display: grid; }
-  .hj-sign:has(.sx) ~ .hj-jvf { background: #075a2d; }
-  .hj-jv.rv .hj-sign .hj-sg { padding-right: 72px; } .hj-jv.rv:not(.full) .hj-sg .d { font-size: 16px; }
-  .hj-jv.rv:not(.full) .hj-jvx, .hj-jv.rv:not(.full) .hj-jvf { top: 11px; width: 30px; height: 30px; line-height: 30px; font-size: 15px; } /* 작은 창: 버튼 둘이라 조금 작게 (표지판 글자 자리) */
-  .hj-jv.rv:not(.full) .hj-jvx { right: 5px; } .hj-jv.rv:not(.full) .hj-jvf { right: 38px; } .hj-jv.rv:not(.full) .hj-jvf svg { width: 16px; height: 16px; }
+  /* ⛶ 전체화면 버튼: 표지판 줄(좁음)에서 빼서 ✕ 아래 로드뷰 사진 오른쪽 위 안으로 (top은 hjJvcTop이 사진 위끝 + 6px로 맞춤 · 2026-12-09) */
+  .hj-jv.rv .hj-jvf { background: rgba(16,38,63,.72); box-shadow: 0 1px 4px rgba(0,0,0,.35), inset 0 0 0 1.5px rgba(255,255,255,.35); }
+  .hj-jv.rv .hj-sign .hj-sg { padding-right: 40px; } .hj-jv.rv:not(.full) .hj-sg .d { font-size: 16px; }
+  .hj-jv.rv:not(.full) .hj-jvx { top: 11px; width: 30px; height: 30px; line-height: 30px; font-size: 15px; }
+  .hj-jv.rv:not(.full) .hj-jvx { right: 5px; } .hj-jv.rv:not(.full) .hj-jvf { right: 6px; width: 28px; height: 28px; } .hj-jv.rv:not(.full) .hj-jvf svg { width: 15px; height: 15px; }
   .hj-jv.rv.full { left: 0; right: 0; top: 0; bottom: 0; width: auto; max-width: none; z-index: 20; display: flex; flex-direction: column; border: 0; border-radius: 0; padding-top: env(safe-area-inset-top); background: #10263f; }
   .hj-jv.rv.full .hj-jvr { flex: 1; width: auto !important; aspect-ratio: auto; min-height: 0; }
-  .hj-jv.rv.full .hj-jvf, .hj-jv.rv.full .hj-jvx { top: calc(9px + env(safe-area-inset-top)); width: 40px; height: 40px; line-height: 40px; }
-  .hj-jv.rv.full .hj-jvf { right: 54px; }
+  .hj-jv.rv.full .hj-jvx { top: calc(9px + env(safe-area-inset-top)); width: 40px; height: 40px; line-height: 40px; }
+  .hj-jv.rv.full .hj-jvf { right: 7px; width: 40px; height: 40px; }
   .hj-jv.rv.full .hj-jvt { font-size: 20px; padding: 4px 12px; bottom: calc(10px + env(safe-area-inset-bottom)); left: 10px; }
   .hj-jv.rv.full .hj-jvrl { bottom: calc(52px + env(safe-area-inset-bottom)); left: 10px; }
   .hj-jv.rv.full .hj-jvc button { width: 46px; height: 38px; font-size: 22px; border-radius: 19px; } .hj-jv.rv.full .hj-jvc { border-radius: 21px; }
@@ -2891,6 +2892,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-195" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-196" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
