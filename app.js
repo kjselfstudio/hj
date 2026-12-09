@@ -10661,14 +10661,16 @@
     for (const ds of hjRvaD(rk)) {
       const s = g.s + ds; if (s < 0 || s > r.len) continue;
       const a = hjAtSm(r, s), d = kmBetween(pos.getLat(), pos.getLng(), a.lat, a.lng) * 1000;
+      const br = (Math.atan2((a.lng - pos.getLng()) * Math.cos(pos.getLat() * Math.PI / 180), a.lat - pos.getLat()) * 180 / Math.PI + 360) % 360; // 사진 자리에서 본 방향
       const e = document.createElement('i'); e.className = 'hj-rvq';
       const o = new K.CustomOverlay({ position: new K.LatLng(a.lat, a.lng), content: e, xAnchor: 0.5, yAnchor: 0.5 }); // 높이 0 = 길바닥
       try { o.setRange(400); o.setMap(rv); } catch { continue; }
-      pts.push({ o, e, d });
+      pts.push({ o, e, d, br, ds });
     }
     const t = g.txt || '';
     const lab = rk === 'h' ? (cg ? CGL_NM[cg] : '') : rk === 'x' ? '' : g.type === 16 || g.type === 17 || /옆길/.test(t) ? '옆길' : rk === 'u' ? '지하차도' : '고가차도';
-    box._rva = { pts, col };
+    const ik = hjIc(g.type);
+    box._rva = { pts, col, turn: rk === 'x' && /^(l|r|u|hl|hr)$/.test(ik) ? ik : '' };
     const b = el && el.querySelector('.hj-rvdir');
     if (b) { b.style.background = col; b.innerHTML = `<i>${hjIcH(g.type)}</i>${lab ? `<b>${esc(lab)}</b>` : ''}`; }
     if (!box._rvaOn) { // 사진을 돌리거나 크기가 바뀌면 다시 그림
@@ -10692,21 +10694,39 @@
     const B = box.getBoundingClientRect(); if (!B.width) return;
     Object.assign(svg.style, { left: box.offsetLeft + 'px', top: box.offsetTop + 'px', width: B.width + 'px', height: B.height + 'px' });
     svg.setAttribute('viewBox', `0 0 ${B.width.toFixed(0)} ${B.height.toFixed(0)}`);
-    // 보이는 점들 (뒤쪽 · 화면 밖 먼 곳은 카카오가 크기 0으로 숨김) → 가장 길게 이어진 줄
+    // 보이는 점들 → 가장 길게 이어진 줄. 카메라 앞쪽(보는 방향 ±55°)만: 옆·뒤 점은 카카오가 엉뚱한 자리(거꾸로 비친 자리)에 둘 때가 있음
+    //   (유턴 뒤 돌아오는 길이 내 뒤로 지나가면 화살표가 오른쪽 아래로 빠져나가던 것 · 2026-12-09)
+    let pan = 0; try { pan = rv.getViewpoint().pan; } catch {}
     const k = Math.min(1.4, B.width / 260); // 창이 작으면 선도 가늘게
-    const P = A.pts.map(p => { const q = p.e.getBoundingClientRect(); return q.width ? { x: q.left + q.width / 2 - B.left, y: q.top + q.height / 2 - B.top, w: Math.max(3, Math.min(16, 260 / Math.max(6, p.d)) * k) } : null; });
+    const P = A.pts.map(p => {
+      if (p.d < 3 || Math.abs(((p.br - pan) % 360 + 540) % 360 - 180) > 55) return null;
+      if (A.turn === 'u' && p.ds > 2) return null; // 유턴: 경로 선이 같은 선으로 되돌아와 사진 자리에 따라 오른쪽으로 보임 → 유턴 지점까지만 + 왼쪽 갈고리
+      const q = p.e.getBoundingClientRect();
+      return q.width ? { x: q.left + q.width / 2 - B.left, y: q.top + q.height / 2 - B.top, w: Math.max(3, Math.min(16, 260 / Math.max(6, p.d)) * k), ds: p.ds } : null;
+    });
     let best = [], cur = [];
-    for (const p of P) { if (p && Math.abs(p.x) < B.width * 4 && Math.abs(p.y) < B.height * 4) { cur.push(p); if (cur.length > best.length) best = cur; } else cur = []; }
+    for (const p of P) { if (p && Math.abs(p.x) < B.width * 3 && Math.abs(p.y) < B.height * 3) { cur.push(p); if (cur.length > best.length) best = cur; } else cur = []; }
     if (best.length < 2) { svg.innerHTML = ''; return; }
     const f = n => n.toFixed(1), L = best.length, e = best[L - 1], pv = best[L - 2];
     let ux = e.x - pv.x, uy = e.y - pv.y; const n = Math.hypot(ux, uy) || 1; ux /= n; uy /= n;
-    const hs = Math.max(10, e.w * 2.2), tip = { x: e.x + ux * hs * 0.55, y: e.y + uy * hs * 0.55 }, bx = tip.x - ux * hs, by = tip.y - uy * hs, hw = hs * 0.62;
-    const head = `${f(tip.x)},${f(tip.y)} ${f(bx - uy * hw)},${f(by + ux * hw)} ${f(bx + uy * hw)},${f(by - ux * hw)}`;
     let wh = '', co = '';
-    for (let i = 0; i < L - 1; i++) {
-      const a = best[i], b = best[i + 1], w = (a.w + b.w) / 2, ln = `x1="${f(a.x)}" y1="${f(a.y)}" x2="${f(b.x)}" y2="${f(b.y)}"`;
-      wh += `<line ${ln} stroke-width="${f(w + 5)}"/>`; co += `<line ${ln} stroke-width="${f(w)}"/>`;
+    const seg = (a, b, w) => { const ln = `x1="${f(a.x)}" y1="${f(a.y)}" x2="${f(b.x)}" y2="${f(b.y)}"`; wh += `<line ${ln} stroke-width="${f(w + 5)}"/>`; co += `<line ${ln} stroke-width="${f(w)}"/>`; };
+    for (let i = 0; i < L - 1; i++) seg(best[i], best[i + 1], (best[i].w + best[i + 1].w) / 2);
+    // ↶ 꺾기 갈고리: 꺾은 뒤 길이 안 보이면(화면 밖 · 내 뒤) 끝에서 꺾는 쪽으로 휘어 화살촉 (유턴은 반 바퀴 돌아 아래로)
+    let tx = e.x, ty = e.y; // 화살촉 자리 · 방향
+    if (A.turn && e.ds <= 8) {
+      ux = 0; uy = -1; // 갈고리는 늘 '앞(화면 위)'으로 나갔다가 꺾음: 사진 자리가 경로 선 옆이면 마지막 선이 원근 때문에 옆으로 누워 거꾸로 휘던 것
+      const left = /l$/.test(A.turn) || A.turn === 'u', nx = left ? uy : -uy, ny = left ? -ux : ux; // 화면에서 왼쪽/오른쪽 (y는 아래로)
+      const R = Math.max(9, e.w * 1.6), half = A.turn === 'u', p1 = { x: e.x + ux * R * 0.5, y: e.y + uy * R * 0.5, w: e.w };
+      seg(e, p1, e.w);
+      const cx = p1.x + nx * R, cy = p1.y + ny * R, end = half ? Math.PI : Math.PI / 2;
+      let q0 = p1;
+      for (let i = 1; i <= 8; i++) { const th = end * i / 8, q = { x: cx - nx * R * Math.cos(th) + ux * R * Math.sin(th), y: cy - ny * R * Math.cos(th) + uy * R * Math.sin(th), w: e.w }; seg(q0, q, e.w); q0 = q; }
+      tx = q0.x; ty = q0.y;
+      if (half) { ux = -ux; uy = -uy; } else { ux = nx; uy = ny; }
     }
+    const hs = Math.max(10, e.w * 2.2), tip = { x: tx + ux * hs * 0.55, y: ty + uy * hs * 0.55 }, bx = tip.x - ux * hs, by = tip.y - uy * hs, hw = hs * 0.62;
+    const head = `${f(tip.x)},${f(tip.y)} ${f(bx - uy * hw)},${f(by + ux * hw)} ${f(bx + uy * hw)},${f(by - ux * hw)}`;
     svg.innerHTML = `<g stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="#fff">${wh}<polygon points="${head}" stroke-width="5"/></g>`
       + `<g stroke="${A.col}" stroke-linecap="round" fill="${A.col}" opacity=".92">${co}<polygon points="${head}" stroke-width="1.5" stroke-linejoin="round"/></g>`;
   }
@@ -15389,7 +15409,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-194'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-195'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
