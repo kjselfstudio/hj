@@ -2199,9 +2199,19 @@
   .tp-h { font-size: 13px; font-weight: 800; margin: 14px 0 4px; color: var(--muted); }
   .tp-acts { display: flex; gap: 8px; margin: 8px 0 4px; }
   .tp-acts > * { flex: 1; height: 40px; }
-  /* 🚏 정류장 카드 맨 아래 [도보 바로안내] (5km 안일 때만, 2026-12-10) */
-  .tp-bd .ord-a.tp-walk { display: block; width: 100%; height: 44px; margin: 12px 0 6px; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; color: #fff; background: #ff6a00; border-color: #ff6a00; border-radius: 10px; -webkit-tap-highlight-color: transparent; }
-  .tp-bd .ord-a.tp-walk:active { filter: brightness(.88); }
+  /* 📋 오더 자동차 구간: 3사 추천 1개 줄의 회사 그림 · N사 추천 · 이름표 (2026-12-10) */
+  .ord-leg .v .tg { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin: 4px 0 2px; }
+  .ord-leg .v .tg i { font-style: normal; font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: #1f6feb; color: #fff; white-space: nowrap; }
+  .ord-leg .v .tg i.o { background: rgba(127,127,127,.22); color: inherit; }
+  .ord-leg .v .tg i.rc { background: #ffd166; color: #3a2a00; }
+  .ord-leg .v .tg .src-ic { width: 16px; height: 16px; }
+  /* [경로 안내] (2026-12-10): 정류장 카드 · 충전소·휴게소 창 → 지도 길찾기 화면 */
+  .rt-go2 { display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; padding: 0 14px; border: 0; border-radius: 11px; background: #1f6feb; color: #fff; font: inherit; font-size: 15px; font-weight: 900; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .rt-go2:active { filter: brightness(.88); }
+  .rt-go2 svg { flex: none; }
+  .rs-go .rt-go2, .rs-go > button.ord-a.hj { flex: 1; width: 100%; height: 44px; font-size: 15px; }
+  /* 대중교통 · 오더 걷는 구간 [도보 바로안내] */
+  .wkbs .wkgo { font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; color: #fff; background: #ff6a00; border-color: #ff6a00; }
   .tp-row { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
   .tp-row .nm { flex: 1; min-width: 0; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tp-row .nm i { font-style: normal; margin-left: 4px; opacity: .6; }
@@ -2661,9 +2671,7 @@
   <h3>🧭 길찾기 버튼</h3>
   <div id="navSet">
     <div class="navrow"><span>자동차</span><div class="seg"><button data-nav="kakao">카카오</button><button data-nav="naver">네이버</button><button data-nav="tmap">티맵</button></div></div>
-    <div class="navrow"><span>대중교통</span><div class="seg"><button data-nav="kakaobus">카카오대중교통</button><button data-nav="naverbus">네이버대중교통</button></div></div>
-    <div class="navrow"><span>도보</span><div class="seg"><button data-nav="kakaowalk">카카오도보</button><button data-nav="naverwalk">네이버도보</button></div></div>
-  </div>
+    <div class="navrow"><span>대중교통</span><div class="seg"><button data-nav="kakaobus">카카오대중교통</button><button data-nav="naverbus">네이버대중교통</button></div></div>  </div>
   <p id="navNote" style="margin-top:8px;font-size:12px">네비 오더에 보일 길찾기 앱만 켜 두세요. 누를 때마다 켜고 꺼져요. 묶음마다 하나는 남아야 해요.</p>
   <h3>🐢 긴 배차 버스 기준</h3>
   <div class="seg" id="busIvSeg"><button data-busiv="30">30분</button><button data-busiv="40">40분</button><button data-busiv="50">50분</button><button data-busiv="60">60분</button></div>
@@ -2978,6 +2986,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1209-236" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1209-238" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

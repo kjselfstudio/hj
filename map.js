@@ -564,6 +564,11 @@
   /* 장소 카드 아래 '가는 길' 구역: 카드 끝까지 닿는 옅은 색 띠 + 위 구분선 */
   .mv-pc.sb .pc-go { margin: 12px -52px -10px -12px; padding: 8px 52px 12px 12px; border-top: 1px solid var(--mv-glassln); border-radius: 0 0 15px 15px; background: color-mix(in srgb, #2f7bff 9%, transparent); }
   .mv-kk .kk-pc .pc-go { margin: 12px -50px -12px -14px; padding: 8px 50px 12px 14px; border-top: 1px solid #dfe5ec; border-radius: 0 0 14px 14px; background: #eef4fb; }
+  /* [경로 안내] (2026-12-10): 가는 길 칸에 이 버튼 하나 (빙구네비 안내 중이면 [빙구네비]) */
+  .pc-go .pc-rt { width: 100%; height: 46px; margin: 2px 0 0; border-radius: 12px; border: 0; background: #1f6feb; color: #fff; font: inherit; font-size: 16px; font-weight: 900; display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .pc-go .pc-rt svg { width: 22px; height: 22px; flex: none; }
+  .pc-go .pc-rt:active, .pc-go > button.ord-a.hj:active { filter: brightness(.88); }
+  .pc-go > button.ord-a.hj { display: block; width: 100%; height: 46px; margin: 2px 0 0; border-radius: 12px; font-size: 16px; font-weight: 900; }
   .pc-go .pc-gh { font-size: 11.5px; font-weight: 800; letter-spacing: .2px; color: var(--mv-muted, #6b7280); }
   .mv-kk .kk-pc .pc-go .pc-gh { color: #5b6b7f; }
   .pc-go > .ln:first-of-type { margin-top: 4px; }
@@ -584,6 +589,10 @@
   .pc-car .tg i.rc { background: #ffd166; color: #3a2a00; }
   .kk-rt .rt-tb i.rc { font-style: normal; font-size: 10.5px; font-weight: 800; padding: 0 5px; border-radius: 5px; background: #ffd166; color: #3a2a00; }
   .kk-rt .pc-more { margin-top: 8px; }
+  /* 🚗 길찾기 자동차 경로 세로 목록 (2026-12-10): 누르면 그 경로 · 고른 줄은 파란 테두리 */
+  .kk-rt .rt-cars { margin: 10px 0 6px; }
+  .kk-rt button.pc-car { width: 100%; text-align: left; font: inherit; color: #1b1f24; background: #fff; border: 1px solid #d5d9df; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .kk-rt button.pc-car.on { border: 2px solid #1f6feb; padding: 6px 9px; background: #eef4ff; }
   /* 🚗 [더 보기] (장소 카드 · 지도 길찾기) */
   .pc-more { display: block; width: 100%; padding: 7px 10px; border-radius: 11px; border: 1.5px dashed rgba(127,127,127,.45); background: transparent; color: inherit; font: inherit; font-size: 13.5px; font-weight: 800; text-align: center; cursor: pointer; }
   .pc-basis { font-size: 11.5px; font-weight: 700; opacity: .65; text-align: right; margin-top: -1px; }
@@ -3084,7 +3093,9 @@
   const KK_BACK_MPP = 250; // 카카오에서 이만큼(1px당 m) 줄이면 우리 지도로
   const kk = { on: false, busy: false, el: null, map: null, me: null, Lmax: 0, mpp1: 0, follow: false };
   // 🧭 길찾기 화면 (1206-210): a 출발 · b 도착 · mode car/bus/walk · 받은 경로 · 지도에 그린 선(ov)·출발/도착 표시(ends) · fol 🚶 지도로 따라가기
-  const rt = { on: false, a: null, b: null, mode: 'car', car: null, bus: null, walk: null, n: 0, ov: [], ends: [], el: null, fol: false, fs: null, lock0: false, sky0: false, arrived: false };
+  // mode: 처음 열리는 탭 = 지난번에 누른 탭 (2026-12-10, 처음엔 자동차)
+  const rt = { on: false, a: null, b: null, mode: (m => ['car', 'bus', 'walk'].includes(m) ? m : 'car')(localStorage.getItem('mv.rtMode')), car: null, bus: null, walk: null, n: 0, ov: [], ends: [], el: null, fol: false, fs: null, lock0: false, sky0: false, arrived: false };
+  rt.mode0 = rt.mode; // 사용자가 누른 탭 (역·정류장처럼 도보로 정해 연 것은 기억하지 않음)
   // 카카오 지도 도구 줄: 🛰 스카이뷰(위성+도로 이름) · 🚦 교통(시내 도로까지 실시간 정체 색). 켜 둔 것은 다음에도
   const KK_OPT_KEY = 'map.kk.opt';
   const kkOpt = { sky: false, tf: false };
@@ -3226,11 +3237,10 @@
   // wc: 🚻 공중화장실 자료 한 줄(toilet-data.js) · ph: 💊 약국 영업시간
   const cPl = p => ({ q: p.q, lat: +p.lat, lng: +p.lng, ad: p.ad || (p.addr && !/^지번 /.test(p.addr) ? p.addr : ''), cat: p.cat || '', tel: p.tel || '', url: p.url || '', kid: p.kid || '', cats: p.cats || '', road: p.road || '', jib: p.jib || '', sw: !!p.sw, wc: p.wc || null, ph: p.ph || null });
   // 새 장소: 받아 둔 🚌이 있으면 바로, 🚗 시간 계산, 상세가 모자라면 카카오에서 채움
+  // (2026-12-10) 카드를 열 때 경로를 부르지 않음: 가는 길은 [경로 안내] → 길찾기 화면에서
   function cSet(C, pl) {
-    const n = ++C.n; C.pl = pl; C.car = C.me ? null : { st: 'load' }; C.bus = null;
-    if (C.me) { cPaint(C); cDetail(C, n); return n; } // 내 위치: 가는 길 계산 없이 주소만
-    const keep = kkBusMem.get(cBusKey(C)); if (keep) C.bus = { ...keep, so: kkBusSo(), open: false };
-    cPaint(C); cCar(C, n); cDetail(C, n);
+    const n = ++C.n; C.pl = pl; C.car = null; C.bus = null;
+    cPaint(C); cDetail(C, n);
     return n;
   }
   // 🔍 날씨 화면에서 고른 곳: 그곳이 들어 있는 지도로 옮겨 📍 잠깐 표시(15초) + 가장 가까운 도시 날씨 카드(index.html)
@@ -3459,38 +3469,20 @@
       pc.classList.remove('big'); pc.hidden = false;
       return;
     }
-    const c = C.car, b = C.bus, a = kkFrom();
-    const car = !c ? '' : c.st === 'load' ? '<div class="ln">🚗 자동차 경로 비교 중… <small>(카카오 · TMAP · 네이버)</small></div>' : c.st === 'err' ? `<div class="ln err">🚗 ${escH(c.err)}</div>`
-      : c.list ? carListHtml(c.list, nk, fm)
-      : `<div class="ln">🚗 약 ${fm(c.min)} <small>· ${fmtKm(c.km)}km${c.toll ? ` · 통행료 ${Number(c.toll).toLocaleString()}원` : ''}</small></div>`;
-    // 🚌 결과는 네비 사이 구간과 똑같은 모양 (정렬 탭 · 시간 막대 · 정류장 번호 · 도보 버튼 · 다른 경로)
-    const odc = nk && nk.odsayTxt ? nk.odsayTxt() : '', big = !!(b && b.st === 'ok' && nk && nk.busHtml);
-    const bus = !a || !nk ? '' : !b ? `<button class="bus" data-pcb="bus">🚌 대중교통 바로조회${odc ? ` <small>${escH(odc)}</small>` : ''}</button>` : b.st === 'load' ? '<div class="ln">🚌 대중교통 찾는 중…</div>'
-      : b.st === 'near' ? '<div class="ln">🚶 걸어갈 만큼 가까워요</div>' : b.st === 'err' ? `<div class="ln err">🚌 ${escH(b.err)}</div>`
-      : big ? `<div class="kb"><div class="ln">🚌 대중교통${odc ? ` <small>· ${escH(odc)}</small>` : ''}</div>${nk.busHtml(b, { name: p.q, pt: { q: p.q, lat: p.lat, lng: p.lng, st: 'ok' } })}</div>` : '';
-    let links = nk && a ? nk.links(a, p) : '';
-    // [도보 바로안내] (2026-12-09): 우리 지도 길찾기 도보(TMAP 보행자 · 횡단보도 그림 · 🚶 지도로 따라가기). 카카오·네이버 도보 앞에. 직선 5km 넘으면 없음 (2026-12-10: 30km → 5km)
-    if (links && Math.hypot((p.lng - a.lng) * 88.2, (p.lat - a.lat) * 111.32) <= 5) {
-      const wb = '<button type="button" class="ord-a wk wkme" data-pcb="walk">도보 바로안내</button>', i = links.indexOf('<a class="ord-a wk');
-      const j = i >= 0 ? i : links.indexOf('<a class="ord-a nv wk');
-      links = j >= 0 ? links.slice(0, j) + wb + links.slice(j) : links.replace(/<\/div>$/, wb + '</div>');
-    }
-    let head, extra = '';
+    const a = kkFrom();
+    let head;
     if (sb && !C.s) {
       const m = C.lm;
       head = m.card && m.card.title ? `<b>${escH(m.card.title)}</b>` : `<b>${LM_KIND[m.k][3]} ${escH(m.n)}${p.q !== m.n ? ` <small>${escH(p.q)}</small>` : ''}</b>`;
     } else if (sb) {
       const s = C.s, L = window.SUBWAY_DATA.L;
       head = `<b>🚇 ${escH(p.q)}</b><div class="sb-ln">${s.k.map(k => `<i style="background:${L[k][1]};color:${subInk(L[k][1])}">${escH(L[k][0])}</i>`).join('')}</div>`;
-      links = links.replace(/<a class="ord-a[^"]*\bwk\b[^"]*"[^>]*>[^<]*<\/a>/g, ''); // 도보는 아래 큰 버튼으로
-      extra = `<div class="sb-w"><a class="nv" href="${nvWalk(s)}" target="_blank" rel="noopener"><i>N</i>네이버 도보</a><a class="kk" href="${kkWalk(s)}" target="_blank" rel="noopener"><i>K</i>카카오 도보</a></div>`; // 🗺 상세지도보기는 위 👁 로드뷰 옆으로
     } else head = `<b>${p.wc ? '🚻' : p.pm ? '💊' : '📍'} ${escH(p.q)}</b>`;
-    // 위: 그곳 정보(이름·주소·버튼) / 아래 색 띠: 내 위치에서 가는 길(🚗 시간·길찾기·도보·🚌)
-    const go = car + links + extra + bus;
-    pc.innerHTML = `${head}${kkInfo(p, a, sb)}${go ? `<div class="pc-go"><div class="pc-gh">🧭 내 위치에서 가는 길</div>${go}</div>` : ''}<button class="${sb ? 'sb-x' : 'x'}" data-pcb="x" aria-label="닫기">✕</button>`;
-    pc.classList.toggle('big', big);
+    // 아래 색 띠 (2026-12-10): [경로 안내] 하나 → 길찾기 화면(자동차 · 대중교통 · 도보). 빙구네비 안내 중이면 [빙구네비](그곳으로 바로 안내)
+    const go = nk && nk.guiding && nk.guiding() && nk.hjBtn ? nk.hjBtn(p) : `<button type="button" class="pc-rt" data-pcb="route">${RT_GO_IC}<span>경로 안내</span></button>`;
+    pc.innerHTML = `${head}${kkInfo(p, a, sb)}<div class="pc-go">${go}</div><button class="${sb ? 'sb-x' : 'x'}" data-pcb="x" aria-label="닫기">✕</button>`;
+    pc.classList.remove('big');
     pc.hidden = false;
-    if (big && nk.fit) nk.fit(pc);
     if (!sb) { kk.el.style.setProperty('--kkpc', pc.offsetHeight + 'px'); kk.el.classList.add('pcon'); }
   }
   function cHide(C) {
@@ -3513,11 +3505,13 @@
     else if (k === 'rv' && C.pl) rvOpen(C.pl);
     else if (k === 'kk' && C.pl) { const p = { ...C.pl, me: !!C.me }; cHide(C); srchGo(p); }
     else if (k === 'cmore') cCarMore(C); // 🚗 더 보기 (무료 도로 · TMAP 최소 시간 · 네이버 빠른 길)
-    else if (k === 'walk' && C.pl) { // 도보 바로안내: 내 위치 → 그곳, 길찾기 화면을 [도보]로 (뒤로 가기는 지도로, 검색 창으로 가지 않음)
-      const a = kkFrom(); if (!a) return true;
+    else if (k === 'route' && C.pl) { // [경로 안내]: 내 위치 → 그곳 길찾기 화면 (뒤로 가기는 지도로, 검색 창으로 가지 않음)
+      const a = kkFrom(); if (!a) { toast('내 위치를 아직 못 받았어요 · 잠시 뒤 다시 눌러 주세요'); return true; }
       const p = C.pl, b = { q: p.q, lat: p.lat, lng: p.lng };
-      cHide(C); rt.mode = 'walk';
-      if (window.MapView && MapView.route) MapView.route({ ...a, me: true }, b, 'card');
+      // 🚇 역은 걸어가는 곳: 5km 안이면 [도보] 탭으로. 나머지는 지난번에 쓴 탭
+      const mode = C.s && Math.hypot((p.lng - a.lng) * 88.2, (p.lat - a.lat) * 111.32) <= 5 ? 'walk' : '';
+      cHide(C);
+      if (window.MapView && MapView.route) MapView.route({ ...a, me: true }, b, 'card', mode);
     }
     else if (k === 'cpx' && C.pl) cCopy(`${C.pl.lat.toFixed(5)}, ${C.pl.lng.toFixed(5)}`, '좌표를 복사했어요');
     else if (k === 'cpa' && C.pl) { const a = C.pl.road || C.pl.jib; if (a) cCopy(a, '주소를 복사했어요'); else cCopy(`${C.pl.lat.toFixed(5)}, ${C.pl.lng.toFixed(5)}`, '주소가 없어 좌표를 복사했어요'); }
@@ -3550,6 +3544,8 @@
     sw: RT_SV + '<path d="M7 4v15M3.5 7.5 7 4l3.5 3.5M17 20V5M13.5 16.5 17 20l3.5-3.5"/></svg>',
   };
   const RT_COL = { car: '#1f6feb', walk: '#ff6a00' };
+  // [경로 안내] 그림 (길 표지판: 마름모 안 꺾인 화살표)
+  const RT_GO_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 21.2 12 12 21.2 2.8 12z"/><path d="M9.5 15v-3.2h5"/><path d="m12.6 9.2 2.4 2.6-2.4 2.6"/></svg>';
   // 도보 안내 종류 그림 (TMAP): 횡단보도 · 육교 · 지하보도 · 계단 · 경사로 · 엘리베이터
   const rtWk = (b, t) => `<svg class="rt-wk" viewBox="0 0 20 20" aria-label="${t}"><rect width="20" height="20" rx="5" fill="#1b1f24"/>${b}</svg>`;
   const RT_WK = {
@@ -3636,7 +3632,7 @@
     if (rt.mode === 'car' && !rt.fol) { rtPaint(); rtDraw(true); }
   }
   function rtClear() { rt.ov.forEach(o => o.setMap(null)); rt.ov = []; }
-  // 지도에 경로선: 다른 경로는 회색(누르면 그 경로), 고른 경로는 흰 테두리 + 색 선. fit: 고른 경로가 다 보이게 (아래 길찾기 화면·위 도구 줄을 피해서)
+  // 지도에 경로선: 다른 경로는 회색(누르면 그 경로), 고른 경로는 흰 테두리 + 색 선. fit: 보이는 경로가 다 들어오게 (아래 길찾기 화면·위 도구 줄을 피해서)
   function rtDraw(fit) {
     rtClear(); if (!rt.on || !kk.map) return;
     const K = window.kakao.maps, ll = p => new K.LatLng(p[0], p[1]), d = rt[rt.mode], bd = new K.LatLngBounds();
@@ -3645,7 +3641,8 @@
       const add = o => { o.setMap(kk.map); rt.ov.push(o); return o; };
       if (!rt.fol) rtVis(d).forEach((x, i) => {
         if (i === d.sel) return;
-        const pl = add(new K.Polyline({ path: x.pts.map(ll), strokeWeight: 6, strokeColor: '#8a94a6', strokeOpacity: 0.7, zIndex: 1 }));
+        const pa = x.pts.map(ll); pa.forEach(p => bd.extend(p));
+        const pl = add(new K.Polyline({ path: pa, strokeWeight: 6, strokeColor: '#8a94a6', strokeOpacity: 0.7, zIndex: 1 }));
         K.event.addListener(pl, 'click', () => rtSel(i));
       });
       const x = d.list[d.sel], path = x.pts.map(ll);
@@ -3660,7 +3657,26 @@
   }
   function rtSel(i) {
     const d = rt[rt.mode]; if (!d || d.st !== 'ok' || !d.list[i]) return;
-    d.sel = i; rtPaint(); rtDraw(true);
+    d.sel = i; rtPaint(); rtDraw(false); // 지도는 움직이지 않음 (2026-12-10)
+  }
+  // 🚗 길찾기 자동차 경로를 세로 목록으로 (2026-12-10 · 장소 카드에 있던 모양): 시간(+더 걸리는 분) · 회사 그림 · N사 추천 · 이름표 / 거리 · 통행료 · 지나는 길
+  //   시간·거리·통행료가 거의 같은 경로(카카오 추천 = 최단 시간 등)는 한 줄로 묶고 이름표만 붙임. 줄을 누르면 그 경로(묶인 줄은 첫 경로)
+  function rtCarRows(d, vis, sic, nk) {
+    const rows = [];
+    vis.forEach((y, i) => {
+      const tg = (y.tags && y.tags.length ? y.tags : [y.tag]).map(t => CAR_TAG[t] || t);
+      const r = rows.find(z => Math.abs(z.x.min - y.min) < 0.6 && Math.abs(z.x.km - y.km) < Math.max(0.3, y.km * 0.01) && z.x.toll === y.toll);
+      if (r) { r.ii.push(i); tg.forEach(t => { if (!r.tags.includes(t)) r.tags.push(t); }); (y.src || []).forEach(s => { if (!r.src.includes(s)) r.src.push(s); }); (y.rec || []).forEach(s => { if (!r.rec.includes(s)) r.rec.push(s); }); }
+      else rows.push({ i, ii: [i], x: y, tags: tg, src: [...(y.src || [])], rec: [...(y.rec || [])] });
+    });
+    const rm = m => Math.max(1, Math.round(m)), fast = Math.min(...rows.map(r => rm(r.x.min)));
+    const rs = n => String(n).replace(/\s*\(.*\)\s*$/, '').replace(/고속도로지선$/, '지선').replace(/고속화도로$/, '고속화').replace(/고속도로$/, '') || n;
+    return `<div class="pc-cars rt-cars">${rows.map(r => {
+      const x = r.x, df = rm(x.min) - fast, rd = (x.roads || []).map(rs).join(' → ');
+      return `<button type="button" class="pc-car rt-car${r.ii.includes(d.sel) ? ' on' : ''}" data-rs="${r.i}"><span class="t">${escH(rtFm(x.min))}${df >= 1 ? `<em>+${escH(rtFm(df))}</em>` : ''}</span>`
+        + `<span class="tg">${sic({ src: r.src })}${r.rec.length >= 2 ? `<i class="rc">${r.rec.length}사 추천</i>` : ''}${r.tags.map((t, i) => `<i${i || /^(추천|TMAP 추천|네이버 추천)$/.test(t) ? '' : ' class="o"'}>${escH(t)}</i>`).join('')}</span>`
+        + `<span class="m">${fmtKm(x.km)}km · ${x.toll ? '통행료 ' + Number(x.toll).toLocaleString() + '원' : '통행료 없음'}${rd ? ' · ' + escH(rd) : ''}</span></button>`;
+    }).join('')}</div>`;
   }
   function rtPaint() {
     const el = rtEl(); if (!rt.on) { el.hidden = true; return; }
@@ -3691,12 +3707,14 @@
       const tb = `<div class="rt-tb">${vis.map((y, i) => `<button data-rs="${i}" class="${i === d.sel ? 'on' : ''}"><b>${sic(y)}${escH(y.tag)}</b>${rc(y)}<span>${rtFm(y.min)}</span><small>${car ? fmtKm(y.km) + 'km' : rtDist(y.m)}</small></button>`).join('')}</div>`
         + (d.list.note ? `<div class="ln"><small>${escH(d.list.note)}</small></div>` : '')
         + (car && d.list.bt && nk && nk.basisTxt ? `<div class="pc-basis">${escH(nk.basisTxt(d.list.bt, d.list.tt))}</div>` : '') + more;
-      if (car) bd = tb + `<div class="ln">${rtFm(x.min)} <small>· ${fmtKm(x.km)}km · ${x.toll ? `통행료 ${Number(x.toll).toLocaleString()}원` : '통행료 없음'} · ${rtArr(x.min)}</small></div>`
-        + (x.roads && x.roads.length ? `<span class="ad">${escH(x.roads.join(' → '))}</span>` : '') + (nk && nk.carLinks ? nk.carLinks(rt.a, rt.b) : '');
+      if (car) bd = rtCarRows(d, vis, sic, nk) + (d.list.note ? `<div class="ln"><small>${escH(d.list.note)}</small></div>` : '')
+        + (d.list.bt && nk && nk.basisTxt ? `<div class="pc-basis">${escH(nk.basisTxt(d.list.bt, d.list.tt))}</div>` : '') + more
+        + `<div class="ln">${rtFm(x.min)} <small>· ${fmtKm(x.km)}km · ${x.toll ? `통행료 ${Number(x.toll).toLocaleString()}원` : '통행료 없음'} · ${rtArr(x.min)}</small></div>`
+        + (nk && nk.carLinks ? nk.carLinks(rt.a, rt.b) : '');
       else {
         big = true;
         bd = tb + `<div class="ln">${rtFm(x.min)} <small>· ${rtDist(x.m)} · ${rtArr(x.min)}</small></div>`
-          + `<button class="rt-fl" data-rt="fol">${RT_IC.walk}<span>지도로 따라가기</span></button>` + (nk && nk.walkLinks ? nk.walkLinks(rt.a, rt.b) : '')
+          + `<button class="rt-fl" data-rt="fol">${RT_IC.walk}<span>지도로 따라가기</span></button>`
           + `<ol class="rt-st">${x.steps.map((s, i) => `<li data-rst="${i}"><i>${i + 1}</i><span>${s.k && RT_WK[s.k] ? RT_WK[s.k] : ''}${escH(s.g || '이동')}</span><small>${s.m >= 1 ? rtDist(s.m) : ''}</small></li>`).join('')}</ol>`;
       }
     }
@@ -3711,7 +3729,7 @@
     const s = e.target.closest('[data-ksort],[data-kmore]');
     if (s) { const b = rt.bus; if (b && b.st === 'ok') { if (s.dataset.ksort) b.so = kk.so = s.dataset.ksort; else b.open = !b.open; rtPaint(); } return true; }
     const kr = e.target.closest('[data-pcb="kre"]'); if (kr) { rt.bus = null; rtLoad('bus'); return true; } // 🚏 운행 종료 → 경로 다시 찾기
-    const m = e.target.closest('[data-rm]'); if (m) { if (m.dataset.rm !== rt.mode) rtMode(m.dataset.rm); return true; }
+    const m = e.target.closest('[data-rm]'); if (m) { try { localStorage.setItem('mv.rtMode', m.dataset.rm); } catch {} rt.mode0 = m.dataset.rm; if (m.dataset.rm !== rt.mode) rtMode(m.dataset.rm); return true; }
     const sb = e.target.closest('[data-rs]'); if (sb) { rtSel(+sb.dataset.rs); return true; }
     const st = e.target.closest('[data-rst]');
     if (st) { const d = rt.walk, s2 = d && d.st === 'ok' && d.list[d.sel].steps[+st.dataset.rst]; if (s2 && isFinite(s2.lat)) { kk.follow = false; kk.map.setLevel(2); kk.map.panTo(new window.kakao.maps.LatLng(s2.lat, s2.lng)); } return true; }
@@ -4923,7 +4941,8 @@
     route(a, b, src = 'search', mode) {
       if (!built) return;
       rt.src = src;
-      if (mode === 'walk' || mode === 'car' || mode === 'bus') rt.mode = mode;
+      // 탭: 정해 주면 그 탭(역·정류장 → 도보), 아니면 지난번에 누른 탭
+      rt.mode = mode === 'walk' || mode === 'car' || mode === 'bus' ? mode : rt.mode0 || rt.mode;
       const t0 = Date.now(), more = () => Date.now() - t0 < 8000;
       const go = () => {
         if (!mapShown) { if (more()) setTimeout(go, 250); return; } // 검색 창을 닫는 사이 지도가 잠깐 쉬고 있을 수 있음

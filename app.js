@@ -6305,17 +6305,11 @@
   wakeOn();
 
   // ---------- 🧭 길찾기 버튼 (네비 오더): 켜 둔 앱만 보임. 묶음(자동차·대중교통·도보)마다 하나는 남김 ----------
-  const NAV_GROUPS = [['kakao', 'naver', 'tmap'], ['kakaobus', 'naverbus'], ['kakaowalk', 'naverwalk']];
-  // 처음 켜 둘 것: 모두 (도보만 네이버도보 하나, 카카오도보는 설정에서 켬)
-  const NAV_DEF = NAV_GROUPS.flat().filter(k => k !== 'kakaowalk');
+  // (2026-12-10) 도보 묶음(카카오도보·네이버도보)은 뺌: 걷는 길은 우리 [도보 바로안내]로
+  const NAV_GROUPS = [['kakao', 'naver', 'tmap'], ['kakaobus', 'naverbus']];
+  const NAV_DEF = NAV_GROUPS.flat(); // 처음 켜 둘 것: 모두
   const navApps = new Set(store.get('ui.navApps', NAV_DEF, v => Array.isArray(v)));
-  // 휴대폰마다 한 번만: 도보 묶음이 처음 생길 때 카카오도보도 저절로 켜졌던 것을 끄고 네이버도보만 (그 뒤로는 설정에서 고른 대로)
-  //   (store.get은 '1'을 숫자 1로 읽어서 글자 그대로 읽는 store.str로 비교)
-  if (store.str('ui.navWalk.v2') !== '1') {
-    navApps.delete('kakaowalk'); navApps.add('naverwalk');
-    store.set('ui.navApps', [...navApps]); store.set('ui.navWalk.v2', '1');
-  }
-  // 저장값이 이상해서 한 묶음이 다 꺼져 있으면 그 묶음은 처음 값으로 (도보는 네이버도보)
+  // 저장값이 이상해서 한 묶음이 다 꺼져 있으면 그 묶음은 처음 값으로
   NAV_GROUPS.forEach(g => { if (!g.some(k => navApps.has(k))) g.filter(k => NAV_DEF.includes(k)).forEach(k => navApps.add(k)); });
   const navOn = k => navApps.has(k);
   const paintNav = () => $$('#navSet [data-nav]').forEach(b => b.classList.toggle('on', navOn(b.dataset.nav)));
@@ -8496,6 +8490,22 @@
     try { await ordTollFix(a, b, alts); } catch {} // 💴 통행료는 네이버(안 되면 카카오) (2026-12-09)
     return { ...alts[0], alts };
   }
+  // 📋 오더 자동차 구간 (2026-12-10): 지도 길찾기·장소 카드와 같은 3사(카카오·TMAP·네이버) → 추천이 가장 많이 겹치는 길 1개만
+  //   (그 줄 = 길찾기 화면 1순위와 같은 내용: 시간·거리·통행료·지나는 길·회사 그림·N사 추천·이름표)
+  //   출발 시각을 정한 구간(미래 출발)은 TMAP·네이버가 미래 시각 경로를 주지 않아서 카카오로 찾고 1개만
+  //   오더 기억(저장)이 커지지 않게 지도 선 좌표는 빼고 둠
+  const RT_TAGNM = { 최단시간: '최단 시간', 최단거리: '최단 거리', 무료도로: '무료 도로', TMAP: 'TMAP 추천', 네이버: '네이버 추천' };
+  async function ordCarTop(a, b, dep) {
+    if (dep) { const { alts, ...one } = await ordCar(a, b, dep); return one; }
+    const L = await rtCar(a, b), x = L[0];
+    const tags = [], src = [], rec = [];
+    L.filter(y => y === x || (Math.abs(y.min - x.min) < 0.6 && Math.abs(y.km - x.km) < Math.max(0.3, x.km * 0.01) && y.toll === x.toll)).forEach(y => {
+      const t = RT_TAGNM[y.tag] || y.tag; if (!tags.includes(t)) tags.push(t);
+      (y.src || []).forEach(s => { if (!src.includes(s)) src.push(s); });
+      (y.rec || []).forEach(s => { if (!rec.includes(s)) rec.push(s); });
+    });
+    return { min: x.min, km: x.km, toll: x.toll, roads: x.roads || [], tags, src, rec };
+  }
   // 오더 길찾기 통행료를 네이버로: 네이버 추천 길과 같은 길이면 그 통행료, 다르면 그 길 위 점을 경유지로 네이버에 다시 물음. 안 되면 카카오 그대로
   async function ordTollFix(a, b, alts) {
     if (!alts.some(x => x.toll > 0) || !nvOk()) return; // 다 무료면 그대로
@@ -8678,7 +8688,7 @@
           }
           // 새로 받는 동안 예전 시간은 그대로 보여 줌 (prev)
           const rec = { st: 'load', t: Date.now(), prev: old && old.data && old.st === 'ok' ? { data: old.data, t: old.t } : null }; ord.legs.set(k, rec);
-          jobs.push((L.kind === 'car' ? ordCar(L.a, L.b, L.dep) : ordBus(L.a, L.b))
+          jobs.push((L.kind === 'car' ? ordCarTop(L.a, L.b, L.dep) : ordBus(L.a, L.b))
             .then(d => { rec.st = d.nokey ? 'nokey' : 'ok'; rec.data = d; if (!d.nokey) (L.kind === 'bus' ? busCacheSet : carCacheSet)(k, d); }, e => { rec.st = 'err'; rec.err = e.message; })
             .finally(() => { rec.t = Date.now(); ordPaintSoon(); }));
         }
@@ -8723,15 +8733,49 @@
   }
   // 목적지만 주는 길찾기 [카카오][네이버][티맵]: 충전소·휴게소 창 (출발 = 지금 내 위치. 카카오·네이버는 앱이 내 위치에서 출발,
   //   티맵은 지도가 아는 내 위치가 있으면 그 자리를 출발로). ⚙ '🧭 길찾기 버튼'에서 켜 둔 자동차 앱만 (다 꺼 두었으면 셋 다)
+  //   (2026-12-10) [경로 안내] 하나 → 지도 길찾기 화면 (빙구네비 안내 중이면 [빙구네비]: 그곳으로 안내를 바로 바꿈)
   function destLinksHtml(b) {
-    const andr = /Android/i.test(navigator.userAgent);
-    const it = (scheme, pkg, q) => andr ? `intent://${q}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=${pkg};end` : `${scheme}://${q}`;
-    const me = window.MapView && MapView.myPos ? MapView.myPos() : null;
-    const tm = me ? tmapLink({ q: '내 위치', ...me }, b) : it('tmap', 'com.skt.tmap.ku', `route?goalname=${encodeURIComponent(ordShort(b.q))}&goalx=${b.lng}&goaly=${b.lat}`);
-    const all = [['kakao', '카카오', 'ka', it('kakaomap', 'net.daum.android.map', `route?ep=${b.lat},${b.lng}&by=CAR`)], ['naver', '네이버', 'nv', naverLink('car', null, b)], ['tmap', '티맵', 'tm', tm]];
-    let on = all.filter(x => navOn(x[0])); if (!on.length) on = all;
-    return `<div class="ord-as rs-go"><span class="rs-gol">🧭 길찾기</span>${hjBtn(b)}${on.map(x => `<a class="ord-a ${x[2]}" href="${esc(x[3])}">${x[1]}</a>`).join('')}</div>`;
+    return `<div class="ord-as rs-go">${hjGuidingNow() ? hjBtn(b) : rtGoBtn(b)}</div>`;
   }
+  // [경로 안내] 버튼: 누르면 내 위치 → b 길찾기 화면 (지도 탭 카카오 지도). walk: 5km 안이면 [도보] 탭으로 (🚏 정류장)
+  const RT_GO_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 21.2 12 12 21.2 2.8 12z"/><path d="M9.5 15v-3.2h5"/><path d="m12.6 9.2 2.4 2.6-2.4 2.6"/></svg>';
+  const rtGoBtn = (b, walk) => b && isFinite(+b.lat) && isFinite(+b.lng) ? `<button type="button" class="rt-go2" data-rtgo data-q="${esc(ordShort(b.q || '') || '목적지')}" data-lat="${+b.lat}" data-lng="${+b.lng}"${walk ? ' data-walk' : ''}>${RT_GO_SVG}<span>경로 안내</span></button>` : '';
+  // 🧭 빙구네비가 경로 안내 중(목적지·경로를 고르는 중 포함)인가
+  const hjGuidingNow = () => { try { return !!(hj.on && (hj.r || hj.dest || hj.picking)); } catch { return false; } }; // 앱 시작 중(hj 만들기 전)에 그려도 괜찮게
+  // 지금 내 위치: 지도가 아는 곳 → 없으면 네비가 받은 곳
+  function rtMyPos() {
+    let me = window.MapView && MapView.myPos ? MapView.myPos() : null;
+    if (!me && hj.on) { const f = hj.fix || hj.pos; if (f && isFinite(f.lat) && isFinite(f.lng)) me = { lat: f.lat, lng: f.lng }; }
+    return me;
+  }
+  // 지도 탭 카카오 지도에서 a → b 길찾기 화면 열기 (mode: 'walk' 등, 비우면 지난번 탭). 열려 있던 창(정류장 카드·검색 창·휴게소 창)은 닫음
+  //   어디서 눌렀든(휴게소·교통·오더·네비 검색) 위 메뉴 [지도]와 같은 화면으로 감
+  async function rtGoMap(a, b, mode) {
+    if (hjGuidingNow() && !confirm('빙구네비 안내를 끝내고 길찾기 화면으로 갈까요?')) return;
+    if (tpShown()) tpClose(); oshClose(); if (mapSheet.el) mapSheetClose();
+    if (state.mode === 'bb' && !(await bbLeaveOk())) return; // 🎥 블박 녹화 중이면 위 [지도] 버튼처럼 먼저 물어봄
+    if (!navNear) { navKind = 'map'; try { await hjNearMap(''); } catch {} } // 네비는 여기서 닫힘
+    else if (hj.on) hjEnd();
+    const go = () => MapView.route(a, b, 'card', mode);
+    if (window.MapView && MapView.route) go(); else loadMapFiles().then(() => window.MapView && MapView.route && go());
+  }
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('[data-rtgo]'); if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    const me = rtMyPos(); if (!me) { vcToast('내 위치를 아직 못 받았어요 · 잠시 뒤 다시 눌러 주세요'); return; }
+    const b = { q: t.dataset.q, lat: +t.dataset.lat, lng: +t.dataset.lng };
+    const walk = t.dataset.walk != null && kmBetween(me.lat, me.lng, b.lat, b.lng) <= 5;
+    rtGoMap({ q: '내 위치', lat: me.lat, lng: me.lng, me: true }, b, walk ? 'walk' : '');
+  }, true);
+  // [도보 바로안내] (대중교통 결과의 걷는 구간 · 오더의 걷는 구간): 그 구간 출발 → 도착 도보 길찾기. 출발을 모르면 내 위치에서
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('[data-wkgo]'); if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    const d = t.dataset, me = rtMyPos();
+    const a = d.fla ? { q: d.fq, lat: +d.fla, lng: +d.flo } : me ? { q: '내 위치', lat: me.lat, lng: me.lng, me: true } : null;
+    if (!a) { vcToast('내 위치를 아직 못 받았어요 · 잠시 뒤 다시 눌러 주세요'); return; }
+    rtGoMap(a, { q: d.tq, lat: +d.tla, lng: +d.tlo }, 'walk');
+  }, true);
   // ---------- 💊 약국 영업시간: 국립중앙의료원 '전국 약국 정보 조회 서비스' (공공데이터포털, 날씨와 같은 인증키) ----------
   //   공공데이터포털에서 이 서비스 활용신청을 해야 받아짐 (안 되어 있으면 'noauth' → 카드에 안내). 답은 XML
   const PHARM_API = 'https://apis.data.go.kr/B552657/ErmctInsttInfoInqireService/';
@@ -8833,14 +8877,9 @@
     car: (a, b) => ordCar(a, b),
     bus: (a, b) => ordBus(a, b),
     fmtMin,
-    links(a, b) {
-      const h = mapLinks('car', a, b), w = [];
-      // 🚶 도보 버튼(카카오 도보 · 네이버 도보)은 직선 5km 안일 때만 (2026-12-10 · 지도의 [도보 바로안내]와 같은 기준)
-      if (a && b && isFinite(a.lat) && isFinite(b.lat) && kmBetween(a.lat, a.lng, b.lat, b.lng) > 5) return h;
-      if (navOn('kakaowalk')) w.push(`<a class="ord-a wk ka" href="${esc(kakaoWalkLink(a, b))}">카카오 도보</a>`);
-      if (navOn('naverwalk')) w.push(`<a class="ord-a nv wk" href="${esc(naverLink('walk', a, b))}">네이버 도보</a>`);
-      return w.length ? h.replace(/<\/div>$/, w.join('') + '</div>') : h;
-    },
+    links: (a, b) => mapLinks('car', a, b), // (2026-12-10) 카카오 도보 · 네이버 도보는 뺌 → 우리 [도보 바로안내]
+    guiding: () => hjGuidingNow(), // 🧭 빙구네비 안내 중 (카드에 [경로 안내] 대신 [빙구네비])
+    hjBtn: b => hjBtn(b),
     // 🚌 받은 대중교통 경로를 네비 사이 구간과 똑같은 모양으로: [추천|최소시간|최소환승|최소걷기] + 시간·환승·요금·도보 + 색 막대 + 단계(정류장 번호·출구·도보 버튼) + 다른 경로
     // v = { paths, so: 정렬, open: 다른 경로 펼침 }, dest = { name, pt }. 누르는 버튼: data-ksort="time" / data-kmore
     busHtml(v, dest) {
@@ -8864,12 +8903,10 @@
     rtCar: (a, b) => rtCar(a, b),
     rtCarX: (a, b) => rtCarX(a, b), // 더 보기: TMAP 최소 시간 · 네이버 빠른 길 (장소 카드)
     rtCarMore: (a, b, list) => rtCarMore(a, b, list), // 더 보기 (지도 길찾기 자동차 칸)
-    basisTxt: (bt, tt) => rtBasisTxt(bt, tt), // '시간 카카오 · 통행료 네이버 기준' (2026-12-09)
+    // (2026-12-10) '시간 카카오 · 통행료 네이버 기준' 줄은 안 보임 (basisTxt를 넘기지 않음)
     rtWalk: (a, b) => rtWalk(a, b),
     carLinks: (a, b) => mapLinks('car', a, b).replace(/<a class="ord-a nv pub"[^>]*>[^<]*<\/a>/, ''), // 빙구네비 · 카카오 · 네이버 · 티맵 (⚙ 길찾기 버튼에서 켠 것 · 대중교통 버튼은 빼고)
     busLinks: (a, b) => mapLinks('bus', a, b), // 카카오대중교통 · 네이버대중교통
-    // 도보 앱 버튼은 늘 둘 다. 출발이 내 위치면 앱이 지금 위치에서 출발하게 비워서 넘김
-    walkLinks: (a, b) => `<div class="ord-as"><a class="ord-a wk ka" href="${esc(kakaoWalkLink(a.me ? null : a, b))}">카카오맵 도보</a><a class="ord-a nv wk" href="${esc(naverLink('walk', a.me ? null : a, b))}">네이버 도보</a></div>`,
     rtEdit: () => oshOpenMap(), // [바꾸기]: 출발지·도착지 칸이 있는 검색 창
     rtSync: (a, b) => { rtSt.from = a; rtSt.to = b; }, // 길찾기 화면에서 ⇅ 바꾸기 · 내 위치에서 다시 찾기
     srcIc: src => srcIc(src), // 경로 출처 그림 (카카오 · TMAP)
@@ -9055,7 +9092,10 @@
     tmap: '<svg class="src-ic" viewBox="0 0 16 16" aria-label="TMAP"><defs><linearGradient id="srcTmG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff2d78"/><stop offset=".55" stop-color="#8a3ffc"/><stop offset="1" stop-color="#2f7bff"/></linearGradient></defs><rect width="16" height="16" rx="4" fill="url(#srcTmG)"/><path d="M3.8 4.2h8.4v2.3H9.3V12.4H6.7V6.5H3.8z" fill="#fff"/></svg>',
     naver: '<svg class="src-ic" viewBox="0 0 16 16" aria-label="네이버"><rect width="16" height="16" rx="4" fill="#03c75a"/><path d="M4.3 4h2.6l2.3 3.5V4h2.5v8H9.1L6.8 8.5V12H4.3z" fill="#fff"/></svg>',
   };
-  const srcIc = src => `<span class="src-ics">${(src || []).map(s => SRC_IC[s] || '').join('')}</span>`;
+  // TMAP 그림의 색 그라데이션 id는 그릴 때마다 새로 (2026-12-10): 같은 id가 여럿이면 숨은 카드 안의 첫 것을 따라가서
+  //   길찾기 화면의 T 그림이 하얗게 비어 보였음
+  let srcIcN = 0;
+  const srcIc = src => `<span class="src-ics">${(src || []).map(s => { const h = SRC_IC[s] || ''; if (s !== 'tmap') return h; const id = 'srcTmG' + (++srcIcN); return h.replace('id="srcTmG"', `id="${id}"`).replace('url(#srcTmG)', `url(#${id})`); }).join('')}</span>`;
   // 지도 길찾기 경로 둘이 같은 길인가 (A의 점 20개가 모두 B 선에서 80m 안 · 거리 차이 2% 안)
   function rtSame(A, B) {
     if (Math.abs(A.km - B.km) > Math.max(0.4, A.km * 0.02)) return false;
@@ -14425,15 +14465,13 @@
     else if (s.st === 'err') v = `<span class="err">⚠ ${esc(s.err)}</span>${retryBtn(k)}`;
     else if (!shown) v = depTxt ? `${depTxt}으로 계산 중…` : '자동차 시간 계산 중…';
     else {
-      const d = shown.data, alts = d.alts || [d];
+      const d = shown.data;
       // 시간 바로 뒤: 언제 기준인지 + ↻ (이 구간만 새로)
       const age = shown.busy ? '새로 받는 중…' : depTxt || (x => x === '방금' ? '지금 기준' : x + ' 기준')(agoTxt(shown.t));
-      v = `<b>${fmtMin(d.min)}</b> <span class="age">${age}</span>${shown.busy ? '' : `<button class="car-re" data-carre="${esc(k)}" aria-label="이 구간 새로고침">↻</button>`}`
-        + `<span class="rd">${kmTxt(d.km)}${d.toll ? ` · 통행료 ${d.toll.toLocaleString()}원` : ''}</span>${d.roads && d.roads.length ? `<span class="rd">${esc(d.roads.join(' → '))}</span>` : ''}`;
-      if (alts.length > 1) {
-        const open = ord.more.has(k);
-        more = (open ? alts.slice(1).map((x, i) => altHtml(x, d, i)).join('') : '') + `<button class="ord-more" data-more="${esc(k)}">${open ? '접기 ▴' : `다른 길 ${alts.length - 1}개 ▾`}</button>`;
-      }
+      // (2026-12-10) 3사 추천이 가장 많은 길 1개만: 회사 그림 · N사 추천 · 이름표 (예전에 받아 둔 카카오 결과는 이름표 없이). '다른 길'은 지도 길찾기 화면에서
+      const tg = d.src ? `<span class="tg">${d.src.some(s => s !== 'kakao') ? srcIc(d.src) : ''}${d.rec && d.rec.length >= 2 ? `<i class="rc">${d.rec.length}사 추천</i>` : ''}${(d.tags || []).map((t, i) => `<i${i || /^(추천|TMAP 추천|네이버 추천)$/.test(t) ? '' : ' class="o"'}>${esc(t)}</i>`).join('')}</span>` : '';
+      v = `<b>${fmtMin(d.min)}</b> <span class="age">${age}</span>${shown.busy ? '' : `<button class="car-re" data-carre="${esc(k)}" aria-label="이 구간 새로고침">↻</button>`}${tg}`
+        + `<span class="rd">${kmTxt(d.km)} · ${d.toll ? `통행료 ${d.toll.toLocaleString()}원` : '통행료 없음'}</span>${d.roads && d.roads.length ? `<span class="rd">${esc(d.roads.join(' → '))}</span>` : ''}`;
     }
     return `<div class="ord-leg"><span class="car-ic">🚗</span><div class="v">${v}</div>${k ? mapLinks('car', a, b) : ''}</div>${more}`;
   }
@@ -14497,9 +14535,10 @@
       txt = `${outOf}${esc(dest ? dest.name : '도착지')}까지 걸어서 ${s.min}분${dist}`;
       if (dest && dest.pt && dest.pt.st === 'ok') to = dest.pt;
     }
-    // ⚙ 설정 '🧭 길찾기 버튼' 도보 줄에서 켜 둔 것만: [카카오 도보] [네이버 도보]
-    const btns = !to ? '' : (navOn('kakaowalk') ? `<a class="ord-a wk ka" href="${esc(kakaoWalkLink(from, to))}">카카오 도보</a>` : '')
-      + (navOn('naverwalk') ? `<a class="ord-a nv wk" href="${esc(naverLink('walk', from, to))}">네이버 도보</a>` : '');
+    // (2026-12-10) 카카오 도보·네이버 도보 대신 우리 [도보 바로안내]: 이 걷는 구간 출발 → 도착 (출발을 모르면 내 위치에서)
+    if (!from && prev && prev.qx && prev.qy && !(next && prev.t === 1 && next.t === 1 && prev.to === next.from)) from = { q: prev.t === 1 ? stnName(prev.to) : prev.to, lat: prev.qy, lng: prev.qx }; // 내린 곳
+    const btns = !to ? '' : `<button type="button" class="ord-a wk wkgo" data-wkgo data-tq="${esc(ordShort(to.q || '') || '도착지')}" data-tla="${+to.lat}" data-tlo="${+to.lng}"`
+      + (from ? ` data-fq="${esc(ordShort(from.q || '') || '출발지')}" data-fla="${+from.lat}" data-flo="${+from.lng}"` : '') + '>도보 바로안내</button>';
     return `<li class="walk"><span class="si" style="background:var(--panel2)">🚶</span><span>${txt}</span>${btns ? `<span class="wkbs">${btns}</span>` : ''}</li>`;
   }
   // 탈 것 색: 지하철은 노선 색, 나머지는 종류별 색
@@ -15269,26 +15308,6 @@
     const bi = b ? b.map(y => [y.no ? y.no.replace(/\D/g, '').slice(-4) : '', y.cg].filter(Boolean).join(' ')).filter(Boolean).join(' · ') : '';
     return `<li class="${cls}">${b ? `<span class="tp-b">🚌</span>` : ''}${esc(x.n || x)}${m && m.txt ? ` <small>${m.txt}</small>` : ''}${b ? ` <small class="tp-bi">${b.length > 1 ? b.length + '대 ' : ''}${esc(bi)}</small>` : ''}</li>`;
   }).join('')}</ol>`;
-  // 🚏 정류장 카드 맨 아래 [도보 바로안내] (2026-12-10): 지도가 아는 내 위치에서 직선 5km 안일 때만 (지도 장소 카드와 같은 기준)
-  //   누르면 카드를 닫고 지도 길찾기 화면을 [도보]로 (TMAP 보행자 · 🚶 지도로 따라가기)
-  const stWalkMe = stop => {
-    // 내 위치: 지도가 아는 곳 → 없으면 🧭 네비가 받은 곳 (네비 주변 찾기 목록에서 열었을 때)
-    let me = window.MapView && MapView.myPos ? MapView.myPos() : null;
-    if (!me && hj.on) { const f = hj.fix || hj.pos; if (f && isFinite(f.lat) && isFinite(f.lng)) me = { lat: f.lat, lng: f.lng }; }
-    return me && isFinite(+stop.lat) && isFinite(+stop.lng) && kmBetween(me.lat, me.lng, +stop.lat, +stop.lng) <= 5 ? me : null;
-  };
-  const stWalkBtn = stop => stWalkMe(stop) ? '<button type="button" class="ord-a wkme tp-walk" data-tpwalk>도보 바로안내</button>' : '';
-  //   지도 🔍 검색 · 🧭 네비 🔍 검색 어디서 열었든 같음: 검색 창을 닫고, 네비 메뉴만 열어 둔 상태면 네비도 닫고 지도 탭으로
-  //   (안내 중이면 끝낼지 먼저 물어봄)
-  async function stWalkGo(stop) {
-    const me = stWalkMe(stop); if (!me || !window.MapView || !MapView.route) return;
-    if (hj.on && (hj.dest || hj.r || hj.picking) && !confirm('빙구네비 안내를 끝내고 도보 바로안내로 갈까요?')) return;
-    tpClose(); oshClose();
-    if (state.mode === 'bb' && !(await bbLeaveOk())) return; // 🎥 블박 녹화 중이면 위 [지도] 버튼처럼 먼저 물어봄
-    if (!navNear) { navKind = 'map'; try { await hjNearMap(''); } catch {} } // 위 메뉴 [지도]와 같은 카카오 지도 화면 (네비는 여기서 닫힘)
-    else if (hj.on) hjEnd();
-    MapView.route({ q: '내 위치', lat: me.lat, lng: me.lng, me: true }, { q: stop.name, lat: +stop.lat, lng: +stop.lng }, 'card', 'walk');
-  }
   // ---------- 🚏 정류장 카드: 이 정류장에 서는 버스 · 버스마다 도착 3줄 ----------
   function stCardOpen(stop) {
     const v = {
@@ -15306,19 +15325,20 @@
       html: () => {
         const nx = v.routes && (v.routes.find(r => r.nx) || {}).nx;
         let h = `<div class="tp-sub">${stop.no ? `정류장 번호 <b>${esc(stop.no)}</b> · ` : ''}${stop.m != null ? stDist(stop.m) : ''}${nx ? ` · 다음 정류장 <b>${esc(nx)}</b>` : ''}</div>`;
-        h += `<div class="tp-acts">${hjBtn({ q: stop.name, lat: stop.lat, lng: stop.lng })}<button type="button" class="btn small" data-tprv>👁 로드뷰</button></div>`;
-        if (!v.routes) return h + (v.err ? `<div class="tp-none">⚠ ${esc(v.err)}</div>` : '<div class="tp-none">도착 정보 받는 중…</div>') + stWalkBtn(stop);
-        if (!v.routes.length) return h + '<div class="tp-none">지금 이 정류장으로 오는 버스 정보가 없어요</div>' + tpAge(v.got) + stWalkBtn(stop);
+        // (2026-12-10) [경로 안내] (5km 안이면 도보 탭) · 빙구네비 안내 중이면 [빙구네비]
+        const sp = { q: stop.name, lat: stop.lat, lng: stop.lng };
+        h += `<div class="tp-acts">${hjGuidingNow() ? hjBtn(sp) : rtGoBtn(sp, true)}<button type="button" class="btn small" data-tprv>👁 로드뷰</button></div>`;
+        if (!v.routes) return h + (v.err ? `<div class="tp-none">⚠ ${esc(v.err)}</div>` : '<div class="tp-none">도착 정보 받는 중…</div>');
+        if (!v.routes.length) return h + '<div class="tp-none">지금 이 정류장으로 오는 버스 정보가 없어요</div>' + tpAge(v.got);
         h += v.routes.map((r, i) => {
           const { show } = taShow({ arr: r.arr }, Date.now(), r.iv || 0);
           const right = r.end && !r.arr.length ? '<span class="ta"><b class="end">운행 종료</b></span>' : taLines(show, false, null);
           const sub = [r.dest ? `${r.dest} 방면` : r.b ? `${r.b} 방면` : '', r.iv ? `배차 ${r.iv}분` : ''].filter(Boolean).join(' · ');
           return `<div class="tp-row" data-str="${i}">${tpPill(r.no, stColor(r.tp))}<span class="nm">${esc(sub)}<i>›</i></span>${right}</div>`;
         }).join('');
-        return h + tpAge(v.got) + (v.err ? `<div class="tp-none">⚠ ${esc(v.err)}</div>` : '') + stWalkBtn(stop);
+        return h + tpAge(v.got) + (v.err ? `<div class="tp-none">⚠ ${esc(v.err)}</div>` : '');
       },
       click: e => {
-        if (e.target.closest('[data-tpwalk]')) { stWalkGo(stop); return; }
         const r = e.target.closest('[data-str]'); if (r && v.routes) { const rt = v.routes[+r.dataset.str]; if (rt) lpStopRoute(stop, rt); }
       },
     };
@@ -16862,7 +16882,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-236'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1209-238'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
