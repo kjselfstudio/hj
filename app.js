@@ -5512,7 +5512,7 @@
     else if ($('#sheet').classList.contains('show')) closeSheet(true);
     else if (mapSheet.el && state.mode === 'map' && $('#mapBox .mv.kkon')) { if (!mapSheetBack()) mapSheetClose(true); } // 카카오 지도 위 충전소·휴게소 카드부터 닫음 (카카오 지도는 그대로)
     else if (state.mode === 'map' && window.MapView && MapView.routeOn && MapView.routeOn()) { // 🧭 길찾기: 🚶 따라가기 → 길찾기 화면 → 지도 검색 창 (출발지·도착지 그대로) (2026-12-09)
-      const fol = MapView.routeFol(); MapView.back(); if (!fol) oshOpenMap();
+      const fol = MapView.routeFol(), fromSearch = !MapView.routeSrc || MapView.routeSrc() === 'search'; MapView.back(); if (!fol && fromSearch) oshOpenMap(); // 장소 카드 [도보 바로안내]로 열었으면 지도로만
     }
     else if (navNear && state.mode === 'map' && !mapSheet.el) { if (navKind === 'map') navNearEnd(); else navNearBack(); } // 🧭 네비 주변 찾기(카카오 지도) → 네비 검색 창 · 위 메뉴 [지도] → 그 전 화면 (교통에서 왔으면 간략 지도)
     else if (state.mode === 'map' && window.MapView && MapView.back && oshMapBack()) {} // 지도 위 노선도 창·카카오 지도 (🔍 검색에서 열었으면 검색 창으로)
@@ -8201,8 +8201,9 @@
   }
   // 캡처 한 장 → 글자 (위에서 아래로 줄마다, 줄 안에서는 왼쪽부터)
   // end: 이 시각이 지나면 다음 글자 덩어리로 넘어가지 않고 그 자리에서 멈춤 (뒤에서 계속 돌지 않게)
+  // P.cancel(): 🔧 adb [읽기 중지]를 눌렀으면 true → 다음 글자 덩어리에서 바로 멈춤
   async function padRead(P, file, onPc, end) {
-    const stop = () => { if (Date.now() > end) throw new Error('글자 읽기가 너무 오래 걸려요'); };
+    const stop = () => { if (P.cancel && P.cancel()) throw Object.assign(new Error('읽기를 멈췄어요'), { stopped: true }); if (Date.now() > end) throw new Error('글자 읽기가 너무 오래 걸려요'); };
     const img = await createImageBitmap(file);
     try {
       const boxes = await padDetect(P, img), items = [];
@@ -9318,6 +9319,7 @@
   let hjTalk = 0;
   function hjSay(text) {
     if (hj.mute || !text) return;
+    if (hj.soloU && Date.now() < hj.soloUntil) return; // 🔀 빠른 길 묻는 말이 나오는 중: 겹치지 않게 다른 안내는 건너뜀
     if (document.hidden && !hjGuiding()) return; // 앱을 내린 동안은 경로 안내 말만 (안전운전·검색 중 소리 없음)
     const ss = window.speechSynthesis; if (!ss || !window.SpeechSynthesisUtterance) return;
     try {
@@ -12241,10 +12243,32 @@
     if (g && g.type !== 101 && g.s - hj.s < 1000 || busy || hj.find || hj.ending) { hj.fastPendC = c; return; }
     hj.fastPendC = null; hj.fast = c; hj.fastAt = now; hj.fastGain = c.gain;
     const n = Math.round(c.gain / 60), el = hj.el.querySelector('.hj-fast');
-    el.innerHTML = `<div class="hj-fst">🔀 <b>${n}분</b> 빠른 길이 있어요<small>${hjClock(c.dur || c.R.dur)} 도착 · ${hjDistTxt(c.R.dist)}${c.tm ? ' · TMAP 길' : ''}</small></div><div class="hj-fsb"><button type="button" class="go" data-hjb="fastgo">바꾸기</button><button type="button" data-hjb="fastno">그대로</button></div>`;
+    const src = c.src || (c.tm ? 'tmap' : c.nv ? 'naver' : 'kakao'), nm = { kakao: '카카오', tmap: 'TMAP', naver: '네이버' }[src], say = { kakao: '카카오', tmap: '티맵', naver: '네이버' }[src];
+    const add = Math.round((c.addToll || 0) / 100) * 100, ab = Math.abs(add); // 바꾸면 더 내는(+) · 아끼는(−) 통행료 (100원 단위)
+    const tollH = add > 0 ? ` · <em class="hj-fstoll">통행료 +${ab.toLocaleString()}원</em>` : add < 0 ? ` · <em class="hj-fstoll save">통행료 ${ab.toLocaleString()}원 절약</em>` : '';
+    const tollS = add > 0 ? `통행료 ${ab}원이 추가됩니다. ` : add < 0 ? `통행료 ${ab}원이 절약됩니다. ` : '';
+    el.innerHTML = `<div class="hj-fst">${srcIc([src])}${esc(nm)}에서 <b>${n}분</b> 단축되는 길<small>${hjClock(c.dur || c.R.dur)} 도착 · ${hjDistTxt(c.R.dist)}${tollH}</small></div><div class="hj-fsb"><button type="button" class="go" data-hjb="fastgo">바꾸기</button><button type="button" data-hjb="fastno">그대로</button></div>`;
     el.hidden = false;
-    clearTimeout(hj.fastT); hj.fastT = setTimeout(() => hjFastClose(), 15000);
-    hjSay(`${n}분 빠른 길이 있습니다. 바꾸려면 화면의 바꾸기를 누르세요`); hj.qUntil = Date.now() + 1500;
+    // 안 누르면 닫힘(= 그대로): 말이 끝나고 10초 뒤 (소리를 껐거나 말을 못 하면 뜬 뒤 10초 · 말이 안 끝나도 30초면 닫음) (2026-12-09)
+    const close10 = () => { if (hj.fast !== c) return; clearTimeout(hj.fastT); hj.fastT = setTimeout(() => { if (hj.fast === c) hjFastClose(); }, 10000); };
+    clearTimeout(hj.fastT); hj.fastT = setTimeout(() => { if (hj.fast === c) hjFastClose(); }, 30000);
+    // 이 말이 나오는 동안은 다른 안내(카메라·사고·방향 등)를 모두 멈추고 끼어들지 않게 (2026-12-09 요청)
+    if (!hjSolo(`${say}에서 ${n}분 단축되는 경로를 찾았습니다. ${tollS}바꾸시려면 화면의 바꾸기를 누르세요`, close10)) close10();
+  }
+  // 혼자 말하기: 말하던 것·밀린 것을 지우고 이 말만. 끝날 때까지(길어도 20초) 다른 hjSay는 말하지 않음. 말을 시작했으면 true, 끝나면 onEnd()
+  function hjSolo(text, onEnd) {
+    if (hj.mute || !text) return false;
+    const ss = window.speechSynthesis; if (!ss || !window.SpeechSynthesisUtterance) return false;
+    try {
+      vcHush(); ss.cancel(); hjTalk = 0;
+      const u = new SpeechSynthesisUtterance(hjPron(text)); u.lang = 'ko-KR'; u.rate = hj.vRate || 1.05; u.volume = hj.vVol == null ? 1 : hj.vVol; ttsVoice(u);
+      const end = () => { if (hj.soloU === u) { hj.soloU = null; hj.soloUntil = 0; hj.qUntil = Date.now() + 1500; if (onEnd) onEnd(); } };
+      u.onend = u.onerror = end;
+      hj.soloU = u; hj.soloUntil = Date.now() + 20000; hj.qUntil = hj.soloUntil;
+      setTimeout(end, 20000); // onend가 안 오는 폰도 있어서
+      ss.speak(u);
+      return true;
+    } catch { return false; }
   }
   function hjFastPend() {
     const c = hj.fastPendC; if (!c) return;
@@ -12261,6 +12285,7 @@
     hj.run++; hj.busy = false;
     // 바꾼 길의 출처로 다음 다시 찾기도 (TMAP 길이면 TMAP · 카카오 길이면 카카오에서 지금 길과 가장 비슷한 것)
     if (c.tm) hj.opt = { p: 'RECOMMEND', avoid: '', alt: 0, tm: 1 };
+    else if (c.nv) hj.opt = { p: 'RECOMMEND', avoid: '', alt: 0, nv: 1 };
     else if (hj.opt && (hj.opt.tm || hj.opt.nv)) hj.opt = { p: 'RECOMMEND', avoid: '', alt: 1 };
     hjUse(c.R, 'fast', 0);
   }
@@ -12480,20 +12505,27 @@
   //   · 지금 길이 카카오인데 TMAP이 더 빠르다고 함 → TMAP 길을 카카오로 (그 길 위 점을 경유지로) 다시 셈 → 실제로 빠를 때만
   //   · 지금 길이 TMAP·네이버인데 다른 카카오 길이 있음 → 지금 길을 카카오로 다시 셈 → 카카오 길이 실제로 빠를 때만
   //   R: 지금 길(방금 새로 받은 것) · all: 카카오 경로들 · T: TMAP 추천 (지금 길이 카카오일 때만)
-  async function hjFastFind(R, all, T, f, d, ang) {
+  //   ext: 다른 곳 추천 경로들 [TMAP, 네이버] (지금 길이 카카오일 때만 · 2026-12-09 네이버도 넣음). 가장 많이 빨라지는 것 하나
+  //   돌려주는 것: { R, gain(초), dur, src: 'kakao'|'tmap'|'naver', tm, nv }
+  async function hjFastFind(R, all, ext, f, d, ang) {
     const good = (cur, nw) => { const g = cur - nw; return g >= 300 && g >= cur * 0.05 ? g : 0; };
     if (!R.src) { // 지금 길이 카카오
+      let best = null;
       const fx = all.reduce((b, x) => x.dur < b.dur ? x : b, R), g = good(R.dur, fx.dur);
-      if (fx !== R && g && hjSim(fx, R) < 0.9) return { R: fx, gain: g, t: Date.now() };
-      if (T && T.dur < R.dur - 60 && hjSim(T, R) < 0.9) {
-        const kd = await hjKkDur(T, R, f, d, ang), g2 = kd != null ? good(R.dur, kd) : 0;
-        if (g2) return { R: T, gain: g2, dur: kd, tm: 1, t: Date.now() };
+      if (fx !== R && g && hjSim(fx, R) < 0.9) best = { R: fx, gain: g, src: 'kakao', t: Date.now() };
+      const seen = [];
+      for (const X of ext || []) {
+        if (!X || !(X.dur < R.dur - 60) || hjSim(X, R) >= 0.9) continue;
+        if (seen.some(y => hjSim(X, y) > 0.93 && hjSim(y, X) > 0.93)) continue; // TMAP·네이버가 같은 길이면 한 번만 셈
+        seen.push(X);
+        const kd = await hjKkDur(X, R, f, d, ang), g2 = kd != null ? good(R.dur, kd) : 0;
+        if (g2 && (!best || g2 > best.gain)) best = { R: X, gain: g2, dur: kd, src: X.src, tm: X.src === 'tmap' ? 1 : 0, nv: X.src === 'naver' ? 1 : 0, t: Date.now() };
       }
-      return null;
+      return best;
     }
     const other = all.filter(x => hjSim(x, R) < 0.9); if (!other.length) return null;
     const fx = other.reduce((b, x) => x.dur < b.dur ? x : b), kc = await hjKkDur(R, fx, f, d, ang), g = kc != null ? good(kc, fx.dur) : 0;
-    return g ? { R: fx, gain: g, t: Date.now() } : null;
+    return g ? { R: fx, gain: g, src: 'kakao', t: Date.now() } : null;
   }
   // 길 X를 카카오로 다시 셈: X에서 길 ref와 다른 곳(80m 넘게 떨어진 곳)의 점 5개까지를 경유지로 넣어 카카오 길찾기 → 걸리는 시간(초). 못 셈이면 null
   async function hjKkDur(X, ref, f, d, ang) {
@@ -12521,16 +12553,20 @@
       const ask = why === 'upd' && hj.fastOn && !hj.via; // 5분마다: 대안 경로도 같이 받아 더 빠른 길이 있는지
       const noVia = !(hj.vias && hj.vias.length);
       // 🗺 TMAP · 🟩 네이버 경로로 가는 중이면 다시 찾기·5분마다도 그것으로 (안 되면 카카오).
-      //   카카오 경로 중에는 5분마다 TMAP 추천을 같이 봄 (빠른 길 찾기 · 네이버는 건수를 아끼려고 안 봄)
+      //   카카오 경로 중에는 5분마다 TMAP·네이버 추천을 같이 봄 (빠른 길 찾기 · 네이버는 5분에 1번 = 한 달 2천 번쯤이라 넣음, 2026-12-09)
       const useTm = !!o.tm && noVia && tmOk('car'), useNv = !o.tm && !!o.nv && noVia && nvOk(), useX = useTm || useNv;
+      // 무료 도로로 가는 중이어도 3사(카카오·TMAP·네이버) 모두 보되, 통행료 합계가 지금 길보다 많은 길은 권하지 않음 (2026-12-09)
+      const free = /toll/.test(o.avoid || '');
       const wantT = useTm || (ask && noVia && !o.nv && tmOk('car'));
+      const wantN = ask && noVia && !o.tm && !o.nv && nvOk();
       const ko = o.tm || o.nv ? { p: 'RECOMMEND', avoid: '', alt: 1 } : o; // TMAP·네이버 경로 중 카카오로 볼 때: 추천·대안 중 지금 길과 가장 비슷한 것
       const H = { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } };
       const kkGet = () => fetchJson(hjUrl(f, d, ang, ko, ko.alt > 0 || ask), H, 15000).catch(e => ({ e }));
       const xGet = (get, src) => get().then(rt => { const x = hjParse(null, d, rt); x.src = src; return x; }).catch(() => null);
-      const [T, K0] = await Promise.all([
+      const [T, K0, N] = await Promise.all([
         useNv ? xGet(() => nvCarRt(f, d), 'naver') : wantT ? xGet(() => tmCarRt(f, d, ah), 'tmap') : null,
         !useX || ask ? kkGet() : null,
+        wantN ? xGet(() => nvCarRt(f, d), 'naver') : null,
       ]);
       if (run !== hj.run) return;
       let all = [], kj = null, kErr = null;
@@ -12550,7 +12586,11 @@
         // 대안 경로를 골랐거나 5분마다 새로 받을 때: 지금 길과 가장 많이 겹치는 것 (다른 길로 갑자기 바뀌지 않게)
         if ((ko.alt > 0 || ask) && hj.r && all.length > 1) R = all.reduce((b, x) => hjSim(x, hj.r) > hjSim(b, hj.r) + 0.02 ? x : b, all[0]);
       }
-      if (ask && hj.r) { fast = await hjFastFind(R, all, T, f, d, ang); if (run !== hj.run) return; } // 🔀 더 빠른 길
+      if (ask && hj.r) { // 🔀 더 빠른 길 (무료 도로 중이면 통행료가 지금 길(R.toll, 여기서부터) 이하인 길만 후보)
+        const ok = x => !free || (x.toll || 0) <= (R.toll || 0);
+        fast = await hjFastFind(R, all.filter(ok), [T, N].filter(x => x && x !== R && ok(x)), f, d, ang); if (run !== hj.run) return;
+        if (fast) fast.addToll = (fast.R.toll || 0) - (R.toll || 0); // 바꾸면 더 내는 통행료 (−면 아끼는 통행료)
+      }
       const oldEta = hj.r && !hj.arrived ? Date.now() + hjLeftSec() * 1000 : 0;
       await hjUse(R, why, oldEta);
       if (fast && run === hj.run) hjFastAsk(fast);
@@ -13200,7 +13240,8 @@
     return R.mr = order.filter(n => len.get(n) >= min);
   }
   // 남해고속도로(순천-부산) → 남해고속 · 남해제2고속도로지선 → 남해제2지선 · 제3경인고속화도로 → 제3경인고속화
-  const hjRoadShort = n => n.replace(/\s*\(.*\)\s*$/, '').replace(/고속도로지선$/, '지선').replace(/고속화도로$/, '고속화').replace(/고속도로$/, '고속');
+  // 경로 카드의 도로 이름: '고속'까지 빼서 짧게 (호남고속도로 → 호남, 2026-12-09 · 두 줄에 더 많이 들어가게). 고속화도로는 '고속화'로 남김
+  const hjRoadShort = n => { const s = n.replace(/\s*\(.*\)\s*$/, '').replace(/고속도로지선$/, '지선').replace(/고속화도로$/, '고속화').replace(/고속도로$/, ''); return s || n; };
   // 사고 종류: 교통사고 · 고장 · 낙하물 · 공사 등 (도로공사 자료의 세부 종류)
   const hjIncType = e => e.kind === 'acc' ? '교통' : (e.detail && e.detail !== '기타' ? e.detail : '고장').replace(/차량$/, '');
   // 사고 번호 색: 가까운 사고부터 빨강 → 다홍 → 진분홍 → 분홍 → 연분홍 (6번째부터 다시 빨강). [바탕, 글자]
@@ -13334,7 +13375,8 @@
       hjPickIncs(); // 사고 번호(가까운 순)를 먼저 매겨 둠 → 카드의 사고 칩과 지도 표시가 같은 번호
       html = pk.list.map((x, i) => {
         const df = rm(x.R.dur) - fast, mr = mrs[i], bold = n => big.length > 1 && !all(n);
-        const rd = mr.length ? `<span class="rd">🛣 ${mr.slice(0, 4).map(n => bold(n) ? `<b>${esc(hjRoadShort(n))}</b>` : esc(hjRoadShort(n))).join(' → ')}${mr.length > 4 ? ' …' : ''}</span>` : '';
+        // 도로는 다 적고, 두 줄이 넘으면 화면(CSS)이 두 줄째 끝에서 '…'로 자름 (예전엔 4개에서 끊었음, 2026-12-09)
+        const rd = mr.length ? `<span class="rd">🛣 ${mr.map(n => bold(n) ? `<b>${esc(hjRoadShort(n))}</b>` : esc(hjRoadShort(n))).join(' → ')}</span>` : '';
         return `<button type="button" data-hjpk="${i}" class="${i === pk.sel ? 'on' : ''}"><b class="no">${HJ_NO[i]}</b><span class="a"><span class="t">${esc(fmtMin(x.R.dur / 60))}${df >= 1 ? `<em>+${esc(fmtMin(df))}</em>` : ''}</span><span class="m">${hjDistTxt(x.R.dist)} · ${x.R.toll ? '통행료 ' + x.R.toll.toLocaleString() + '원' : '통행료 없음'} · ${hjClock(x.R.dur)} 도착</span>${rd}</span><span class="tg">${hjIncChip(hjIncFor(x.R), i)}${pk.srcOn ? srcIc(x.src) : ''}${x.tags.map(t => `<i>${esc(t)}</i>`).join('')}</span></button>`;
       }).join('');
     }
@@ -15415,42 +15457,57 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // 사진 읽기: 네이버 CLOVA OCR (🔤 OCR 비밀번호를 넣은 휴대폰만, 2026-12-09) → ①②③이 다 안 나오면 PaddleOCR → 밝게 해서 한 번 더 → Tesseract
   //   (읽은 것을 모두 모아 칸마다 가장 많이 나온 값. CLOVA가 가장 정확해서 두 표로 셈)
   let adbPassGone = false; // CLOVA가 '비밀번호가 바뀜'이라고 함 → 이번엔 휴대폰 안에서만 읽고 알림
-  async function adbOcr(file) {
+  // [읽기 중지] (2026-12-09): 읽을 때마다 번호(adbTok)를 받고, 중지하면 번호가 바뀜 → 단계 사이·글자 덩어리마다 확인해서 멈춤
+  let adbTok = 0, adbTessW = null, adbStopFn = null;
+  const adbStopErr = () => Object.assign(new Error('읽기를 멈췄어요'), { stopped: true });
+  $('#adbStop').addEventListener('click', () => { if (adbStopFn) adbStopFn(); });
+  async function adbOcr(file, tok) {
     const rs = [], done = () => adbDone(adbMerge(rs));
+    const dead = () => tok !== adbTok, chk = () => { if (dead()) throw adbStopErr(); };
     adbPassGone = false;
     if (ocrPass() && cvCnt() < CV_MAX) {
       try {
         ordProg('사진 읽는 중 (네이버)', null);
-        const r = adbParse(await cvRead(file)); rs.push(r, r);
+        const t = await cvRead(file); chk();
+        const r = adbParse(t); rs.push(r, r);
         if (done()) return adbMerge(rs);
+        // 네이버가 읽었는데 IP·코드가 하나도 없고 무선 디버깅 화면 글자도 없으면: 엉뚱한 사진 → 휴대폰 안에서 더 읽어 봐야 소용없음
+        if (!r.conn && !r.code && !r.pair && !r.ipAll.length && !/디버깅|페어링|IP\s*주소|debugging|pair/i.test(t)) return { ...adbMerge(rs), notAdb: true };
       } catch (e) {
+        if (e.stopped) throw e;
         if (e.pass) { adbPassGone = true; try { localStorage.removeItem('ocr.pass'); } catch {} }
         console.warn('CLOVA adb', e);
       }
     }
+    chk();
     try {
-      const P = await padOpen();
+      const P = await padOpen(); P.cancel = dead;
       try {
-        rs.push(adbParse(await padRead(P, file, f => ordProg('📷 사진 읽는 중', f), Date.now() + 180000)));
+        chk();
+        const t1 = await padRead(P, file, f => ordProg('📷 사진 읽는 중', f), Date.now() + 180000), r1 = adbParse(t1);
+        rs.push(r1);
+        // 휴대폰 안에서 읽은 글자에도 IP·코드·무선 디버깅 글자가 하나도 없으면 엉뚱한 사진 → 더 읽지 않음
+        if (!done() && !rs.some(x => x.conn || x.code || x.pair || x.ipAll.length) && !/디버깅|페어링|IP\s*주소|debugging|pair/i.test(t1)) return { ...adbMerge(rs), notAdb: true };
         if (!done()) {
-          const c = await adbBoost(file);
+          const c = await adbBoost(file); chk();
           try { rs.push(adbParse(await padRead(P, c, f => ordProg('📷 밝게 해서 한 번 더 읽는 중', f), Date.now() + 180000))); }
           finally { c.width = c.height = 0; }
         }
       } finally { P.det.release().catch(() => {}); P.rec.release().catch(() => {}); }
       if (done()) return adbMerge(rs);
-    } catch (e) { console.warn('PaddleOCR adb', e); }
+    } catch (e) { if (e.stopped || dead()) throw adbStopErr(); console.warn('PaddleOCR adb', e); }
+    chk();
     let w = null, img = null;
     try {
       ordProg('📷 다른 방식으로 한 번 더 읽는 중', null);
-      const T = await within(tessLoad(), 30000, OCR_SLOW);
-      w = await within(T.createWorker('kor+eng'), 90000, OCR_SLOW);
+      const T = await within(tessLoad(), 30000, OCR_SLOW); chk();
+      w = await within(T.createWorker('kor+eng'), 90000, OCR_SLOW); adbTessW = w; chk();
       img = await adbBoost(file);
-      const { data } = await w.recognize(img);
+      const { data } = await w.recognize(img); chk();
       rs.push(adbParse(data.text));
-      if (!done()) { const r2 = await w.recognize(file); rs.push(adbParse(r2.data.text)); } // 밝게 하지 않은 원본으로도
-    } catch (e) { console.warn('Tesseract adb', e); if (!rs.length) throw e; }
-    finally { if (w) w.terminate().catch(() => {}); if (img) img.width = img.height = 0; }
+      if (!done()) { const r2 = await w.recognize(file); chk(); rs.push(adbParse(r2.data.text)); } // 밝게 하지 않은 원본으로도
+    } catch (e) { if (e.stopped || dead()) throw adbStopErr(); console.warn('Tesseract adb', e); if (!rs.length) throw e; }
+    finally { if (w) w.terminate().catch(() => {}); if (adbTessW === w) adbTessW = null; if (img) img.width = img.height = 0; }
     return adbMerge(rs);
   }
   async function adbRead(file) {
@@ -15460,15 +15517,27 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (!adbDlg.open) adbDlg.showModal();
     ocrBusySet(true); progSel = '#adbMsg'; $('#adbAgain').disabled = $('#adbGal').disabled = true; $('#adbNote').innerHTML = '';
     ordProg('📷 읽을 준비 중', null);
+    // [읽기 중지]: 누르면 바로 화면을 풀어 줌 (뒤에서 돌던 읽기는 다음 확인 자리에서 멈춤 · Tesseract는 바로 끔)
+    const tok = ++adbTok; let stopNo = null;
+    const stopP = new Promise((_, no) => { stopNo = no; });
+    adbStopFn = () => { adbTok++; adbStopFn = null; if (adbTessW) { adbTessW.terminate().catch(() => {}); adbTessW = null; } stopNo(adbStopErr()); };
+    $('#adbStop').hidden = false;
     try {
-      const r = await adbOcr(file);
+      const job = adbOcr(file, tok); job.catch(() => {}); // 중지한 뒤에 끝나는 읽기의 오류는 버림
+      const r = await Promise.race([job, stopP]);
       $('#adbConn').value = r.conn; $('#adbCode').value = r.code; $('#adbPair').value = r.pair;
-      adbMsg(!r.conn ? '⚠ 사진에서 IP 주소를 찾지 못했어요. 무선 디버깅 화면이 잘 보이게 다시 찍거나, 아래 칸에 직접 적어 주세요.'
+      adbMsg(r.notAdb ? '⚠ 무선 디버깅 화면이 아닌 것 같아요. 설정할 폰의 <b>무선 디버깅</b> 화면(페어링 코드 팝업을 띄운 채)을 찍어 주세요.'
+        : !r.conn ? '⚠ 사진에서 IP 주소를 찾지 못했어요. 무선 디버깅 화면이 잘 보이게 다시 찍거나, 아래 칸에 직접 적어 주세요.'
         : r.code && r.pair ? '✅ 숫자를 읽었어요. <b>사진 속 숫자와 같은지</b> 꼭 확인하세요. 틀리면 칸을 눌러 고쳐요.'
         : r.popup ? '⚠ 팝업의 ' + [!r.code && '② 코드', !r.pair && '③ 포트'].filter(Boolean).join('·') + '를 못 읽었어요. 팝업이 화면 가운데에 크게 나오게 다시 찍거나, 칸에 직접 적어 주세요.'
         : '✅ 연결 주소를 읽었어요. 팝업이 없는 사진이라 <b>연결만</b> 해요. 숫자가 맞는지 확인하세요.', !r.conn);
-    } catch (e) { adbMsg('⚠ ' + esc(e.message || '사진을 읽지 못했어요') + '<br>아래 칸에 직접 적어도 돼요.', true); }
+    } catch (e) {
+      if (e.stopped) adbMsg('읽기를 멈췄어요. 다른 사진을 찍거나 아래 칸에 직접 적어 주세요.');
+      else adbMsg('⚠ ' + esc(e.message || '사진을 읽지 못했어요') + '<br>아래 칸에 직접 적어도 돼요.', true);
+    }
     finally {
+      if (tok === adbTok) adbTok++; // 끝난 읽기 번호는 버림
+      adbStopFn = null; $('#adbStop').hidden = true;
       progSel = '#ordMsg'; ocrBusySet(false); $('#adbAgain').disabled = $('#adbGal').disabled = false; adbBuild();
       if (adbPassGone) $('#adbNote').innerHTML = '⚠ OCR 비밀번호가 바뀌어서 이번엔 휴대폰 안에서만 읽었어요. <b>🔤 OCR</b>을 열어 새 비밀번호를 넣으면 다시 네이버로 읽어요.';
     }
@@ -16383,7 +16452,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-216'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1209-224'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

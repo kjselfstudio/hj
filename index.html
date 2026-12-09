@@ -1116,6 +1116,9 @@
   .ord-slots .slot.adb small { color: var(--text); font-weight: 800; font-size: 11.5px; }
   .ord-slots .slot.ocr { border-color: #1f9d55; background: color-mix(in srgb, #1f9d55 9%, var(--panel2)); }
   /* 🔤 OCR 창 */
+  .ocr-stop { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; font-size: 16px; font-weight: 800; color: #e5484d; border-color: color-mix(in srgb, #e5484d 45%, var(--line)); }
+  .ocr-stop[hidden] { display: none; }
+  .ocr-stop svg { width: 18px; height: 18px; flex: none; }
   .ocr-dlg.locked .adb-body > :not(.ocr-lock) { display: none !important; }
   .ocr-lock { display: grid; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); }
   .ocr-lock[hidden] { display: none; }
@@ -1782,7 +1785,7 @@
   .hj-pkgo { flex: 1.9; background: #1f6feb; }
   #hjNav.finding .hj-pick { display: none; }
   .hj-pkl .tg i.inc { background: #e5484d !important; color: #fff; cursor: pointer; padding: 4px 8px; }
-  .hj-pkl .rd { font-size: 13px; font-weight: 600; color: #9fd0ff; word-break: keep-all; line-height: 1.35; }
+  .hj-pkl .rd { font-size: 13px; font-weight: 600; color: #9fd0ff; word-break: keep-all; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; padding-bottom: 3px; }
   .hj-pkl .rd b { font-weight: 900; color: #fff; text-decoration: underline; text-decoration-color: #4c9bff; text-underline-offset: 3px; }
   .map-sheet .ms-back { margin: 0 8px 6px; padding: 6px 12px; border: 0; border-radius: 9px; background: rgba(255,255,255,.12); color: inherit; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
   .map-sheet .ms-incl { display: flex; flex-direction: column; gap: 6px; margin: 0 8px 10px; }
@@ -1847,6 +1850,8 @@
   /* 🔀 더 빠른 길 */
   .hj-fast { position: absolute; left: 10px; right: 10px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 9; padding: 12px; border-radius: 16px; background: #0f3d2a; border: 2px solid #22b35a; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
   .hj-fst { margin-bottom: 10px; font-size: 18px; font-weight: 900; word-break: keep-all; } .hj-fst b { color: #7dffb0; }
+  .hj-fst .src-ics { display: inline-flex; gap: 2px; margin-right: 6px; vertical-align: -3px; } .hj-fst .src-ic { width: 20px; height: 20px; display: block; }
+  .hj-fst .hj-fstoll { font-style: normal; font-weight: 800; color: #ffd166; } .hj-fst .hj-fstoll.save { color: #7dffb0; }
   .hj-fst small { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; opacity: .85; }
   .hj-fsb button.go { background: #22b35a; }
   /* 🔀 교차로 확대 화면 (오른쪽 위) + 표지판 */
@@ -2766,6 +2771,7 @@
     </div>
     <div class="adb-act shot"><button class="btn primary" id="adbAgain">📷 사진 찍기</button><button class="btn" id="adbGal">🖼 사진 고르기</button></div>
     <div class="ord-msg" id="adbMsg" hidden></div>
+    <button class="btn ocr-stop" id="adbStop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>읽기 중지</button>
     <label class="adb-f"><span><i>①</i> 화면 위쪽 IP 주소 및 포트 <small>연결 · 포트 5자리</small> <b class="adb-ck" id="adbConnCk"></b></span><input id="adbConn" inputmode="decimal" autocomplete="off" placeholder="192.168.0.33:46701"></label>
     <label class="adb-f"><span><i>②</i> 팝업의 6자리 코드 <small>페어링</small> <b class="adb-ck" id="adbCodeCk"></b></span><input id="adbCode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="036610"></label>
     <label class="adb-f"><span><i>③</i> 팝업 아래쪽 IP 주소 및 포트 <small>페어링 · 포트 5자리</small> <b class="adb-ck" id="adbPairCk"></b></span><input id="adbPair" inputmode="decimal" autocomplete="off" placeholder="192.168.0.33:35201"></label>
@@ -2935,6 +2941,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1209-216" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1209-224" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
