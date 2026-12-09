@@ -8628,7 +8628,7 @@
         //   그 차이만큼 기울임 (시험으로 잼). 위로 올려 보지는 않음(0° 아래로 안 감)
         const bot = z => bx.clientHeight / 2 / (3.8 * Math.pow(1.22, z)); // 단계 z에서 화면 가운데 → 아래 끝 각도
         try {
-          if (k === 'rvn') rv.setViewpoint(bx._pv);
+          if (k === 'rvn') hjRvHome(bx); // ↺ 처음 자리(화살표로 옮겼으면 돌아옴) + 처음 방향
           else {
             const v = rv.getViewpoint(), z0 = Math.round(v.zoom), z1 = Math.max(-3, Math.min(3, z0 + (k === 'rvzi' ? 1 : -1)));
             if (z1 !== z0) rv.setViewpoint({ pan: v.pan, tilt: Math.max(0, Math.min(60, v.tilt + bot(z0) - bot(z1))), zoom: z1 });
@@ -10579,9 +10579,10 @@
           K.event.addListener(rv, 'init', on); K.event.addListener(rv, 'panoid_changed', on);
           new ResizeObserver(() => { if (box.clientWidth) try { rv.relayout(); } catch {} }).observe(box); // 정사각형으로 바뀌면 사진도 다시 맞춤
         }
-        box._pv = pv;
+        box._pv = pv; box._ll = ll;
         const go = () => { try { rv.relayout(); rv.setViewpoint(pv); } catch {} end(true); };
-        if (box._pid === id) return go(); // 같은 사진이면 방향만
+        let cur = null; try { cur = rv.getPanoId(); } catch {}
+        if (box._pid === id && cur === id) return go(); // 같은 사진이면 방향만 (화살표로 옮겨 가 있으면 다시 불러옴)
         box._pid = id; box._cb = go;
         try { rv.setPanoId(id, ll); } catch { end(false); }
       });
@@ -10617,7 +10618,15 @@
       else msg.textContent = '이 근처(80m)에는 로드뷰 사진이 없어요';
     });
   }
-  function hjRvReset() { const el = hj.el && hj.el.querySelector('.hj-rvv'); if (el && el._rv && el._pv) { try { el._rv.setViewpoint(el._pv); } catch {} } }
+  // ↺ 처음 화면: 로드뷰 안 흰 화살표로 다른 지점에 갔으면 처음 사진 자리로 돌아온 뒤 처음 방향으로
+  function hjRvHome(box) {
+    const rv = box && box._rv; if (!rv || !box._pv) return;
+    try {
+      if (box._pid && box._ll && rv.getPanoId() !== box._pid) { box._cb = () => { try { rv.setViewpoint(box._pv); } catch {} }; rv.setPanoId(box._pid, box._ll); }
+      else rv.setViewpoint(box._pv);
+    } catch {}
+  }
+  function hjRvReset() { hjRvHome(hj.el && hj.el.querySelector('.hj-rvv')); }
   function hjRvClose() { hj.rvp = null; const el = hj.el && hj.el.querySelector('.hj-rvp'); if (el) el.hidden = true; }
   function hjJvHide() {
     const el = hj.el && hj.el.querySelector('.hj-jv'); if (!el || el.hidden) return;
@@ -15180,7 +15189,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-183'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-184'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
