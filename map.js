@@ -654,7 +654,7 @@
   const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
   const short = n => n.replace(/^~/, '').replace(/특별시$|광역시$/, '');
 
-  let box, root, svg, world, labelG, scaleEl, segEl, ctx = {}, cur = 'sudo';
+  let box, root, svg, world, labelG, scaleEl, segEl, ctx = {}, cur = 'korea'; // 처음 보는 지도: 전국 (1206-208 · 카카오 정체가 빨라져서 전국 경로를 한눈에)
   let trafG = null, dirEl = null, tfInfo = null, dir = 'down'; // 경로 정체 색칠: 하행(광주 방향) / 상행
   // CCTV·휴게소·졸음쉼터·⚡충전 켜기/끄기. 앱을 열면 나머지는 꺼 둠. CCTV는 마지막 상태를 폰에 기억 (처음은 켬)
   let togEl = null; const showOn = { rest: false, sh: false, cam: true, ev: false };

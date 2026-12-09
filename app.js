@@ -1145,21 +1145,42 @@
   const feedOff = new Set(), FEED_OFF_MSG = '꺼 둠 · 화면을 누르면 다시 나와요';
   // 미리 틀기 (1206-207): 화면 아래위 반 화면(카드 2개쯤) 안에 들어오면 미리 틀어서 내려 보면 이미 나오고 있게.
   //   화면에서 벗어난 카드도 30초 동안은 그대로 둠 (위아래로 다시 보면 바로). 전부 늘 틀면 광주 서버가 느려져서 더 끊김
-  const FEED_KEEP = 30000, feedLeave = new Map();
+  //   화면 밖 카드는 줄 세워 두고, 화면에 보이는 영상이 모두 나온 뒤(늦어도 8초)에 틀기 시작 (보이는 영상이 먼저 빨리 나오게 · 1206-208)
+  const FEED_KEEP = 30000, FEED_WAIT_MAX = 8000, feedLeave = new Map(), feedQueue = new Map();
+  let feedPumpT = 0, feedQAt = 0;
+  const feedOnScreen = el => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
+  function feedStart(el, id) {
+    feedQueue.delete(id);
+    if (players.has(id) || player.handle || feedOff.has(id)) return;
+    const cam = menu() && menu().items.find(f => f.id === id);
+    if (cam) players.set(id, playInto(el, cam));
+  }
+  // 화면에 보이는 카드 중 아직 연결 중인 게 있는지 (오프라인·꺼 둔 카드는 기다리지 않음)
+  const feedVisBusy = () => [...players.keys()].some(id => { const el = $(`#feed .card[data-id="${CSS.escape(id)}"]`); return el && feedOnScreen(el) && !!$('.live.st-connecting, .live.st-reconnect', el); });
+  function feedPump() {
+    clearTimeout(feedPumpT); feedPumpT = 0;
+    if (!feedQueue.size) return;
+    for (const [id, el] of feedQueue) if (feedOnScreen(el)) feedStart(el, id); // 내려서 화면에 들어온 카드는 바로
+    if (!feedQueue.size) return;
+    if (feedVisBusy() && Date.now() - feedQAt < FEED_WAIT_MAX) { feedPumpT = setTimeout(feedPump, 400); return; }
+    for (const [id, el] of feedQueue) feedStart(el, id);
+  }
   const io =new IntersectionObserver(entries => {
     for (const e of entries) {
       const id = e.target.dataset.id;
       if (e.isIntersecting) {
         clearTimeout(feedLeave.get(id)); feedLeave.delete(id);
         if (players.has(id) || player.handle || feedOff.has(id)) continue;
-        const cam = menu() && menu().items.find(f => f.id === id);
-        if (cam) players.set(id, playInto(e.target, cam));
-      } else if (players.has(id) && !feedLeave.has(id)) {
-        feedLeave.set(id, setTimeout(() => { feedLeave.delete(id); const p = players.get(id); if (p) { p.destroy(); players.delete(id); } }, FEED_KEEP));
+        if (feedOnScreen(e.target)) feedStart(e.target, id);
+        else { if (!feedQueue.size) feedQAt = Date.now(); feedQueue.set(id, e.target); }
+      } else {
+        feedQueue.delete(id);
+        if (players.has(id) && !feedLeave.has(id)) feedLeave.set(id, setTimeout(() => { feedLeave.delete(id); const p = players.get(id); if (p) { p.destroy(); players.delete(id); } }, FEED_KEEP));
       }
     }
+    if (feedQueue.size && !feedPumpT) feedPumpT = setTimeout(feedPump, 400);
   }, { rootMargin: '50% 0px', threshold: 0.25 });
-  function stopFeed() { feedLeave.forEach(t => clearTimeout(t)); feedLeave.clear(); players.forEach(p => p.destroy()); players.clear(); io.disconnect(); }
+  function stopFeed() { clearTimeout(feedPumpT); feedPumpT = 0; feedQueue.clear(); feedLeave.forEach(t => clearTimeout(t)); feedLeave.clear(); players.forEach(p => p.destroy()); players.clear(); io.disconnect(); }
   function observeFeed() { if (isMenuView() && state.mode === 'cctv' && !player.handle) $$('.card[data-id]').forEach(el => io.observe(el)); }
   // 영상 주소 미리 받기 (1206-207): 목록을 열면 고속도로 CCTV 주소를 한 번에 (전에는 카드마다 ITS에 따로 물어서 1초 넘게 더 걸리고 호출도 카드 수만큼)
   //   광주 시내(gj)는 목록에 주소가 같이 와서 따로 받을 것 없음. 주소는 10분짜리라 목록을 보는 동안 8분마다 다시
@@ -15924,7 +15945,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const MAP_LOAD_MAX = 30000;
   let mapGen = 0;
   // 뒤에서 받는 순서: 전국을 먼저 (다른 지도로 날아갈 때 바닥에 까는 지도라서)
-  const MAP_LAYERS = ['sudo', 'korea', 'gwangju', 'seoul', 'incheon', 'suwon'];
+  const MAP_LAYERS = ['korea', 'sudo', 'gwangju', 'seoul', 'incheon', 'suwon'];
   const MAP_LAYER_MAX = 25000; // 지도 파일 하나당 시간 제한: 넘으면 실패로 보고 다음 파일로 (하나가 멈춰 뒤 파일이 모두 기다리지 않게)
   let mapLayerP = {}; // 지도별 자료 받기 (한 번만. 실패하면 지워서 다음에 다시)
   function loadMapLayer(n, ordered = false) {
@@ -15940,7 +15961,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   // 나머지 지도 자료: 하나씩 차례로 (다른 정보 받기와 한꺼번에 몰리지 않게)
   function loadMapRest() { MAP_LAYERS.reduce((p, n) => p.then(() => loadMapLayer(n).catch(() => {})), Promise.resolve()); }
-  function loadMapFiles(first = 'sudo') {
+  function loadMapFiles(first = 'korea') { // 지도 기본은 전국 (1206-208)
     if (!mapLoading) {
       window.MAP_VER = MAP_VER; // 버전을 붙여서 부름: map.js를 고쳐 올리면 이 숫자도 바꿔야 휴대폰·설치 앱이 예전 파일을 쓰지 않음
       const gen = ++mapGen;
@@ -18038,7 +18059,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (window.MapView) { clearMsg(); window.MapView.open(box, mapCtx); tab(); pend(); mapTrafficPaint(); mapQuick(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapFacLoad(); mapEvcStart(); return; }
     clearMsg(); box.insertAdjacentHTML('beforeend', '<div class="map-msg">지도 불러오는 중…</div>');
     // 메인 화면 날씨로 들어오면 그 지도부터 받음
-    loadMapFiles(MAP_LAYERS.includes(mapPendingRegion) ? mapPendingRegion : 'sudo').then(() => { clearMsg(); if (mapOn()) { wx.on = state.mode === 'wx'; window.MapView.open(box, mapCtx); tab(); pend(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapFacLoad(); mapEvcStart(); } },
+    loadMapFiles(MAP_LAYERS.includes(mapPendingRegion) ? mapPendingRegion : 'korea').then(() => { clearMsg(); if (mapOn()) { wx.on = state.mode === 'wx'; window.MapView.open(box, mapCtx); tab(); pend(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapFacLoad(); mapEvcStart(); } },
       e => { clearMsg(); if (mapOn() && !window.MapView) box.insertAdjacentHTML('beforeend', `<div class="map-msg">⚠ 지도를 불러오지 못했어요 (${esc(e.message)})<br>지도 버튼을 다시 누르면 다시 받아요.</div>`); });
   }
   // 지도 화면을 여는 동안은 화면 전체 확대를 1배로 되돌리고 막음.
