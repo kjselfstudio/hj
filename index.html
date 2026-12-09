@@ -1860,10 +1860,28 @@
   .hj-jv.rv .hj-jvrl { display: block; }
   /* 카카오 로드뷰의 세로 ＋/나침반/－는 사진을 가려서 숨기고, 사진 맨 위(하늘 쪽)에 가로 버튼 */
   .hj-jvr button, .hj-jvr [id^="_box_util_"] { display: none !important; }
+  /* 거리 글자(30m) 밑에 카카오 로고 링크가 있어서 누르면 카카오맵이 열림 → 로고·저작권은 보이기만, 거리 글자가 손가락을 받음 */
+  .hj-jv.rv .hj-jvr [id^="_kakao_copyright_"], .hj-jv.rv .hj-jvr [id^="_kakao_copyright_"] * { pointer-events: none !important; }
+  .hj-jv.rv .hj-jvt { pointer-events: auto; }
   .hj-jvc { display: none; position: absolute; left: 50%; top: 60px; transform: translateX(-50%); z-index: 2; gap: 2px; padding: 2px; border-radius: 16px; background: rgba(16,38,63,.72); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
   .hj-jv.rv .hj-jvc { display: flex; }
   .hj-jvc button { display: grid; place-items: center; width: 34px; height: 28px; padding: 0; border: 0; border-radius: 14px; background: transparent; color: #fff; font-family: inherit; font-size: 18px; font-weight: 900; line-height: 1; cursor: pointer; }
   .hj-jvc button:active { background: rgba(255,255,255,.22); }
+  /* ⛶ 로드뷰 전체화면 버튼 (✕ 왼쪽, 사진일 때만) · 누르면 창이 화면 전체로 (표지판은 맨 위 그대로, 사진이 나머지 전부) */
+  .hj-jvf { display: none; position: absolute; top: 9px; right: 47px; z-index: 3; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: #123a8c; place-items: center; cursor: pointer; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35); }
+  .hj-jvf svg { width: 18px; height: 18px; display: block; } .hj-jvf svg.off, .hj-jv.full .hj-jvf svg.on { display: none; } .hj-jv.full .hj-jvf svg.off { display: block; }
+  .hj-jv.rv .hj-jvf { display: grid; }
+  .hj-sign:has(.sx) ~ .hj-jvf { background: #075a2d; }
+  .hj-jv.rv .hj-sign .hj-sg { padding-right: 72px; } .hj-jv.rv:not(.full) .hj-sg .d { font-size: 16px; }
+  .hj-jv.rv:not(.full) .hj-jvx, .hj-jv.rv:not(.full) .hj-jvf { top: 11px; width: 30px; height: 30px; line-height: 30px; font-size: 15px; } /* 작은 창: 버튼 둘이라 조금 작게 (표지판 글자 자리) */
+  .hj-jv.rv:not(.full) .hj-jvx { right: 5px; } .hj-jv.rv:not(.full) .hj-jvf { right: 38px; } .hj-jv.rv:not(.full) .hj-jvf svg { width: 16px; height: 16px; }
+  .hj-jv.rv.full { left: 0; right: 0; top: 0; bottom: 0; width: auto; max-width: none; z-index: 20; display: flex; flex-direction: column; border: 0; border-radius: 0; padding-top: env(safe-area-inset-top); background: #10263f; }
+  .hj-jv.rv.full .hj-jvr { flex: 1; width: auto !important; aspect-ratio: auto; min-height: 0; }
+  .hj-jv.rv.full .hj-jvf, .hj-jv.rv.full .hj-jvx { top: calc(9px + env(safe-area-inset-top)); width: 40px; height: 40px; line-height: 40px; }
+  .hj-jv.rv.full .hj-jvf { right: 54px; }
+  .hj-jv.rv.full .hj-jvt { font-size: 20px; padding: 4px 12px; bottom: calc(10px + env(safe-area-inset-bottom)); left: 10px; }
+  .hj-jv.rv.full .hj-jvrl { bottom: calc(52px + env(safe-area-inset-bottom)); left: 10px; }
+  .hj-jv.rv.full .hj-jvc button { width: 46px; height: 38px; font-size: 22px; border-radius: 19px; } .hj-jv.rv.full .hj-jvc { border-radius: 21px; }
   .hj-jvc i { display: grid; place-items: center; width: 20px; height: 20px; } .hj-jvc svg { width: 20px; height: 20px; display: block; }
   /* 👁 길게 누른 곳 로드뷰 */
   .hj-rvp { position: absolute; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 29; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: #10263f; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
@@ -2580,7 +2598,7 @@
   <p style="margin-top:8px;font-size:12px">간단히: "300미터 앞 우회전"처럼 짧게(고속도로는 IC·JC 이름까지). 빠른 길 물어보기: 5분마다 막힘 정보를 새로 받을 때, 지금 길보다 5분 넘게 · 남은 시간의 5% 넘게 빠른 길이 있으면 "🔀 n분 빠른 길이 있어요 [바꾸기] [그대로]"로 한 번 물어봐요(15초 뒤 저절로 닫힘). 도착 10분 전, 갈림길 1km 안, 말하는 중에는 묻지 않고, 한 번 물어본 뒤 15분 동안은 5분 더 빨라져야 다시 물어요. 크기는 휴대폰 미디어 소리 크기 안에서 줄여요. '고가도로': 휴대폰 목소리가 [고까도로]로 읽으면 다른 칸을 골라 '🔊 고가도로 들어보기'로 들어 보고 [고가도로]로 들리는 걸 고르세요(화면 글자는 그대로, 소리만 바뀌어요).</p>
   <h3>🧪 확대 화면 로드뷰 (실험)</h3>
   <div class="seg" id="hjRvSeg"><button data-hjrv="x">교차로</button><button data-hjrv="o">고가차도</button><button data-hjrv="u">지하차도</button></div>
-  <p style="margin-top:8px;font-size:12px">켠 종류의 안내가 나올 때 오른쪽 위 확대 화면에 지도 그림 대신 카카오 로드뷰 사진(갈림 지점 조금 앞에서 가는 방향으로 본 모습)을 보여 줘요. 누를 때마다 켜고 꺼지고, 처음엔 다 꺼져 있어요. 고가차도·지하차도는 위로 올라가는지 · 아래로 들어가는지 · 옆길로 빠지는지 볼 때 써요. 사진이 없거나 늦으면(4초) 지도 그림이 나와요. 사진을 누르면 지도 ↔ 사진, 닫기는 ✕. 사진은 몇 년 전 것일 수 있고 데이터를 조금 더 써요.</p>
+  <p style="margin-top:8px;font-size:12px">켠 종류의 안내가 나올 때 오른쪽 위 확대 화면에 지도 그림 대신 카카오 로드뷰 사진(갈림 지점 조금 앞에서 가는 방향으로 본 모습)을 보여 줘요. 누를 때마다 켜고 꺼지고, 처음엔 다 켜져 있어요. 고가차도·지하차도는 위로 올라가는지 · 아래로 들어가는지 · 옆길로 빠지는지 볼 때 써요. 사진이 없거나 늦으면(4초) 지도 그림이 나와요. 위 표지판을 누르면 지도 ↔ 사진, ⛶는 전체화면, 닫기는 ✕. 사진은 몇 년 전 것일 수 있고 데이터를 조금 더 써요.</p>
   <h3>🎫 빙구네비 통행료 차종</h3>
   <div class="seg" id="hjTollSeg"><button data-hjtoll="1">1종 (승용차)</button><button data-hjtoll="6">경차</button></div>
   <p style="margin-top:8px;font-size:12px">경로 고르기의 통행료와, 톨게이트 1km 앞 "○○ 톨게이트입니다. 통행료 2300원입니다" 안내에 쓰여요. 경차는 고속도로 통행료 50% 할인 값이에요.</p>
@@ -2834,6 +2852,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-184" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-185" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
