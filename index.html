@@ -439,6 +439,19 @@
   .osh-near:has(+ .osh-kk) { border-bottom: 0; }
   .osh-kk button { width: 100%; height: 40px; border: 1px solid #f2c200; border-radius: 20px; background: #fee500; color: #191600; font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
   .osh-kk button:active { transform: scale(.98); }
+  /* 🧭 지도 검색 창 길찾기: 검색바 아래 출발지·도착지 칸 + ⇅ (1206-210) */
+  .osh-rt { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .osh-rt .rt-fs { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .osh-rt .rt-f { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 6px 0 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); cursor: pointer; }
+  .osh-rt .rt-f.on { border: 2px solid #1f6feb; padding-left: 9px; }
+  .osh-rt .rt-f i { flex: none; font-style: normal; font-size: 11.5px; font-weight: 800; padding: 2px 7px; border-radius: 7px; color: #fff; background: #12a150; }
+  .osh-rt .rt-f i.to { background: #e5484d; }
+  .osh-rt .rt-f b { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .osh-rt .rt-f b.ph { color: var(--muted); font-weight: 600; }
+  .osh-rt .rt-f button { flex: none; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 800; cursor: pointer; }
+  .osh-rt .rt-sw { width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--text); display: grid; place-items: center; cursor: pointer; }
+  .osh-rt .rt-go { grid-column: 1 / -1; height: 42px; border: 0; border-radius: 12px; background: #1f6feb; color: #fff; font-family: inherit; font-size: 15px; font-weight: 900; cursor: pointer; }
+  .osh-rt .rt-sw:active, .osh-rt .rt-go:active { transform: scale(.97); }
   .osh-none { padding: 16px 14px; font-size: 13px; color: var(--muted); line-height: 1.6; }
   .ord-pt input[readonly] { cursor: pointer; }
   #q { width: 100%; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; outline: none; font-size: 16px; color: var(--text); }
@@ -1739,6 +1752,9 @@
   .hj-pkl .tg { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
   .hj-pkl .tg i { font-style: normal; font-size: 12px; font-weight: 800; padding: 2px 7px; border-radius: 7px; background: rgba(255,255,255,.14); white-space: nowrap; }
   .hj-pkl button.on .tg i { background: #1f6feb; }
+  /* 경로 출처 그림 (카카오 · TMAP, 같은 길이면 둘 다) */
+  .src-ics { display: inline-flex; gap: 3px; vertical-align: middle; }
+  .src-ic { width: 18px; height: 18px; flex: none; display: block; }
   .hj-pkmsg { padding: 14px 6px; font-size: 15px; font-weight: 700; text-align: center; opacity: .9; word-break: keep-all; }
   .hj-pkre { align-self: center; height: 40px; padding: 0 18px; border: 0; border-radius: 10px; background: #fff; color: #111; font-family: inherit; font-size: 14px; font-weight: 800; }
   .hj-pkb { flex: none; display: flex; gap: 8px; }
@@ -2856,7 +2872,9 @@
       <li>🏷 네비 지도를 <b>가까이 볼 때</b>(줌 15 이상)는 카카오 분류 이름표가 작게 붙어요: 🏛 공공기관 · 🎓 학교 · 🏥 큰 병원(종합 · 대학병원만) · 🛒 대형마트 · 🎭 문화시설 · 📸 관광명소 · 🏦 은행 · 🅿 주차장 · ⛽ 주유소(브랜드 마크). 지도 가운데 둘레를 카카오에 물어 하루 동안 기억하고, 시속 80km 넘게 달릴 때는 묻지 않아요. 지하철역은 지도 자료 그대로예요.</li>
       <li>🧭 네비 검색 창의 내 주변 <b>⚡ 충전소</b>: 지도 메뉴의 충전소(서울·인천·수원·광주 도심 급속 · 휴게소 충전소)를 카카오 지도에 가까운 순으로 핀을 찍어요 (⚡ 사용 가능/전체 또는 대수). 핀을 누르면 지도와 같은 <b>충전소 카드</b>(충전기 상태 · ☆ 즐겨찾기)가 떠요. 그 밖의 지역은 자료가 없어서 안 나와요.</li>
       <li>🧭 네비에서 내 주변을 누르면 <b>간략 지도를 거치지 않고</b> 바로 카카오 지도로 열려요.</li>
-      <li>🧭 네비 검색 · 🗺 지도 검색 모두 내 주변 줄이 🚻 · 🏪 · 💊 · <b>⚡ 충전소</b>이고, 그 아래 <b>🗺 카카오 지도 열기</b>를 누르면 핀 없이 내 위치로 카카오 지도가 바로 열려요 (네비 검색에서는 위 메뉴 네비 그대로 · 길 안내 중에는 안 보여요).</li>
+      <li>🧭 네비 검색 · 🗺 지도 검색 모두 내 주변 줄이 🚻 · 🏪 · 💊 · <b>⚡ 충전소</b>이고, 그 아래 <b>🗺 카카오 지도 열기</b>를 누르면 핀 없이 내 위치로 카카오 지도가 바로 열려요 (네비 검색에서는 위 메뉴 네비 그대로 · 길 안내 중이나 이미 카카오 지도를 보고 있을 때(위 메뉴 지도)는 안 보여요).</li>
+      <li>🧭 <b>길찾기</b>: 지도 검색 창의 검색바 아래 <b>출발지 · 도착지</b> 칸을 누르고 위 검색바로 찾아 고르세요 (📍 내 위치도 고를 수 있어요 · ⇅로 서로 바꾸기). 둘 다 고르면 카카오 지도 위에 <b>자동차 · 대중교통 · 도보</b>가 나와요. 자동차는 추천·최단시간·최단거리·무료도로(카카오)와 TMAP(카카오 추천과 같은 길이면 추천 칸에 두 그림을 같이), 대중교통은 오더와 같은 바로조회(누르지 않아도 바로), 도보는 TMAP 보행자 길(추천·큰길 우선·최단·계단 없이 · 횡단보도·육교·계단 그림)과 <b>지도로 따라가기</b>(스카이뷰 · 경로선 · 내 위치 · 남은 거리 · 다음 안내)예요. TMAP이 안 되는 날(하루 한도)은 도보가 TomTom 길로 나와요.</li>
+      <li>🗺 <b>빙구네비 TMAP 추천</b>: 경로 고르기에 카카오 경로들과 함께 <b>TMAP 추천</b>도 나와요. 카카오 경로와 같은 길이면 그 카드에 카카오·TMAP 그림이 같이 붙어요. TMAP 추천을 고르면 다시 찾기·5분마다 새로 받기도 TMAP으로 해요(안 되면 카카오). 안내 중 <b>더 빠른 길</b>은 카카오와 TMAP의 시간 계산이 달라서, 출처가 다른 길끼리는 둘 다 카카오 시간으로 다시 계산해 실제로 빠를 때만 물어봐요. 경유지가 있으면 TMAP은 안 써요.</li>
       <li>네비 지도 오른쪽 아래 출처 줄(OpenFreeMap © …)은 펼쳐져 있으면 저절로 ⓘ로 접혀요. ⓘ를 눌러 펼치면 5초 뒤에 다시 접혀요.</li>
       <li>같은 단속카메라·보호구역은 5분 안에 다시 말하지 않아요 (안전운전에서 경로 안내로 넘어갈 때, 안내를 다시 시작할 때도 한 번만).</li>
       <li>안내 중 경로 앞 🍴 휴게소를 누르면 휴게소 카드가 떠요. 앱 지도 자료에 없는 휴게소(일부 민자 구간 등)는 <b>상세 정보 없음</b>과 남은 거리·도착 예상 시각만 보여 줘요.</li>
@@ -2896,6 +2914,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-209" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1209-211" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
