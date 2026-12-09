@@ -11474,11 +11474,16 @@
         // (2026-12-10) 둘째부터는 앞 안내에서 몇 미터 뒤인지: "잠시 후 좌회전하신 후 120미터 후 우회전하세요" (예전 "좌회전하시면 우회전하세요")
         const vb = t => /(좌회전|우회전|유턴|직진|진입|진출|회전|이동)$/.test(t);
         const gapSay = d => d < 300 ? `${Math.max(10, Math.round(d / 10) * 10)}미터` : hjDistSay(d); // 붙은 안내는 300m(고속 400m) 안이라 10m 단위
+        //   셋이면 한 문장으로: "잠시 후 좌회전하신 후 140미터 후 우회전하신 뒤 260미터 후 다시 우회전하세요" (앞과 같은 방향이면 '다시')
         let s = '잠시 후 ';
+        const tw = x => two(x.txt) || '직진';
         ch.forEach((x, j) => {
-          const t = (!j && nm ? nm + '에서 ' : '') + (two(x.txt) || '직진');
+          const t = (!j && nm ? nm + '에서 ' : '') + tw(x), last = j === ch.length - 1;
           const at = j ? `${gapSay(x.s - ch[j - 1].s)} 후 ` : '';
-          s += !j && vb(t) ? t + '하신 후 ' : at + t + (vb(t) ? '하세요' : '입니다') + (j < ch.length - 1 ? '. ' : '');
+          // 같은 방향이 이어지면 '다시', 그 다음도 같으면 '또 한 번' (우 → 다시 우 → 또 한 번 우)
+          const again = j > 0 && vb(t) && tw(x) === tw(ch[j - 1]) ? (j > 1 && tw(ch[j - 1]) === tw(ch[j - 2]) ? '또 한 번 ' : '다시 ') : '';
+          if (!last && vb(t)) s += at + again + t + (j ? '하신 뒤 ' : '하신 후 ');
+          else s += at + again + t + (vb(t) ? '하세요' : '입니다') + (last ? '' : '. ');
         });
         hjSay(s); return;
       }
@@ -16893,7 +16898,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-243'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1209-245'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
