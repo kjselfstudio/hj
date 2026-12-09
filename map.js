@@ -3011,10 +3011,10 @@
   //   💊 약국은 카카오에서 찾고, 영업시간은 국립중앙의료원 약국 정보(app.js navKit.pharmNear)에서 같은 약국을 찾아 붙임
   const KK_NB = [['WC', '🚻', '화장실', '#0284c7'], ['CS2', '🏪', '편의점', '#0f9d58'], ['PM9', '💊', '약국', '#059669'], ['SW8', '🚇', '역', '#2f7bff'], ['PK6', '🅿', '주차', '#1d4ed8'], ['OIL', '⛽', '주유', '#e8590c']]; // ⛽ 주유는 오피넷(가격·브랜드)으로 (예전 카카오 OL7로 불러도 같음)
   // ＋ 더보기를 누르면 둘째 줄에 나오는 분류
-  const KK_EV = ['EV', '⚡', '충전소', '#0d9488']; // 🧭 네비 검색의 내 주변 ⚡ 충전소 (위 버튼 줄에는 없음)
+  const KK_EV = ['EV', '⚡', '충전소', '#0d9488']; // 🧭 네비 검색의 내 주변 · 위 버튼 줄의 ⚡ 충전소
   const KK_NB2 = [['FD6', '🍚', '식당', '#f97316'], ['CE7', '☕', '카페', '#8b5e3c'], ['AD5', '🏨', '숙박', '#7c3aed'], ['HP8', '🏥', '병원', '#dc2626'], ['BK9', '🏦', '은행', '#0e7490']];
   const KK_Q = ['Q', '🔎', '', '#db2777']; // 🔎 이 근처에서 찾기 핀
-  const KK_BUS = ['BUS', '🚏', '정류장', '#16a34a']; // 🔍 검색 창의 내 주변 🚏 정류장 (핀을 누르면 앱의 정류장 카드)
+  const KK_BUS = ['BUS', '🚏', '정류장', '#16a34a']; // 🔍 검색 창의 내 주변 · 위 버튼 줄의 🚏 정류장 (핀을 누르면 앱의 정류장 카드)
   const kkAtMax = k => !!(W && fits[cur] && k >= kMax(cur) * 0.98);
   // 끝까지 확대했을 때 알려 주던 '더 확대하면 카카오 지도로 이어져요'는 뺌 (사용자 요청). 부르는 곳은 그대로 두고 아무것도 안 함
   function kkHint() {}
@@ -3024,7 +3024,7 @@
     d.innerHTML = `<div class="kk-map"></div><div class="kk-bar"><b>🗺 카카오 지도</b><small></small><button data-k="back">↩ 간략 지도</button></div>`
       // 도구 줄: 🛰 스카이뷰 · 🚦 시내 교통 (켜 둔 것은 기억) | 주변 찾기 (지하철역 · 주차장 · 주유소 · 편의점)
       // 첫 줄: 🔎 이 근처 · 🛰 · 🚦 · 🛣 로드뷰 길 | 🚇 · 🅿 · ⛽ · 🏪 · ＋ 더보기 / 둘째 줄(더보기): 🍚 · ☕ · 🏨 · 🏥 · 💊 · 🏦 / 찾기 칸
-      + `<div class="kk-tools"><div class="kk-row"><button data-kx="q">🔎 이 근처</button><button data-kt="sky">🛰 스카이뷰</button><button data-kt="tf">🚦 교통</button><button data-kt="rvl">🛣 로드뷰 길</button><i></i>${KK_NB.map(([c, e, t]) => `<button data-kn="${c}">${e} ${t}</button>`).join('')}<button data-kx="more">＋ 더보기</button></div>`
+      + `<div class="kk-tools"><div class="kk-row"><button data-kx="q">🔎 이 근처</button><button data-kt="sky">🛰 스카이뷰</button><button data-kt="tf">🚦 교통</button><button data-kt="rvl">🛣 로드뷰 길</button><i></i>${[KK_BUS, KK_EV, ...KK_NB].map(([c, e, t]) => `<button data-kn="${c}">${e} ${t}</button>`).join('')}<button data-kx="more">＋ 더보기</button></div>` // 🚏 정류장 · ⚡ 충전소는 로드뷰 길 바로 뒤 (1206-207 요청)
       + `<div class="kk-row" data-r="more" hidden>${KK_NB2.map(([c, e, t]) => `<button data-kn="${c}">${e} ${t}</button>`).join('')}</div>`
       + `<form class="kk-q" hidden><input type="search" placeholder="이 근처에서 찾기 (예: 세차장, 타이어, 정비소)" autocomplete="off" enterkeyhint="search"><button>찾기</button><button type="button" data-kx="qx" class="qx" aria-label="닫기">✕</button></form></div>`
       + `<div class="mv-zoom">${navigator.geolocation ? '<button data-k="me" title="내 위치">◎</button>' : ''}<button data-k="in" title="확대">＋</button><button data-k="out" title="축소">−</button></div><div class="kk-pc" hidden></div><button type="button" class="kk-redo" hidden>🔄 이 화면에서 다시 찾기</button>`;
