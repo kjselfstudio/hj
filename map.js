@@ -659,14 +659,14 @@
   let togEl = null; const showOn = { rest: false, sh: false, cam: true, ev: false };
   const CAM_KEY = 'map.cam.off';
   try { showOn.cam = localStorage.getItem(CAM_KEY) !== '1'; } catch {}
-  // 🚦 정체 표시 (교통 화면 경로선): 끄면 폰에 기억해서 다음에 열어도 꺼진 채로
-  const TF_KEY = 'map.tf.off';
-  let tfOn = true; try { tfOn = localStorage.getItem(TF_KEY) !== '1'; } catch {}
+  // 🚦 정체 표시 (교통 화면 경로선): 앱을 열면 늘 켬 (카카오 자료로 몇 초면 나와서, 1206-206) · 끄면 앱을 닫을 때까지만 꺼짐
+  //   예전에 폰에 기억해 둔 '꺼짐'(map.tf.off)은 지움
+  let tfOn = true; try { localStorage.removeItem('map.tf.off'); } catch {}
   // 경로선: 🚦 정체·CCTV·휴게소·쉼터·⚡충전 중 하나라도 켜 두면 보임 (정체를 끄면 회색). 모두 끄면 경로선·방향 화살표·노선 이름도 숨김
   const rtOn = () => tfOn || showOn.cam || showOn.rest || showOn.sh || showOn.ev;
   function rtSync() { if (root) root.classList.toggle('rtoff', !rtOn()); }
   function tfSet(on) {
-    tfOn = on; try { localStorage.setItem(TF_KEY, on ? '0' : '1'); } catch {}
+    tfOn = on;
     root.classList.toggle('tfoff', !on); rtSync();
     const b = togEl && togEl.querySelector('[data-tg="tf"]'); if (b) b.classList.toggle('on', on);
     drawTraffic(); // 켜면 정체 색으로, 끄면 회색 경로선으로 다시
