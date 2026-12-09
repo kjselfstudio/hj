@@ -8557,6 +8557,7 @@
   let hjTalk = 0;
   function hjSay(text) {
     if (hj.mute || !text) return;
+    if (document.hidden && !hjGuiding()) return; // 앱을 내린 동안은 경로 안내 말만 (안전운전·검색 중 소리 없음)
     const ss = window.speechSynthesis; if (!ss || !window.SpeechSynthesisUtterance) return;
     try {
       if (!ss.speaking && !ss.pending) hjTalk = 0; // 다른 곳에서 cancel 했으면 세던 것도 0
@@ -9068,10 +9069,14 @@
     if (!(hjStill(f, Date.now()) && hj.pos)) hj.pos = { lat: f.lat, lng: f.lng, hd: hd != null ? hd : (hj.pos && hj.pos.hd) || 0 };
     hjCam(); hjSafeTick(f, hd); hjZoneSafe(f, hd); hjPaint();
   }
+  // 🛡 안전운전 쉬기: [네비] 검색 창이 화면을 덮고 있거나 지도에서 찾는 중이면 단속카메라 알림을 쉼 (화면 없이 소리만 나지 않게 · 2026-12-09)
+  function hjSafeRest() { return !!(hj.safe && (hj.mp || osh.hj && oshShown())); }
+  // 지금 경로 안내 중 (앱을 내려도 계속 말해도 되는 때)
+  function hjGuiding() { return !!(hj.on && hj.r && !hj.safe && !hj.arrived && !hj.ending && !hj.picking); }
   function hjSafeTick(f, hd) {
     hj.camNow = null; hj.limNow = 0;
     const S = hj.sf;
-    if (!S || hjSpdMode === '0') { hj.sec = null; hj.over = false; return; }
+    if (!S || hjSpdMode === '0' || hjSafeRest()) { hj.sec = null; hj.over = false; return; }
     const all = camAll();
     if (!all) { camLoad().then(() => { if (hj.safe) hjPaint(); }, () => {}); hj.over = false; return; }
     const now = Date.now(), v = hjNowV(), hw = hjAvg() >= 60;
@@ -10264,7 +10269,13 @@
       hjJvHide(); hjPickPaint(); return;
     }
     let jvAt = null;
-    if (hj.safe) { // 🛡 안전운전: 위에는 바로 앞 카메라, 없으면 안전운전 중
+    if (hj.safe && hjSafeRest()) { // 목적지·경유지 고르는 중 (지도에서 찾기): 안전운전 알림은 쉼
+      const w = hj.mp && hj.mp.via ? '경유지' : '목적지';
+      icSet('pick', HJ_PICKIC); dt.textContent = '';
+      tx.innerHTML = `${w} 고르는 중<small>지도를 움직여 가운데 핀에 맞춰 주세요</small>`;
+      q('.hj-brand').textContent = '빙구네비'; q('.hj-eta b').textContent = `${w} 선택`; q('.hj-left').textContent = '카메라 알림은 쉬어요';
+    }
+    else if (hj.safe) { // 🛡 안전운전: 위에는 바로 앞 카메라, 없으면 안전운전 중
       const cx = hj.camNow && hj.camNow.x;
       icSet('safe', HJ_SHIELD); dt.textContent = cx ? hjDistTxt(hj.camNow.m) : '';
       tx.innerHTML = cx ? `${esc(cx.name)}<small>앞쪽 단속카메라</small>` : `안전운전 중<small>${hjSpdMode === '0' ? '단속카메라 알림이 꺼져 있어요 (설정)' : !window.CAM_DATA ? '단속카메라 자료 받는 중…' : '경로 없이 앞쪽 단속카메라를 알려 줘요'}</small>`;
@@ -12955,13 +12966,24 @@
     hjPaint();
   }
   // 앱을 내림: 녹화 파일을 닫고 카메라 끔 (돌아오면 새 파일로 이어서), 터널 추정도 멈춤
+  // 앱을 내림 (홈 버튼 · 다른 앱 · 뒤로 가기로 앱이 내려감) (2026-12-09)
+  //   [🛡 안전운전 / 🚪 나가기] 고르는 창(안내 종료 묻기 · 도착)이 뜬 채면 빙구네비를 끝냄
+  //   경로 안내 중이 아니면(안전운전 · 검색 창 · 경로 고르기) 위치 받기와 말을 멈춤 → 앱을 다시 열면 이어서
+  //   경로 안내 중이면 지금처럼 계속 안내 (다른 앱을 보면서도 길 안내를 들음)
   function hjHidden() {
     if (!hj.on) return;
+    if (hj.ending) { hjEnd(); return; }
     if (hj.bbOn) { bbRecStop(true); bbCamStop(); }
     hj.dr = null; hj.gpsAt = 0;
+    if (!hjGuiding()) {
+      hj.bgStop = true;
+      if (hj.watch != null) { try { navigator.geolocation.clearWatch(hj.watch); } catch {} hj.watch = null; }
+      try { speechSynthesis.cancel(); } catch {} hjTalk = 0;
+    }
   }
   function hjShown() {
     if (!hj.on) return;
+    if (hj.bgStop) { hj.bgStop = false; hjGps(); } // 멈췄던 위치 받기 다시
     setTimeout(() => { hjResize(); hjCam(true); }, 0);
     if (hj.bbOn && bb.want && !bb.seg) bbRecStart().then(hjPaint);
     if (hj.r && !hj.arrived && Date.now() - hj.upAt > 60000) hj.upAt = 0; // 1분 넘게 나가 있었으면 다음 GPS에 새 경로
@@ -15276,7 +15298,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-191'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-192'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
