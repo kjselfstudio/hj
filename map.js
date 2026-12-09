@@ -4696,6 +4696,8 @@
     rvOpen: () => !!(rv.el && !rv.el.hidden),
     // 🧭 길찾기: 🚶 따라가기 → 길찾기 화면 → 카카오 지도 순서
     back() { if (!built) return false; if (rvClose()) return true; if (lmClose()) return true; if (rt.fol) { rtFolEnd(); return true; } if (rtClose()) return true; if (kk.on) { kkClose(); return true; } return false; },
+    routeOn: () => !!(built && rt.on), // 길찾기 화면이 떠 있나 (휴대폰 뒤로 가기: 길찾기 화면 → 지도 검색 창)
+    routeFol: () => !!(built && rt.fol), // 🚶 지도로 따라가기 중
     // 🧭 지도 검색 창의 출발지 a → 도착지 b { q, lat, lng, me }: 카카오 지도를 열고 [자동차 | 대중교통 | 도보] 길찾기 화면
     route(a, b) {
       if (!built) return;

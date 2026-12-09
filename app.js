@@ -5501,6 +5501,9 @@
     else if ($('#oshSheet').classList.contains('show')) oshClose(true); // 네비 주소 검색 창
     else if ($('#sheet').classList.contains('show')) closeSheet(true);
     else if (mapSheet.el && state.mode === 'map' && $('#mapBox .mv.kkon')) { if (!mapSheetBack()) mapSheetClose(true); } // 카카오 지도 위 충전소·휴게소 카드부터 닫음 (카카오 지도는 그대로)
+    else if (state.mode === 'map' && window.MapView && MapView.routeOn && MapView.routeOn()) { // 🧭 길찾기: 🚶 따라가기 → 길찾기 화면 → 지도 검색 창 (출발지·도착지 그대로) (2026-12-09)
+      const fol = MapView.routeFol(); MapView.back(); if (!fol) oshOpenMap();
+    }
     else if (navNear && state.mode === 'map' && !mapSheet.el) { if (navKind === 'map') navNearEnd(); else navNearBack(); } // 🧭 네비 주변 찾기(카카오 지도) → 네비 검색 창 · 위 메뉴 [지도] → 그 전 화면 (교통에서 왔으면 간략 지도)
     else if (state.mode === 'map' && window.MapView && MapView.back && oshMapBack()) {} // 지도 위 노선도 창·카카오 지도 (🔍 검색에서 열었으면 검색 창으로)
     else if (mapSheet.el) { if (!mapSheetBack()) mapSheetClose(true); } // 레이더 창은 연 창으로 돌아감
@@ -15497,8 +15500,52 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const ocrDlg = $('#ocrDlg');
   let ocrUrl = null;
   const ocrMsgSet = (t, err) => { const m = $('#ocrMsg'); m.hidden = !t; m.innerHTML = t || ''; m.classList.toggle('err', !!err); };
+  // ---------- 🔤 OCR 비밀번호 · 네이버 CLOVA OCR (HJ 프록시 POST /ocr, 2026-12-09) ----------
+  //   비밀번호는 Cloudflare 비밀 값 OCR_PASS에만 있음 (앱 코드에는 없음). 프록시가 맞다고 하면 이 휴대폰에 기억 ('ocr.pass' · 설정 백업에는 안 들어감)
+  //   사진 1장 = CLOVA 1건 (한 달 100건 무료, 넘으면 1건 3원). 고장 대비: 이 휴대폰에서 한 달 1,000건이 되면 그 달은 휴대폰 안에서만 읽음
+  const CV_MAX = 1000;
+  const cvMon = () => { const t = new Date(); return `${t.getFullYear()}-${t.getMonth() + 1}`; };
+  const cvCnt = () => { const c = store.get('cv.cnt', null); return c && c.m === cvMon() ? +c.n || 0 : 0; };
+  const ocrPass = () => store.str('ocr.pass', '');
+  const ocrPwMsg = (t, err) => { const m = $('#ocrPwMsg'); m.hidden = !t; m.textContent = t || ''; m.classList.toggle('err', !!err); };
+  function ocrLockSet(msg, err) {
+    const on = !ocrPass();
+    ocrDlg.classList.toggle('locked', on); $('#ocrLock').hidden = !on;
+    if (on) { $('#ocrPw').value = ''; ocrPwMsg(msg || '', err); }
+    $('#ocrCnt').textContent = on ? '' : `이번 달 네이버로 읽은 사진 ${cvCnt()}장`;
+    return on;
+  }
+  async function ocrPwCheck() {
+    const p = $('#ocrPw').value.trim(), b = $('#ocrPwOk'); if (!p || b.disabled) return;
+    b.disabled = true; ocrPwMsg('확인하는 중…');
+    try {
+      const { r, j } = await fetchJson(`${TA_PROXY}/ocr`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-hj-pass': p }, body: '{"check":1}' }, 15000);
+      if (r.ok && j && j.ok) { store.set('ocr.pass', p); ocrLockSet(); ocrOpen(); return; }
+      if (r.status === 401) { ocrPwMsg('비밀번호가 맞지 않아요.', true); $('#ocrPw').select(); return; }
+      ocrPwMsg(`확인하지 못했어요 (서버 ${r.status}). 잠시 뒤 다시 해 주세요.`, true);
+    } catch (e) { ocrPwMsg(e.message || '확인하지 못했어요', true); }
+    finally { b.disabled = false; }
+  }
+  $('#ocrPwF').addEventListener('submit', e => { e.preventDefault(); ocrPwCheck(); });
+  $('#ocrForget').addEventListener('click', () => { if (ocrBusy) return; store.set('ocr.pass', ''); try { localStorage.removeItem('ocr.pass'); } catch {} ocrLockSet('이 휴대폰에서 비밀번호를 지웠어요.'); });
+  // 사진을 줄여서(긴 쪽 2400) jpg로 → 프록시 → CLOVA. 읽은 글자(줄바꿈 포함)를 돌려줌
+  async function cvRead(file) {
+    const bmp = await createImageBitmap(file);
+    const s = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.88)); c.width = c.height = 0;
+    if (!blob) throw new Error('사진을 만들지 못했어요');
+    const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = () => no(new Error('사진을 읽지 못했어요')); fr.readAsDataURL(blob); });
+    const { r, j } = await fetchJson(`${TA_PROXY}/ocr`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-hj-pass': ocrPass() }, body: JSON.stringify({ format: 'jpg', data }) }, 40000);
+    if (r.status === 401) { const e = new Error('비밀번호가 바뀌었어요. 비밀번호를 다시 넣어 주세요.'); e.pass = true; throw e; }
+    store.set('cv.cnt', { m: cvMon(), n: cvCnt() + 1 }); // 비밀번호가 맞았으면 CLOVA를 불렀다고 봄 (실패해도 셈)
+    if (!r.ok || !j || typeof j.text !== 'string') throw new Error('네이버 글자 읽기 오류 ' + r.status + (j && j.msg ? ' ' + j.msg : ''));
+    return j.text;
+  }
   function ocrOpen() {
     if (!ocrDlg.open) ocrDlg.showModal();
+    if (ocrLockSet()) { ocrDlg.scrollTop = 0; setTimeout(() => { if (ocrDlg.open && !$('#ocrLock').hidden) $('#ocrPw').focus(); }, 100); return; }
     if (!ocrBusy && !$('#ocrTx').value) ocrMsgSet('📷 <b>사진 찍기</b>나 🖼 <b>사진 고르기</b>를 눌러 주세요.');
     ocrDlg.scrollTop = 0;
   }
@@ -15511,6 +15558,11 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const ocrClean = t => String(t || '').split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
   async function ocrText(file) {
     let txt = '', padErr = null;
+    // 1) 네이버 CLOVA OCR (사진 1장에 한 번만). 안 되면 아래 휴대폰 안에서 읽기로
+    if (ocrPass() && cvCnt() < CV_MAX) {
+      try { ordProg('사진 읽는 중 (네이버)', null); return ocrClean(await cvRead(file)); }
+      catch (e) { if (e.pass) throw e; console.warn('CLOVA ocr', e); }
+    }
     try {
       const P = await padOpen();
       try {
@@ -15540,19 +15592,24 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   async function ocrRead(file) {
     if (ocrBusy) return;
+    if (!ocrPass()) { ocrOpen(); return; } // 비밀번호 없이는 읽지 않음
     if (!ocrDlg.open) ocrDlg.showModal();
     if (ocrUrl) URL.revokeObjectURL(ocrUrl);
     ocrUrl = URL.createObjectURL(file); const im = $('#ocrImg'); im.src = ocrUrl; im.hidden = false;
     $('#ocrRes').hidden = true; $('#ocrTx').value = ''; ocrLines();
     ocrBusySet(true); progSel = '#ocrMsg'; $('#ocrCam').disabled = $('#ocrGal').disabled = true;
     ordProg('📷 읽을 준비 중', null);
+    let passMsg = '';
     try {
       const t = await ocrText(file);
       $('#ocrTx').value = t; ocrLines();
       $('#ocrRes').hidden = !t;
       ocrMsgSet(t ? `✅ 글자 ${t.split('\n').length}줄을 읽었어요. 사진과 같은지 확인하고, 틀린 곳은 눌러서 고쳐요.` : '⚠ 사진에서 글자를 찾지 못했어요. 글자가 크고 또렷하게 나오게 다시 찍어 주세요.', !t);
-    } catch (e) { ocrMsgSet('⚠ ' + esc(e.message || '사진을 읽지 못했어요') + '<br>잠시 뒤 다시 해 주세요.', true); }
-    finally { progSel = '#ordMsg'; ocrBusySet(false); $('#ocrCam').disabled = $('#ocrGal').disabled = false; }
+    } catch (e) {
+      if (e.pass) { passMsg = e.message; try { localStorage.removeItem('ocr.pass'); } catch {} ocrMsgSet(''); } // 비밀번호가 바뀜 → 잠그고 다시 물음
+      else ocrMsgSet('⚠ ' + esc(e.message || '사진을 읽지 못했어요') + '<br>잠시 뒤 다시 해 주세요.', true);
+    }
+    finally { progSel = '#ordMsg'; ocrBusySet(false); $('#ocrCam').disabled = $('#ocrGal').disabled = false; ocrLockSet(passMsg, !!passMsg); }
   }
   // 줄마다 복사 버튼 (글을 고치면 같이 바뀜)
   function ocrLines() {
@@ -16300,7 +16357,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-212'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1209-214'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
