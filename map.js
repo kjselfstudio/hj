@@ -3739,7 +3739,8 @@
     rt.sky0 = !!kkOpt.sky; if (!kkOpt.sky) kkLayer('sky', true, true);
     kkPcHide(); rtPrep(); rtDraw(false);
     kk.follow = true; kk.el.classList.add('rtfol');
-    if (me) { kk.map.setLevel(2); kk.map.setCenter(new window.kakao.maps.LatLng(me.lat, me.lng)); } else { kk.map.setLevel(2); kk.map.setCenter(new window.kakao.maps.LatLng(rt.a.lat, rt.a.lng)); }
+    // 처음 확대: 1단계 (카카오 지도 가장 확대, 2026-12-10 · 예전 2단계)
+    if (me) { kk.map.setLevel(1); kk.map.setCenter(new window.kakao.maps.LatLng(me.lat, me.lng)); } else { kk.map.setLevel(1); kk.map.setCenter(new window.kakao.maps.LatLng(rt.a.lat, rt.a.lng)); }
     GEO.maximumAge = 0; locStop(); locStart(); // 따라가는 동안은 늘 새 위치 (예전엔 10초 전 저장된 위치도 받았음)
     if (rt.up) rtRotBox(true);
     cmpStart(); rtRot.t = 0; if (!rtRot.raf) rtRot.raf = requestAnimationFrame(rtRotLoop);
