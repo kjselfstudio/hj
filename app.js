@@ -15402,9 +15402,22 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     for (let i = 0; i < p.length; i += 4) { const v = Math.max(0, Math.min(255, (p[i] - lo) * 255 / (hi - lo))); p[i] = p[i + 1] = p[i + 2] = Math.round(255 * Math.pow(v / 255, 0.8)); }
     x.putImageData(d, 0, 0); return c;
   }
-  // 사진 읽기: PaddleOCR → ①②③이 형식대로 다 안 나오면 밝게 해서 한 번 더 → 그래도 모자라면 Tesseract로 한 번 더 (읽은 것을 모두 모아 칸마다 가장 많이 나온 값)
+  // 사진 읽기: 네이버 CLOVA OCR (🔤 OCR 비밀번호를 넣은 휴대폰만, 2026-12-09) → ①②③이 다 안 나오면 PaddleOCR → 밝게 해서 한 번 더 → Tesseract
+  //   (읽은 것을 모두 모아 칸마다 가장 많이 나온 값. CLOVA가 가장 정확해서 두 표로 셈)
+  let adbPassGone = false; // CLOVA가 '비밀번호가 바뀜'이라고 함 → 이번엔 휴대폰 안에서만 읽고 알림
   async function adbOcr(file) {
     const rs = [], done = () => adbDone(adbMerge(rs));
+    adbPassGone = false;
+    if (ocrPass() && cvCnt() < CV_MAX) {
+      try {
+        ordProg('사진 읽는 중 (네이버)', null);
+        const r = adbParse(await cvRead(file)); rs.push(r, r);
+        if (done()) return adbMerge(rs);
+      } catch (e) {
+        if (e.pass) { adbPassGone = true; try { localStorage.removeItem('ocr.pass'); } catch {} }
+        console.warn('CLOVA adb', e);
+      }
+    }
     try {
       const P = await padOpen();
       try {
@@ -15445,7 +15458,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
         : r.popup ? '⚠ 팝업의 ' + [!r.code && '② 코드', !r.pair && '③ 포트'].filter(Boolean).join('·') + '를 못 읽었어요. 팝업이 화면 가운데에 크게 나오게 다시 찍거나, 칸에 직접 적어 주세요.'
         : '✅ 연결 주소를 읽었어요. 팝업이 없는 사진이라 <b>연결만</b> 해요. 숫자가 맞는지 확인하세요.', !r.conn);
     } catch (e) { adbMsg('⚠ ' + esc(e.message || '사진을 읽지 못했어요') + '<br>아래 칸에 직접 적어도 돼요.', true); }
-    finally { progSel = '#ordMsg'; ocrBusySet(false); $('#adbAgain').disabled = $('#adbGal').disabled = false; adbBuild(); }
+    finally {
+      progSel = '#ordMsg'; ocrBusySet(false); $('#adbAgain').disabled = $('#adbGal').disabled = false; adbBuild();
+      if (adbPassGone) $('#adbNote').innerHTML = '⚠ OCR 비밀번호가 바뀌어서 이번엔 휴대폰 안에서만 읽었어요. <b>🔤 OCR</b>을 열어 새 비밀번호를 넣으면 다시 네이버로 읽어요.';
+    }
   }
   // 칸 → 명령어. 포트만 적으면 다른 칸의 IP를 씀 (사진 속 폰의 IP라서 localhost는 안 됨)
   // adbLine: Termux에 붙여넣을 명령어, adbUrl: 공유로 Termux(termux-url-opener)에 보낼 주소 (숫자만)
@@ -16357,7 +16373,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-214'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1209-215'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
