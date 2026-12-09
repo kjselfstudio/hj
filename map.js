@@ -618,7 +618,7 @@
   .mv-srpin span { padding: 3px 9px; border-radius: 999px; background: #db2777; color: #fff; font-size: 12.5px; font-weight: 800; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
   .mv-srpin b { font-size: 26px; line-height: 1; margin-top: -2px; }
   /* 출처·지도 버전: 왼쪽 아래 축척 위 (오른쪽 위에 있을 때 도구 줄 ✕·지하철 버튼과 겹쳤음 · 2026-12-09) */
-  .mv-attr .mv-ver { white-space: pre-line; }
+  .mv-attr .mv-ver { white-space: pre-line; } .mv-attr { display: none !important; } /* 아래 저작권·버전 글자: 지도 글자와 겹쳐서 안 보이게 (버전은 설정에서) */
   /* 큰 글자: 이 글자는 키우지 않음 (키우면 옆 버튼 줄에 닿음) */
   .mv.big .mv-attr { zoom: .8333; }  /* 밤 지도 (다크) */
   :root, :root[data-theme="dark"] {

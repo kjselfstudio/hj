@@ -1441,6 +1441,9 @@
   /* 🧭 빙구네비 안내 화면: 카카오 지도 가득 + 위 다음 안내 + 아래 도착 시각 */
   /* #hjNav로만 (길찾기 줄의 [빙구네비] 버튼도 class에 hj가 있어서 .hj로 쓰면 버튼이 화면 전체를 덮음) */
   #hjNav { position: fixed; inset: 0; z-index: 9990; background: #dfe3e8; color: #fff; overflow: hidden; }
+  /* 빙구네비 화면 글자(30m · 도착 시간 · 표지판 등)를 길게·두 번 눌러도 휴대폰 글자 선택(복사·웹 검색)이 안 뜨게 · 입력 칸만 그대로 */
+  #hjNav, #hjNav * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #hjNav input, #hjNav textarea, #hjNav [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
   #hjNav[hidden] { display: none; }
   html.hjOn, html.hjOn body { overflow: hidden; }
   .hj .hj-map { position: absolute; inset: 0; width: 100%; height: 100%; } /* 새 지도 CSS(.maplibregl-map: relative)보다 먼저 */
@@ -2852,6 +2855,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-185" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-187" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
