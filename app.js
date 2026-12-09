@@ -8728,7 +8728,7 @@
     const it = (scheme, pkg, q) => andr ? `intent://${q}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=${pkg};end` : `${scheme}://${q}`;
     const me = window.MapView && MapView.myPos ? MapView.myPos() : null;
     const tm = me ? tmapLink({ q: '내 위치', ...me }, b) : it('tmap', 'com.skt.tmap.ku', `route?goalname=${encodeURIComponent(ordShort(b.q))}&goalx=${b.lng}&goaly=${b.lat}`);
-    const all = [['kakao', '카카오', '', it('kakaomap', 'net.daum.android.map', `route?ep=${b.lat},${b.lng}&by=CAR`)], ['naver', '네이버', 'nv', naverLink('car', null, b)], ['tmap', '티맵', 'tm', tm]];
+    const all = [['kakao', '카카오', 'ka', it('kakaomap', 'net.daum.android.map', `route?ep=${b.lat},${b.lng}&by=CAR`)], ['naver', '네이버', 'nv', naverLink('car', null, b)], ['tmap', '티맵', 'tm', tm]];
     let on = all.filter(x => navOn(x[0])); if (!on.length) on = all;
     return `<div class="ord-as rs-go"><span class="rs-gol">🧭 길찾기</span>${hjBtn(b)}${on.map(x => `<a class="ord-a ${x[2]}" href="${esc(x[3])}">${x[1]}</a>`).join('')}</div>`;
   }
@@ -8820,7 +8820,7 @@
   const mapLinks = (kind, a, b) => {
     const car = kind === 'car', h = [];
     if (car) h.push(hjBtn(b)); // 🧭 빙구네비: 늘 맨 앞 (지금 내 위치에서 b로)
-    if (navOn(car ? 'kakao' : 'kakaobus')) h.push(`<a class="ord-a" href="${kakaoLink(kind, a, b)}" target="_blank" rel="noopener">${car ? '카카오' : '카카오대중교통'}</a>`);
+    if (navOn(car ? 'kakao' : 'kakaobus')) h.push(`<a class="ord-a ka" href="${kakaoLink(kind, a, b)}" target="_blank" rel="noopener">${car ? '카카오' : '카카오대중교통'}</a>`);
     if (car && navOn('naver')) h.push(`<a class="ord-a nv" href="${esc(naverLink('car', a, b))}">네이버</a>`);
     if (car && navOn('tmap')) h.push(`<a class="ord-a tm" href="${esc(tmapLink(a, b))}">티맵</a>`);
     if (navOn('naverbus')) h.push(`<a class="ord-a nv pub" href="${esc(naverLink('bus', a, b))}">네이버대중교통</a>`);
@@ -8837,7 +8837,7 @@
       const h = mapLinks('car', a, b), w = [];
       // 🚶 도보 버튼(카카오 도보 · 네이버 도보)은 직선 5km 안일 때만 (2026-12-10 · 지도의 [도보 바로안내]와 같은 기준)
       if (a && b && isFinite(a.lat) && isFinite(b.lat) && kmBetween(a.lat, a.lng, b.lat, b.lng) > 5) return h;
-      if (navOn('kakaowalk')) w.push(`<a class="ord-a wk" href="${esc(kakaoWalkLink(a, b))}">카카오 도보</a>`);
+      if (navOn('kakaowalk')) w.push(`<a class="ord-a wk ka" href="${esc(kakaoWalkLink(a, b))}">카카오 도보</a>`);
       if (navOn('naverwalk')) w.push(`<a class="ord-a nv wk" href="${esc(naverLink('walk', a, b))}">네이버 도보</a>`);
       return w.length ? h.replace(/<\/div>$/, w.join('') + '</div>') : h;
     },
@@ -8869,7 +8869,7 @@
     carLinks: (a, b) => mapLinks('car', a, b).replace(/<a class="ord-a nv pub"[^>]*>[^<]*<\/a>/, ''), // 빙구네비 · 카카오 · 네이버 · 티맵 (⚙ 길찾기 버튼에서 켠 것 · 대중교통 버튼은 빼고)
     busLinks: (a, b) => mapLinks('bus', a, b), // 카카오대중교통 · 네이버대중교통
     // 도보 앱 버튼은 늘 둘 다. 출발이 내 위치면 앱이 지금 위치에서 출발하게 비워서 넘김
-    walkLinks: (a, b) => `<div class="ord-as"><a class="ord-a wk" href="${esc(kakaoWalkLink(a.me ? null : a, b))}">카카오맵 도보</a><a class="ord-a nv wk" href="${esc(naverLink('walk', a.me ? null : a, b))}">네이버 도보</a></div>`,
+    walkLinks: (a, b) => `<div class="ord-as"><a class="ord-a wk ka" href="${esc(kakaoWalkLink(a.me ? null : a, b))}">카카오맵 도보</a><a class="ord-a nv wk" href="${esc(naverLink('walk', a.me ? null : a, b))}">네이버 도보</a></div>`,
     rtEdit: () => oshOpenMap(), // [바꾸기]: 출발지·도착지 칸이 있는 검색 창
     rtSync: (a, b) => { rtSt.from = a; rtSt.to = b; }, // 길찾기 화면에서 ⇅ 바꾸기 · 내 위치에서 다시 찾기
     srcIc: src => srcIc(src), // 경로 출처 그림 (카카오 · TMAP)
@@ -14495,7 +14495,7 @@
       if (dest && dest.pt && dest.pt.st === 'ok') to = dest.pt;
     }
     // ⚙ 설정 '🧭 길찾기 버튼' 도보 줄에서 켜 둔 것만: [카카오 도보] [네이버 도보]
-    const btns = !to ? '' : (navOn('kakaowalk') ? `<a class="ord-a wk" href="${esc(kakaoWalkLink(from, to))}">카카오 도보</a>` : '')
+    const btns = !to ? '' : (navOn('kakaowalk') ? `<a class="ord-a wk ka" href="${esc(kakaoWalkLink(from, to))}">카카오 도보</a>` : '')
       + (navOn('naverwalk') ? `<a class="ord-a nv wk" href="${esc(naverLink('walk', from, to))}">네이버 도보</a>` : '');
     return `<li class="walk"><span class="si" style="background:var(--panel2)">🚶</span><span>${txt}</span>${btns ? `<span class="wkbs">${btns}</span>` : ''}</li>`;
   }
@@ -16836,7 +16836,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-230'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1209-233'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

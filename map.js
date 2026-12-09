@@ -623,6 +623,11 @@
   .mv-kk .kk-pc .bus { margin-top: 6px; height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid #c9d3e0; background: #eef4ff; color: #1f4fbf; font-size: 13px; font-weight: 800; }
   .mv-kk .kk-pc .ord-as { margin-top: 10px; margin-right: -38px; }
   .mv-kk .kk-pc .ord-a { background: #fff; border-color: #d5d9df; color: #1f6feb; } .mv-kk .kk-pc .ord-a.nv { color: #03a64a; } .mv-kk .kk-pc .ord-a.tm { color: #ef4b7d; }
+  /* 길찾기 버튼은 회사 색 바탕 (2026-12-10): 카카오 노랑 · 네이버 초록 · 티맵 빨강 · 빙구네비 검정 (앱 ↗ · 대중교통 · 도보 버튼도 같은 색) */
+  .mv-pc .ord-a.ka, .mv-kk .kk-pc .ord-a.ka, .mv-kk .ord-a.ka, .mv-pc .ord-a.kk, .mv-kk .kk-pc .ord-a.kk { color: #3c1e1e; background: #fee500; border-color: #f0d800; }
+  .mv-pc .ord-a.nv, .mv-kk .kk-pc .ord-a.nv, .mv-kk .ord-a.nv { color: #fff; background: #03c75a; border-color: #03c75a; }
+  .mv-pc .ord-a.tm, .mv-kk .kk-pc .ord-a.tm, .mv-kk .ord-a.tm { color: #fff; background: #e8344e; border-color: #e8344e; }
+  .mv-pc .ord-a.hj, .mv-kk .kk-pc .ord-a.hj, .mv-kk .ord-a.hj { color: #fff; background: #111; border-color: #111; }
   /* 🚌 대중교통 결과 (네비와 같은 모양): 카드는 흰 바탕이라 앱 테마와 상관없이 밝은 색으로, 카드를 크게(안에서 밀어 보기) */
   .mv-kk .kk-pc { --panel: #fff; --panel2: #eef1f5; --line: #e1e5ea; --text: #1b1f24; --muted: #6b7280; --bg: #fff; --accent: #e0a100; }
   .mv-kk .kk-pc.big { max-height: 68%; overscroll-behavior: contain; }
