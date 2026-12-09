@@ -8587,7 +8587,7 @@
       <div class="hj-lft"><div class="hj-zm"><button type="button" data-hjb="zin" aria-label="한 단계 가깝게">＋</button><button type="button" data-hjb="zlv" class="hj-zlv" title="누르면 자동(0)으로">자동</button><button type="button" data-hjb="zout" aria-label="한 단계 넓게">－</button></div>
         <button type="button" class="hj-qk" data-hjb="qk" title="내 주변 화장실·편의점·약국·주차장 (누를 때마다 바뀜)"></button><button type="button" class="hj-qs" data-hjb="qs" title="빠른 설정" aria-label="빠른 설정">${HJ_SI.gear}</button></div>
       <div class="hj-qsp" hidden></div>
-      <div class="hj-jv" hidden><div class="hj-sign"></div><button type="button" class="hj-jvf" data-hjb="jvf" aria-label="로드뷰 전체화면"><svg class="on" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="off" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="hj-jvx" data-hjb="jvx" aria-label="이 확대 화면 닫기">✕</button><div class="hj-jvm"></div><div class="hj-jvi"></div><div class="hj-jvr"></div><div class="hj-jvrl">🗺 지도로</div><div class="hj-jvc"><button type="button" data-hjb="rvzo" aria-label="로드뷰 넓게">－</button><button type="button" data-hjb="rvn" aria-label="가는 방향으로 되돌리기"><i><svg viewBox="0 0 24 24"><path d="M5.6 9.2 A7.2 7.2 0 1 1 5.2 14.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M3.2 4.6 L5.8 10.2 L11.2 7.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button><button type="button" data-hjb="rvzi" aria-label="로드뷰 가깝게">＋</button></div><div class="hj-jvt"></div></div><div class="hj-ln" hidden></div>
+      <div class="hj-jv" hidden><div class="hj-sign"></div><button type="button" class="hj-jvf" data-hjb="jvf" aria-label="로드뷰 전체화면"><svg class="on" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="off" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="hj-jvx" data-hjb="jvx" aria-label="이 확대 화면 닫기">✕</button><div class="hj-jvm"></div><div class="hj-jvi"></div><div class="hj-jvr"></div><svg class="hj-rva"></svg><div class="hj-rvdir"></div><div class="hj-jvrl">🗺 지도로</div><div class="hj-jvc"><button type="button" data-hjb="rvzo" aria-label="로드뷰 넓게">－</button><button type="button" data-hjb="rvn" aria-label="가는 방향으로 되돌리기"><i><svg viewBox="0 0 24 24"><path d="M5.6 9.2 A7.2 7.2 0 1 1 5.2 14.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M3.2 4.6 L5.8 10.2 L11.2 7.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button><button type="button" data-hjb="rvzi" aria-label="로드뷰 가깝게">＋</button></div><div class="hj-jvt"></div></div><div class="hj-ln" hidden></div>
       <div class="hj-pb" hidden></div><div class="hj-fast" hidden></div><div class="hj-lp" hidden></div><div class="hj-mp" hidden><i class="hj-mpc">${HJ_LPPIN}</i><div class="hj-mpb"></div></div><div class="hj-mc" hidden></div><div class="hj-rvp" hidden><div class="hj-rvh"><b></b><button type="button" data-hjb="rvre" title="처음 방향으로" aria-label="처음 방향으로">↺</button><button type="button" data-hjb="rvx" aria-label="로드뷰 닫기">✕</button></div><div class="hj-rvb"><div class="hj-rvv"></div><div class="hj-rvm"></div></div></div>
       <div class="hj-vedit" hidden></div><div class="hj-pick" hidden><div class="hj-pkl"></div><div class="hj-pkb"><button type="button" class="hj-pkx" data-hjb="pkx">취소</button><button type="button" class="hj-pks" data-hjb="pksafe" title="경로 없이 단속카메라만"><i>${HJ_SHIELD}</i>안전운전</button><button type="button" class="hj-pkv" data-hjb="pkvia"><i>${HJ_VIAIC}</i><span>경유지</span></button><button type="button" class="hj-pkgo" data-hjb="pkgo" disabled>안내 시작</button></div></div>
       <div class="hj-bot"><div class="hj-spd"><b>--</b><small>km/h</small><i class="hj-lim" hidden></i></div><div class="hj-eta"><span class="hj-brand">빙구네비</span><b>--:-- 도착</b><span class="hj-left"></span></div><div class="hj-info" hidden><div class="hi hi-here"><small>현재 위치</small><b>…</b></div><div class="hi hi-to"><small>목적지</small><b></b></div><div class="hi hi-wx"><small>도착지 날씨</small><b></b></div></div><button type="button" class="hj-msw" data-hjb="mapsw" title="스카이뷰 ↔ 오픈지도"></button><button type="button" class="hj-end" data-hjb="end">안내<br>종료</button></div>`;
@@ -8629,7 +8629,7 @@
         // ＋/－는 사진 아래쪽(내 앞 도로)을 기준으로: 카카오는 가운데 기준이라, 한 단계마다 사진을 아래로(－는 위로) 기울여 아래쪽이 제자리에 남게.
         //   카카오 로드뷰는 1°가 약 3.8px(창이 크면 더 넓게 보임) · 한 단계마다 1.22배 → 아래 끝 각도 = 창 높이/2 ÷ (3.8 × 1.22^단계)
         //   그 차이만큼 기울임 (시험으로 잼). 위로 올려 보지는 않음(0° 아래로 안 감)
-        const bot = z => bx.clientHeight / 2 / (3.8 * Math.pow(1.22, z)); // 단계 z에서 화면 가운데 → 아래 끝 각도
+        const bot = z => (bx._in || bx).clientHeight / 2 / (3.8 * Math.pow(1.22, z)); // 단계 z에서 화면 가운데 → 아래 끝 각도 (줄이기 전 안쪽 칸 크기)
         try {
           if (k === 'rvn') hjRvHome(bx); // ↺ 처음 자리(화살표로 옮겼으면 돌아옴) + 처음 방향
           else {
@@ -9830,6 +9830,7 @@
   // 기본은 🛰 스카이뷰 (2026-12-09 요청 · 이미 고른 값이 있어도 이번 한 번은 스카이뷰로 맞춤)
   if (!store.str('hj.def167', '')) { store.set('hj.mapk', 'sky'); store.set('hj.rv', ''); store.set('hj.def167', '1'); }
   if (!store.str('hj.def185', '')) { if (!store.str('hj.rv', '')) store.set('hj.rv', 'xou'); store.set('hj.def185', '1'); } // 🧪 확대 화면 로드뷰: 기본으로 켬 (교차로·고가차도·지하차도 · 한 번만, 일부만 켜 둔 건 그대로)
+  if (!store.str('hj.def193', '')) { const v = store.str('hj.rv', ''); if (v && !v.includes('h')) store.set('hj.rv', v + 'h'); store.set('hj.def193', '1'); } // 🧪 고속도로 갈림 로드뷰: 로드뷰를 쓰고 있으면 같이 켬 (한 번만)
   const hjMapK = () => { const v = hj.mapTmp || store.str('hj.mapk', 'sky'); /* mapTmp: 지도에서 찾기 동안만 카카오 지도 (설정은 그대로) */ return v === 'kk' || v === 'ml' ? v : 'sky'; };
   hjSetSeg('#hjMapSeg', 'data-hjmapk', hjMapK, v => {
     if (v === hjMapK()) return;
@@ -10525,7 +10526,7 @@
   }
   function hjJvWant(g, m) {
     if (!g || hj.safe || hj.picking) return false;
-    if (hj.eng !== 'ml' || !window.maplibregl) return hjRvWant(g) ? m <= 300 && m >= -20 : false; // 카카오 지도: 🧪 로드뷰 사진만
+    if (hj.eng !== 'ml' || !window.maplibregl) return hjRvWant(g) ? m <= (hjRvKind(g) === 'h' ? 400 : 300) && m >= -20 : false; // 카카오 지도: 🧪 로드뷰 사진만 (고속도로 갈림은 400m 앞부터)
     const k = hjIc(g.type); if (!/^(l|r|u|sl|sr|hl|hr)$/.test(k)) return hjRvWant(g) ? m <= 300 && m >= -20 : false; // 🧪 고가차도·지하차도는 로드뷰를 켰을 때만
     const hw = HJ_BR.has(g.type) && (HJ_HW.has(g.type) || hjOnHw());
     return m <= (hw ? 1000 : 300) && m >= -20;
@@ -10543,7 +10544,7 @@
       if (el.hidden) { el.hidden = false; hj.el.classList.add('jv'); }
       if (hj.jvG !== key) { hj.jvG = key; el.querySelector('.hj-sign').innerHTML = hjSignHtml(r, g); el.classList.remove('jvhw', 'ill', 'ld'); el.querySelector('.hj-jvrl').style.display = 'none'; } // 카카오 지도엔 바꿀 지도 그림이 없음 → '지도로' 숨김 (✕로 닫기)
       el.classList.add('rv'); const tt0 = hjDistTxt(Math.max(0, m)), t0 = el.querySelector('.hj-jvt'); if (t0.textContent !== tt0) t0.textContent = tt0;
-      hjJvcTop(el);
+      hjJvcTop(el); hjRvaSoon(el.querySelector('.hj-jvr'));
       return;
     }
     const hw = HJ_BR.has(g.type) && (HJ_HW.has(g.type) || hjOnHw());
@@ -10554,14 +10555,19 @@
       el.querySelector('.hj-sign').innerHTML = hjSignHtml(r, g);
       el.classList.toggle('jvhw', hw); el.classList.toggle('ill', hw);
     }
+    const rk = hjRvWant(g);
+    // 🧪 고속도로 갈림 로드뷰: 400m 앞부터 사진 (못 찾으면 아래 그림 그대로)
+    if (hw && rk === 'h' && m <= 400 && hj.jvRvOff !== key) {
+      if (hj.rvKey !== key) { hj.rvKey = key; hj.rvOk = false; hjJvRvLoad(r, g, key, rk); }
+      if (hj.rvOk) { el.classList.add('rv'); el.classList.remove('ld'); hjJvcTop(el); hjRvaSoon(el.querySelector('.hj-jvr')); return; }
+    }
     // 고속도로 갈라짐: 지도 대신 그림 (차로 + 가야 할 차로에 유도선 색 띠 + 방면 글씨). 차로 정보(TomTom)가 늦게 오면 다시 그림
-    if (hw) { const ik = key + (g.lanes ? ':L' : '') + (hjDarkNow() ? ':d' : ''); if (hj.jvIll !== ik) { hj.jvIll = ik; hjJvIll(r, g); } return; }
+    if (hw) { el.classList.remove('rv'); const ik = key + (g.lanes ? ':L' : '') + (hjDarkNow() ? ':d' : ''); if (hj.jvIll !== ik) { hj.jvIll = ik; hjJvIll(r, g); } return; }
     hj.jvIll = '';
     // 🧪 로드뷰: 사진을 찾는 동안은 지도 그림 · 찾으면 사진 (못 찾으면 지도 그대로)
-    const rk = hjRvWant(g);
     if (rk && hj.jvRvOff !== key) {
       if (hj.rvKey !== key) { hj.rvKey = key; hj.rvOk = false; hjJvRvLoad(r, g, key, rk); }
-      if (hj.rvOk) { el.classList.add('rv'); el.classList.remove('ld'); hjJvcTop(el); return; }
+      if (hj.rvOk) { el.classList.add('rv'); el.classList.remove('ld'); hjJvcTop(el); hjRvaSoon(el.querySelector('.hj-jvr')); return; }
     }
     el.classList.remove('rv');
     hjJvMap();
@@ -10572,10 +10578,14 @@
   //   갈림 지점 35~50m 앞에서 가는 방향으로 본 카카오 로드뷰 사진. 근처(60m)에 사진이 없거나 4초 안에 안 뜨면 지도 그림
   let hjRvSet = store.str('hj.rv', '');
   function hjRvKind(g) {
-    const t = (g.txt || '') + ' ' + (g.name || '');
+    // 이름(g.name)은 꺾는 안내가 아닐 때만 봄: '동운고가교차로 우회전'이 고가차도로 잡히지 않게 (2026-12-09)
+    const turn = /^(l|r|u|hl|hr)$/.test(hjIc(g.type)), t = (g.txt || '') + ' ' + (turn ? '' : g.name || '');
     if (g.type === 15 || g.type === 17 || /지하차도/.test(t)) return 'u';
     if (g.type === 14 || g.type === 16 || /고가/.test(t)) return 'o';
-    return /^(l|r|u|sl|sr|hl|hr)$/.test(hjIc(g.type)) && !HJ_HW.has(g.type) ? 'x' : '';
+    // h: 고속도로·도시고속도로에서 경로가 갈라져 나가는 곳 (나들목 출구 · 분기점). 휴게소·톨게이트는 빼고 (HJ_BR에 없음) (2026-12-09)
+    if (HJ_BR.has(g.type) && (HJ_HW.has(g.type) || (hj.r && hjHwAt(hj.r, g.s)))) return 'h';
+    // x: 교차로는 실제로 꺾을 때만 (좌·우회전 · 유턴 · 크게 꺾기). 살짝 왼쪽·오른쪽(사실상 직진)은 안 나옴 (2026-12-09)
+    return /^(l|r|u|hl|hr)$/.test(hjIc(g.type)) && !HJ_HW.has(g.type) ? 'x' : '';
   }
   const hjRvWant = g => { if (!hjRvSet || !g) return ''; const k = hjRvKind(g); return k && hjRvSet.includes(k) ? k : ''; };
   if ($('#hjRvSeg')) {
@@ -10588,6 +10598,11 @@
     });
   }
   let hjRvCl = null;
+  function hjRvFit(box) {
+    const inn = box && box._in, w = box && box.clientWidth, h = box && box.clientHeight; if (!inn || !w || !h) return;
+    const s = Math.min(1, w / 300, h / 300);
+    Object.assign(inn.style, { width: (w / s).toFixed(1) + 'px', height: (h / s).toFixed(1) + 'px', transform: s < 1 ? `scale(${s.toFixed(4)})` : '' });
+  }
   // box에 (lat, lng) 근처 rad m 안 로드뷰를 pan 방향(북쪽 0 · 시계 방향)으로. done(true/false)
   function hjRvAt(box, lat, lng, pan, rad, done) {
     let fin = false, tm = 0;
@@ -10601,13 +10616,16 @@
         if (fin) return; if (!id) return end(false);
         let rv = box._rv;
         if (!rv) {
-          rv = box._rv = new K.Roadview(box);
+          // 카카오 로드뷰는 안쪽 화면을 300×300보다 작게 못 그림 → 작은 창이면 왼쪽 위만 잘려 보였음(가는 방향이 오른쪽 끝).
+          //   그래서 300px 넘는 안쪽 칸에 그리고 창 크기로 줄여 보여 줌 (2026-12-09)
+          const inn = box._in = document.createElement('div'); inn.className = 'hj-rvin'; box.appendChild(inn); hjRvFit(box);
+          rv = box._rv = new K.Roadview(inn);
           const on = () => { const c = box._cb; box._cb = null; if (c) c(); };
           K.event.addListener(rv, 'init', on); K.event.addListener(rv, 'panoid_changed', on);
-          new ResizeObserver(() => { if (box.clientWidth) try { rv.relayout(); } catch {} }).observe(box); // 정사각형으로 바뀌면 사진도 다시 맞춤
+          new ResizeObserver(() => { if (box.clientWidth) { hjRvFit(box); try { rv.relayout(); } catch {} } }).observe(box); // 정사각형으로 바뀌면 사진도 다시 맞춤
         }
         box._pv = pv; box._ll = ll;
-        const go = () => { try { rv.relayout(); rv.setViewpoint(pv); } catch {} end(true); };
+        const go = () => { hjRvFit(box); try { rv.relayout(); rv.setViewpoint(pv); } catch {} end(true); };
         let cur = null; try { cur = rv.getPanoId(); } catch {}
         if (box._pid === id && cur === id) return go(); // 같은 사진이면 방향만 (화살표로 옮겨 가 있으면 다시 불러옴)
         box._pid = id; box._cb = go;
@@ -10616,12 +10634,81 @@
     }, () => end(false));
   }
   function hjJvRvLoad(r, g, key, rk) {
-    const back = rk === 'x' ? 35 : 50, a = hjAt(r, Math.max(0, g.s - back)), el = hj.el.querySelector('.hj-jv');
-    hjRvAt(el.querySelector('.hj-jvr'), a.lat, a.lng, a.hd, 60, ok => {
+    const back = hjRvBack(rk), a = hjAt(r, Math.max(0, g.s - back)), el = hj.el.querySelector('.hj-jv'), box = el.querySelector('.hj-jvr'); // 고속도로는 빨라서 100m 앞 사진
+    hjRvaSet(box, null); // 지난 화살표 치움
+    hjRvAt(box, a.lat, a.lng, a.hd, rk === 'h' ? 80 : 60, ok => {
       if (hj.rvKey !== key) return;
       hj.rvOk = ok;
+      if (ok) hjRvaSet(box, r, g, rk);
       if (ok && hj.jvG === key && !el.hidden && hj.jvRvOff !== key) { el.classList.add('rv'); el.classList.remove('ld'); try { el.querySelector('.hj-jvr')._rv.relayout(); } catch {} }
     });
+  }
+  // ---------- 🧪 로드뷰 진행 방향 화살표 (2026-12-09) ----------
+  //   ① 사진 속 길 위: 경로 위 몇 점을 카카오 로드뷰 커스텀 오버레이(높이 0 = 길바닥)로 올려 화면 자리를 얻고,
+  //      그 자리를 잇는 굵은 선 + 화살촉을 그림 (가까울수록 굵게). 사진을 돌리거나 －로 넓게 봐도 길에 붙어 따라감
+  //      사진 자리 8m 앞(사진 아래쪽 내 앞 도로)부터 → 교차로: 꺾은 뒤 46m · 고가·지하차도: 갈라진 뒤 60m (두 길이 확실히 벌어진 곳까지) · 고속도로: 갈라진 뒤 90m
+  //   ② 사진 오른쪽 아래 큰 화살표: 가는 방향 + 글자(지하차도 · 고가차도 · 옆길 · 유도선 색). 고속도로는 유도선 색으로 칠함
+  //   ⛶ 전체화면 · ＋로 가깝게 · 사진 속 흰 화살표로 다른 자리로 옮기면 둘 다 숨김
+  const hjRvBack = rk => rk === 'h' ? 100 : rk === 'x' ? 35 : 50; // 사진은 갈림 지점 몇 m 앞 (고속도로는 빨라서 멀리)
+  function hjRvaD(rk) { const a = [], end = rk === 'h' ? 90 : rk === 'x' ? 46 : 60, st = rk === 'h' ? 12 : 7; for (let d = 8 - hjRvBack(rk); d <= end; d += st) a.push(d); return a; }
+  function hjRvaSet(box, r, g, rk) {
+    const old = box._rva; box._rva = null;
+    if (old) old.pts.forEach(p => { try { p.o.setMap(null); } catch {} });
+    const el = box.closest('.hj-jv'); if (el) el.classList.remove('rva');
+    const K = window.kakao && window.kakao.maps, rv = box._rv; if (!r || !g || !K || !rv) return;
+    let pos = null; try { pos = rv.getPosition(); } catch {} if (!pos) return;
+    const cg = rk === 'h' && hjLaneSide(g) ? hjCgl(r, g) : '', col = cg ? CGL_CSS[cg] : '#2f7bff', pts = [];
+    for (const ds of hjRvaD(rk)) {
+      const s = g.s + ds; if (s < 0 || s > r.len) continue;
+      const a = hjAtSm(r, s), d = kmBetween(pos.getLat(), pos.getLng(), a.lat, a.lng) * 1000;
+      const e = document.createElement('i'); e.className = 'hj-rvq';
+      const o = new K.CustomOverlay({ position: new K.LatLng(a.lat, a.lng), content: e, xAnchor: 0.5, yAnchor: 0.5 }); // 높이 0 = 길바닥
+      try { o.setRange(400); o.setMap(rv); } catch { continue; }
+      pts.push({ o, e, d });
+    }
+    const t = g.txt || '';
+    const lab = rk === 'h' ? (cg ? CGL_NM[cg] : '') : rk === 'x' ? '' : g.type === 16 || g.type === 17 || /옆길/.test(t) ? '옆길' : rk === 'u' ? '지하차도' : '고가차도';
+    box._rva = { pts, col };
+    const b = el && el.querySelector('.hj-rvdir');
+    if (b) { b.style.background = col; b.innerHTML = `<i>${hjIcH(g.type)}</i>${lab ? `<b>${esc(lab)}</b>` : ''}`; }
+    if (!box._rvaOn) { // 사진을 돌리거나 크기가 바뀌면 다시 그림
+      box._rvaOn = true; const f = () => hjRvaSoon(box);
+      try { K.event.addListener(rv, 'viewpoint_changed', f); K.event.addListener(rv, 'panoid_changed', f); } catch {}
+      new ResizeObserver(f).observe(box);
+    }
+    hjRvaSoon(box);
+  }
+  function hjRvaSoon(box) {
+    if (!box || box._rvaRaf) return;
+    box._rvaRaf = requestAnimationFrame(() => { box._rvaRaf = 0; hjRvaDraw(box); setTimeout(() => hjRvaDraw(box), 90); }); // 카카오가 표시 자리를 옮긴 뒤 한 번 더
+  }
+  function hjRvaDraw(box) {
+    const el = box && box.closest('.hj-jv'), svg = el && el.querySelector('.hj-rva'); if (!svg) return;
+    const A = box._rva, rv = box._rv;
+    let ok = !!(A && rv && A.pts.length > 1) && !el.hidden && el.classList.contains('rv') && !el.classList.contains('full');
+    if (ok) try { if (rv.getPanoId() !== box._pid || rv.getViewpoint().zoom > 0.5) ok = false; } catch { ok = false; } // 다른 자리로 옮김 · ＋로 가깝게 봄
+    el.classList.toggle('rva', ok);
+    if (!ok) return;
+    const B = box.getBoundingClientRect(); if (!B.width) return;
+    Object.assign(svg.style, { left: box.offsetLeft + 'px', top: box.offsetTop + 'px', width: B.width + 'px', height: B.height + 'px' });
+    svg.setAttribute('viewBox', `0 0 ${B.width.toFixed(0)} ${B.height.toFixed(0)}`);
+    // 보이는 점들 (뒤쪽 · 화면 밖 먼 곳은 카카오가 크기 0으로 숨김) → 가장 길게 이어진 줄
+    const k = Math.min(1.4, B.width / 260); // 창이 작으면 선도 가늘게
+    const P = A.pts.map(p => { const q = p.e.getBoundingClientRect(); return q.width ? { x: q.left + q.width / 2 - B.left, y: q.top + q.height / 2 - B.top, w: Math.max(3, Math.min(16, 260 / Math.max(6, p.d)) * k) } : null; });
+    let best = [], cur = [];
+    for (const p of P) { if (p && Math.abs(p.x) < B.width * 4 && Math.abs(p.y) < B.height * 4) { cur.push(p); if (cur.length > best.length) best = cur; } else cur = []; }
+    if (best.length < 2) { svg.innerHTML = ''; return; }
+    const f = n => n.toFixed(1), L = best.length, e = best[L - 1], pv = best[L - 2];
+    let ux = e.x - pv.x, uy = e.y - pv.y; const n = Math.hypot(ux, uy) || 1; ux /= n; uy /= n;
+    const hs = Math.max(10, e.w * 2.2), tip = { x: e.x + ux * hs * 0.55, y: e.y + uy * hs * 0.55 }, bx = tip.x - ux * hs, by = tip.y - uy * hs, hw = hs * 0.62;
+    const head = `${f(tip.x)},${f(tip.y)} ${f(bx - uy * hw)},${f(by + ux * hw)} ${f(bx + uy * hw)},${f(by - ux * hw)}`;
+    let wh = '', co = '';
+    for (let i = 0; i < L - 1; i++) {
+      const a = best[i], b = best[i + 1], w = (a.w + b.w) / 2, ln = `x1="${f(a.x)}" y1="${f(a.y)}" x2="${f(b.x)}" y2="${f(b.y)}"`;
+      wh += `<line ${ln} stroke-width="${f(w + 5)}"/>`; co += `<line ${ln} stroke-width="${f(w)}"/>`;
+    }
+    svg.innerHTML = `<g stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="#fff">${wh}<polygon points="${head}" stroke-width="5"/></g>`
+      + `<g stroke="${A.col}" stroke-linecap="round" fill="${A.col}" opacity=".92">${co}<polygon points="${head}" stroke-width="1.5" stroke-linejoin="round"/></g>`;
   }
   // 👁 길게 누른 곳 로드뷰: 경로 위(30m 안)면 경로 진행 방향 → 달리는 중이면 가는 방향 → 아니면 내 위치에서 그곳을 바라보는 방향
   function hjRvOpen(L) {
@@ -15302,7 +15389,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-193'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-194'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
