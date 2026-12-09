@@ -660,10 +660,13 @@
   }
 
   // 영상 주소: 10분 캐시. 오류가 나면 force로 새로 받음. 같은 CCTV를 동시에 열면 요청 공유
+  // urlWait: CCTV 목록 화면이 한 번에 미리 받는 중인 영상 주소 (feedPrefetch) → 카드마다 따로 묻지 않고 그것을 기다림
+  const urlWait = new Map();
   function freshUrl(cam, { force = false, signal } = {}) {
     if (cam.type === 'gj') return gjUrl(cam, { force, signal });
     const hit = state.urlCache.get(cam.id);
     if (!force && hit && Date.now() - hit.t < URL_TTL) return Promise.resolve(hit.url);
+    if (!force && urlWait.has(cam.id)) return urlWait.get(cam.id).then(() => freshUrl(cam, { force: false, signal }));
     return shared(`url:${cam.id}`, async sig => {
       const d = 0.01;
       let cams = await api(cam.type, { minX: cam.x - d, maxX: cam.x + d, minY: cam.y - d, maxY: cam.y + d }, { signal: sig });
@@ -814,10 +817,12 @@
   // 영상 재생: 상태 표시 · 자동 재연결 · 멈춤 감시 · 주소 재발급
   // =====================================================================
   // progressive: 영상 조각(광주는 10초 1.3MB)을 다 받기 전에 받는 대로 재생 → 누르고 나오기까지 3.6~5초 → 0.2~1초 (1206-206, 카카오맵처럼 바로)
+  // maxBufferLength 30: 받는 대로 바로 틀면 처음엔 앞에 받아 둔 게 없어서, 광주 서버가 10초 조각을 10초 넘게(3~15초) 주면 멈췄음 (1206-207)
+  //   → 쉬지 않고 앞 조각을 30초까지 미리 받아 둠 (실시간보다 약 30초 늦게 보니 그만큼은 서버에 늘 있음). 보는 양만큼 받는 건 같음
   const HLS_CONFIG = {
     enableWorker: true, lowLatencyMode: true, liveDurationInfinity: true, progressive: true,
     liveSyncDurationCount: 3, liveMaxLatencyDurationCount: 6,
-    maxBufferLength: 10, maxMaxBufferLength: 20, backBufferLength: 0,
+    maxBufferLength: 30, maxMaxBufferLength: 60, backBufferLength: 0,
     manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 2, fragLoadingMaxRetry: 2,
   };
   const BADGE = { live: 'LIVE', connecting: '연결 중', reconnect: '재연결', idle: '대기 중', offline: '오프라인' };
@@ -883,7 +888,7 @@
       teardown();
       lastT = -1; lastMove = Date.now();
       if (window.Hls && Hls.isSupported()) {
-        hls = new Hls({ ...HLS_CONFIG, ...(bigBuffer ? { maxBufferLength: 20, maxMaxBufferLength: 40, liveSyncDurationCount: 4 } : {}) });
+        hls = new Hls({ ...HLS_CONFIG, ...(bigBuffer ? { maxBufferLength: 40, maxMaxBufferLength: 60, liveSyncDurationCount: 4 } : {}) });
         hls.on(Hls.Events.LEVEL_LOADED, (_, d) => { if (d && d.details && d.details.targetduration) diag.segDur = d.details.targetduration; });
         hls.on(Hls.Events.MANIFEST_PARSED, () => { video.play().catch(() => {}); });
         hls.on(Hls.Events.ERROR, (_, d) => {
@@ -1138,18 +1143,41 @@
   const players = new Map();
   // ✕로 끈 카드 (화면을 누르면 다시 재생. 앱을 다시 열면 초기화)
   const feedOff = new Set(), FEED_OFF_MSG = '꺼 둠 · 화면을 누르면 다시 나와요';
+  // 미리 틀기 (1206-207): 화면 아래위 반 화면(카드 2개쯤) 안에 들어오면 미리 틀어서 내려 보면 이미 나오고 있게.
+  //   화면에서 벗어난 카드도 30초 동안은 그대로 둠 (위아래로 다시 보면 바로). 전부 늘 틀면 광주 서버가 느려져서 더 끊김
+  const FEED_KEEP = 30000, feedLeave = new Map();
   const io =new IntersectionObserver(entries => {
     for (const e of entries) {
       const id = e.target.dataset.id;
       if (e.isIntersecting) {
+        clearTimeout(feedLeave.get(id)); feedLeave.delete(id);
         if (players.has(id) || player.handle || feedOff.has(id)) continue;
         const cam = menu() && menu().items.find(f => f.id === id);
         if (cam) players.set(id, playInto(e.target, cam));
-      } else { const p = players.get(id); if (p) { p.destroy(); players.delete(id); } }
+      } else if (players.has(id) && !feedLeave.has(id)) {
+        feedLeave.set(id, setTimeout(() => { feedLeave.delete(id); const p = players.get(id); if (p) { p.destroy(); players.delete(id); } }, FEED_KEEP));
+      }
     }
-  }, { rootMargin: '100px 0px', threshold: 0.25 });
-  function stopFeed() { players.forEach(p => p.destroy()); players.clear(); io.disconnect(); }
+  }, { rootMargin: '50% 0px', threshold: 0.25 });
+  function stopFeed() { feedLeave.forEach(t => clearTimeout(t)); feedLeave.clear(); players.forEach(p => p.destroy()); players.clear(); io.disconnect(); }
   function observeFeed() { if (isMenuView() && state.mode === 'cctv' && !player.handle) $$('.card[data-id]').forEach(el => io.observe(el)); }
+  // 영상 주소 미리 받기 (1206-207): 목록을 열면 고속도로 CCTV 주소를 한 번에 (전에는 카드마다 ITS에 따로 물어서 1초 넘게 더 걸리고 호출도 카드 수만큼)
+  //   광주 시내(gj)는 목록에 주소가 같이 와서 따로 받을 것 없음. 주소는 10분짜리라 목록을 보는 동안 8분마다 다시
+  let feedUrlTimer = 0;
+  function feedPrefetch(m) {
+    clearTimeout(feedUrlTimer);
+    const byType = new Map();
+    for (const c of m.items) if (c.id && c.type !== 'gj' && finite(c.x) && finite(c.y)) { const h = state.urlCache.get(c.id); if (!h || Date.now() - h.t > URL_TTL - 2 * 60000) (byType.get(c.type) || byType.set(c.type, []).get(c.type)).push(c); }
+    for (const [type, cams] of byType) {
+      const d = 0.01, box = { minX: Math.min(...cams.map(c => c.x)) - d, maxX: Math.max(...cams.map(c => c.x)) + d, minY: Math.min(...cams.map(c => c.y)) - d, maxY: Math.max(...cams.map(c => c.y)) + d };
+      const p = api(type, box).then(list => {
+        indexMerge(type, list); const now = Date.now();
+        for (const c of cams) { const x = pickSame(list, c); if (x && x.url) state.urlCache.set(c.id, { url: x.url, t: now }); }
+      }).catch(() => {}).finally(() => { for (const c of cams) if (urlWait.get(c.id) === p) urlWait.delete(c.id); });
+      for (const c of cams) urlWait.set(c.id, p);
+    }
+    feedUrlTimer = setTimeout(() => { if (isMenuView() && state.mode === 'cctv' && menu() === m && !document.hidden) feedPrefetch(m); }, 8 * 60000);
+  }
 
   async function renderFeed() {
     stopFeed();
@@ -1189,6 +1217,7 @@
           <div class="ov tr"><button class="obtn star ${on ? 'on' : ''}" data-act="star" title="즐겨찾기">${on ? '★' : '☆'}</button><button class="obtn" data-fs title="크게 보기">⛶</button><button class="obtn vx" data-act="close" title="닫기">✕</button></div>
           <div class="ov bl">${esc(nm.road)}</div>${more}</div></div>`;
     }).join('') + (m.items.some(f => f.type === 'gj') ? `<div class="src-note">영상: ${GJ_SRC}</div>` : '');
+    feedPrefetch(m); // 카드가 영상 주소를 묻기 전에 (카드는 이 한 번을 기다림)
     observeFeed();
   }
   function renderMenuTools() {
@@ -15862,7 +15891,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-207'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-208'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
