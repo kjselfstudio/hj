@@ -8835,6 +8835,8 @@
     fmtMin,
     links(a, b) {
       const h = mapLinks('car', a, b), w = [];
+      // 🚶 도보 버튼(카카오 도보 · 네이버 도보)은 직선 5km 안일 때만 (2026-12-10 · 지도의 [도보 바로안내]와 같은 기준)
+      if (a && b && isFinite(a.lat) && isFinite(b.lat) && kmBetween(a.lat, a.lng, b.lat, b.lng) > 5) return h;
       if (navOn('kakaowalk')) w.push(`<a class="ord-a wk" href="${esc(kakaoWalkLink(a, b))}">카카오 도보</a>`);
       if (navOn('naverwalk')) w.push(`<a class="ord-a nv wk" href="${esc(naverLink('walk', a, b))}">네이버 도보</a>`);
       return w.length ? h.replace(/<\/div>$/, w.join('') + '</div>') : h;
@@ -9605,8 +9607,8 @@
   hj.zoffK = Math.max(-4, Math.min(3, Math.round(+store.str('hj.zoffK', '0')) || 0)); // ＋/－ 단계 (오픈지도·스카이뷰 같이, 2026-12-10부터 · 예전 +2가 새 기본이라 0부터. 예전 hj.zoff는 안 씀)
   // 음성 설정 (설정 '🔊 빙구네비 안내 음성'): 크기 · 빠르기 · 자세히/간단히 · 빠른 길 물어보기
   hj.vVol = ['0.5', '0.8', '1'].includes(store.str('hj.vvol', '1')) ? +store.str('hj.vvol', '1') : 1;
-  // 빠르기: 보통 1.05 · 약간 빠르게 1.2 · 빠르게 1.35 ('느리게'는 뺌 → 보통, 예전 '빠르게' 1.25 → 약간 빠르게)
-  hj.vRate = (v => ['1.05', '1.12', '1.2'].includes(v) ? +v : v === '1.35' || v === '1.25' ? 1.2 : 1.05)(store.str('hj.vrate', '1.05')); // 보통 · 약간 빠르게 · 빠르게 (1206-120: 예전 '빠르게' 1.35는 1.2로)
+  // 보통 1.05 · 약간 빠르게 1.085 · 빠르게 1.12 (2026-12-10: 예전 '약간 빠르게' 1.12가 '빠르게', 그 사이에 새 단계 · 예전 '빠르게' 1.2 이상은 1.12로)
+  hj.vRate = (v => ['1.05', '1.085', '1.12'].includes(v) ? +v : +v > 1.12 ? 1.12 : 1.05)(store.str('hj.vrate', '1.05'));
   hj.vShort = store.str('hj.vdet', 'full') === 'short';
   // 🔀 빠른 길 바꾸기 (2026-12-09): off 끔 · ask 물어보기 · auto 자동 · cheap 요금 안 늘면 자동 (예전 값 '1' 물어보기 · '0' 끔)
   hj.fastMode = (v => v === '0' ? 'off' : /^(off|ask|auto|cheap)$/.test(v) ? v : 'ask')(store.str('hj.fast', 'ask'));
@@ -16834,7 +16836,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-229'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1209-230'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

@@ -599,6 +599,14 @@
   .mv-kk .mv-zoom button[data-k="me"] { font-size: 18px; color: #2f7bff; }
   .mv-kk .kk-me { width: 15px; height: 15px; border-radius: 50%; background: #2f7bff; border: 3px solid #fff; box-shadow: 0 0 0 7px rgba(47,123,255,.22), 0 1px 4px rgba(0,0,0,.35); }
   .mv-kk { z-index: 20; }
+  /* 🚶 도보 따라가기 (2026-12-10): 진행 방향 위로 지도판 돌림 · 스카이뷰 고정(위 줄 🛰 숨김) · 내 점에 보는 방향 부채꼴 · 출발/도착 표는 똑바로 */
+  .mv-kk.rot { overflow: hidden; }
+  .mv-kk.rtfol .kk-tools [data-kt="sky"] { display: none; }
+  .mv-kk .kk-me { position: relative; }
+  .mv-kk .kk-me .cone { display: none; position: absolute; left: 50%; top: 50%; width: 70px; height: 70px; margin: -35px 0 0 -35px; transform: rotate(var(--hd, 0deg)); background: radial-gradient(circle at 50% 50%, rgba(47,123,255,.6) 0, rgba(47,123,255,.25) 45%, rgba(47,123,255,0) 70%); clip-path: polygon(50% 50%, 20% 0, 80% 0); pointer-events: none; z-index: -1; }
+  .mv-kk.rtfol .kk-me.hd .cone { display: block; }
+  .mv-kk.rot .rt-pin { transform: rotate(var(--rtr, 0deg)); }
+  .kk-rt .rt-fh > button.rt-up b { font-size: 15px; font-weight: 900; }
   .mv.kkon .mv-ui { z-index: 21; }
   .mv.kkon .mv-ui > :not(.mv-toast) { visibility: hidden; }
   /* 카카오 지도에서 누른 곳 카드: 이름·주소, 🚗 예상 시간, 🚌 대중교통, 길찾기 앱 버튼 (네비와 같은 버튼) */
@@ -3455,8 +3463,8 @@
       : b.st === 'near' ? '<div class="ln">🚶 걸어갈 만큼 가까워요</div>' : b.st === 'err' ? `<div class="ln err">🚌 ${escH(b.err)}</div>`
       : big ? `<div class="kb"><div class="ln">🚌 대중교통${odc ? ` <small>· ${escH(odc)}</small>` : ''}</div>${nk.busHtml(b, { name: p.q, pt: { q: p.q, lat: p.lat, lng: p.lng, st: 'ok' } })}</div>` : '';
     let links = nk && a ? nk.links(a, p) : '';
-    // [도보 바로안내] (2026-12-09): 우리 지도 길찾기 도보(TMAP 보행자 · 횡단보도 그림 · 🚶 지도로 따라가기). 카카오·네이버 도보 앞에. 직선 30km 넘으면 없음
-    if (links && Math.hypot((p.lng - a.lng) * 88.2, (p.lat - a.lat) * 111.32) <= 30) {
+    // [도보 바로안내] (2026-12-09): 우리 지도 길찾기 도보(TMAP 보행자 · 횡단보도 그림 · 🚶 지도로 따라가기). 카카오·네이버 도보 앞에. 직선 5km 넘으면 없음 (2026-12-10: 30km → 5km)
+    if (links && Math.hypot((p.lng - a.lng) * 88.2, (p.lat - a.lat) * 111.32) <= 5) {
       const wb = '<button type="button" class="ord-a wk wkme" data-pcb="walk">도보 바로안내</button>', i = links.indexOf('<a class="ord-a wk');
       const j = i >= 0 ? i : links.indexOf('<a class="ord-a nv wk');
       links = j >= 0 ? links.slice(0, j) + wb + links.slice(j) : links.replace(/<\/div>$/, wb + '</div>');
@@ -3515,10 +3523,12 @@
   function kkMe() {
     if (!kk.map || !me || !window.kakao) return;
     const K = window.kakao.maps, p = new K.LatLng(me.lat, me.lng);
-    if (!kk.me) kk.me = new K.CustomOverlay({ position: p, content: '<div class="kk-me"></div>', xAnchor: 0.5, yAnchor: 0.5, zIndex: 3 });
-    kk.me.setPosition(p); if (!kk.me.getMap()) kk.me.setMap(kk.map);
+    if (!kk.me) { const e = document.createElement('div'); e.className = 'kk-me'; e.innerHTML = '<i class="cone"></i>'; kk.meEl = e; kk.me = new K.CustomOverlay({ position: p, content: e, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3 }); }
+    if (!kk.me.getMap()) kk.me.setMap(kk.map);
+    // 🚶 따라가기: 남은 거리·다음 안내 + 경로선 가까이면 점을 경로선 위에 붙여서 1초 동안 부드럽게 옮김 (2026-12-10)
+    if (rt.fol) { rtTick(); const q = rt.snap || me; rtDotTo(q); if (kk.on && kk.follow) kk.map.panTo(new K.LatLng(q.lat, q.lng)); return; }
+    rt.dotA = null; kk.me.setPosition(p);
     if (kk.on && kk.follow) kk.map.panTo(p);
-    if (rt.fol) rtTick(); // 🚶 따라가기: 남은 거리·다음 안내
   }
   // =====================================================================
   // 🧭 길찾기 화면 (1206-210): 🔍 검색 창에서 고른 출발지 → 도착지
@@ -3708,27 +3718,104 @@
     else if (k === 'more') { if (rt.car && rt.car.more === 'err') rt.car.more = ''; rtMore(); }
     else if (k === 'fol') rtFol();
     else if (k === 'fx') rtFolEnd();
-    else if (k === 'sky') { kkLayer('sky', !kkOpt.sky, true); rtFolPaint(); }
+    else if (k === 'up') { rt.up = !rt.up; try { localStorage.setItem('mv.rtUp', rt.up ? '1' : '0'); } catch {} if (rt.fol) { rtRotBox(rt.up); cmpStart(); kk.follow = true; kkMe(); } rtFolPaint(); }
     else if (k === 'rew') rtReMe();
     else return false;
     return true;
   }
   // ---------- 🚶 지도로 따라가기: 스카이뷰 + 고른 도보 경로선 + 내 위치(지도가 따라감) + 남은 거리·시간 + 다음 안내 한 줄 ----------
+  //   (2026-12-10) 늘 스카이뷰 (위 [스카이뷰] 켜고 끄기 없음) · N(북쪽 위) ↔ 진행 방향 위 버튼 (기억) · 방향은 휴대폰 나침반, 안 되면 경로선 방향
+  //   · 늘 새 GPS 위치 받기(저장된 위치 안 씀) · 경로선 가까이면 내 점을 경로선 위에 붙여 부드럽게
+  const RT_UP_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2.5 L20 21 L12 16.5 L4 21 Z" fill="currentColor"/></svg>'; // 진행 방향 위 (빙구네비 화살표 모양)
   function rtFol() {
     const d = rt.walk; if (!d || d.st !== 'ok') return;
-    rt.fol = true; rt.arrived = false; rt.fs = null;
+    rt.fol = true; rt.arrived = false; rt.fs = null; rt.snap = null; rt.rhd = null;
     rt.sky0 = !!kkOpt.sky; if (!kkOpt.sky) kkLayer('sky', true, true);
     kkPcHide(); rtPrep(); rtDraw(false);
-    kk.follow = true;
+    kk.follow = true; kk.el.classList.add('rtfol');
     if (me) { kk.map.setLevel(2); kk.map.setCenter(new window.kakao.maps.LatLng(me.lat, me.lng)); } else { kk.map.setLevel(2); kk.map.setCenter(new window.kakao.maps.LatLng(rt.a.lat, rt.a.lng)); }
-    locStart(); wakeSync(); rtTick();
+    GEO.maximumAge = 0; locStop(); locStart(); // 따라가는 동안은 늘 새 위치 (예전엔 10초 전 저장된 위치도 받았음)
+    if (rt.up) rtRotBox(true);
+    cmpStart(); rtRot.t = 0; if (!rtRot.raf) rtRot.raf = requestAnimationFrame(rtRotLoop);
+    wakeSync(); rtTick(); kkMe();
   }
   function rtFolEnd(quiet) {
     if (!rt.fol) return;
-    rt.fol = false; rt.fs = null; kk.follow = false;
+    rt.fol = false; rt.fs = null; rt.snap = null; kk.follow = false; kk.el.classList.remove('rtfol');
+    if (rtRot.on) rtRotBox(false);
+    cmpStop(); if (rtRot.raf) { cancelAnimationFrame(rtRot.raf); rtRot.raf = 0; } rt.dotA = null;
+    GEO.maximumAge = 10000;
     if (kkOpt.sky !== rt.sky0) kkLayer('sky', rt.sky0, true); // 스카이뷰는 따라가기 전대로
-    wakeSync();
+    wakeSync(); kkMe();
     if (!quiet) { rtPaint(); rtDraw(true); }
+  }
+  // 🧭 진행 방향 위: 카카오 지도는 돌릴 수 없어서 지도판(.kk-map)을 화면 대각선보다 큰 정사각형으로 키워 통째로 돌림.
+  //   내 위치(지도 가운데)는 화면 아래쪽(높이의 20%)에 와서 앞쪽 길이 더 보임. 돌아간 동안 손으로 끌기·두 손가락 확대는 막음(방향이 엉킴) → ＋/－ 버튼, N으로 바꾸면 다시 됨
+  rt.up = (() => { try { return localStorage.getItem('mv.rtUp') !== '0'; } catch { return true; } })();
+  const rtRot = { on: false, cur: null, raf: 0, t: 0 };
+  function rtRotBox(on) {
+    const m = kk.el.querySelector('.kk-map'), W0 = kk.el.clientWidth, H0 = kk.el.clientHeight, c = kk.map.getCenter();
+    if (on) { const D = Math.ceil(2 * Math.hypot(W0 / 2, H0 * 0.7)) + 8; Object.assign(m.style, { inset: 'auto', left: (W0 - D) / 2 + 'px', top: (H0 - D) / 2 + 'px', width: D + 'px', height: D + 'px' }); }
+    else { m.style.cssText = ''; }
+    rtRot.on = on; kk.el.classList.toggle('rot', on);
+    kk.map.relayout(); kk.map.setCenter(c);
+    try { kk.map.setDraggable(!on); kk.map.setZoomable(!on); } catch {}
+    rtRotApply();
+  }
+  function rtRotApply() {
+    const m = kk.el.querySelector('.kk-map'), deg = rtRot.on && rtRot.cur != null ? rtRot.cur : 0;
+    m.style.transform = rtRot.on ? `translate(0px,${Math.round(kk.el.clientHeight * 0.2)}px) rotate(${(-deg).toFixed(1)}deg)` : '';
+    kk.el.style.setProperty('--rtr', deg.toFixed(1) + 'deg');
+    if (kk.meEl) kk.meEl.style.setProperty('--hd', (rtRot.cur || 0).toFixed(1) + 'deg');
+  }
+  // 화면마다: 나침반(2초 안에 온 값) → 없으면 경로선 방향으로 지도·내 점의 부채꼴을 부드럽게 돌림
+  function rtRotLoop() {
+    rtRot.raf = 0; if (!rt.fol) return;
+    const now = performance.now(), dt = rtRot.t ? Math.min(200, now - rtRot.t) : 0; rtRot.t = now;
+    const h = cmp.h != null && Date.now() - cmp.t < 2000 ? cmp.h : rt.rhd;
+    if (h != null) {
+      if (rtRot.cur == null) rtRot.cur = h;
+      else { const d = ((h - rtRot.cur) % 360 + 540) % 360 - 180; rtRot.cur = (rtRot.cur + d * Math.min(1, dt / 250) + 360) % 360; }
+    }
+    if (kk.meEl) kk.meEl.classList.toggle('hd', rtRot.cur != null);
+    rtRotApply();
+    if (!document.hidden) rtRot.raf = requestAnimationFrame(rtRotLoop);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && rt.fol && !rtRot.raf) { rtRot.t = 0; rtRot.raf = requestAnimationFrame(rtRotLoop); } });
+  window.addEventListener('resize', () => { if (rtRot.on) setTimeout(() => { if (rtRot.on) rtRotBox(true); }, 150); }); // 세로 ↔ 가로
+  // 🧭 휴대폰 나침반: 안드로이드 크롬은 deviceorientationabsolute(북쪽 기준 alpha), 아이폰은 webkitCompassHeading (처음 한 번 허락)
+  //   화면을 가로로 돌렸으면 그만큼 더함
+  const cmp = { on: false, h: null, t: 0, fn: null };
+  function cmpStart() {
+    if (cmp.on) return; cmp.on = true;
+    cmp.fn = e => {
+      let h = e.webkitCompassHeading != null && isFinite(e.webkitCompassHeading) ? e.webkitCompassHeading : e.absolute && e.alpha != null ? 360 - e.alpha : null;
+      if (h == null || !isFinite(h)) return;
+      const so = (screen.orientation && screen.orientation.angle) || +window.orientation || 0;
+      cmp.h = ((h + so) % 360 + 360) % 360; cmp.t = Date.now();
+    };
+    // 늘 들음 (안드로이드는 허락 없이 옴) + 허락을 묻는 브라우저(아이폰)는 물어 둠 → 허락하면 그때부터 옴
+    window.addEventListener('deviceorientationabsolute', cmp.fn); window.addEventListener('deviceorientation', cmp.fn);
+    const R = window.DeviceOrientationEvent && window.DeviceOrientationEvent.requestPermission;
+    if (typeof R === 'function') { try { R.call(window.DeviceOrientationEvent).catch(() => {}); } catch {} }
+  }
+  function cmpStop() {
+    if (!cmp.on) return; cmp.on = false; cmp.h = null;
+    window.removeEventListener('deviceorientationabsolute', cmp.fn); window.removeEventListener('deviceorientation', cmp.fn);
+  }
+  // 내 점을 지금 그려진 자리에서 새 자리로 0.9초 동안 옮김
+  function rtDotTo(q) {
+    const K = window.kakao.maps; if (!kk.me) return;
+    const from = rt.dotA ? rt.dotA.cur : { lat: q.lat, lng: q.lng };
+    rt.dotA = { from, to: { lat: q.lat, lng: q.lng }, cur: from, t0: performance.now() };
+    const step = () => {
+      const A = rt.dotA; if (!A || !rt.fol) return;
+      const k = Math.min(1, (performance.now() - A.t0) / 900);
+      A.cur = { lat: A.from.lat + (A.to.lat - A.from.lat) * k, lng: A.from.lng + (A.to.lng - A.from.lng) * k };
+      kk.me.setPosition(new K.LatLng(A.cur.lat, A.cur.lng));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    step();
   }
   // 고른 경로의 점마다 출발에서부터 거리(m)
   function rtPrep() {
@@ -3751,6 +3838,14 @@
       if (dd < best) { best = dd; bi = i; bt = t; }
     }
     const off = Math.sqrt(best), done = C[bi] + (C[bi + 1] - C[bi]) * bt, total = C[C.length - 1], left = Math.max(0, total - done);
+    // 경로선 위 가장 가까운 자리: GPS 오차 안(20~35m)이면 내 점을 거기에 그림 · 그 자리에서 12m 앞쪽 방향 = 나침반이 없을 때 지도 방향
+    if (P.length > 1) {
+      const sp = [P[bi][0] + (P[bi + 1][0] - P[bi][0]) * bt, P[bi][1] + (P[bi + 1][1] - P[bi][1]) * bt];
+      rt.snap = off <= Math.max(20, Math.min(me.acc || 0, 35)) ? { lat: sp[0], lng: sp[1] } : null;
+      let j = bi + 1; while (j < P.length - 1 && C[j] - done < 12) j++;
+      const q = P[j], dx = (q[1] - sp[1]) * cl, dy = q[0] - sp[0];
+      if (Math.abs(dx) + Math.abs(dy) > 1e-7) rt.rhd = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
+    }
     const mpm = x.m && x.min ? x.m / x.min : 67; // 1분에 걷는 거리 (경로 예상 시간 기준, 없으면 4km/h)
     const nxI = x.steps.findIndex(s => s.i > bi || (s.i === bi && bt < 0.05 && s.i > 0));
     const nx = nxI >= 0 ? { g: x.steps[nxI].g, k: x.steps[nxI].k || '', m: Math.max(0, C[x.steps[nxI].i] - done) } : null;
@@ -3769,7 +3864,9 @@
     const nx = !f ? `<span>${escH(rt.b.q)}까지 걸어가요</span>` : rt.arrived ? `<span>${escH(rt.b.q)}</span>`
       : far ? `<span class="err">경로에서 ${Math.round(f.off)}m 벗어났어요</span><button data-rt="rew">다시 찾기</button>`
       : f.nx ? `<span><em>${rtDist(f.nx.m)} 앞</em> ${f.nx.k && RT_WK[f.nx.k] ? RT_WK[f.nx.k] : ''}${escH(f.nx.g || '이동')}</span>` : `<span><em>${rtDist(f.left)} 앞</em> 도착 · ${escH(rt.b.q)}</span>`;
-    el.innerHTML = `<div class="rt-fh">${top}<button data-rt="sky" class="${kkOpt.sky ? 'on' : ''}">스카이뷰</button><button data-rt="fx">그만</button></div><div class="rt-nx">${nx}</div>`;
+    // 스카이뷰 고정 (켜고 끄기 버튼 뺌, 2026-12-10) · N(북쪽 위) ↔ 진행 방향 위 (지금 모양을 보여 줌)
+    const upB = rt.up ? `<button data-rt="up" class="on rt-up" title="진행 방향이 위 (누르면 북쪽 위)" aria-label="진행 방향 위">${RT_UP_SVG}</button>` : '<button data-rt="up" class="rt-up" title="북쪽이 위 (누르면 진행 방향 위)" aria-label="북쪽 위"><b>N</b></button>';
+    el.innerHTML = `<div class="rt-fh">${top}${upB}<button data-rt="fx">그만</button></div><div class="rt-nx">${nx}</div>`;
     el.classList.add('fol'); el.classList.remove('big'); el.hidden = false;
     kk.el.style.setProperty('--kkpc', el.offsetHeight + 'px'); kk.el.classList.add('pcon');
   }
