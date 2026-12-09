@@ -9602,7 +9602,7 @@
   hj.cat = HJ_CATS.includes(store.str('hj.cat', 'cctv')) ? store.str('hj.cat', 'cctv') : 'cctv';
   hj.up = store.str('hj.up', '1') !== '0';
   hj.zoff = Math.max(-4, Math.min(3, Math.round(+store.str('hj.zoff', '0')) || 0)); // ＋/－ 단계 (오픈지도)
-  hj.zoffK = Math.max(-4, Math.min(3, Math.round(+store.str('hj.zoffK', '0')) || 0)); // ＋/－ 단계 (카카오, 2026-12-10부터 따로 · 예전 +2가 새 기본이라 0부터)
+  hj.zoffK = Math.max(-4, Math.min(3, Math.round(+store.str('hj.zoffK', '0')) || 0)); // ＋/－ 단계 (오픈지도·스카이뷰 같이, 2026-12-10부터 · 예전 +2가 새 기본이라 0부터. 예전 hj.zoff는 안 씀)
   // 음성 설정 (설정 '🔊 빙구네비 안내 음성'): 크기 · 빠르기 · 자세히/간단히 · 빠른 길 물어보기
   hj.vVol = ['0.5', '0.8', '1'].includes(store.str('hj.vvol', '1')) ? +store.str('hj.vvol', '1') : 1;
   // 빠르기: 보통 1.05 · 약간 빠르게 1.2 · 빠르게 1.35 ('느리게'는 뺌 → 보통, 예전 '빠르게' 1.25 → 약간 빠르게)
@@ -11080,13 +11080,11 @@
     if (now - hj.kLvP.t >= (up ? 2000 : 4000)) { hj.kLv = to; hj.kLvP = null; }
     return hj.kLv;
   }
-  function hjZo() { return hj.eng === 'kk' ? hj.zoffK : hj.zoff; } // ＋/－ 단계: 카카오(1~4단계 위)·오픈지도(연속 확대 위) 따로 기억
+  function hjZo() { return hj.zoffK; } // ＋/－ 단계: 오픈지도·스카이뷰 같이 (2026-12-10)
+  // 오픈지도도 스카이뷰와 같은 축척 (2026-12-10): 카카오 1단계 = 줌 19 · 2 = 18 · 3 = 17 · 4 = 16 (같은 단계 · 같은 ＋/－)
+  //   바뀔 때는 hjFrame이 0.9초쯤에 걸쳐 부드럽게 따라감
   function hjZoomWant() {
-    const v = hj.dr ? hj.dr.v : hjAvg();
-    let z = Math.max(14.4, Math.min(17.2, 17.2 - Math.max(0, v - 20) * 0.035));
-    const g = hj.r && !hj.safe && hj.r.gs.find(x => x.s > hj.s + 3);
-    if (g && g.type !== 101 && g.s - hj.s < 300 && v < 70) z = Math.max(z, 17);
-    return Math.max(11, Math.min(19.5, z + hj.zoff));
+    return Math.max(11, Math.min(19.5, 20 - hjKkLv() + hj.zoffK));
   }
   function hjCam(force) {
     const p = hj.pos; if (!p) return;
@@ -11099,7 +11097,7 @@
       } else if (!hj.mlCar._map) hj.mlCar.addTo(m);
       const inner = hj.mlCar.getElement().firstChild; inner.classList.toggle('dr', !!hj.dr); inner.classList.toggle('off', !!p.off && !p.pre);
       hjAniTo(force);
-      if (force && hj.follow) { hj.zd = hjZoomWant(); hjFrame(); }
+      if (force && hj.follow) { hj.zd = hjZoomWant(); hj.zA = null; hjFrame(); }
       else if (!hj.raf) hj.raf = requestAnimationFrame(hjFrame);
       return;
     }
@@ -11179,7 +11177,10 @@
     hj.mlCar.setLngLat([lng, lat]); hj.mlCar.setRotation(hd);
     if (hj.follow && !hj.hand && !hj.picking && !(hj.find && hj.find.list.length)) {
       const m = hj.ml, z = hjZoomWant();
-      hj.zd = hj.zd == null ? z : hj.zd + (z - hj.zd) * Math.min(1, dt / 900);
+      // (2026-12-10) 스카이뷰처럼 1.5초 동안 천천히 시작해서 천천히 멈춤 (＋/－ 버튼은 0.3초)
+      if (hj.zd == null) hj.zd = z;
+      let Z = hj.zA; if (!Z || Z.to !== z) { Z = hj.zA = { from: hj.zd, to: z, t0: now, d: hj.zAniMs || 1500 }; hj.zAniMs = 0; }
+      const zk = Math.min(1, (now - Z.t0) / Z.d); hj.zd = Z.from + (Z.to - Z.from) * (zk < 0.5 ? 4 * zk ** 3 : 1 - (-2 * zk + 2) ** 3 / 2);
       const H = m.getContainer().clientHeight || 600;
       try { m.easeTo({ center: [lng, lat], bearing: hj.up ? mb : 0, pitch: hj.up ? hj.tilt : 0, zoom: hj.zd, offset: [0, hj.up ? Math.round(H * 0.2) : 0], duration: 0 }); } catch {}
     }
@@ -11430,13 +11431,14 @@
   }
   // ---------- ＋/－ 한 단계씩 (자동 확대 위에 더함, 다음에도 기억) · 가운데 숫자를 누르면 자동(0) ----------
   function hjZoomStep(d) {
-    const kk = hj.eng === 'kk', n = d ? Math.max(-4, Math.min(3, hjZo() + d)) : 0;
-    if (kk) { hj.zoffK = n; store.set('hj.zoffK', String(n)); } else { hj.zoff = n; store.set('hj.zoff', String(n)); }
+    const n = d ? Math.max(-4, Math.min(3, hjZo() + d)) : 0;
+    hj.zoffK = n; store.set('hj.zoffK', String(n));
     if (!hj.follow) { // 손으로 움직이던 지도는 지금 지도만 한 단계
       if (hj.eng === 'ml' && hj.ml && d) { try { hj.ml.easeTo({ zoom: hj.ml.getZoom() + d, duration: 250 }); } catch {} }
       else if (hj.eng === 'kk' && hj.map && d && hj.sky) hjKkZoom((hj.kkSA && hj.kkSA.lv != null ? hj.kkSA.lv : hj.map.getLevel()) - d);
       else if (hj.eng === 'kk' && hj.map && d) { hj.zoomMe = true; hj.map.setLevel(Math.max(1, hj.map.getLevel() - d)); setTimeout(() => { hj.zoomMe = false; }, 400); }
-    } else if (hj.eng === 'kk' && hj.sky) { hj.lvl = -1; hj.kkZms = 300; hjCam(true); } // 🛰 버튼은 빨리(0.3초) 부드럽게
+    } else if (hj.eng === 'ml') hj.zAniMs = 300; // 오픈지도 버튼도 0.3초 부드럽게
+    else if (hj.eng === 'kk' && hj.sky) { hj.lvl = -1; hj.kkZms = 300; hjCam(true); } // 🛰 버튼은 빨리(0.3초) 부드럽게
     else if (hj.eng === 'kk') { hj.lvl = 0; hjCam(true); }
     hjMsg(n ? `🔍 ${n > 0 ? n + '단계 가깝게' : -n + '단계 넓게'}` : '🔍 자동 확대', 1200);
     hjPaint();
