@@ -6109,9 +6109,19 @@
     } finally { bb.busy = false; bbPaint(); }
   }
   // 소리로 알려 줌 (설정의 '음성 명령 대답'과 상관없이 늘)
-  function bbSay(text) {
+  // wait: 카메라·마이크를 끈 직후엔 휴대폰이 소리 길을 바꾸느라 말 앞부분이 잘리거나 끊김 → 조금 기다렸다 말함
+  //   빙구네비 안내 음성(hjSay)이 바로 이어 와도 이 말을 끊지 않고 뒤에 이어지게 (hjTalk로 셈)
+  function bbSay(text, wait) {
     const ss = window.speechSynthesis; if (!ss || !window.SpeechSynthesisUtterance) return;
-    try { vcHush(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = 1.05; ttsVoice(u); ss.speak(u); } catch {}
+    const go = () => {
+      try {
+        vcHush(); hjTalk = 0;
+        const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = 1.05; ttsVoice(u);
+        let done = false; u.onend = u.onerror = () => { if (!done) { done = true; hjTalk = Math.max(0, hjTalk - 1); } };
+        hjTalk++; ss.speak(u);
+      } catch {}
+    };
+    if (wait) setTimeout(go, wait); else go();
   }
   // keepWant: 앱을 내려서 잠깐 멈추는 것 (돌아오면 다시 녹화)
   async function bbRecStop(keepWant) {
@@ -9731,7 +9741,7 @@
       let box = hj.el.querySelector('.hj-map');
       if (hj.sky) { const k = document.createElement('div'); k.className = 'hj-kkr'; box.appendChild(k); hj.kkr = k; hjKkBox(); box = k; }
       hj.map = new K.Map(box, { center: new K.LatLng(c.lat, c.lng), level: 3 });
-      if (hj.sky) hj.map.setMapTypeId(K.MapTypeId.SKYVIEW); // 위성사진만 (상호·도로 이름 층 없음)
+      if (hj.sky) { hj.map.setMapTypeId(K.MapTypeId.SKYVIEW); hjKkDragInit(); } // 위성사진만 (상호·도로 이름 층 없음)
       K.event.addListener(hj.map, 'dragstart', hjFollowOff);
       K.event.addListener(hj.map, 'zoom_start', () => { if (hj.zoomMe) return; hjFollowOff(); });
     }
@@ -9790,7 +9800,7 @@
       const v = hj.dr ? hj.dr.v : hjAvg(), lv = Math.max(1, Math.min(12, (v >= 80 ? 6 : v >= 45 ? 5 : 3) - hj.zoff));
       if (lv !== hj.lvl) { hj.lvl = lv; hj.zoomMe = true; hj.map.setLevel(lv); setTimeout(() => { hj.zoomMe = false; }, 400); }
     }
-    const th = fol && hj.up ? mb : 0;
+    const th = fol && hj.up ? mb : hj.up && !hj.picking && !(hj.find && hj.find.list.length) ? (hj.kkRot || 0) : 0; // 손으로 끄는 동안은 지금 방향 그대로 (15초 뒤 다시 따라가기)
     const cur = hj.kkRot || 0, dd = ((th - cur) % 360 + 540) % 360 - 180; hj.kkRot = Math.abs(dd) < 0.05 ? cur : cur + dd;
     let A = hjKkAnc(), P = hjKkXY(A, lat, lng);
     if (fol) {
@@ -9806,7 +9816,7 @@
         } catch {}
       }
       hj.kkT = { x: ox, y: oy };
-    } else hj.kkT = null;
+    } else if (hj.picking) hj.kkT = null; // 끄는 동안은 밀어 둔 만큼 그대로 (튀지 않게)
     hjKkRot(hj.kkRot);
     // 화면에 고정된 차 (카카오 위 차 그림은 숨김)
     let e = hj.skyCar;
@@ -9816,6 +9826,38 @@
     const o = hj.kkT || { x: 0, y: 0 }, t = (hj.kkRot || 0) * Math.PI / 180, c = Math.cos(t), s = Math.sin(t), D = hj.kkr.clientWidth;
     const bx = P.x - D / 2 - o.x, by = P.y - D / 2 - o.y, X = W / 2 + bx * c + by * s, Y = H / 2 - bx * s + by * c; // C + R(−θ)(P − D/2 − o)
     e.hidden = false; e.style.transform = `translate(${X.toFixed(2)}px,${Y.toFixed(2)}px) rotate(${(hd - (hj.kkRot || 0)).toFixed(2)}deg)`;
+  }
+  // ✋ 돌아간 스카이뷰 끌기·두 손가락 확대: 카카오에 맡기면 방향이 엉켜서 손가락 움직임을 판 방향으로 돌려 직접 옮김
+  //   (북쪽 위일 땐 카카오가 그대로 함 · 8px 넘게 움직여야 끌기 · 끈 뒤 바로 오는 누르기는 무시)
+  function hjKkDragInit() {
+    const b = hj.el.querySelector('.hj-map'); if (b._kkDrag) return; b._kkDrag = 1;
+    const pts = new Map(); let st = null, movedAt = 0;
+    const on = () => hj.on && hj.sky && hj.eng === 'kk' && hj.map && hj.kkLock;
+    const start = () => {
+      const v = [...pts.values()]; if (!v.length) { st = null; return; }
+      st = { x: v[0].x, y: v[0].y, c: hj.map.getCenter(), moved: st ? st.moved : false };
+      if (v.length >= 2) { st.pinch = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y); st.lv = hj.map.getLevel(); }
+    };
+    b.addEventListener('pointerdown', e => { if (!on() || e.button > 0) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) st = null; start(); }, true);
+    b.addEventListener('pointermove', e => {
+      if (!st || !pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const K = window.kakao.maps, v = [...pts.values()];
+      if (v.length >= 2 && st.pinch) {
+        const lv = Math.max(1, Math.min(13, st.lv - Math.round(Math.log2(Math.max(0.1, Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) / st.pinch)))));
+        if (lv !== hj.map.getLevel()) { if (!st.moved) { st.moved = true; hjFollowOff(); } hj.zoomMe = true; hj.map.setLevel(lv); setTimeout(() => { hj.zoomMe = false; }, 400); movedAt = Date.now(); }
+        return;
+      }
+      const dx = e.clientX - st.x, dy = e.clientY - st.y;
+      if (!st.moved && Math.hypot(dx, dy) < 8) return;
+      if (!st.moved) { st.moved = true; hjFollowOff(); }
+      const t = (hj.kkRot || 0) * Math.PI / 180, bx = dx * Math.cos(t) - dy * Math.sin(t), by = dx * Math.sin(t) + dy * Math.cos(t); // 화면 움직임 → 판 안 움직임
+      try { const pr = hj.map.getProjection(), c0 = pr.containerPointFromCoords(st.c); hj.map.setCenter(pr.coordsFromContainerPoint(new K.Point(c0.x - bx, c0.y - by))); } catch {}
+      movedAt = Date.now();
+    }, true);
+    const end = e => { if (!pts.delete(e.pointerId)) return; if (pts.size) start(); else st = null; };
+    b.addEventListener('pointerup', end, true); b.addEventListener('pointercancel', end, true);
+    b.addEventListener('click', e => { if (Date.now() - movedAt < 300) { e.stopPropagation(); e.preventDefault(); } }, true); // 끈 손을 뗄 때 아이콘이 눌리지 않게
   }
   // 화면 점(.hj-map 안 x, y) → 돌아간 판 안의 점 (noT: 밀기 빼고)
   function hjKkPt(x, y, noT) {
@@ -11422,7 +11464,7 @@
     // 날씨는 말하지 않음 (가로 화면 아래 바의 도착지 날씨로) · "빙구네비로 안내를 시작합니다" (2026-12-09 바꿈)
     const run = hj.run; hj.startSay = false;
     if (run !== hj.run || !hj.on || hj.r !== R) return;
-    hjSay(`빙구네비로 안내를 시작합니다. ${fmtMin(left / 60)} 걸립니다`); // 거리는 뺌 (2026-12-09 말이 많음) hj.qUntil = Date.now() + 1500;
+    hjSay(`빙구네비로 안내를 시작합니다. 예상 시간은 ${fmtMin(left / 60)}입니다`); // 거리는 뺌 (2026-12-09 말이 많음) hj.qUntil = Date.now() + 1500;
     hjVoice();
   }
   // ---------- 🛣 TomTom (kr-api 한국 서버): 차로 · 제한 속도 · 터널 ----------
@@ -11881,7 +11923,9 @@
     });
     hjDraw(sel.R);
     for (const it of hjPickIncs()) hj.pkm.push(new K.CustomOverlay({ map: hj.map, position: new K.LatLng(it.e.y, it.e.x), content: hjIncEl(it), xAnchor: 0.5, yAnchor: 0.5, zIndex: 9 }));
-    if (pk.fit) { pk.fit = false; if (hj.sky) { hj.kkT = null; hjKkRot(0); } const bd = new K.LatLngBounds(); for (const x of pk.list) for (let k = 0; k < x.R.ll.length; k += 20) bd.extend(new K.LatLng(x.R.ll[k][1], x.R.ll[k][0])); const P = hjPickPad(); hj.map.setBounds(bd, P.top, P.right, P.bottom, P.left); }
+    if (pk.fit) { pk.fit = false; if (hj.sky) { hj.kkT = null; hjKkRot(0); } const bd = new K.LatLngBounds(); for (const x of pk.list) for (let k = 0; k < x.R.ll.length; k = k + 20 < x.R.ll.length - 1 || k === x.R.ll.length - 1 ? k + 20 : x.R.ll.length - 1) bd.extend(new K.LatLng(x.R.ll[k][1], x.R.ll[k][0])); const P = hjPickPad();
+      if (hj.sky && hj.kkr) { const b = hj.el.querySelector('.hj-map'), D = hj.kkr.clientWidth, mx = (D - b.clientWidth) / 2, my = (D - b.clientHeight) / 2; P.top += my; P.bottom += my; P.left += mx; P.right += mx; } // 🛰 지도 판이 화면보다 커서 그만큼 안쪽으로 맞춤 (안 하면 경로 끝이 화면 밖으로)
+      hj.map.setBounds(bd, P.top, P.right, P.bottom, P.left); }
   }
   // 경로 고르기: 경로를 맞출 빈 곳 = 지도에서 위 안내줄 · 경로 목록 칸을 뺀 곳
   //   세로: 목록이 아래 → 안내줄 밑 ~ 목록 위 · 가로: 목록이 오른쪽 → 안내줄 밑 · 목록 왼쪽 (2026-12-09)
@@ -12546,7 +12590,7 @@
     hj.on = false; hj.run++; hjIntroEnd(); hjLpClose(); hjMcClose(); hjRvClose();
     if (hj.watch != null) { navigator.geolocation.clearWatch(hj.watch); hj.watch = null; }
     clearInterval(hj.tick); hj.tick = null; clearTimeout(hj.followT);
-    if (!quiet) { try { speechSynthesis.cancel(); } catch {} }
+    if (!quiet) { try { speechSynthesis.cancel(); } catch {} hjTalk = 0; }
     if (hj.bbOn) hjBbStop(quiet);
     // 경로·차·깃발·앞쪽 아이콘·검색 표시 치움 (지도는 다음 안내에 그대로 씀)
     hjRouteClear(); if (hj.car) { hj.car.setMap(null); hj.car = null; } if (hj.skyCar) hj.skyCar.hidden = true; hjSkyLblClear();
@@ -12616,7 +12660,7 @@
     hj.bbOn = false;
     bbRecStop().then(() => { if (!hj.bbOn && !bb.open) bbCamStop(); });
     if (!bb.open) { bbCamStop(); bbGpsOff(); }
-    if (was && !quiet) bbSay('녹화를 중지합니다');
+    if (was && !quiet) bbSay('녹화를 중지합니다', bb.open ? 0 : 700); // 카메라·마이크를 껐으면 0.7초 뒤에 (말이 잘리지 않게)
     hjPaint();
   }
   // 앱을 내림: 녹화 파일을 닫고 카메라 끔 (돌아오면 새 파일로 이어서), 터널 추정도 멈춤
@@ -14938,7 +14982,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-169'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-170'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
