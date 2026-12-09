@@ -1782,6 +1782,7 @@
   .src-ic { width: 18px; height: 18px; flex: none; display: block; }
   .hj-pkmsg { padding: 14px 6px; font-size: 15px; font-weight: 700; text-align: center; opacity: .9; word-break: keep-all; }
   /* 경로 고르기 [더 보기] · '3사 추천' 표시 (2026-12-09) */
+  .hj-pkl .hj-pkbasis { font-size: 12px; font-weight: 700; opacity: .6; text-align: right; padding: 0 4px; }
   .hj-pkl .hj-pkmore { display: block; text-align: center; padding: 9px 12px; border: 1.5px dashed rgba(255,255,255,.35); background: transparent; font-size: 15px; font-weight: 800; }
   .hj-pkl .hj-pkmore small { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; opacity: .75; }
   .hj-pkl .hj-pkmore.wait { padding: 12px; border-radius: 13px; font-size: 13.5px; font-weight: 700; opacity: .8; }
@@ -2056,8 +2057,7 @@
   .hj-sg small { flex-basis: 100%; font-size: 12px; font-weight: 700; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hj-sg .no { flex: none; min-width: 26px; padding: 2px 5px; border-radius: 5px; background: #1f4fb5; color: #fff; border: 2px solid #fff; font-size: 13px; font-weight: 900; text-align: center; line-height: 1.1; }
   .hj-sg .no.ex { background: #1f4fb5; border-top: 5px solid #e5484d; border-radius: 5px 5px 11px 11px; }
-  .hj-sg.ct .no { background: #0b7a3e; }
-  /* 🏁 · 경유 깃발: 1km 안이면 이름 말풍선 */
+  .hj-sg.ct .no { background: #0b7a3e; }  /* 🏁 · 경유 깃발: 1km 안이면 이름 말풍선 */
   .hj-flag .hj-fg { display: block; }
   .hj-flag.near { z-index: 4; }
   .hj-fn { position: absolute; left: 0; bottom: calc(100% + 4px); display: flex; flex-direction: column; max-width: 62vw; padding: 5px 10px; border-radius: 11px; background: #fff; color: #111; border: 2px solid #1f6feb; box-shadow: 0 2px 8px rgba(0,0,0,.35); text-align: left; filter: none; }
@@ -2088,6 +2088,9 @@
     .hj-jv { top: calc(10px + env(safe-area-inset-top)); right: 62px; width: min(29%, 240px); max-width: none; }
     .hj-jvm, .hj-jvi { height: min(52vh, 200px); }
     .hj-jv.rv { width: auto; } .hj-jv.rv .hj-jvr { width: min(52vh, 210px); } /* 가로 화면: 사진은 화면 높이에 맞춘 정사각형 */
+    /* (2026-12-10) 긴 방면 이름이 판을 옆으로 늘려 사진 오른쪽이 회색으로 비던 것 → 판은 사진 너비 그대로, 이름은 두 줄까지 */
+    .hj-jv.rv:not(.full) { width: calc(min(52vh, 210px) + 4px); }
+    .hj-jv.rv:not(.full) .hj-sg .d { white-space: normal; word-break: keep-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14.5px; line-height: 1.18; }
     .hj-lft { top: 56%; gap: 6px; } .hj-zm button { width: 42px; height: 38px; font-size: 20px; } .hj-zm .hj-zlv { height: 24px; } .hj-qk { width: 46px; height: 46px; }
     .hj-pb, .hj-fast { left: auto; right: 62px; width: min(420px, 50%); bottom: calc(80px + env(safe-area-inset-bottom)); }
   }
@@ -2957,6 +2960,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1209-227" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1209-229" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

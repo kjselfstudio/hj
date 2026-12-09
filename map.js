@@ -586,6 +586,7 @@
   .kk-rt .pc-more { margin-top: 8px; }
   /* 🚗 [더 보기] (장소 카드 · 지도 길찾기) */
   .pc-more { display: block; width: 100%; padding: 7px 10px; border-radius: 11px; border: 1.5px dashed rgba(127,127,127,.45); background: transparent; color: inherit; font: inherit; font-size: 13.5px; font-weight: 800; text-align: center; cursor: pointer; }
+  .pc-basis { font-size: 11.5px; font-weight: 700; opacity: .65; text-align: right; margin-top: -1px; }
   .pc-more small { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 600; opacity: .75; }
   .pc-more.wait { font-size: 12.5px; font-weight: 700; opacity: .8; cursor: default; }
   /* [도보 바로안내]: 우리 도보 길찾기 (도보 선 색 주황) */
@@ -3347,7 +3348,7 @@
     if (m && Date.now() - m.t < 10 * 60000) return m.list;
     const raw = await nk.rtCar(a, b), list = [];
     for (const x of raw) carAdd(list, x, false); // 카카오끼리 같은 길(추천 = 최단 시간 등)도 한 칸으로
-    carSort(list);
+    carSort(list); list.bt = raw.bt; list.tt = raw.tt; // 시간·통행료 기준 회사 (2026-12-09)
     carMem.set(k, { t: Date.now(), list });
     if (carMem.size > 30) carMem.delete(carMem.keys().next().value);
     return list;
@@ -3385,7 +3386,7 @@
       return `<div class="pc-car"><span class="t">${escH(fm(x.min))}${df >= 1 ? `<em>+${escH(fm(df))}</em>` : ''}</span>`
         + `<span class="tg">${on && nk.srcIc ? nk.srcIc(x.src) : ''}${carRank(x) ? `<i class="rc">${x.rec.length}사 추천</i>` : ''}${x.tags.map((t, i) => `<i${i || /^(추천|TMAP 추천|네이버 추천)$/.test(t) ? '' : ' class="o"'}>${escH(t)}</i>`).join('')}</span>`
         + `<span class="m">${fmtKm(x.km)}km · ${x.toll ? '통행료 ' + Number(x.toll).toLocaleString() + '원' : '통행료 없음'}${rd ? ' · ' + escH(rd) : ''}</span></div>`;
-    }).join('')}${more}</div>`;
+    }).join('')}${L0.bt && nk.basisTxt ? `<div class="pc-basis">${escH(nk.basisTxt(L0.bt, L0.tt))}</div>` : ''}${more}</div>`;
   }
   // 🚌 받은 대중교통은 앱을 켜 둔 동안 기억: 같은 곳(내 위치 100m쯤 안)을 다시 누르면 조회 횟수를 안 쓰고 바로
   const kkBusMem = new Map();
@@ -3672,7 +3673,8 @@
       const more = !car || d.more === 'done' || !nk || !nk.rtCarMore ? '' : d.more === 'load' ? '<div class="pc-more wait">더 찾는 중… (무료 도로 · TMAP 최소 시간 · 네이버 빠른 길)</div>'
         : `<button type="button" class="pc-more" data-rt="more">${d.more === 'err' ? '⚠ 못 받았어요 · 다시 ' : ''}더 보기 <small>무료 도로 · TMAP 최소 시간 · 네이버 빠른 길${hid > 0 ? ` · 숨은 경로 ${hid}개` : ''}</small></button>`;
       const tb = `<div class="rt-tb">${vis.map((y, i) => `<button data-rs="${i}" class="${i === d.sel ? 'on' : ''}"><b>${sic(y)}${escH(y.tag)}</b>${rc(y)}<span>${rtFm(y.min)}</span><small>${car ? fmtKm(y.km) + 'km' : rtDist(y.m)}</small></button>`).join('')}</div>`
-        + (d.list.note ? `<div class="ln"><small>${escH(d.list.note)}</small></div>` : '') + more;
+        + (d.list.note ? `<div class="ln"><small>${escH(d.list.note)}</small></div>` : '')
+        + (car && d.list.bt && nk && nk.basisTxt ? `<div class="pc-basis">${escH(nk.basisTxt(d.list.bt, d.list.tt))}</div>` : '') + more;
       if (car) bd = tb + `<div class="ln">${rtFm(x.min)} <small>· ${fmtKm(x.km)}km · ${x.toll ? `통행료 ${Number(x.toll).toLocaleString()}원` : '통행료 없음'} · ${rtArr(x.min)}</small></div>`
         + (x.roads && x.roads.length ? `<span class="ad">${escH(x.roads.join(' → '))}</span>` : '') + (nk && nk.carLinks ? nk.carLinks(rt.a, rt.b) : '');
       else {
