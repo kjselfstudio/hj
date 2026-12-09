@@ -13548,7 +13548,7 @@
   function navNearSet(on) {
     navNear = !!on; document.body.classList.toggle('navnear', navNear);
     if (window.MapView && MapView.navLock) MapView.navLock(navNear); // 카카오 지도를 줄여도 간략 지도로 안 넘어감
-    $$('.mode').forEach(b => b.classList.toggle('on', navNear ? navOnBtn(b) : b.dataset.mode === groupOf(state.mode)));
+    $$('.mode').forEach(b => b.classList.toggle('on', navNear ? navOnBtn(b) : b.dataset.mode != null && b.dataset.mode === groupOf(state.mode)));
     if (!navNear) navKind = 'hj';
   }
   // 네비 주변 찾기 화면에서 뒤로 가기: 카카오 지도를 닫고 🧭 네비 검색 창으로
@@ -15924,7 +15924,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-208'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-209'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -18089,7 +18089,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     document.body.classList.toggle('bb-mode', bbMode);
     $('#bb').hidden = !bbMode;
     if (navNear && !navWait && state.mode !== 'map') navNearSet(false); // 다른 화면으로 가면 '네비 주변 찾기'도 끝 (지도를 여는 중엔 그대로)
-    $$('.mode').forEach(b => b.classList.toggle('on', navNear ? navOnBtn(b) : b.dataset.mode === groupOf(state.mode)));
+    $$('.mode').forEach(b => b.classList.toggle('on', navNear ? navOnBtn(b) : b.dataset.mode != null && b.dataset.mode === groupOf(state.mode)));
     subSegPaint();
     document.body.classList.toggle('ev-mode', evMode);
     document.body.classList.toggle('inc-mode', incMode);
