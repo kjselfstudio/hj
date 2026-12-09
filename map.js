@@ -3029,6 +3029,8 @@
       + `<form class="kk-q" hidden><input type="search" placeholder="이 근처에서 찾기 (예: 세차장, 타이어, 정비소)" autocomplete="off" enterkeyhint="search"><button>찾기</button><button type="button" data-kx="qx" class="qx" aria-label="닫기">✕</button></form></div>`
       + `<div class="mv-zoom">${navigator.geolocation ? '<button data-k="me" title="내 위치">◎</button>' : ''}<button data-k="in" title="확대">＋</button><button data-k="out" title="축소">−</button></div><div class="kk-pc" hidden></div><button type="button" class="kk-redo" hidden>🔄 이 화면에서 다시 찾기</button>`;
     root.appendChild(d); kk.el = d;
+    // 위 버튼 줄 높이가 바뀌면(＋ 더보기 · 🔎 찾기 칸 · 화면 돌림) 🔄 다시 찾기 버튼도 바로 그 아래로 (지도를 움직일 때까지 가리지 않게)
+    if (window.ResizeObserver) new ResizeObserver(() => kkRedoTop()).observe(d.querySelector('.kk-tools'));
     d.querySelector('.kk-q').addEventListener('submit', e => {
       e.preventDefault(); const i = e.target.querySelector('input'), q = i.value.trim();
       if (!q || !kk.on || !kk.map) return; i.blur(); kkFind(q);
@@ -3040,7 +3042,7 @@
       const x = e.target.closest('[data-kx]');
       if (x && kk.on && kk.map) {
         const k = x.dataset.kx, more = d.querySelector('[data-r="more"]'), f = d.querySelector('.kk-q');
-        if (k === 'more') { more.hidden = !more.hidden; x.classList.toggle('on', !more.hidden); }
+        if (k === 'more') { more.hidden = !more.hidden; x.classList.toggle('on', !more.hidden); kkRedoTop(); }
         else if (k === 'q') { f.hidden = !f.hidden; x.classList.toggle('on', !f.hidden); if (!f.hidden) f.querySelector('input').focus(); else if (kkNb.code === 'Q') kkNearClear(); }
         else if (k === 'qx') { f.hidden = true; d.querySelector('[data-kx="q"]').classList.remove('on'); f.querySelector('input').blur(); if (kkNb.code === 'Q') kkNearClear(); }
         return;
@@ -3406,9 +3408,13 @@
   // ---------- 🔄 이 화면에서 다시 찾기 ----------
   // 주변 찾기(🚻·🏪·💊·⛽·🅿·🚇·🍚…·🔎) 핀이 있는 동안 손으로 지도를 끌어 옮기면(화면의 1/10 넘게) 위쪽 가운데에 버튼.
   // 누르면 지금 화면 가운데에서 같은 분류를 가까운 순으로 다시. 확대·축소해도 뜸 (핀이 저절로 바뀌지 않게 버튼으로만)
+  function kkRedoTop() {
+    const b = kk.el && kk.el.querySelector('.kk-redo'), t = kk.el && kk.el.querySelector('.kk-tools'); if (!b || !t) return;
+    b.style.top = Math.round(t.getBoundingClientRect().bottom - kk.el.getBoundingClientRect().top + 8) + 'px';
+  }
   function kkRedo(on) {
     const b = kk.el && kk.el.querySelector('.kk-redo'); if (!b) return;
-    if (on) { const t = kk.el.querySelector('.kk-tools'); b.style.top = Math.round(t.getBoundingClientRect().bottom - kk.el.getBoundingClientRect().top + 8) + 'px'; }
+    if (on) kkRedoTop();
     if (on) b.textContent = kkNb.code === 'BUS' ? '🔄 이 화면 정류장 새로고침' : '🔄 이 화면에서 다시 찾기';
     b.hidden = !on;
   }

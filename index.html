@@ -1854,6 +1854,10 @@
   .hj-sl { position: relative; width: 24px; height: 24px; rotate: var(--hjur); pointer-events: none; }
   .hj-sl i { display: grid; place-items: center; width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; background: #fff; border: 2.5px solid var(--c, #5f6368); font-style: normal; font-size: 13px; line-height: 1; font-family: "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif; box-shadow: 0 1px 3px rgba(0,0,0,.45); overflow: hidden; }
   .hj-sl i img { max-width: 20px; max-height: 14px; }
+  /* ⛽ 스카이뷰 주유소: 오픈지도와 같은 가로로 긴 흰 상자 + 큰 로고 (알뜰은 초록 상자에 흰 글자) */
+  .hj-sl.oil i { position: absolute; left: 50%; top: 1px; transform: translateX(-50%); width: auto; min-width: 24px; height: 22px; padding: 0 6px; border-radius: 7px; border: 2px solid #d0d4da; }
+  .hj-sl.oil i img { height: 15px; width: auto; max-width: 64px; max-height: none; display: block; }
+  .hj-sl.oil i.t { background: var(--ob); color: var(--of); border-color: #fff; font: 800 12.5px "Noto Sans KR","Malgun Gothic",sans-serif; white-space: nowrap; }
   .hj-sl b { position: absolute; top: 26px; left: 50%; transform: translateX(-50%); white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000, 0 1px 2px #000; }
   .hj-sl.fav i { width: 26px; height: 26px; margin: -1px; border-color: #f5b400; font-size: 15px; }
   .hj-sl.fav b { color: #ffe08a; }
@@ -2878,6 +2882,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-189" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-191" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
