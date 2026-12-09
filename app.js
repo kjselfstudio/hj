@@ -5441,6 +5441,16 @@
     }
     if (!fromHistory) histOverlayClosed();
   }
+  // 휴대폰 키보드가 올라오면 검색 창(.sheet)의 아래가 키보드 뒤로 가려져 목록 끝까지 못 내림 (지도 검색에서 출발·도착 칸을 누르면 키보드가 뜸)
+  //   → 키보드 높이를 --kb로 두고 창 아래를 그만큼 띄움 (2026-12-09). 두 손가락으로 확대했을 때는 키보드가 아니라서 0
+  if (window.visualViewport) {
+    const vv = window.visualViewport;
+    const kbSet = () => {
+      const h = vv.scale > 1.01 ? 0 : Math.round(window.innerHeight - vv.height - vv.offsetTop);
+      document.documentElement.style.setProperty('--kb', (h > 80 ? h : 0) + 'px');
+    };
+    vv.addEventListener('resize', kbSet); vv.addEventListener('scroll', kbSet); kbSet();
+  }
   $('#openSearch').addEventListener('click', () => { if (mapOn()) { mapSheetClose(true); oshOpenMap(); return; } openSheet(state.mode === 'ev' ? 'ev' : state.mode === 'food' ? 'food' : 'star'); });
   $('#closeSheet').addEventListener('click', () => closeSheet(false));
   $('#backSheet').addEventListener('click', () => closeSheet(false));
@@ -16373,7 +16383,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-215'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1209-216'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
