@@ -1526,7 +1526,9 @@
   /* 🧭 네비 검색의 내 주변을 카카오 지도로 볼 때: 위 메뉴는 네비 그대로, 교통|도구 줄과 '↩ 간략 지도' 줄은 숨김 */
   body.navnear #subSeg { display: none !important; }  body.navnear .mv-kk .kk-bar { display: none !important; }
   body.navnear .mv-kk .kk-tools { top: 10px !important; }
-  .hj-pkdest { flex: none; padding: 7px 12px; border: 0; border-radius: 12px; background: #fff; color: #10263f; font-family: inherit; font-size: 14px; font-weight: 900; line-height: 1.2; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+  .hj-pkdest { flex: none; display: flex; align-items: center; gap: 7px; padding: 6px 11px 6px 6px; border: 0; border-radius: 14px; background: #fff; color: #10263f; font-family: inherit; font-size: 14px; font-weight: 900; line-height: 1.2; text-align: left; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+  .hj-pkdest[hidden] { display: none; }
+  .hj-pkdest i { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #e8f0fe; color: #1f6feb; } .hj-pkdest i svg { width: 18px; height: 18px; display: block; }
   .hj-tx { flex: 1; min-width: 0; font-size: 19px; font-weight: 800; line-height: 1.25; word-break: keep-all; overflow-wrap: anywhere; } /* '좌회 / 전'처럼 단어 중간에서 끊지 않음 */
   .hj-tx small { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 600; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* 🎨 색깔유도선 띠 · ↗ 차로 미리 (안내 칸 둘째 줄 앞) */
@@ -1713,7 +1715,8 @@
   /* 🛡 안전운전: 경로 고르기를 그만두고 단속카메라만 */
   .hj-pks { flex: 1.35; background: #0f8a5f; display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 15px !important; white-space: nowrap; padding: 0 4px; }
   .hj-pks i { display: grid; place-items: center; } .hj-pks i svg { width: 20px; height: 20px; display: block; }
-  .hj-pkv { flex: 1.25; background: #fff; color: #111 !important; font-size: 15px !important; white-space: nowrap; }
+  .hj-pkv { flex: 1.25; background: #fff; color: #111 !important; font-size: 15px !important; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 3px; padding: 0 4px; }
+  .hj-pkv i { display: grid; place-items: center; color: #7c3aed; } .hj-pkv i svg { width: 19px; height: 19px; display: block; } .hj-pkv.on i { color: #fff; }
   .hj-pkv.on { background: #7c3aed; color: #fff !important; }
   .hj-pkgo { flex: 1.9; background: #1f6feb; }
   #hjNav.finding .hj-pick { display: none; }
@@ -2797,6 +2800,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-172" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-174" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

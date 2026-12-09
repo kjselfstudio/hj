@@ -5434,7 +5434,7 @@
     }
     vcLastDest = { dest, t: Date.now() };
     vcClean(); hjStart({ q: p === HOME ? '집' : p.q, lat: +p.lat, lng: +p.lng });
-    return `${vcHjName(p)}까지 경로를 골라 주세요`;
+    return `${vcHjName(p)}까지 경로를 선택해 주세요`;
   }
   // 말한 장소 이름 → 카카오 검색 첫 곳 (최근 검색에도 넣음) · 못 찾으면 null
   async function vcFind(dest, alts) {
@@ -5450,7 +5450,7 @@
     const p = await vcFind(dest); if (!p) return vcPlace(dest, []); // 못 찾으면 검색 창에 넣어 둠
     vcLastDest = { dest, t: Date.now() };
     vcClean(); hjStart({ q: ordShort(p.q || '') || dest, lat: +p.lat, lng: +p.lng });
-    return `${ordShort(p.q || '') || dest}까지 경로를 골라 주세요`;
+    return `${ordShort(p.q || '') || dest}까지 경로를 선택해 주세요`;
   }
   // 📍 장소 이름만 ('경복궁'): 검색 첫 곳의 지도 카드 (못 찾으면 검색 창 후보)
   async function vcPlaceCard(q, alts) {
@@ -8368,7 +8368,11 @@
     find: hjSi('<circle cx="10.6" cy="10.6" r="6.4"/><path d="m15.4 15.4 4.8 4.8"/>'),
     gear: hjSi('<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/><circle cx="12" cy="12" r="6.6"/>'),
   };
-  const HJ_SHIELD = '<svg class="hj-arw" viewBox="0 0 24 24"><path d="M12 2.6 L19.6 5.4 V11.4 Q19.6 17.6 12 21.2 Q4.4 17.6 4.4 11.4 V5.4 Z" fill="#fff"/><path d="M8.4 11.9 L11 14.5 L15.8 9.6" fill="none" stroke="#1f6feb" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  // 경로 고르기 화면 그림 (이모티콘 대신): 왼쪽 큰 칸 = 출발 점 … 점선 길 … 목적지 핀 · 도착지 수정 = 연필 · 경유지 = 작은 핀
+  const HJ_PICKIC = '<svg class="hj-arw" viewBox="0 0 24 24"><path d="M6 18.2 C6 13.2 17.6 17.4 17.6 12.6" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="0.01 3.4"/><circle cx="6" cy="18.2" r="2.7" fill="#fff"/><circle cx="6" cy="18.2" r="1.15" fill="#1f6feb"/><path d="M17.6 2.6 a3.7 3.7 0 0 1 3.7 3.7 c0 2.7-3.7 6.5-3.7 6.5 s-3.7-3.8-3.7-6.5 a3.7 3.7 0 0 1 3.7-3.7z" fill="#fff"/><circle cx="17.6" cy="6.3" r="1.35" fill="#1f6feb"/></svg>';
+  const HJ_PEN = '<svg viewBox="0 0 24 24"><path d="M4.2 19.8 L5.3 15.4 L15.5 5.2 a2.1 2.1 0 0 1 3 0 l.3.3 a2.1 2.1 0 0 1 0 3 L8.6 18.7 Z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path d="M13.6 7.1 L16.9 10.4" stroke="currentColor" stroke-width="2.1"/></svg>';
+  const HJ_VIAIC = '<svg viewBox="0 0 24 24"><path d="M12 2.8 a6.2 6.2 0 0 1 6.2 6.2 c0 4.4-6.2 12-6.2 12 s-6.2-7.6-6.2-12 A6.2 6.2 0 0 1 12 2.8z" fill="currentColor"/><circle cx="12" cy="9" r="2.3" fill="#fff"/></svg>';
+  const HJ_SHIELD ='<svg class="hj-arw" viewBox="0 0 24 24"><path d="M12 2.6 L19.6 5.4 V11.4 Q19.6 17.6 12 21.2 Q4.4 17.6 4.4 11.4 V5.4 Z" fill="#fff"/><path d="M8.4 11.9 L11 14.5 L15.8 9.6" fill="none" stroke="#1f6feb" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const HJ_EXITI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4 H6.6 A1.6 1.6 0 0 0 5 5.6 V18.4 A1.6 1.6 0 0 0 6.6 20 H13.5"/><path d="M10.5 12 H20.5 M16.8 8.3 L20.5 12 L16.8 15.7"/></svg>';
   const hjDistTxt = m => m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + 'km' : Math.max(0, Math.round(m / 10) * 10) + 'm';
   const hjDistSay = m => m >= 950 ? `${(Math.round(m / 500) / 2).toString()}킬로미터` : `${Math.max(50, Math.round(m / 50) * 50)}미터`;
@@ -8553,7 +8557,7 @@
     if (hj.el) return;
     const d = document.createElement('div'); d.className = 'hj'; d.id = 'hjNav'; d.hidden = true;
     d.innerHTML = `<div class="hj-map"></div><video class="hj-vid" muted playsinline autoplay></video>
-      <div class="hj-top"><div class="hj-ic">🧭</div><div class="hj-dt"></div><div class="hj-tx">내 위치 찾는 중…</div><button type="button" class="hj-pkdest" data-hjb="pkdest" hidden>✏️ 도착지<br>수정</button></div>
+      <div class="hj-top"><div class="hj-ic">🧭</div><div class="hj-dt"></div><div class="hj-tx">내 위치 찾는 중…</div><button type="button" class="hj-pkdest" data-hjb="pkdest" hidden><i>${HJ_PEN}</i><span>도착지<br>수정</span></button></div>
       <div class="hj-chips"><span class="hj-chip inc" hidden></span><span class="hj-chip cam" hidden></span><span class="hj-chip sec" hidden></span><span class="hj-chip via" hidden></span><span class="hj-chip zone" hidden></span><span class="hj-chip dr" hidden></span><span class="hj-chip rec" hidden></span></div>
       <div class="hj-msg" hidden></div>
       <div class="hj-side"><button type="button" data-hjb="me" class="hj-me" hidden title="내 위치로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19.5 20.5 12 16.2 4.5 20.5Z"/></svg><small>현위치</small></button><button type="button" data-hjb="up" class="hj-up hj-si" hidden title="진행 방향 위 / 북쪽 위">${HJ_SI.up}</button><button type="button" data-hjb="bb" class="hj-si hj-bbb" title="블박 녹화">${HJ_SI.bb}<i class="hj-recdot"></i></button><button type="button" data-hjb="mute" class="hj-si" title="음성 안내 끄기·켜기">${HJ_SI.vol}</button><button type="button" data-hjb="find" class="hj-findb hj-si" title="장소 검색">${HJ_SI.find}</button></div>
@@ -8565,7 +8569,7 @@
       <div class="hj-qsp" hidden></div>
       <div class="hj-jv" hidden><div class="hj-sign"></div><button type="button" class="hj-jvx" data-hjb="jvx" aria-label="이 확대 화면 닫기">✕</button><div class="hj-jvm"></div><div class="hj-jvi"></div><div class="hj-jvr"></div><div class="hj-jvrl">📷 로드뷰 · 누르면 지도</div><div class="hj-jvt"></div></div><div class="hj-ln" hidden></div>
       <div class="hj-pb" hidden></div><div class="hj-fast" hidden></div><div class="hj-lp" hidden></div><div class="hj-mc" hidden></div><div class="hj-rvp" hidden><div class="hj-rvh"><b></b><button type="button" data-hjb="rvre" title="처음 방향으로" aria-label="처음 방향으로">↺</button><button type="button" data-hjb="rvx" aria-label="로드뷰 닫기">✕</button></div><div class="hj-rvb"><div class="hj-rvv"></div><div class="hj-rvm"></div></div></div>
-      <div class="hj-pick" hidden><div class="hj-pkl"></div><div class="hj-pkb"><button type="button" class="hj-pkx" data-hjb="pkx">취소</button><button type="button" class="hj-pks" data-hjb="pksafe" title="경로 없이 단속카메라만"><i>${HJ_SHIELD}</i>안전운전</button><button type="button" class="hj-pkv" data-hjb="pkvia">📍 경유지</button><button type="button" class="hj-pkgo" data-hjb="pkgo" disabled>안내 시작</button></div></div>
+      <div class="hj-pick" hidden><div class="hj-pkl"></div><div class="hj-pkb"><button type="button" class="hj-pkx" data-hjb="pkx">취소</button><button type="button" class="hj-pks" data-hjb="pksafe" title="경로 없이 단속카메라만"><i>${HJ_SHIELD}</i>안전운전</button><button type="button" class="hj-pkv" data-hjb="pkvia"><i>${HJ_VIAIC}</i><span>경유지</span></button><button type="button" class="hj-pkgo" data-hjb="pkgo" disabled>안내 시작</button></div></div>
       <div class="hj-bot"><div class="hj-spd"><b>--</b><small>km/h</small><i class="hj-lim" hidden></i></div><div class="hj-eta"><span class="hj-brand">빙구네비</span><b>--:-- 도착</b><span class="hj-left"></span></div><div class="hj-info" hidden><div class="hi hi-here"><small>현재 위치</small><b>…</b></div><div class="hi hi-to"><small>목적지</small><b></b></div><div class="hi hi-wx"><small>도착지 날씨</small><b></b></div></div><button type="button" class="hj-end" data-hjb="end">안내 종료</button></div>`;
     document.body.appendChild(d);
     hj.el = d; hj.vid = d.querySelector('.hj-vid');
@@ -9751,9 +9755,27 @@
       if (hj.sky) { hj.map.setMapTypeId(K.MapTypeId.SKYVIEW); hjKkDragInit(); for (const ev of ['zoom_changed', 'dragend']) K.event.addListener(hj.map, ev, () => setTimeout(() => hjSkyLbl(true), 50)); } // 확대·옮기면 이름표 바로 다시 // 위성사진만 (상호·도로 이름 층 없음)
       K.event.addListener(hj.map, 'dragstart', hjFollowOff);
       K.event.addListener(hj.map, 'zoom_start', () => { if (hj.zoomMe) return; hjFollowOff(); });
+      // 📱 세로 ↔ 가로로 돌리면: 카카오 지도는 스스로 크기를 안 맞춰서 (오픈지도는 알아서 함) 판 크기·지도 다시 맞추고 차 자리로
+      let rzT = 0, rzK = '';
+      new ResizeObserver(() => {
+        clearTimeout(rzT);
+        rzT = setTimeout(() => {
+          const b = hj.el.querySelector('.hj-map'), k = b.clientWidth + 'x' + b.clientHeight; if (!b.clientWidth || k === rzK) return; rzK = k;
+          hjResize();
+          if (!hj.on) return;
+          if (hj.picking && hj.pk && hj.pk.list.length) { hj.pk.fit = true; hjPickDraw(); } // 경로 고르기: 새 화면에 경로 전체 다시 맞춤
+          else hjCam(true);
+          if (hj.sky) hjSkyLbl(true);
+        }, 120);
+      }).observe(hj.el.querySelector('.hj-map'));
     }
   }
-  const hjResize = () => { try { if (hj.eng === 'ml' && hj.ml) hj.ml.resize(); else if (hj.eng === 'kk' && hj.map) { hjKkBox(); hj.map.relayout(); } } catch {} };
+  const hjResize = () => {
+    try {
+      if (hj.eng === 'ml' && hj.ml) hj.ml.resize();
+      else if (hj.eng === 'kk' && hj.map) { const c = hj.map.getCenter(); hjKkBox(); hj.map.relayout(); hj.map.setCenter(c); hj.kkA = null; } // 판이 커지거나 작아져도 지도 가운데는 그대로
+    } catch {}
+  };
   // ---------- 🗺 빙구네비 지도 고르기 (설정): ml 새 지도(기본) · kk 카카오맵(북쪽 위) · sky 🛰 카카오 스카이뷰(진행 방향 위, 실험) (2026-12-09) ----------
   // 기본은 🛰 스카이뷰 (2026-12-09 요청 · 이미 고른 값이 있어도 이번 한 번은 스카이뷰로 맞춤)
   if (!store.str('hj.def167', '')) { store.set('hj.mapk', 'sky'); store.set('hj.rv', ''); store.set('hj.def167', '1'); }
@@ -10120,8 +10142,8 @@
     requestAnimationFrame(() => { const top = q('.hj-top'); if (top && top.offsetHeight) el.style.setProperty('--hjt', top.offsetHeight + 'px'); }); // 위 안내 상자 높이 → 그 아래에 알림·앞쪽 목록
     const pkEl = q('.hj-pick'); pkEl.hidden = !hj.picking; q('.hj-pkdest').hidden = !hj.picking;
     if (hj.picking) { // 경로 고르기: 위에 목적지, 아래에 경로 칸
-      icSet('pick', '🧭'); dt.textContent = '';
-      tx.innerHTML = `${hj.pk && hj.pk.list.length ? '경로를 골라 주세요' : hj.fix ? '경로 찾는 중…' : '내 위치 찾는 중…'}<small>${hj.via ? `📍 ${esc(hj.via.q)} 경유 → ` : ''}${esc(hj.dest.q || '')}</small>`;
+      icSet('pick', HJ_PICKIC); dt.textContent = '';
+      tx.innerHTML = `${hj.pk && hj.pk.list.length ? '경로를 선택해 주세요' : hj.fix ? '경로 찾는 중…' : '내 위치 찾는 중…'}<small>${hj.via ? `📍 ${esc(hj.via.q)} 경유 → ` : ''}${esc(hj.dest.q || '')}</small>`;
       hjJvHide(); hjPickPaint(); return;
     }
     let jvAt = null;
@@ -10132,7 +10154,7 @@
       q('.hj-brand').textContent = '빙구네비 · 안전운전'; q('.hj-eta b').textContent = '안전운전 중'; q('.hj-left').textContent = '목적지는 🔍로 찾아요';
     }
     else if (hj.arrived) { icSet('arr', '🏁'); dt.textContent = ''; tx.innerHTML = `도착했어요<small>${esc(hj.dest.q || '')}</small>`; }
-    else if (!r) { icSet('pick', '🧭'); dt.textContent = ''; tx.innerHTML = `${hj.fix ? '경로 찾는 중…' : '내 위치 찾는 중…'}<small>${esc(hj.dest.q || '')}</small>`; }
+    else if (!r) { icSet('pick', HJ_PICKIC); dt.textContent = ''; tx.innerHTML = `${hj.fix ? '경로 찾는 중…' : '내 위치 찾는 중…'}<small>${esc(hj.dest.q || '')}</small>`; }
     else {
       const sv = hjSv(), g = r.gs.find(x => x.s > sv + 3) || r.gs[r.gs.length - 1];
       const m = g ? Math.max(0, g.s - sv) : r.len - sv;
@@ -12164,7 +12186,7 @@
     const key = html + (pk.list.length ? new Date().getMinutes() : '');
     if (pk.key !== key) { pk.key = key; box.innerHTML = html; }
     if (go) go.disabled = !pk.list.length || pk.busy;
-    const vb = hj.el.querySelector('.hj-pkv'); if (vb) { vb.textContent = hj.via ? '📍 경유 빼기' : '📍 경유지'; vb.classList.toggle('on', !!hj.via); }
+    const vb = hj.el.querySelector('.hj-pkv'); if (vb) { const s = vb.querySelector('span'), tv = hj.via ? '경유 빼기' : '경유지'; if (s && s.textContent !== tv) s.textContent = tv; vb.classList.toggle('on', !!hj.via); }
   }
   function hjPickGo() {
     const pk = hj.pk; if (!pk || !pk.list.length || pk.busy) return;
@@ -15019,7 +15041,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-172'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-174'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
