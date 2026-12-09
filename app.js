@@ -9571,7 +9571,7 @@
     } catch {}
   }
   // ---------- 🏷 지도 이름표 종류별 켜기·끄기 (설정 · 주요시설 이름표와 가까이 볼 때 이름표를 같은 종류로 묶음) ----------
-  const LM_T = [['sub', '🚇 지하철역'], ['t', '🚄 기차역'], ['b', '🚌 터미널'], ['a', '✈️ 공항'], ['s', '🏟 경기장'], ['hos', '🏥 병원'], ['edu', '🎓 학교'], ['gov', '🏛 공공기관'], ['spot', '📸 명소'], ['mart', '🛒 대형마트'], ['cul', '🎭 문화시설'], ['oil', '⛽ 주유소'], ['bank', '🏦 은행'], ['park', '🅿 주차장']];
+  const LM_T = [['sub', '🚇 지하철역'], ['t', '🚄 기차역'], ['b', '🚌 터미널'], ['a', '✈️ 공항'], ['s', '🏟 경기장'], ['hos', '🏥 병원'], ['edu', '🎓 학교'], ['gov', '🏛 공공기관'], ['spot', '📸 명소'], ['mart', '🛒 대형마트'], ['cul', '🎭 문화시설'], ['oil', '⛽ 주유소'], ['bank', '🏦 은행']]; /* 🅿 주차장은 주변 버튼으로 */
   const LM_TK = { t: 't', b: 'b', a: 'a', s: 's', h: 'hos', u: 'edu', g: 'gov', e: 'spot', SW8: 'sub', PO3: 'gov', HP8: 'hos', MT1: 'mart', SC4: 'edu', CT1: 'cul', AT4: 'spot', OL7: 'oil', BK9: 'bank', PK6: 'park' };
   const LM_LAY = [['lm-3', 12, ['b', 's', 'h', 'u', 'g', 'e']], ['lm-2', 10, ['t']], ['lm-1', 8, ['a']]];
   const hjLmOff = new Set(store.str('hj.lmOff', '').split(',').filter(Boolean));
@@ -9599,7 +9599,7 @@
   //   네비 지도를 가까이 볼 때(줌 15 이상)만. 지도 가운데 둘레 칸(약 1km)을 카카오에 물어 하루 동안 기억 (같은 칸은 다시 안 물음)
   //   빨리 달릴 때(시속 80km 넘음)는 묻지 않음 · 주요시설 이름표(landmark-data.js)와 120m 안에 겹치면 뺌 · 지하철역은 지도 자료 그대로
   //   병원은 카카오 분류가 '종합병원'·'대학병원'인 곳만 (동네 의원·치과·한의원 빼고)
-  const LMK = { PO3: ['🏛', '#5f6368', 2], HP8: ['🏥', '#d93025', 1], MT1: ['🛒', '#e8710a', 3], SC4: ['🎓', '#7b3fa0', 4], CT1: ['🎭', '#00897b', 5], AT4: ['📸', '#0f9d58', 6], OL7: ['⛽', '#e8590c', 7], BK9: ['🏦', '#0e7490', 8], PK6: ['🅿', '#1d4ed8', 9] };
+  const LMK = { PO3: ['🏛', '#5f6368', 2], HP8: ['🏥', '#d93025', 1], MT1: ['🛒', '#e8710a', 3], SC4: ['🎓', '#7b3fa0', 4], CT1: ['🎭', '#00897b', 5], AT4: ['📸', '#0f9d58', 6], OL7: ['⛽', '#e8590c', 7], BK9: ['🏦', '#0e7490', 8] }; /* 🅿 주차장은 기본 지도에서 뺌: 주변 [🅿 주차장]과 2중으로 보여서 (2026-12-09) */
   const LMK_Z = 15, LMK_C = 0.01; // 줌 15부터 · 칸 크기 0.01°(약 0.9×1.1km)
   const lmk = { cells: new Map(), q: [], busy: 0, key: '' };
   function lmkPaint() {
@@ -10027,6 +10027,7 @@
       if (hj.picking && hj.pk && hj.pk.list.length) { hj.pk.fit = true; hjPickDraw(); }
       else if (hj.r) hjDraw();
       if (hj.find) hjFindPins();
+      hjQkPins(); hjParkPins(); // 🚻 주변 · 🅿 목적지 근처 핀도 새 지도에 바로 (전에는 1분 뒤에야 다시 나옴)
       hjCam(true);
       if (!tmp) hjMsg(hj.sky ? '🛰 스카이뷰로 바꿨어요' : '🗺 오픈지도로 바꿨어요', 1500);
     } catch (e) { hjMsg('지도를 바꾸지 못했어요', 2500); }
@@ -10850,6 +10851,7 @@
       if (hj.eng === 'ml' && hj.ml) hj.qkm.push(new window.maplibregl.Marker({ subpixelPositioning: true, element: b, anchor: 'bottom' }).setLngLat([x.lng, x.lat]).addTo(hj.ml));
       else if (hj.eng === 'kk' && hj.map && K) hj.qkm.push(new K.CustomOverlay({ map: hj.map, position: new K.LatLng(x.lat, x.lng), content: b, xAnchor: 0.5, yAnchor: 1, zIndex: 6 }));
     }
+    if (Q.code === 'PK6' && (hj.parks || []).length) hjParkPins(); // 목적지 근처 🅿와 겹치는 것 정리
   }
   function hjQkClear() { hj.qkS = null; hjQkPins(); }
   // ---------- 🅿 목적지 근처 주차장: 1km 안에 오면 목적지 500m 안 주차장(카카오) ----------
@@ -10870,7 +10872,9 @@
   function hjParkPins() {
     (hj.pkpm || []).forEach(m => { try { if (m.remove) m.remove(); else m.setMap(null); } catch {} }); hj.pkpm = [];
     const K = window.kakao && window.kakao.maps;
+    const qk = hj.qk === 'PK6' && hj.qkS && hj.qkS.code === 'PK6' ? hj.qkS.list : []; // 주변 [🅿 주차장]이 켜져 있으면 같은 주차장은 한 번만
     for (const x of hj.parks || []) {
+      if (qk.some(p => kmBetween(p.lat, p.lng, x.lat, x.lng) * 1000 < 25)) continue;
       const b = document.createElement('button'); b.type = 'button'; b.className = 'hj-qpm k-PK6 park'; b.dataset.hjqp = x.id; b.textContent = '🅿';
       if (hj.eng === 'ml' && hj.ml) hj.pkpm.push(new window.maplibregl.Marker({ subpixelPositioning: true, element: b, anchor: 'bottom' }).setLngLat([x.lng, x.lat]).addTo(hj.ml));
       else if (hj.eng === 'kk' && hj.map && K) hj.pkpm.push(new K.CustomOverlay({ map: hj.map, position: new K.LatLng(x.lat, x.lng), content: b, xAnchor: 0.5, yAnchor: 1, zIndex: 6 }));
@@ -15298,7 +15302,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-192'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-193'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
