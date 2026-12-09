@@ -562,8 +562,8 @@
   .mv-pc .ord-a.sk, .mv-kk .ord-a.sk { color: #0b4f7a; background: #bfe6ff; border-color: #8fd0fb; }
   .mv-pc.sb .ord-as.kd2, .mv-kk .kk-pc .ord-as.kd2 { margin-top: 6px; }
   /* 장소 카드 아래 '가는 길' 구역: 카드 끝까지 닿는 옅은 색 띠 + 위 구분선 */
-  .mv-pc.sb .pc-go { margin: 12px -52px -10px -12px; padding: 8px 52px 12px 12px; border-top: 1px solid var(--mv-glassln); border-radius: 0 0 15px 15px; background: color-mix(in srgb, #2f7bff 9%, transparent); }
-  .mv-kk .kk-pc .pc-go { margin: 12px -50px -12px -14px; padding: 8px 50px 12px 14px; border-top: 1px solid #dfe5ec; border-radius: 0 0 14px 14px; background: #eef4fb; }
+  .mv-pc.sb .pc-go { margin: 12px -52px -10px -12px; padding: 8px 12px 12px 12px; border-top: 1px solid var(--mv-glassln); border-radius: 0 0 15px 15px; background: color-mix(in srgb, #2f7bff 9%, transparent); }
+  .mv-kk .kk-pc .pc-go { margin: 12px -50px -12px -14px; padding: 8px 14px 12px 14px; border-top: 1px solid #dfe5ec; border-radius: 0 0 14px 14px; background: #eef4fb; }
   /* [경로 안내] (2026-12-10): 가는 길 칸에 이 버튼 하나 (빙구네비 안내 중이면 [빙구네비]) */
   .pc-go .pc-rt { width: 100%; height: 46px; margin: 2px 0 0; border-radius: 12px; border: 0; background: #1f6feb; color: #fff; font: inherit; font-size: 16px; font-weight: 900; display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .pc-go .pc-rt svg { width: 22px; height: 22px; flex: none; }
@@ -3714,8 +3714,7 @@
       else {
         big = true;
         bd = tb + `<div class="ln">${rtFm(x.min)} <small>· ${rtDist(x.m)} · ${rtArr(x.min)}</small></div>`
-          + `<button class="rt-fl" data-rt="fol">${RT_IC.walk}<span>지도로 따라가기</span></button>`
-          + `<ol class="rt-st">${x.steps.map((s, i) => `<li data-rst="${i}"><i>${i + 1}</i><span>${s.k && RT_WK[s.k] ? RT_WK[s.k] : ''}${escH(s.g || '이동')}</span><small>${s.m >= 1 ? rtDist(s.m) : ''}</small></li>`).join('')}</ol>`;
+          + `<button class="rt-fl" data-rt="fol">${RT_IC.walk}<span>지도로 따라가기</span></button>`; // (2026-12-10) 단계별 경로 목록은 뺌
       }
     }
     el.classList.remove('fol');
@@ -3744,6 +3743,7 @@
     else if (k === 'fx') rtFolEnd();
     else if (k === 'up') { rt.up = !rt.up; try { localStorage.setItem('mv.rtUp', rt.up ? '1' : '0'); } catch {} if (rt.fol) { rtRotBox(rt.up); cmpStart(); kk.follow = true; kkMe(); } rtFolPaint(); }
     else if (k === 'rew') rtReMe();
+    else if (k === 'vo') { rt.vo = !rt.vo; try { localStorage.setItem('mv.rtVo', rt.vo ? '1' : '0'); } catch {} rt.vs = { hi: rt.vo ? 1 : 0 }; const nk2 = window.navKit; if (!rt.vo && nk2 && nk2.say) nk2.say('', true); rtTick(); } // 켤 때: '음성 안내를 켰어요' + 지금 할 안내를 한 문장으로
     else return false;
     return true;
   }
@@ -3753,7 +3753,7 @@
   const RT_UP_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2.5 L20 21 L12 16.5 L4 21 Z" fill="currentColor"/></svg>'; // 진행 방향 위 (빙구네비 화살표 모양)
   function rtFol() {
     const d = rt.walk; if (!d || d.st !== 'ok') return;
-    rt.fol = true; rt.arrived = false; rt.fs = null; rt.snap = null; rt.rhd = null;
+    rt.fol = true; rt.arrived = false; rt.fs = null; rt.snap = null; rt.rhd = null; rt.vs = {}; rt.inL = false;
     rt.sky0 = !!kkOpt.sky; if (!kkOpt.sky) kkLayer('sky', true, true);
     kkPcHide(); rtPrep(); rtDraw(false);
     kk.follow = true; kk.el.classList.add('rtfol');
@@ -3767,6 +3767,8 @@
   function rtFolEnd(quiet) {
     if (!rt.fol) return;
     rt.fol = false; rt.fs = null; rt.snap = null; kk.follow = false; kk.el.classList.remove('rtfol');
+    if (rt.vo && window.navKit && navKit.say) navKit.say('', true); // 말하던 안내 멈춤
+    rtDash(null); rt.inL = false;
     if (rtRot.on) rtRotBox(false);
     cmpStop(); if (rtRot.raf) { cancelAnimationFrame(rtRot.raf); rtRot.raf = 0; } rt.dotA = null;
     GEO.maximumAge = 10000;
@@ -3842,6 +3844,13 @@
     };
     step();
   }
+  // 경로선에 들어서기 전: 내 위치 → 선 위 가장 가까운 자리 점선 (q = [lat, lng], null이면 지움)
+  function rtDash(q) {
+    if (!q || !me || !kk.map || !rt.fol) { if (rt.dash) { rt.dash.setMap(null); rt.dash = null; } return; }
+    const K = window.kakao.maps, path = [new K.LatLng(me.lat, me.lng), new K.LatLng(q[0], q[1])];
+    if (rt.dash) rt.dash.setPath(path);
+    else rt.dash = new K.Polyline({ map: kk.map, path, strokeWeight: 5, strokeColor: RT_COL.walk, strokeOpacity: 0.95, strokeStyle: 'shortdash', zIndex: 4 });
+  }
   // 고른 경로의 점마다 출발에서부터 거리(m)
   function rtPrep() {
     const d = rt.walk; if (!d || d.st !== 'ok') return;
@@ -3862,22 +3871,52 @@
       const t = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0, qx = ax + t * dx, qy = ay + t * dy, dd = qx * qx + qy * qy;
       if (dd < best) { best = dd; bi = i; bt = t; }
     }
-    const off = Math.sqrt(best), done = C[bi] + (C[bi + 1] - C[bi]) * bt, total = C[C.length - 1], left = Math.max(0, total - done);
-    // 경로선 위 가장 가까운 자리: GPS 오차 안(20~35m)이면 내 점을 거기에 그림 · 그 자리에서 12m 앞쪽 방향 = 나침반이 없을 때 지도 방향
+    const off = Math.sqrt(best), done = C[bi] + (C[bi + 1] - C[bi]) * bt, total = C[C.length - 1];
+    // (2026-12-10) 경로선에 들어서기 전(출발지가 선 밖): 내 점은 GPS 그대로 + 선까지 점선 (빙구네비처럼) · 선 가까이(15~25m) 오면 그때부터 선 위에 붙임
+    //   예전엔 처음부터 20~35m 안이면 선에 붙여서, 선 밖에서 출발하면 점이 선 ↔ 실제 자리로 튀었음
+    if (!rt.inL && off <= Math.max(15, Math.min(me.acc || 0, 25))) rt.inL = true;
+    const pre = !rt.inL, left = Math.max(0, total - done) + (pre ? off : 0);
+    // 경로선 위 가장 가까운 자리: 들어선 뒤 GPS 오차 안(20~35m)이면 내 점을 거기에 그림 · 그 자리에서 12m 앞쪽 방향 = 나침반이 없을 때 지도 방향
     if (P.length > 1) {
       const sp = [P[bi][0] + (P[bi + 1][0] - P[bi][0]) * bt, P[bi][1] + (P[bi + 1][1] - P[bi][1]) * bt];
-      rt.snap = off <= Math.max(20, Math.min(me.acc || 0, 35)) ? { lat: sp[0], lng: sp[1] } : null;
-      let j = bi + 1; while (j < P.length - 1 && C[j] - done < 12) j++;
-      const q = P[j], dx = (q[1] - sp[1]) * cl, dy = q[0] - sp[0];
-      if (Math.abs(dx) + Math.abs(dy) > 1e-7) rt.rhd = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
+      rt.snap = !pre && off <= Math.max(20, Math.min(me.acc || 0, 35)) ? { lat: sp[0], lng: sp[1] } : null;
+      if (pre && off > 8) { const dx = (sp[1] - me.lng) * cl, dy = sp[0] - me.lat; rt.rhd = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360; } // 들어서기 전: 선 쪽이 앞
+      else { let j = bi + 1; while (j < P.length - 1 && C[j] - done < 12) j++;
+        const q = P[j], dx = (q[1] - sp[1]) * cl, dy = q[0] - sp[0];
+        if (Math.abs(dx) + Math.abs(dy) > 1e-7) rt.rhd = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360; }
+      rtDash(pre ? sp : null);
     }
     const mpm = x.m && x.min ? x.m / x.min : 67; // 1분에 걷는 거리 (경로 예상 시간 기준, 없으면 4km/h)
     const nxI = x.steps.findIndex(s => s.i > bi || (s.i === bi && bt < 0.05 && s.i > 0));
-    const nx = nxI >= 0 ? { g: x.steps[nxI].g, k: x.steps[nxI].k || '', m: Math.max(0, C[x.steps[nxI].i] - done) } : null;
+    const nx = nxI >= 0 ? { g: x.steps[nxI].g, k: x.steps[nxI].k || '', m: Math.max(0, C[x.steps[nxI].i] - done) + (pre ? off : 0) } : null;
     const end = Math.hypot(X([rt.b.lat, rt.b.lng]), Y([rt.b.lat, rt.b.lng]));
-    if (!rt.arrived && (end < 25 || left < 15)) { rt.arrived = true; try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch {} }
-    rt.fs = { off, left, min: left / mpm, nx, acc: me.acc || 0 };
+    if (!rt.arrived && (end < 25 || (!pre && left < 15))) { rt.arrived = true; rtDash(null); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch {} }
+    rt.fs = { off, left, min: left / mpm, nx, acc: me.acc || 0, pre };
+    rtVoice(rt.fs, nxI);
     rtFolPaint();
+  }
+  // 🔊 도보 음성 안내 (2026-12-10): 처음엔 꺼짐, 마지막에 고른 대로 기억 (mv.rtVo)
+  //   다음 갈림길 45m 안: "40미터 앞에서 우회전" · 12m 안: "잠시 후 우회전" · 벗어나면 한 번 · 도착하면 한 번
+  rt.vo = (() => { try { return localStorage.getItem('mv.rtVo') === '1'; } catch { return false; } })();
+  const RT_VO_ON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>';
+  const RT_VO_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="m16 9.5 5 5"/><path d="m21 9.5-5 5"/></svg>';
+  const rtSayM = m => `${Math.max(10, Math.round(m / 10) * 10)}미터`;
+  function rtVoice(f, nxI) {
+    const nk = window.navKit; if (!rt.vo || !f || !nk || !nk.say) return;
+    const V = rt.vs || (rt.vs = {}), say = t => { nk.say((V.hi ? '음성 안내를 켰어요. ' : '') + t); V.hi = 0; };
+    rtVoice1(f, nxI, V, say);
+    if (V.hi) { V.hi = 0; nk.say('음성 안내를 켰어요'); }
+  }
+  function rtVoice1(f, nxI, V, say) {
+    if (rt.arrived) { if (!V.arr) { V.arr = 1; say(`${rt.b.q}에 도착했어요. 도보 안내를 마칠게요`); } return; }
+    if (f.pre && f.off <= 150) { if (!V.pre) { V.pre = 1; say(`점선을 따라 ${rtSayM(f.off)} 가면 경로가 시작돼요`); } return; }
+    if (f.off > (f.pre ? 150 : Math.max(50, Math.min(100, f.acc * 1.5)))) { if (!V.off) { V.off = 1; say('경로에서 벗어났어요. 다시 찾기를 눌러 주세요'); } return; }
+    V.off = 0;
+    const n = f.nx; if (!n || nxI < 0) return;
+    if (n.g === '도착') { if (n.m <= 40 && !V.end) { V.end = 1; say(`${rtSayM(n.m)} 앞이 도착지예요`); } return; }
+    const g = String(n.g || '').replace(/\s*·\s*/g, ', ').replace(/\s*이동$/, '').trim(); if (!g) return;
+    if (n.m <= 12) { if (!V['n' + nxI]) { V['n' + nxI] = V['f' + nxI] = 1; say(`잠시 후 ${g}`); } }
+    else if (n.m <= 45 && !V['f' + nxI]) { V['f' + nxI] = 1; say(/에서\s/.test(g) ? `${rtSayM(n.m)} 앞, ${g}` : `${rtSayM(n.m)} 앞에서 ${g}`); } // '…점에서 우회전'은 '40미터 앞, …점에서 우회전'
   }
   function rtFolPaint() {
     const el = rtEl(), f = rt.fs;
@@ -3885,13 +3924,15 @@
       : rt.arrived ? '<b>도착했어요</b><small></small>'
       : `<b>${rtDist(f.left)} · ${rtFm(f.min)}</b><small>${rtArr(f.min)}</small>`;
     // 50m 넘게(GPS 오차보다 크게) 벗어나면 다시 찾기
-    const far = f && !rt.arrived && f.off > Math.max(50, Math.min(100, f.acc * 1.5));
+    const far = f && !rt.arrived && (f.pre ? f.off > 150 : f.off > Math.max(50, Math.min(100, f.acc * 1.5))); // 들어서기 전엔 150m 넘게 멀 때만
     const nx = !f ? `<span>${escH(rt.b.q)}까지 걸어가요</span>` : rt.arrived ? `<span>${escH(rt.b.q)}</span>`
       : far ? `<span class="err">경로에서 ${Math.round(f.off)}m 벗어났어요</span><button data-rt="rew">다시 찾기</button>`
+      : f.pre ? `<span><em>${rtDist(f.off)}</em> 점선을 따라 경로로 가세요</span>`
       : f.nx ? `<span><em>${rtDist(f.nx.m)} 앞</em> ${f.nx.k && RT_WK[f.nx.k] ? RT_WK[f.nx.k] : ''}${escH(f.nx.g || '이동')}</span>` : `<span><em>${rtDist(f.left)} 앞</em> 도착 · ${escH(rt.b.q)}</span>`;
     // 스카이뷰 고정 (켜고 끄기 버튼 뺌, 2026-12-10) · N(북쪽 위) ↔ 진행 방향 위 (지금 모양을 보여 줌)
     const upB = rt.up ? `<button data-rt="up" class="on rt-up" title="진행 방향이 위 (누르면 북쪽 위)" aria-label="진행 방향 위">${RT_UP_SVG}</button>` : '<button data-rt="up" class="rt-up" title="북쪽이 위 (누르면 진행 방향 위)" aria-label="북쪽 위"><b>N</b></button>';
-    el.innerHTML = `<div class="rt-fh">${top}${upB}<button data-rt="fx">그만</button></div><div class="rt-nx">${nx}</div>`;
+    const voB = `<button data-rt="vo" class="rt-vo${rt.vo ? ' on' : ''}" title="${rt.vo ? '음성 안내 켜짐 (누르면 끔)' : '음성 안내 꺼짐 (누르면 켬)'}" aria-label="${rt.vo ? '음성 안내 끄기' : '음성 안내 켜기'}">${rt.vo ? RT_VO_ON : RT_VO_OFF}</button>`;
+    el.innerHTML = `<div class="rt-fh">${top}${voB}${upB}<button data-rt="fx">그만</button></div><div class="rt-nx">${nx}</div>`;
     el.classList.add('fol'); el.classList.remove('big'); el.hidden = false;
     kk.el.style.setProperty('--kkpc', el.offsetHeight + 'px'); kk.el.classList.add('pcon');
   }
@@ -3900,7 +3941,7 @@
     if (!me) return;
     const nk = window.navKit, a = { q: '내 위치', lat: me.lat, lng: me.lng, me: true }, keep = rt.walk && rt.walk.list ? rt.walk.list[rt.walk.sel].tag : '';
     rt.a = a; if (nk && nk.rtSync) nk.rtSync(a, rt.b); rtEnds();
-    rt.walk = null; rt.n++; rt.fs = null; rtClear(); rtFolPaint();
+    rt.walk = null; rt.n++; rt.fs = null; rt.vs = {}; rt.inL = false; rtDash(null); rtClear(); rtFolPaint();
     const n = rt.n;
     rt.walk = { st: 'load' };
     nk.rtWalk(a, rt.b).then(list => {

@@ -1484,6 +1484,8 @@
   button.ord-a.hj { font-family: inherit; cursor: pointer; color: #fff; background: #111; border-color: #111; font-weight: 800; -webkit-tap-highlight-color: transparent; }
   /* 어두운 화면: 검정 버튼이 바탕에 묻히지 않게 밝은 테두리 (2026-12-10). 밝은 화면 · 늘 흰 바탕인 지도 카드는 검정 테두리 그대로 */
   :root:not([data-theme="light"]) button.ord-a.hj { border-color: #b8c0cc; }
+  /* [빙구네비로 바로 안내] (2026-12-10): 글자가 길어서 버튼 줄에서는 한 줄을 다 쓰고, 카카오·네이버·티맵은 그 아래 줄 */
+  .ord-as > button.ord-a.hj { flex: 1 0 100%; text-align: center; }
   @media (prefers-color-scheme: light) { :root[data-theme="auto"] button.ord-a.hj { border-color: #111; } }
   button.ord-a.hj:active { filter: brightness(.85); }
   /* 🧭 빙구네비 안내 화면: 카카오 지도 가득 + 위 다음 안내 + 아래 도착 시각 */
@@ -2986,6 +2988,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1209-238" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1209-239" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

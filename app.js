@@ -8880,6 +8880,15 @@
     links: (a, b) => mapLinks('car', a, b), // (2026-12-10) 카카오 도보 · 네이버 도보는 뺌 → 우리 [도보 바로안내]
     guiding: () => hjGuidingNow(), // 🧭 빙구네비 안내 중 (카드에 [경로 안내] 대신 [빙구네비])
     hjBtn: b => hjBtn(b),
+    // 🔊 도보 따라가기 음성 (map.js · 2026-12-10): 앞에 하던 말은 끊고 지금 것만. stop: 말하던 것 멈추기만
+    say(text, stop) {
+      const ss = window.speechSynthesis; if (!ss || !window.SpeechSynthesisUtterance) return;
+      try {
+        ss.cancel(); if (stop || !text) return;
+        const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = hj.vRate || 1.05; u.volume = hj.vVol == null ? 1 : hj.vVol; ttsVoice(u);
+        ss.speak(u);
+      } catch {}
+    },
     // 🚌 받은 대중교통 경로를 네비 사이 구간과 똑같은 모양으로: [추천|최소시간|최소환승|최소걷기] + 시간·환승·요금·도보 + 색 막대 + 단계(정류장 번호·출구·도보 버튼) + 다른 경로
     // v = { paths, so: 정렬, open: 다른 경로 펼침 }, dest = { name, pt }. 누르는 버튼: data-ksort="time" / data-kmore
     busHtml(v, dest) {
@@ -14404,7 +14413,7 @@
     if (hj.r && !hj.arrived && Date.now() - hj.upAt > 60000) hj.upAt = 0; // 1분 넘게 나가 있었으면 다음 GPS에 새 경로
   }
   // [빙구네비] 버튼: 네비 화면의 🚗 구간, 지도카드, 충전소·휴게소 창
-  const hjBtn = b => b && isFinite(+b.lat) && isFinite(+b.lng) ? `<button type="button" class="ord-a hj" data-hjlat="${+b.lat}" data-hjlng="${+b.lng}" data-hjq="${esc(ordShort(b.q || '') || '목적지')}">빙구네비</button>` : '';
+  const hjBtn = b => b && isFinite(+b.lat) && isFinite(+b.lng) ? `<button type="button" class="ord-a hj" data-hjlat="${+b.lat}" data-hjlng="${+b.lng}" data-hjq="${esc(ordShort(b.q || '') || '목적지')}">빙구네비로 바로 안내</button>` : ''; // (2026-12-10) '빙구네비' → '빙구네비로 바로 안내'
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-hjlat]'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
@@ -16882,7 +16891,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-238'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1209-239'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
