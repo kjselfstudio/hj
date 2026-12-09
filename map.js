@@ -628,6 +628,7 @@
   .mv-pc .ord-a.nv, .mv-kk .kk-pc .ord-a.nv, .mv-kk .ord-a.nv { color: #fff; background: #03c75a; border-color: #03c75a; }
   .mv-pc .ord-a.tm, .mv-kk .kk-pc .ord-a.tm, .mv-kk .ord-a.tm { color: #fff; background: #e8344e; border-color: #e8344e; }
   .mv-pc .ord-a.hj, .mv-kk .kk-pc .ord-a.hj, .mv-kk .ord-a.hj { color: #fff; background: #111; border-color: #111; }
+  :root .mv-kk .kk-pc button.ord-a.hj, :root .mv-kk .kk-rt button.ord-a.hj { border-color: #111; } /* 카카오 지도 카드·길찾기는 늘 흰 바탕: 어두운 화면의 밝은 테두리 대신 검정 */
   /* 🚌 대중교통 결과 (네비와 같은 모양): 카드는 흰 바탕이라 앱 테마와 상관없이 밝은 색으로, 카드를 크게(안에서 밀어 보기) */
   .mv-kk .kk-pc { --panel: #fff; --panel2: #eef1f5; --line: #e1e5ea; --text: #1b1f24; --muted: #6b7280; --bg: #fff; --accent: #e0a100; }
   .mv-kk .kk-pc.big { max-height: 68%; overscroll-behavior: contain; }
@@ -4917,9 +4918,11 @@
     routeSrc: () => rt.src || 'search', // 길찾기 화면을 어디서 열었나
     // 🧭 지도 검색 창의 출발지 a → 도착지 b { q, lat, lng, me }: 카카오 지도를 열고 [자동차 | 대중교통 | 도보] 길찾기 화면
     // src: 'search' 지도 검색 창에서 (뒤로 가기 → 검색 창) / 'card' 장소 카드 [도보 바로안내]에서 (뒤로 가기 → 지도)
-    route(a, b, src = 'search') {
+    // mode: 'walk'면 [도보] 칸으로 열기 (🚏 정류장 카드의 [도보 바로안내], 2026-12-10)
+    route(a, b, src = 'search', mode) {
       if (!built) return;
       rt.src = src;
+      if (mode === 'walk' || mode === 'car' || mode === 'bus') rt.mode = mode;
       const t0 = Date.now(), more = () => Date.now() - t0 < 8000;
       const go = () => {
         if (!mapShown) { if (more()) setTimeout(go, 250); return; } // 검색 창을 닫는 사이 지도가 잠깐 쉬고 있을 수 있음

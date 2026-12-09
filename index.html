@@ -1482,6 +1482,9 @@
   .ord-a.ka, .ord-a.kk { color: #3c1e1e; background: #fee500; border-color: #f0d800; }
   /* 🧭 빙구네비 버튼 (자동차 길찾기 맨 앞) */
   button.ord-a.hj { font-family: inherit; cursor: pointer; color: #fff; background: #111; border-color: #111; font-weight: 800; -webkit-tap-highlight-color: transparent; }
+  /* 어두운 화면: 검정 버튼이 바탕에 묻히지 않게 밝은 테두리 (2026-12-10). 밝은 화면 · 늘 흰 바탕인 지도 카드는 검정 테두리 그대로 */
+  :root:not([data-theme="light"]) button.ord-a.hj { border-color: #b8c0cc; }
+  @media (prefers-color-scheme: light) { :root[data-theme="auto"] button.ord-a.hj { border-color: #111; } }
   button.ord-a.hj:active { filter: brightness(.85); }
   /* 🧭 빙구네비 안내 화면: 카카오 지도 가득 + 위 다음 안내 + 아래 도착 시각 */
   /* #hjNav로만 (길찾기 줄의 [빙구네비] 버튼도 class에 hj가 있어서 .hj로 쓰면 버튼이 화면 전체를 덮음) */
@@ -2196,6 +2199,9 @@
   .tp-h { font-size: 13px; font-weight: 800; margin: 14px 0 4px; color: var(--muted); }
   .tp-acts { display: flex; gap: 8px; margin: 8px 0 4px; }
   .tp-acts > * { flex: 1; height: 40px; }
+  /* 🚏 정류장 카드 맨 아래 [도보 바로안내] (5km 안일 때만, 2026-12-10) */
+  .tp-bd .ord-a.tp-walk { display: block; width: 100%; height: 44px; margin: 12px 0 6px; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; color: #fff; background: #ff6a00; border-color: #ff6a00; border-radius: 10px; -webkit-tap-highlight-color: transparent; }
+  .tp-bd .ord-a.tp-walk:active { filter: brightness(.88); }
   .tp-row { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
   .tp-row .nm { flex: 1; min-width: 0; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tp-row .nm i { font-style: normal; margin-left: 4px; opacity: .6; }
@@ -2972,6 +2978,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1209-233" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1209-235" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

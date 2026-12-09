@@ -11420,11 +11420,14 @@
       if (ch.length > 1) {
         ch.forEach((x, j) => { if (j) [0, 300, 500, 1000, 2000].forEach(v => hj.said.add(gi + j + ':' + v)); });
         if (sh) { hjSay('잠시 후 ' + ch.map((x, j) => (!j && hw && nm ? nm + ' ' : '') + cut(x.txt)).join(', ')); return; }
+        // (2026-12-10) 둘째부터는 앞 안내에서 몇 미터 뒤인지: "잠시 후 좌회전하신 후 120미터 후 우회전하세요" (예전 "좌회전하시면 우회전하세요")
         const vb = t => /(좌회전|우회전|유턴|직진|진입|진출|회전|이동)$/.test(t);
+        const gapSay = d => d < 300 ? `${Math.max(10, Math.round(d / 10) * 10)}미터` : hjDistSay(d); // 붙은 안내는 300m(고속 400m) 안이라 10m 단위
         let s = '잠시 후 ';
         ch.forEach((x, j) => {
           const t = (!j && nm ? nm + '에서 ' : '') + (two(x.txt) || '직진');
-          s += !j && vb(t) ? t + '하시면 ' : t + (vb(t) ? '하세요' : '입니다') + (j < ch.length - 1 ? '. ' : '');
+          const at = j ? `${gapSay(x.s - ch[j - 1].s)} 후 ` : '';
+          s += !j && vb(t) ? t + '하신 후 ' : at + t + (vb(t) ? '하세요' : '입니다') + (j < ch.length - 1 ? '. ' : '');
         });
         hjSay(s); return;
       }
@@ -15266,6 +15269,26 @@
     const bi = b ? b.map(y => [y.no ? y.no.replace(/\D/g, '').slice(-4) : '', y.cg].filter(Boolean).join(' ')).filter(Boolean).join(' · ') : '';
     return `<li class="${cls}">${b ? `<span class="tp-b">🚌</span>` : ''}${esc(x.n || x)}${m && m.txt ? ` <small>${m.txt}</small>` : ''}${b ? ` <small class="tp-bi">${b.length > 1 ? b.length + '대 ' : ''}${esc(bi)}</small>` : ''}</li>`;
   }).join('')}</ol>`;
+  // 🚏 정류장 카드 맨 아래 [도보 바로안내] (2026-12-10): 지도가 아는 내 위치에서 직선 5km 안일 때만 (지도 장소 카드와 같은 기준)
+  //   누르면 카드를 닫고 지도 길찾기 화면을 [도보]로 (TMAP 보행자 · 🚶 지도로 따라가기)
+  const stWalkMe = stop => {
+    // 내 위치: 지도가 아는 곳 → 없으면 🧭 네비가 받은 곳 (네비 주변 찾기 목록에서 열었을 때)
+    let me = window.MapView && MapView.myPos ? MapView.myPos() : null;
+    if (!me && hj.on) { const f = hj.fix || hj.pos; if (f && isFinite(f.lat) && isFinite(f.lng)) me = { lat: f.lat, lng: f.lng }; }
+    return me && isFinite(+stop.lat) && isFinite(+stop.lng) && kmBetween(me.lat, me.lng, +stop.lat, +stop.lng) <= 5 ? me : null;
+  };
+  const stWalkBtn = stop => stWalkMe(stop) ? '<button type="button" class="ord-a wkme tp-walk" data-tpwalk>도보 바로안내</button>' : '';
+  //   지도 🔍 검색 · 🧭 네비 🔍 검색 어디서 열었든 같음: 검색 창을 닫고, 네비 메뉴만 열어 둔 상태면 네비도 닫고 지도 탭으로
+  //   (안내 중이면 끝낼지 먼저 물어봄)
+  async function stWalkGo(stop) {
+    const me = stWalkMe(stop); if (!me || !window.MapView || !MapView.route) return;
+    if (hj.on && (hj.dest || hj.r || hj.picking) && !confirm('빙구네비 안내를 끝내고 도보 바로안내로 갈까요?')) return;
+    tpClose(); oshClose();
+    if (state.mode === 'bb' && !(await bbLeaveOk())) return; // 🎥 블박 녹화 중이면 위 [지도] 버튼처럼 먼저 물어봄
+    if (!navNear) { navKind = 'map'; try { await hjNearMap(''); } catch {} } // 위 메뉴 [지도]와 같은 카카오 지도 화면 (네비는 여기서 닫힘)
+    else if (hj.on) hjEnd();
+    MapView.route({ q: '내 위치', lat: me.lat, lng: me.lng, me: true }, { q: stop.name, lat: +stop.lat, lng: +stop.lng }, 'card', 'walk');
+  }
   // ---------- 🚏 정류장 카드: 이 정류장에 서는 버스 · 버스마다 도착 3줄 ----------
   function stCardOpen(stop) {
     const v = {
@@ -15284,17 +15307,20 @@
         const nx = v.routes && (v.routes.find(r => r.nx) || {}).nx;
         let h = `<div class="tp-sub">${stop.no ? `정류장 번호 <b>${esc(stop.no)}</b> · ` : ''}${stop.m != null ? stDist(stop.m) : ''}${nx ? ` · 다음 정류장 <b>${esc(nx)}</b>` : ''}</div>`;
         h += `<div class="tp-acts">${hjBtn({ q: stop.name, lat: stop.lat, lng: stop.lng })}<button type="button" class="btn small" data-tprv>👁 로드뷰</button></div>`;
-        if (!v.routes) return h + (v.err ? `<div class="tp-none">⚠ ${esc(v.err)}</div>` : '<div class="tp-none">도착 정보 받는 중…</div>');
-        if (!v.routes.length) return h + '<div class="tp-none">지금 이 정류장으로 오는 버스 정보가 없어요</div>' + tpAge(v.got);
+        if (!v.routes) return h + (v.err ? `<div class="tp-none">⚠ ${esc(v.err)}</div>` : '<div class="tp-none">도착 정보 받는 중…</div>') + stWalkBtn(stop);
+        if (!v.routes.length) return h + '<div class="tp-none">지금 이 정류장으로 오는 버스 정보가 없어요</div>' + tpAge(v.got) + stWalkBtn(stop);
         h += v.routes.map((r, i) => {
           const { show } = taShow({ arr: r.arr }, Date.now(), r.iv || 0);
           const right = r.end && !r.arr.length ? '<span class="ta"><b class="end">운행 종료</b></span>' : taLines(show, false, null);
           const sub = [r.dest ? `${r.dest} 방면` : r.b ? `${r.b} 방면` : '', r.iv ? `배차 ${r.iv}분` : ''].filter(Boolean).join(' · ');
           return `<div class="tp-row" data-str="${i}">${tpPill(r.no, stColor(r.tp))}<span class="nm">${esc(sub)}<i>›</i></span>${right}</div>`;
         }).join('');
-        return h + tpAge(v.got) + (v.err ? `<div class="tp-none">⚠ ${esc(v.err)}</div>` : '');
+        return h + tpAge(v.got) + (v.err ? `<div class="tp-none">⚠ ${esc(v.err)}</div>` : '') + stWalkBtn(stop);
       },
-      click: e => { const r = e.target.closest('[data-str]'); if (r && v.routes) { const rt = v.routes[+r.dataset.str]; if (rt) lpStopRoute(stop, rt); } },
+      click: e => {
+        if (e.target.closest('[data-tpwalk]')) { stWalkGo(stop); return; }
+        const r = e.target.closest('[data-str]'); if (r && v.routes) { const rt = v.routes[+r.dataset.str]; if (rt) lpStopRoute(stop, rt); }
+      },
     };
     tpOpen(v, false);
   }
@@ -16836,7 +16862,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-233'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1209-235'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
