@@ -617,10 +617,10 @@
   .mv-srpin > div { position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; }
   .mv-srpin span { padding: 3px 9px; border-radius: 999px; background: #db2777; color: #fff; font-size: 12.5px; font-weight: 800; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
   .mv-srpin b { font-size: 26px; line-height: 1; margin-top: -2px; }
-  .mv-attr { position: absolute; right: 12px; top: 54px; font-size: 9px; color: var(--mv-muted2); pointer-events: none; text-align: right; line-height: 1.2; }
+  /* 출처·지도 버전: 왼쪽 아래 축척 위 (오른쪽 위에 있을 때 도구 줄 ✕·지하철 버튼과 겹쳤음 · 2026-12-09) */
   .mv-attr .mv-ver { white-space: pre-line; }
   /* 큰 글자: 이 글자는 키우지 않음 (키우면 옆 버튼 줄에 닿음) */
-  .mv.big .mv-attr { zoom: .8333; top: 65px; right: 14px; }  /* 밤 지도 (다크) */
+  .mv.big .mv-attr { zoom: .8333; }  /* 밤 지도 (다크) */
   :root, :root[data-theme="dark"] {
     --mv-sea1: #0d2233; --mv-sea2: #081320; --mv-nb: #121821; --mv-t0: #1b2431; --mv-t1: #1e2836; --mv-t2: #19212d; --mv-t3: #202a39; --mv-t4: #1c2633;
     --mv-seoul: #3a3115; --mv-inch: #262038; --mv-suwon: #3d2414; --mv-gj: #163322; --mv-inchtx: #c9b6ff; --mv-river: #10324a; --mv-riverln: #1d5878;
@@ -819,7 +819,7 @@
     ui.innerHTML = `<div class="mv-seg">${SEG_ORDER.map(n => `<button data-m="${n}">${LNAME[n]}</button>`).join('')}</div>
       ${ctx.traffic ? `<div class="mv-dir"><button data-d="down" class="${dir === 'down' ? 'on' : ''}">하행</button><button data-d="up" class="${dir === 'up' ? 'on' : ''}">상행</button></div>` : ''}
       ${ctx.traffic ? `<div class="mv-tog"><button data-tg="tf" class="${tfOn ? 'on' : ''}">🚦<span>정체</span></button><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}${ctx.restFac ? '<button data-tg="fc">🔧<span>시설</span></button>' : ''}<button data-tg="rad">📡<span>반경</span></button><button data-tg="radx" class="rdx" hidden aria-label="반경 끄기">✕</button><button data-tg="dst">📏<span>거리</span></button><button data-tg="dstx" class="rdx dsx" hidden aria-label="거리 끄기">✕</button><button data-tg="sub">🚇<span>지하철</span></button><button data-tg="subx" class="rdx sbx" hidden aria-label="지하철 노선 끄기">✕</button></div>` : ''}
-      ${ctx.traffic ? '<button class="mv-lmb" data-lm="open" title="수도권 전철 노선도">🗺<span>노선도</span></button>' : ''}
+      ${ctx.traffic ? '<button class="mv-lmb" data-lm="open" title="전철 노선도 (광주 근처면 광주)">🗺<span>노선도</span></button>' : ''}
       ${ctx.traffic && ctx.restFac ? `<div class="mv-fac">${FACS.map(([k, e, t]) => `<button data-fc="${k}">${e} ${t}</button>`).join('')}</div><div class="mv-facst" hidden></div>` : ''}
       ${ctx.traffic ? `<div class="mv-loc">${navigator.geolocation ? `<button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button>` : ''}<button data-l="pl" class="plb">📍<span>장소</span></button><button data-l="mj" class="mjb">🍽<span>맛집</span></button>${navigator.geolocation && ctx.onSendMe ? '<button data-l="send" class="sndb">📤<span>위치 보내기</span></button>' : ''}</div>` : ''}
       <div class="mv-pl" hidden><div class="pl-h"><b>📍 내 장소</b><button type="button" data-p="x" aria-label="닫기">✕</button></div>
@@ -830,9 +830,8 @@
       <div class="mv-pc" hidden></div>
       <div class="mv-north"><span>N</span></div>
       ${ctx.weather ? '<div class="mv-mode"' + (ctx.onView ? ' hidden' : '') + '><button data-v="traffic">교통</button><button data-v="weather">날씨</button><button data-v="tool">도구</button></div><div class="mv-wsrc" hidden></div><div class="mv-wfav" hidden><button class="wf-star" title="날씨 즐겨찾기">⭐</button>' + (navigator.geolocation ? '<button class="wf-me" title="내 위치 날씨">' + icon('me') + '<span>내 위치</span></button>' : '') + '<div class="wf-list"></div></div><div class="mv-wxbar" hidden></div><div class="mv-warn" hidden></div>' : ''}
-      <div class="mv-foot"><div class="mv-frow"><div class="mv-scale"><span></span><b></b></div>${ctx.traffic ? '<span class="mv-tfinfo"></span>' : ''}</div>${ctx.traffic ? '<div class="mv-legend tf"><span><i class="l-tf jam"></i>정체</span><span><i class="l-tf slow"></i>서행</span><span><i class="l-tf ok"></i>원활</span><span><i class="l-tf none"></i>정보 없음</span>' + (ctx.incidents ? '<span><i class="l-inc"></i>사고</span>' : '') + '</div>' : ''}</div>
-      <div class="mv-attr">경계 통계청(2018)<br>강·위치·지하철 © OpenStreetMap<br><span class="mv-ver"></span></div>
-      <div class="mv-toast" hidden></div>
+      <div class="mv-foot"><div class="mv-attr">경계 통계청(2018) · 강·위치·지하철 © OpenStreetMap<br><span class="mv-ver"></span></div><div class="mv-frow"><div class="mv-scale"><span></span><b></b></div>${ctx.traffic ? '<span class="mv-tfinfo"></span>' : ''}</div>${ctx.traffic ? '<div class="mv-legend tf"><span><i class="l-tf jam"></i>정체</span><span><i class="l-tf slow"></i>서행</span><span><i class="l-tf ok"></i>원활</span><span><i class="l-tf none"></i>정보 없음</span>' + (ctx.incidents ? '<span><i class="l-inc"></i>사고</span>' : '') + '</div>' : ''}</div>
+     <div class="mv-toast" hidden></div>
       <div class="mv-zoom">${navigator.geolocation ? '<button data-z="me" title="내 위치">◎</button>' : ''}<button data-z="in" title="확대">＋</button><button data-z="out" title="축소">−</button><button data-z="fit" title="처음 크기로">⟲</button></div>`;
     // 위쪽 메뉴(지도·방향·보이기·시설·즐겨찾기·교통/날씨·출처)를 누르면 아래 상세 창은 닫음. 확대·축소·내 위치·따라가기는 창을 보면서 쓰니까 그대로
     ui.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.closest('.mv-zoom, .mv-loc') && ctx.onTap) ctx.onTap(); }, true);
@@ -2904,9 +2903,20 @@
     lmGjGeo = (lat, lng) => { const p = near(kx(lng), ky(lat)); return { x: sx(p.x), y: sy(p.y), km: p.d }; };
     return lmGj = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
   }
+  // 어느 노선도: '광주' 탭이면 광주. '전국' 같은 탭이면 지금 보고 있는 화면 가운데가 광주 근처(45km)면 광주,
+  //   수도권(80km)이면 수도권, 둘 다 아니면 내 위치가 광주 근처일 때 광주 (2026-12-09)
+  function lmIsGj() {
+    if (cur === 'gwangju') return true;
+    if (/^(sudo|capital|seoul|incheon|suwon)/.test(String(cur))) return false;
+    const near = (q, lat, lng, km) => q && Math.hypot((q.lat - lat) * 110.57, (q.lng - lng) * 91) < km;
+    const c = kkLL(W / 2, H / 2);
+    if (near(c, 35.16, 126.85, 45)) return true;
+    if (near(c, 37.55, 126.98, 80)) return false;
+    return near(me, 35.16, 126.85, 45);
+  }
   function lmOpen() {
     if (!lm.el) lmBuild();
-    const gjSrc = cur === 'gwangju' ? lmGjSrc() : null, src = gjSrc || LM_SRC, title = gjSrc ? '🚇 광주 도시철도 노선도' : '🚇 수도권 전철 노선도';
+    const gjSrc = lmIsGj() ? lmGjSrc() : null, src = gjSrc || LM_SRC, title = gjSrc ? '🚇 광주 도시철도 노선도' : '🚇 수도권 전철 노선도';
     lm.el.querySelector('.lm-h b').textContent = title; lm.img.alt = title.slice(3);
     lm.el.querySelector('.lm-src').textContent = gjSrc ? '노선 모양·역 위치 © OpenStreetMap · 2호선은 공사 중이라 빠져 있어요' : '노선도: 위키미디어 공용 (퍼블릭 도메인)';
     lm.el.hidden = false;
@@ -3285,7 +3295,7 @@
     const nq = encodeURIComponent(p.kid || p.sw ? p.q : road || jib || p.q), nv = intentUrl('nmap', 'com.nhn.android.nmap', `search?query=${nq}&appname=io.github.kjselfstudio`, `https://m.map.naver.com/search2/search.naver?query=${nq}`);
     const tb = a => /^https?:/.test(a) ? ' target="_blank" rel="noopener"' : '';
     // 첫 줄: 📞 전화 · 🗺 상세지도보기(우리 지도 카드만) · 👁 로드뷰 (앱 안에서) / 아랫줄: 카카오앱 ↗ · 네이버앱 ↗ (↗ = 앱 밖으로 열림)
-    h += `<div class="ord-as kd">${p.tel ? `<a class="ord-a tel" href="tel:${escH(p.tel.replace(/[^\d+]/g, ''))}">📞 ${escH(p.tel)}</a>` : ''}${kkBtn ? '<button type="button" class="ord-a sk" data-pcb="kk">🗺 상세지도보기</button>' : ''}<button type="button" class="ord-a rv" data-pcb="rv">👁 로드뷰</button></div>`
+    h += `<div class="ord-as kd">${p.tel ? `<a class="ord-a tel" href="tel:${escH(p.tel.replace(/[^\d+]/g, ''))}">📞 ${escH(p.tel)}</a>` : ''}${kkBtn ? '<button type="button" class="ord-a sk" data-pcb="kk">🗺 상세지도보기</button>' : ''}<button type="button" class="ord-a rv" data-pcb="rv">👁 로드뷰</button>${ctx.onFavPlace ? '<button type="button" class="ord-a fv" data-pcb="fav">⭐ 즐겨찾기</button>' : ''}</div>`
       + `<div class="ord-as kd kd2"><a class="ord-a kk" href="${escH(kd)}"${tb(kd)}>카카오앱 ↗</a><a class="ord-a nv" href="${escH(nv)}"${tb(nv)}>네이버앱 ↗</a></div>`;
     return h;
   }
@@ -3353,6 +3363,7 @@
     else if (k === 'kk' && C.pl) { const p = { ...C.pl, me: !!C.me }; cHide(C); srchGo(p); }
     else if (k === 'cpx' && C.pl) cCopy(`${C.pl.lat.toFixed(5)}, ${C.pl.lng.toFixed(5)}`, '좌표를 복사했어요');
     else if (k === 'cpa' && C.pl) { const a = C.pl.road || C.pl.jib; if (a) cCopy(a, '주소를 복사했어요'); else cCopy(`${C.pl.lat.toFixed(5)}, ${C.pl.lng.toFixed(5)}`, '주소가 없어 좌표를 복사했어요'); }
+    else if (k === 'fav' && C.pl && ctx.onFavPlace) { const p = C.pl; ctx.onFavPlace({ q: C.me ? '' : p.q, lat: p.lat, lng: p.lng, road: p.road || '', jib: p.jib || '', addr: p.road || p.ad || p.jib || '', cat: p.cat || '', tel: p.tel || '', url: p.url || '', kid: p.kid || '' }); } // ⭐ 즐겨찾기 등록 창 (앱)
     else if (k === 'snd') sendMe(); // 📤 위치 보내기 (도구 화면과 같음: GPS 새로 받아 보내기 창)
     return true;
   }
@@ -3436,11 +3447,14 @@
       d = L.map(s => ({ place_name: s.name, x: s.lng, y: s.lat, distance: s.m, _ev: s }));
     } else if (code === 'BUS') { // 🚏 정류장: 앱(app.js stNear · 서울시 · 경기도 · TAGO)에서 가까운 순. 핀을 누르면 정류장 카드(버스별 도착 3줄)
       let L = [], err = '';
-      try { L = ctx.busNear ? await ctx.busNear(c.getLat(), c.getLng()) : []; } catch (e) { err = (e && e.message) || ''; }
+      toast('🚏 정류장 찾는 중…');
+      try { L = ctx.busNear ? await ctx.busNear(c.getLat(), c.getLng()) : []; } catch (e) { err = (e && e.message) || '정류장 조회에 실패했어요 · 잠시 뒤 다시 눌러 주세요'; }
       if (n !== kkNb.n) return;
-      if (!L.length) { toast('🚏 ' + (err || L.note || '가까운 정류장이 없어요')); kkNearClear(); return; }
+      // 못 찾았거나 실패해도 정류장 모드는 그대로 두고 🔄 새로고침 버튼을 보임 (지도를 옮겨서 바로 다시 찾게) (2026-12-09)
+      const keep = msg => { toast('🚏 ' + msg); kkNb.c = c; kkRedo(true); };
+      if (!L.length) { keep(err || L.note || '1.5km 안에 정류장이 없어요'); return; }
       d = L.map(s => ({ place_name: s.name, x: s.lng, y: s.lat, distance: s.m, _bus: s }));
-      if (scr) { const bd = kk.map.getBounds(); d = d.filter(p => bd.contain(new K.LatLng(+p.y, +p.x))); if (!d.length) { toast('🚏 이 화면 안에 정류장이 없어요 · 지도를 정류장 쪽으로 옮겨 주세요'); kkNearClear(); return; } }
+      if (scr) { const bd = kk.map.getBounds(); d = d.filter(p => bd.contain(new K.LatLng(+p.y, +p.x))); if (!d.length) { keep('이 화면 안에 정류장이 없어요 · 지도를 정류장 쪽으로 옮겨 주세요'); return; } }
     } else if (code === 'OIL') { // ⛽ 주유소: 오피넷(앱 oilNear) 가까운 순 · 브랜드 마크 + 휘발유 가격. 핀을 누르면 주유소 카드(종류별 가격 · 세차 등)
       let L = [], err = '';
       if (!ctx.oilNear) err = '앱을 새로 고쳐 주세요';
