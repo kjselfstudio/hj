@@ -3076,16 +3076,16 @@
     const data = items.length ? { items, okAt: exJam.okAt, dataAt: exJam.dataAt, ex: true } : null;
     exRoadCache.set(rd, { ver: exJam.ver, data }); return data;
   }
-  const jamData = rd => jamItsData(rd) || exRoad(rd);
+  const jamData = rd => jamKk() ? kkRoad(rd) || exRoad(rd) : jamItsData(rd) || exRoad(rd); // 설정 '정체 자료': 카카오맵 / ITS
   const jamCache = new Map();
   function jamForRoute(r, dir) {
     const key = `${r.id}|${dir}`, hitC = jamCache.get(key);
-    const use = r.segs.map(s => { const d = jamData(s.road); return !d ? 0 : d.ex ? 'e' + exJam.ver : 1; }).join(','); // 쓸 수 있는 노선(ITS·도로공사)이 바뀌면 다시 계산
+    const use = r.segs.map(s => { const d = jamData(s.road); return !d ? 0 : d.kk ? 'k' + kkJam.ver + 'e' + exJam.ver : d.ex ? 'e' + exJam.ver : 1; }).join(','); // 쓸 수 있는 노선(ITS·도로공사)이 바뀌면 다시 계산
     const core = hitC && hitC.ver === jam.ver && hitC.use === use ? hitC.core : jamCore(r, dir);
     if (!hitC || hitC.core !== core) jamCache.set(key, { ver: jam.ver, use, core });
     // 갱신 실패·오래된 자료 표시는 시간이 지나면 바뀌므로 매번
     const used = [...new Set(r.segs.map(s => s.road))].filter(jamData);
-    const stale = used.filter(rd => jam.err[rd] && !jamData(rd).ex).map(rd => `${roadName(rd)} ${hhmm(jam.roads[rd].dataAt || jam.roads[rd].okAt)} 자료`);
+    const stale = used.filter(rd => jam.err[rd] && !jamData(rd).ex && !jamData(rd).kk).map(rd => `${roadName(rd)} ${hhmm(jam.roads[rd].dataAt || jam.roads[rd].okAt)} 자료`);
     const old = used.some(rd => { const d = jamData(rd); return d.dataAt && Date.now() - d.dataAt > jamOld(rd); });
     const ex = used.some(rd => jamData(rd).ex); // 도로공사 자료로 먼저 그린 노선이 있음
     return { ...core, stale, old, ex };
@@ -3159,7 +3159,7 @@
     // 받지 못한 노선(잠시 뒤 다시 받으면 사라짐)과 ITS가 소통정보를 주지 않는 노선(늘 비어 있음)을 따로 표시
     const gap = res.missing.length > 0, noSrc = res.noSource.length ? `${res.noSource.map(roadName).join('·')} 구간 정보 없음` : '';
     let km, cnt, delay;
-    if (!res.total) { km = `<span class="etc">${jam.loading ? '받는 중…' : '정보 없음'}</span>`; cnt = ''; delay = ''; }
+    if (!res.total) { km = `<span class="etc">${(jamKk() ? kkJam.loading : jam.loading) ? '받는 중…' : '정보 없음'}</span>`; cnt = ''; delay = ''; }
     else {
       km = (res.sum.jamKm >= 0.05 ? `<span class="acc">정체 ${res.sum.jamKm.toFixed(1)}km</span>` : '<span class="ok">정체 없음</span>')
         + (res.sum.slowKm >= 0.05 ? ` <span class="cor">서행 ${res.sum.slowKm.toFixed(1)}km</span>` : '');
@@ -3173,6 +3173,15 @@
       ${delay}</div>`;
   }
   function jamInfoHtml() {
+    const head = '<span class="muted">정체 30km/h 미만 · 경로 전체 지연 20분 이상만 · 지연은 100km/h 기준</span>';
+    if (jamKk()) { // 🚦 카카오맵 자료
+      let line = kkFresh() ? `<span class="${Date.now() - kkJam.okAt < JAM_TTL && !kkJam.err ? 'fresh' : ''}">교통정보 ${hhmm(kkJam.okAt)} 기준 · 카카오맵</span>`
+        : kkJam.err && !kkJam.loading ? `<span class="warn">⚠ 카카오 정체 정보를 받지 못했어요 (${esc(kkJam.err)})</span>`
+        : exFresh() ? `<span class="fresh">교통정보 도로공사 ${hhmm(exJam.dataAt || exJam.okAt)} 기준</span>` : '';
+      if (kkJam.loading) line += (line ? ' · ' : '') + `<span class="loading">${kkFresh() ? '갱신 중' : '받는 중'} ${kkJam.done}/${kkJam.n}</span>`;
+      else if (kkJam.err && kkFresh()) line += ' · <span class="warn">⚠ 일부 갱신 실패</span>';
+      return `<b>🚦 고속도로 정체</b> · 광주까지 전체 경로<br>${head}<br>${line}`;
+    }
     const roads = Object.keys(TR_CODES), have = roads.filter(jamItsData);
     const exHave = roads.filter(rd => !jamItsData(rd) && exRoad(rd)); // ITS가 아직 없어 도로공사 자료로 그린 노선
     const failed = roads.filter(rd => jam.err[rd]);
@@ -3202,7 +3211,8 @@
     }
     if (jam.quotaUntil > Date.now()) line += ` · <span class="warn">⚠ 교통정보 한도 초과${itsK.dead ? ' (메인·백업 키 모두)' : ''} · ${hhmm(jam.quotaUntil)}에 다시 시도</span>`;
     else if (itsKeyNote()) line += ` · <span class="muted">${itsKeyNote()}</span>`;
-    return `<b>🚦 고속도로 정체</b> · 광주까지 전체 경로<br><span class="muted">정체 30km/h 미만 · 경로 전체 지연 20분 이상만 · 지연은 100km/h 기준</span><br>${line}`;
+    if (jamSrcSet === 'kakao') line += ` · <span class="muted">오늘 카카오 정체 조회 ${KK_JAM_DAY}번을 다 써서 ITS로 받아요</span>`;
+    return `<b>🚦 고속도로 정체</b> · 광주까지 전체 경로<br>${head}<br>${line}`;
   }
   function jamStopPlayer() { if (jam.player) { jam.player.handle.destroy(); jam.player.box.innerHTML = ''; jam.player = null; } }
   // 노선 응답이 몇 초 안에 여러 개 오면 한 번만 다시 그림 (정체 화면·지도)
@@ -3331,22 +3341,97 @@
     out.push({ pts: GJ_RING, layers: ['gwangju'] });
     return out;
   }
+  // 링크 속도 → 색깔별 선 조각 (같은 색이 이어지는 링크는 한 줄로 합침 · 이음매 없이 부드럽게)
+  //   kk(카카오 길 격자): 카카오가 준 길(kkLines)을 따로 그리므로, 여기서는 카카오가 지나가지 않은 곳(약 500m 안에 같은 방향 카카오 길이 없는 곳)만 약 300m씩 그림
+  const mapCol = v => !(v > 0) ? 'none' : v < MAP_SPEED.jam ? 'jam' : v < MAP_SPEED.slow ? 'slow' : 'ok';
+  function mapSegsOf(dir, speed, kk) {
+    const segs = { none: [], ok: [], slow: [], jam: [] };
+    const lines = kk ? [...mapLinkSets[dir].runs, ...mapLinkSets[dir].base.map(P => [[null, P]])] : mapLinkSets[dir].runs;
+    for (const run of lines) {
+      let cur = null;
+      const put = (c, pts) => { if (cur && cur.c === c) { for (let k = 1; k < pts.length; k++) cur.pts.push(pts[k]); } else { cur = { c, pts: pts.slice() }; segs[c].push(cur.pts); } };
+      for (const [id, pts] of run) {
+        const v = speed.get(id);
+        if (!kk) { put(mapCol(v), pts); continue; }
+        for (let k = 0; k + 1 < pts.length; k++) {
+          const p = pts[k], q = pts[k + 1], ex = (q[1] - p[1]) * KKX, ey = (q[0] - p[0]) * KKY, L = Math.hypot(ex, ey), n = Math.max(1, Math.ceil(L / 300));
+          const s = dir === 'up' ? -1 : 1; // 선은 광주 쪽 순서 → 상행은 반대 방향 차로
+          for (let j = 0; j < n; j++) {
+            const a = [p[0] + (q[0] - p[0]) * j / n, p[1] + (q[1] - p[1]) * j / n], b = [p[0] + (q[0] - p[0]) * (j + 1) / n, p[1] + (q[1] - p[1]) * (j + 1) / n];
+            if (kkNear(kk, (a[1] + b[1]) / 2, (a[0] + b[0]) / 2, s * ex, s * ey, 500)) cur = null; // 카카오 길이 그림
+            else put(mapCol(v), [a, b]);
+          }
+        }
+      }
+    }
+    return segs;
+  }
+  // 카카오가 준 길 모양 그대로 색칠 (이 방향 경로만 · 여러 경로가 겹치는 곳은 먼저 그린 것만 · 점은 약 60m마다)
+  //   우리 노선선 1km 안에서 같은 방향으로 가는 조각만: 경유지가 반대 차로에 잡히면 카카오가 IC로 나갔다 돌아오는데(20~30km) 그 길은 뺌
+  const kkLineMemo = {}, kkRouteGrids = {};
+  function kkRouteGrid(dir) {
+    const set = mapLinkSets[dir], o = kkRouteGrids[dir]; if (o && o.set === set) return o.grid;
+    const L = [];
+    for (const P of [...set.runs.flatMap(run => run.map(x => x[1])), ...set.base]) for (let i = 0; i + 1 < P.length; i++) {
+      const p = dir === 'up' ? P[i + 1] : P[i], q = dir === 'up' ? P[i] : P[i + 1]; // 선은 광주 쪽 순서 → 상행은 거꾸로
+      L.push({ x1: p[1], y1: p[0], x2: q[1], y2: q[0] });
+    }
+    const grid = kkGrid([L], 0.01); kkRouteGrids[dir] = { set, grid };
+    return grid;
+  }
+  function kkLines(dir) {
+    const memo = kkLineMemo[dir]; if (memo && memo.ver === kkJam.ver && memo.set === mapLinkSets[dir]) return memo;
+    const drawn = new Map(), out = [], route = kkRouteGrid(dir);
+    for (const [k, v] of kkJam.trips) {
+      if (!k.endsWith('|' + dir) || Date.now() - v.okAt >= JAM_OLD) continue;
+      const mine = []; let cur = null;
+      for (const sg of v.sgs) {
+        const ux = (sg.x2 - sg.x1) * KKX, uy = (sg.y2 - sg.y1) * KKY, mx = (sg.x1 + sg.x2) / 2, my = (sg.y1 + sg.y2) / 2;
+        if (Math.hypot(ux, uy) < 0.5) continue;
+        if (!kkNear(route, mx, my, ux, uy, 1000) || kkNear(drawn, mx, my, ux, uy, 40)) { cur = null; continue; }
+        mine.push(sg);
+        const c = mapCol(sg.sp);
+        if (cur && cur.c === c && cur.x === sg.x1 && cur.y === sg.y1) cur.pts.push([sg.y2, sg.x2]);
+        else { cur = { c, pts: [[sg.y1, sg.x1], [sg.y2, sg.x2]] }; out.push(cur); }
+        cur.x = sg.x2; cur.y = sg.y2;
+      }
+      for (const [g, L] of kkGrid([mine])) { const a = drawn.get(g); if (a) a.push(...L); else drawn.set(g, L); }
+    }
+    for (const o of out) { // 점 줄이기 (처음·끝은 그대로)
+      const P = o.pts, Q = [P[0]];
+      for (let i = 1; i < P.length - 1; i++) { const q = Q[Q.length - 1]; if (Math.hypot((P[i][1] - q[1]) * KKX, (P[i][0] - q[0]) * KKY) >= 60) Q.push(P[i]); }
+      if (P.length > 1) Q.push(P[P.length - 1]); o.pts = Q;
+    }
+    return (kkLineMemo[dir] = { ver: kkJam.ver, set: mapLinkSets[dir], out, drawn });
+  }
+  // 🚦 카카오맵 자료로 칠하기: 도로공사 속도를 깔고 카카오가 맞춘 링크는 카카오 속도로
+  const mapKkMemo = {};
+  function mapTrafficKk(dir) {
+    const speed = new Map(), ex = exFresh(), kk = kkFresh();
+    if (ex) for (const [id, v] of exJam.speed) speed.set(id, v);
+    if (kk) for (const [id, v] of kkJam.speed) if (v > 0) speed.set(id, v);
+    // 같은 자료면 지난번 계산을 씀 (받는 중에는 경로 하나 올 때마다 다시 그림)
+    const mk = `${dir}|${kk}|${kkJam.ver}|${ex && exJam.ver}`, mm = mapKkMemo[dir];
+    if (!mm || mm.k !== mk || mm.set !== mapLinkSets[dir]) {
+      const kl = kk ? kkLines(dir) : null, s0 = mapSegsOf(dir, speed, kl && kl.drawn);
+      if (kl) for (const o of kl.out) s0[o.c].push(o.pts);
+      mapKkMemo[dir] = { k: mk, set: mapLinkSets[dir], segs: s0 };
+    }
+    const segs = {}; for (const [c, L] of Object.entries(mapKkMemo[dir].segs)) segs[c] = L.slice(); // 아래 제2순환을 더하므로 복사
+    let text = kk ? `${hhmm(kkJam.okAt)} 기준 · 카카오` : ex ? `${hhmm(exJam.dataAt || exJam.okAt)} 기준 · 도로공사` : kkJam.loading ? '받는 중' : kkJam.err ? '⚠ 정체 정보를 받지 못했어요' : '';
+    if (kkJam.loading && kk) text += ` · 갱신 중 ${kkJam.done}/${kkJam.n}`;
+    for (const [c, pts] of ringPieces(dir)) segs[c].push(pts);
+    return { segs, base: kk ? [] : mapLinkSets[dir].base, info: { text, loading: kkJam.loading && !kk && !ex } }; // 카카오 자료가 있으면 ITS 없는 노선(고창담양 등)도 위에서 칠함
+  }
   function mapTraffic(dir) {
     // CCTV 목록이 오면 도로 모양을 CCTV 위치에 맞춰 다시 계산
     if (!mapLinkSets[dir] || (!mapLinkSets[dir].cams && indexList('ex'))) mapLinkSets[dir] = mapLinkPieces(dir);
+    if (jamKk()) return mapTrafficKk(dir);
     const roads = Object.keys(TR_CODES), have = roads.filter(jamItsData), speed = new Map(); // 도로공사 자료는 아래에서 따로
     for (const rd of roads) { const p = jam.part[rd]; if (p && Date.now() - p.okAt < JAM_OLD) for (const it of p.items) speed.set(it.id, it.speed); } // 지역만 먼저 받은 자료
     for (const rd of have) for (const it of jam.roads[rd].items) speed.set(it.id, it.speed); // 노선 전체 자료가 오면 그것으로
     const ex = exFresh(); if (ex) for (const [id, v] of exJam.speed) speed.set(id, v); // 🚦 도로공사 전국 자료가 있으면 그것을 먼저 (표에 없는 링크만 ITS)
-    const segs = { none: [], ok: [], slow: [], jam: [] };
-    for (const run of mapLinkSets[dir].runs) { // 같은 색이 이어지는 링크는 한 줄로 합침 (이음매 없이 부드럽게)
-      let cur = null;
-      for (const [id, pts] of run) {
-        const v = speed.get(id), c = !(v > 0) ? 'none' : v < MAP_SPEED.jam ? 'jam' : v < MAP_SPEED.slow ? 'slow' : 'ok';
-        if (cur && cur.c === c) { for (let k = 1; k < pts.length; k++) cur.pts.push(pts[k]); }
-        else { cur = { c, pts: pts.slice() }; segs[c].push(cur.pts); }
-      }
-    }
+    const segs = mapSegsOf(dir, speed);
     const hb = have.some(rd => !jamIsAll(rd)) ? have.filter(rd => !jamIsAll(rd)) : have; // 기준 시각은 10분마다 받는 노선으로
     let text = have.length ? `${hhmm(Math.min(...hb.map(rd => jam.roads[rd].dataAt || jam.roads[rd].okAt)))} 기준` : '';
     if (jam.loading) {
@@ -3460,6 +3545,242 @@
     }).then(() => { exJam.timer = setTimeout(exJamLoad, EX_TTL + 500); },
       e => { if (isAbort(e)) return; exJam.err = e.message; mapTrafficPaint(); mapQuick(); if (state.mode === 'jam') jamPaint(); clearTimeout(exJam.timer); exJam.timer = setTimeout(exJamLoad, EX_TTL + 500); }); // 실패하면 ITS로 칠함
   }
+  // ===== 🚦 정체 자료: 카카오맵 (카카오 길찾기 구간 교통 · 2026-12-09) =====
+  //   설정 '정체 자료'가 카카오맵이면 노선별 ITS 대신: 앱 경로를 카카오 길찾기로 물어(경로당 1~2초) 받은 길 조각마다 속도를
+  //   같은 방향 · 60m 안의 ITS 링크에 옮겨 담음 → 정체 화면 · 지도 색칠 · 경로 지연 계산은 그대로 씀. 사고는 그대로 ITS
+  //   경로는 겹치는 구간을 한 번만: 경로마다 아직 안 물어본 구간만 출발~끝(+사이 분기점 JC를 경유지로, 최대 5곳)으로 하행·상행 한 번씩
+  //   카카오 길찾기 한도는 빙구네비와 같이 씀 → 정체용으로 하루 KK_JAM_DAY번 넘게 부르면 그날은 ITS로 돌아감
+  // 기본은 카카오맵. 1206-200: 전에 ITS를 골라 둔 폰도 한 번 카카오맵으로 되돌림 (그 뒤 다시 ITS를 고르면 그대로 둠)
+  if (store.str('jam.src.v') !== '2') { store.set('jam.src', 'kakao'); store.set('jam.src.v', '2'); }
+  let jamSrcSet = store.str('jam.src') === 'its' ? 'its' : 'kakao';
+  const KK_JAM_DAY = 3000;
+  const kkToday = () => new Date().toDateString();
+  const kkDay = () => { const o = store.get('kkjam.day', null, v => isObj(v)); return o && o.d === kkToday() ? +o.n || 0 : 0; };
+  const kkDayAdd = () => store.set('kkjam.day', { d: kkToday(), n: kkDay() + 1 });
+  const jamKk = () => jamSrcSet === 'kakao' && kkDay() < KK_JAM_DAY;
+  const kkJam = { trips: new Map(), speed: new Map(), okAt: 0, err: '', ver: 0, loading: false, running: false, n: 0, done: 0, timer: 0 };
+  const kkQueue = makeLimiter(4);
+  const PJC_LIST = Object.entries(P).filter(([k]) => /JC$/.test(k)).map(([, v]) => v); // 분기점 자리
+  // 점 p([위도, 경도])에서 선 path까지 거리(m)와 선 위 위치(처음부터 m). placeOnPath의 계산표는 멀리 떨어진 점에 맞지 않아 직접 훑음
+  function kkOnPath(path, p) {
+    let bd = Infinity, ba = 0, cum = 0;
+    for (let i = 0; i + 1 < path.length; i++) {
+      const a = path[i], b = path[i + 1], ax = (b[1] - a[1]) * KKX, ay = (b[0] - a[0]) * KKY, L = Math.hypot(ax, ay) || 1e-9;
+      const qx = (p[1] - a[1]) * KKX, qy = (p[0] - a[0]) * KKY, u = Math.max(0, Math.min(1, (qx * ax + qy * ay) / (L * L))), d = Math.hypot(qx - ax * u, qy - ay * u);
+      if (d < bd) { bd = d; ba = cum + u * L; }
+      cum += L;
+    }
+    return { d: bd, along: ba };
+  }
+  let kkTripList = null;
+  function kkTripsAll() {
+    if (kkTripList) return kkTripList;
+    const out = [], cov = new Set(), skey = s => `${s.road}|${s.path[0]}|${s.path[s.path.length - 1]}`;
+    for (const r of EV_ROUTES.slice().sort((a, b) => b.segs.length - a.segs.length)) {
+      const un = r.segs.map(s => !!TR_CODES[s.road] && !cov.has(skey(s)));
+      const i = un.indexOf(true); if (i < 0) continue;
+      const j = un.lastIndexOf(true), segs = r.segs.slice(i, j + 1); segs.forEach(s => cov.add(skey(s)));
+      const a = segs[0].path[0], last = segs[segs.length - 1].path, b = last[last.length - 1];
+      // 경유지: 구간 안의 분기점(JC)만 (나들목을 경유지로 주면 카카오가 톨게이트로 나갔다 들어옴). 5곳 넘으면 고르게 5곳
+      //   경로선(s.path)은 실제 도로 모양 점이라 분기점 좌표와 딱 겹치지 않음 → 경로선 약 400m 안의 분기점을 경로 순서대로
+      const near = (p, q) => Math.abs(p[0] - q[0]) < 0.003 && Math.abs(p[1] - q[1]) < 0.003, jcs = [];
+      segs.forEach((s, si) => { for (const p of PJC_LIST) { const o = kkOnPath(s.path, p); if (o.d < 400) jcs.push({ p, k: si * 1e7 + o.along, bd: si > 0 && Math.hypot(p[0] - s.path[0][0], p[1] - s.path[0][1]) < 0.006 }); } });
+      jcs.sort((u, v) => u.k - v.k);
+      const jc = []; for (const x of jcs) { if (near(x.p, a) || near(x.p, b)) continue; const o = jc.find(q => q.p === x.p); if (o) o.bd = o.bd || x.bd; else jc.push(x); } // 앞 구간 끝에서 먼저 잡혀도 '노선 바뀌는 곳'은 남김
+      // 5곳 넘으면: 노선이 바뀌는 분기점(bd)을 먼저 (빠지면 카카오가 다른 노선으로 감), 남는 자리는 나머지에서 고르게
+      const even = (L, n) => n <= 0 ? [] : L.length <= n ? L : [...Array(n).keys()].map(k => L[Math.round(k * (L.length - 1) / Math.max(1, n - 1))]);
+      // 순서: ① 노선이 바뀌는 분기점(bd) ② 경유지 사이가 50km 넘게 비면 그 사이 노선 위 한 점 ③ 남는 자리에 나머지 분기점 고르게
+      //   ②: 분기점이 없는 긴 구간(서해안 서평택~동서천 110km 등)은 카카오가 더 빠른 다른 노선(서부내륙)으로 돌아가 버려서
+      // 경유지는 좌표가 아니라 노선선 위 위치(처음부터 m)로 두고, 실제 점은 방향마다 kkTripPts에서 만듦
+      const line = [], cum = [], pre = [];
+      for (const s of segs) { pre.push(line.length ? cum[cum.length - 1] + Math.hypot((s.path[0][1] - line[line.length - 1][1]) * KKX, (s.path[0][0] - line[line.length - 1][0]) * KKY) : 0); for (const p of s.path) { cum.push(line.length ? cum[cum.length - 1] + Math.hypot((p[1] - line[line.length - 1][1]) * KKX, (p[0] - line[line.length - 1][0]) * KKY) : 0); line.push(p); } }
+      const total = cum[cum.length - 1], anc0 = x => ({ s: pre[Math.floor(x.k / 1e7)] + x.k % 1e7, jc: true });
+      const anc = [{ s: 0 }, ...even(jc.filter(x => x.bd), 5).map(anc0), { s: total }];
+      while (anc.length < 7) {
+        let gi = -1, gap = 50000;
+        for (let g = 0; g + 1 < anc.length; g++) { const d = anc[g + 1].s - anc[g].s; if (d > gap) { gap = d; gi = g; } }
+        if (gi < 0) break;
+        anc.splice(gi + 1, 0, { s: anc[gi].s + gap / 2 });
+      }
+      for (const x of even(jc.filter(x => !x.bd), 7 - anc.length)) anc.push(anc0(x));
+      anc.sort((u, v) => u.s - v.s);
+      out.push({ key: `${r.id}:${i}-${j}`, a, b, via: anc.slice(1, -1), line, cum, total, roads: new Set(segs.map(s => s.road)) });
+    }
+    return (kkTripList = out);
+  }
+  // 카카오 길 조각 → ITS 링크 속도: 링크 가운데·시작·끝 가운데 하나라도 60m 안에 같은 방향(±53°) 조각이 있으면 가장 가까운 조각의 속도
+  const KKX = 89500, KKY = 110900; // 위도 36.5° 근처 1도 = m
+  // 출발·경유·도착 점 (가는 방향 기준)
+  //   카카오는 점을 가장 가까운 길에 붙이므로 노선 가운데 점을 주면 반대 차로에 붙어 IC로 나갔다 돌아오는 일이 많음(20~60km)
+  //   → 가는 방향 오른쪽으로 20m 옮긴 점(우측통행이라 내 차로 쪽), 분기점은 얽힌 연결로를 피해 지나서 1.5km 간 본선 위
+  //   ※ 아래 계산은 예비용: 노선선은 0.5~2km 간격 점이라 굽은 곳에서 실제 길과 수백 m 어긋나 동네 길에 붙는 일이 많음
+  //   → 카카오가 준 고속도로 선 위의 점(같은 방향)을 미리 골라 둔 표(KK_PTS_FIX)를 먼저 씀 (2026-12-09, 38개 경로 · 일반 도로 806km→133km)
+  //   표 형식: '경로|방향': '노선길이(m);출발 방향(°);위도,경도 위도,경도 …' (출발 · 경유 · 도착). 노선 길이가 달라지면(경로 자료 바뀜) 표를 안 씀
+  const KK_PTS_FIX = {
+    'seoul-ring-sbn:0-7|down': '324963;113;37.53289,127.19162 37.35993,126.86534 36.91901,126.91305 36.04996,126.78525 35.40895,126.66286 35.32185,126.79587 35.22368,126.95906',
+    'seoul-ring-sbn:0-7|up': '324963;249;35.22382,126.95664 35.34248,126.79018 35.43234,126.66065 36.07163,126.77379 36.94290,126.91053 37.37024,126.88934 37.52119,127.19076',
+    'incheon-sbn-sh:0-3|down': '152987;179;37.42452,126.73731 37.36318,126.76832 37.16188,126.99836 36.94835,126.93994 36.75264,126.82122 36.51953,126.76401 36.28310,126.83413',
+    'incheon-sbn-sh:0-3|up': '152987;3;36.28304,126.83425 36.51946,126.76413 36.75252,126.82126 36.94827,126.94002 37.16134,126.99841 37.38610,126.75596 37.43264,126.74345',
+    'seoul-sbn:0-0|down': '28378;194;37.44113,126.89744 37.41473,126.86405 37.31397,126.93042 37.22519,126.95878',
+    'seoul-sbn:0-0|up': '28378;334;37.22652,126.95830 37.33892,126.91778 37.43107,126.88966 37.43757,126.89581',
+    'incheon-sbn-cn:3-6|down': '250155;231;36.96599,126.96413 36.66195,126.79969 36.47700,127.08761 36.06904,127.10400 35.82371,127.03135 35.59621,126.85569 35.22368,126.95906',
+    'incheon-sbn-cn:3-6|up': '250155;249;35.22382,126.95664 35.59600,126.85543 35.82323,127.03116 36.09317,127.09077 36.48649,127.08025 36.68345,126.78330 36.96588,126.96417',
+    'suwon-sbn:0-0|down': '6166;180;37.27925,126.94982 37.22519,126.95878',
+    'suwon-sbn:0-0|up': '6166;334;37.22652,126.95830 37.27862,126.95012',
+    'seoul-pt:0-3|down': '281351;159;37.45260,126.89489 37.34859,126.84698 37.36306,126.76785 37.04171,126.88230 36.25332,126.55892 35.87054,126.84222 35.41990,126.65469',
+    'seoul-pt:0-3|up': '281351;22;35.41962,126.65492 35.87053,126.84246 36.25331,126.55902 37.05841,126.87234 37.36318,126.76832 37.35594,126.86402 37.43825,126.89542',
+    'seoul-ss-cn:0-3|down': '207890;176;37.60761,127.11469 37.22281,127.26520 36.97581,127.30438 37.02300,127.14217 36.76355,127.17437 36.43959,127.08077 36.09577,127.08738',
+    'seoul-ss-cn:0-3|up': '207890;318;36.08720,127.09719 36.43959,127.08093 36.78789,127.17241 37.03596,127.15522 36.98976,127.32249 37.22290,127.26543 37.60784,127.11496',
+    'incheon-pt:0-0|down': '7956;179;37.42452,126.73731 37.38585,126.75577',
+    'incheon-pt:0-0|up': '7956;348;37.37667,126.76711 37.43264,126.74345',
+    'incheon-pt-smg:2-4|down': '276048;195;37.05428,126.88840 36.81952,126.58104 36.45671,126.58972 35.84266,126.85530 35.79530,127.02224 35.46421,126.79722 35.22368,126.95906',
+    'incheon-pt-smg:2-4|up': '276048;249;35.22382,126.95664 35.46425,126.79766 35.81638,127.01301 35.85090,126.84254 36.45669,126.58986 36.81946,126.58113 37.04093,126.88217',
+    'seoul-jb-hnj:0-2|down': '188824;113;37.53289,127.19163 37.31706,127.34379 37.08574,127.45531 36.83209,127.49376 36.58788,127.42661 36.40885,127.40002 36.08221,127.10266',
+    'seoul-jb-hnj:0-2|up': '188824;16;36.08216,127.10277 36.41663,127.42234 36.61234,127.41943 36.83148,127.49371 37.08560,127.45557 37.31615,127.34534 37.53142,127.20853',
+    'seoul-ring-gb:0-1|down': '118417;136;37.71130,127.03721 37.52119,127.19025 37.39644,127.10038 37.27493,127.10362 37.09547,127.12095 37.02295,127.14220 36.77533,127.17716',
+    'seoul-ring-gb:0-1|up': '118417;341;36.77502,127.17762 37.04957,127.13666 37.09151,127.12303 37.30372,127.10371 37.40844,127.11482 37.54368,127.18202 37.69909,127.04629',
+    'seoul-ring-sh:0-1|down': '292762;219;37.65221,126.81358 37.35698,126.86349 36.89845,126.71542 36.67664,126.55275 36.40391,126.55698 35.95220,126.83475 35.41990,126.65469',
+    'seoul-ring-sh:0-1|up': '292762;22;35.41962,126.65492 35.95220,126.83487 36.40381,126.55707 36.67666,126.55291 36.89834,126.71552 37.37793,126.85660 37.65073,126.81237',
+    'incheon-sh:0-1|down': '269219;179;37.42452,126.73731 37.33567,126.87488 36.88515,126.69557 36.39407,126.55474 35.94527,126.83404 35.68587,126.74304 35.41990,126.65469',
+    'incheon-sh:0-1|up': '269219;22;35.41962,126.65492 35.68704,126.74414 35.94533,126.83419 36.38622,126.55547 36.88507,126.69573 37.34861,126.84686 37.42555,126.73753',
+    'incheon-gb-cn:0-1|down': '102667;179;37.42452,126.73731 37.36318,126.76832 37.32838,126.94117 37.27493,127.10362 37.03352,127.13943 37.02295,127.14220 36.77533,127.17716',
+    'incheon-gb-cn:0-1|up': '102667;341;36.77502,127.17762 37.03356,127.13966 37.04957,127.13666 37.29141,127.08710 37.32294,126.90893 37.38610,126.75596 37.43264,126.74345',
+    'suwon-sh:0-0|down': '14303;295;37.31134,127.00659 37.32294,126.90893 37.34359,126.86299',
+    'suwon-sh:0-0|up': '14303;108;37.34361,126.86244 37.32838,126.94117 37.31116,127.00666',
+    'seoul-gb-cn:0-0|down': '88674;165;37.52022,127.01743 37.39359,127.10125 37.27493,127.10362 37.14749,127.08342 37.02295,127.14220 36.77533,127.17716',
+    'seoul-gb-cn:0-0|up': '88674;341;36.77502,127.17762 37.04957,127.13666 37.14749,127.08364 37.30372,127.10371 37.41634,127.08416 37.52186,127.01782',
+    'seoul-sh:0-0|down': '264127;159;37.45260,126.89489 37.18239,126.87308 36.93830,126.78342 36.44367,126.58351 35.97483,126.83486 35.70005,126.75315 35.41990,126.65469',
+    'seoul-sh:0-0|up': '264127;22;35.41962,126.65492 35.70002,126.75328 35.97507,126.83490 36.44387,126.58378 36.93818,126.78351 37.18239,126.87325 37.43825,126.89542',
+    'seoul-smg:0-0|down': '213641;159;37.45260,126.89489 37.23771,126.88078 37.00293,126.86902 36.66434,126.55644 36.43142,126.57846 36.21657,126.57612 35.83757,126.84004',
+    'seoul-smg:0-0|up': '213641;9;35.83748,126.84014 36.21667,126.57634 36.43137,126.57861 36.66437,126.55654 37.00295,126.86922 37.23764,126.88096 37.43825,126.89542',
+    'suwon-gb-cn:0-0|down': '58156;179;37.26798,127.10367 37.02295,127.14220 36.77533,127.17716',
+    'suwon-gb-cn:0-0|up': '58156;341;36.77502,127.17762 37.02268,127.14249 37.04957,127.13666 37.26738,127.10393'
+  };
+  const KK_SIDE = 20, KK_JC_PAST = 1500;
+  function kkTripPts(t, dir) {
+    const fx = KK_PTS_FIX[t.key + '|' + dir], fa = fx && fx.split(';');
+    if (fa && Math.abs(+fa[0] - t.total) < 50) { const P = fa[2].split(' ').map(s => s.split(',').map(Number)); P[0].hd = +fa[1]; return P; }
+    const up = dir === 'up', L = t.line, C = t.cum;
+    const at = s => {
+      s = Math.max(0, Math.min(t.total, s));
+      let lo = 0, hi = C.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (C[m] <= s) lo = m; else hi = m; }
+      const p = L[lo], q = L[hi], u = C[hi] > C[lo] ? (s - C[lo]) / (C[hi] - C[lo]) : 0, pt = [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+      let i = lo; while (i + 1 < L.length - 1 && C[i + 1] - C[i] < 5) i++; // 겹친 점(구간 이음매)은 건너뛰고 방향을 봄
+      let dx = (L[i + 1][1] - L[i][1]) * KKX, dy = (L[i + 1][0] - L[i][0]) * KKY; if (up) { dx = -dx; dy = -dy; }
+      const l = Math.hypot(dx, dy); if (l < 1) return pt;
+      const o = [pt[0] - dx / l * KK_SIDE / KKY, pt[1] + dy / l * KK_SIDE / KKX]; // 오른쪽 = (동 dy, 북 -dx)
+      o.hd = Math.round((Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360); // 출발점 차 방향 (북 0°, 시계 방향)
+      return o;
+    };
+    let ss = t.via.map(v => v.s + (v.jc ? (up ? -KK_JC_PAST : KK_JC_PAST) : 0)).filter(s => s > 1000 && s < t.total - 1000);
+    ss.sort((x, y) => up ? y - x : x - y);
+    ss = ss.filter((s, k) => k === 0 || Math.abs(s - ss[k - 1]) > 1000);
+    return [at(up ? t.total : 0), ...ss.map(at), at(up ? 0 : t.total)];
+  }
+  async function kkTripGet(t, dir) {
+    const pts = kkTripPts(t, dir);
+    const o = pts[0], d = pts[pts.length - 1], w = pts.slice(1, -1);
+    const f = v => v.toFixed(6);
+    const url = `https://apis-navi.kakaomobility.com/v1/directions?origin=${f(o[1])},${f(o[0])}${o.hd != null ? ',angle=' + o.hd : ''}&destination=${f(d[1])},${f(d[0])}`
+      + (w.length ? '&waypoints=' + encodeURIComponent(w.map(p => `${f(p[1])},${f(p[0])}`).join('|')) : '') + '&priority=RECOMMEND&summary=false';
+    kkDayAdd();
+    const { r, j } = await fetchJson(url, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 20000);
+    if (!r.ok) throw new Error(r.status === 401 ? '카카오 REST API 키가 맞지 않아요' : (j && (j.msg || j.message)) || '카카오 길찾기 오류 ' + r.status);
+    const rt = j && j.routes && j.routes[0]; if (!rt || rt.result_code !== 0) throw new Error((rt && rt.result_msg) || '카카오 경로를 받지 못했어요');
+    const sgs = [];
+    for (const sc of rt.sections || []) for (const rd of sc.roads || []) {
+      // 고속도로 구간만 씀: 출발·도착 근처나 잘못 돌아간 동네 길, 고속도로 바로 옆 길의 속도가 링크·지도에 섞이지 않게
+      if (!/고속도로/.test(rd.name || '')) continue;
+      const v = rd.vertexes || [];
+      const sp = !rd.traffic_state ? 0 : rd.traffic_speed > 0 ? rd.traffic_speed : rd.duration > 0 ? rd.distance / rd.duration * 3.6 : 0;
+      for (let k = 0; k + 3 < v.length; k += 2) sgs.push({ x1: v[k], y1: v[k + 1], x2: v[k + 2], y2: v[k + 3], sp });
+    }
+    const grid = kkGrid([sgs]), m = new Map();
+    for (const rdName of t.roads) for (const [id, g] of TR_BY_ROAD.get(rdName) || []) {
+      const ux = (g.tx - g.fx) * KKX, uy = (g.ty - g.fy) * KKY;
+      let best = null; // 링크 가운데·시작·끝 중 가장 가까운 같은 방향 조각 (150m 안: ITS 링크 좌표가 실제 길에서 꽤 떨어진 곳이 있음)
+      for (const [px, py] of [[g.x, g.y], [g.fx, g.fy], [g.tx, g.ty]]) { const o = kkNear(grid, px, py, ux, uy, 150); if (o && (!best || o.d < best.d)) best = o; }
+      if (best) m.set(id, Math.round(best.sg.sp));
+    }
+    return { m, sgs };
+  }
+  // 길 조각 격자 (기본 약 400m 칸) · 가장 가까운 같은 방향(±53°) 조각 찾기 (max m 안을 다 보도록 둘레 칸 수를 정함)
+  const KK_G = 0.004;
+  function kkGrid(lists, G = KK_G) {
+    const grid = new Map(); grid.G = G;
+    for (const L of lists) for (const sg of L) {
+      const cx0 = Math.floor(Math.min(sg.x1, sg.x2) / G), cx1 = Math.floor(Math.max(sg.x1, sg.x2) / G), cy0 = Math.floor(Math.min(sg.y1, sg.y2) / G), cy1 = Math.floor(Math.max(sg.y1, sg.y2) / G);
+      if ((cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 400) continue;
+      for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) { const k = cx + ',' + cy; let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(sg); }
+    }
+    return grid;
+  }
+  function kkNear(grid, px, py, ux, uy, max) {
+    const G = grid.G || KK_G, n = Math.max(1, Math.ceil(max / (G * KKX)));
+    const ul = Math.hypot(ux, uy) || 1, cx = Math.floor(px / G), cy = Math.floor(py / G); let best = null, bd = max;
+    for (let dx = -n; dx <= n; dx++) for (let dy = -n; dy <= n; dy++) for (const sg of grid.get((cx + dx) + ',' + (cy + dy)) || []) {
+      const ax = (sg.x2 - sg.x1) * KKX, ay = (sg.y2 - sg.y1) * KKY, al = Math.hypot(ax, ay); if (al < 0.5) continue;
+      if ((ax * ux + ay * uy) / (al * ul) < 0.6) continue; // 반대 방향 차로 · 엇갈리는 길은 뺌
+      const qx = (px - sg.x1) * KKX, qy = (py - sg.y1) * KKY, u = Math.max(0, Math.min(1, (qx * ax + qy * ay) / (al * al)));
+      const dd = Math.hypot(qx - ax * u, qy - ay * u); if (dd < bd) { bd = dd; best = sg; }
+    }
+    return best ? { sg: best, d: bd } : null;
+  }
+  function kkMerge() {
+    const speed = new Map(); let okAt = 0;
+    for (const v of kkJam.trips.values()) if (Date.now() - v.okAt < JAM_OLD) { for (const [id, s] of v.m) speed.set(id, s); okAt = Math.max(okAt, v.okAt); }
+    kkJam.speed = speed; kkJam.okAt = okAt; kkJam.ver++;
+  }
+  const kkFresh = () => Date.now() - kkJam.okAt < JAM_OLD;
+  // 받을 경로: trafficRoads()와 같은 노선 (정체 화면은 전부 · 지도는 보는 지역 노선부터 · CCTV 경로 화면은 그 경로)
+  function kkJamLoad(force) {
+    clearTimeout(kkJam.timer);
+    if (!jamKk() || document.hidden || itsRest() || state.mode === 'bb' || kkJam.running) return;
+    const roads = trafficRoads(); if (!roads.length) return;
+    const rank = rd => { const i = roads.indexOf(rd); return i < 0 ? 1e9 : i; }, jobs = [];
+    for (const t of kkTripsAll()) {
+      const rk = Math.min(...[...t.roads].map(rank)); if (rk >= 1e9) continue;
+      for (const dir of ['down', 'up']) {
+        const k = `${t.key}|${dir}`, have = kkJam.trips.get(k), age = have ? Date.now() - have.okAt : Infinity;
+        if (age < (force ? 60000 : JAM_TTL)) continue; // ↻여도 1분 안에 받은 건 그대로
+        jobs.push({ t, dir, k, rk: rk * 2 + (dir === listDir ? 0 : 1) }); // 보고 있는 방향 먼저
+      }
+    }
+    if (!jobs.length) { kkJam.timer = setTimeout(() => kkJamLoad(false), 60000); return; }
+    jobs.sort((p, q) => p.rk - q.rk);
+    Object.assign(kkJam, { running: true, loading: true, n: jobs.length, done: 0 });
+    jamPaintSoon();
+    const errs = [];
+    Promise.allSettled(jobs.map(jb => kkQueue.run(async () => {
+      if (!jamKk()) throw new Error('카카오 정체 받기를 멈췄어요');
+      try { const { m, sgs } = await kkTripGet(jb.t, jb.dir); kkJam.trips.set(jb.k, { okAt: Date.now(), m, sgs }); kkMerge(); }
+      catch (e) { errs.push(e.message || String(e)); }
+      kkJam.done++; jamPaintSoon();
+    }))).then(() => {
+      Object.assign(kkJam, { running: false, loading: false, err: errs.length ? errs[0] : '' });
+      trafficRepaint();
+      kkJam.timer = setTimeout(() => kkJamLoad(false), (errs.length ? 30000 : JAM_TTL) + 500);
+    });
+  }
+  // 노선 하나의 카카오 자료 (exRoad 모양): 카카오가 못 맞춘 링크는 도로공사 속도로 채움
+  const kkRoadCache = new Map();
+  function kkRoad(rd) {
+    if (!kkFresh()) return null;
+    const c = kkRoadCache.get(rd), v = `${kkJam.ver}|${exFresh() ? exJam.ver : 0}`; if (c && c.v === v) return c.data;
+    const items = [], ex = exFresh();
+    for (const [id] of TR_BY_ROAD.get(rd) || []) { let s = kkJam.speed.get(id); if (!(s > 0) && ex) s = exJam.speed.get(id); if (s > 0) items.push({ id, speed: s, tt: 0 }); }
+    const data = items.length ? { items, okAt: kkJam.okAt, dataAt: kkJam.okAt, kk: true } : null;
+    kkRoadCache.set(rd, { v, data }); return data;
+  }
+  if ($('#jamSrcSeg')) {
+    const rp = () => $$('#jamSrcSeg [data-jamsrc]').forEach(b => b.classList.toggle('on', b.dataset.jamsrc === jamSrcSet));
+    rp();
+    $('#jamSrcSeg').addEventListener('click', e => {
+      const b = e.target.closest('[data-jamsrc]'); if (!b || b.dataset.jamsrc === jamSrcSet) return;
+      jamSrcSet = b.dataset.jamsrc; store.set('jam.src', jamSrcSet); rp();
+      jamCache.clear(); jam.ver++; kkJam.ver++; // 다음에 정체 화면 · 지도를 열면 고른 자료로 받음
+    });
+  }
   // 지금 보고 있는 지도 지역: 그 지역을 지나는 노선을 먼저 받음. 노선 전체(경부선은 20~45초)를 기다리지 않게
   // 자료가 없거나 10분 넘었을 때만 지역 범위(좌표 사각형)로 좁혀 먼저 받아 칠하고(광주 호남선 약 5초), 노선 전체는 뒤에서 이어 받음
   let mapRegion = null; // { name, box: [서경, 남위, 동경, 북위] }
@@ -3477,9 +3798,10 @@
   function mapQuick() {
     if (!mapOn() || !mapTfOn || document.hidden) return;
     exJamLoad(); // 🚦 도로공사 전국 자료 (1초)로 먼저 칠함. 도로공사 VDS가 '판정불가'인 구간(밤에 많음)은 아래 ITS 지역 자료로 채움
+    if (jamKk()) kkJamLoad(); // 🚦 카카오맵 자료: 보는 지역 노선부터
     if (!state.key || itsRest() || jam.quotaUntil > Date.now()) return;
     ringJamLoad(); // 광주 지도면 제2순환도로도
-    const reg = mapRegion; if (!reg) return;
+    const reg = mapRegion; if (!reg || jamKk()) return; // 카카오맵 자료면 ITS 지역 받기는 쉼
     for (const rd of mapRegionRoads()) {
       if (TR_CODES[rd].startsWith('all:')) continue; // '전체' 자료 노선은 지역 범위로 받으면 일반도로가 너무 많이 섞여서 노선 받기에 맡김
       if (jamItsData(rd) && Date.now() - jam.roads[rd].okAt < JAM_OLD) continue; // 노선 전체 자료가 있으면 필요 없음
@@ -3527,7 +3849,7 @@
     }
     // 지금 목록에 없는 줄은 '보인 적 없음'으로 돌려서, 다시 정체가 생기면 또 떠오르게
     for (const k of [...jam.shown]) if (!html.some(h => h.includes(`data-jamkey="${k}"`))) jam.shown.delete(k);
-    if (!shown) html.push(`<div class="empty">${jam.loading && !Object.keys(TR_CODES).some(jamData) ? '정체 정보를 받는 중이에요…' : Object.keys(TR_CODES).some(jamData) ? `지금 ${d === 'up' ? '상행' : '하행'}에 20분 넘게 늦어지는 경로가 없어요` : '아직 정체 정보가 없어요'}</div>`);
+    if (!shown) html.push(`<div class="empty">${(jamKk() ? kkJam.loading : jam.loading) && !Object.keys(TR_CODES).some(jamData) ? '정체 정보를 받는 중이에요…' : Object.keys(TR_CODES).some(jamData) ? `지금 ${d === 'up' ? '상행' : '하행'}에 20분 넘게 늦어지는 경로가 없어요` : '아직 정체 정보가 없어요'}</div>`);
     $('#jamList').innerHTML = html.join('');
   }
   // 정체 화면을 열 때마다 빈 목록에서 시작해 정체 경로가 하나씩 제자리에 나타나게
@@ -3569,6 +3891,7 @@
   }
   function trafficTick(force) {
     if (state.mode === 'jam') exJamLoad(force); // 🚦 정체 화면: 도로공사 전국 자료(1초)로 먼저 그리고, 노선별 ITS가 오는 대로 바꿈
+    if (jamKk()) kkJamLoad(force); // 🚦 카카오맵 자료 (설정 '정체 자료'): 노선별 ITS 대신
     if (document.hidden || !state.key || state.mode === 'bb' || itsRest()) return; // 블박 중엔 쉼 (나오면 bbClose가 다시 깨움)
     if (traffic.running) { trafficRepaint(); return; } // 이미 받는 중이면(↻ 포함) 끝나길 기다림
     clearTimeout(traffic.timer);
@@ -3576,7 +3899,7 @@
     const { n, signal } = begin('traffic');
     traffic.running = true; jam.loading = true; jam.cycleAt = force ? Date.now() : Date.now() - JAM_TTL; trafficRepaint(); // 이번 갱신에서 받은 노선 수 세기용
     // 지도를 보고 있으면 그 지역을 지나는 노선부터 받음 (나머지는 뒤에서)
-    const roads = trafficRoads();
+    const roads = jamKk() ? [] : trafficRoads(); // 카카오맵 자료면 ITS는 사고만
     ringJamLoad(force); // 광주 지도의 교통 화면이면 제2순환도로도 5분마다
     // CCTV 목록이 늦게 와도 받는 즉시 카드의 '인근 CCTV' 버튼을 채움
     loadIndex('ex', { signal }).then(() => { if (current('traffic', n)) trafficRepaint(); }).catch(() => {});
@@ -15017,6 +15340,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     }
     osh.items = items; $('#oshList').innerHTML = h;
   }
+  // 즐겨찾기 빼기는 한 번 물어봄 (최근 검색 ✕는 그대로 바로 지움 · 2026-12-09)
+  function oshFavDelOk(p) { return confirm(`'${(p && p.q) || '이곳'}'을(를) 즐겨찾기에서 뺄까요?`); }
   function oshMsg(t) { osh.msg = t; oshPaint(); clearTimeout(osh.msgT); osh.msgT = setTimeout(() => { osh.msg = ''; if (oshShown()) oshPaint(); }, 3500); }
   // 고르기: 그 칸에 넣고 닫음. 후보·즐겨찾기·최근에서 고른 곳은 최근 목록 맨 앞으로
   function oshPick(p, kind) {
@@ -15072,13 +15397,13 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (fb) {
       const it = osh.items[+fb.dataset.ofav]; if (!it) return;
       const favs = placeList(OSH_FAV), p = it.p;
-      if (isOshFav(p)) store.set(OSH_FAV, favs.filter(f => placeKey(f) !== placeKey(p)));
+      if (isOshFav(p)) { if (!oshFavDelOk(p)) return; store.set(OSH_FAV, favs.filter(f => placeKey(f) !== placeKey(p))); }
       else if (favs.length >= favMax()) { oshMsg(`⚠ 즐겨찾기는 ${favMax()}개까지예요 · 설정에서 개수를 늘리거나 하나를 빼고 넣어 주세요`); return; }
       else store.set(OSH_FAV, [...favs, slimPlace(p)]);
       oshPaint(); return;
     }
     const db = e.target.closest('[data-odel]');
-    if (db) { const it = osh.items[+db.dataset.odel]; if (it) store.set(OSH_FAV, placeList(OSH_FAV).filter(f => placeKey(f) !== placeKey(it.p))); oshPaint(); return; }
+    if (db) { const it = osh.items[+db.dataset.odel]; if (it && !oshFavDelOk(it.p)) return; if (it) store.set(OSH_FAV, placeList(OSH_FAV).filter(f => placeKey(f) !== placeKey(it.p))); oshPaint(); return; }
     const rb = e.target.closest('[data-rdel]');
     if (rb) { const it = osh.items[+rb.dataset.rdel]; if (it) store.set(OSH_RECENT, placeList(OSH_RECENT).filter(f => placeKey(f) !== placeKey(it.p))); oshPaint(); return; }
     // 🗺 카카오 지도 열기: 네비 검색이면 위 메뉴 '네비' 그대로(hjNearMap), 지도 검색이면 지도 메뉴의 카카오 지도
@@ -15409,7 +15734,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1206-196'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1206-200'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

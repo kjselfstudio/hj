@@ -2599,6 +2599,9 @@
   <h3>🐢 긴 배차 버스 기준</h3>
   <div class="seg" id="busIvSeg"><button data-busiv="30">30분</button><button data-busiv="40">40분</button><button data-busiv="50">50분</button><button data-busiv="60">60분</button></div>
   <p style="margin-top:8px;font-size:12px">대중교통 경로에 이 시간 이상 간격으로 오는 버스가 있으면 추천·최소시간·최소환승·최소걷기 순위에서 빼고 <b>다른 경로</b>를 펼쳤을 때 맨 끝에 보여요. 버스 번호 옆에 <b>배차 70분</b>처럼 붙어요. 같은 구간에 자주 오는 버스도 같이 탈 수 있으면(광주) 빼지 않아요. 경로가 전부 그런 버스면 그대로 보여요.</p>
+  <h3>🚦 정체 자료</h3>
+  <div class="seg" id="jamSrcSeg"><button data-jamsrc="kakao">카카오맵</button><button data-jamsrc="its">ITS</button></div>
+  <p style="margin-top:8px;font-size:12px">도로 탭 정체와 지도의 고속도로 정체 색을 어디서 받을지 골라요. <b>카카오맵</b>(기본): 앱 경로(서울·인천·수원 ↔ 광주)를 카카오 길찾기로 물어서 몇 초 만에 와요. 카카오맵·카카오내비와 같은 교통 자료예요. 빙구네비와 같은 카카오 한도를 써서, 정체용으로 하루 3,000번 넘게 부르면 그날은 ITS로 받아요. <b>ITS</b>: 국가교통정보센터 구간 속도(예전 방식, 경부선처럼 긴 노선은 20~45초). 어느 쪽이든 도로공사 자료(1초)로 먼저 그리고, 사고는 ITS로 받아요.</p>
   <h3>⛽ 주유소 가격 정보 표시</h3>
   <div class="seg" id="fuelSeg"><button data-fuel="0">끄기</button><button data-fuel="1">켜기</button></div>
   <p style="margin-top:8px;font-size:12px">켜면 휴게소 카드의 주유소 칸에 휘발유·경유 값, LPG 칸에 LPG 값이 나와요. 값은 하루에 한 번 새로 받고, 오늘 받은 값이 아니면 날짜가 붙어요.</p>
@@ -2820,7 +2823,7 @@
     </ul></details>
 
     <details><summary>🚧 도로 <small>정체 · 사고</small></summary><ul>
-      <li><b>정체</b>: 지금 막히는 구간과 속도를 보여 줘요. 정체 정보는 화면을 보고 있는 동안 <b>10분마다</b>(서부내륙고속도로는 20분마다) 새로 받아요. 앱을 내리면 받지 않아요. 지도에서 <b>카카오 지도를 보는 동안</b>과 빙구네비 화면이 떠 있는 동안에도 쉬고, 간략 지도로 돌아오면 다시 받아요.</li>
+      <li><b>정체</b>: 지금 막히는 구간과 속도를 보여 줘요. 자료는 설정 <b>🚦 정체 자료</b>에서 카카오맵(몇 초) · ITS 중에 골라요. 정체 정보는 화면을 보고 있는 동안 <b>10분마다</b>(서부내륙고속도로는 20분마다) 새로 받아요. 앱을 내리면 받지 않아요. 지도에서 <b>카카오 지도를 보는 동안</b>과 빙구네비 화면이 떠 있는 동안에도 쉬고, 간략 지도로 돌아오면 다시 받아요.</li>
       <li><b>사고</b>: 사고·공사·통제 목록이에요. 버튼 옆 숫자가 건수예요.</li>
       <li>하행 · 상행으로 나눠서 볼 수 있고, <b>↻ 새로고침</b>으로 최신 정보를 받아요.</li>
     </ul></details>
@@ -2892,6 +2895,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-196" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-200" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
