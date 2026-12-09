@@ -3559,7 +3559,7 @@
     else {
       const x = d.list[d.sel], car = rt.mode === 'car';
       // 경로 출처 (TMAP이 하나라도 있을 때만): 카카오 · TMAP 그림, 같은 길이면 둘 다
-      const sic = car && nk && nk.srcIc && d.list.some(y => (y.src || []).includes('tmap')) ? y => nk.srcIc(y.src) : () => '';
+      const sic = car && nk && nk.srcIc && d.list.some(y => (y.src || []).some(s => s !== 'kakao')) ? y => nk.srcIc(y.src) : () => '';
       const tb = `<div class="rt-tb">${d.list.map((y, i) => `<button data-rs="${i}" class="${i === d.sel ? 'on' : ''}"><b>${sic(y)}${escH(y.tag)}</b><span>${rtFm(y.min)}</span><small>${car ? fmtKm(y.km) + 'km' : rtDist(y.m)}</small></button>`).join('')}</div>`
         + (d.list.note ? `<div class="ln"><small>${escH(d.list.note)}</small></div>` : '');
       if (car) bd = tb + `<div class="ln">${rtFm(x.min)} <small>· ${fmtKm(x.km)}km · ${x.toll ? `통행료 ${Number(x.toll).toLocaleString()}원` : '통행료 없음'} · ${rtArr(x.min)}</small></div>`
