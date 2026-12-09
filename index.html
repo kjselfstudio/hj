@@ -1827,12 +1827,22 @@
   .hj-sl.rd b { position: static; transform: none; display: block; padding: 2px 9px; border-radius: 11px; background: rgba(16,24,34,.72); border: 1px solid rgba(255,255,255,.35); text-shadow: none; font-weight: 600; }
   .hj-rdnow { position: absolute; left: 50%; transform: translateX(-50%); z-index: 3; pointer-events: none; padding: 3px 12px; border-radius: 13px; background: rgba(16,24,34,.8); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
   /* 🧪 확대 화면 로드뷰 (사진 = 지도 자리, 지도는 자리만 지킴) */
-  .hj-jvr { position: absolute; left: 0; right: 0; bottom: 0; height: 210px; z-index: 1; opacity: 0; pointer-events: none; background: #cfd8e3; }
+  /* 카카오 로드뷰가 칸에 position:relative를 직접 넣어서 → !important로 자리 지킴 (안 하면 지도 칸 아래로 밀려 빈 회색 칸이 생김) */
+  .hj-jvr { position: absolute !important; left: 0; right: 0; bottom: 0; height: 210px; z-index: 1; opacity: 0; pointer-events: none; background: #cfd8e3; }
   .hj-jvr * { pointer-events: none !important; }
-  .hj-jv.rv .hj-jvr { opacity: 1; }
-  .hj-jv.rv .hj-jvm, .hj-jv.rv .hj-jvi { visibility: hidden; }
-  .hj-jvrl { display: none; position: absolute; right: 6px; bottom: 6px; z-index: 2; padding: 3px 8px; border-radius: 8px; background: rgba(16,38,63,.8); color: #fff; font-size: 11.5px; font-weight: 800; pointer-events: none; }
+  /* 사진일 때: 표지판 아래 가로:세로 1:1 정사각형 · 손으로 둘러보기·＋/－·나침반 됨 (지도 칸은 자리에서 빠져 크기만 지킴) */
+  .hj-jv.rv .hj-jvr { position: relative !important; height: auto; aspect-ratio: 1 / 1; opacity: 1; pointer-events: auto; touch-action: none; cursor: grab; }
+  .hj-jv.rv .hj-jvr * { pointer-events: auto !important; }
+  .hj-jv.rv .hj-jvm, .hj-jv.rv .hj-jvi { visibility: hidden; position: absolute !important; left: 0; right: 0; bottom: 0; }
+  .hj-jvrl { display: none; position: absolute; left: 6px; bottom: 40px; z-index: 2; padding: 4px 9px; border: 0; border-radius: 9px; background: rgba(16,38,63,.88); color: #fff; font-family: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
   .hj-jv.rv .hj-jvrl { display: block; }
+  /* 카카오 로드뷰의 세로 ＋/나침반/－는 사진을 가려서 숨기고, 사진 맨 위(하늘 쪽)에 가로 버튼 */
+  .hj-jvr button, .hj-jvr [id^="_box_util_"] { display: none !important; }
+  .hj-jvc { display: none; position: absolute; left: 50%; top: 60px; transform: translateX(-50%); z-index: 2; gap: 2px; padding: 2px; border-radius: 16px; background: rgba(16,38,63,.72); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+  .hj-jv.rv .hj-jvc { display: flex; }
+  .hj-jvc button { display: grid; place-items: center; width: 34px; height: 28px; padding: 0; border: 0; border-radius: 14px; background: transparent; color: #fff; font-family: inherit; font-size: 18px; font-weight: 900; line-height: 1; cursor: pointer; }
+  .hj-jvc button:active { background: rgba(255,255,255,.22); }
+  .hj-jvc i { display: grid; place-items: center; width: 20px; height: 20px; } .hj-jvc svg { width: 20px; height: 20px; display: block; }
   /* 👁 길게 누른 곳 로드뷰 */
   .hj-rvp { position: absolute; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 29; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: #10263f; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
   .hj-rvp[hidden] { display: none; }
@@ -1948,6 +1958,7 @@
   @media (orientation: landscape) and (max-height: 500px) {
     .hj-jv { top: calc(10px + env(safe-area-inset-top)); right: 62px; width: min(29%, 240px); max-width: none; }
     .hj-jvm, .hj-jvi { height: min(52vh, 200px); }
+    .hj-jv.rv { width: auto; } .hj-jv.rv .hj-jvr { width: min(52vh, 210px); } /* 가로 화면: 사진은 화면 높이에 맞춘 정사각형 */
     .hj-lft { top: 56%; gap: 6px; } .hj-zm button { width: 42px; height: 38px; font-size: 20px; } .hj-zm .hj-zlv { height: 24px; } .hj-qk { width: 46px; height: 46px; }
     .hj-pb, .hj-fast { left: auto; right: 62px; width: min(420px, 50%); bottom: calc(80px + env(safe-area-inset-bottom)); }
   }
@@ -2800,6 +2811,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1206-174" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1206-178" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
