@@ -45,7 +45,8 @@
   .mv .bnb { stroke: var(--mv-bnb); stroke-width: .7px; stroke-dasharray: 3 3; }
   .mv .bedge { stroke: var(--mv-bedge); stroke-width: 1.3px; }
   .mv .coast { stroke: var(--mv-coast); stroke-width: 1.1px; }
-  .mv .lyr-seoul .bedge, .mv .lyr-incheon .bedge, .mv .lyr-suwon .bedge, .mv .bcity { stroke: var(--mv-accent); stroke-width: 1.6px; }
+  /* 시 바깥 경계: 금색이 서행(주황) 정체 색과 헷갈려서 보라 실선으로 (1206-208 요청 · 점선은 싫다고 하심) */
+  .mv .lyr-seoul .bedge, .mv .lyr-incheon .bedge, .mv .lyr-suwon .bedge, .mv .bcity { stroke: var(--mv-cityedge); stroke-width: 1.6px; }
   .mv .rg.county { fill: var(--mv-county); stroke: var(--mv-county); }
   .mv .riverln { fill: none; stroke: var(--mv-riverln); stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; opacity: .9; stroke-width: 2.6px; }
   .mv .riverln.minor { stroke-width: 1.3px; opacity: .7; }
@@ -626,7 +627,7 @@
     --mv-seoul: #3a3115; --mv-inch: #262038; --mv-suwon: #3d2414; --mv-gj: #163322; --mv-inchtx: #c9b6ff; --mv-river: #10324a; --mv-riverln: #1d5878;
     --mv-bin: rgba(160,180,210,.22); --mv-bnb: rgba(140,160,190,.13); --mv-bedge: rgba(190,205,230,.42); --mv-coast: rgba(90,180,220,.55);
     --mv-road: #ff9f43; --mv-rdcase: rgba(10,8,4,.75); --mv-text: #e6e9ee; --mv-muted: #8b94a3; --mv-muted2: #59606b; --mv-halo: #0b1119;
-    --mv-citytx: #f4f6f9; --mv-county: #1c2a27; --mv-accent: #f5b301; --mv-ictx: #ffcf9a; --mv-town: #5ad1e6; --mv-townbg: rgba(10,30,40,.82); --mv-townln: rgba(90,209,230,.55); --mv-towntx: #bff3fb;
+    --mv-citytx: #f4f6f9; --mv-county: #1c2a27; --mv-accent: #f5b301; --mv-cityedge: #b4a6ff; --mv-ictx: #ffcf9a; --mv-town: #5ad1e6; --mv-townbg: rgba(10,30,40,.82); --mv-townln: rgba(90,209,230,.55); --mv-towntx: #bff3fb;
     --mv-glass: rgba(15,18,22,.72); --mv-glassln: rgba(255,255,255,.08); --mv-shadow: rgba(0,0,0,.55);
     --mv-tfok: #2ecc71; --mv-tfslow: #ffa726; --mv-tfjam: #ff4d4f; --mv-tfnone: #4a5361;
   }
@@ -635,7 +636,7 @@
     --mv-seoul: #fff1c2; --mv-inch: #efe8ff; --mv-suwon: #ffd6b8; --mv-gj: #c9ecd3; --mv-inchtx: #5b3fb5; --mv-river: #b9d8ea; --mv-riverln: #8fbfdb;
     --mv-bin: rgba(70,90,120,.28); --mv-bnb: rgba(70,90,120,.15); --mv-bedge: rgba(60,80,110,.5); --mv-coast: rgba(60,130,180,.55);
     --mv-road: #f08a24; --mv-rdcase: rgba(255,255,255,.9); --mv-text: #1d232b; --mv-muted: #5d6673; --mv-muted2: #8b94a3; --mv-halo: #ffffff;
-    --mv-citytx: #0f141a; --mv-county: #eef5ee; --mv-accent: #c98f00; --mv-ictx: #8a4a08; --mv-town: #0f9fb8; --mv-townbg: rgba(255,255,255,.9); --mv-townln: rgba(15,159,184,.5); --mv-towntx: #0b6f80;
+    --mv-citytx: #0f141a; --mv-county: #eef5ee; --mv-accent: #c98f00; --mv-cityedge: #7a5fd6; --mv-ictx: #8a4a08; --mv-town: #0f9fb8; --mv-townbg: rgba(255,255,255,.9); --mv-townln: rgba(15,159,184,.5); --mv-towntx: #0b6f80;
     --mv-glass: rgba(255,255,255,.8); --mv-glassln: rgba(0,0,0,.08); --mv-shadow: rgba(40,60,90,.22);
     --mv-tfok: #1fa85a; --mv-tfslow: #f08c00; --mv-tfjam: #e5383b; --mv-tfnone: #b4bcc7;
   }
@@ -644,7 +645,7 @@
     --mv-seoul: #fff1c2; --mv-inch: #efe8ff; --mv-suwon: #ffd6b8; --mv-gj: #c9ecd3; --mv-inchtx: #5b3fb5; --mv-river: #b9d8ea; --mv-riverln: #8fbfdb;
     --mv-bin: rgba(70,90,120,.28); --mv-bnb: rgba(70,90,120,.15); --mv-bedge: rgba(60,80,110,.5); --mv-coast: rgba(60,130,180,.55);
     --mv-road: #f08a24; --mv-rdcase: rgba(255,255,255,.9); --mv-text: #1d232b; --mv-muted: #5d6673; --mv-muted2: #8b94a3; --mv-halo: #ffffff;
-    --mv-citytx: #0f141a; --mv-county: #eef5ee; --mv-accent: #c98f00; --mv-ictx: #8a4a08; --mv-town: #0f9fb8; --mv-townbg: rgba(255,255,255,.9); --mv-townln: rgba(15,159,184,.5); --mv-towntx: #0b6f80;
+    --mv-citytx: #0f141a; --mv-county: #eef5ee; --mv-accent: #c98f00; --mv-cityedge: #7a5fd6; --mv-ictx: #8a4a08; --mv-town: #0f9fb8; --mv-townbg: rgba(255,255,255,.9); --mv-townln: rgba(15,159,184,.5); --mv-towntx: #0b6f80;
     --mv-glass: rgba(255,255,255,.8); --mv-glassln: rgba(0,0,0,.08); --mv-shadow: rgba(40,60,90,.22);
     --mv-tfok: #1fa85a; --mv-tfslow: #f08c00; --mv-tfjam: #e5383b; --mv-tfnone: #b4bcc7;
   } }`;
