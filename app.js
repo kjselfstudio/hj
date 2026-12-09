@@ -12785,6 +12785,10 @@
     const ky = Math.cos(f.lat * Math.PI / 180);
     return (Math.atan2((f.lng - a.lng) * ky, f.lat - a.lat) * 180 / Math.PI + 360) % 360;
   }
+  // 🚗 안내를 처음 시작할 때(경로 고르기 · 처음 경로): 달리는 중일 때만 GPS 방향. 서 있으면 주차된 차로 보고 방향을 안 넣음 (2026-12-10)
+  //   (예전엔 15분 안에 달려온 방향을 넣어서, 다른 차로 단지에 들어와 주차된 차에 타면 단지 안쪽으로 보내 유턴시켰음)
+  //   반대 차로에서 출발한 것은 출발 15초 안 '도로 왼편' 확인(hjSideCheck)이 방향을 넣어 다시 찾음
+  const hjGoHd = f => f && f.hd != null && isFinite(f.hd) && (f.spd || 0) > 10 ? f.hd : null;
   // 🔄 출발할 때 도로 왼편(반대편 차로)인가: 경로를 받은 뒤 15초 동안, 서 있거나 천천히 갈 때 GPS(오차 10m 안)가
   //   경로 선보다 왼쪽으로 평균 8m 넘게(마지막 3번 모두 5m 넘게) 떨어져 있으면 반대 방향을 넣어 바로 다시 찾음 (유턴 또는 다른 길)
   function hjSideCheck(f, b, r, now) {
@@ -12879,7 +12883,7 @@
     if (why === 'off') hjMsg('↺ 경로를 다시 찾는 중…');
     if (why === 'side' || why === 'wrong') hjMsg('↺ 반대 방향이에요 · 경로를 다시 찾는 중…');
     try {
-      const ah = hd != null && isFinite(hd) ? hd : hjStartHd(f), ang = ah != null ? `,angle=${Math.round(ah)}` : '';
+      const ah = hd != null && isFinite(hd) ? hd : why === 'start' ? hjGoHd(f) : hjStartHd(f), ang = ah != null ? `,angle=${Math.round(ah)}` : '';
       const o = hj.opt || { p: 'RECOMMEND', avoid: '', alt: 0 };
       const ask = why === 'upd' && hj.fastMode !== 'off' && !hj.via; // 5분마다: 다른 회사 길도 같이 받아 더 빠른 길이 있는지
       const vias = hj.vias && hj.vias.length ? hj.vias.slice(0, 5) : null;
@@ -12975,6 +12979,8 @@
       if (why !== 'upd' && !(mov && why !== 'start' && why !== 'park' && why !== 'resume')) { hj.join = true; hj.joinMin = null; }
       else if (why !== 'upd') hj.join = false;
       else if (hj.join) hj.preKey = '';
+      // (2026-12-10) 처음 경로: 시작 말("안내를 시작합니다")이 나올 때까지 길 안내 말은 기다림 (교통 색 읽는 1초 사이에 첫 안내가 먼저 나오던 것)
+      hj.startSay = why === 'start';
       hjJvHide(); hjZoneReset(true); if (why !== 'upd') hjFastClose();
       await hjMapReady(); if (run !== hj.run) return;
       // 🚦 카카오맵 교통 색을 먼저 읽고 나서 선을 그림 (길찾기 빨강이 잠깐 보였다 바뀌지 않게). 그동안은 원래 선 그대로
@@ -13070,7 +13076,11 @@
     const run = hj.run; hj.startSay = false;
     if (run !== hj.run || !hj.on || hj.r !== R) return;
     hjSay(`빙구네비로 안내를 시작합니다. 예상 시간은 ${fmtMin(left / 60)}입니다`); // 거리는 뺌 (2026-12-09 말이 많음) hj.qUntil = Date.now() + 1500;
-    hjVoice();
+    // 바로 이어서 첫 안내 (말할 게 있을 때만: 300m · 고속 1km 안). (2026-12-10) 경로 시작점이 50m 안이면 아직 경로선에 안 올라섰어도(주차 자리 등) 말함
+    //   예전엔 경로선에 올라설 때까지(hj.join) 첫 안내를 쉬어서, 84m 앞 우회전도 시작 말 뒤에 아무 말이 없었음
+    const f = hj.fix, st = R.ll && R.ll[0];
+    if (hj.join && f && st && kmBetween(f.lat, f.lng, st[1], st[0]) * 1000 <= 50) { hj.join = false; try { hjVoice(); } finally { hj.join = true; } }
+    else hjVoice();
   }
   // ---------- 🛣 TomTom (kr-api 한국 서버): 차로 · 제한 속도 · 터널 ----------
   //   경로를 받으면 카카오 경로 점들(150m 간격)을 TomTom에 넘겨 같은 길로 한 번 물어 차로(LANES)·제한 속도(SPEED_LIMIT)·터널(TUNNEL) 구간을 받고,
@@ -13491,7 +13501,7 @@
   async function hjPickMore(want) {
     const pk = hj.pk; if (!pk || pk.busy || !pk.all || pk.more === 'load' || pk.more === 'done' || !hj.fix) return;
     pk.more = 'load'; hjPaint();
-    const run = hj.run, f = hj.fix, d = hj.dest, ah = hjStartHd(f), ang = ah != null ? `,angle=${Math.round(ah)}` : '';
+    const run = hj.run, f = hj.fix, d = hj.dest, ah = hjGoHd(f), ang = ah != null ? `,angle=${Math.round(ah)}` : '';
     const H = { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } };
     const noVia = !(hj.vias && hj.vias.length);
     const ext = (ok, get, src) => noVia && ok ? get().then(rt => { const R = hjParse(null, d, rt); R.src = src; return R; }).catch(() => null) : Promise.resolve(null);
@@ -13520,7 +13530,7 @@
     const pk = hj.pk; if (!pk || pk.busy || !hj.fix) return;
     pk.busy = true; pk.err = ''; hjPaint();
     const run = hj.run, f = hj.fix, d = hj.dest;
-    const ah = hjStartHd(f), ang = ah != null ? `,angle=${Math.round(ah)}` : '';
+    const ah = hjGoHd(f), ang = ah != null ? `,angle=${Math.round(ah)}` : '';
     pk.ang = ah != null; // 방향을 넣어 받은 경로면 '도로 왼편' 확인은 안 함
     const H = { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } };
     // 🗺 TMAP 추천 · 🟩 네이버 추천도 같이 (경유지가 없을 때만 · 한도가 남았을 때만)
@@ -16898,7 +16908,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-245'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1209-247'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
