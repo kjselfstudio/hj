@@ -10111,9 +10111,11 @@
     const k = A.kn;
     if (hjKnRun()) {
       const near = k.list.filter(x => x && x.d != null && !x.p && (x.k === 'sec' || hjKnType(x.c)));
-      if (!near.length) return hjKnLive() ? '카카오 단속 정보 받는 중 · 근처 카메라 없음' : '카카오 연결됨 · 아직 카메라 정보 없음 (경찰청 자료로)';
+      if (!near.length) {
+        return hjKnLive() ? '카카오 · 근처 없음' : '카카오 카메라 없음';
+      }
       const m = Math.min(...near.map(x => x.d));
-      return `카카오 단속 정보 받는 중 · 근처 ${near.length}곳 (가장 가까운 ${hjDistTxt(m)})`;
+      return `카카오 ${near.length}곳 · ${hjDistTxt(m)}`;
     }
     return !k ? '카카오 연결 요청 중…' : k.st === 'init' ? '카카오 연결 중…' : k.st === 'err' ? `카카오 연결 안 됨 (${k.code || '?'})`
       : k.st === 'noloc' ? '카카오: 위치 권한 없음' : k.st === 'nokey' ? '카카오: 앱에 키 없음' : k.st === 'run' ? '카카오 연결됨 · 정보 기다리는 중' : '카카오 연결 꺼짐';
@@ -10121,6 +10123,11 @@
   // 🛡 안전운전 위 안내판 글자: 카카오 연결 상태 (앱 1.2 이상에서만 · 안 되면 왜 안 되는지)
   function hjKnNote() {
     const k = window.__hjApp && window.__hjApp.kn; if (!k) return '';
+    if (hjKnRun()) { // 원인 찾기용: 카카오가 보낸 항목 수 · 거리 있는 수 · 카카오가 본 속도 · 모르는 종류
+      const L = k.list, nd = L.filter(x => x && x.d != null).length;
+      const unk = [...new Set(L.filter(x => x && x.c && x.k !== 'sec' && !hjKnType(x.c)).map(x => x.c))].slice(0, 2).join(',');
+      return `카카오 받음 ${L.length} · 거리 ${nd} · 속도 ${k.v == null ? '?' : Math.round(k.v)}${unk ? ' · ' + unk : ''}`;
+    }
     return k.st === 'init' ? '카카오 단속 정보 연결 중… (그동안 경찰청 자료로)'
       : k.st === 'err' ? `카카오 단속 정보 못 받음 (${k.code || '?'}${k.msg ? ' · ' + String(k.msg).slice(0, 40) : ''}) · 경찰청 자료로 알려 줘요`
       : k.st === 'noloc' ? '카카오 단속 정보: 위치 권한이 없어요 · 경찰청 자료로 알려 줘요'
@@ -17147,7 +17154,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-258'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-259'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
