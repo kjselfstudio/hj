@@ -1632,6 +1632,17 @@
   .hj-tx small .hj-cgl, .hj-tx small .hj-lane { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 6px; font-style: normal; font-weight: 900; color: #fff; vertical-align: 1px; }
   .hj-tx small .hj-cgl { background: var(--c); box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
   .hj-tx small .hj-lane { background: #1f6feb; }
+  /* (1210-277) 방면 표지판: [천안|논산] 고속도로 초록 · 일반도로 파랑 · 도로 이름은 흰 노선 표 */
+  .hj-dn { display: inline-flex; flex-wrap: wrap; max-width: 100%; vertical-align: 2px; margin: 0 6px 2px 0; border: 2px solid #fff; border-radius: 6px; overflow: hidden; text-shadow: none; box-shadow: 0 1px 3px rgba(0,0,0,.35); font-size: .92em; }
+  .hj-dn.sx { background: #0b7a3e; } .hj-dn.ct { background: #1f4fb5; }
+  .hj-dn b { padding: 1px 8px; color: #fff; font-weight: 900; white-space: nowrap; } /* 이름은 자르지 않고, 길면 다음 줄로 */
+  .hj-dn b + b { border-left: 2px solid rgba(255,255,255,.8); }
+  .hj-dn.rd { background: #fff; border-color: #1f4fb5; } .hj-dn.rd b { color: #1f4fb5; } .hj-dn.rd b + b { border-left-color: #1f4fb5; }
+  .hj-act { white-space: nowrap; }
+  .hj-sg .d.dn { display: inline-flex; flex-wrap: wrap; row-gap: 3px; white-space: normal; overflow: visible; }
+  .hj-sg .d.dn b { padding: 0 8px; white-space: nowrap; } .hj-sg .d.dn b:first-child { padding-left: 0; }
+  .hj-sg .d.dn b + b { border-left: 2px solid rgba(255,255,255,.75); }
+  .hj-sg .d.dn.rd b { padding: 0 7px; background: #fff; color: #1f4fb5; border-radius: 4px; border: 0; margin-right: 4px; }
   .hj-tx small:has(.hj-then) { white-space: normal; } /* 유도선 띠 + 이어서 띠가 한 줄에 안 들어가면 다음 줄로 (잘리지 않게) */
   .hj-tx small .hj-then { display: inline-block; white-space: nowrap; margin-top: 2px; margin-right: 6px; padding: 1px 8px; border-radius: 6px; font-style: normal; font-weight: 900; color: #10263f; background: #ffd43b; vertical-align: 1px; }
   /* 알림(🚨 단속 · ⏱ 구간단속 · 🚇 터널 · ● REC): 위 안내 상자 아래 왼쪽 / 앞쪽 목록: 오른쪽 (--hjt = 안내 상자 높이) */
@@ -3056,6 +3067,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-275" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-278" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
