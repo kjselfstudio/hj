@@ -10341,10 +10341,23 @@
     window.__hjApp.knView({ id: kn && kn.id && Date.now() - kr.R.t < 180000 ? kn.id : '', s: knPt(f, '현재 위치'), g: knPt(d, d.q || '목적지'), v, p: 'rec', a: '' });
     hjMsg('카카오내비 화면을 여는 중…', 4000);
   }
+  // (1210-272) 카카오내비를 끝내면 열었던 화면으로: 빙구네비(경로 고르기·안내 중)에서 열었으면 같은 목적지·경유지로 경로 고르기를 다시 띄움
+  //   (목적지 300m 안에서 끝냈으면 도착한 것으로 보고 안 띄움) · 안전운전(목적지 없음)이었으면 안전운전으로 · 지도 카드·휴게소 창은 그대로 남아 있음
   window.addEventListener('hjkn', e => {
     const m = e.detail; if (!m || m.t !== 'knView') return;
-    if (m.st === 'open') { if (hj.on) hjEnd(true); }
-    else if (m.st === 'err') vcToast('카카오내비 화면을 열지 못했어요' + (m.err ? ' (' + String(m.err).slice(0, 40) + ')' : ''));
+    if (m.st === 'open') {
+      hj.kvBack = hj.on ? (hj.dest ? { dest: hj.dest, vias: (hj.vias || []).slice() } : { safe: true }) : null;
+      if (hj.on) hjEnd(true);
+    } else if (m.st === 'end') {
+      const b = hj.kvBack; hj.kvBack = null;
+      if (!b || hj.on) return;
+      if (b.safe) { hjNavOpen(true); return; }
+      const back = () => { if (hj.on) return; hjStart(b.dest); if (b.vias.length) { hj.vias = b.vias; hjViaSync(); } hjMsg('카카오내비를 끝냈어요 · 경로를 다시 골라 주세요', 4000); };
+      if (!navigator.geolocation) return back();
+      navigator.geolocation.getCurrentPosition(p => { if (kmBetween(p.coords.latitude, p.coords.longitude, b.dest.lat, b.dest.lng) * 1000 >= 300) back(); },
+        () => back(), { enableHighAccuracy: true, timeout: 4000, maximumAge: 15000 });
+    }
+    else if (m.st === 'err') { hj.kvBack = null; vcToast('카카오내비 화면을 열지 못했어요' + (m.err ? ' (' + String(m.err).slice(0, 40) + ')' : '')); }
   });
   function knStop() { hj.knNav = false; hj.kg = null; hj.kgImg = null; hj.knViaW = null; if (knAp()) { window.__hjApp.knStop(); hjKn.on = 0; } }
   // 안내 중 남은 시간·거리 (카카오가 1초쯤마다 알려 줌 · 10초 안 소식만)
@@ -16719,7 +16732,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-271'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-272'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
