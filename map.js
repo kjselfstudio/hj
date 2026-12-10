@@ -569,6 +569,9 @@
   .pc-go .pc-rt svg { width: 22px; height: 22px; flex: none; }
   .pc-go .pc-rt:active, .pc-go > button.ord-a.hj:active { filter: brightness(.88); }
   .pc-go > button.ord-a.hj { display: block; width: 100%; height: 46px; margin: 2px 0 0; border-radius: 12px; font-size: 16px; font-weight: 900; }
+  .pc-go .pc-gorow.two { display: flex; gap: 8px; } .pc-go .pc-gorow.two .pc-rt { flex: 1 1 55%; }
+  .pc-go .pc-gorow > button.ord-a.kv { flex: 1 1 45%; height: 46px; margin: 2px 0 0; border-radius: 12px; border: 0; font-size: 15px; font-weight: 900; }
+  .pc-go > button.ord-a.kv { height: 46px; margin: 2px 0 0; border-radius: 12px; font-size: 15px; font-weight: 900; }
   .pc-go .pc-gh { font-size: 11.5px; font-weight: 800; letter-spacing: .2px; color: var(--mv-muted, #6b7280); }
   .mv-kk .kk-pc .pc-go .pc-gh { color: #5b6b7f; }
   .pc-go > .ln:first-of-type { margin-top: 4px; }
@@ -3474,7 +3477,9 @@
       head = `<b>🚇 ${escH(p.q)}</b><div class="sb-ln">${s.k.map(k => `<i style="background:${L[k][1]};color:${subInk(L[k][1])}">${escH(L[k][0])}</i>`).join('')}</div>`;
     } else head = `<b>${p.wc ? '🚻' : p.pm ? '💊' : '📍'} ${escH(p.q)}</b>`;
     // 아래 색 띠 (2026-12-10): [경로 안내] 하나 → 길찾기 화면(자동차 · 대중교통 · 도보). 빙구네비 안내 중이면 [빙구네비](그곳으로 바로 안내)
-    const go = nk && nk.guiding && nk.guiding() && nk.hjBtn ? nk.hjBtn(p) : `<button type="button" class="pc-rt" data-pcb="route">${RT_GO_IC}<span>경로 안내</span></button>`;
+    //   (1210-266) 빙구네비 앱 1.5부터는 [경로 안내] 옆에 [카카오 실시간] (카카오내비 화면으로 바로)
+    const kv = nk && nk.kvBtn ? nk.kvBtn(p) : '';
+    const go = nk && nk.guiding && nk.guiding() && nk.hjBtn ? nk.hjBtn(p) : `<div class="pc-gorow${kv ? ' two' : ''}"><button type="button" class="pc-rt" data-pcb="route">${RT_GO_IC}<span>경로 안내</span></button>${kv}</div>`;
     pc.innerHTML = `${head}${kkInfo(p, a, sb)}<div class="pc-go">${go}</div><button class="${sb ? 'sb-x' : 'x'}" data-pcb="x" aria-label="닫기">✕</button>`;
     pc.classList.remove('big');
     pc.hidden = false;
