@@ -8541,7 +8541,7 @@
   // 주소 칸 후보: 카카오 주소 검색(주소로 칠 때) + 장소 검색(상호로 칠 때)
   async function kkSuggest(q) {
     const get = async kind => {
-      const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/local/search/${kind}.json?size=${kind === 'address' ? 3 : 8}&query=${encodeURIComponent(q)}`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 8000);
+      const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/local/search/${kind}.json?size=${kind === 'address' ? 3 : 15}&query=${encodeURIComponent(q)}`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 8000);
       if (!r.ok) throw new Error(`카카오 검색 오류 ${r.status}`);
       return (j && j.documents) || [];
     };
@@ -16574,9 +16574,17 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       const qs = osh.vq && osh.vq.text === q ? osh.vq.qs : [q];
       let list = [], err = '';
       try { list = await kkSuggestMany(qs); } catch (e) { err = e.message; }
+      if (osh.hj || osh.map) list = oshByName(list); // (1210-269) 장소는 이름순(가나다순)
       if (run !== osh.run || !oshShown()) return;
-      osh.list = list; osh.err = err; oshPaint();
+      osh.list = list; osh.err = err; osh.lq = q; oshPaint();
+      if (osh.enter) { const eq = osh.enter; osh.enter = ''; const first = eq === q && osh.items.find(x => x.kind === 'sug'); if (first) oshPick(first.p, 'sug'); }
     }, now ? 0 : 300);
+  }
+  // 검색 후보 이름순: 주소로 찾은 것(분류 없음)은 맨 위 그대로, 장소는 가나다순 (숫자는 크기대로)
+  const OSH_COL = new Intl.Collator('ko', { numeric: true });
+  function oshByName(list) {
+    const ad = list.filter(s => s.cat == null), pl = list.filter(s => s.cat != null);
+    return ad.concat(pl.sort((a, b) => OSH_COL.compare(a.q || '', b.q || '')));
   }
   function oshPaint() {
     const q = $('#oshQ').value.trim(), items = [], favs = placeList(OSH_FAV), recent = placeList(OSH_RECENT);
@@ -16587,16 +16595,17 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     let h = osh.msg ? `<div class="osh-none" style="color:var(--warn)">${esc(osh.msg)}</div>` : '';
     if (rtShown()) h += rtBlock(); // 🧭 검색바 바로 아래 출발지·도착지 칸 (1206-210)
     const rtP = rtShown() && rtSt.pick; // 칸을 고르는 중: 📍 내 위치를 그 칸에, 내 주변·카카오 지도 열기는 숨김
+    const typing = (osh.hj || osh.map) && q.length >= 2; // (1210-269) 검색어를 넣는 동안: 검색 결과를 검색칸 바로 밑에 (지도에서 찾기·내 주변·카카오 지도 열기는 숨김)
     if (rtP) h += row('me', '📍', '내 위치', `지금 있는 곳을 ${rtWord(rtP)}로`, '', 'me');
     // 📍 내 위치: 찾은 뒤(검색 칸 글자가 그 주소 그대로)면 그 자리를 고르는 줄, 아니면 찾기 줄
     // 지도·날씨 🔍: 누르면 내 위치로 가서 내 위치 지도카드 (날씨 화면이면 내 위치 날씨)
     // 🧭 네비 검색에는 📍 내 위치 줄이 없음 (네비 지도가 늘 내 위치를 보여 줌)
-    if (osh.map && !osh.hj && !rtP) h += row('me', '📍', '내 위치', state.mode === 'wx' || osh.wx ? '지금 있는 곳 날씨 보기' : '지금 있는 곳으로 가서 내 위치 카드 보기', '', 'me');
+    if (osh.map && !osh.hj && !rtP && !typing) h += row('me', '📍', '내 위치', state.mode === 'wx' || osh.wx ? '지금 있는 곳 날씨 보기' : '지금 있는 곳으로 가서 내 위치 카드 보기', '', 'me');
     // 지도·네비 🔍: 내 주변 🚻 화장실 · 🏪 편의점 · 💊 약국 → 내 위치로 카카오 지도를 열고 가까운 순 핀 (누르면 지도카드)
     //   🧭 길 안내 중(경로가 있음)일 때만 네비 지도 위에 핀 (안내를 끊지 않고 경유지로 넣을 수 있게)
     // 🧭 네비·경유지 검색: 지도에서 찾기 (네비 지도를 움직여 가운데 핀으로 고르기)
-    if (osh.hj) h += row('mpick', `<i class="osh-mpi">${HJ_MPIC}</i>`, '지도에서 찾기', osh.hjVia ? '카카오 지도를 움직여 경유지를 가운데 핀으로 골라요' : '카카오 지도를 움직여 목적지를 가운데 핀으로 골라요', '', 'mpick');
-    if (rtP) {} // 칸 고르는 중
+    if (osh.hj && !typing) h += row('mpick', `<i class="osh-mpi">${HJ_MPIC}</i>`, '지도에서 찾기', osh.hjVia ? '카카오 지도를 움직여 경유지를 가운데 핀으로 골라요' : '카카오 지도를 움직여 목적지를 가운데 핀으로 골라요', '', 'mpick');
+    if (rtP || typing) {} // 칸 고르는 중 · 검색어 넣는 중
     else if (osh.hj || osh.map && !(state.mode === 'wx' || osh.wx)) {
       h += '<div class="osh-near n6"><span>내 주변</span><button data-near="BUS">🚏 정류장</button><button data-near="OIL">⛽ 주유소</button><button data-near="EV">⚡ 충전소</button><button data-near="CS2">🏪 편의점</button><button data-near="WC">🚻 화장실</button><button data-near="PM9">💊 약국</button></div>';
       // 🗺 카카오 지도 열기: 내 위치로 카카오 지도만 (핀 없음). 🧭 길 안내 중(경로 있음)에는 안내를 끊지 않게 숨김
@@ -16676,8 +16685,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   $('#oshQ').addEventListener('keydown', e => {
     if (e.key !== 'Enter') return; e.preventDefault();
     const q = $('#oshQ').value.trim(); if (!q) return;
-    const first = !osh.hj && osh.items.find(x => x.kind === 'sug'); // 🧭 네비: 키보드 [검색]은 '주유소'처럼 친 글자로 가까운 곳 모두 보기
-    if (first) oshPick(first.p, 'sug'); else $('#oshList [data-k="raw"]') && $('#oshList [data-k="raw"]').click();
+    // (1210-269) 지도·네비 모두: Enter는 맨 위 후보를 고름 (전에는 네비에서 예전 번호 핀 찾기 창이 열렸음 · 그 창은 맨 아래 줄을 눌러야만)
+    if ((osh.hj || osh.map) && q.length >= 2 && (osh.list === null || osh.lq !== q)) { osh.enter = q; if (osh.list !== null) oshSearch(true); return; } // 아직 찾는 중(또는 앞 글자 결과): 이 글자 결과가 오면 바로 맨 위
+    const first = osh.items.find(x => x.kind === 'sug');
+    if (first) oshPick(first.p, 'sug'); else if (osh.hj) oshMsg('찾은 곳이 없어요'); else $('#oshList [data-k="raw"]') && $('#oshList [data-k="raw"]').click();
   });
   if (VOICE_OK) {
     $('#oshMic').hidden = false; $('#oshMic').parentElement.classList.add('has-mic');
@@ -17054,7 +17065,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-268'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-269'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
