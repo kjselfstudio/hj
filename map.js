@@ -686,6 +686,8 @@
   .kk-rt .rt-fh b { font-size: 17px; font-weight: 900; white-space: nowrap; }
   .kk-rt .rt-fh small { flex: 1; min-width: 0; color: #6b7280; font-size: 13px; font-weight: 700; white-space: nowrap; }
   .kk-rt .rt-nx { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fff4eb; color: #5c2600; font-size: 14.5px; font-weight: 800; line-height: 1.35; }
+  .kk-rt .rt-nx .gw { display: block; font-style: normal; font-size: 12.5px; color: #6b7280; margin-bottom: 2px; }
+  .mv-kk .kk-me.weak { opacity: .45; filter: grayscale(1); }
   .kk-rt .rt-nx span { flex: 1; min-width: 0; } .kk-rt .rt-nx em { font-style: normal; color: #ff6a00; margin-right: 4px; } .kk-rt .rt-nx .err { color: #c62828; }
   .mv-kk .rt-pin { padding: 3px 8px; border-radius: 9px; border: 2px solid #fff; background: #12a150; color: #fff; font-size: 12px; font-weight: 900; white-space: nowrap; box-shadow: 0 1px 5px rgba(0,0,0,.4); }
   .mv-kk .rt-pin.b { background: #e5484d; }
@@ -3519,7 +3521,7 @@
     if (!kk.me) { const e = document.createElement('div'); e.className = 'kk-me'; e.innerHTML = '<i class="cone"></i>'; kk.meEl = e; kk.me = new K.CustomOverlay({ position: p, content: e, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3 }); }
     if (!kk.me.getMap()) kk.me.setMap(kk.map);
     // 🚶 따라가기: 남은 거리·다음 안내 + 경로선 가까이면 점을 경로선 위에 붙여서 1초 동안 부드럽게 옮김 (2026-12-10)
-    if (rt.fol) { rtTick(); const q = rt.snap || me; rtDotTo(q); if (kk.on && kk.follow) kk.map.panTo(new K.LatLng(q.lat, q.lng)); return; }
+    if (rt.fol) { rtTick(); const q = rt.snap || rt.gp || me; rtDotTo(q); if (kk.on && kk.follow) kk.map.panTo(new K.LatLng(q.lat, q.lng)); return; }
     rt.dotA = null; kk.me.setPosition(p);
     if (kk.on && kk.follow) kk.map.panTo(p);
   }
@@ -3747,6 +3749,8 @@
   function rtFol() {
     const d = rt.walk; if (!d || d.st !== 'ok') return;
     rt.fol = true; rt.arrived = false; rt.fs = null; rt.snap = null; rt.rhd = null; rt.vs = {}; rt.inL = false;
+    rtGpsReset(); rt.folT = Date.now();
+    clearInterval(rt.wkI); rt.wkI = setInterval(rtWeakChk, 2000); // 📶 GPS가 안 와도 '신호 약함'을 띄우려고 2초마다 봄
     rt.sky0 = !!kkOpt.sky; if (!kkOpt.sky) kkLayer('sky', true, true);
     kkPcHide(); rtPrep(); rtDraw(false);
     kk.follow = true; kk.el.classList.add('rtfol');
@@ -3762,6 +3766,7 @@
     rt.fol = false; rt.fs = null; rt.snap = null; kk.follow = false; kk.el.classList.remove('rtfol');
     if (rt.vo && window.navKit && navKit.say) navKit.say('', true); // 말하던 안내 멈춤
     rtDash(null); rt.inL = false;
+    clearInterval(rt.wkI); rt.wkI = 0; rt.wk = false; if (kk.meEl) kk.meEl.classList.remove('weak');
     if (rtRot.on) rtRotBox(false);
     cmpStop(); if (rtRot.raf) { cancelAnimationFrame(rtRot.raf); rtRot.raf = 0; } rt.dotA = null;
     GEO.maximumAge = 10000;
@@ -3839,8 +3844,9 @@
   }
   // 경로선에 들어서기 전: 내 위치 → 선 위 가장 가까운 자리 점선 (q = [lat, lng], null이면 지움)
   function rtDash(q) {
-    if (!q || !me || !kk.map || !rt.fol) { if (rt.dash) { rt.dash.setMap(null); rt.dash = null; } return; }
-    const K = window.kakao.maps, path = [new K.LatLng(me.lat, me.lng), new K.LatLng(q[0], q[1])];
+    const p = rt.gp || me;
+    if (!q || !p || !kk.map || !rt.fol) { if (rt.dash) { rt.dash.setMap(null); rt.dash = null; } return; }
+    const K = window.kakao.maps, path = [new K.LatLng(p.lat, p.lng), new K.LatLng(q[0], q[1])];
     if (rt.dash) rt.dash.setPath(path);
     else rt.dash = new K.Polyline({ map: kk.map, path, strokeWeight: 5, strokeColor: RT_COL.walk, strokeOpacity: 0.95, strokeStyle: 'shortdash', zIndex: 4 });
   }
@@ -3852,28 +3858,57 @@
     x.cum = C;
   }
   // 내 위치를 경로선에 비춰서: 벗어난 거리(off) · 남은 거리(left) · 다음 안내(nx: 단계 · 거기까지 거리)
+  // 📶 (2026-12-10) 지하차도·지하상가처럼 GPS가 약할 때
+  //   · 오차 40m 넘는 위치는 버리고 마지막 좋은 위치 그대로 (점·남은 거리·음성이 튀지 않게). 좋은 위치를 20초 넘게 못 받으면 80m까지는 받음
+  //   · 좋은 위치가 10초 넘게 안 오면 'GPS 신호 약함 · 마지막 위치' + 내 점 흐리게 (다시 오면 저절로 원래대로)
+  //   · '경로에서 벗어났어요'는 오차 30m 안 위치로 두 번 연속 벗어났을 때만
+  //   · 경로 위 자리는 지난 자리 근처에서 먼저 찾음 (튀는 위치 하나로 경로 한참 앞·뒤로 건너뛰지 않게)
+  const RT_ACC_OK = 40, RT_ACC_LATE = 80, RT_ACC_OFF = 30;
+  function rtGpsReset() { rt.gp = null; rt.gpSrc = null; rt.gpT = 0; rt.offN = 0; rt.pd = null; rt.pdT = 0; rt.wk = false; }
+  const rtWeak = () => rt.fol && !rt.arrived && Date.now() - (rt.gpT || rt.folT || Date.now()) > 10000;
+  function rtWeakChk() {
+    if (!rt.fol) return;
+    const w = rtWeak(); if (kk.meEl) kk.meEl.classList.toggle('weak', w);
+    if (w !== rt.wk) { rt.wk = w; rtFolPaint(); }
+  }
   function rtTick() {
     if (!rt.on || !rt.fol) return;
     const d = rt.walk;
-    if (!me || !d || d.st !== 'ok') { rtFolPaint(); return; }
+    // 새 GPS 위치를 받을지
+    let fresh = false;
+    if (me && me !== rt.gpSrc) {
+      rt.gpSrc = me;
+      const a = me.acc || 0, late = Date.now() - (rt.gpT || rt.folT || 0) > 20000;
+      if (a <= RT_ACC_OK || !rt.gpT || (late && a <= RT_ACC_LATE)) { rt.gp = me; fresh = true; if (a <= RT_ACC_OK) rt.gpT = Date.now(); }
+      rtWeakChk();
+      if (!fresh && rt.fs) return; // 버린 위치: 화면은 그대로
+    }
+    const me0 = rt.gp || me;
+    if (!me0 || !d || d.st !== 'ok') { rtFolPaint(); return; }
     const x = d.list[d.sel], P = x.pts; if (!x.cum) rtPrep(); const C = x.cum;
-    const cl = Math.cos(me.lat * Math.PI / 180), X = p => (p[1] - me.lng) * 111320 * cl, Y = p => (p[0] - me.lat) * 110540;
-    let best = Infinity, bi = 0, bt = 0;
+    const cl = Math.cos(me0.lat * Math.PI / 180), X = p => (p[1] - me0.lng) * 111320 * cl, Y = p => (p[0] - me0.lat) * 110540;
+    // 지난 자리(pd) 근처: 뒤로 40m ~ 앞으로 (지난 뒤 걸었을 만큼 + 60m)
+    const lo = rt.pd != null ? rt.pd - 40 : -Infinity, hi = rt.pd != null ? rt.pd + 60 + Math.min(600, (Date.now() - rt.pdT) / 1000 * 2.5) : Infinity;
+    let best = Infinity, bi = 0, bt = 0, bestL = Infinity, li = 0, lt = 0;
     for (let i = 0; i + 1 < P.length; i++) {
       const ax = X(P[i]), ay = Y(P[i]), dx = X(P[i + 1]) - ax, dy = Y(P[i + 1]) - ay, L2 = dx * dx + dy * dy;
       const t = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0, qx = ax + t * dx, qy = ay + t * dy, dd = qx * qx + qy * qy;
       if (dd < best) { best = dd; bi = i; bt = t; }
+      if (C[i + 1] >= lo && C[i] <= hi && dd < bestL) { bestL = dd; li = i; lt = t; }
     }
+    // 근처 자리가 선에서 멀지 않으면(25m·오차 안) 그쪽 (멀리 떨어진 다른 구간이 조금 더 가까워도)
+    if (rt.inL && rt.pd != null && bestL < Infinity && Math.sqrt(bestL) <= Math.max(25, Math.min(me0.acc || 0, 40))) { best = bestL; bi = li; bt = lt; }
     const off = Math.sqrt(best), done = C[bi] + (C[bi + 1] - C[bi]) * bt, total = C[C.length - 1];
+    if (fresh || rt.pd == null) { rt.pd = done; rt.pdT = Date.now(); }
     // (2026-12-10) 경로선에 들어서기 전(출발지가 선 밖): 내 점은 GPS 그대로 + 선까지 점선 (빙구네비처럼) · 선 가까이(15~25m) 오면 그때부터 선 위에 붙임
     //   예전엔 처음부터 20~35m 안이면 선에 붙여서, 선 밖에서 출발하면 점이 선 ↔ 실제 자리로 튀었음
-    if (!rt.inL && off <= Math.max(15, Math.min(me.acc || 0, 25))) rt.inL = true;
+    if (!rt.inL && off <= Math.max(15, Math.min(me0.acc || 0, 25))) rt.inL = true;
     const pre = !rt.inL, left = Math.max(0, total - done) + (pre ? off : 0);
     // 경로선 위 가장 가까운 자리: 들어선 뒤 GPS 오차 안(20~35m)이면 내 점을 거기에 그림 · 그 자리에서 12m 앞쪽 방향 = 나침반이 없을 때 지도 방향
     if (P.length > 1) {
       const sp = [P[bi][0] + (P[bi + 1][0] - P[bi][0]) * bt, P[bi][1] + (P[bi + 1][1] - P[bi][1]) * bt];
-      rt.snap = !pre && off <= Math.max(20, Math.min(me.acc || 0, 35)) ? { lat: sp[0], lng: sp[1] } : null;
-      if (pre && off > 8) { const dx = (sp[1] - me.lng) * cl, dy = sp[0] - me.lat; rt.rhd = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360; } // 들어서기 전: 선 쪽이 앞
+      rt.snap = !pre && off <= Math.max(20, Math.min(me0.acc || 0, 35)) ? { lat: sp[0], lng: sp[1] } : null;
+      if (pre && off > 8) { const dx = (sp[1] - me0.lng) * cl, dy = sp[0] - me0.lat; rt.rhd = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360; } // 들어서기 전: 선 쪽이 앞
       else { let j = bi + 1; while (j < P.length - 1 && C[j] - done < 12) j++;
         const q = P[j], dx = (q[1] - sp[1]) * cl, dy = q[0] - sp[0];
         if (Math.abs(dx) + Math.abs(dy) > 1e-7) rt.rhd = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360; }
@@ -3884,7 +3919,10 @@
     const nx = nxI >= 0 ? { g: x.steps[nxI].g, k: x.steps[nxI].k || '', m: Math.max(0, C[x.steps[nxI].i] - done) + (pre ? off : 0) } : null;
     const end = Math.hypot(X([rt.b.lat, rt.b.lng]), Y([rt.b.lat, rt.b.lng]));
     if (!rt.arrived && (end < 25 || (!pre && left < 15))) { rt.arrived = true; rtDash(null); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch {} }
-    rt.fs = { off, left, min: left / mpm, nx, acc: me.acc || 0, pre };
+    // 벗어남: 오차 30m 안 위치로 두 번 연속일 때만 (오차가 큰 위치는 세지도 지우지도 않음)
+    const acc = me0.acc || 0, far0 = !rt.arrived && off > (pre ? 150 : Math.max(50, Math.min(100, acc * 1.5)));
+    if (fresh) rt.offN = !far0 ? 0 : acc <= RT_ACC_OFF ? (rt.offN || 0) + 1 : rt.offN || 0;
+    rt.fs = { off, left, min: left / mpm, nx, acc, pre, far: far0 && rt.offN >= 2 };
     rtVoice(rt.fs, nxI);
     rtFolPaint();
   }
@@ -3903,7 +3941,7 @@
   function rtVoice1(f, nxI, V, say) {
     if (rt.arrived) { if (!V.arr) { V.arr = 1; say(`${rt.b.q}에 도착했어요. 도보 안내를 마칠게요`); } return; }
     if (f.pre && f.off <= 150) { if (!V.pre) { V.pre = 1; say(`점선을 따라 ${rtSayM(f.off)} 가면 경로가 시작돼요`); } return; }
-    if (f.off > (f.pre ? 150 : Math.max(50, Math.min(100, f.acc * 1.5)))) { if (!V.off) { V.off = 1; say('경로에서 벗어났어요. 다시 찾기를 눌러 주세요'); } return; }
+    if (f.far) { if (!V.off) { V.off = 1; say('경로에서 벗어났어요. 다시 찾기를 눌러 주세요'); } return; }
     V.off = 0;
     const n = f.nx; if (!n || nxI < 0) return;
     if (n.g === '도착') { if (n.m <= 40 && !V.end) { V.end = 1; say(`${rtSayM(n.m)} 앞이 도착지예요`); } return; }
@@ -3917,8 +3955,10 @@
       : rt.arrived ? '<b>도착했어요</b><small></small>'
       : `<b>${rtDist(f.left)} · ${rtFm(f.min)}</b><small>${rtArr(f.min)}</small>`;
     // 50m 넘게(GPS 오차보다 크게) 벗어나면 다시 찾기
-    const far = f && !rt.arrived && (f.pre ? f.off > 150 : f.off > Math.max(50, Math.min(100, f.acc * 1.5))); // 들어서기 전엔 150m 넘게 멀 때만
-    const nx = !f ? `<span>${escH(rt.b.q)}까지 걸어가요</span>` : rt.arrived ? `<span>${escH(rt.b.q)}</span>`
+    const far = f && !rt.arrived && f.far; // 들어서기 전엔 150m 넘게 멀 때만 · 정확한 위치로 두 번 연속일 때만 (rtTick)
+    const wk = rt.wk && !rt.arrived ? '<i class="gw">GPS 신호 약함 · 마지막 위치</i>' : ''; // 📶 지하차도 등
+    const nx = !f ? `<span>${wk}${escH(rt.b.q)}까지 걸어가요</span>` : rt.arrived ? `<span>${escH(rt.b.q)}</span>`
+      : wk ? `<span>${wk}${f.nx ? `<em>${rtDist(f.nx.m)} 앞</em> ${escH(f.nx.g || '이동')}` : ''}</span>`
       : far ? `<span class="err">경로에서 ${Math.round(f.off)}m 벗어났어요</span><button data-rt="rew">다시 찾기</button>`
       : f.pre ? `<span><em>${rtDist(f.off)}</em> 점선을 따라 경로로 가세요</span>`
       : f.nx ? `<span><em>${rtDist(f.nx.m)} 앞</em> ${f.nx.k && RT_WK[f.nx.k] ? RT_WK[f.nx.k] : ''}${escH(f.nx.g || '이동')}</span>` : `<span><em>${rtDist(f.left)} 앞</em> 도착 · ${escH(rt.b.q)}</span>`;
@@ -3934,7 +3974,7 @@
     if (!me) return;
     const nk = window.navKit, a = { q: '내 위치', lat: me.lat, lng: me.lng, me: true }, keep = rt.walk && rt.walk.list ? rt.walk.list[rt.walk.sel].tag : '';
     rt.a = a; if (nk && nk.rtSync) nk.rtSync(a, rt.b); rtEnds();
-    rt.walk = null; rt.n++; rt.fs = null; rt.vs = {}; rt.inL = false; rtDash(null); rtClear(); rtFolPaint();
+    rt.walk = null; rt.n++; rt.fs = null; rt.vs = {}; rt.inL = false; rt.pd = null; rt.offN = 0; rtDash(null); rtClear(); rtFolPaint();
     const n = rt.n;
     rt.walk = { st: 'load' };
     nk.rtWalk(a, rt.b).then(list => {

@@ -8739,7 +8739,8 @@
   }
   // [경로 안내] 버튼: 누르면 내 위치 → b 길찾기 화면 (지도 탭 카카오 지도). walk: 5km 안이면 [도보] 탭으로 (🚏 정류장)
   const RT_GO_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 21.2 12 12 21.2 2.8 12z"/><path d="M9.5 15v-3.2h5"/><path d="m12.6 9.2 2.4 2.6-2.4 2.6"/></svg>';
-  const rtGoBtn = (b, walk) => b && isFinite(+b.lat) && isFinite(+b.lng) ? `<button type="button" class="rt-go2" data-rtgo2 data-q="${esc(ordShort(b.q || '') || '목적지')}" data-lat="${+b.lat}" data-lng="${+b.lng}"${walk ? ' data-walk' : ''}>${RT_GO_SVG}<span>경로 안내</span></button>` : '';
+  //   from(a): 오더 구간처럼 출발지가 정해져 있으면 그 자리에서 (없으면 내 위치)
+  const rtGoBtn = (b, walk, a) => b && isFinite(+b.lat) && isFinite(+b.lng) ? `<button type="button" class="rt-go2" data-rtgo2 data-q="${esc(ordShort(b.q || '') || '목적지')}" data-lat="${+b.lat}" data-lng="${+b.lng}"${walk ? ' data-walk' : ''}${a && isFinite(+a.lat) && isFinite(+a.lng) ? ` data-fq="${esc(ordShort(a.q || '') || '출발지')}" data-fla="${+a.lat}" data-flo="${+a.lng}"` : ''}>${RT_GO_SVG}<span>경로 안내</span></button>` : '';
   // 🧭 빙구네비가 경로 안내 중(목적지·경로를 고르는 중 포함)인가
   const hjGuidingNow = () => { try { return !!(hj.on && (hj.r || hj.dest || hj.picking)); } catch { return false; } }; // 앱 시작 중(hj 만들기 전)에 그려도 괜찮게
   // 지금 내 위치: 지도가 아는 곳 → 없으면 네비가 받은 곳
@@ -8763,8 +8764,10 @@
     // [경로 안내] 버튼만 (data-rtgo2). 검색 창의 [길찾기](data-rtgo)는 그 창이 처리 — 같은 이름을 써서 길찾기를 가로챘던 것 고침 (2026-12-10)
     const t = e.target.closest && e.target.closest('[data-rtgo2]'); if (!t || !isFinite(+t.dataset.lat) || !isFinite(+t.dataset.lng)) return;
     e.preventDefault(); e.stopPropagation();
-    const me = rtMyPos(); if (!me) { vcToast('내 위치를 아직 못 받았어요 · 잠시 뒤 다시 눌러 주세요'); return; }
     const b = { q: t.dataset.q, lat: +t.dataset.lat, lng: +t.dataset.lng };
+    // 🧾 오더 자동차 구간: 그 구간의 출발지 → 도착지 [자동차]
+    if (t.dataset.fla && isFinite(+t.dataset.fla) && isFinite(+t.dataset.flo)) { rtGoMap({ q: t.dataset.fq, lat: +t.dataset.fla, lng: +t.dataset.flo }, b, 'car'); return; }
+    const me = rtMyPos(); if (!me) { vcToast('내 위치를 아직 못 받았어요 · 잠시 뒤 다시 눌러 주세요'); return; }
     // (2026-12-10) 🚏 정류장(data-walk): 5km 이내 [도보] · 넘으면 [자동차] / ⚡ 충전소 · 🛣 휴게소: 늘 [자동차]
     const walk = t.dataset.walk != null && kmBetween(me.lat, me.lng, b.lat, b.lng) <= 5;
     rtGoMap({ q: '내 위치', lat: me.lat, lng: me.lng, me: true }, b, walk ? 'walk' : 'car');
@@ -11422,7 +11425,9 @@
     const g = r.gs[gi], m = g.s - sv;
     const hwRd = HJ_HW.has(g.type) || hjHwAt(r, g.s), fast = (hj.dr ? hj.dr.v : hjAvg()) >= 70, hw = hwRd || fast; // 고속도로 · 빠른 길
     const info = HJ_TOLL.has(g.type) || g.type === 301;
-    const ths = info ? [1000] : g.type === 101 ? [500, 0] : hwRd ? [1000, 0] : fast ? [500, 0] : [300, 0];
+    // (2026-12-10) 앞 안내에서 300m(고속 400m) 안에 오는 회전은 '잠시 후' 한 번만 (300m 앞 · 잠시 후 두 번 하지 않음)
+    const pv = r.gs[gi - 1], close = !info && g.type !== 101 && g.type !== 1000 && pv && g.s - pv.s < (hwRd ? 400 : 300);
+    const ths = info ? [1000] : g.type === 101 ? [500, 0] : close ? [0] : hwRd ? [1000, 0] : fast ? [500, 0] : [300, 0];
     const near = hw ? 180 : 60; // '잠시 후' 거리
     const hit = ths.filter(th => th ? m <= th + 30 && m > near : m <= near);
     if (!hit.length) return;
@@ -11434,60 +11439,44 @@
     const last = hj.lastM.get(gi);
     if (th && last != null && m > last * 0.6) return;
     hj.lastM.set(gi, m);
-    const nm = g.name && g.name !== g.txt && !/에서/.test(g.txt) ? g.name : ''; // '회전교차로에서 12시 방향'에는 교차로 이름을 안 붙임
-    // name은 교차로 이름(세평삼거리), txt는 '수원역 방면으로 유턴' → "300미터 앞 세평삼거리에서 수원역 방면으로 유턴입니다"
+    // (2026-12-10) 음성 문장 줄임:
+    //   첫 안내(300m · 500m · 1km 앞): "300미터 앞 수원역 방면으로 우회전입니다" — 교차로 이름('○○에서')은 고속도로 IC·JC(나들목·분기점)에서만
+    //   잠시 후: 어디서든 하는 일만 "잠시 후 우회전입니다" (이름·방면·차로·유도선 없이)
+    //   갈라지는 길: 좌회전·우회전·'10시 방향' 대신 "왼쪽 방향" · "오른쪽 방향" (회전교차로는 그대로)
+    //   붙은 안내는 두 개까지: "잠시 후 우회전입니다. 이어서 좌회전입니다" (몇 미터 뒤는 말하지 않음)
+    const nm0 = g.name && g.name !== g.txt && !/에서/.test(g.txt) ? g.name : ''; // '회전교차로에서 12시 방향'에는 교차로 이름을 안 붙임
+    const nm = nm0 && (HJ_HW.has(g.type) || /(IC|JC|나들목|분기점)\s*$/i.test(nm0)) ? nm0 : '';
     // 🎫 톨게이트: 통행료를 미리 알아냈으면 같이 (0원 = 들어가는 톨게이트)
     const fee = HJ_TOLL.has(g.type) && g.fee > 0 ? (hj.vShort ? `, ${g.fee}원` : `. 통행료 ${g.fee}원입니다`) : '';
-    const sh = hj.vShort, cut = t => (t || '직진').replace(/^.*?(방면|방향)으로\s*/, '') || t || '직진'; // 간단히: '수원역 방면으로 유턴' → '유턴'
+    const sh = hj.vShort;
     // 방면이 여러 곳이면 말은 앞 두 곳만: '광주역, 무등산, 광주시청 방면으로 우회전' → '광주역, 무등산 방면으로 우회전' (화면 글씨는 그대로)
-    //   (2026-12-10) 고속도로·빠른 길은 첫 곳 하나만: '신창,수완지구 제2순환도로 무안광주고속도로 방면으로' → '신창 방면으로' (말이 너무 길었음)
+    //   고속도로·빠른 길은 첫 곳 하나만: '신창,수완지구 제2순환도로 무안광주고속도로 방면으로' → '신창 방면으로'
     const two = t => (t || '').replace(/^(.+?)(\s*(?:방면|방향)으로)/, (a, list, tail) => { const p = list.split(hw ? /\s*[,，·/\s]\s*/ : /\s*[,，·/]\s*/).filter(Boolean); const n = hw ? 1 : 2; return (p.length > n ? p.slice(0, n).join(', ') : list) + tail; });
-    const what = sh
-      ? (g.type === 101 ? '목적지' : g.type === 1000 ? '경유지' : g.type === 301 ? nm || '휴게소' : HJ_TOLL.has(g.type) ? (nm || '톨게이트').replace(/TG$/, ' 톨게이트') + fee : `${hw && nm ? nm + ' ' : ''}${cut(g.txt)}`)
-      : g.type === 101 ? '목적지입니다' : g.type === 1000 ? '경유지입니다' : g.type === 301 ? `${nm || '휴게소'}입니다` : HJ_TOLL.has(g.type) ? `${(nm || '톨게이트').replace(/TG$/, ' 톨게이트')}입니다${fee}` : `${nm ? nm + '에서 ' : ''}${two(g.txt) || '직진'}입니다`;
-    // 바로 다음 안내가 가까이 붙어 있으면 이어서 알려 줌
-    //   300m 안: 잠시 후에 "이어서 ○○입니다"
-    //   300m~1km 뒤에 또 갈라짐·회전: 첫 안내(1km·500m·300m 앞)와 잠시 후에 "이어서 400미터 뒤 ○○입니다" (연속 출구)
+    const dirOf = x => { const q = /^(.*?(?:방면|방향)으로)\s*/.exec(two(x.txt)); return q ? q[1] + ' ' : ''; }; // '수원역 방면으로 '
+    const actOf = x => { // 하는 일만: '수원역 방면으로 우회전' → '우회전'
+      let a = (x.txt || '').replace(/^.*?(방면|방향)으로\s*/, '').trim() || '직진';
+      if (/회전교차로/.test(x.txt || '')) return a;
+      const k = hjIc(x.type);
+      if (k === 'sl' || k === 'sr') a = a.replace(/(좌회전|우회전|(?:(?:왼쪽|오른쪽)\s*)?\d+시\s*방향)$/, (k === 'sl' ? '왼쪽' : '오른쪽') + ' 방향');
+      else a = a.replace(/(왼쪽|오른쪽)\s*\d+시\s*방향$/, '$1 방향');
+      return a;
+    };
+    const what = g.type === 101 ? (sh ? '목적지' : '목적지입니다') : g.type === 1000 ? (sh ? '경유지' : '경유지입니다')
+      : g.type === 301 ? `${nm0 || '휴게소'}${sh ? '' : '입니다'}` : HJ_TOLL.has(g.type) ? `${(nm0 || '톨게이트').replace(/TG$/, ' 톨게이트')}${sh ? fee : '입니다' + fee}`
+      : th ? (sh ? `${hw && nm ? nm + ' ' : ''}${actOf(g)}` : `${nm ? nm + '에서 ' : ''}${dirOf(g)}${actOf(g)}입니다`)
+      : sh ? actOf(g) : `${actOf(g)}입니다`;
+    // 잠시 후: 바로 뒤(300m · 고속도로 400m 안)에 붙은 안내 하나를 "이어서"로 · 붙여 말한 안내는 따로 다시 말하지 않음
     const g2 = r.gs[gi + 1], gap = g2 ? g2.s - g.s : Infinity;
-    const near2 = g2 && g2.type !== 101 && (gap < 300 || (gap < 1000 && HJ_TURN.test(hjIc(g2.type))));
-    //   (2026-12-10) '이어서 …'는 '잠시 후' 안내에서만 (1km·500m·300m 앞 안내는 짧게)
-    const then = near2 && th === 0
-      ? (sh ? `, 이어서 ${cut(g2.txt)}` : gap < 300 ? ` 이어서 ${two(g2.txt) || '직진'}입니다` : `. 이어서 ${hjDistSay(Math.max(100, Math.round(gap / 100) * 100))} 뒤 ${two(g2.txt) || '직진'}입니다`) : '';
+    const join2 = th === 0 && !info && g.type !== 101 && g.type !== 1000 && g2 && gap < (hw ? 400 : 300)
+      && g2.type !== 101 && g2.type !== 1000 && g2.type !== 301 && !HJ_TOLL.has(g2.type);
+    if (join2) [0, 300, 500, 1000, 2000].forEach(v => hj.said.add(gi + 1 + ':' + v));
+    const then = join2 ? (sh ? `, 이어서 ${actOf(g2)}` : `. 이어서 ${actOf(g2)}입니다`) : '';
     // 고속도로 갈라짐: 첫 안내(1km·500m 앞)에 색깔유도선, 유도선 자료가 없으면 차로 미리
     const side = hw ? hjLaneSide(g) : '', cg = side && th && th <= 1000 ? hjCgl(r, g) : '', pre = side && !cg && th && th >= 500;
     const lane = sh ? (cg ? `, ${CGL_NM[cg]} 유도선` : pre ? `, ${side === 'L' ? '왼쪽' : '오른쪽'} 차로` : '')
       : cg ? ` ${CGL_NM[cg]} 유도선을 따라가세요` : pre ? ` ${side === 'L' ? '왼쪽' : '오른쪽'} 차로로 미리 이동하세요` : '';
-    // 🛣 회전(좌·우·유턴)은 TomTom 차로: "1, 2차로 이용하세요" (간단히: ", 1, 2차로")
+    // 🛣 회전(좌·우·유턴)은 TomTom 차로: "1, 2차로 이용하세요" (간단히: ", 1, 2차로") — 첫 안내에만
     const ln = g.lanes && th && th <= 1000 && /^(l|r|u|hl|hr)$/.test(hjIc(g.type)) ? g.lanes.use.map(i => i + 1).join(', ') + '차로' : '';
-    // 잠시 후: 바로 뒤(300m · 고속도로 400m 안)에 줄줄이 붙은 안내는 최대 3개까지 한 번에 (2026-12-09)
-    //   "잠시 후 우회전하시면 고속도로 입구입니다. 순천 방향으로 우회전하세요" · 붙여 말한 안내는 따로 다시 말하지 않음
-    if (!th && !info && g.type !== 101 && g.type !== 1000) {
-      const ch = [g];
-      for (let k = gi + 1; k < r.gs.length && ch.length < 3; k++) {
-        const x = r.gs[k];
-        if (x.type === 101 || x.type === 1000 || x.type === 301 || HJ_TOLL.has(x.type) || x.s - ch[ch.length - 1].s >= (hw ? 400 : 300)) break;
-        ch.push(x);
-      }
-      if (ch.length > 1) {
-        ch.forEach((x, j) => { if (j) [0, 300, 500, 1000, 2000].forEach(v => hj.said.add(gi + j + ':' + v)); });
-        if (sh) { hjSay('잠시 후 ' + ch.map((x, j) => (!j && hw && nm ? nm + ' ' : '') + cut(x.txt)).join(', ')); return; }
-        // (2026-12-10) 둘째부터는 앞 안내에서 몇 미터 뒤인지: "잠시 후 좌회전하신 후 120미터 후 우회전하세요" (예전 "좌회전하시면 우회전하세요")
-        const vb = t => /(좌회전|우회전|유턴|직진|진입|진출|회전|이동)$/.test(t);
-        const gapSay = d => d < 300 ? `${Math.max(10, Math.round(d / 10) * 10)}미터` : hjDistSay(d); // 붙은 안내는 300m(고속 400m) 안이라 10m 단위
-        //   셋이면 한 문장으로: "잠시 후 좌회전하신 후 140미터 후 우회전하신 뒤 260미터 후 다시 우회전하세요" (앞과 같은 방향이면 '다시')
-        let s = '잠시 후 ';
-        const tw = x => two(x.txt) || '직진';
-        ch.forEach((x, j) => {
-          const t = (!j && nm ? nm + '에서 ' : '') + tw(x), last = j === ch.length - 1;
-          const at = j ? `${gapSay(x.s - ch[j - 1].s)} 후 ` : '';
-          // 같은 방향이 이어지면 '다시', 그 다음도 같으면 '또 한 번' (우 → 다시 우 → 또 한 번 우)
-          const again = j > 0 && vb(t) && tw(x) === tw(ch[j - 1]) ? (j > 1 && tw(ch[j - 1]) === tw(ch[j - 2]) ? '또 한 번 ' : '다시 ') : '';
-          if (!last && vb(t)) s += at + again + t + (j ? '하신 뒤 ' : '하신 후 ');
-          else s += at + again + t + (vb(t) ? '하세요' : '입니다') + (last ? '' : '. ');
-        });
-        hjSay(s); return;
-      }
-    }
     hjSay((th ? `${hjDistSay(m)} 앞 ` : '잠시 후 ') + what + lane + (ln ? (sh ? ', ' + ln : ' ' + ln + ' 이용하세요') : '') + then);
   }
   // ---------- ＋/－ 한 단계씩 (자동 확대 위에 더함, 다음에도 기억) · 가운데 숫자를 누르면 자동(0) ----------
@@ -12268,6 +12257,7 @@
       if (!best || bm < best.m) best = { k: z.k, t: z.t, m: bm, inside: inside && z.k !== 'bump' };
       if (!hj.zSaid.has(z.key)) {
         hj.zSaid.add(z.key);
+        if (z.s0 <= 5 && (z.k !== 'bump' || z.s <= 5)) continue; // (2026-12-10) 경로 시작점에서 이미 안인 구역은 말하지 않음 (화면 표시는 그대로)
         if (z.k === 'bump') hjZoneSay('', true);
         else { const e = hjAt(r, Math.max(z.s0, s)); if (hjHeardOnce(hjZoneG(z), e.lat, e.lng, 250)) hjZoneSay(hjZoneTxt(z, m)); } // 🔁 들어가는 자리 250m 안에서 방금 말했으면 다시 안 함
       }
@@ -12795,6 +12785,9 @@
     const S = hj.side; if (!S || S.r !== r || S.done) return;
     if (now - S.t0 > 15000 || hj.s > 60 || (f.dev || 0) > 12) { S.done = true; return; }
     if (!b || f.acc > 10 || b.d > 40) return;
+    // (2026-12-10) 서 있을 때(3km/h 안)는 보지 않음: 주차된 차는 방향이 틀려도 그대로 안내 (단지 안에서 유턴 경로로 바꾸던 것)
+    //   천천히 움직이기 시작하면 그때부터 봄 · 실제로 반대로 달리면 hjWrongWay가 다시 찾음
+    if ((f.dev || 0) < 3) return;
     const a = hjAt(r, b.s), rad = a.hd * Math.PI / 180, dx = (f.lng - a.lng) * r.kx, dy = (f.lat - a.lat) * r.ky;
     S.v.push(Math.sin(rad) * dy - Math.cos(rad) * dx); // + 왼쪽 · - 오른쪽 (m)
     if (S.v.length < 3) return;
@@ -14499,7 +14492,9 @@
       v = `<b>${fmtMin(d.min)}</b> <span class="age">${age}</span>${shown.busy ? '' : `<button class="car-re" data-carre="${esc(k)}" aria-label="이 구간 새로고침">↻</button>`}${tg}`
         + `<span class="rd">${kmTxt(d.km)} · ${d.toll ? `통행료 ${d.toll.toLocaleString()}원` : '통행료 없음'}</span>${d.roads && d.roads.length ? `<span class="rd">${esc(d.roads.join(' → '))}</span>` : ''}`;
     }
-    return `<div class="ord-leg"><span class="car-ic">🚗</span><div class="v">${v}</div>${k ? mapLinks('car', a, b) : ''}</div>${more}`;
+    // (2026-12-10) 버튼은 [경로 안내] 하나: 이 구간 출발지 → 도착지 길찾기 화면 [자동차] (빙구네비 안내 중이면 [빙구네비로 바로 안내])
+    const go = !k ? '' : `<div class="ord-as rs-go">${hjGuidingNow() ? hjBtn(b) : rtGoBtn(b, false, a)}</div>`;
+    return `<div class="ord-leg"><span class="car-ic">🚗</span><div class="v">${v}</div>${go}</div>${more}`;
   }
   const lineName = s => s.replace(/^수도권\s*/, '');
   // 지하철 노선 색 (모르는 노선은 파랑). 위에서부터 먼저 맞는 것: 신분당선은 '분당'보다 먼저 봐야 수인분당선 색이 안 됨
@@ -16908,7 +16903,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-247'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1209-250'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
