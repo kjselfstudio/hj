@@ -1722,6 +1722,10 @@
   .hj-poi button .n { flex: 1; min-width: 0; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hj-poi button em { flex: none; font-style: normal; font-size: 12px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: #22b35a; }
   .hj-poi button em.zero { background: #e5484d; }
+  /* (1210-278) 충전소: 출력별 빈 자리 [350kW 4/5] [200kW 3/3] · 칸이 좁으면 다음 줄로 */
+  .hj-poi button .lk { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0 1px; }
+  .hj-poi button .lk em { font-size: 11px; padding: 1px 5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .hj-poi button .l3.in { margin-left: auto; white-space: nowrap; } /* 도착 시각을 거리 옆으로 (휴게소는 주유 로고 때문에 아래 줄 그대로) */
   /* ⛽ 휴게소 주유 브랜드 로고 · 알뜰 · LPG */
   .hj-poi button .hj-oils { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; flex: none; text-shadow: none; }
   .hj-poi button .hj-oil { display: block; height: 15px; width: auto; max-width: 58px; padding: 2px 4px; border-radius: 5px; background: #fff; object-fit: contain; box-sizing: content-box; }
