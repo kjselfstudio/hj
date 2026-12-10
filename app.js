@@ -3280,7 +3280,7 @@
     }
     if (jam.quotaUntil > Date.now()) line += ` · <span class="warn">⚠ 교통정보 한도 초과${itsK.dead ? ' (메인·백업 키 모두)' : ''} · ${hhmm(jam.quotaUntil)}에 다시 시도</span>`;
     else if (itsKeyNote()) line += ` · <span class="muted">${itsKeyNote()}</span>`;
-    if (jamSrcSet === 'kakao' && kkOver()) line += ` · <span class="muted">오늘 카카오 길찾기 한도를 다 써서 ${kkApp() ? '카카오내비로 받아요(조금 느려요)' : 'ITS로 받아요'}</span>`;
+    if (jamSrcSet === 'kakao' && !kkApp() && kkOver()) line += ` · <span class="muted">오늘 카카오 길찾기 한도를 다 써서 ITS로 받아요</span>`; // (앱은 카카오내비로 받고 위에 '· 카카오내비'로 보임)
     return `<b>🚦 고속도로 정체</b> · 광주까지 전체 경로<br>${head}<br>${line}`;
   }
   function jamStopPlayer() { if (jam.player) { jam.player.handle.destroy(); jam.player.box.innerHTML = ''; jam.player = null; } }
