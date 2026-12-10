@@ -8866,12 +8866,14 @@
   // 카드 아래 한 줄: 🚗 [카카오][네이버][티맵]  (띄고) [네이버대중교통] / 🚌 [카카오]  (띄고) [네이버대중교통]
   // 대중교통 구간의 카카오 버튼은 '카카오대중교통' (네이버대중교통과 이름을 맞춤)
   // 길찾기 버튼: ⚙ 설정 '🧭 길찾기 버튼'에서 켜 둔 앱만
+  // (2026-12-10) 자동차 [카카오][네이버][티맵] 글자 앞에 경로 칸과 같은 회사 그림
+  const appIc = s => { try { return srcIc([s]); } catch { return ''; } };
   const mapLinks = (kind, a, b) => {
     const car = kind === 'car', h = [];
     if (car) h.push(hjBtn(b)); // 🧭 빙구네비: 늘 맨 앞 (지금 내 위치에서 b로)
-    if (navOn(car ? 'kakao' : 'kakaobus')) h.push(`<a class="ord-a ka" href="${kakaoLink(kind, a, b)}" target="_blank" rel="noopener">${car ? '카카오' : '카카오대중교통'}</a>`);
-    if (car && navOn('naver')) h.push(`<a class="ord-a nv" href="${esc(naverLink('car', a, b))}">네이버</a>`);
-    if (car && navOn('tmap')) h.push(`<a class="ord-a tm" href="${esc(tmapLink(a, b))}">티맵</a>`);
+    if (navOn(car ? 'kakao' : 'kakaobus')) h.push(`<a class="ord-a ka${car ? ' aic' : ''}" href="${kakaoLink(kind, a, b)}" target="_blank" rel="noopener">${car ? appIc('kakao') + '카카오' : '카카오대중교통'}</a>`);
+    if (car && navOn('naver')) h.push(`<a class="ord-a nv aic" href="${esc(naverLink('car', a, b))}">${appIc('naver')}네이버</a>`);
+    if (car && navOn('tmap')) h.push(`<a class="ord-a tm aic" href="${esc(tmapLink(a, b))}">${appIc('tmap')}티맵</a>`);
     if (navOn('naverbus')) h.push(`<a class="ord-a nv pub" href="${esc(naverLink('bus', a, b))}">네이버대중교통</a>`);
     return `<div class="ord-as">${h.join('')}</div>`;
   };
@@ -9102,7 +9104,8 @@
   }
   // 경로 출처 표시 (TMAP · 카카오): 같은 경로면 둘 다. 지도 길찾기 탭 · 빙구네비 경로 카드
   const SRC_IC = {
-    kakao: '<svg class="src-ic" viewBox="0 0 16 16" aria-label="카카오"><rect width="16" height="16" rx="4" fill="#fee500"/><path d="M8 3.7c-2.8 0-5 1.7-5 3.9 0 1.4.9 2.6 2.3 3.3l-.5 2 2.3-1.5.9.1c2.8 0 5-1.7 5-3.9S10.8 3.7 8 3.7z" fill="#3a1d1d"/></svg>',
+    // (2026-12-10) 카카오: 말풍선(카카오톡 모양) → 노란 바탕 검은 내비 화살표 (경로는 카카오내비 길찾기)
+    kakao: '<svg class="src-ic" viewBox="0 0 16 16" aria-label="카카오"><rect width="16" height="16" rx="4" fill="#fee500"/><path d="M8 2.9 12.6 12.8 8 10.5 3.4 12.8z" fill="#1b1b1b" stroke="#1b1b1b" stroke-width=".8" stroke-linejoin="round"/></svg>',
     tmap: '<svg class="src-ic" viewBox="0 0 16 16" aria-label="TMAP"><defs><linearGradient id="srcTmG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff2d78"/><stop offset=".55" stop-color="#8a3ffc"/><stop offset="1" stop-color="#2f7bff"/></linearGradient></defs><rect width="16" height="16" rx="4" fill="url(#srcTmG)"/><path d="M3.8 4.2h8.4v2.3H9.3V12.4H6.7V6.5H3.8z" fill="#fff"/></svg>',
     naver: '<svg class="src-ic" viewBox="0 0 16 16" aria-label="네이버"><rect width="16" height="16" rx="4" fill="#03c75a"/><path d="M4.3 4h2.6l2.3 3.5V4h2.5v8H9.1L6.8 8.5V12H4.3z" fill="#fff"/></svg>',
   };
@@ -16903,7 +16906,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-250'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1209-251'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

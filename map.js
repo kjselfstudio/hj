@@ -3702,7 +3702,8 @@
       const tb = `<div class="rt-tb">${vis.map((y, i) => `<button data-rs="${i}" class="${i === d.sel ? 'on' : ''}"><b>${sic(y)}${escH(y.tag)}</b>${rc(y)}<span>${rtFm(y.min)}</span><small>${car ? fmtKm(y.km) + 'km' : rtDist(y.m)}</small></button>`).join('')}</div>`
         + (d.list.note ? `<div class="ln"><small>${escH(d.list.note)}</small></div>` : '')
         + (car && d.list.bt && nk && nk.basisTxt ? `<div class="pc-basis">${escH(nk.basisTxt(d.list.bt, d.list.tt))}</div>` : '') + more;
-      if (car) bd = rtCarRows(d, vis, sic, nk) + (d.list.note ? `<div class="ln"><small>${escH(d.list.note)}</small></div>` : '')
+      // (2026-12-10) 'TMAP 최소시간은 추천과 같은 길 …' 줄은 뺌 (같은 길은 칸의 회사 그림·N사 추천으로 보임)
+      if (car) bd = rtCarRows(d, vis, sic, nk)
         + (d.list.bt && nk && nk.basisTxt ? `<div class="pc-basis">${escH(nk.basisTxt(d.list.bt, d.list.tt))}</div>` : '') + more
         + `<div class="ln">${rtFm(x.min)} <small>· ${fmtKm(x.km)}km · ${x.toll ? `통행료 ${Number(x.toll).toLocaleString()}원` : '통행료 없음'} · ${rtArr(x.min)}</small></div>`
         + (nk && nk.carLinks ? nk.carLinks(rt.a, rt.b) : '');
