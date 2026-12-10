@@ -15132,11 +15132,19 @@
   const IC_TP = { 1: '지선', 2: '간선', 3: '좌석', 4: '광역', 5: '공항', 6: '마을', 7: '순환', 8: '급행' };
   const icId = v => { const m = String(v || '').match(/^ICB3(\d{8})$/); return m ? '1' + m[1] : ''; };
   async function icGet(path, q) {
-    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 12000); let x;
+    let x;
+    // 📱 앱 2.7부터: 인천시 버스 서버가 Cloudflare 중계 서버를 막아서(HTTP 에러 04) 휴대폰이 직접 물음 (키는 APK 안에서 붙임)
+    if (window.__hjApp && typeof window.__hjApp.icGet === 'function') {
+      const m = await window.__hjApp.icGet(path, q);
+      if (!m || !m.body) throw new Error(m && m.err === 'timeout' ? '응답이 없어요' : '인천 버스정보 오류');
+      x = new DOMParser().parseFromString(m.body, 'text/xml');
+    } else {
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 12000);
     try {
       const r = await fetch(`${IC_API}${path}?serviceKey=${encodeURIComponent(taKey())}${q}`, { headers: { Accept: 'application/xml' }, signal: ac.signal });
       x = new DOMParser().parseFromString(await r.text(), 'text/xml');
     } catch (e) { throw new Error(e.name === 'AbortError' ? '응답이 없어요' : '인터넷 연결을 확인해 주세요'); } finally { clearTimeout(tm); }
+    }
     const rc = x.querySelector('msgHeader > resultCode'); if (!rc) throw new Error('인천 버스정보 오류');
     if (rc.textContent.trim() !== '0') return []; // 자료 없음
     return [...x.querySelectorAll('msgBody > itemList')].map(it => { const o = {}; for (const c of it.children) o[c.tagName] = c.textContent.trim(); return o; });
@@ -17044,7 +17052,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-278'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-279'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
