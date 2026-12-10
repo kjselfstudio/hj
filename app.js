@@ -13606,22 +13606,38 @@
     const base = HJ_OPTS.map((o, oi) => o.more ? -1 : oi).filter(i => i >= 0); // 무료 도로는 [더 보기]에서
     // (1210-266) 카카오 경로가 오면 바로 카드부터 보여 줌 → TMAP·네이버는 오는 대로 카카오로 맞춰서 덧붙임 (전에는 셋 다 + 맞추기까지 기다려 오래 걸렸음)
     const pT = ext(tmOk('car'), () => tmCarRt(f, d, ah), 'tmap'), pN = ext(nvOk(), () => nvCarRt(f, d), 'naver');
-    const res = await knSettled(f, d, base);
-    if (run !== hj.run || !hj.picking) return;
-    const list = []; let err = '';
-    res.forEach((x, k) => {
+    // (1210-267) 카카오 '추천'만 먼저 받아 바로 카드로 → 최단 시간·최단 거리는 같이 요청해 두고 오는 대로 덧붙임
+    //   (전에는 세 종류를 다 받을 때까지 기다려서 10초 넘게 걸렸음 · 같이 요청이 안 되면 추천 뒤에 한 번 더)
+    const b0 = base.filter(oi => HJ_OPTS[oi].id === 'rec'), b1 = base.filter(oi => HJ_OPTS[oi].id !== 'rec');
+    const first = b0.length ? b0 : base, rest = b0.length ? b1 : [];
+    const pR0 = rest.length ? knSettled(f, d, rest) : Promise.resolve([]);
+    let err = '';
+    const addK = (list, res, ois) => res.forEach((x, k) => {
       if (x.status !== 'fulfilled') { err = err || (x.reason && x.reason.message) || '경로를 받지 못했어요'; return; }
-      const { r, j } = x.value;
+      const { j } = x.value;
       const r0 = (j.routes || [])[0]; if (r0 && (r0.result_code !== 0 || !r0.summary)) err = err || r0.result_msg || '';
-      hjPkAddKk(list, j, base[k]);
+      hjPkAddKk(list, j, ois[k]);
     });
+    const res = await knSettled(f, d, first);
+    if (run !== hj.run || !hj.picking) return;
+    const list = [];
+    addK(list, res, first);
+    const pR = pR0.then(r => r.length && r.every(x => x.status !== 'fulfilled') ? knSettled(f, d, rest) : r, () => knSettled(f, d, rest));
+    let restDone = false;
+    if (!list.length && rest.length) { addK(list, await pR, rest); restDone = true; if (run !== hj.run || !hj.picking) return; } // 추천을 못 받으면 나머지라도
     pk.busy = false;
     if (!list.length) { // 카카오가 못 찾으면 TMAP·네이버도 카카오로 맞출 수 없음
       pk.err = err || '경로를 찾지 못했어요'; hjPaint(); return;
     }
-    pk.all = list; pk.more = ''; pk.list = null; pk.srcOn = false; pk.xWait = true;
+    pk.all = list; pk.more = ''; pk.list = null; pk.srcOn = false; pk.xWait = true; pk.kWait = !!(rest.length && !restDone);
     const want = store.str('hj.opt', 'rec');
     hjPkView(pk, want); hjPkLabs(pk);
+    if (pk.kWait) pR.then(r => {
+      if (run !== hj.run || !hj.picking || hj.pk !== pk) return;
+      addK(pk.all, r, rest); pk.kWait = false;
+      hjPkView(pk, !pk.touched ? want : null); hjPkLabs(pk);
+      pk.key = ''; pk.fit = true; hjPickDraw(); hjPaint();
+    }).catch(() => { pk.kWait = false; hjPaint(); });
     // TMAP·네이버 추천: 오는 대로 → 같은 길이면 그 카드에 표시만 붙이고(안내는 그 카드 것), 다르면 카카오가 그 길로 갈 때 시간·통행료로 바꿔 따로 카드
     Promise.all([pT, pN]).then(async ([T, N]) => {
       if (run !== hj.run || !hj.picking || hj.pk !== pk) return;
@@ -13904,7 +13920,7 @@
         const kr = hjKvRef(pk), R = kr && kr.R, rdK = R ? hjMainRoads(R) : [];
         html += `<button type="button" class="hj-pkkv" data-hjb="pkkv"><b class="no">${KV_SVG}</b><span class="a">${R ? `<span class="t">${esc(fmtMin(R.dur / 60))}</span><span class="m">${hjDistTxt(R.dist)} · ${R.toll ? '통행료 ' + R.toll.toLocaleString() + '원' : '통행료 없음'} · ${hjClock(R.dur)} 도착</span>${rdK.length ? `<span class="rd">🛣 ${rdK.map(n => esc(hjRoadShort(n))).join(' → ')}</span>` : ''}` : '<span class="t">카카오내비 화면</span><span class="m">카카오가 찾은 추천 길</span>'}</span><span class="tg"><i>카카오 실시간</i></span></button>`;
       }
-      if (pk.xWait) html += '<div class="hj-pkmore wait">TMAP · 네이버 길 맞추는 중…</div>';
+      if (pk.kWait || pk.xWait) html += '<div class="hj-pkmore wait">' + (pk.kWait ? '다른 경로 받는 중…' : 'TMAP · 네이버 길 맞추는 중…') + '</div>';
       if (pk.basis) html += `<div class="hj-pkbasis">${esc(rtBasisTxt(pk.basis.bt, pk.basis.tt))}</div>`; // 시간·통행료 기준 회사
       // [더 보기]: 무료 도로 · TMAP 최소 시간 · 네이버 빠른 길 (누를 때만 받음)
       const hid = pk.all ? pk.all.length - pk.list.length : 0;
@@ -17024,7 +17040,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-266'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-267'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
