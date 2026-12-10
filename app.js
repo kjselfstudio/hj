@@ -10078,15 +10078,93 @@
   function hjHeardAdd(g, lat, lng) { hjHeard.push({ g, lat, lng, at: Date.now() }); if (hjHeard.length > 80) hjHeard.shift(); }
   function hjHeardOnce(g, lat, lng, rad) { if (!isFinite(lat) || !isFinite(lng)) return true; if (hjHeardHas(g, lat, lng, rad)) return false; hjHeardAdd(g, lat, lng); return true; }
   function hjSpdWhat(nx) {
+    if (nx.say) return nx.say;
     const zn = nx.zone ? `${HJ_ZONE[nx.zone]}보호구역, ` : '', lim = nx.lim ? `제한 속도 ${nx.lim}` : '';
     return nx.t === 'm' ? `${nx.bo ? '이동식 단속부스' : '이동식 단속'} 지점입니다` : nx.t === 'k' ? `구간 단속 시작, 제한 속도 ${nx.lim}${nx.total ? `, 구간 ${hjDistSay(Math.round(nx.total / 100) * 100)}` : ''}입니다` : nx.t === 'e' ? '구간 단속 종료 지점입니다' : nx.t === 'g' ? `${zn}신호 단속${lim ? ', ' + lim : ''}입니다` : `${zn}${nx.t === 'b' ? '신호 과속' : '과속'} 단속${lim ? ', ' + lim : ''}입니다`;
+  }
+  // ---------- 🚨 카카오내비 안전운행 (빙구네비 앱 1.2 이상 · 2026-12-10) ----------
+  //   앱(APK)이 카카오내비 SDK '안전운행 모드'로 받은 단속카메라·구간단속을 글자·말로 알림.
+  //   지도에는 그리지 않음 (카카오 조건). 소식이 오는 동안(6초 안)은 경찰청 고정 카메라 알림을 쉬고,
+  //   📸 광주 이동식 · 🚨 내 카메라는 그대로. 앱이 아니거나 카카오가 안 되면 예전처럼 경찰청 자료로.
+  const HJ_KN_T = {
+    SpeedViolationCamera: 's', BoxedSpeedViolationCamera: 's', SpeedViolationBackwardCamera: 's', BuslaneAndSpeedViolationCamera: 's', LaneAndSpeedViolationCamera: 's',
+    SignalViolationCamera: 'g', SignalAndSpeedViolationCamera: 'b', SignalAndSpeedViolationBackwardCamera: 'b', MovableSpeedViolationCamera: 'm',
+    BuslaneViolationCamera: 'x', ShoulderLaneViolationCamera: 'x', CutInViolationCamera: 'x', DrivingLaneViolationCamera: 'x', SeatBeltViolationCamera: 'x', CargoViolationCamera: 'x', OverloadViolationCamera: 'x', ViolationCamera: 'x',
+  };
+  const HJ_KN_X = { BuslaneViolationCamera: '버스 전용 차로 단속', ShoulderLaneViolationCamera: '갓길 단속', CutInViolationCamera: '끼어들기 단속', DrivingLaneViolationCamera: '지정 차로 단속', SeatBeltViolationCamera: '안전띠 단속', CargoViolationCamera: '적재 불량 단속', OverloadViolationCamera: '과적 단속', ViolationCamera: '단속 카메라' };
+  const hjKnType = c => HJ_KN_T[c] || (/^SpeedViolationSectionIn/.test(c) ? 'k' : /^SpeedViolationSectionOut/.test(c) ? 'e' : '');
+  const hjKn = { on: 0, prev: new Map(), said: new Map(), sec: null, secAt: 0, secWarn: 0, kAt: 0 };
+  function hjKnLive() { const k = window.__hjApp && window.__hjApp.kn; return !!(k && k.st === 'run' && Array.isArray(k.list) && Date.now() - k.at < 6000); }
+  // 🛡 안전운전 아래 글자: 카카오 연결 상태 (앱 1.2 이상에서만 · 안 되면 왜 안 되는지)
+  function hjKnNote() {
+    const k = window.__hjApp && window.__hjApp.kn; if (!k) return '';
+    return k.st === 'init' ? '카카오 단속 정보 연결 중… (그동안 경찰청 자료로)'
+      : k.st === 'err' ? `카카오 단속 정보 못 받음 (${k.code || '?'}${k.msg ? ' · ' + String(k.msg).slice(0, 40) : ''}) · 경찰청 자료로 알려 줘요`
+      : k.st === 'noloc' ? '카카오 단속 정보: 위치 권한이 없어요 · 경찰청 자료로 알려 줘요'
+      : k.st === 'nokey' ? '카카오 단속 정보: 앱에 키가 없어요 · 경찰청 자료로 알려 줘요'
+      : k.st === 'run' ? '카카오 단속 정보 기다리는 중… (그동안 경찰청 자료로)' : '';
+  }
+  // 앱에 '켜 둬' (10초마다) · 앱은 45초 동안 안 오면 저절로 끔
+  function hjKnPing() { const A = window.__hjApp; if (!A || !A.knOn) return; const now = Date.now(); if (now - hjKn.on > 10000) { hjKn.on = now; A.knOn(true); } }
+  function hjKnItem(x, t) {
+    const back = /Backward/.test(x.c) ? '후면 ' : '', lim = x.lim > 0 ? x.lim : 0;
+    const name = t === 'x' ? HJ_KN_X[x.c] || '단속 카메라' : back + (t === 'm' ? '이동식 단속' : HJ_SPDN[t]) + (lim && t !== 'e' ? ' ' + lim : '');
+    const say = t === 'x' ? `${HJ_KN_X[x.c] || '단속 카메라'}입니다` : t === 'm' ? `이동식 단속${lim ? ', 제한 속도 ' + lim : ''}입니다` : back && (t === 's' || t === 'b') ? `후면 ${t === 'b' ? '신호 과속' : '과속'} 단속${lim ? ', 제한 속도 ' + lim : ''}입니다` : '';
+    return { k: 'spd', kn: true, key: 'kn:' + x.id, t, lim, len: 0, zone: 0, hw: false, s: 0, lat: x.lat, lng: x.lng, name, say, pic: t === 'g' ? '🚦' : t === 'k' || t === 'e' ? '⏱' : t === 'm' ? '📸' : '🚨' };
+  }
+  // GPS마다: 카카오가 알려 준 앞 카메라 · 구간단속 (hjSpdTick · hjSafeTick 안에서)
+  function hjKnTick(v, hw) {
+    const k = window.__hjApp.kn, now = Date.now(), prev = hjKn.prev, np = new Map();
+    let best = null, sx = null;
+    for (const x of k.list) {
+      if (!x || x.d == null) continue;
+      const p = prev.get(x.id); np.set(x.id, x.d);
+      if (x.k === 'sec' && !x.p && (x.avg > 0 || x.rt > 0 || /^SpeedViolationSection(Half)?$/.test(x.c))) { if (!sx || x.d < sx.d) sx = x; continue; }
+      const t = hjKnType(x.c);
+      if (!t || x.p || x.d > 1500 || (p != null && x.d > p + 5)) continue; // 지난 것 · 멀어지는 것(뒤쪽)은 뺌
+      if (t === 'm' && !hjMobOn) continue;
+      if (t === 'e' && !sx && !(hj.sec && hj.sec.kn)) continue;
+      if (!best || x.d < best.x.d) best = { x, t };
+    }
+    hjKn.prev = np;
+    // ⏱ 구간단속 (카카오가 평균 속도 · 남은 거리 · 남은 시간을 줌)
+    if (sx) {
+      const lim = sx.lim || (hjKn.sec && hjKn.sec.lim) || 0;
+      if (!hjKn.sec && now - hjKn.kAt > 180000 && hjHeardOnce('ck', sx.lat, sx.lng, 100)) hjSpdSay(`구간 단속 시작${lim ? `, 제한 속도 ${lim}` : ''}입니다`);
+      hjKn.sec = { kn: true, key: 'kn:sec', lim, avg: sx.avg || 0, left: sx.rd != null ? sx.rd : null, need: sx.rt > 0 && sx.rd > 0 ? sx.rd / sx.rt * 3.6 : 0 };
+      hjKn.secAt = now; hj.sec = hjKn.sec;
+      if (lim) {
+        hj.limNow = hj.limNow ? Math.min(hj.limNow, lim) : lim;
+        if (hjOverOk(hjKn.sec.avg, lim) && hjKn.sec.avg < 200 && now - hjKn.secWarn > 60000) { hjKn.secWarn = now; hjBeep(); hjSpdSay(`구간 평균 속도 ${Math.round(hjKn.sec.avg)}킬로미터, 속도를 줄이세요`); }
+      }
+    } else if (hjKn.sec && now - hjKn.secAt > 3000) { // 구간이 끝남 (3초 넘게 안 보임)
+      const a = hjKn.sec.avg; hjKn.sec = null; if (hj.sec && hj.sec.kn) hj.sec = null;
+      hjSpdSay(`구간 단속이 끝났습니다${a > 5 && a < 200 ? `. 평균 속도 ${Math.round(a)}킬로미터입니다` : ''}`);
+    } else if (hjKn.sec) hj.sec = hjKn.sec;
+    // 🚨 앞 카메라: 설정 '안내 시점'대로 한 번 (또는 두 번)
+    if (best) {
+      const nx = hjKnItem(best.x, best.t), m = best.x.d, th = hjCamTh(hw), th2 = hjCamTh2(hw);
+      if (m <= th) {
+        if (!hj.camNow || m < hj.camNow.m) hj.camNow = { x: nx, m };
+        if (nx.lim && nx.t !== 'e') hj.limNow = hj.limNow ? Math.min(hj.limNow, nx.lim) : nx.lim;
+        const sd = hjKn.said.get(nx.key), sd2 = hjKn.said.get(nx.key + ':2');
+        if ((!sd || now - sd > 600000) && m > 25) {
+          hjKn.said.set(nx.key, now); if (m <= th2 + 150) hjKn.said.set(nx.key + ':2', now);
+          if (nx.t === 'k') hjKn.kAt = now;
+          if (hjHeardOnce(hjCamG(nx.t), nx.lat, nx.lng, 60)) hjSpdSay(`${hjDistSay(Math.max(50, Math.round(m / 50) * 50))} 앞 ${hjSpdWhat(nx)}`);
+        } else if (hjCamAt === 'd' && m <= th2 && m > 25 && sd && (!sd2 || sd2 < sd)) { hjKn.said.set(nx.key + ':2', now); hjSpdSay(`${hjDistSay(Math.max(50, Math.round(m / 50) * 50))} 앞 ${hjSpdWhat(nx)}`); }
+      }
+    }
+    for (const [k2, t2] of hjKn.said) if (now - t2 > 900000) hjKn.said.delete(k2);
   }
   // GPS마다(터널 추정 중에도): 앞 카메라 알림 · 과속 경고 · 구간단속 평균 속도
   function hjSpdTick() {
     hj.camNow = null; hj.limNow = 0;
     const r = hj.r;
     if (!r || hj.arrived || hjSpdMode === '0') { hj.sec = null; return; }
-    const now = Date.now(), v = hjNowV(), list = hjSpdList(), hw = hjOnHw();
+    hjKnPing();
+    const kn = hjKnLive(); if (!kn && hj.sec && hj.sec.kn) hj.sec = null;
+    const now = Date.now(), v = hjNowV(), list = kn ? hjSpdList().filter(x => x.my || x.t === 'm') : hjSpdList(), hw = hjOnHw();
     // 구간단속 시작점을 지남 → 구간 시작 (다시 찾은 경로에서도 같은 카메라면 다시 시작하지 않음)
     for (const x of list) {
       if (x.t !== 'k' || !x.total || hj.secDone.has(x.key) || x.s > hj.s + 10 || x.s < hj.s - 500) continue;
@@ -10095,7 +10173,7 @@
       hj.sec = { key: x.key, lim: x.lim, total: x.total, done: past, base: 0, r: hj.r, s0: x.s, t0: now - past / Math.max(10, v || x.lim) * 3600, warnAt: 0, avg: 0 };
       if (!hj.spdSaid.has(x.key)) { hj.spdSaid.add(x.key); if (hjHeardOnce('ck', x.lat, x.lng, 100)) hjSpdSay(`구간 단속 시작, 제한 속도 ${x.lim}입니다`); }
     }
-    const sec = hj.sec;
+    const sec = hj.sec && !hj.sec.kn ? hj.sec : null; // 카카오 구간단속은 hjKnTick이 맡음
     if (sec) {
       // 지나온 거리 = 이 경로 위에서 간 거리 (경로를 다시 찾으면 그때까지 간 거리에 이어서)
       if (sec.r !== hj.r) { sec.base = sec.done; sec.r = hj.r; sec.s0 = hj.s; }
@@ -10127,10 +10205,11 @@
         }
       }
     }
+    if (kn) hjKnTick(v, hw);
     // 과속: 지금 속도가 제한 속도를 설정만큼 넘으면 빨간 속도 + 삑 (카메라마다·구간마다 한 번 말로)
     hj.over = !!(hj.limNow && v != null && hjOverOk(v, hj.limNow));
     if (hj.over) {
-      const k = hj.camNow ? hj.camNow.x.key : sec ? sec.key + ':v' : '';
+      const k = hj.camNow ? hj.camNow.x.key : hj.sec ? hj.sec.key + ':v' : '';
       if (k && !hj.overSaid.has(k)) { hj.overSaid.add(k); hjBeep(); hjSpdSay('속도를 줄이세요'); }
     }
   }
@@ -10161,6 +10240,8 @@
     hj.camNow = null; hj.limNow = 0;
     const S = hj.sf;
     if (!S || hjSpdMode === '0' || hjSafeRest()) { hj.sec = null; hj.over = false; return; }
+    hjKnPing();
+    const kn = hjKnLive(); if (!kn && hj.sec && hj.sec.kn) hj.sec = null;
     const all = camAll();
     if (!all) { camLoad().then(() => { if (hj.safe) hjPaint(); }, () => {}); hj.over = false; return; }
     const now = Date.now(), v = hjNowV(), hw = hjAvg() >= 60;
@@ -10175,7 +10256,7 @@
       }
     };
     // 구간단속 중: 평균 속도 · 남은 거리 · 몇 이하로
-    const sec = hj.sec;
+    const sec = hj.sec && !hj.sec.kn ? hj.sec : null; // 카카오 구간단속은 hjKnTick이 맡음
     if (sec) {
       sec.done = S.odo - sec.odo0;
       const el = (now - sec.t0) / 1000, left = sec.total - sec.done;
@@ -10193,6 +10274,7 @@
       let best = null;
       for (const c of all) {
         if (Math.abs(c.lat - f.lat) > dLat || Math.abs(c.lng - f.lng) > dLng || !camOk(c)) continue;
+        if (kn && !c.my && c.t !== 'm') continue; // 카카오가 알려 주는 동안 경찰청 고정 카메라는 쉼
         const dx = (c.lng - f.lng) * kx, dy = (c.lat - f.lat) * ky;
         const al = dx * sn + dy * cs, lt = dx * cs - dy * sn; // 앞(+) · 오른쪽(+)
         const key = `p:${Math.round(c.lat * 1e5)},${Math.round(c.lng * 1e5)},${c.t}`;
@@ -10220,6 +10302,7 @@
         else if (hjCamAt === 'd' && m <= th2 && m > 25 && sd && (!sd2 || sd2 < sd)) { S.said.set(nx.key + ':2', now); hjSpdSay(`${hjDistSay(Math.max(50, Math.round(m / 50) * 50))} 앞 ${hjSpdWhat(nx)}`); } // '두 번': 가까이에서 한 번 더
       }
     }
+    if (kn) hjKnTick(v, hw);
     hj.over = !!(hj.limNow && v != null && hjOverOk(v, hj.limNow));
     if (hj.over) {
       const k = hj.camNow ? hj.camNow.x.key : hj.sec ? hj.sec.key + ':v' : '', sd = k && S.said.get(k + ':o');
@@ -11385,7 +11468,7 @@
     else if (hj.safe) { // 🛡 안전운전: 위에는 바로 앞 카메라, 없으면 안전운전 중
       const cx = hj.camNow && hj.camNow.x;
       icSet('safe', HJ_SHIELD); dt.textContent = cx ? hjDistTxt(hj.camNow.m) : '';
-      tx.innerHTML = cx ? `${esc(cx.name)}<small>앞쪽 단속카메라</small>` : `안전운전 중<small>${hjSpdMode === '0' ? '단속카메라 알림이 꺼져 있어요 (설정)' : !window.CAM_DATA ? '단속카메라 자료 받는 중…' : '경로 없이 앞쪽 단속카메라를 알려 줘요'}</small>`;
+      tx.innerHTML = cx ? `${esc(cx.name)}<small>앞쪽 단속카메라</small>` : `안전운전 중<small>${hjSpdMode === '0' ? '단속카메라 알림이 꺼져 있어요 (설정)' : hjKnLive() ? '카카오내비 단속 정보로 알려 줘요' : hjKnNote() || (!window.CAM_DATA ? '단속카메라 자료 받는 중…' : '경로 없이 앞쪽 단속카메라를 알려 줘요')}</small>`;
       q('.hj-brand').textContent = '빙구네비 · 안전운전'; q('.hj-eta b').textContent = '안전운전 중'; q('.hj-left').textContent = '목적지는 🔍로 찾아요';
     }
     else if (hj.arrived) { icSet('arr', '🏁'); dt.textContent = ''; tx.innerHTML = `도착했어요<small>${esc(hj.dest.q || '')}</small>`; }
@@ -11434,7 +11517,7 @@
     vc.hidden = vs == null; if (vs != null) vc.textContent = `📍 경유 ${hj.via.q} · ${hjDistTxt(Math.max(0, vs))} · ${hjEtaAt(r.viaS)}`;
     const sc = q('.hj-chip.sec'), sec = hj.sec;
     sc.hidden = !sec; sc.classList.toggle('over', !!(sec && sec.avg > sec.lim));
-    if (sec) sc.textContent = `⏱ 구간단속 ${sec.lim} · 평균 ${Math.round(sec.avg)} · 남은 ${hjDistTxt(Math.max(0, sec.left || 0))}${sec.avg > sec.lim && sec.need > 0 && sec.need < sec.lim ? ` · ${Math.floor(sec.need)} 이하로` : ''}`;
+    if (sec) sc.textContent = `⏱ 구간단속 ${sec.lim} · 평균 ${Math.round(sec.avg)}${sec.left != null ? ` · 남은 ${hjDistTxt(Math.max(0, sec.left))}` : ''}${sec.avg > sec.lim && sec.need > 0 && sec.need < sec.lim ? ` · ${Math.floor(sec.need)} 이하로` : ''}`;
     const dr = q('.hj-chip.dr'); dr.hidden = !hj.dr; if (hj.dr) dr.textContent = `🚇 GPS 끊김 · 평균 ${Math.round(hj.dr.v)}km/h로 위치 계산 중`;
     // 🎥 녹화 중 표시: 녹화가 시작될 때(안내 화면을 열 때 이미 녹화 중이면 그때) 3초만 · 그 뒤는 블박 버튼의 빨간 점
     const rec = q('.hj-chip.rec'), on = !!bb.seg && hj.bbOn;
@@ -17035,7 +17118,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-255'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-256'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
