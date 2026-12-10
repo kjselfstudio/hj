@@ -10095,7 +10095,16 @@
   const hjKnType = c => HJ_KN_T[c] || (/^SpeedViolationSectionIn/.test(c) ? 'k' : /^SpeedViolationSectionOut/.test(c) ? 'e' : '');
   const hjKn = { on: 0, prev: new Map(), said: new Map(), sec: null, secAt: 0, secWarn: 0, kAt: 0 };
   function hjKnLive() { const k = window.__hjApp && window.__hjApp.kn; return !!(k && k.st === 'run' && Array.isArray(k.list) && Date.now() - k.at < 6000); }
-  // 🛡 안전운전 아래 글자: 카카오 연결 상태 (앱 1.2 이상에서만 · 안 되면 왜 안 되는지)
+  // 🛡 안전운전 맨 아래 줄: 카카오 연결 상태 짧게 (앱 안에서만 · 크롬에서는 안 보임)
+  function hjKnShort() {
+    const A = window.__hjApp; if (!A) return '';
+    if (!A.knOn) return '앱을 1.2로 업데이트하면 카카오 단속 정보';
+    if (hjKnLive()) return '카카오 단속 정보 받는 중';
+    const k = A.kn;
+    return !k ? '카카오 연결 요청 중…' : k.st === 'init' ? '카카오 연결 중…' : k.st === 'err' ? `카카오 연결 안 됨 (${k.code || '?'})`
+      : k.st === 'noloc' ? '카카오: 위치 권한 없음' : k.st === 'nokey' ? '카카오: 앱에 키 없음' : k.st === 'run' ? '카카오 연결됨 · 정보 기다리는 중' : '카카오 연결 꺼짐';
+  }
+  // 🛡 안전운전 위 안내판 글자: 카카오 연결 상태 (앱 1.2 이상에서만 · 안 되면 왜 안 되는지)
   function hjKnNote() {
     const k = window.__hjApp && window.__hjApp.kn; if (!k) return '';
     return k.st === 'init' ? '카카오 단속 정보 연결 중… (그동안 경찰청 자료로)'
@@ -10105,7 +10114,13 @@
       : k.st === 'run' ? '카카오 단속 정보 기다리는 중… (그동안 경찰청 자료로)' : '';
   }
   // 앱에 '켜 둬' (10초마다) · 앱은 45초 동안 안 오면 저절로 끔
-  function hjKnPing() { const A = window.__hjApp; if (!A || !A.knOn) return; const now = Date.now(); if (now - hjKn.on > 10000) { hjKn.on = now; A.knOn(true); } }
+  //   연결에 실패했으면(키·승인 문제 등) 5분 동안은 다시 시도하지 않음 (10초마다 다시 연결하지 않게)
+  function hjKnPing() {
+    const A = window.__hjApp; if (!A || !A.knOn) return;
+    const now = Date.now(), k = A.kn;
+    if (k && (k.st === 'err' || k.st === 'nokey') && now - k.at < 300000) return;
+    if (now - hjKn.on > 10000) { hjKn.on = now; A.knOn(true); }
+  }
   function hjKnItem(x, t) {
     const back = /Backward/.test(x.c) ? '후면 ' : '', lim = x.lim > 0 ? x.lim : 0;
     const name = t === 'x' ? HJ_KN_X[x.c] || '단속 카메라' : back + (t === 'm' ? '이동식 단속' : HJ_SPDN[t]) + (lim && t !== 'e' ? ' ' + lim : '');
@@ -11469,7 +11484,7 @@
       const cx = hj.camNow && hj.camNow.x;
       icSet('safe', HJ_SHIELD); dt.textContent = cx ? hjDistTxt(hj.camNow.m) : '';
       tx.innerHTML = cx ? `${esc(cx.name)}<small>앞쪽 단속카메라</small>` : `안전운전 중<small>${hjSpdMode === '0' ? '단속카메라 알림이 꺼져 있어요 (설정)' : hjKnLive() ? '카카오내비 단속 정보로 알려 줘요' : hjKnNote() || (!window.CAM_DATA ? '단속카메라 자료 받는 중…' : '경로 없이 앞쪽 단속카메라를 알려 줘요')}</small>`;
-      q('.hj-brand').textContent = '빙구네비 · 안전운전'; q('.hj-eta b').textContent = '안전운전 중'; q('.hj-left').textContent = '목적지는 🔍로 찾아요';
+      q('.hj-brand').textContent = '빙구네비 · 안전운전'; q('.hj-eta b').textContent = '안전운전 중'; q('.hj-left').textContent = hjKnShort() || '목적지는 🔍로 찾아요';
     }
     else if (hj.arrived) { icSet('arr', '🏁'); dt.textContent = ''; tx.innerHTML = `도착했어요<small>${esc(hj.dest.q || '')}</small>`; }
     else if (!r) { icSet('pick', HJ_PICKIC); dt.textContent = ''; tx.innerHTML = `${hj.fix ? '경로 찾는 중…' : '내 위치 찾는 중…'}<small>${esc(hj.dest.q || '')}</small>`; }
@@ -17118,7 +17133,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-256'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-257'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
