@@ -1,6 +1,24 @@
 // 앱 코드 (index.html이 부름). 이 파일을 고쳐 올릴 때는 index.html의 app.js?v= 값도 바꿔야 휴대폰이 예전 파일을 쓰지 않아요
 (() => {
   'use strict';
+  // ---------- 🔑 인증키는 Cloudflare 중계 서버(HJ 프록시)에만 (2026-12-10) ----------
+  //   앱 안에는 진짜 키 대신 'hjk_its1' 같은 자리표만 둠. 자리표가 든 요청(주소 또는 Authorization·appKey 머리글)은
+  //   중계 서버 /k 로 보내고, 중계 서버가 자리표를 진짜 키로 바꿔서 대신 물어봄 (지도 map.js의 요청도 같이)
+  const HJK_PROXY = 'https://hj-proxy.kjselfstudio.workers.dev';
+  (() => {
+    const f0 = window.fetch.bind(window), tok = v => typeof v === 'string' && v.includes('hjk_');
+    window.fetch = (input, init) => {
+      try {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : '';
+        if (url && !url.startsWith(HJK_PROXY)) {
+          let hk = false;
+          if (init && init.headers) for (const [, v] of new Headers(init.headers)) if (tok(v)) hk = true;
+          if (tok(url) || hk) return f0(HJK_PROXY + '/k?u=' + encodeURIComponent(url), init);
+        }
+      } catch {}
+      return f0(input, init);
+    };
+  })();
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -184,8 +202,8 @@
   // 설정값
   // =====================================================================
   // 인증키 (개인용). 설정에서 바꾸는 칸은 없음: 키를 바꿀 때는 여기를 고침
-  const DEFAULT_ITS_KEY = '0fa512e2f1d442a9b1b59559922f7478'; // 메인: 월 300,000건 (2026-12-07 늘림)
-  const DEFAULT_ITS_KEY2 = '7331d0f7589444adb39319fcf5cc1045'; // 백업: 월 100,000건 (메인이 한도 초과·인증 오류일 때만)
+  const DEFAULT_ITS_KEY = 'hjk_its1'; // 메인: 월 300,000건 (2026-12-07 늘림)
+  const DEFAULT_ITS_KEY2 = 'hjk_its2'; // 백업: 월 100,000건 (메인이 한도 초과·인증 오류일 때만)
   // 🔑 ITS 키 자동 전환: 메인이 한도 초과(4001)·인증 오류면 백업으로 (인터넷 끊김·시간 초과로는 안 바꿈).
   //   바꾼 것은 휴대폰에 기억 · 백업을 하루 쓰면 메인을 다시 써 봄 · 달이 바뀌면 메인으로. 둘 다 막히면 dead
   const ITS_KEYS = [DEFAULT_ITS_KEY, DEFAULT_ITS_KEY2];
@@ -221,7 +239,7 @@
   // 🔑 도로공사 고속도로 공공데이터(data.ex.co.kr) 키: 휴게소 음식·주유소, 🚦 정체(지도·도로 탭)에 같이 씀 (2026-12-08 받음 · 사고는 ITS 키)
   //   메인이 막히면(인증키콜수제한·인증 오류) 백업으로. 바꾼 것은 휴대폰에 기억하고, 백업을 하루 쓰면 메인을 다시 써 봄
   //   전에는 공개 시험용 키 'test'였는데 여러 사람이 같이 써서 자주 막힘
-  const EX_KEYS = ['9761937139', '6886427880'];
+  const EX_KEYS = ['hjk_ex1', 'hjk_ex2'];
   const exK = Object.assign({ i: 0, at: 0, fail: [0, 0] }, store.get('ex.k', {}, isObj));
   if (!EX_KEYS[exK.i]) exK.i = 0;
   function exKeyNow() {
@@ -242,7 +260,7 @@
     return !!j && j.code !== 'SUCCESS' && /인증키|콜수|제한|유효하지/.test(String(j.message || ''));
   }
   const exUrlKey = (u, k) => u.replace(/([?&]key=)[^&]*/, '$1' + k);
-  const DEFAULT_EV_KEY = 'f52be3b0e502e99c69aeb7b7db55d9ff7b8f9a35eb046e4d3aa94089e7ff79cd';
+  const DEFAULT_EV_KEY = 'hjk_dgk';
   const API = 'https://openapi.its.go.kr:9443/cctvInfo';
   const KOREA = { minX: 124.5, maxX: 131.0, minY: 33.0, maxY: 38.7 };
   const LS = { key: 'cctv.apiKey', menus: 'cctv.menus', menusOnce: 'cctv.menusOnce', stars: 'cctv.stars', oldFavs: 'cctv.favs', lastRoute: 'cctv.lastRoute', index: t => `cctv.index.${t}` };
@@ -7746,7 +7764,7 @@
   // ODsay 키는 기본으로 들어 있음 (ODsay에 등록한 도메인에서만 쓸 수 있는 웹 키). 🔑 칸에 새 키를 넣으면 그 키로
   const DEFAULT_ODSAY_KEY = '6xjyfBlgJvxIB5CfXE0Y/4RuB/R3pOx8PQ/Dlq++Dqw';
   // 카카오 REST API 키(탁송지도 앱)도 기본으로 (자동차 시간: 카카오모빌리티 길찾기)
-  const DEFAULT_KAKAO_REST_KEY = '5d2333bb0c188b9f3b365651a14a3afe';
+  const DEFAULT_KAKAO_REST_KEY = 'hjk_kakao';
   // 키 칸은 없앰: 늘 기본 키. 예전에 칸에 넣어 저장해 둔 키는 지움
   store.del('ord.kakao'); store.del('ord.odsay');
   const ordKey = k => k === 'odsay' ? DEFAULT_ODSAY_KEY : k === 'kakao' ? DEFAULT_KAKAO_REST_KEY : '';
@@ -9016,7 +9034,7 @@
   // 🗺 TMAP (SK open API · 2026-12-09 가입): 자동차 경로(빙구네비 'TMAP 추천' · 지도 길찾기 TMAP 탭)와 도보 경로
   //   웹 페이지에서 바로 불러짐 (카카오 도보와 달리 막혀 있지 않음). 자동차·보행자 각각 하루 무료 1,000건.
   //   한도를 다 쓰면(429) 그날은 안 부름 → 자동차는 카카오만, 도보는 TomTom. TMAP 대중교통은 안 씀 (2026-12-09 요청)
-  const DEFAULT_TMAP_KEY = 'm5W4Ynbnad6ob5kDILRGn9U0JFRHhb3M24aJHksE';
+  const DEFAULT_TMAP_KEY = 'hjk_tmap';
   const tmDay = () => { const t = new Date(); return `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`; };
   const tmOk = kind => store.str('tm.full.' + kind, '') !== tmDay();
   async function tmPost(kind, path, body, ms) {
@@ -13169,7 +13187,7 @@
   //   안 맞은 회전 안내는 2km 안에 오면 그 교차로만(250m 전 → 150m 뒤) 따로 물음 · 10초에 한 번 · 교차로마다 휴대폰에 기억.
   //   키: 1~15일은 키1, 16일~말일은 키2. 쓰던 키가 막히면(429·401·403) 다른 키로. 인터넷 끊김은 바꾸지 않음
   const TT_HOST = 'https://kr-api.tomtom.com';
-  const TT_KEYS = ['4AI4dACFm8B0fVkBRZ4IgRSF6aq85zOp', 'NnSXGKlWIQcOexHmBmiw39Q2xABddNdZ'];
+  const TT_KEYS = ['hjk_tt1', 'hjk_tt2'];
   const tt = { geo: null, want: false, busy: false, lastAt: 0, tries: 0, bad: [0, 0], ck: null };
   async function ttGet(path, body) {
     const now = Date.now(), p = new Date().getDate() <= 15 ? 0 : 1;
@@ -14721,7 +14739,7 @@
   //   실시간이 모자라면 배차간격(ODsay)으로 채우고 '약'을 붙임
   const TA_PROXY = 'https://hj-proxy.kjselfstudio.workers.dev';
   const TA_TAGO = 'https://apis.data.go.kr/1613000/';
-  const SEOUL_SUB_KEY = '764b52717a6b6a7335326b616b524f'; // 서울 열린데이터광장 '실시간 지하철' 인증키 (비어 있으면 서울 지하철도 시간표)
+  const SEOUL_SUB_KEY = 'hjk_seoul'; // 서울 열린데이터광장 '실시간 지하철' 인증키 (비어 있으면 서울 지하철도 시간표)
   const TA_POLL = 30000, TA_LIVE = 5 * 60000, TA_CAR = 3 * 60000;
   const ta = { arr: new Map(), car: new Map(), busy: new Set(), live: new Map(), routes: new Map(), rid: new WeakMap(), n: 0 };
   const taKey = () => DEFAULT_EV_KEY; // 공공데이터포털 키 (TAGO · 서울시 버스도착정보 활용신청)
@@ -17017,7 +17035,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-254'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1209-255'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -17732,7 +17750,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // 지도에서 날씨를 켜 둔 동안만 받음. 요청에는 미리 정한 도시·경로 좌표(5km 격자)만 보냄 (내 위치는 보내지 않음)
   // =====================================================================
   const WX_API = 'https://apis.data.go.kr/1360000/';
-  const DEFAULT_WX_KEY = 'f52be3b0e502e99c69aeb7b7db55d9ff7b8f9a35eb046e4d3aa94089e7ff79cd';
+  const DEFAULT_WX_KEY = 'hjk_dgk';
   const wxKey = () => DEFAULT_WX_KEY; // 앱 안의 키만
   const p2 = n => String(n).padStart(2, '0');
   const ymdOf = d => `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}`;
