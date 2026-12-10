@@ -5462,7 +5462,7 @@
   let trapBack = false; // 앱이 덫을 치우려고 스스로 되돌리는 중
   let bigEl = null, bigWatch = null; // ⛶ 크게 보기 중인 영상 칸 (bigOpen·bigClose는 아래 ⛶ 부분)
   const atHome = () => state.mode === 'cctv' && isHome();
-  const overlayOpen = () => !!bigEl || tpShown() || !!(document.getElementById('bbMag') && !document.getElementById('bbMag').hidden) ||$('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el || !!(window.MapView && MapView.rvOpen && MapView.rvOpen()) || !!(hj && hj.on) || !!navNear;
+  const overlayOpen = () => !!bigEl || tpShown() || dtpShown() || !!(document.getElementById('bbMag') && !document.getElementById('bbMag').hidden) ||$('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el || !!(window.MapView && MapView.rvOpen && MapView.rvOpen()) || !!(hj && hj.on) || !!navNear;
   // 크롬(안드로이드) 뒤로 가기 건너뛰기: 손으로 누른 적이 없는 기록 칸에서 새 칸을 올리면 그 칸은 휴대폰 뒤로 가기에서 건너뜀.
   //   (한 번에 여러 칸을 올리면 중간 칸들은 눌린 적이 없어서 다 건너뜀 → 뒤로 가기 두 번에 앱이 닫혔음)
   // 그래서 화면을 한 번 누를 때마다(지금 칸이 눌린 상태) 덫을 한 칸씩만 쌓음 (5칸까지). 뒤로 가기 처리 중에는
@@ -5503,7 +5503,8 @@
       return;
     }
     // ⛶ 크게 보기 → 🎤 듣는 창 → …
-    if (mag.on) magClose(true); // 🔍 돋보기
+    if (dtpShown()) dtpClose(true); // 🕒 오더 날짜·시각 고르기 창
+    else if (mag.on) magClose(true); // 🔍 돋보기
     else if (bigEl) bigClose(true);
     else if (vcShown()) vcClose(true);
     else if (tpShown()) tpBack(true); // 🚏 정류장 카드 · 노선 상세 (노선 → 카드 → 닫기)
@@ -5511,6 +5512,8 @@
     else if ($('#oshSheet').classList.contains('show')) oshClose(true); // 네비 주소 검색 창
     else if ($('#sheet').classList.contains('show')) closeSheet(true);
     else if (mapSheet.el && state.mode === 'map' && $('#mapBox .mv.kkon')) { if (!mapSheetBack()) mapSheetClose(true); } // 카카오 지도 위 충전소·휴게소 카드부터 닫음 (카카오 지도는 그대로)
+    // (2026-12-10) 다른 화면(오더·정류장 카드 등)에서 연 길찾기·장소 카드: 뒤로 가기 한 번에 그 화면으로
+    else if (state.mode === 'map' && navNear && navKind === 'map' && window.MapView && MapView.extTop && MapView.extTop()) navNearEnd();
     else if (state.mode === 'map' && window.MapView && MapView.routeOn && MapView.routeOn()) { // 🧭 길찾기: 🚶 따라가기 → 길찾기 화면 → 지도 검색 창 (출발지·도착지 그대로) (2026-12-09)
       const fol = MapView.routeFol(), fromSearch = !MapView.routeSrc || MapView.routeSrc() === 'search'; MapView.back(); if (!fol && fromSearch) oshOpenMap(); // 장소 카드 [도보 바로안내]로 열었으면 지도로만
     }
@@ -7663,6 +7666,75 @@
     const md = `${m}/${d} (${'일월화수목금토'[t.getDay()]})`;
     return diff === 0 ? '오늘 ' + md : diff === 1 ? '내일 ' + md : diff === 2 ? '모레 ' + md : md;
   }
+  // 오늘에서 며칠 (−3 ~ +3은 이름으로)
+  const DT_NM = { '-3': '그끄제', '-2': '그제', '-1': '어제', 0: '오늘', 1: '내일', 2: '모레', 3: '글피' };
+  const dayOff = ds => { const [y, m, d] = ds.split('-').map(Number), n = new Date(); return Math.round((new Date(y, m - 1, d) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 86400000); };
+  const dayShort = ds => { const k = dayOff(ds); if (DT_NM[k]) return DT_NM[k]; const [, m, d] = ds.split('-').map(Number); return `${m}/${d}`; };
+  // ---------- 🕒 오더 날짜·시각 고르기 (2026-12-10): 날짜 [−][+] 앞뒤 3일 · 시각은 오전/오후 · 시 · 분(00·30) 바퀴 ----------
+  //   캡처로 읽은 14:15처럼 30분 단위가 아니면 그 분도 바퀴에 넣어 둠. 저장하면 순서·날짜 줄·예약 출발 시간 다시
+  var dtp = null; // { el, o, off, cols }
+  const DTP_H = 44; // 바퀴 한 칸 높이(px)
+  function dtpShown() { return !!(dtp && dtp.el && !dtp.el.hidden); } // 함수 선언: 앱을 여는 중 뒤로 가기 처리(overlayOpen)가 먼저 불러도 괜찮게
+  function dtpEl() {
+    if (dtp && dtp.el) return dtp.el;
+    const el = document.createElement('div'); el.className = 'dtp-ov'; el.hidden = true;
+    el.innerHTML = `<div class="dtp-bg" data-dtp="x"></div><div class="dtp" role="dialog" aria-label="날짜·시각 고르기">
+      <div class="dtp-t"></div>
+      <div class="dtp-d"><button type="button" data-dd="-1" aria-label="하루 전">−</button><b></b><button type="button" data-dd="1" aria-label="하루 뒤">+</button></div>
+      <div class="dtp-w"><div class="dtp-band"></div><div class="dtp-col" data-c="ap"></div><div class="dtp-col" data-c="h"></div><span class="dtp-cn">:</span><div class="dtp-col" data-c="m"></div></div>
+      <div class="dtp-b"><button type="button" data-dtp="x">취소</button><button type="button" class="ok" data-dtp="ok">저장</button></div></div>`;
+    document.body.appendChild(el);
+    el.addEventListener('click', e => {
+      const dd = e.target.closest('[data-dd]'); if (dd) { dtp.off = Math.max(-3, Math.min(3, (dtp.off < -3 || dtp.off > 3 ? 0 : dtp.off) + +dd.dataset.dd)); dtpDay(); return; }
+      const b = e.target.closest('[data-dtp]'); if (!b) return;
+      if (b.dataset.dtp === 'ok') dtpSave(); else dtpClose();
+    });
+    dtp = { el };
+    return el;
+  }
+  function dtpDay() {
+    const el = dtp.el, t = new Date(); t.setDate(t.getDate() + dtp.off);
+    el.querySelector('.dtp-d b').textContent = `${DT_NM[dtp.off] || ''} ${t.getMonth() + 1}/${t.getDate()} (${'일월화수목금토'[t.getDay()]})`.trim();
+    el.querySelector('[data-dd="-1"]').disabled = dtp.off <= -3; el.querySelector('[data-dd="1"]').disabled = dtp.off >= 3;
+  }
+  // 바퀴 한 줄: 위아래 빈칸 하나씩 + 값들. 가운데 줄 값이 고른 값
+  function dtpCol(col, vals, pick) {
+    col.innerHTML = '<div class="dtp-pad"></div>' + vals.map(v => `<div class="dtp-i">${v}</div>`).join('') + '<div class="dtp-pad"></div>';
+    const items = [...col.querySelectorAll('.dtp-i')];
+    const mark = () => { const k = Math.max(0, Math.min(items.length - 1, Math.round(col.scrollTop / DTP_H))); items.forEach((x, j) => x.classList.toggle('on', j === k)); };
+    col.onscroll = mark;
+    items.forEach((x, j) => { x.onclick = () => col.scrollTo({ top: j * DTP_H, behavior: 'smooth' }); }); // 위아래 흐린 값을 눌러도 그리로
+    requestAnimationFrame(() => { col.scrollTop = pick * DTP_H; mark(); });
+    return () => vals[Math.max(0, Math.min(vals.length - 1, Math.round(col.scrollTop / DTP_H)))];
+  }
+  function dtpOpen(o, n) {
+    const el = dtpEl(); dtp.o = o;
+    dtp.off = o.date ? dayOff(o.date) : 0;
+    let hh, mm;
+    const m = /^(\d{1,2}):(\d{2})$/.exec(o.time || '');
+    if (m) { hh = +m[1]; mm = +m[2]; }
+    else { const t = new Date(), now = t.getHours() * 60 + t.getMinutes(), up = Math.ceil((now + 1) / 30) * 30 % 1440; hh = Math.floor(up / 60); mm = up % 60; } // 지금 이후 가장 가까운 30분 (11:50 → 12:00)
+    el.querySelector('.dtp-t').textContent = `오더 ${n} 날짜·시각`;
+    dtpDay();
+    const mins = ['00', '30']; const ms = String(mm).padStart(2, '0'); if (!mins.includes(ms)) { mins.push(ms); mins.sort(); }
+    const hrs = Array.from({ length: 12 }, (_, i) => String(i + 1));
+    const h12 = hh % 12 || 12;
+    dtp.cols = {
+      ap: dtpCol(el.querySelector('[data-c="ap"]'), ['오전', '오후'], hh >= 12 ? 1 : 0),
+      h: dtpCol(el.querySelector('[data-c="h"]'), hrs, h12 - 1),
+      m: dtpCol(el.querySelector('[data-c="m"]'), mins, mins.indexOf(ms)),
+    };
+    el.hidden = false; histOverlay();
+  }
+  function dtpClose(fromBack) { if (!dtpShown()) return; dtp.el.hidden = true; dtp.o = null; if (!fromBack) histOverlayClosed(); }
+  function dtpSave() {
+    const o = dtp.o; if (!o || !ord.list.includes(o)) { dtpClose(); return; }
+    const pm = dtp.cols.ap() === '오후', h = +dtp.cols.h() % 12 + (pm ? 12 : 0), mm = dtp.cols.m();
+    const t = new Date(); t.setDate(t.getDate() + dtp.off);
+    o.date = ymdDash(t); o.time = `${String(h).padStart(2, '0')}:${mm}`;
+    o.off = 0; // 예약 시각을 새로 고르면 옮긴 것(±30분)은 처음부터
+    dtpClose(); ordSort(); ordSave(); ordPaint(); ordRun();
+  }
   // q: 칸에 보이는 글자(상호 또는 주소), addr: 후보에서 고른 곳의 주소(상호일 때 칸 아래 작게)
   const ordPt = q => ({ q: (q || '').trim(), lat: null, lng: null, st: '' });
   const ordNew = () => ({ id: 'o' + (ordSeq++), time: '', from: ordPt(''), to: ordPt('') });
@@ -8755,10 +8827,23 @@
     if (hjGuidingNow() && !confirm('빙구네비 안내를 끝내고 길찾기 화면으로 갈까요?')) return;
     if (tpShown()) tpClose(); oshClose(); if (mapSheet.el) mapSheetClose();
     if (state.mode === 'bb' && !(await bbLeaveOk())) return; // 🎥 블박 녹화 중이면 위 [지도] 버튼처럼 먼저 물어봄
+    // (2026-12-10) 다른 화면에서 왔으면 'ext': 길찾기 ✕·뒤로 가기 한 번에 그 화면으로 (지도를 보던 중이면 지도로)
+    const src = navNear ? 'card' : 'ext';
     if (!navNear) { navKind = 'map'; try { await hjNearMap(''); } catch {} } // 네비는 여기서 닫힘
     else if (hj.on) hjEnd();
-    const go = () => MapView.route(a, b, 'card', mode);
+    const go = () => MapView.route(a, b, src, mode);
     if (window.MapView && MapView.route) go(); else loadMapFiles().then(() => window.MapView && MapView.route && go());
+  }
+  // 🧾 오더 주소 핀 등: 그 자리 장소 카드를 지도 탭에 (✕·뒤로 가기 → 누른 화면으로)
+  async function mapPlaceExt(p) {
+    if (hjGuidingNow() && !confirm('빙구네비 안내를 끝내고 지도로 갈까요?')) return;
+    if (tpShown()) tpClose(); oshClose(); if (mapSheet.el) mapSheetClose();
+    if (state.mode === 'bb' && !(await bbLeaveOk())) return;
+    const ext = !navNear;
+    if (!navNear) { navKind = 'map'; try { await hjNearMap('', true); } catch {} } // 내 위치로 옮기지 않고 바로 그 자리로
+    else if (hj.on) hjEnd();
+    const go = () => MapView.search({ ...p, ext });
+    if (window.MapView && MapView.search) go(); else loadMapFiles().then(() => window.MapView && MapView.search && go());
   }
   document.addEventListener('click', e => {
     // [경로 안내] 버튼만 (data-rtgo2). 검색 창의 [길찾기](data-rtgo)는 그 창이 처리 — 같은 이름을 써서 길찾기를 가로챘던 것 고침 (2026-12-10)
@@ -14359,13 +14444,13 @@
   //   navWait: 지도 탭으로 바꾸는 동안 render가 navNear를 끄지 않게
   //   navNearFrom: 주변 찾기 전에 보던 화면 (끝나면 지도 탭이 아니라 그 화면으로: 네비를 닫으면 원래 화면)
   let navNearFrom = null;
-  async function hjNearMap(code) {
+  async function hjNearMap(code, noNear) {
     if (!navNear) navNearFrom = state.mode !== 'map' ? { mode: state.mode, view: state.view } : null;
     navWait = true; navNearSet(true); // 네비를 닫기 전에 켬: 그 사이 '메인 화면'으로 보이지 않게 (뒤로 가기 기록 유지)
     hjEnd(true);
     try { await vcMap('traffic'); } catch { navWait = false; navNearSet(false); return; }
     navWait = false; navNearSet(true);
-    mapSheetClose(true); if (window.MapView && MapView.near) MapView.near(code);
+    mapSheetClose(true); if (!noNear && window.MapView && MapView.near) MapView.near(code); // noNear: 곧 다른 자리 카드를 열 것 (내 위치로 옮기지 않음)
   }
   // 🗺 위 메뉴 [지도] (1206-208): 네비의 '카카오 지도 열기'와 같은 화면 (내 위치 카카오 지도, 위 메뉴는 '지도'에 불)
   //   navKind: 'hj' = 네비에서 연 것(뒤로 가기 → 네비 검색 창) · 'map' = 위 메뉴 [지도](뒤로 가기 → 그 전 화면)
@@ -14383,7 +14468,7 @@
   function navNearEnd() {
     if (!navNear) return;
     const from = navNearFrom; navNearFrom = null;
-    navNearSet(false); try { if (window.MapView && MapView.back) MapView.back(); } catch {}
+    navNearSet(false); try { if (window.MapView && MapView.closeAll) MapView.closeAll(); else if (window.MapView && MapView.back) MapView.back(); } catch {} // 길찾기·카드·카카오 지도 모두 닫고
     if (from && state.mode === 'map') { state.mode = from.mode; state.view = from.view; render(); }
   }
   // 📹 블박: 블박 화면의 녹화를 그대로 씀 (10분 파일·보관 개수·영상 글자 같음)
@@ -14436,12 +14521,18 @@
     e.preventDefault(); e.stopPropagation();
     hjStart({ q: b.dataset.hjq, lat: +b.dataset.hjlat, lng: +b.dataset.hjlng });
   }, true);
+  // (2026-12-10) 오더 주소 칸 오른쪽: 위치 찾음 = 선 핀 버튼(누르면 지도 장소 카드) · 확인 필요·못 찾음 = 주황 느낌표(누르면 후보 목록)
+  const ORD_PIN_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.2s-6.6-6-6.6-11.2a6.6 6.6 0 0 1 13.2 0c0 5.2-6.6 11.2-6.6 11.2z"/><circle cx="12" cy="10" r="2.4"/></svg>';
+  const ORD_WARN_SVG = '<svg class="ord-warn" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#f08c00"/><path d="M12 6.6v7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="17.4" r="1.6" fill="#fff"/></svg>';
+  // 내 위치 (과녁: 가운데 점 + 둘레 원 + 사방 눈금)
+  const ORD_ME_SVG = '<svg class="ord-me" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>';
   function ptRow(o, which, label) {
     const p = o[which];
     const chk = p.st === 'ok' && p.chk;
-    const st = chk ? '<span class="st bad" title="확인 필요">⚠</span>' : p.st === 'ok' ? '<span class="st" title="위치 찾음">📍</span>' : p.st === 'load' ? '<span class="st">…</span>' : p.st === 'none' || p.st === 'err' ? '<span class="st bad">⚠</span>' : '<span class="st"></span>';
+    const warnB = t => `<button type="button" class="st bad" data-ptfix="${which}" title="${t}" aria-label="${t}">${ORD_WARN_SVG}</button>`;
+    const st = chk ? warnB('확인 필요 · 눌러서 후보 고르기') : p.st === 'ok' ? `<button type="button" class="st pin" data-ptmap="${which}" title="지도에서 보기" aria-label="지도에서 보기">${ORD_PIN_SVG}</button>` : p.st === 'load' ? '<span class="st">…</span>' : p.st === 'none' || p.st === 'err' ? warnB('위치를 못 찾았어요 · 눌러서 후보 고르기') : '<span class="st"></span>';
     // ⚠ 확인 필요: 도로명만·상호로 찾았는데 시·군·구가 다르거나 알 수 없음 → 잡힌 주소를 보여 주고 [맞아요] / 틀리면 후보에서 고르기
-    const note = chk ? `<div class="ord-note ord-chk">⚠ <b>확인 필요</b>: ${esc(p.gaddr || '?')} 로 잡혔어요. 맞으면 <button type="button" class="btn small" data-ok="${which}">맞아요</button>, 틀리면 칸을 눌러 후보에서 골라 주세요.</div>`
+    const note = chk ? `<div class="ord-note ord-chk">${ORD_WARN_SVG} <b>확인 필요</b>: ${esc(p.gaddr || '?')} 로 잡혔어요. 맞으면 <button type="button" class="btn small" data-ok="${which}">맞아요</button>, 틀리면 칸을 눌러 후보에서 골라 주세요.</div>`
       : p.st === 'none' ? '<div class="ord-note">이 주소의 위치를 못 찾았어요. 칸을 눌러 후보 목록에서 골라 주세요.</div>' : p.st === 'err' ? `<div class="ord-note">${esc(p.err || '주소 검색 오류')}</div>` : '';
     // 주소 칸 아래 작게: 후보에서 고른 주소, 없으면 카카오가 찾은 주소 (확인 필요일 때는 안내에 나오니 뺌)
     const sa = p.addr || (p.gaddr && p.gaddr !== p.q ? p.gaddr : '');
@@ -14478,7 +14569,7 @@
     const depSeg = rsv && k ? `<div class="car-dep"><span class="ord-seg"><span class="${dep ? '' : 'on'}" data-dep="now">지금 출발</span><span class="${dep ? 'on' : ''}" data-dep="rsv">${off ? `${esc(rl)} 출발 <small>(예약 ${offTxt(off)})</small>` : `예약 ${esc(rl)} 출발`}</span></span>`
       + `<span class="dep-adj"><button data-off="-30" ${canDn ? '' : 'disabled'}>−30분</button><button data-off="30">+30분</button></span></div>` : '';
     // 출·도 중 확인 필요 주소가 있으면 이 시간을 믿지 않게 알림
-    const warn = o.from.chk || o.to.chk ? '<div class="ord-note ord-chk" style="margin:8px 0 0">⚠ 주소 확인 필요 · 아래 시간은 확인 전 위치 기준이에요</div>' : '';
+    const warn = o.from.chk || o.to.chk ? '<div class="ord-note ord-chk" style="margin:8px 0 0">${ORD_WARN_SVG} 주소 확인 필요 · 아래 시간은 확인 전 위치 기준이에요</div>' : '';
     return depSeg + warn + carBody(o.from, o.to, k, dep ? `${off ? '' : '예약 '}${esc(rl)} 출발 기준` : '');
   }
   // 🚗 시간 줄 (오더 안 / 오더 사이 / 내 위치→오더 1 출발지 같이 씀). depTxt: 예약 출발이면 '… 출발 기준'
@@ -15514,6 +15605,10 @@
     const ttl = `<div class="ttl">${gapSeg(o.id, car)} ${esc(ordShort(a.q) || '?')} → ${esc(ordShort(b.q) || '?')}${odsayCnt(car)}</div>`;
     return `<div class="ord-gap">${ttl}${gapBody(a, b, car, `오더 ${ord.list.indexOf(nx) + 1} 출발지`)}</div>`;
   }
+  // (2026-12-10) 대중교통 구간 [도보 바로안내]: 그 구간 출발 → 도착 [도보] 길찾기 (a가 없으면 내 위치에서). 누르면 [data-wkgo] 처리
+  const ORD_WK_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="4.2" r="2" fill="currentColor" stroke="none"/><path d="M9.5 21l2.2-5.6 2.6 2.4V21M11.7 15.4l1-5.2-3.4 1.6-1.4 3.2M12.7 10.2l2.2 2.6 3 1"/></svg>';
+  const ordWkBtn = (a, b) => !b || b.st !== 'ok' || !isFinite(+b.lat) ? '' : `<button type="button" class="btn small wkgo" data-wkgo data-tq="${esc(ordShort(b.q || '') || '도착지')}" data-tla="${+b.lat}" data-tlo="${+b.lng}"`
+    + (a && a.st !== 'none' && a.st !== 'err' && a.lat != null && isFinite(+a.lat) && isFinite(+a.lng) ? ` data-fq="${esc(ordShort(a.q || '') || '출발지')}" data-fla="${+a.lat}" data-flo="${+a.lng}"` : '') + `>${ORD_WK_SVG} 도보 바로안내</button>`;
   // 사이 구간 아래 내용 (오더 사이 / 내 위치·집 → 오더 1 출발지 같이 씀). dname: 마지막 걷는 줄에 쓸 도착지 이름
   function gapBody(a, b, car, dname) {
     // 🚗 차량: 지금 출발 기준 자동차 시간 (카카오, 누르면 바로)
@@ -15522,10 +15617,10 @@
     const link = k ? mapLinks('bus', a, b) : '';
     let body;
     if (s.msg) body = `<div class="ord-leg"><div class="v">${esc(s.msg)}</div></div>`;
-    else if (s.st === 'ask') body = `<div class="ord-leg"><div class="v ord-ask"><button class="btn small" data-bus="${esc(k)}">🚌 대중교통 바로조회</button></div>${link}</div>`;
+    else if (s.st === 'ask') body = `<div class="ord-leg"><div class="v ord-ask"><button class="btn small" data-bus="${esc(k)}">🚌 대중교통 바로조회</button>${ordWkBtn(a, b)}</div>${link}</div>`;
     else if (s.st === 'load') body = `<div class="ord-leg"><div class="v">대중교통 경로 찾는 중…</div>${link}</div>`;
     else if (s.st === 'err') body = `<div class="ord-leg"><div class="v"><span class="err">⚠ ${esc(s.err)}</span>${retryBtn(k)}</div>${link}</div>`;
-    else if (s.data.near) body = `<div class="ord-leg"><span>🚶</span><div class="v">700m 안이에요. 걸어가면 돼요</div>${link}</div>`;
+    else if (s.data.near) body = `<div class="ord-leg"><span>🚶</span><div class="v ord-ask">700m 안이에요. 걸어가면 돼요${ordWkBtn(a, b)}</div>${link}</div>`;
     else {
       const so = busSortOf(k), ps = busSorted(s.data.paths, so), open = ord.more.has(k);
       const sort = ps.length > 1 ? `<div class="ord-sort">${BUS_SORTS.map(([v, l]) => `<button class="${so === v ? 'on' : ''}" data-bsort="${v}" data-bk="${esc(k)}">${l}</button>`).join('')}</div>` : '';
@@ -15596,7 +15691,7 @@
     const fname = `오더 ${fv[1] + 1} 출발지`;
     const home = ord.start === 'home';
     // 문장 맨 앞 [📍 내 위치 | 🏠 집]: 둘 다 보이고 고른 쪽만 파랗게. 누르는 쪽으로 왔다 갔다
-    const seg = `<span class="ord-seg"><span class="${home ? 'on' : ''}" data-src="home">🏠 집</span><span class="${home ? '' : 'on'}" data-src="me">📍 내 위치</span></span>`;
+    const seg = `<span class="ord-seg"><span class="${home ? 'on' : ''}" data-src="home">🏠 집</span><span class="${home ? '' : 'on'}" data-src="me">${ORD_ME_SVG} 내 위치</span></span>`;
     const car = ord.meMode === 'car', f = first.from, sp = startPt();
     const err = ord.meErr && !home ? `<div class="ord-note" style="margin-left:0">⚠ ${esc(ord.meErr)}</div>` : '';
     // 대중교통·차량 모두 같은 모양: 맨 위 [🚌 대중교통 | 🚗 차량] / 그 밑 [📍 내 위치 | 🏠 집]에서 오더 1 출발지까지 / 그 아래 내용만 바뀜
@@ -15605,13 +15700,13 @@
     if (!sp) {
       // 내 위치를 아직 안 받음: 누르면 위치를 받아서 바로 조회
       // [네이버대중교통]은 출발지를 비워 두면 네이버 앱이 지금 위치에서 출발
-      const go = `<button class="btn small" data-me ${ord.meBusy ? 'disabled' : ''}>${ord.meBusy ? '📍 위치 받는 중…' : car ? '📍 내 위치 받기' : '🚌 대중교통 바로조회'}</button>`;
+      const go = `<button class="btn small" data-me ${ord.meBusy ? 'disabled' : ''}>${ord.meBusy ? ORD_ME_SVG + ' 위치 받는 중…' : car ? ORD_ME_SVG + ' 내 위치 받기' : '🚌 대중교통 바로조회'}</button>`;
       const nv = !car && f.st === 'ok' && navOn('naverbus') ? `<div class="ord-as"><a class="ord-a nv" href="${esc(naverLink('bus', null, f))}">네이버대중교통</a></div>` : '';
-      body = `<div class="ord-leg"><div class="v ord-ask">${go}</div>${nv}</div>`;
+      body = `<div class="ord-leg"><div class="v ord-ask">${go}${car ? '' : ordWkBtn(null, f)}</div>${nv}</div>`; // 도보: 내 위치에서
     } else if (samePlace(sp, f)) body = '<div class="ord-leg"><div class="v">같은 곳이에요</div></div>';
     else body = gapBody(sp, f, car, fname);
     // 내 위치를 받은 뒤에는 맨 아래 [📍 지금 위치로 다시]
-    const again = !home && ord.me ? `<button class="ord-more" data-me ${ord.meBusy ? 'disabled' : ''}>${ord.meBusy ? '📍 위치 받는 중…' : '📍 지금 위치로 다시'}</button>` : '';
+    const again = !home && ord.me ? `<button class="ord-more" data-me ${ord.meBusy ? 'disabled' : ''}>${ord.meBusy ? ORD_ME_SVG + ' 위치 받는 중…' : ORD_ME_SVG + ' 지금 위치로 다시'}</button>` : '';
     return `<div class="ord-gap">${top}${body}${again}${err}</div>`;
   }
   function ordPaint() {
@@ -15634,10 +15729,12 @@
       // 날짜가 바뀌는 사이에는 대중교통 대신 날짜 구분 줄
       const gap = !pv ? '' : dayChange(pv, o) ? `<div class="ord-day">📅 ${esc(dayLabel(o.date))}</div>` : busHtml(pv, o);
       pv = o;
-      const dt = o.date && o.date !== today ? `<span class="dt">${esc(dayLabel(o.date).replace(/ \(.\)$/, '').replace(/ .*$/, ''))}</span>` : '';
+      // (2026-12-10) 날짜·시각: 누르면 바퀴 선택 창 (오늘이면 시각만, 다른 날이면 '내일 14:30') · 없으면 회색 '날짜·시각'
+      const dtT = [o.date && o.date !== today ? dayShort(o.date) : '', o.time || ''].filter(Boolean).join(' ');
+      const dt = `<button type="button" class="ord-dt${dtT ? '' : ' none'}" data-act="dt" title="날짜·시각 고르기">${dtT ? esc(dtT) : '날짜·시각'}</button>`;
       return `${gap}<div class="ord-card" data-id="${esc(o.id)}">
-        <div class="ord-h">오더 ${i + 1}${dt}<input class="tm" data-tm value="${esc(o.time || '')}" placeholder="시각" inputmode="numeric"><span class="sp"></span>
-          <button class="hd" data-act="hide" title="이 오더 감추기 (사이 대중교통은 앞뒤 오더끼리)">감추기</button><button data-act="up" title="위로" ${i ? '' : 'disabled'}>▲</button><button data-act="down" title="아래로" ${nx ? '' : 'disabled'}>▼</button><button data-act="del" title="이 오더 지우기">✕</button></div>
+        <div class="ord-h">오더 ${i + 1}${dt}<span class="sp"></span>
+          <button class="hd" data-act="hide" title="이 오더 감추기 (사이 대중교통은 앞뒤 오더끼리)">감추기</button><button data-act="del" title="이 오더 지우기">✕</button></div>
         <div class="ord-pts"><div class="c">${ptRow(o, 'from', '[출]')}${ptRow(o, 'to', '[도]')}</div><button class="ord-sw" data-act="swap" title="출·도 바꾸기">⇅</button></div>
         ${carHtml(o)}</div>`;
     }).join('') + '<button class="ord-add" data-add>＋ 오더 추가</button>';
@@ -16691,6 +16788,15 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       ordPaint(); ordRun();
       return;
     }
+    // (2026-12-10) 주소 칸 오른쪽 핀: 그 자리 장소 카드 (✕·뒤로 가기 → 오더) · 주황 느낌표: 칸을 누른 것처럼 후보 검색 창
+    const pm = e.target.closest('[data-ptmap]'), pf = e.target.closest('[data-ptfix]');
+    if (pm || pf) {
+      const card = (pm || pf).closest('.ord-card'), o = card && ord.list.find(x => x.id === card.dataset.id); if (!o) return;
+      if (pf) { oshOpen(card.dataset.id, pf.dataset.ptfix, false); return; }
+      const p = o[pm.dataset.ptmap];
+      if (p && isFinite(+p.lat) && isFinite(+p.lng)) mapPlaceExt({ q: ordShort(p.q) || p.q, lat: +p.lat, lng: +p.lng, addr: p.addr || p.gaddr || '' });
+      return;
+    }
     // 주소 칸을 누르면 검색 창 / 칸의 🎤: 검색 창을 열고 바로 듣기
     const pi = e.target.closest('input[data-pt]'), mc = e.target.closest('[data-mic]');
     if (pi || mc) {
@@ -16726,6 +16832,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const b = e.target.closest('[data-act]'), card = e.target.closest('.ord-card'); if (!b || !card) return;
     const i = ord.list.findIndex(x => x.id === card.dataset.id); if (i < 0) return;
     const o = ord.list[i];
+    if (b.dataset.act === 'dt') { dtpOpen(o, i + 1); return; } // 🕒 날짜·시각 고르기
     // 감추기·되살리기: 사이 대중교통이 앞뒤 남은 오더끼리 다시 이어짐 (새 구간은 [바로조회]로)
     if (b.dataset.act === 'hide' || b.dataset.act === 'show') o.hide = b.dataset.act === 'hide' ? 1 : 0;
     // ⇅ 출·도 바꾸기: 찾아 둔 위치도 같이 (시간만 새로)
@@ -16910,7 +17017,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1209-252'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1209-254'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -19010,6 +19117,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     // 방향 화살표 (CCTV 목록이 오면 도로 모양이 바뀌어 다시 만듦 · 카카오 자료는 다 받았을 때마다(10분) 그 길로 다시 만듦)
     arrowLines: mapArrowLines, arrowKey: () => (indexList('ex') ? 'cams' : 'nocams') + (jamKk() && kkFresh() ? '|kk' + kkJam.arrowVer : ''),
     cams: mapCamsAll, onCam: mapOnCam, onIc: mapOnIc, onTap: mapSheetClose, onRegion: mapRegionSet,
+    // (2026-12-10) ✕ = 바로 전 화면으로: 다른 화면에서 연 길찾기·카드 → 그 화면 / 검색 창에서 연 길찾기 → 검색 창
+    onExtClose: () => { if (navNear && navKind === 'map') navNearEnd(); else if (window.MapView && MapView.closeAll) MapView.closeAll(); histSync(); },
+    onRtSearch: () => { oshOpenMap(); histSync(); },
     weather: mapWeather, onWx: wxSet, onWxMe: wxNearOpen, onView: v => { if (state.mode === 'map' && v !== 'weather') mapTabView = v; if (mapView !== v) { mapView = v; if (mapOn()) subSegPaint(); } },
     dir: () => listDir, onDir: d => { listDir = d; }, // 지도 하행/상행(손으로·자동)을 사고·정체 화면도 같이 씀
     rests: mapRests, restEv: mapRestEv, onRest: mapOnRest, incidents: mapIncidents, onInc: mapOnInc, big: () => mapBig,

@@ -266,7 +266,7 @@
   .mv-kkask button { flex: 1; height: 44px; border-radius: 12px; border: 1px solid var(--mv-glassln); background: transparent; color: var(--mv-text); font-size: 15px; font-weight: 800; }
   .mv-kkask button.y { background: #2f7bff; border-color: #2f7bff; color: #fff; }
   .mv-pl { position: absolute; left: 10px; right: 10px; top: 112px; max-height: calc(100% - 250px); display: flex; flex-direction: column; border-radius: 16px; overflow: hidden;
-    background: var(--mv-halo); border: 1px solid var(--mv-glassln); box-shadow: 0 8px 28px rgba(0, 0, 0, .45); color: var(--mv-text); touch-action: pan-y; user-select: text; -webkit-user-select: text; }
+    background: var(--mv-halo); border: 1px solid var(--mv-glassln); box-shadow: 0 8px 28px rgba(0, 0, 0, .45); color: var(--mv-text); touch-action: pan-y; }
   .mv-pl[hidden], .mv-pc[hidden] { display: none; }
   .mv-pl .pl-h { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 4px 14px; font-size: 14px; }
   .mv-pl button { font: inherit; color: inherit; cursor: pointer; }
@@ -3270,6 +3270,7 @@
     if (p.me) { kkPcHide(); return; } // 내 위치 카드의 🗺 상세지도보기: 파란 점 자리로만 (카드 없이)
     const pl = cPl(p); kkPin(pl);
     const n = cSet(kkC, pl);
+    kkC.ext = p.ext ? n : 0; // (2026-12-10) 다른 화면(오더 주소 핀 등)에서 연 카드: ✕·뒤로 가기 → 그 화면으로
     // 장소가 아래 카드에 가리지 않게: 위쪽 바와 카드 사이 가운데로
     setTimeout(() => {
       if (n !== kkC.n || !kk.on) return;
@@ -3493,7 +3494,7 @@
     if (s) { if (C.bus && C.bus.st === 'ok') { if (s.dataset.ksort) C.bus.so = kk.so = s.dataset.ksort; else C.bus.open = !C.bus.open; cPaint(C); } return true; }
     const b = e.target.closest('[data-pcb]'); if (!b) return false;
     const k = b.dataset.pcb;
-    if (k === 'x') cHide(C);
+    if (k === 'x') { if (C === kkC && kkC.ext && kkC.ext === kkC.n && ctx.onExtClose) ctx.onExtClose(); else cHide(C); } // 다른 화면에서 연 카드면 그 화면으로
     else if (k === 'bus') cBus(C);
     else if (k === 'kre') { kkBusMem.delete(cBusKey(C)); C.bus = null; cBus(C); } // 🚏 운행 종료 → 🔀 경로 다시 찾기 (ODsay 1번)
     else if (k === 'rv' && C.pl) rvOpen(C.pl);
@@ -3505,8 +3506,9 @@
       // 🚇 역은 걸어가는 곳: 5km 안이면 [도보] 탭으로. 나머지는 지난번에 쓴 탭
       // (2026-12-10) 장소·역 카드 모두: 직선 5km 이내면 [도보], 넘으면 [자동차] 탭으로 열림
     const mode = Math.hypot((p.lng - a.lng) * 88.2, (p.lat - a.lat) * 111.32) <= 5 ? 'walk' : 'car';
+      const bk = C === kkC ? { pl: { ...C.pl }, ext: !!(kkC.ext && kkC.ext === kkC.n) } : null; // 길찾기를 닫으면 이 카드로 돌아옴
       cHide(C);
-      if (window.MapView && MapView.route) MapView.route({ ...a, me: true }, b, 'card', mode);
+      if (window.MapView && MapView.route) { MapView.route({ ...a, me: true }, b, 'card', mode); rt.back = bk; }
     }
     else if (k === 'cpx' && C.pl) cCopy(`${C.pl.lat.toFixed(5)}, ${C.pl.lng.toFixed(5)}`, '좌표를 복사했어요');
     else if (k === 'cpa' && C.pl) { const a = C.pl.road || C.pl.jib; if (a) cCopy(a, '주소를 복사했어요'); else cCopy(`${C.pl.lat.toFixed(5)}, ${C.pl.lng.toFixed(5)}`, '주소가 없어 좌표를 복사했어요'); }
@@ -3580,6 +3582,17 @@
     if (rt.el) rt.el.hidden = true;
     if (kk.el) kk.el.classList.remove('pcon');
     kk.lock = rt.lock0;
+    return true;
+  }
+  // (2026-12-10) 길찾기 닫기 = 바로 전 화면으로: 다른 화면에서 열었으면(ext) 그 화면 · 장소 카드에서 열었으면 그 카드 · 검색 창에서 열었으면 검색 창
+  //   back: 휴대폰 뒤로 가기에서 부를 때 (검색 창은 앱의 뒤로 가기 처리가 엶)
+  function rtX(back) {
+    if (!rt.on) return false;
+    if (!back && rt.ext && !rt.fol && ctx.onExtClose) { ctx.onExtClose(); return true; }
+    const bk = rt.back, src = rt.src; rt.back = null;
+    rtClose();
+    if (bk && kk.on && kk.map) kkPlace({ ...bk.pl, ext: bk.ext });
+    else if (!back && src === 'search' && ctx.onRtSearch) ctx.onRtSearch();
     return true;
   }
   // 출발·도착 표시 (지도 위 초록 '출발' · 빨강 '도착')
@@ -3730,7 +3743,7 @@
     if (st) { const d = rt.walk, s2 = d && d.st === 'ok' && d.list[d.sel].steps[+st.dataset.rst]; if (s2 && isFinite(s2.lat)) { kk.follow = false; kk.map.setLevel(2); kk.map.panTo(new window.kakao.maps.LatLng(s2.lat, s2.lng)); } return true; }
     const b = e.target.closest('[data-rt]'); if (!b) return false;
     const k = b.dataset.rt, nk = window.navKit;
-    if (k === 'x') rtClose();
+    if (k === 'x') rtX();
     else if (k === 'sw') { const a = rt.b, c = rt.a; if (nk && nk.rtSync) nk.rtSync(a, c); rtOpen(a, c); }
     else if (k === 'ed') { if (nk && nk.rtSync) nk.rtSync(rt.a, rt.b); if (nk && nk.rtEdit) nk.rtEdit(); }
     else if (k === 're') { rt[rt.mode] = null; rtLoad(rt.mode); }
@@ -5006,7 +5019,11 @@
     rvBack: () => rvClose(),
     rvOpen: () => !!(rv.el && !rv.el.hidden),
     // 🧭 길찾기: 🚶 따라가기 → 길찾기 화면 → 카카오 지도 순서
-    back() { if (!built) return false; if (rvClose()) return true; if (lmClose()) return true; if (rt.fol) { rtFolEnd(); return true; } if (rtClose()) return true; if (kk.on) { kkClose(); return true; } return false; },
+    back() { if (!built) return false; if (rvClose()) return true; if (lmClose()) return true; if (rt.fol) { rtFolEnd(); return true; } if (rtX(true)) return true; if (kk.on) { kkClose(); return true; } return false; },
+    // (2026-12-10) 맨 위가 다른 화면에서 연 길찾기·장소 카드인가 (휴대폰 뒤로 가기 → 그 화면으로)
+    extTop: () => !!(built && kk.on && !(rv.el && !rv.el.hidden) && (rt.on ? rt.ext && !rt.fol : kkC.pl && kkC.ext && kkC.ext === kkC.n)),
+    // 지도 쪽을 모두 닫음 (그 전 화면으로 돌아갈 때)
+    closeAll() { if (!built) return; rt.back = null; if (rt.fol) rtFolEnd(true); rtClose(); rvClose(); lmClose(); if (kk.on) kkClose(); else kkPcHide(); },
     routeOn: () => !!(built && rt.on), // 길찾기 화면이 떠 있나 (휴대폰 뒤로 가기: 길찾기 화면 → 지도 검색 창)
     routeFol: () => !!(built && rt.fol), // 🚶 지도로 따라가기 중
     routeSrc: () => rt.src || 'search', // 길찾기 화면을 어디서 열었나
@@ -5015,7 +5032,7 @@
     // mode: 'walk'면 [도보] 칸으로 열기 (🚏 정류장 카드의 [도보 바로안내], 2026-12-10)
     route(a, b, src = 'search', mode) {
       if (!built) return;
-      rt.src = src;
+      rt.src = src; rt.ext = src === 'ext'; rt.back = null; // ext: 다른 화면(오더·정류장 카드 등)의 [경로 안내] → 닫으면 그 화면으로
       // 탭: 정해 주면 그 탭(역·정류장 → 도보), 아니면 지난번에 누른 탭
       rt.mode = mode === 'walk' || mode === 'car' || mode === 'bus' ? mode : rt.mode0 || rt.mode;
       const t0 = Date.now(), more = () => Date.now() - t0 < 8000;
