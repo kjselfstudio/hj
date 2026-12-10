@@ -11299,10 +11299,16 @@
         try {
           const pr = hj.map.getProjection(), R = new K.LatLng(A.la, A.ln), q0 = pr.containerPointFromCoords(R);
           hj.map.setCenter(pr.coordsFromContainerPoint(new K.Point(D / 2 + Math.round(ox), D / 2 + Math.round(oy))));
-          const q1 = hj.map.getProjection().containerPointFromCoords(R), sx = q0.x - q1.x, sy = q0.y - q1.y; // 실제로 옮겨진 px (반올림 때문에 ±1 다를 수 있음)
+          const q1 = hj.map.getProjection().containerPointFromCoords(R), rx = Math.round(ox), ry = Math.round(oy);
+          let sx = q0.x - q1.x, sy = q0.y - q1.y; // 실제로 옮겨진 px (반올림 때문에 ±1 다를 수 있음)
+          // (1210-267) 카카오가 옮긴 자리를 아직 안 알려 주면(그대로 0) 옮기려던 만큼으로 보고, 다음 화면에서 기준점을 다시 잼
+          //   (전에는 판이 수백 px 밀려 위성 사진 밖 까만 모서리가 잠깐씩 보였음 · 서 있을 때 위치가 튈 때)
+          if (Math.abs(sx - rx) > 3 || Math.abs(sy - ry) > 3) { sx = rx; sy = ry; hj.kkA = null; }
           const c = hj.map.getCenter(); A.cl = c.getLat(); A.cn = c.getLng(); A.x -= sx; A.y -= sy; P.x -= sx; P.y -= sy; ox -= sx; oy -= sy;
         } catch {}
       }
+      // 판을 여유(HJ_KKM)보다 더 밀지 않음: 더 밀면 돌린 판 모서리가 화면에 드러남 (차가 몇 px 어긋나는 게 까만 모서리보다 나음)
+      const om = Math.hypot(ox, oy), lim = HJ_KKM - 6; if (om > lim) { ox *= lim / om; oy *= lim / om; }
       hj.kkT = { x: ox, y: oy };
     } // 끄는 동안·경로 고르기는 밀어 둔 만큼 그대로 (튀지 않게)
     hjKkRot(hj.kkRot);
