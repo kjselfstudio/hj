@@ -3244,7 +3244,7 @@
   function jamInfoHtml() {
     const head = '<span class="muted">정체 30km/h 미만 · 경로 전체 지연 20분 이상만 · 지연은 100km/h 기준</span>';
     if (jamKk()) { // 🚦 카카오맵 자료
-      let line = kkFresh() ? `<span class="${Date.now() - kkJam.okAt < KK_TTL && !kkJam.err ? 'fresh' : ''}">교통정보 ${hhmm(kkJam.okAt)} 기준 · 카카오맵</span>`
+      let line = kkFresh() ? `<span class="${Date.now() - kkJam.okAt < KK_TTL && !kkJam.err ? 'fresh' : ''}">교통정보 ${hhmm(kkJam.okAt)} 기준 · ${kkApp() ? '카카오내비' : '카카오맵'}</span>`
         : kkJam.err && !kkJam.loading ? `<span class="warn">⚠ 카카오 정체 정보를 받지 못했어요 (${esc(kkJam.err)})</span>`
         : exFresh() ? `<span class="fresh">교통정보 도로공사 ${hhmm(exJam.dataAt || exJam.okAt)} 기준</span>` : '';
       if (kkJam.loading) line += (line ? ' · ' : '') + `<span class="loading">${kkFresh() ? '갱신 중' : '받는 중'} ${kkJam.done}/${kkJam.n}</span>`;
@@ -3280,7 +3280,7 @@
     }
     if (jam.quotaUntil > Date.now()) line += ` · <span class="warn">⚠ 교통정보 한도 초과${itsK.dead ? ' (메인·백업 키 모두)' : ''} · ${hhmm(jam.quotaUntil)}에 다시 시도</span>`;
     else if (itsKeyNote()) line += ` · <span class="muted">${itsKeyNote()}</span>`;
-    if (jamSrcSet === 'kakao') line += ` · <span class="muted">오늘 카카오 정체 조회 ${KK_JAM_DAY}번을 다 써서 ITS로 받아요</span>`;
+    if (jamSrcSet === 'kakao' && !kkApp()) line += ` · <span class="muted">오늘 카카오 정체 조회 ${KK_JAM_DAY}번을 다 써서 ITS로 받아요</span>`;
     return `<b>🚦 고속도로 정체</b> · 광주까지 전체 경로<br>${head}<br>${line}`;
   }
   function jamStopPlayer() { if (jam.player) { jam.player.handle.destroy(); jam.player.box.innerHTML = ''; jam.player = null; } }
@@ -3726,7 +3726,9 @@
   const kkToday = () => new Date().toDateString();
   const kkDay = () => { const o = store.get('kkjam.day', null, v => isObj(v)); return o && o.d === kkToday() ? +o.n || 0 : 0; };
   const kkDayAdd = () => store.set('kkjam.day', { d: kkToday(), n: kkDay() + 1 });
-  const jamKk = () => jamSrcSet === 'kakao' && kkDay() < KK_JAM_DAY;
+  // (앱 1.4) 빙구네비 앱 안에서는 카카오 길찾기(REST) 대신 카카오내비 SDK로 경로를 물음 → 카카오 길찾기 한도를 안 씀 (하루 한도도 안 셈)
+  const kkApp = () => !!(window.__hjApp && typeof window.__hjApp.knRoute === 'function');
+  const jamKk = () => jamSrcSet === 'kakao' && (kkApp() || kkDay() < KK_JAM_DAY);
   const kkJam = { trips: new Map(), speed: new Map(), okAt: 0, err: '', ver: 0, arrowVer: 0, loading: false, running: false, n: 0, done: 0, timer: 0 };
   const kkQueue = makeLimiter(4);
   const PJC_LIST = Object.entries(P).filter(([k]) => /JC$/.test(k)).map(([, v]) => v); // 분기점 자리
@@ -3858,17 +3860,28 @@
     const pts = kkTripPts(t, dir);
     const o = pts[0], d = pts[pts.length - 1], w = pts.slice(1, -1);
     const f = v => v.toFixed(6);
-    const url = `https://apis-navi.kakaomobility.com/v1/directions?origin=${f(o[1])},${f(o[0])}${o.hd != null ? ',angle=' + o.hd : ''}&destination=${f(d[1])},${f(d[0])}`
-      + (w.length ? '&waypoints=' + encodeURIComponent(w.map(p => `${f(p[1])},${f(p[0])}`).join('|')) : '') + '&priority=RECOMMEND&summary=false';
-    kkDayAdd();
-    const { r, j } = await fetchJson(url, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 20000);
-    if (!r.ok) throw new Error(r.status === 401 ? '카카오 REST API 키가 맞지 않아요' : (j && (j.msg || j.message)) || '카카오 길찾기 오류 ' + r.status);
-    const rt = j && j.routes && j.routes[0]; if (!rt || rt.result_code !== 0) throw new Error((rt && rt.result_msg) || '카카오 경로를 받지 못했어요');
+    let rt;
+    if (kkApp()) { // 🧭 카카오내비 SDK (출발 방향은 못 넣음: 출발점이 이미 내 차로 쪽 20m 옆이라 그대로)
+      const P = (p, n) => ({ lat: +p[0].toFixed(6), lng: +p[1].toFixed(6), n });
+      const m = await window.__hjApp.knRoute({ s: P(o, '출발'), g: P(d, '도착'), v: w.map(p => P(p, '경유')), o: [{ k: 'o0', p: 'rec', a: '' }], keep: false });
+      const L = m && m.ok && (m.list || []).find(x => x.k === 'o0');
+      rt = L && L.rts && L.rts[0];
+      if (!rt) throw new Error('카카오내비 경로를 받지 못했어요' + (m && m.err ? ` (${m.err})` : ''));
+    } else {
+      const url = `https://apis-navi.kakaomobility.com/v1/directions?origin=${f(o[1])},${f(o[0])}${o.hd != null ? ',angle=' + o.hd : ''}&destination=${f(d[1])},${f(d[0])}`
+        + (w.length ? '&waypoints=' + encodeURIComponent(w.map(p => `${f(p[1])},${f(p[0])}`).join('|')) : '') + '&priority=RECOMMEND&summary=false';
+      kkDayAdd();
+      const { r, j } = await fetchJson(url, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 20000);
+      if (!r.ok) throw new Error(r.status === 401 ? '카카오 REST API 키가 맞지 않아요' : (j && (j.msg || j.message)) || '카카오 길찾기 오류 ' + r.status);
+      rt = j && j.routes && j.routes[0]; if (!rt || rt.result_code !== 0) throw new Error((rt && rt.result_msg) || '카카오 경로를 받지 못했어요');
+    }
     const sgs = [];
+    // 카카오내비 SDK 도로 이름에 '고속도로'가 하나도 없으면(이름 붙이는 방식이 다를 때) 이름으로 거르지 않음 (1210-264)
+    const hwName = n => /고속도로|^세종평택로$/.test(n || ''), anyHw = (rt.sections || []).some(sc => (sc.roads || []).some(rd => hwName(rd.name)));
     for (const sc of rt.sections || []) for (const rd of sc.roads || []) {
       // 고속도로 구간만 씀: 출발·도착 근처나 잘못 돌아간 동네 길, 고속도로 바로 옆 길의 속도가 링크·지도에 섞이지 않게
       //   (세종평택로: 서부내륙 끝 ~ 평택화성을 잇는 일반 도로 3~6km. 앱 경로가 실제로 지나는 길이라 넣음)
-      if (!/고속도로|^세종평택로$/.test(rd.name || '')) continue;
+      if (anyHw && !hwName(rd.name)) continue;
       const v = rd.vertexes || [];
       const sp = !rd.traffic_state ? 0 : rd.traffic_speed > 0 ? rd.traffic_speed : rd.duration > 0 ? rd.distance / rd.duration * 3.6 : 0;
       for (let k = 0; k + 3 < v.length; k += 2) sgs.push({ x1: v[k], y1: v[k + 1], x2: v[k + 2], y2: v[k + 3], sp });
@@ -9693,6 +9706,7 @@
       else if (k === 'vadd') { hj.pkEdit = false; hj.viaIdx = null; hjFindOpen(true); } // ＋ 경유 추가
       else if (k === 'vedone') { hj.vEdit = false; hjPaint(); }
       else if (k === 'pkre') { if (hj.pk) { hj.pk.err = ''; hjPickLoad(); } }
+      else if (k === 'pkkv') hjKakaoView();
       else if (k === 'pkmore') { if (hj.pk && hj.pk.more === 'err') hj.pk.more = ''; hjPickMore(); }
       else if (k === 'mute') { hj.mute = !hj.mute; if (hj.mute) { try { speechSynthesis.cancel(); } catch {} } if (knAp() && window.__hjApp.knMute) window.__hjApp.knMute(hj.mute); hjMsg(hj.mute ? '🔇 음성 안내 끔' : '🔊 음성 안내 켬', 1500); hjPaint(); }
       else if (k === 'me') { hj.follow = true; clearTimeout(hj.followT); hj.lvl = 0; hjCam(true); hjPaint(); }
@@ -10163,10 +10177,26 @@
     if (!knAp() || !R || !hj.dest) return;
     const kn = R.kn || {}, o = hj.opt || {}, f = hj.fix || hj.pos;
     if (!f) return;
-    hj.knViaW = R.viaW || null; hj.kg = null; hj.kgImg = null; hj.knNav = true;
+    hj.knViaW = R.viaW || null; hj.kg = null; hj.kgImg = null; hj.knNav = true; knSetSend();
     const v = R.viaW ? R.viaW.map(w => knPt(w, '경유')) : (hj.vias || []).slice(0, 5).map(x => knPt(x, x.q || '경유지'));
     window.__hjApp.knGo({ id: kn.id && Date.now() - R.t < 180000 ? kn.id : '', p: kn.p || KN_P[o.p] || 'rec', a: kn.a != null ? kn.a : o.avoid || '', s: knPt(f, '현재 위치'), g: knPt(hj.dest, hj.dest.q || '목적지'), v, night: hjDarkNow(), mute: !!hj.mute });
   }
+  // 🧭 카카오 실시간 (앱 1.5 · 2026-12-10): 카카오내비 화면 그대로 · 카카오가 찾은 추천 길 (고른 경유지만 넣음)
+  //   빙구네비는 닫고(GPS·안내 모두 끔) 앱이 카카오내비 화면을 엶. 끝내면 빙구네비 앱의 원래 화면으로
+  const knViewOk = () => !!(window.__hjApp && typeof window.__hjApp.knView === 'function');
+  function hjKakaoView() {
+    const f = hj.fix || hj.pos, d = hj.dest;
+    if (!knViewOk()) { vcToast('카카오 실시간은 빙구네비 앱 1.5부터 돼요'); return; }
+    if (!f || !d) { vcToast('내 위치를 아직 못 찾았어요'); return; }
+    const v = (hj.vias || []).slice(0, 5).map(x => knPt(x, x.q || '경유지'));
+    window.__hjApp.knView({ s: knPt(f, '현재 위치'), g: knPt(d, d.q || '목적지'), v, p: 'rec', a: '' });
+    hjMsg('카카오내비 화면을 여는 중…', 4000);
+  }
+  window.addEventListener('hjkn', e => {
+    const m = e.detail; if (!m || m.t !== 'knView') return;
+    if (m.st === 'open') { if (hj.on) hjEnd(true); }
+    else if (m.st === 'err') vcToast('카카오내비 화면을 열지 못했어요' + (m.err ? ' (' + String(m.err).slice(0, 40) + ')' : ''));
+  });
   function knStop() { hj.knNav = false; hj.kg = null; hj.kgImg = null; hj.knViaW = null; if (knAp()) { window.__hjApp.knStop(); hjKn.on = 0; } }
   // 안내 중 남은 시간·거리 (카카오가 1초쯤마다 알려 줌 · 10초 안 소식만)
   const hjKg = () => hj.knNav && hj.kg && Date.now() - hj.kg.at < 10000 && hj.kg.rt != null ? hj.kg : null;
@@ -10691,7 +10721,37 @@
   hjSetSeg('#hjDetSeg', 'data-hjdet', () => hj.vShort ? 'short' : 'full', v => { hj.vShort = v === 'short'; store.set('hj.vdet', v); });
   hjSetSeg('#hjFastSeg', 'data-hjfast', () => hj.fastMode, v => { hj.fastMode = v; store.set('hj.fast', v); });
   hjSetSeg('#hjEngSeg', 'data-hjeng', () => hj.rtEng, v => { hj.rtEng = v; store.set('hj.eng', v); });
-  hjSetSeg('#hjTollSeg', 'data-hjtoll', () => hj.tollCar, v => { hj.tollCar = v === '6' ? '6' : '1'; store.set('hj.toll', hj.tollCar); });
+  hjSetSeg('#hjTollSeg', 'data-hjtoll', () => hj.tollCar, v => { hj.tollCar = v === '6' ? '6' : '1'; store.set('hj.toll', hj.tollCar); knSetSend(); });
+  // ---------- 🧭 카카오내비 안내 설정 (앱 1.4 · 2026-12-10) ----------
+  //   안내 횟수(카메라·주의 구간 / 길안내 말, 일반 도로·고속도로 따로) · 안내 안 받을 종류 · 통행료 차종(위 hjTollSeg)
+  //   앱에 knSet으로 보냄: 앱을 열 때 · 바꿀 때 · 길안내를 시작할 때
+  const KN_EX = {
+    kid: ['ChildrenProtectionZone', 'ChildrenAccidentPos'],
+    bump: ['Hump'],
+    bus: ['BuslaneViolationCamera'],
+    park: ['ParkingViolationCamera'],
+    acc: ['TrafficAccidentPos', 'CarAccidentPos', 'PedestrianAccidentPos', 'DrowsyDrivingAccidentPos', 'IntentTrafficAccident'],
+    col: ['TrafficCollectionCamera'],
+    etc: ['SeatBeltViolationCamera', 'CutInViolationCamera', 'ShoulderLaneViolationCamera', 'OldDieselCamera', 'CargoViolationCamera', 'OverloadViolationCamera', 'DrivingLaneViolationCamera', 'LandChangeViolationSectionInCamera', 'LandChangeViolationSectionOutCamera'],
+    road: ['SharpTurnSection', 'FallingRocksArea', 'FogArea', 'FallingCaution', 'SlippingRoad', 'RoadNarrows', 'SteepDownhillSection', 'AnimalsAppearingCaution', 'UphillSection', 'FrozenRoad', 'CautionSignals', 'RailroadCrossing', 'FogAreaLive', 'FrozenRoadLive', 'UnderPassFlood']
+  };
+  const knSetV = (() => { const o = store.get('kn.set', null, v => isObj(v)) || {}; const F = v => ['def', 'always', 'often', 'rare'].includes(v) ? v : 'def'; return { sfN: F(o.sfN), sfH: F(o.sfH), dfN: F(o.dfN), dfH: F(o.dfH), ex: Array.isArray(o.ex) ? o.ex.filter(k => KN_EX[k]) : [] }; })();
+  function knSetSend() {
+    const A = window.__hjApp; if (!A || typeof A.knSet !== 'function') return;
+    A.knSet({ sfN: knSetV.sfN, sfH: knSetV.sfH, dfN: knSetV.dfN, dfH: knSetV.dfH, ex: knSetV.ex.flatMap(k => KN_EX[k]), car: hj.tollCar });
+  }
+  const knSetSave = () => { store.set('kn.set', knSetV); knSetSend(); };
+  for (const [id, key] of [['#knSfN', 'sfN'], ['#knSfH', 'sfH'], ['#knDfN', 'dfN'], ['#knDfH', 'dfH']]) hjSetSeg(id, 'data-knf', () => knSetV[key], v => { knSetV[key] = v; knSetSave(); });
+  if ($('#knExSeg')) {
+    const xp = () => $$('#knExSeg [data-knx]').forEach(b => b.classList.toggle('on', !knSetV.ex.includes(b.dataset.knx))); // 켜짐 = 안내 받음
+    xp();
+    $('#knExSeg').addEventListener('click', e => {
+      const b = e.target.closest('[data-knx]'); if (!b) return;
+      const k = b.dataset.knx; knSetV.ex = knSetV.ex.includes(k) ? knSetV.ex.filter(x => x !== k) : [...knSetV.ex, k];
+      xp(); knSetSave();
+    });
+  }
+  setTimeout(knSetSend, 1500); // 앱을 열 때 (다리가 준비된 뒤)
   hjSetSeg('#hjZoneSeg', 'data-hjzone', () => hj.zMode, v => { hj.zMode = v; store.set('hj.zone', v); });
   if ($('#hjZoneCat')) {
     const zp = () => $$('#hjZoneCat [data-hjzc]').forEach(b => b.classList.toggle('on', !!hj.zCat[b.dataset.hjzc]));
@@ -13771,6 +13831,8 @@
         const rc = hjRank(x) ? `<i class="rc">${x.rec.length}사 추천</i>` : '';
         return `<button type="button" data-hjpk="${i}" class="${i === pk.sel ? 'on' : ''}"><b class="no">${HJ_NO[i]}</b><span class="a"><span class="t">${esc(fmtMin(x.R.dur / 60))}${df >= 1 ? `<em>+${esc(fmtMin(df))}</em>` : ''}</span><span class="m">${hjDistTxt(x.R.dist)} · ${x.R.toll ? '통행료 ' + x.R.toll.toLocaleString() + '원' : '통행료 없음'} · ${hjClock(x.R.dur)} 도착</span>${rd}</span><span class="tg">${hjIncChip(hjIncFor(x.R), i)}${pk.srcOn ? srcIc(x.src) : ''}${rc}${x.tags.map(t => `<i>${esc(t)}</i>`).join('')}</span></button>`;
       }).join('');
+      // 🧭 카카오 실시간: 카카오내비 화면으로 (앱 1.5부터)
+      if (knViewOk()) html += `<button type="button" class="hj-pkkv" data-hjb="pkkv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 21l8-4.5 8 4.5z" fill="#1a1a1a"/></svg><span class="a"><b>카카오 실시간</b><small>카카오내비 화면으로 안내 · 카카오가 찾은 추천 길</small></span></button>`;
       if (pk.basis) html += `<div class="hj-pkbasis">${esc(rtBasisTxt(pk.basis.bt, pk.basis.tt))}</div>`; // 시간·통행료 기준 회사
       // [더 보기]: 무료 도로 · TMAP 최소 시간 · 네이버 빠른 길 (누를 때만 받음)
       const hid = pk.all ? pk.all.length - pk.list.length : 0;
@@ -16874,7 +16936,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-261'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-264'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

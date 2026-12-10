@@ -1832,6 +1832,10 @@
   .hj-pkl .hj-pkbasis { font-size: 12px; font-weight: 700; opacity: .6; text-align: right; padding: 0 4px; }
   .hj-pkl .hj-pkmore { display: block; text-align: center; padding: 9px 12px; border: 1.5px dashed rgba(255,255,255,.35); background: transparent; font-size: 15px; font-weight: 800; }
   .hj-pkl .hj-pkmore small { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; opacity: .75; }
+  .hj-pkl .hj-pkkv { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #fee500; color: #1a1a1a; border: 0; text-align: left; }
+  .hj-pkl .hj-pkkv svg { width: 26px; height: 26px; flex: none; }
+  .hj-pkl .hj-pkkv b { display: block; font-size: 17px; font-weight: 900; }
+  .hj-pkl .hj-pkkv small { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 700; opacity: .75; }
   .hj-pkl .hj-pkmore.wait { padding: 12px; border-radius: 13px; font-size: 13.5px; font-weight: 700; opacity: .8; }
   .hj-pkl .tg i.rc { background: #ffd166; color: #3a2a00; }
   .hj-pkl .tg { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-content: center; max-width: 150px; } /* 이름이 많아도 옆으로 (세로로 길어지지 않게) */
@@ -2720,8 +2724,8 @@
   <div class="seg" id="busIvSeg"><button data-busiv="30">30분</button><button data-busiv="40">40분</button><button data-busiv="50">50분</button><button data-busiv="60">60분</button></div>
   <p style="margin-top:8px;font-size:12px">대중교통 경로에 이 시간 이상 간격으로 오는 버스가 있으면 추천·최소시간·최소환승·최소걷기 순위에서 빼고 <b>다른 경로</b>를 펼쳤을 때 맨 끝에 보여요. 버스 번호 옆에 <b>배차 70분</b>처럼 붙어요. 같은 구간에 자주 오는 버스도 같이 탈 수 있으면(광주) 빼지 않아요. 경로가 전부 그런 버스면 그대로 보여요.</p>
   <h3>🚦 정체 자료</h3>
-  <div class="seg" id="jamSrcSeg"><button data-jamsrc="kakao">카카오맵</button><button data-jamsrc="its">ITS</button></div>
-  <p style="margin-top:8px;font-size:12px">도로 탭 정체와 지도의 고속도로 정체 색을 어디서 받을지 골라요. <b>카카오맵</b>(기본): 앱 경로(서울·인천·수원 ↔ 광주)를 카카오 길찾기로 물어서 몇 초 만에 와요. 카카오맵·카카오내비와 같은 교통 자료예요. 빙구네비와 같은 카카오 한도를 써서, 정체용으로 하루 3,000번 넘게 부르면 그날은 ITS로 받아요. <b>ITS</b>: 국가교통정보센터 구간 속도(예전 방식, 경부선처럼 긴 노선은 20~45초). 어느 쪽이든 도로공사 자료(1초)로 먼저 그리고, 사고는 ITS로 받아요.</p>
+  <div class="seg" id="jamSrcSeg"><button data-jamsrc="kakao">카카오</button><button data-jamsrc="its">ITS</button></div>
+  <p style="margin-top:8px;font-size:12px">도로 탭 정체와 지도의 고속도로 정체 색을 어디서 받을지 골라요. <b>카카오</b>(기본): 앱 경로(서울·인천·수원 ↔ 광주)를 카카오 길찾기로 물어서 몇 초 만에 와요. 카카오맵·카카오내비와 같은 교통 자료예요. 빙구네비 앱(1.4부터)에서는 카카오내비로 물어서 카카오 길찾기 한도를 쓰지 않아요. 크롬에서는 카카오 길찾기로 물어서, 정체용으로 하루 3,000번 넘게 부르면 그날은 ITS로 받아요. <b>ITS</b>: 국가교통정보센터 구간 속도(예전 방식, 경부선처럼 긴 노선은 20~45초). 어느 쪽이든 도로공사 자료(1초)로 먼저 그리고, 사고는 ITS로 받아요.</p>
   <h3>⛽ 주유소 가격 정보 표시</h3>
   <div class="seg" id="fuelSeg"><button data-fuel="0">끄기</button><button data-fuel="1">켜기</button></div>
   <p style="margin-top:8px;font-size:12px">켜면 휴게소 카드의 주유소 칸에 휘발유·경유 값, LPG 칸에 LPG 값이 나와요. 값은 하루에 한 번 새로 받고, 오늘 받은 값이 아니면 날짜가 붙어요.</p>
@@ -2732,7 +2736,7 @@
   <div class="seg" id="brfSeg"><button data-brfauto="0">끄기</button><button data-brfauto="1">켜기</button></div>
   <p style="margin-top:8px;font-size:12px">켜면 하루 중 처음 화면을 누를 때 경로(수도권 → 충청 → 전북 → 광주) 기상청 브리핑을 소리로 읽어 줘요. 휴대폰 브라우저는 화면을 한 번 누르기 전에는 소리를 낼 수 없어서, 앱을 열자마자가 아니라 처음 누를 때 읽어요. 읽는 중에 그만두려면 지도 날씨 창의 ⏹ 그만을 누르세요.</p>
   <div class="set-grp" id="hjSetGrp">
-  <div class="set-grph">🧭 빙구네비 설정<small>지도 · 내 차 · 목소리 · 빠른 길</small></div>
+  <div class="set-grph">🧭 빙구네비 설정<small>지도 · 내 차 · 목소리 · 빠른 길 · 카카오내비 안내</small></div>
   <h3>🗺 지도</h3>
   <div class="seg" id="hjMapSeg"><button data-hjmapk="sky">🛰 스카이뷰</button><button data-hjmapk="ml">오픈지도</button><button data-hjmapk="kk">카카오맵</button></div>
   <div class="seg" id="hjSkySeg" style="margin-top:6px"><button data-hjsky="lm">🛰 위 🏷 이름표</button><button data-hjsky="fav">⭐ 즐겨찾기</button><button data-hjsky="road">🛣 도로 이름</button></div>
@@ -2756,6 +2760,20 @@
   <div class="navrow"><span style="white-space:nowrap">빠르기</span><div class="seg" id="hjRateSeg"><button data-hjrate="1.05">보통</button><button data-hjrate="1.085">약간 빠르게</button><button data-hjrate="1.12">빠르게</button></div></div>
   <div class="navrow"><span style="white-space:nowrap">빠른 길</span><div class="seg" id="hjFastSeg"><button data-hjfast="off">끔</button><button data-hjfast="ask">물어보기</button><button data-hjfast="auto">자동</button><button data-hjfast="cheap" style="line-height:1.2">요금 안 늘면<br>자동</button></div></div>
   <p style="margin-top:8px;font-size:12px">길안내 말 · 단속카메라 · 어린이 보호구역 같은 주의 구간 · 갈림길 확대 그림 · 통행료 · 경로 다시 찾기는 모두 <b>카카오내비</b>가 해요(빙구네비 앱에서만, 크롬에서는 길안내가 안 돼요). 여기 크기·빠르기는 날씨 브리핑, 🎤 대답, "빠른 길로 바꿀까요?" 같은 빙구네비 목소리에만 쓰여요. 빠른 길: 5분마다 티맵·네이버 길을 보고, 카카오내비로 그 길을 따라갈 때 5분 넘게 · 남은 시간의 5% 넘게 빠르면 알려요(카카오 자기 길의 더 빠른 길은 카카오내비가 알아서 바꿔요). 물어보기는 [바꾸기] [그대로]로 묻고, 자동은 바로 바꾸고 10초 동안 [되돌리기]를 보여 줘요. 요금 안 늘면 자동은 통행료가 같거나 줄 때만 자동, 늘면 물어봐요.</p>
+  <h3>카카오내비 안내</h3>
+  <p style="margin:8px 0 2px;font-size:12.5px;font-weight:800">단속카메라·주의 구간 안내 횟수</p>
+  <div class="navrow"><span style="white-space:nowrap">일반 도로</span><div class="seg" id="knSfN"><button data-knf="def">기본</button><button data-knf="always">많이</button><button data-knf="often">보통</button><button data-knf="rare">적게</button></div></div>
+  <div class="navrow"><span style="white-space:nowrap">고속도로</span><div class="seg" id="knSfH"><button data-knf="def">기본</button><button data-knf="always">많이</button><button data-knf="often">보통</button><button data-knf="rare">적게</button></div></div>
+  <p style="margin:8px 0 2px;font-size:12.5px;font-weight:800">길안내 말 횟수</p>
+  <div class="navrow"><span style="white-space:nowrap">일반 도로</span><div class="seg" id="knDfN"><button data-knf="def">기본</button><button data-knf="always">많이</button><button data-knf="often">보통</button><button data-knf="rare">적게</button></div></div>
+  <div class="navrow"><span style="white-space:nowrap">고속도로</span><div class="seg" id="knDfH"><button data-knf="def">기본</button><button data-knf="always">많이</button><button data-knf="often">보통</button><button data-knf="rare">적게</button></div></div>
+  <p style="margin-top:8px;font-size:12px">카메라: 단속카메라·주의 구간을 몇 번 알려 줄지예요. 길안내: 갈림길·회전 안내 말을 몇 번 할지예요. 일반 도로와 고속도로를 따로 골라요. 기본은 카카오내비가 정한 대로예요. 많이 = 자주, 적게 = 꼭 필요할 때만이에요. 빙구네비 앱 1.4부터 돼요.</p>
+  <h3>알려 줄 것</h3>
+  <div class="seg hj-zc" id="knExSeg"><button data-knx="kid">어린이 보호구역</button><button data-knx="bump">과속방지턱</button><button data-knx="acc">사고 다발</button><button data-knx="road">도로 주의</button><button data-knx="bus">버스전용 단속</button><button data-knx="park">주정차 단속</button><button data-knx="col">교통정보 수집</button><button data-knx="etc">기타 단속</button></div>
+  <p style="margin-top:8px;font-size:12px">누를 때마다 켜고 꺼져요(흐리게 줄이 그어진 것 = 카카오내비가 안 알려 줌). 과속·신호·구간단속 카메라는 늘 알려 줘요. 도로 주의: 급커브·낙석·안개·미끄럼·내리막·건널목 등. 기타 단속: 안전띠·꼬리물기·갓길·차로·화물·노후 경유차 단속. 빙구네비 앱 1.4부터 돼요.</p>
+  <h3>통행료 차종</h3>
+  <div class="seg" id="hjTollSeg"><button data-hjtoll="1">1종 (승용차)</button><button data-hjtoll="6">경차</button></div>
+  <p style="margin-top:8px;font-size:12px">카카오내비가 경로·통행료를 셀 때 쓰는 차종이에요. 경차는 고속도로 통행료 50% 할인 값이에요. 바꾸면 다음 경로 찾기부터 적용돼요.</p>
   </div>
   <h3>🎥 블박</h3>
   <div class="navrow"><span style="white-space:nowrap">화질</span><div class="seg" id="bbResSeg"><button data-bbres="1080">1080p</button><button data-bbres="720">720p</button></div></div>
@@ -3000,6 +3018,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-261" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-264" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
