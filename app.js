@@ -13064,6 +13064,7 @@
     hjRedFix(now);
     hjParkCheck(); hjFastPend(); ktTick(); lmkTick(); hjSkyLbl();
     try { hjIncTick(now); } catch {} try { hjAttribFold(); } catch {} // 🚨 경로 앞 사고
+    try { frzGps(now); hjResSave(now); } catch {} // 🩺 멈춤 기록 · 안내 이어 가기 (1210-280)
     hjPaint();
   }
   // 🔄 경로를 받을 때 넣을 진행 방향: 달리는 중이면 GPS 방향, 서 있으면 15분 안에 차로(시속 15km 넘게) 달려와 이 자리(40m 안)에 선 마지막 방향. 모르면 null
@@ -14256,6 +14257,94 @@
     hjSay(say || '목적지에 도착했습니다. 안내를 종료합니다');
     hjCam(); hjPaint();
   }
+  // ---------- 🩺 멈춤 기록 · 화면이 죽은 뒤 하던 안내 이어 가기 (1210-280 · 앱 2.8) ----------
+  //   2026-12-10 운전 중 아래 바가 깜박이다 속도도 멈추고 화면이 먹통이 됨 → 무엇 때문인지 보려고 적어 둠:
+  //   1초 시계가 3초 넘게 늦음(계산이 멈춤) · 그리기가 2초 넘게 늦음(그림이 멈춤) · 1초 넘게 걸린 일 · 오류 · GPS 10초 넘게 끊김 ·
+  //   휴대폰 메모리 부족 · 앱이 화면을 다시 불러옴. 설정 → 🔧 관리 → [멈춤 기록]에서 휴대폰 쪽 기록과 같이 보고 복사
+  const HJ_FRZ = 'hj.frz', HJ_RES = 'hj.resume';
+  function frzLog(s) {
+    try {
+      const a = store.get(HJ_FRZ, []), d = new Date(), p = n => String(n).padStart(2, '0');
+      const st = !hj.on ? '꺼짐' : hj.picking ? '고르기' : hj.r && !hj.arrived ? '안내' : hj.safe ? '안전운전' : '켜짐';
+      const mp = { sky: '스카이뷰', ml: '오픈지도', kk: '카카오맵' }[hjMapK()] || '';
+      const mem = performance.memory ? ` · ${Math.round(performance.memory.usedJSHeapSize / 1048576)}MB` : '';
+      a.push(`${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())} ${s} [${st} · ${mp} · ${innerWidth > innerHeight ? '가로' : '세로'}${mem}]`);
+      while (a.length > 80) a.shift();
+      store.set(HJ_FRZ, a);
+    } catch {}
+  }
+  {
+    let last = Date.now(), hidAt = 0, raf = 0, rafT = 0, rafSaid = false, errN = 0;
+    const errSeen = new Set();
+    document.addEventListener('visibilitychange', () => { hidAt = Date.now(); last = Date.now(); });
+    setInterval(() => {
+      const now = Date.now(), gap = now - last; last = now;
+      if (document.visibilityState !== 'visible' || now - hidAt < 5000) { rafSaid = false; return; }
+      if (gap > 3000) frzLog(`계산 멈춤 ${(gap / 1000).toFixed(1)}초`);
+      if (raf) { // 그리기가 아직도 안 옴
+        if (!rafSaid && performance.now() - rafT > 5000) { rafSaid = true; frzLog('그리기 멈춤 5초 넘음'); }
+        return;
+      }
+      rafT = performance.now();
+      raf = requestAnimationFrame(() => {
+        raf = 0; const d = performance.now() - rafT;
+        if (rafSaid) { rafSaid = false; frzLog(`그리기 돌아옴 (${(d / 1000).toFixed(1)}초 멈춤)`); } else if (d > 2000) frzLog(`그리기 늦음 ${(d / 1000).toFixed(1)}초`);
+      });
+    }, 1000);
+    try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.duration >= 1000) frzLog(`오래 걸린 일 ${(e.duration / 1000).toFixed(1)}초`); }).observe({ type: 'longtask' }); } catch {}
+    addEventListener('error', e => {
+      const m = String(e.message || '').slice(0, 120); if (!m || errSeen.has(m) || ++errN > 15) return;
+      errSeen.add(m); frzLog(`오류 ${m}${e.lineno ? ` (${e.lineno})` : ''}`);
+    });
+    addEventListener('hjmem', e => frzLog(`휴대폰 메모리 부족 (${e.detail && e.detail.lv})`));
+    if (window.__hjRec) frzLog(`앱이 화면을 다시 불러옴 (${({ memory: '메모리 부족', crash: '화면 오류', hang: '응답 없음' })[window.__hjRec.why] || window.__hjRec.why})`);
+  }
+  function frzGps(now) { // hjTick: GPS가 10초 넘게 안 옴 / 다시 옴
+    if (hj.on && hj.gpsAt && now - hj.gpsAt > 10000) { if (!hj.gpsGap) { hj.gpsGap = hj.gpsAt; frzLog('GPS 끊김 (10초 넘게 위치 없음)'); } }
+    else if (hj.gpsGap && hj.gpsAt > hj.gpsGap) { frzLog(`GPS 다시 (${Math.round((hj.gpsAt - hj.gpsGap) / 1000)}초 끊김)`); hj.gpsGap = 0; }
+  }
+  async function frzText() {
+    const w = store.get(HJ_FRZ, []);
+    const n = window.__hjApp && typeof window.__hjApp.nlog === 'function' ? await window.__hjApp.nlog() : null;
+    const ua = (navigator.userAgent.match(/Chrome\/[\d.]+/) || [''])[0], av = (navigator.userAgent.match(/HJNaviApp\/[\d.]+/) || [''])[0];
+    return `빙구네비 멈춤 기록 · 웹 ${MAP_VER} · ${av || '크롬'} · ${ua} · 화면 ${screen.width}x${screen.height}@${devicePixelRatio}\n`
+      + `\n[화면 쪽]\n${w.length ? w.join('\n') : '(없음)'}\n`
+      + (n ? `\n[휴대폰 쪽]\n${n.length ? n.join('\n') : '(없음)'}\n` : (av ? '\n[휴대폰 쪽] 앱 2.8부터 적어요\n' : ''));
+  }
+  $('#frzShow').addEventListener('click', async () => { toolOut(await frzText()); });
+  $('#frzCopy').addEventListener('click', async () => { const t = await frzText(); try { await navigator.clipboard.writeText(t); vcToast('멈춤 기록을 복사했어요'); } catch { toolOut(t); } });
+  $('#frzDel').addEventListener('click', async () => {
+    if (!confirm('멈춤 기록을 지울까요?')) return;
+    store.del(HJ_FRZ); if (window.__hjApp && typeof window.__hjApp.nlog === 'function') await window.__hjApp.nlog(true);
+    toolOut('멈춤 기록을 지웠어요');
+  });
+  // 안내 중이면 15초마다 목적지·경유지를 적어 둠 → 화면이 죽어서 앱이 다시 불러오면(window.__hjRec) 같은 목적지로 바로 다시 안내,
+  //   앱이 통째로 꺼졌다가 10분 안에 다시 켜면 같은 목적지로 경로 고르기까지. 안내를 끝내거나 도착하면 지움
+  function hjResSave(now) {
+    if (hj.r && hj.dest && !hj.arrived && !hj.safe && !hj.picking) {
+      if (now - (hj.resAt || 0) > 15000) { hj.resAt = now; store.set(HJ_RES, { d: hj.dest, v: hj.vias || [], t: now }); }
+    } else if (hj.resAt && !hj.picking) { hj.resAt = 0; store.del(HJ_RES); }
+  }
+  function hjResume() {
+    const R = store.get(HJ_RES, null); store.del(HJ_RES);
+    if (!R || !R.d || !isFinite(R.d.lat) || !isFinite(R.d.lng) || !(Date.now() - R.t < 600000) || hj.on || !knAp()) return;
+    const auto = !!window.__hjRec;
+    frzLog(auto ? '하던 안내 바로 이어 감' : '하던 안내 목적지로 경로 고르기');
+    hjStart(R.d);
+    if (!hj.on) return;
+    if (Array.isArray(R.v) && R.v.length) { hj.vias = R.v; hjViaSync(); }
+    vcToast(auto ? '화면이 멈춰서 다시 불러왔어요 · 하던 안내를 이어 가요' : '하던 안내의 목적지로 경로를 찾아요');
+    if (!auto) return;
+    const t0 = Date.now(), d = hj.dest;
+    const wait = () => {
+      if (!hj.on || hj.dest !== d || !hj.picking || Date.now() - t0 > 90000) return; // 그새 직접 바꿨으면 그대로 둠
+      const pk = hj.pk; if (pk && pk.list.length && !pk.busy) { hjPickGo(); return; }
+      setTimeout(wait, 500);
+    };
+    setTimeout(wait, 500);
+  }
+  setTimeout(() => { try { hjResume(); } catch {} }, 1500);
+  addEventListener('resize', () => { if (hj.on) requestAnimationFrame(() => { try { hjPaint(); } catch {} }); }); // 화면을 돌리면 바로 다시 (가로 전용 칸 등)
   function hjGps() {
     if (hj.watch != null || !navigator.geolocation) return;
     hj.watch = navigator.geolocation.watchPosition(hjFix, e => {
@@ -14400,6 +14489,7 @@
   function hjEnd(quiet) {
     if (!hj.on) return;
     knStop(); hj.on = false; hj.run++; hjIntroEnd(); hjLpClose(); hjMcClose(); hjRvClose(); hjMpClose();
+    store.del(HJ_RES); hj.resAt = 0; hj.gpsGap = 0; // 직접 끝냄: 다음에 열 때 이어 가지 않음
     if (hj.watch != null) { navigator.geolocation.clearWatch(hj.watch); hj.watch = null; }
     clearInterval(hj.tick); hj.tick = null; clearTimeout(hj.followT);
     if (!quiet) { try { speechSynthesis.cancel(); } catch {} hjTalk = 0; }
@@ -17052,7 +17142,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-279'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-280'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

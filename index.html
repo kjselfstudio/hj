@@ -1683,6 +1683,8 @@
   .hj-info .hi b { font-size: 17px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 5px; }
   .hj-info .hi-wx b i { font-style: normal; font-size: 22px; line-height: 1; }
   .hj-info .hi-wx b em { font-style: normal; color: #f5b301; font-variant-numeric: tabular-nums; }
+  /* (1210-280) 세로 화면에서는 늘 숨김: 돌린 뒤 다시 그리기 전에 가로용 칸이 남아 아래 글자가 한 글자씩 세로로 찌그러졌음 */
+  @media (orientation: portrait) { .hj-info { display: none !important; } }
   @media (orientation: landscape) { .hj-bot .hj-eta { flex: 0 1 auto; } .hj-bot .hj-msw { margin-left: auto; } .hj-info:not([hidden]) + .hj-msw { margin-left: 0; } }
   /* 아래 오른쪽: [🔁 지도 전환] [안내 종료] 정사각형 두 개 (안내 종료는 두 줄) */
   .hj-end { flex: none; width: 58px; height: 58px; padding: 0; border-radius: 14px; border: 0; background: #e5484d; color: #fff; font-family: inherit; font-size: 15px; font-weight: 800; line-height: 1.2; cursor: pointer; }
@@ -2854,6 +2856,9 @@
     <button class="btn small" id="toolIndex">CCTV 목록 새로 받기</button>
     <button class="btn small" id="toolEv">충전소 목록 새로 받기</button>
     <button class="btn small" id="toolRoads">ITS 노선 이름 보기</button>
+    <button class="btn small" id="frzShow">멈춤 기록 보기</button>
+    <button class="btn small" id="frzCopy">멈춤 기록 복사</button>
+    <button class="btn small" id="frzDel">멈춤 기록 지우기</button>
   </div>
   <pre id="toolOut"></pre>
   <div class="actions">
@@ -3071,6 +3076,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-279" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-280" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
