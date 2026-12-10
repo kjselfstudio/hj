@@ -13023,16 +13023,20 @@
     hjCam(); hjSpdTick(); hjPaint();
   }
   // 1초마다: 터널 추정 · 화면 · 5분마다 새 경로
-  // (1210-278) ⚡ 충전소를 고른 동안만 앞쪽 충전소 지역의 빈 자리를 1분마다 새로 (다른 종류를 고르면 안 받음 · 화면이 꺼지면 쉼)
-  //   예전엔 고를 때 한 번 깨운 뒤 15분만 받고 멈춰서, 10분 지나면 숫자가 사라졌음
+  // (1210-278) ⚡ 충전소를 고른 동안만 빈 자리를 1분마다 새로 (다른 종류를 고르면 안 받음 · 화면이 꺼지면 쉼)
+  //   받는 지역 = 앞쪽 100km 안 충전소가 있는 시·도만 (지나온 지역 · 100km 넘게 남은 지역은 안 받음, 100km 안에 들어오면 받기 시작)
+  //   같은 지역이라 함께 받아진 먼 충전소 숫자도 그대로 보여 줌 (안 받는 지역은 10분 지나면 숫자를 숨김)
+  //   예전엔 고를 때 한 번 깨운 뒤 15분만 전체 지역을 받고 멈춰서, 10분 지나면 숫자가 사라졌음
+  const HJ_EV_AHEAD = 100000;
   function hjEvAuto(now) {
     if (hj.cat !== 'ev' || !hj.r || hj.picking || document.hidden || !ev.key || hj.evBusy || now - (hj.evPollT || 0) < EV_POLL) return;
     hj.evPollT = now;
     let zs = [];
-    try { zs = [...new Set(hjPoiList('ev').flatMap(x => (x.sts || []).map(s => s.z)).filter(Boolean))]; } catch {}
-    if (!zs.length) { evNeed(); return; } // 충전소 목록을 아직 못 받음: 예전처럼 전체 받기
+    try { zs = [...new Set(hjPoiList('ev').filter(x => x.s > hj.s - 300 && x.s - hj.s <= HJ_EV_AHEAD).flatMap(x => (x.sts || []).map(s => s.z)).filter(Boolean))]; } catch {}
+    if (!zs.length) return; // 100km 안에 충전소가 없음
     hj.evBusy = true;
-    Promise.allSettled(zs.map(z => evPollRegion(z))).then(res => {
+    // 처음 들어온 지역은 폰에 저장해 둔 목록만 꺼내고 끝날 수 있음(상태는 예전 것) → 그러면 바로 한 번 더 받아 지금 상태로
+    Promise.allSettled(zs.map(z => evPollRegion(z).then(reg => reg && Date.now() - reg.statusT > 60000 ? evPollRegion(z) : reg))).then(res => {
       hj.evBusy = false;
       if (res.some(x => x.status === 'fulfilled')) ev.lastOk = Date.now();
       if (hj.on && hj.cat === 'ev') { hj.poiKey = null; hjPaint(); }
