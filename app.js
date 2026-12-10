@@ -11329,7 +11329,8 @@
     const on = () => hj.on && hj.sky && hj.eng === 'kk' && hj.map && hj.kkLock;
     const start = () => {
       const v = [...pts.values()]; if (!v.length) { st = null; return; }
-      st = { x: v[0].x, y: v[0].y, c: hj.map.getCenter(), moved: st ? st.moved : false };
+      const o0 = hj.kkT || { x: 0, y: 0 };
+      st = { x: v[0].x, y: v[0].y, ox: o0.x, oy: o0.y, sx: 0, sy: 0, moved: st ? st.moved : false };
       if (v.length >= 2) { hjKkZoomEnd(); st.pinch = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y); st.lv = hj.map.getLevel(); st.s0 = hj.kkS || 1; }
     };
     b.addEventListener('pointerdown', e => { if (!on() || e.button > 0) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) st = null; start(); }, true);
@@ -11350,7 +11351,14 @@
       if (!st.moved && Math.hypot(dx, dy) < 8) return;
       if (!st.moved) { st.moved = true; hjFollowOff(); }
       const t = (hj.kkRot || 0) * Math.PI / 180, z = hj.kkS || 1, bx = (dx * Math.cos(t) - dy * Math.sin(t)) / z, by = (dx * Math.sin(t) + dy * Math.cos(t)) / z; // 화면 움직임 → 판 안 움직임
-      try { const pr = hj.map.getProjection(), c0 = pr.containerPointFromCoords(st.c); hj.map.setCenter(pr.coordsFromContainerPoint(new K.Point(c0.x - bx, c0.y - by))); } catch {}
+      // (1210-268) 끄는 동안은 판만 CSS로 밀고, 여유만큼 밀렸을 때만 카카오 지도 가운데를 정수 px로 옮김
+      //   (전에는 손이 움직일 때마다 setCenter → 휴대폰에서 카카오가 위성 사진·경로선을 계속 다시 깔아 화면 전체가 까맣게 비었음)
+      let ox = st.ox - bx - st.sx, oy = st.oy - by - st.sy;
+      if (Math.hypot(ox, oy) > HJ_KKM - 14) {
+        const rx = Math.round(ox), ry = Math.round(oy), D = hj.kkr.clientWidth;
+        try { const pr = hj.map.getProjection(); hj.map.setCenter(pr.coordsFromContainerPoint(new K.Point(D / 2 + rx, D / 2 + ry))); st.sx += rx; st.sy += ry; ox -= rx; oy -= ry; hj.kkA = null; } catch {}
+      }
+      hj.kkT = { x: ox, y: oy }; hjKkApply();
       movedAt = Date.now();
     }, true);
     const end = e => {
@@ -17046,7 +17054,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-267'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-268'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
