@@ -3624,9 +3624,19 @@
   const ringJam = { speed: new Map(), okAt: 0, dataAt: 0, err: '' };
   const ringLinkIds = new Set([...GJ_RING_LINKS.down, ...GJ_RING_LINKS.up].map(x => x[0]));
   // 광주 지도의 교통 화면을 보는 동안만 받음 (5분마다. 광주 범위 한 번에 약 1MB)
+  //   빙구네비 앱 + 설정 '정체 자료' 카카오: 카카오내비 SDK로 받음 (ITS 키·한도 상관없이 5분마다 · ringKkGet)
   function ringJamLoad(force) {
-    if (state.mode !== 'map' || !mapRegion || mapRegion.name !== 'gwangju' || !state.key || document.hidden || itsRest() || jam.quotaUntil > Date.now()) return;
-    if (!force && Date.now() - ringJam.okAt < JAM_TTL) return;
+    if (state.mode !== 'map' || !mapRegion || mapRegion.name !== 'gwangju' || document.hidden || itsRest()) return;
+    const kk = jamKk() && kkApp();
+    if (!kk && (!state.key || jam.quotaUntil > Date.now())) return;
+    if (!force && Date.now() - ringJam.okAt < (kk ? KK_TTL : JAM_TTL)) return;
+    if (kk) {
+      shared('ringjamkk', () => ringKkGet()).then(speed => {
+        Object.assign(ringJam, { speed, okAt: Date.now(), dataAt: Date.now(), err: '', src: 'kn' });
+        mapTrafficPaint();
+      }).catch(e => { if (!isAbort(e)) ringJam.err = e.message; });
+      return;
+    }
     shared('ringjam', async sig => {
       const q = new URLSearchParams({ apiKey: state.key, type: 'all', drcType: 'all', ...RING_BOX, getType: 'json' });
       const { res, text } = await getText(`${TR_API}?${q}`, { timeout: 40000, signal: sig });
@@ -3636,9 +3646,52 @@
         const v = Number(it.speed); if (!Number.isFinite(v) || v < 0) continue;
         speed.set(String(it.linkId), v); dataAt = Math.max(dataAt, ymdToMs(it.createdDate));
       }
-      Object.assign(ringJam, { speed, okAt: Date.now(), dataAt, err: '' });
+      Object.assign(ringJam, { speed, okAt: Date.now(), dataAt, err: '', src: 'its' });
       mapTrafficPaint();
     }).catch(e => { if (!isAbort(e)) ringJam.err = e.message; });
+  }
+  // 🚦 순환도로 정체를 카카오내비 SDK로 (앱 1.5 · 1210-265): 방향마다 순환도로를 두 토막으로 길찾기(경유지 3개씩, 4번)
+  //   → 받은 길 조각 속도를 ITS 링크 자리(GJ_RING_LINKS)에 위치·방향으로 맞춤 → 같은 speed 표 (ringPieces 그대로)
+  //   점은 가는 방향 오른쪽으로 12m 옮겨서 넣음 (반대 차로·옆 도로에 붙지 않게)
+  const RING_KK_PART = [[0.004, 0.5], [0.5, 0.995]];
+  function ringPt(fr) { const total = pathLen(GJ_RING), L = cutLine(GJ_RING, 0, Math.max(0, Math.min(1, fr)) * total); return L[L.length - 1]; } // [lat, lng]
+  function ringPtDir(fr, up) {
+    const p = ringPt(fr), q = ringPt(fr + (up ? -0.002 : 0.002));
+    const ux = (q[1] - p[1]) * KKX, uy = (q[0] - p[0]) * KKY, l = Math.hypot(ux, uy) || 1;
+    return { lat: p[0] - (ux / l) * 12 / KKY, lng: p[1] + (uy / l) * 12 / KKX, ux, uy };
+  }
+  async function ringKkGet() {
+    const P = (p, n) => ({ lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6), n });
+    const speed = new Map(); let fail = '';
+    for (const dir of ['down', 'up']) {
+      const up = dir === 'up', sgs = [];
+      for (const [a0, b0] of RING_KK_PART) {
+        const [a, b] = up ? [b0, a0] : [a0, b0], fr = [a, a + (b - a) * 0.25, a + (b - a) * 0.5, a + (b - a) * 0.75, b];
+        const pts = fr.map(x => ringPtDir(x, up));
+        try {
+          const m = await window.__hjApp.knRoute({ s: P(pts[0], '출발'), g: P(pts[4], '도착'), v: pts.slice(1, 4).map(p => P(p, '경유')), o: [{ k: 'o0', p: 'rec', a: '' }], keep: false });
+          const L = m && m.ok && (m.list || []).find(x => x.k === 'o0'), rt = L && L.rts && L.rts[0];
+          if (!rt) { fail = (m && m.err) || '경로 없음'; continue; }
+          for (const sc of rt.sections || []) for (const rd of sc.roads || []) {
+            const v = rd.vertexes || [], sp = !rd.traffic_state ? 0 : rd.traffic_speed > 0 ? rd.traffic_speed : rd.duration > 0 ? rd.distance / rd.duration * 3.6 : 0;
+            for (let k = 0; k + 3 < v.length; k += 2) sgs.push({ x1: v[k], y1: v[k + 1], x2: v[k + 2], y2: v[k + 3], sp });
+          }
+        } catch (e) { fail = e.message; }
+      }
+      if (!sgs.length) continue;
+      const grid = kkGrid([sgs]);
+      for (const [id, lo, hi] of GJ_RING_LINKS[dir]) {
+        let best = null;
+        for (const t of [0.25, 0.5, 0.75]) {
+          const fr = lo + (hi - lo) * t, p = ringPt(fr), q = ringPt(fr + (up ? -0.002 : 0.002));
+          const o = kkNear(grid, p[1], p[0], (q[1] - p[1]) * KKX, (q[0] - p[0]) * KKY, 60);
+          if (o && (!best || o.d < best.d)) best = o;
+        }
+        if (best && best.sg.sp > 0) speed.set(id, Math.round(best.sg.sp));
+      }
+    }
+    if (!speed.size) throw new Error('카카오내비 순환도로 정체를 받지 못했어요' + (fail ? ` (${fail})` : ''));
+    return speed;
   }
   // 이 방향 순환도로를 색깔별 조각으로: [색, 좌표들]. 같은 색이 이어지면 한 줄로. 10분 넘은 자료는 회색
   function ringPieces(dir) {
@@ -16936,7 +16989,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-264'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-265'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
