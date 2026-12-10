@@ -10093,14 +10093,28 @@
   };
   const HJ_KN_X = { BuslaneViolationCamera: '버스 전용 차로 단속', ShoulderLaneViolationCamera: '갓길 단속', CutInViolationCamera: '끼어들기 단속', DrivingLaneViolationCamera: '지정 차로 단속', SeatBeltViolationCamera: '안전띠 단속', CargoViolationCamera: '적재 불량 단속', OverloadViolationCamera: '과적 단속', ViolationCamera: '단속 카메라' };
   const hjKnType = c => HJ_KN_T[c] || (/^SpeedViolationSectionIn/.test(c) ? 'k' : /^SpeedViolationSectionOut/.test(c) ? 'e' : '');
-  const hjKn = { on: 0, prev: new Map(), said: new Map(), sec: null, secAt: 0, secWarn: 0, kAt: 0 };
-  function hjKnLive() { const k = window.__hjApp && window.__hjApp.kn; return !!(k && k.st === 'run' && Array.isArray(k.list) && Date.now() - k.at < 6000); }
+  const hjKn = { on: 0, prev: new Map(), said: new Map(), sec: null, secAt: 0, secWarn: 0, kAt: 0, seenAt: 0 };
+  // 카카오 소식이 오고 있음 (6초 안)
+  function hjKnRun() { const k = window.__hjApp && window.__hjApp.kn; return !!(k && k.st === 'run' && Array.isArray(k.list) && Date.now() - k.at < 6000); }
+  // 카카오 정보로 알림 (경찰청 고정 카메라는 쉼): 소식이 오고 + 최근 15분 안에 카메라·구간단속을 실제로 보내 준 적이 있을 때만
+  //   (연결만 되고 목록이 늘 비어 있으면 경찰청 알림이 꺼지지 않게 · 2026-12-10)
+  function hjKnLive() {
+    if (!hjKnRun()) return false;
+    const L = window.__hjApp.kn.list, now = Date.now();
+    if (L.some(x => x && x.d != null && (x.k === 'sec' || hjKnType(x.c)))) hjKn.seenAt = now;
+    return now - hjKn.seenAt < 900000;
+  }
   // 🛡 안전운전 맨 아래 줄: 카카오 연결 상태 짧게 (앱 안에서만 · 크롬에서는 안 보임)
   function hjKnShort() {
     const A = window.__hjApp; if (!A) return '';
     if (!A.knOn) return '앱을 1.2로 업데이트하면 카카오 단속 정보';
-    if (hjKnLive()) return '카카오 단속 정보 받는 중';
     const k = A.kn;
+    if (hjKnRun()) {
+      const near = k.list.filter(x => x && x.d != null && !x.p && (x.k === 'sec' || hjKnType(x.c)));
+      if (!near.length) return hjKnLive() ? '카카오 단속 정보 받는 중 · 근처 카메라 없음' : '카카오 연결됨 · 아직 카메라 정보 없음 (경찰청 자료로)';
+      const m = Math.min(...near.map(x => x.d));
+      return `카카오 단속 정보 받는 중 · 근처 ${near.length}곳 (가장 가까운 ${hjDistTxt(m)})`;
+    }
     return !k ? '카카오 연결 요청 중…' : k.st === 'init' ? '카카오 연결 중…' : k.st === 'err' ? `카카오 연결 안 됨 (${k.code || '?'})`
       : k.st === 'noloc' ? '카카오: 위치 권한 없음' : k.st === 'nokey' ? '카카오: 앱에 키 없음' : k.st === 'run' ? '카카오 연결됨 · 정보 기다리는 중' : '카카오 연결 꺼짐';
   }
@@ -17133,7 +17147,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-257'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-258'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
