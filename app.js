@@ -3647,11 +3647,31 @@
         }
         v.cls = { route, a };
       }
+      // (1210-295) 앞 경로가 이미 그린 곳인지 먼저 다 봄 → 잠깐(800m 안) 닿았다가 다시 떨어지는 곳은 끊지 않고 이어 그림
+      //   분기점에서 연결로가 본선 옆을 지나거나 비스듬히 가로지르면 본선이 거기서 끊기고, 조금 뒤 다시 떨어지는 곳에 짧은 조각만 따로 남았음 (판교JC 경부선)
+      const dr = new Uint8Array(v.sgs.length); // 1 = 앞 경로가 그린 곳 · 2 = 그리지 않은 곳
+      for (let q = 0; q < v.sgs.length; q++) { const sg = v.sgs[q], cl = v.cls.a[q]; if (cl === 1 || cl === 2) dr[q] = kkAny(drawn, (sg.x1 + sg.x2) / 2, (sg.y1 + sg.y2) / 2, (sg.x2 - sg.x1) * KKX, (sg.y2 - sg.y1) * KKY, 40) ? 1 : 2; }
+      for (let q = 0, prev = 0; q < dr.length;) { // prev: 바로 앞 줄(끊김 없이 이어진)의 상태
+        if (!dr[q]) { if (v.cls.a[q] !== 3) prev = 0; q++; continue; }
+        let j = q, len = 0; while (j < dr.length && (dr[j] === dr[q] || v.cls.a[j] === 3)) { const g = v.sgs[j]; len += Math.hypot((g.x2 - g.x1) * KKX, (g.y2 - g.y1) * KKY); j++; }
+        if (dr[q] === 1 && prev === 2 && j < dr.length && dr[j] === 2 && len < 800) { for (let k = q; k < j; k++) if (dr[k]) dr[k] = 2; } else prev = dr[q];
+        q = j;
+      }
+      // 앞 경로가 그린 선과 만나는(갈라지는) 곳: 40m 안에 들어오면 바로 끊어서 선 끝이 그 선에 닿지 않고 떠 있었음 (연결로가 본선에 붙는 곳 · 길게는 100m)
+      //   → 그 선과 12m 안으로 겹칠 때까지(적어도 한 조각 · 길어도 600m) 더 그려서 맞닿게 함
+      const sgL = k => Math.hypot((v.sgs[k].x2 - v.sgs[k].x1) * KKX, (v.sgs[k].y2 - v.sgs[k].y1) * KKY);
+      const on12 = k => { const g = v.sgs[k]; return kkAny(drawn, (g.x1 + g.x2) / 2, (g.y1 + g.y2) / 2, (g.x2 - g.x1) * KKX, (g.y2 - g.y1) * KKY, 12); };
+      const ext = [];
+      for (let q = 1; q < dr.length; q++) {
+        if (dr[q] === 1 && dr[q - 1] === 2) { let len = 0; for (let k = q; k < dr.length && dr[k] === 1 && len < 600 && (k === q || !on12(k)); k++) { ext.push(k); len += sgL(k); } }
+        if (dr[q] === 2 && dr[q - 1] === 1) { let len = 0; for (let k = q - 1; k >= 0 && dr[k] === 1 && len < 600 && (k === q - 1 || !on12(k)); k--) { ext.push(k); len += sgL(k); } }
+      }
+      for (const k of ext) dr[k] = 2;
       for (let q = 0; q < v.sgs.length; q++) {
         const sg = v.sgs[q], cl = v.cls.a[q], close = cl === 2;
         if (cl === 3) { if (ch && ch.x === sg.x1 && ch.y === sg.y1) { ch.x = sg.x2; ch.y = sg.y2; } continue; } // 같은 자리 점: 줄을 끊지 않고 건너뜀
         if (!cl) { ch = null; brk = 0; continue; }
-        if (kkAny(drawn, (sg.x1 + sg.x2) / 2, (sg.y1 + sg.y2) / 2, (sg.x2 - sg.x1) * KKX, (sg.y2 - sg.y1) * KKY, 40)) { if (ch) ch.tD = true; ch = null; brk = 1; continue; } // 앞 경로가 이미 그린 곳
+        if (dr[q] === 1) { if (ch) ch.tD = true; ch = null; brk = 1; continue; } // 앞 경로가 이미 그린 곳
         if (!(ch && ch.x === sg.x1 && ch.y === sg.y1)) { chains.push(ch = { s: [], c: [], hD: brk === 1 && !ch }); }
         ch.s.push(sg); ch.c.push(close); ch.x = sg.x2; ch.y = sg.y2; brk = 0;
       }
@@ -3969,7 +3989,9 @@
     //   → 하행은 평택화성 끝(평택화성 쪽 길은 다른 경로와 겹쳐 한 번만 그려짐), 상행은 평택화성 위에서 출발
     'seoul-sbn:0-0|down': '28378;194;37.44113,126.89744 37.41473,126.86405 37.31397,126.93042 37.01458,126.98645',
     'seoul-sbn:0-0|up': '28378;340;37.17125,126.99734 37.33892,126.91778 37.43107,126.88966 37.43757,126.89581',
-    'incheon-sbn-cn:3-6|down': '250155;231;36.96599,126.96413 36.66195,126.79969 36.47700,127.08761 36.06904,127.10400 35.82371,127.03135 35.59621,126.85569 35.22368,126.95906',
+    // (1210-295) 호남선 하행: 마지막 경유지가 정읍 쪽이면 카카오가 장성JC에서 고창담양선(담양 쪽)으로 빠져 고서JC로 감 → 장성JC에 갈고리만 남고 본선이 끊김
+    //   → 마지막 경유지를 장성JC 바로 지난 호남선 본선 위로 (seoul-ring-sbn 하행이 쓰는 점 · 아래 incheon-pt-smg 하행도 같음. 2.5km 더 간 35.30989,126.79059는 카카오가 "길찾기 결과를 찾을 수 없음")
+    'incheon-sbn-cn:3-6|down': '250155;231;36.96599,126.96413 36.66195,126.79969 36.47700,127.08761 36.06904,127.10400 35.82371,127.03135 35.32185,126.79587 35.22368,126.95906',
     'incheon-sbn-cn:3-6|up': '250155;249;35.22382,126.95664 35.59600,126.85543 35.82323,127.03116 36.09317,127.09077 36.48649,127.08025 36.68345,126.78330 36.96588,126.96417',
     //   수원 출발은 금곡IC 진입로에서 시작하면 카카오가 바로 봉담과천로로 빠짐 → 금곡 북쪽 수원광명 본선에서 출발 · 상행은 의왕 쪽 본선까지 (가까이 끝내면 또 봉담과천로)
     'suwon-sbn:0-0|down': '6166;190;37.29233,126.94754 37.01458,126.98645',
@@ -3981,7 +4003,7 @@
     'seoul-ss-cn:0-3|up': '207890;318;36.08720,127.09719 36.43959,127.08093 36.78789,127.17241 37.03596,127.15522 36.98976,127.32249 37.22290,127.26543 37.60784,127.11496',
     'incheon-pt:0-0|down': '7956;179;37.43293,126.73839 37.38585,126.75577',
     'incheon-pt:0-0|up': '7956;348;37.37667,126.76711 37.43264,126.74345',
-    'incheon-pt-smg:2-4|down': '276048;195;37.05428,126.88840 36.81952,126.58104 36.45671,126.58972 35.84266,126.85530 35.79530,127.02224 35.46421,126.79722 35.22368,126.95906',
+    'incheon-pt-smg:2-4|down': '276048;195;37.05428,126.88840 36.81952,126.58104 36.45671,126.58972 35.84266,126.85530 35.79530,127.02224 35.32185,126.79587 35.22368,126.95906',
     'incheon-pt-smg:2-4|up': '276048;249;35.22382,126.95664 35.46425,126.79766 35.81638,127.01301 35.85090,126.84254 36.45669,126.58986 36.81946,126.58113 37.04093,126.88217',
     'seoul-jb-hnj:0-2|down': '188824;113;37.53289,127.19163 37.31706,127.34379 37.08574,127.45531 36.83209,127.49376 36.58788,127.42661 36.40885,127.40002 35.82371,127.03135', // 도착: 논산JC에 두면 논산IC로 나가서 끝 5km가 빔 → 호남선 익산 쪽까지
     'seoul-jb-hnj:0-2|up': '188824;16;36.08216,127.10277 36.41663,127.42234 36.61234,127.41943 36.83148,127.49371 37.08560,127.45557 37.31615,127.34534 37.53142,127.20853',
@@ -11277,7 +11299,46 @@
     hjLiteSet(on); hjPlSet(on, true); hjLtSync();
     hjMsg(on ? '가볍게 켬 (그리기 · 스카이뷰 판)' : '가볍게 끔 (예전 방식)', 1500);
   }
-  hjSetSeg('#hjVolSeg', 'data-hjvol', () => String(hj.vVol), v => { hj.vVol = +v; store.set('hj.vvol', v); });
+  hjSetSeg('#hjVolSeg', 'data-hjvol', () => String(hj.vVol), v => { hj.vVol = +v; store.set('hj.vvol', v); hjVoSend(); });
+  // ---------- (1210-294 · 앱 3.1) 목소리 고르기: 기본(카카오) + 휴대폰에 깔린 한국어 목소리 ----------
+  //   기본(카카오): 길안내는 카카오내비 목소리 · 빙구네비 말(날씨 브리핑 등)은 휴대폰 기본 목소리 (지금까지와 같음)
+  //   폰 목소리: 길안내 · 단속 · 빙구네비 말을 모두 그 목소리로. 길안내 문장은 앱(APK)이 카카오가 말하려는 때에 만들어 읽음
+  //     (말하는 때·횟수는 카카오 그대로 · 앱을 내려도 나옴 · 문장을 못 만드는 안내는 카카오 목소리 그대로)
+  //   목록은 앱이 줌: [{id:'엔진|이름', eng:'삼성'|'구글', n}] · 저장은 hj.vo ('' = 기본)
+  hj.vo = store.str('hj.vo', ''); hj.voL = []; hj.voSt = '';
+  function hjVoOk() { const A = window.__hjApp; return !!(A && typeof A.ttsVoices === 'function' && typeof A.ttsVoice === 'function'); }
+  function hjVoSend() { if (hjVoOk()) window.__hjApp.ttsVoice({ v: hj.vo, vol: hj.vVol == null ? 1 : hj.vVol, rate: hj.vRate || 1.05 }); }
+  function hjVoPaint() {
+    const el = $('#hjVoSeg'); if (!el) return;
+    el.innerHTML = `<button type="button" data-hjvo=""${hj.vo ? '' : ' class="on"'}>기본 (카카오)</button>`
+      + hj.voL.map(x => `<button type="button" data-hjvo="${esc(x.id)}"${x.id === hj.vo ? ' class="on"' : ''}>${esc(`${x.eng || '폰'} ${x.n || ''}`.trim())}</button>`).join('');
+    const nt = $('#hjVoNote');
+    if (nt) nt.textContent = !hjVoOk() ? '휴대폰 목소리는 빙구네비 앱 3.1부터 고를 수 있어요.' : hj.voL.length ? '' : hj.voSt === 'load' ? '휴대폰 목소리를 찾는 중…' : '휴대폰에서 쓸 수 있는 한국어 목소리를 찾지 못했어요.';
+  }
+  function hjVoSet(v) {
+    v = v || '';
+    if (v && !hj.voL.some(x => x.id === v)) return;
+    hj.vo = v; store.set('hj.vo', v);
+    try { speechSynthesis.cancel(); } catch {}
+    hjVoSend(); hjVoPaint();
+    if (!v) { vcToast('길안내를 카카오내비 목소리로 해요'); return; }
+    try { // 고른 목소리로 바로 들려줌
+      const u = new SpeechSynthesisUtterance('300미터 앞 수원역 방면으로 우회전입니다'); u.lang = 'ko-KR'; u.rate = hj.vRate || 1.05; u.volume = hj.vVol == null ? 1 : hj.vVol;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+  hjVoPaint();
+  if ($('#hjVoSeg')) $('#hjVoSeg').addEventListener('click', e => { const b = e.target.closest('[data-hjvo]'); if (b) hjVoSet(b.getAttribute('data-hjvo')); });
+  if (hjVoOk()) {
+    hjVoSend(); hj.voSt = 'load'; hjVoPaint();
+    window.__hjApp.ttsVoices().then(l => {
+      hj.voSt = '';
+      hj.voL = (Array.isArray(l) ? l : []).filter(x => x && x.id).sort((a, b) => String(a.eng || '').localeCompare(String(b.eng || ''), 'ko') || (a.n || 0) - (b.n || 0));
+      // 고른 목소리가 휴대폰에서 없어졌으면 기본(카카오)으로 (목록을 못 받았을 때는 그대로 둠)
+      if (hj.vo && hj.voL.length && !hj.voL.some(x => x.id === hj.vo)) { hj.vo = ''; store.set('hj.vo', ''); hjVoSend(); }
+      hjVoPaint();
+    }, () => { hj.voSt = ''; hjVoPaint(); });
+  }
   hjSetSeg('#hjRateSeg', 'data-hjrate', () => String(hj.vRate), v => { hj.vRate = +v; store.set('hj.vrate', v); hjVoiceTry(); });
   hjSetSeg('#hjDetSeg', 'data-hjdet', () => hj.vShort ? 'short' : 'full', v => { hj.vShort = v === 'short'; store.set('hj.vdet', v); });
   hjSetSeg('#hjFastSeg', 'data-hjfast', () => hj.fastMode, v => { hj.fastMode = v; store.set('hj.fast', v); });
@@ -11351,7 +11412,8 @@
   // ⚙ 빠른 설정: 설정 화면의 같은 버튼 줄을 그대로 보여 주고, 누르면 설정 화면 버튼을 대신 눌러 줌 (값·저장·바로 적용이 늘 같게)
   //   (1210-292) 기울기 · 건물 · 빠르기는 뺌 (값 고정). '빙구네비 · 카카오내비 공통'(안내 횟수 · 알려 줄 것 · 통행료 차종)을 맨 위에 넣음
   //   [설정 화면 버튼 줄, 이름, 'wr' = 여러 줄로 (여러 개를 켜고 끄는 줄)] · 버튼 줄이 빈 칸이면 묶음 제목
-  const HJ_QS = [['', '빙구네비 · 카카오내비 공통'], ['#knSfN', '카메라·주의 구간 안내 횟수 · 일반 도로'], ['#knSfH', '카메라·주의 구간 안내 횟수 · 고속도로'], ['#knDfN', '길안내 말 횟수 · 일반 도로'], ['#knDfH', '길안내 말 횟수 · 고속도로'],
+  //   (1210-294) 맨 위에 목소리 (기본(카카오) + 휴대폰 목소리들)
+  const HJ_QS = [['#hjVoSeg', '목소리 (고르면 바로 들려줘요)', 'wr'], ['', '빙구네비 · 카카오내비 공통'], ['#knSfN', '카메라·주의 구간 안내 횟수 · 일반 도로'], ['#knSfH', '카메라·주의 구간 안내 횟수 · 고속도로'], ['#knDfN', '길안내 말 횟수 · 일반 도로'], ['#knDfH', '길안내 말 횟수 · 고속도로'],
     ['#knExSeg', '알려 줄 것 (누를 때마다 켜고 꺼짐)', 'wr'], ['#hjTollSeg', '통행료 차종 (다음 경로 찾기부터)'],
     ['', '빙구네비 전용'], ['#hjDarkSeg', '🌙 밝기'], ['#hjVolSeg', '🔊 크기'], ['#hjDetSeg', '💬 안내 말'],
     ['#hjSpdSeg', '🚨 단속'], ['#hjCamAtSeg', '📏 안내 시점'], ['#hjOverSeg', '🔴 과속 경고'], ['#hjMobSeg', '📸 이동식'], ['#hjZoneSeg', '⚠ 주의 구간'], ['#hjFastSeg', '🔀 빠른 길']];
@@ -12478,7 +12540,7 @@
   const HJ_LC = { Pink: 'p', LightGreen: 'lg', Green: 'g', SkyBlue: 'sb' }; // 카카오 색깔유도선
   const hjDirNames = g => {
     if (!g) return [];
-    if (Array.isArray(g.dn) && g.dn.length) return g.dn.slice(0, 3);
+    if (Array.isArray(g.dn) && g.dn.length) return g.dn.slice(0, 3); // 3개까지 · 3개가 '…' 없이는 안 들어가면 hjFit이 2개만 보여 줌 (1210-294)
     const d = ((g.txt || '').match(/^(.+?)\s*(방면|방향)으로/) || [])[1] || '';
     return d ? d.split(/\s*[,·]\s*/).filter(Boolean).slice(0, 3) : [];
   };
@@ -12488,13 +12550,16 @@
   function hjFit(el, kind, key) {
     if (!el) return;
     const land = hjLand(), k = kind + '|' + key + '|' + hjMb().W, C = hj.fitC || (hj.fitC = {});
-    if (C[kind] && C[kind].k === k) { if (el.style.fontSize !== C[kind].s) el.style.fontSize = C[kind].s; return; }
+    // (1210-294) 방면 이름 3개가 가장 작은 글자로도 '…' 없이 안 들어가면 앞의 2개만 보여 줌 (n = 보여 줄 개수)
+    const show = n => { let i = 0; for (const b of el.children) { const d = i++ < n ? '' : 'none'; if (b.style.display !== d) b.style.display = d; } };
+    if (C[kind] && C[kind].k === k) { if (el.style.fontSize !== C[kind].s) el.style.fontSize = C[kind].s; show(C[kind].n); return; }
     const R = kind === 'tx' && el.closest('.hj-tx').classList.contains('s2') ? 1 : 2;
     const szs = kind === 'sg' ? ['', '14px', '12px'] : land ? ['', '12.5px', '11.5px'] : ['', '15px', '13px'];
-    const ok = () => { let top = null, rows = 0; for (const b of el.children) { if (b.offsetTop !== top) { top = b.offsetTop; rows++; } if (b.scrollWidth > b.clientWidth + 1) return false; } return rows <= R && el.scrollWidth <= el.clientWidth + 1; };
-    let s = '';
-    for (s of szs) { el.style.fontSize = s; if (!el.clientWidth || ok()) break; }
-    if (el.clientWidth) C[kind] = { k, s };
+    const ok = () => { let top = null, rows = 0; for (const b of el.children) { if (b.style.display === 'none') continue; if (b.offsetTop !== top) { top = b.offsetTop; rows++; } if (b.scrollWidth > b.clientWidth + 1) return false; } return rows <= R && el.scrollWidth <= el.clientWidth + 1; };
+    const fit = () => { for (const z of szs) { el.style.fontSize = z; if (!el.clientWidth || ok()) return true; } return false; };
+    let n = el.children.length; show(n);
+    if (!fit() && n >= 3) { n = 2; show(2); fit(); }
+    if (el.clientWidth) C[kind] = { k, s: el.style.fontSize, n };
   }  const hjDnHtml = (g, hw) => { const ns = hjDirNames(g); return ns.length ? `<span class="hj-dn ${hw ? 'sx' : 'ct'}${g.dt === 'RoadName' ? ' rd' : ''}">${ns.map(n => `<b>${esc(n)}</b>`).join('')}</span>` : ''; };
   const HJ_BR = new Set([5, 6, 7, 8, 9, 42, 43, 44, 45, 46, 47, 48, 49]); // 갈라져 빠지는 안내
   const hjSide = t => { const k = hjIc(t); return k === 'l' || k === 'sl' || k === 'hl' ? 'L' : k === 'r' || k === 'sr' || k === 'hr' ? 'R' : ''; };
@@ -17670,7 +17735,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-293'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-295'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
