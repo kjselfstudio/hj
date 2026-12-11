@@ -1996,7 +1996,7 @@
   html.hjLt.hjOn #bg, html.hjLt.hjOn #bg * { animation-play-state: paused !important; }
   /* 설정 '스카이뷰 판 가볍게' (.hj-kkr.f2): 판을 2배로 늘려 보여 주니 판 위 표시는 절반으로 줄여 같은 크기로 */
   /*   (1210-290) 배율이 화면마다 달라질 수 있어 고정 .5 대신 값으로: --hjps = 1 ÷ (판 전체 배율), --hjks = 1 ÷ (단계 사이 배율) */
-  .hj-kkr .hj-pm, .hj-kkr .hj-qpm, .hj-kkr .hj-fpm, .hj-kkr .hj-mycm, .hj-kkr .hj-lpm, .hj-kkr .hj-flag, .hj-kkr .hj-incm, .hj-kkr .hj-sl, .hj-kkr .hj-um { scale: var(--hjps, 1); }
+  .hj-kkr .hj-pm, .hj-kkr .hj-qpm, .hj-kkr .hj-fpm, .hj-kkr .hj-mycm, .hj-kkr .hj-lpm, .hj-kkr .hj-plm, .hj-kkr .hj-flag, .hj-kkr .hj-incm, .hj-kkr .hj-sl, .hj-kkr .hj-um { scale: var(--hjps, 1); }
   .hj-kkr .hj-sigm { scale: var(--hjps, 1); transform-origin: 50% 100%; }
   /*   경로선 굵기도 같이 (카카오가 선에 적어 둔 굵기를 찾아 배율만큼 가늘게): 예전 판 11·7·4 · 가벼운 판 5.5·3.5·2 */
   .hj-kkr svg path[style*="stroke-width: 11px"] { stroke-width: calc(11px * var(--hjks, 1)) !important; }
@@ -2010,7 +2010,7 @@
   .hj-kkr .hj-car { visibility: hidden; } /* 차는 화면에 고정된 그림(.hj-skycar)으로 */
   .hj-skycar { position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; z-index: 3; pointer-events: none; will-change: transform; }
   .hj-skycar .hj-car { transition: none; transform: none; }
-  .hj-kkr .hj-pm, .hj-kkr .hj-qpm, .hj-kkr .hj-fpm, .hj-kkr .hj-mycm, .hj-kkr .hj-lpm { rotate: var(--hjur); transform-origin: 50% 100%; }
+  .hj-kkr .hj-pm, .hj-kkr .hj-qpm, .hj-kkr .hj-fpm, .hj-kkr .hj-mycm, .hj-kkr .hj-lpm, .hj-kkr .hj-plm { rotate: var(--hjur); transform-origin: 50% 100%; }
   .hj-kkr .hj-flag { rotate: var(--hjur); transform-origin: 20% 100%; }
   .hj-kkr .hj-incm { rotate: var(--hjur); }
   /* 🛰 스카이뷰 위 이름표: 동그라미 아이콘이 그 자리 · 이름은 아래 (위성사진 위에서 잘 보이게 흰 글자 + 검은 테) */
@@ -2085,6 +2085,35 @@
   .hj-lpb button { font-size: 15px; padding: 0 4px; }  /* 👆 길게 누른 곳: ⭐ 즐겨찾기 · 🚨 과속카메라 등록 */
   .hj-lp { position: absolute; left: 10px; right: 10px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 9; padding: 10px 12px 12px; border-radius: 16px; background: #10263f; color: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
   .hj-lp[hidden], .hj-mc[hidden] { display: none; }
+  /* (1210-298) 길게 누르기 [카카오맵] 작은 창 (로드뷰 창과 같은 자리) · 장소 카드 · 지도에서 누른 건물의 상호 이름표 · 주변 검색 카드 [상세] */
+  .hj-lpb button .hj-bi { width: 19px; height: 19px; margin-right: 4px; vertical-align: -4px; }
+  .hj-kmp { position: absolute; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 29; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: #10263f; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+  .hj-kmp[hidden], .hj-kmc[hidden], .hj-plc[hidden] { display: none; }
+  .hj-kmb { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #1b2b40; }
+  .hj-kmv { flex: 1; min-width: 0; min-height: 0; }
+  .hj-kmv [id^="_kakao_copyright_"], .hj-kmv [id^="_kakao_copyright_"] * { pointer-events: none !important; }
+  .hj-kmc { flex: none; padding: 10px 12px 12px; background: #10263f; color: #fff; max-height: 60%; overflow-y: auto; }
+  .hj-plc { position: absolute; left: 10px; right: 10px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 10; padding: 10px 12px 12px; border-radius: 16px; background: #10263f; color: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+  .hj-plca { font-size: 13.5px; line-height: 1.35; opacity: .88; word-break: keep-all; }
+  .hj-plct { display: inline-block; margin-top: 5px; color: #9cc8ff; font-size: 15px; font-weight: 800; text-decoration: none; }
+  .hj-plcb { margin-top: 10px; } .hj-plcb button { font-size: 15px; padding: 0 2px; white-space: nowrap; }
+  .hj-plc .hj-pbm, .hj-kmc .hj-pbm { margin-bottom: 4px; }
+  .hj-pbi { flex: none; height: 34px; padding: 0 11px 0 8px; border: 0; border-radius: 17px; background: rgba(255,255,255,.14); color: #fff; font-family: inherit; font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+  .hj-pbi svg { width: 19px; height: 19px; display: block; }
+  .hj-plm { display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); -webkit-tap-highlight-color: transparent; }
+  .hj-plm b { display: flex; align-items: center; gap: 5px; max-width: 230px; padding: 7px 11px 7px 13px; border-radius: 999px; border: 2px solid #1f6feb; background: #fff; color: #111; font-size: 15px; font-weight: 900; line-height: 1.2; }
+  .hj-plm b span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hj-plm b em { flex: none; font-style: normal; color: #1f6feb; font-size: 18px; line-height: 1; }
+  .hj-plm.wait b { border-color: #9aa7b8; color: #55606e; font-weight: 700; }
+  .hj-plm i { width: 26px; height: 32px; line-height: 0; } .hj-plm i svg { width: 100%; height: 100%; display: block; }
+  #hjNav.mp .hj-plc, #hjNav.mp .hj-plm { visibility: hidden; }
+  .hj-info .hi[data-hjb] { cursor: pointer; } .hj-info .hi[data-hjb]:active { background: rgba(255,255,255,.12); }
+  @media (orientation: landscape) and (max-height: 500px) {
+    .hj-kmb { flex-direction: row; } .hj-kmc { width: 300px; max-height: none; box-sizing: border-box; }
+    .hj-plc { right: auto; width: min(430px, calc(100% - 20px)); }
+    /* 날씨 카드: 가로에서는 아래 안내 줄을 덮고 화면 높이를 다 씀 */
+    .hj .map-sheet.wx-sheet { display: block; bottom: calc(8px + env(safe-area-inset-bottom)); max-height: calc(100% - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  }
   .hj-lph { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; } .hj-lph b { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 800; word-break: keep-all; }
   .hj-lpb { display: flex; gap: 8px; }
   .hj-lpb button { flex: 1; height: 50px; border: 0; border-radius: 12px; background: #fff; color: #111; font-family: inherit; font-size: 16px; font-weight: 900; cursor: pointer; }
@@ -3173,6 +3202,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-297" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-298" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

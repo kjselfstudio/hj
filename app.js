@@ -5782,7 +5782,7 @@
     // 🧭 빙구네비 안내 중: 바로 끝내지 않고 물어봄 (👁 로드뷰가 위에 열려 있으면 그것부터)
     if (hj.on && !mag.on && !bigEl && !tpShown() && !(window.MapView && MapView.rvOpen && MapView.rvOpen())) {
       const jvF = hj.el && hj.el.querySelector('.hj-jv.full');
-      if (oshShown()) oshHjBack(true); else if (hj.mp) hjMpClose(true); else if (hj.rvp) hjRvClose(); else if (jvF) { jvF.classList.remove('full'); hjJvcTop(jvF); } else if (hj.lp) hjLpClose(); else if (mapSheet.el) mapSheetClose(true); else hjAskEnd(); // 안내 화면 위 검색 창 → 👁 로드뷰 창 → ⛶ 확대 로드뷰 전체화면(작은 창으로) → 길게 누르기 메뉴 → CCTV·휴게소 창 → 안내 종료 묻기
+      if (oshShown()) oshHjBack(true); else if (hj.mp) hjMpClose(true); else if (hj.rvp) hjRvClose(); else if (hj.kmp) { if (hj.plc && hj.plc.win) hjPlcClose(); else hjKmClose(); } else if (hj.plc && !mapSheet.el) hjPlcClose(); else if (jvF) { jvF.classList.remove('full'); hjJvcTop(jvF); } else if (hj.lp) hjLpClose(); else if (mapSheet.el) mapSheetClose(true); else hjAskEnd(); // 안내 화면 위 검색 창 → 👁 로드뷰 창 → ⛶ 확대 로드뷰 전체화면(작은 창으로) → 길게 누르기 메뉴 → CCTV·휴게소 창 → 안내 종료 묻기
       histSync(); return;
     }
     // 블박 녹화 중 뒤로 가기: 바로 나가지 않고 물어봄 (실수로 녹화가 멈추지 않게)
@@ -9996,11 +9996,12 @@
         <button type="button" class="hj-qk" data-hjb="qk" title="내 주변 화장실·편의점·약국·주차장 (누를 때마다 바뀜)"></button><button type="button" class="hj-qs" data-hjb="qs" title="빠른 설정" aria-label="빠른 설정">${HJ_SI.gear}</button><button type="button" class="hj-ltb" data-hjb="ltb" title="가볍게 그리기 · 스카이뷰 판 가볍게를 한 번에 켜고 끔 (비교용 · 설정에서 숨김)" hidden></button></div>
       <div class="hj-qsp" hidden></div>
       <div class="hj-jv" hidden><div class="hj-sign"></div><button type="button" class="hj-jvf" data-hjb="jvf" aria-label="로드뷰 전체화면"><svg class="on" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="off" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="hj-jvx" data-hjb="jvx" aria-label="이 확대 화면 닫기">✕</button><div class="hj-jvm"></div><div class="hj-jvi"></div><div class="hj-jvr"></div><svg class="hj-rva"></svg><div class="hj-rvdir"></div><div class="hj-jvrl">🗺 지도로</div><div class="hj-jvc"><button type="button" data-hjb="rvzo" aria-label="로드뷰 넓게">－</button><button type="button" data-hjb="rvn" aria-label="가는 방향으로 되돌리기"><i><svg viewBox="0 0 24 24"><path d="M5.6 9.2 A7.2 7.2 0 1 1 5.2 14.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M3.2 4.6 L5.8 10.2 L11.2 7.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button><button type="button" data-hjb="rvzi" aria-label="로드뷰 가깝게">＋</button></div><div class="hj-jvt"></div></div><div class="hj-ln" hidden></div>
-      <div class="hj-pb" hidden></div><div class="hj-fast" hidden></div><div class="hj-lp" hidden></div><div class="hj-mp" hidden><i class="hj-mpc">${HJ_LPPIN}</i><div class="hj-mpb"></div></div><div class="hj-mc" hidden></div><div class="hj-rvp" hidden><div class="hj-rvh"><b></b><button type="button" data-hjb="rvre" title="처음 방향으로" aria-label="처음 방향으로">↺</button><button type="button" data-hjb="rvx" aria-label="로드뷰 닫기">✕</button></div><div class="hj-rvb"><div class="hj-rvv"></div><div class="hj-rvm"></div></div></div>
+      <div class="hj-pb" hidden></div><div class="hj-fast" hidden></div><div class="hj-lp" hidden></div><div class="hj-mp" hidden><i class="hj-mpc">${HJ_LPPIN}</i><div class="hj-mpb"></div></div><div class="hj-mc" hidden></div><div class="hj-rvp" hidden><div class="hj-rvh"><b></b><button type="button" data-hjb="rvre" title="처음 방향으로" aria-label="처음 방향으로">↺</button><button type="button" data-hjb="rvx" aria-label="로드뷰 닫기">✕</button></div><div class="hj-rvb"><div class="hj-rvv"></div><div class="hj-rvm"></div></div></div><div class="hj-kmp" hidden><div class="hj-rvh"><b></b><button type="button" data-hjb="kmx" aria-label="카카오맵 닫기">✕</button></div><div class="hj-kmb"><div class="hj-kmv"></div><div class="hj-kmc" hidden></div></div></div><div class="hj-plc" hidden></div>
       <div class="hj-vedit" hidden></div><div class="hj-pick" hidden><div class="hj-pkl"></div><div class="hj-pkb"><button type="button" class="hj-pkx" data-hjb="pkx">취소</button><button type="button" class="hj-pks" data-hjb="pksafe" title="경로 없이 단속카메라만"><i>${HJ_SHIELD}</i>안전운전</button><button type="button" class="hj-pkv" data-hjb="pkvia"><i>${HJ_VIAIC}</i><span>경유지</span></button><button type="button" class="hj-pkgo" data-hjb="pkgo" disabled>안내 시작</button></div></div>
-      <div class="hj-bot"><div class="hj-spd"><b>--</b><small>km/h</small><i class="hj-lim" hidden></i></div><div class="hj-eta"><span class="hj-brand">빙구네비</span><b>--:-- 도착</b><span class="hj-left"></span></div><div class="hj-info" hidden><div class="hi hi-here"><small>현재 위치</small><b>…</b></div><div class="hi hi-to"><small>목적지</small><b></b></div><div class="hi hi-wx"><small>도착지 날씨</small><b></b></div></div><button type="button" class="hj-msw" data-hjb="mapsw" title="스카이뷰 ↔ 오픈지도"></button><button type="button" class="hj-end" data-hjb="end">안내<br>종료</button></div>`;
+      <div class="hj-bot"><div class="hj-spd"><b>--</b><small>km/h</small><i class="hj-lim" hidden></i></div><div class="hj-eta"><span class="hj-brand">빙구네비</span><b>--:-- 도착</b><span class="hj-left"></span></div><div class="hj-info" hidden><div class="hi hi-here" data-hjb="wxhere" role="button"><small>현재 위치</small><b>…</b></div><div class="hi hi-to"><small>목적지</small><b></b></div><div class="hi hi-wx" data-hjb="wxdest" role="button"><small>도착지 날씨</small><b></b></div></div><button type="button" class="hj-msw" data-hjb="mapsw" title="스카이뷰 ↔ 오픈지도"></button><button type="button" class="hj-end" data-hjb="end">안내<br>종료</button></div>`;
     document.body.appendChild(d);
     hj.el = d; hj.vid = d.querySelector('.hj-vid');
+    hjTapInit(d); // (1210-298) 지도 짧게 누르기: 그 건물의 상호 이름표 → 장소 카드
     hjLpInit(d); // 👆 지도 길게 누르기: ⭐ 즐겨찾기 · 🚨 과속카메라 등록
     d.addEventListener('selectstart', e => { if (!e.target.closest || !e.target.closest('input, textarea, [contenteditable]')) e.preventDefault(); }); // 길게·두 번 눌러도 휴대폰 글자 선택(파란 손잡이 · 구글 검색) 안 뜨게
     d.querySelector('.hj-mc').addEventListener('click', hjMcClick);
@@ -10063,6 +10064,17 @@
       else if (k === 'lpfav') { const L = hj.lp; hjLpClose(); if (L) favAsk({ q: '', lat: L.lat, lng: L.lng, road: L.road, jib: L.jib, addr: L.addr }); }
       else if (k === 'lpcam') { const L = hj.lp; hjLpClose(); if (L) hjMcOpen(L); }
       else if (k === 'lprv') { const L = hj.lp; hjLpClose(true); if (L) hjRvOpen(L); }
+      // (1210-298) 길게 누른 곳 → 카카오맵 작은 창 / 장소 카드 버튼 / 주변 검색 카드의 상세 정보 / 아래 줄 날씨 칸
+      else if (k === 'lpkm') { const L = hj.lp; hjLpClose(); if (L) hjKmOpen(L); }
+      else if (k === 'kmx') hjKmClose();
+      else if (k === 'plcx') hjPlcClose();
+      else if (k === 'plcdest' || k === 'plcvia' || k === 'plcrv' || k === 'plcfav') hjPlcGo(k);
+      else if (k === 'pbinfo') { const x = hj.pb; if (x) { hjPbClose(); hjPlcOpen({ q: x.q, lat: x.lat, lng: x.lng, road: x.sub && !/^정류장 |원|⚡/.test(x.sub) ? x.sub : '', cat: x.cat || '' }, false, true); } }
+      else if (k === 'wxhere' || k === 'wxdest') {
+        const p = k === 'wxdest' ? hj.dest : (hj.pos || hj.fix);
+        if (p && finite(+p.lat) && finite(+p.lng)) wxNearOpen(+p.lat, +p.lng, null, { q: k === 'wxdest' ? '도착지' : '현재 위치', ic: 'none' });
+        else hjMsg(k === 'wxdest' ? '목적지가 아직 없어요' : '내 위치를 아직 못 받았어요', 3000);
+      }
       else if (k === 'rvx') hjRvClose();
       else if (k === 'mpx') hjMpClose(true);
       else if (k === 'mpgo') hjMpGo();
@@ -12570,7 +12582,7 @@
     const bbb = q('[data-hjb="bb"]'); bbb.classList.toggle('on', on); bbb.disabled = hj.bbBusy; bbb.title = on ? '블박 녹화 멈추기' : '블박 녹화 시작';
     { const mb = q('[data-hjb="mute"]'), mh = hj.mute ? HJ_SI.mute : HJ_SI.vol; if (mb.innerHTML !== mh) mb.innerHTML = mh; mb.classList.toggle('off', !!hj.mute); }
     q('.hj-me').hidden = hj.follow;
-    { const sw = q('.hj-msw'), sh = hj.sky ? `${HJ_SI.omap}<small>오픈지도</small>` : `${HJ_SI.sat}<small>스카이뷰</small>`; if (sw.innerHTML !== sh) sw.innerHTML = sh; sw.disabled = !!hj.swapping; } // 🔁 누르면 바뀔 지도
+    { const sw = q('.hj-msw'), sh = hj.sky ? `${HJ_SI.sat}<small>스카이뷰</small>` : `${HJ_SI.omap}<small>오픈지도</small>`; if (sw.innerHTML !== sh) sw.innerHTML = sh; sw.disabled = !!hj.swapping; } // (1210-298) 지금 보고 있는 지도 이름 (누르면 다른 지도로)
     const up = q('.hj-up'); up.hidden = hj.eng !== 'ml' && !hj.sky; { const uh = hj.up ? HJ_SI.up : HJ_SI.n; if (up.innerHTML !== uh) up.innerHTML = uh; } up.classList.toggle('n', !hj.up);
     // ＋/－ 단계 · 🚻 내 주변 버튼 · ⚠ 주의 구간 칩
     const zo = hjZo(), zl = q('.hj-zlv'), zt = zo ? (zo > 0 ? '+' : '') + zo : '자동'; if (zl.textContent !== zt) zl.textContent = zt; zl.classList.toggle('on', !!zo);
@@ -13228,8 +13240,8 @@
   //   via: 경유지 찾기로 열었음. 취소·뒤로 가기는 검색 창으로 돌아감
   async function hjMpOpen(via) {
     if (!hj.on || !hj.el || hj.mp || hj.swapping) return;
-    hjLpClose(); hjMcClose(); hjPbClose(); hjRvClose();
-    const M = hj.mp = { via: !!via, ll: null, a: null, busy: false, run: 0, t: 0, iv: 0, swap: false };
+    hjLpClose(); hjMcClose(); hjPbClose(); hjRvClose(); hjKmClose(); hjPlcClose();
+    const M = hj.mp ={ via: !!via, ll: null, a: null, busy: false, run: 0, t: 0, iv: 0, swap: false };
     hj.el.classList.add('mp');
     hj.el.querySelector('.hj-mp').hidden = false;
     hjMpPaint(); hjPaint();
@@ -13283,15 +13295,166 @@
   // 검색 창 '지도에서 찾기' 줄 아이콘: 접힌 지도 위 빨간 핀
   const HJ_MPIC = '<svg viewBox="0 0 28 28"><path d="M3 7.5 9.5 5l9 3 6.5-2.5v15L18.5 23l-9-3L3 22.5z" fill="#e8f0fb" stroke="#5b7fae" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 5v15M18.5 8v15" stroke="#5b7fae" stroke-width="1.4"/><path d="M14 4.2a4.6 4.6 0 0 1 4.6 4.6c0 3.3-4.6 8.6-4.6 8.6S9.4 12.1 9.4 8.8A4.6 4.6 0 0 1 14 4.2z" fill="#e5484d" stroke="#fff" stroke-width="1.3"/><circle cx="14" cy="8.8" r="1.7" fill="#fff"/></svg>';
   function hjPinRm(m) { if (m) try { if (m.remove) m.remove(); else m.setMap(null); } catch {} }
+  // ---------- (1210-298) 네비 장소 카드 · 지도에서 누른 건물의 상호 · 카카오맵 작은 창 ----------
+  //   ① 지도를 짧게 누르면 그 자리에서 가장 가까운 상호(없으면 건물 이름·주소)를 이름표로 → 이름표를 누르면 장소 카드
+  //   ② 길게 누르기 [카카오맵] → 작은 창(로드뷰 창과 같은 자리)에 카카오 지도 → 지도를 누르면 그 곳 장소 카드
+  //   ③ 주변 검색 핀 카드의 [상세] → 장소 카드
+  //   장소 카드: 이름 · 분류 · 거리 · 도로명/지번 · 전화 + [경유지로] [목적지로] [로드뷰] [즐겨찾기]  (지도 탭 카드와 같은 내용, 길찾기 대신 바로 안내)
+  const HJ_KMIC = '<svg class="hj-bi" viewBox="0 0 24 24"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4v13.5M15 6.5V20" stroke="currentColor" stroke-width="1.8"/></svg>';
+  const HJ_INFO = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="7.6" r="1.5" fill="currentColor"/><path d="M12 11.2v6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>';
+  const HJ_PL_CATS = ['SW8', 'FD6', 'CE7', 'CS2', 'MT1', 'HP8', 'PM9', 'BK9', 'OL7', 'PK6', 'AT4', 'CT1', 'PO3', 'SC4', 'AD5', 'PS3', 'CS1'];
+  const HJ_PL_BIG = { SW8: 1, AT4: 1, CT1: 1, PO3: 1, HP8: 1, MT1: 1, SC4: 1 };
+  const hjPlOf = d => ({ q: d.place_name, lat: +d.y, lng: +d.x, cat: (d.category_name || '').split('>').pop().trim(), cats: d.category_name || '', tel: d.phone || '', url: d.place_url || '', kid: d.id || '', road: d.road_address_name || '', jib: d.address_name || '' });
+  // (lat, lng)에서 rad m 안의 가장 가까운 상호. 큰 시설(역·병원·마트·학교…)은 조금 멀어도 먼저. 없으면 건물 이름 → 주소
+  async function hjPlFind(lat, lng, rad) {
+    await window.kkSdk();
+    const K = window.kakao && window.kakao.maps, S = K && K.services; if (!S) return null;
+    const ll = new K.LatLng(lat, lng), ps = new S.Places(), gc = new S.Geocoder();
+    const late = (p, v) => Promise.race([p, new Promise(ok => setTimeout(() => ok(v), 6000))]);
+    const cat = c => late(new Promise(ok => ps.categorySearch(c, (d, st) => ok(st === S.Status.OK ? d : []), { location: ll, radius: rad, sort: S.SortBy.DISTANCE, size: 1 })), []);
+    const adr = late(new Promise(ok => gc.coord2Address(lng, lat, (d, st) => ok(st === S.Status.OK && d[0] ? d[0] : null))), null);
+    const [lists, a] = await Promise.all([Promise.all(HJ_PL_CATS.map(cat)), adr]);
+    const sc = p => +p.distance - (HJ_PL_BIG[p.category_group_code] ? Math.max(15, rad * 0.4) : 0);
+    let best = null; for (const l of lists) for (const p of l) if (!best || sc(p) < sc(best)) best = p;
+    if (best) return hjPlOf(best);
+    if (!a) return null;
+    const r = a.road_address, b = r && r.building_name, jib = a.address ? a.address.address_name : '';
+    return { q: b || (r ? r.address_name : jib), lat, lng, cat: '', cats: '', tel: '', url: '', kid: '', road: r ? r.address_name : '', jib, addrOnly: !b };
+  }
+  // 이름만 아는 곳(주변 검색 핀)의 분류·전화·주소를 카카오에서 채움
+  async function hjPlDetail(p) {
+    await window.kkSdk();
+    const K = window.kakao && window.kakao.maps, S = K && K.services; if (!S || !p.q) return null;
+    const d = await Promise.race([new Promise(ok => new S.Places().keywordSearch(p.q, (r, st) => ok(st === S.Status.OK ? r : []), { location: new K.LatLng(p.lat, p.lng), radius: 300, sort: S.SortBy.DISTANCE, size: 5 })), new Promise(ok => setTimeout(() => ok([]), 6000))]);
+    const nm = s => String(s || '').replace(/\s+/g, ''), hit = d.find(x => nm(x.place_name) === nm(p.q)) || d.find(x => +x.distance <= 40);
+    return hit ? hjPlOf(hit) : null;
+  }
+  function hjPlcHtml(p, wait) {
+    const me = hj.pos || hj.fix, km = me ? kmBetween(me.lat, me.lng, p.lat, p.lng) : null;
+    const canVia = !!(hj.r && !hj.arrived && !hj.safe && !hj.picking);
+    const cats = p.cats ? p.cats.split('>').map(s => s.trim()).filter(Boolean).join(' › ') : (p.cat || '');
+    const road = p.road || '', jib = p.jib && p.jib !== road ? p.jib : '';
+    const meta = [km != null ? `<b>${hjKmTxt(km)}</b>` : '', esc(cats), wait ? '정보 찾는 중…' : ''].filter(Boolean).join(' · ');
+    return `<div class="hj-pbh"><i class="hj-lpi">${HJ_LPPIN}</i><b>${esc(p.q || '누른 곳')}</b><button type="button" class="hj-pbx" data-hjb="plcx" aria-label="닫기">✕</button></div>`
+      + (meta ? `<div class="hj-pbm">${meta}</div>` : '')
+      + (road && road !== p.q ? `<div class="hj-plca">${esc(road)}</div>` : '') + (jib && jib !== p.q ? `<div class="hj-plca">지번 ${esc(jib)}</div>` : '')
+      + (p.tel ? `<a class="hj-plct" href="tel:${esc(p.tel.replace(/[^\d+]/g, ''))}">전화 ${esc(p.tel)}</a>` : '')
+      + `<div class="hj-pbb hj-plcb">${canVia ? '<button type="button" data-hjb="plcvia">경유지로</button>' : ''}<button type="button" class="go" data-hjb="plcdest">목적지로</button><button type="button" data-hjb="plcrv">로드뷰</button><button type="button" data-hjb="plcfav">즐겨찾기</button></div>`;
+  }
+  // win: 카카오맵 작은 창 안 카드 (아니면 안내 화면 아래 카드) · fill: 분류·전화·주소를 카카오에서 채움
+  function hjPlcOpen(p, win, fill) {
+    if (!hj.el) return;
+    hjPlcClose(true);
+    if (!win) { hjLpClose(); hjPbClose(); }
+    const C = hj.plc = { p: { ...p }, win: !!win }, el = hj.el.querySelector(win ? '.hj-kmc' : '.hj-plc');
+    const paint = wait => { el.innerHTML = hjPlcHtml(C.p, wait); el.hidden = false; if (win) hjKmFit(); };
+    paint(!!fill);
+    if (!fill || fill === 'wait') return; // 'wait': 곧 찾은 상호로 다시 엶
+    const done = () => { if (hj.plc === C) paint(false); };
+    hjPlDetail(C.p).then(async d => {
+      if (hj.plc !== C) return;
+      if (d) Object.assign(C.p, { cat: d.cat, cats: d.cats, tel: d.tel, url: d.url, kid: d.kid, road: d.road || C.p.road, jib: d.jib });
+      else if (!C.p.road && !C.p.jib) { const a = await sendAddr(C.p.lat, C.p.lng).catch(() => null); if (a && hj.plc === C) { C.p.road = a.road; C.p.jib = a.jib; } }
+    }).catch(() => {}).then(done);
+  }
+  function hjPlcClose(keepTap) {
+    hj.plc = null; if (!hj.el) return;
+    for (const s of ['.hj-plc', '.hj-kmc']) { const el = hj.el.querySelector(s); if (el && !el.hidden) { el.hidden = true; el.innerHTML = ''; if (s === '.hj-kmc') hjKmFit(); } }
+    if (!keepTap) hjTapClear();
+  }
+  function hjPlcGo(k) {
+    const C = hj.plc; if (!C) return;
+    const p = C.p, addr = p.road || p.jib || '';
+    if (k === 'plcfav') return favAsk({ q: p.addrOnly ? '' : p.q, lat: p.lat, lng: p.lng, road: p.road || '', jib: p.jib || '', addr, cat: p.cat || '', tel: p.tel || '', url: p.url || '', kid: p.kid || '' });
+    hjPlcClose(); hjKmClose();
+    if (k === 'plcrv') return hjRvOpen({ lat: p.lat, lng: p.lng, addr: p.q || addr });
+    const d = { q: p.q || addr, lat: p.lat, lng: p.lng, addr };
+    if (k === 'plcvia') return hjViaSet(d);
+    hjNewDest(d);
+  }
+  // 카카오맵 작은 창: 누른 곳을 가운데로 (핀). 지도를 누르면 그 자리의 상호 → 창 안 장소 카드
+  function hjKmFit() { const box = hj.el && hj.el.querySelector('.hj-kmv'), m = box && box._map; if (m) requestAnimationFrame(() => { try { const c = box._pin && box._pin.getMap() ? box._pin.getPosition() : m.getCenter(); m.relayout(); m.setCenter(c); } catch {} }); }
+  function hjKmOpen(L) {
+    if (!hj.el) return;
+    hjRvClose(); hjPlcClose();
+    const el = hj.el.querySelector('.hj-kmp'), box = el.querySelector('.hj-kmv'), ttl = el.querySelector('.hj-rvh b');
+    try { getSelection().removeAllRanges(); } catch {}
+    ttl.textContent = L.addr || '카카오맵';
+    el.hidden = false; const K0 = hj.kmp = { L, n: 0 };
+    window.kkSdk().then(() => {
+      if (hj.kmp !== K0) return;
+      const K = window.kakao.maps, ll = new K.LatLng(L.lat, L.lng);
+      let m = box._map;
+      if (!m) {
+        m = box._map = new K.Map(box, { center: ll, level: 3 }); box._pin = new K.Marker({ position: ll, zIndex: 4 });
+        K.event.addListener(m, 'click', e => hjKmTap(box, e.latLng));
+      }
+      m.relayout(); m.setLevel(3); m.setCenter(ll); box._pin.setPosition(ll); box._pin.setMap(m);
+    }).catch(() => { if (hj.kmp === K0) ttl.textContent = '카카오맵을 불러오지 못했어요'; });
+  }
+  function hjKmTap(box, latLng) {
+    const K0 = hj.kmp, m = box._map; if (!K0 || !m) return;
+    const at = { lat: latLng.getLat(), lng: latLng.getLng() }, n = ++K0.n;
+    const rad = Math.round(Math.max(25, Math.min(300, 0.26 * Math.pow(2, m.getLevel() - 1) * 32))); // 손가락 폭(32px)쯤 · 3단계 ≈ 33m
+    box._pin.setPosition(latLng); box._pin.setMap(m);
+    hjPlcOpen({ q: '누른 곳', lat: at.lat, lng: at.lng }, true, 'wait');
+    hjPlFind(at.lat, at.lng, rad).catch(() => null).then(p => {
+      if (hj.kmp !== K0 || K0.n !== n) return;
+      if (!p) p = { q: `${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}`, lat: at.lat, lng: at.lng, addrOnly: true };
+      try { box._pin.setPosition(new window.kakao.maps.LatLng(p.lat, p.lng)); } catch {}
+      hj.el.querySelector('.hj-kmp .hj-rvh b').textContent = p.q;
+      hjPlcOpen(p, true);
+    });
+  }
+  function hjKmClose() { if (!hj.kmp) return; hj.kmp = null; const el = hj.el && hj.el.querySelector('.hj-kmp'); if (el) el.hidden = true; if (hj.plc && hj.plc.win) hjPlcClose(); }
+  // 지도 짧게 누르기 (끌기 · 두 번 누르기 · 길게 누르기 · 핀·버튼 누르기는 빼고)
+  function hjTapInit(d) {
+    const map = d.querySelector('.hj-map'); let t0 = 0, x0 = 0, y0 = 0, ok = false, tm = 0, last = 0;
+    const fire = (x, y) => { clearTimeout(tm); tm = setTimeout(() => { last = Date.now(); hjTapAt(x, y); }, 280); };
+    const skip = t => !t || !t.closest || !!t.closest('button, a, input, [data-hjb], [data-hjqp], .hj-plm, .hj-pm, .hj-fpm, .hj-mycm, .hj-incm, .hj-sl, .hj-um, .hj-flag');
+    map.addEventListener('touchstart', e => { clearTimeout(tm); ok = e.touches.length === 1 && !skip(e.target) && Date.now() - last > 450; /* 450ms 안에 또 누르면 두 번 누르기(확대) */ if (ok) { t0 = Date.now(); x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; } }, { passive: true });
+    map.addEventListener('touchmove', e => { if (ok && (e.touches.length !== 1 || Math.hypot(e.touches[0].clientX - x0, e.touches[0].clientY - y0) > 10)) ok = false; }, { passive: true });
+    map.addEventListener('touchend', e => { if (ok && !e.touches.length && Date.now() - t0 < 350) { last = Date.now(); fire(x0, y0); } ok = false; }, { passive: true });
+    map.addEventListener('touchcancel', () => { ok = false; clearTimeout(tm); }, { passive: true });
+    map.addEventListener('click', e => { if (Date.now() - last < 800 || skip(e.target)) return; fire(e.clientX, e.clientY); }); // 마우스(PC)
+    map.addEventListener('dblclick', () => clearTimeout(tm));
+  }
+  function hjTapClear() { const T = hj.tap; hj.tap = null; if (T) { clearTimeout(T.tm); hjPinRm(T.mk); } }
+  function hjTapAt(cx, cy) {
+    if (!hj.on || !hj.el || hj.picking || hj.find || hj.mp || hj.swapping || hj.kmp || hj.rvp || Date.now() - (hj.lpT || 0) < 900) return;
+    const box = hj.el.querySelector('.hj-map').getBoundingClientRect(), x = cx - box.left, y = cy - box.top, ll = hjLLAt(x, y), l2 = hjLLAt(x + 32, y);
+    if (!ll) return;
+    const w = l2 ? kmBetween(ll.lat, ll.lng, l2.lat, l2.lng) * 1000 : 40;
+    if (w > 320) return; // 너무 넓게 보는 중 (손가락 폭이 320m 넘음): 건물을 가리킨 것이 아님
+    if (hj.plc) hjPlcClose(); else hjTapClear(); // 앞서 누른 곳의 이름표·카드는 지움
+    const el = document.createElement('div'); el.className = 'hj-plm wait'; el.innerHTML = `<b><span>찾는 중…</span></b><i>${HJ_LPPIN}</i>`;
+    const T = hj.tap = { p: null, mk: null, tm: 0, el };
+    const put = (lat, lng) => {
+      hjPinRm(T.mk); T.mk = null;
+      if (hj.eng === 'ml' && hj.ml && window.maplibregl) T.mk = new window.maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([lng, lat]).addTo(hj.ml);
+      else if (hj.eng === 'kk' && hj.map && window.kakao) T.mk = new kakao.maps.CustomOverlay({ map: hj.map, position: new kakao.maps.LatLng(lat, lng), content: el, xAnchor: 0.5, yAnchor: 1, zIndex: 21, clickable: true });
+    };
+    const open = e => { e.stopPropagation(); if (e.type === 'touchend' && e.cancelable) e.preventDefault(); if (hj.tap === T && T.p) { clearTimeout(T.tm); hjPlcOpen(T.p, false); } };
+    el.addEventListener('click', open); el.addEventListener('touchend', open);
+    for (const ev of ['touchstart', 'mousedown', 'dblclick']) el.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    put(ll.lat, ll.lng);
+    hjPlFind(ll.lat, ll.lng, Math.round(Math.max(25, Math.min(150, w)))).catch(() => null).then(p => {
+      if (hj.tap !== T) return;
+      if (!p) return hjTapClear();
+      T.p = p; el.classList.remove('wait'); el.querySelector('b').innerHTML = `<span>${esc(p.q)}</span><em>›</em>`;
+      put(p.lat, p.lng);
+      T.tm = setTimeout(() => { if (hj.tap === T && !(hj.plc && !hj.plc.win)) hjTapClear(); }, 12000); // 12초 뒤 이름표 지움 (카드를 열어 둔 동안은 그대로)
+    });
+  }
   function hjLpOpen(ll) {
-    hjLpClose(); hjMcClose(); hjPbClose();
+    hjLpClose(); hjMcClose(); hjPbClose(); if (hj.plc && !hj.plc.win) hjPlcClose();
     try { getSelection().removeAllRanges(); } catch {} // 길게 누를 때 휴대폰이 잡은 글자 선택(파란 손잡이) 지움
     const L = hj.lp = { ...ll, addr: '', road: '', jib: '' }, el = hj.el.querySelector('.hj-lp');
     const w = document.createElement('div'); w.className = 'hj-lpm'; w.innerHTML = HJ_LPPIN;
     if (hj.eng === 'ml' && hj.ml && window.maplibregl) hj.lpMk = new window.maplibregl.Marker({ element: w, anchor: 'bottom' }).setLngLat([ll.lng, ll.lat]).addTo(hj.ml);
     else if (hj.eng === 'kk' && hj.map && window.kakao) hj.lpMk = new kakao.maps.CustomOverlay({ map: hj.map, position: new kakao.maps.LatLng(ll.lat, ll.lng), content: w, xAnchor: 0.5, yAnchor: 1, zIndex: 20 });
     const paint = () => { el.innerHTML = `<div class="hj-lph"><i class="hj-lpi">${HJ_LPPIN}</i><b>${esc(L.addr || '주소 찾는 중…')}</b><button type="button" class="hj-pbx" data-hjb="lpx" aria-label="닫기">✕</button></div>`
-      + `<div class="hj-lpb"><button type="button" data-hjb="lpfav">⭐ 즐겨찾기</button><button type="button" data-hjb="lprv">👁 로드뷰</button></div>`; };
+      + `<div class="hj-lpb"><button type="button" data-hjb="lpfav">⭐ 즐겨찾기</button><button type="button" data-hjb="lprv">👁 로드뷰</button><button type="button" data-hjb="lpkm">${HJ_KMIC}카카오맵</button></div>`; };
     paint(); el.hidden = false;
     sendAddr(ll.lat, ll.lng).then(a => { if (hj.lp !== L) return; if (a) Object.assign(L, { addr: a.main, road: a.road, jib: a.jib }); else L.addr = `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}`; paint(); },
       () => { if (hj.lp !== L) return; L.addr = `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}`; paint(); });
@@ -13342,11 +13505,12 @@
   function hjPbOpen(id) {
     const park = id[0] === 'p', x = park ? (hj.parks || []).find(y => y.id === id) : hj.qkS && hj.qkS.list.find(y => y.id === id);
     if (!x || !hj.el) return;
+    if (hj.plc && !hj.plc.win) hjPlcClose(); // 같은 자리의 장소 카드는 닫음
     hj.pb = x;
     const me = hj.pos || hj.fix, km = me ? kmBetween(me.lat, me.lng, x.lat, x.lng) : null;
     const canVia = !!(hj.r && !hj.arrived && !hj.safe && !hj.picking), ic = park ? '🅿' : HJ_QKN[hj.qkS.code][0];
     const el = hj.el.querySelector('.hj-pb');
-    el.innerHTML = `<div class="hj-pbh"><b>${ic} ${esc(x.q)}</b><button type="button" class="hj-pbx" data-hjb="pbx" aria-label="닫기">✕</button></div>`
+    el.innerHTML = `<div class="hj-pbh"><b>${ic} ${esc(x.q)}</b><button type="button" class="hj-pbi" data-hjb="pbinfo" title="상세 정보" aria-label="상세 정보">${HJ_INFO}<span>상세</span></button><button type="button" class="hj-pbx" data-hjb="pbx" aria-label="닫기">✕</button></div>`
       + `<div class="hj-pbm">${km != null ? `<b>${hjKmTxt(km)}</b>` : ''}${park && hj.dest ? ` · 목적지에서 ${hjKmTxt(kmBetween(hj.dest.lat, hj.dest.lng, x.lat, x.lng))}` : ''}${x.sub ? ' · ' + esc(x.sub) : ''}</div>`
       + `<div class="hj-pbb">${park ? '<button type="button" class="go" data-hjb="pbpark">🅿 여기로 안내</button>'
         : (canVia ? '<button type="button" class="go" data-hjb="pbvia">📍 경유지로</button>' : '') + `<button type="button"${canVia ? '' : ' class="go"'} data-hjb="pbdest">🏁 목적지로</button>`}<button type="button" class="fv" data-hjb="pbfav" title="즐겨찾기 등록">⭐</button></div>`;
@@ -15124,7 +15288,7 @@
   // 끝: 경로·GPS·녹화 모두 멈춤
   function hjEnd(quiet) {
     if (!hj.on) return;
-    knStop(); hj.on = false; hj.run++; hjIntroEnd(); hjLpClose(); hjMcClose(); hjRvClose(); hjMpClose();
+    knStop(); hj.on = false; hj.run++; hjIntroEnd(); hjLpClose(); hjMcClose(); hjRvClose(); hjKmClose(); hjPlcClose(); hjMpClose();
     store.del(HJ_RES); hj.resAt = 0; hj.gpsGap = 0; // 직접 끝냄: 다음에 열 때 이어 가지 않음
     if (hj.watch != null) { navigator.geolocation.clearWatch(hj.watch); hj.watch = null; }
     clearInterval(hj.tick); hj.tick = null; clearTimeout(hj.followT);
@@ -17790,7 +17954,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-297'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-298'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -19011,7 +19175,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   function rdrOpen(back) {
     mapSheetClose(true);
     const el = document.createElement('div'); el.className = 'map-sheet wx-sheet';
-    $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.rdr = true; mapSheet.rdrBack = back || null; histOverlay();
+    sheetHost().appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.rdr = true; mapSheet.rdrBack = back || null; histOverlay();
     rdrPlay = true;
     el.addEventListener('click', e => {
       if (e.target.closest('.ms-x')) { if (!mapSheetBack()) mapSheetClose(); return; }
@@ -19434,7 +19598,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     wxCityOpen(n);
   }
   const wxNearLine = name => { const s = wx.near; if (!s || s.name !== name) return ''; const d = s.km < 1 ? Math.round(s.km * 1000) + 'm' : (s.km < 10 ? s.km.toFixed(1) : Math.round(s.km)) + 'km';
-    return `<div class="wx-near" style="margin:-2px 0 8px;font-size:12.5px;font-weight:700;color:var(--muted)">${s.ic ? esc(s.ic) : '🔍'} ${esc(s.q)} 근처 · ${esc(wxFavLabel(name))} 날씨 (약 ${d})</div>`; };
+    return `<div class="wx-near" style="margin:-2px 0 8px;font-size:12.5px;font-weight:700;color:var(--muted)">${s.ic === 'none' ? '' : (s.ic ? esc(s.ic) : '🔍') + ' '}${esc(s.q)} 근처 · ${esc(wxFavLabel(name))} 날씨 (약 ${d})</div>`; };
   // 도시를 누르면: 지금 실황 + 오늘·내일·모레 오전/오후 + 3시간 간격 + 4~10일 (아래 창)
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const dateLabel = ymd => { const d = new Date(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8)); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; };
@@ -19444,7 +19608,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const g = wxGrid(c[0], c[1]);
     mapSheetClose(true);
     const el = document.createElement('div'); el.className = 'map-sheet wx-sheet';
-    $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.wx = name; histOverlay();
+    sheetHost().appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.wx = name; histOverlay(); // (1210-298) 안내 중이면 안내 화면 위 (아래 줄 날씨 칸)
     el.addEventListener('click', e => {
       if (e.target.closest('.ms-x')) { mapSheetClose(); return; }
       const f = e.target.closest('.wx-fav');
