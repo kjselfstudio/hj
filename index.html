@@ -1004,7 +1004,7 @@
   .snd-road { font-weight: 700; color: #2f7bff; }
   .snd-acc { font-size: 11px; color: var(--mv-muted, #8b94a3); margin-top: 2px; }
   .snd-go { border: 0; border-radius: 12px; padding: 12px 0; background: #fee500; color: #3c1e1e; font-weight: 900; font-size: 15px; }
-  .snd-copy { border: 1px solid var(--line); border-radius: 12px; padding: 9px 0; background: var(--panel2); color: inherit; font-weight: 700; font-size: 13px; }
+  .snd-copy { border: 1px solid rgba(255,255,255,.2); border-radius: 12px; padding: 9px 0; background: rgba(255,255,255,.1); color: var(--mv-text, #e6e9ee); font-weight: 700; font-size: 13px; } /* (1210-327) 창은 늘 어두운 유리 → 밝은 테마 바탕색(--panel2)을 쓰면 흰 글자가 안 보였음 */
   .snd-go:disabled, .snd-copy:disabled { opacity: .45; }
   .snd-note { font-size: 11px; color: var(--mv-muted, #8b94a3); }
   /* 🔵 내 위치 카드: 고속도로 줄 + 주소(크게) + 좌표 + 복사 2개 + 보내기(노란색, 꽉 차게) */
@@ -3602,6 +3602,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-326" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-327" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
