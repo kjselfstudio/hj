@@ -635,6 +635,7 @@
   .mv-kk .kk-pc .bus { margin-top: 6px; height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid #c9d3e0; background: #eef4ff; color: #1f4fbf; font-size: 13px; font-weight: 800; }
   .mv-kk .kk-pc .ord-as { margin-top: 10px; margin-right: -38px; }
   .mv-kk .kk-pc .ord-a { background: #fff; border-color: #d5d9df; color: #1f6feb; } .mv-kk .kk-pc .ord-a.nv { color: #03a64a; } .mv-kk .kk-pc .ord-a.tm { color: #ef4b7d; }
+  .mv-kk .kk-pc button.ord-a.kv, .pc-go button.ord-a.kv { background: #fee500; border: 1px solid #e6cf00; color: #1a1a1a; } /* 카카오 실시간: 다른 곳처럼 카카오 노랑 (1210-273) */
   /* 길찾기 버튼은 회사 색 바탕 (2026-12-10): 카카오 노랑 · 네이버 초록 · 티맵 빨강 · 빙구네비 검정 (앱 ↗ · 대중교통 · 도보 버튼도 같은 색) */
   .mv-pc .ord-a.ka, .mv-kk .kk-pc .ord-a.ka, .mv-kk .ord-a.ka, .mv-pc .ord-a.kk, .mv-kk .kk-pc .ord-a.kk { color: #3c1e1e; background: #fee500; border-color: #f0d800; }
   .mv-pc .ord-a.nv, .mv-kk .kk-pc .ord-a.nv, .mv-kk .ord-a.nv { color: #fff; background: #03c75a; border-color: #03c75a; }
@@ -666,6 +667,11 @@
   .kk-rt .rt-md button { flex: 1; min-width: 0; height: 42px; border-radius: 11px; border: 1px solid #d5d9df; background: #fff; color: #374151; font: inherit; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; }
   .kk-rt .rt-md button svg { flex: none; width: 20px; height: 20px; }
   .kk-rt .rt-md button.on { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  /* (1210-283) 🚗 출발 시각: [지금] [+30분] [+1시간] [+2시간] [시각] → 카카오 미래 교통 */
+  .kk-rt .rt-dep { display: flex; gap: 5px; margin: 8px 0 2px; align-items: center; }
+  .kk-rt .rt-dep button, .kk-rt .rt-dep label { flex: 1 1 0; min-width: 0; height: 34px; border-radius: 9px; border: 1px solid #d5d9df; background: #fff; color: #374151; font: inherit; font-size: 12.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; white-space: nowrap; cursor: pointer; position: relative; padding: 0 2px; }
+  .kk-rt .rt-dep .on { background: #1b1f24; border-color: #1b1f24; color: #fff; }
+  .kk-rt .rt-dep label input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
   .kk-rt .rt-bd > .ln:first-child { margin-top: 12px; }
   .kk-rt .rt-tb { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
   .kk-rt .rt-tb button { flex: 1 0 auto; min-width: 70px; padding: 6px 4px; border-radius: 10px; border: 1px solid #d5d9df; background: #fff; color: #1b1f24; font: inherit; display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; }
@@ -1821,19 +1827,23 @@
   // 따라가기를 켠 동안은 휴대폰 화면이 꺼지지 않게 (지도를 떠나거나 앱을 내리면 풀림, 돌아오면 다시 잡음)
   // wakePending: 요청을 보내고 답을 기다리는 중 (그동안은 또 보내지 않음). wakeAsk: 방금 따라가기를 켜서 결과를 알려 줘야 함
   let wake = null, wakePending = false, wakeAsk = false, mapShown = true;
+  const wakeWant = () => (follow || followPaused || rt.fol) && mapShown && !document.hidden; // 🚶 따라가기 중에도 화면 켜 둠
   function wakeSync() {
-    const want = (follow || followPaused || rt.fol) && mapShown && !document.hidden; // 🚶 따라가기 중에도 화면 켜 둠
+    const want = wakeWant();
     if (want && !wake && !wakePending && navigator.wakeLock) {
       wakePending = true;
       navigator.wakeLock.request('screen').then(w => {
         wakePending = false;
         // 답이 오는 사이에 따라가기를 껐거나 지도를 떠났거나 앱을 내렸으면 바로 풂. 다시 필요해졌으면 한 번 더 맞춤
-        if (!((follow || followPaused) && mapShown) || document.hidden || wake) { w.release().catch(() => {}); wakeSync(); return; }
+        //   (1210-281) 위 want와 같은 조건으로 봄: 예전엔 여기서 🚶 도보 따라가기(rt.fol)를 빠뜨려서, 앱(화면 켜 두기 허용)에서
+        //   잡자마자 풀고 다시 잡기를 끝없이 되풀이 → 화면이 안 열리고 멈췄음
+        if (!wakeWant() || wake) { w.release().catch(() => {}); if (!wake) wakeSync(); return; }
         wake = w; w.addEventListener('release', () => { if (wake === w) wake = null; });
         if (wakeAsk) { wakeAsk = false; toast('따라가기 켬 · 화면이 꺼지지 않아요'); } // 실제로 잡힌 뒤에만 안내 (바로 앞의 '따라가기를 켰어요'를 대신함)
       }, () => {
         // 배터리 절약 모드 등으로 휴대폰이 거절함: 다시 조르지 않고(따라가기를 새로 켜거나 화면에 돌아올 때만 다시 시도) 사실대로 알림
         wakePending = false;
+        try { window.hjErrLog && window.hjErrLog('지도 화면 켜 두기를 휴대폰이 거절함'); } catch {} // (1210-281) 기타 기록
         if (wakeAsk) { wakeAsk = false; toast('화면 켜 두기는 휴대폰이 허용하지 않았어요'); }
       });
     } else if (!want && wake) { const w = wake; wake = null; w.release().catch(() => {}); }
@@ -3559,13 +3569,31 @@
     elev: rtWk('<rect x="5" y="3.5" width="10" height="13" rx="1.5" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M8 8.5 10 6l2 2.5M8 11.5l2 2.5 2-2.5" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>', '엘리베이터'),
   };
   const rtDist = m => m < 1000 ? `${Math.max(1, Math.round(m))}m` : `${fmtKm(m / 1000)}km`;
-  const rtArr = min => { const t = new Date(Date.now() + min * 60000); return `${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')} 도착`; };
+  const rtArr = (min, from) => { const t = new Date((from || Date.now()) + min * 60000), d0 = new Date(); return `${t.toDateString() !== d0.toDateString() ? `${t.getMonth() + 1}/${t.getDate()} ` : ''}${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')} 도착`; };
+  // (1210-283) 🚗 출발 시각 줄: [지금] [+30분] [+1시간] [+2시간] [시각 고르기]
+  const RT_DEPS = [['0', '지금'], ['30', '+30분'], ['60', '+1시간'], ['120', '+2시간']];
+  function rtDepRow() {
+    const p = n => String(n).padStart(2, '0'), t = rt.depK === 't' && rt.dep ? new Date(rt.dep) : null;
+    return `<div class="rt-dep">${RT_DEPS.map(([k, s]) => `<button type="button" data-rdep="${k}" class="${rt.depK === k ? 'on' : ''}">${s}</button>`).join('')}`
+      + `<label class="${t ? 'on' : ''}">${t ? `${t.getHours()}:${p(t.getMinutes())}` : '시각'}<input type="time" data-rdept value="${t ? `${p(t.getHours())}:${p(t.getMinutes())}` : ''}" aria-label="출발 시각 고르기"></label></div>`;
+  }
+  function rtSetDep(k, ms) {
+    rt.depK = k; rt.dep = ms || 0; rt.car = null;
+    if (rt.mode === 'car') rtLoad('car');
+  }
   const rtFm = m => (window.navKit && window.navKit.fmtMin ? window.navKit.fmtMin(m) : Math.max(1, Math.round(m)) + '분');
   function rtEl() {
     if (rt.el) return rt.el;
     const d = document.createElement('div'); d.className = 'kk-pc kk-rt'; d.hidden = true;
     kk.el.appendChild(d); rt.el = d;
     d.addEventListener('click', e => { if (rtClick(e)) e.stopPropagation(); }); // 카카오 지도 칸의 장소 카드 버튼 처리로 넘어가지 않게
+    // (1210-283) 출발 시각 고르기: 지금보다 이른 시각이면 내일 그 시각
+    d.addEventListener('change', e => {
+      const inp = e.target.closest('[data-rdept]'); if (!inp || !inp.value) return;
+      const [h, mi] = inp.value.split(':').map(Number); if (!isFinite(h) || !isFinite(mi)) return;
+      const t = new Date(); t.setHours(h, mi, 0, 0); if (t.getTime() < Date.now() + 60000) t.setDate(t.getDate() + 1);
+      rtSetDep('t', t.getTime());
+    });
     return d;
   }
   function rtOpen(a, b) {
@@ -3574,7 +3602,7 @@
     kkPcHide(); kkNearClear();
     if (!rt.on) rt.lock0 = !!kk.lock;
     kk.lock = true; // 먼 길(서울↔광주)을 한눈에 보려고 줄여도 간략 지도로 넘어가지 않게
-    Object.assign(rt, { on: true, a, b, car: null, bus: null, walk: null, fs: null }); rt.n++;
+    Object.assign(rt, { on: true, a, b, car: null, bus: null, walk: null, fs: null, dep: 0, depK: '0' }); rt.n++; // dep: 출발 시각(ms) · 0이면 지금
     kk.follow = false;
     rtEl().hidden = false;
     rtEnds();
@@ -3625,8 +3653,9 @@
       if (rt.mode === 'bus') { rtPaint(); rtDraw(true); } // 결과 칸이 커지니 출발·도착이 그 위에 보이게 다시 맞춤
       return;
     }
-    try { const list = await (m === 'car' ? nk.rtCar : nk.rtWalk)(rt.a, rt.b); if (n !== rt.n) return; rt[m] = { st: 'ok', list, sel: 0 }; }
-    catch (e) { if (n !== rt.n) return; rt[m] = { st: 'err', err: e.message || '경로를 못 받았어요' }; }
+    const dep = m === 'car' && rt.dep && nk.rtCarAt ? rt.dep : 0;
+    try { const list = await (dep ? nk.rtCarAt(rt.a, rt.b, dep) : (m === 'car' ? nk.rtCar : nk.rtWalk)(rt.a, rt.b)); if (n !== rt.n || (m === 'car' && dep !== (rt.dep || 0))) return; rt[m] = { st: 'ok', list, sel: 0, dep }; }
+    catch (e) { if (n !== rt.n || (m === 'car' && dep !== (rt.dep || 0))) return; rt[m] = { st: 'err', err: e.message || '경로를 못 받았어요' }; }
     if (rt.mode !== m) return;
     if (rt.fol) { rtPrep(); rtDraw(false); rtTick(); return; }
     rtPaint(); rtDraw(true);
@@ -3707,23 +3736,24 @@
         : b.st === 'err' ? `<div class="ln err">${escH(b.err)}</div><button class="bus" data-rt="re">다시 찾기</button>`
         : `<div class="kb">${odc ? `<div class="ln"><small>${escH(odc)}</small></div>` : ''}${nk.busHtml(b, { name: rt.b.q, pt: { q: rt.b.q, lat: rt.b.lat, lng: rt.b.lng, st: 'ok' } })}</div>`
           + (nk.busLinks ? nk.busLinks(rt.a, rt.b) : ''); // 카카오대중교통 · 네이버대중교통 (⚙ 길찾기 버튼에서 켠 것)
-    } else if (!d || d.st === 'load') bd = `<div class="ln">${rt.mode === 'car' ? '자동차' : '도보'} 경로 찾는 중…</div>`;
+    } else if (!d || d.st === 'load') bd = `<div class="ln">${rt.mode === 'car' ? (rt.dep ? '출발 시각 기준 ' : '') + '자동차' : '도보'} 경로 찾는 중…</div>`;
     else if (d.st === 'err') bd = `<div class="ln err">${escH(d.err)}</div><button class="bus" data-rt="re">다시 찾기</button>`;
     else {
-      const x = d.list[d.sel], car = rt.mode === 'car';
+      const x = d.list[d.sel], car = rt.mode === 'car', fut = car && d.dep;
       // 경로 출처 (TMAP이 하나라도 있을 때만): 카카오 · TMAP 그림, 같은 길이면 둘 다
       const sic = car && nk && nk.srcIc && d.list.some(y => (y.src || []).some(s => s !== 'kakao')) ? y => nk.srcIc(y.src) : () => '';
       const vis = rtVis(d), hid = d.list.length - vis.length;
       const rc = y => car && y.rec && y.rec.length >= 2 ? `<i class="rc">${y.rec.length}사 추천</i>` : '';
-      const more = !car || d.more === 'done' || !nk || !nk.rtCarMore ? '' : d.more === 'load' ? '<div class="pc-more wait">더 찾는 중… (무료 도로 · TMAP 최소 시간 · 네이버 빠른 길)</div>'
+      const more = !car || fut || d.more === 'done' || !nk || !nk.rtCarMore ? '' : d.more === 'load' ? '<div class="pc-more wait">더 찾는 중… (무료 도로 · TMAP 최소 시간 · 네이버 빠른 길)</div>'
         : `<button type="button" class="pc-more" data-rt="more">${d.more === 'err' ? '⚠ 못 받았어요 · 다시 ' : ''}더 보기 <small>무료 도로 · TMAP 최소 시간 · 네이버 빠른 길${hid > 0 ? ` · 숨은 경로 ${hid}개` : ''}</small></button>`;
       const tb = `<div class="rt-tb">${vis.map((y, i) => `<button data-rs="${i}" class="${i === d.sel ? 'on' : ''}"><b>${sic(y)}${escH(y.tag)}</b>${rc(y)}<span>${rtFm(y.min)}</span><small>${car ? fmtKm(y.km) + 'km' : rtDist(y.m)}</small></button>`).join('')}</div>`
         + (d.list.note ? `<div class="ln"><small>${escH(d.list.note)}</small></div>` : '')
         + (car && d.list.bt && nk && nk.basisTxt ? `<div class="pc-basis">${escH(nk.basisTxt(d.list.bt, d.list.tt))}</div>` : '') + more;
       // (2026-12-10) 'TMAP 최소시간은 추천과 같은 길 …' 줄은 뺌 (같은 길은 칸의 회사 그림·N사 추천으로 보임)
       if (car) bd = rtCarRows(d, vis, sic, nk)
+        + (fut && d.list.note ? `<div class="pc-basis">${escH(d.list.note)}</div>` : '')
         + (d.list.bt && nk && nk.basisTxt ? `<div class="pc-basis">${escH(nk.basisTxt(d.list.bt, d.list.tt))}</div>` : '') + more
-        + `<div class="ln">${rtFm(x.min)} <small>· ${fmtKm(x.km)}km · ${x.toll ? `통행료 ${Number(x.toll).toLocaleString()}원` : '통행료 없음'} · ${rtArr(x.min)}</small></div>`
+        + `<div class="ln">${rtFm(x.min)} <small>· ${fmtKm(x.km)}km · ${x.toll ? `통행료 ${Number(x.toll).toLocaleString()}원` : '통행료 없음'} · ${rtArr(x.min, fut || 0)}</small></div>`
         + (nk && nk.carLinks ? nk.carLinks(rt.a, rt.b) : '');
       else {
         big = true;
@@ -3732,7 +3762,7 @@
       }
     }
     el.classList.remove('fol');
-    el.innerHTML = hd + md + `<div class="rt-bd">${bd}</div>`;
+    el.innerHTML = hd + md + (rt.mode === 'car' && nk && nk.rtCarAt ? rtDepRow() : '') + `<div class="rt-bd">${bd}</div>`;
     el.classList.toggle('big', big); el.hidden = false;
     if (rt.mode === 'bus' && big && nk.fit) nk.fit(el);
     kk.el.style.setProperty('--kkpc', el.offsetHeight + 'px'); kk.el.classList.add('pcon');
@@ -3743,6 +3773,9 @@
     if (s) { const b = rt.bus; if (b && b.st === 'ok') { if (s.dataset.ksort) b.so = kk.so = s.dataset.ksort; else b.open = !b.open; rtPaint(); } return true; }
     const kr = e.target.closest('[data-pcb="kre"]'); if (kr) { rt.bus = null; rtLoad('bus'); return true; } // 🚏 운행 종료 → 경로 다시 찾기
     const m = e.target.closest('[data-rm]'); if (m) { try { localStorage.setItem('mv.rtMode', m.dataset.rm); } catch {} rt.mode0 = m.dataset.rm; if (m.dataset.rm !== rt.mode) rtMode(m.dataset.rm); return true; }
+    const dp = e.target.closest('[data-rdep]');
+    if (dp) { const k = dp.dataset.rdep; if (k !== rt.depK) rtSetDep(k, +k ? Date.now() + +k * 60000 : 0); return true; }
+    if (e.target.closest('[data-rdept], .rt-dep label')) return true; // 시각 고르기 창은 휴대폰이 띄움 (고르면 change)
     const sb = e.target.closest('[data-rs]'); if (sb) { rtSel(+sb.dataset.rs); return true; }
     const st = e.target.closest('[data-rst]');
     if (st) { const d = rt.walk, s2 = d && d.st === 'ok' && d.list[d.sel].steps[+st.dataset.rst]; if (s2 && isFinite(s2.lat)) { kk.follow = false; kk.map.setLevel(2); kk.map.panTo(new window.kakao.maps.LatLng(s2.lat, s2.lng)); } return true; }

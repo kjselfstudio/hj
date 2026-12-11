@@ -5,9 +5,48 @@
   //   앱 안에는 진짜 키 대신 'hjk_its1' 같은 자리표만 둠. 자리표가 든 요청(주소 또는 Authorization·appKey 머리글)은
   //   중계 서버 /k 로 보내고, 중계 서버가 자리표를 진짜 키로 바꿔서 대신 물어봄 (지도 map.js의 요청도 같이)
   const HJK_PROXY = 'https://hj-proxy.kjselfstudio.workers.dev';
+  //   (앱 2.9) 앱에서는 휴대폰이 이 중계 요청을 가로채 APK 안의 키로 직접 물음 (hj-shim.js) · 크롬은 그대로 중계 서버
+
+  // ---------- 🩺 기타 기록 (1210-281): 오류를 빠짐없이 적어 둠 → 설정 → 🔧 관리 → [기타 기록] ----------
+  //   코드 오류(어느 파일 몇째 줄) · 비동기 오류 · 요청 실패(서버·HTTP 번호. 주소 뒤쪽(키·위치)은 안 적음) · 앱 쪽 오류(휴대폰 기록의 '오류 ·')
+  //   같은 오류는 1시간 안이면 한 줄에 ×횟수로 묶음 · 최대 150줄 · 어느 화면이었는지 [ ]에
+  const HJ_ERR = 'hj.err';
+  let errCtx = null; // 지금 화면 이름 (아래쪽 코드가 채움)
+  function hjErrLog(s) {
+    try {
+      s = String(s).replace(/\s+/g, ' ').slice(0, 220);
+      let a; try { a = JSON.parse(localStorage.getItem(HJ_ERR) || '[]'); } catch { a = []; }
+      if (!Array.isArray(a)) a = [];
+      const now = Date.now(); let c = ''; try { c = errCtx ? errCtx() : ''; } catch {}
+      const i = a.findIndex(x => x && x.s === s && now - x.t < 3600000);
+      if (i >= 0) { const x = a.splice(i, 1)[0]; x.n = (x.n || 1) + 1; x.t = now; x.c = c; a.push(x); }
+      else a.push({ t: now, s, n: 1, c });
+      while (a.length > 150) a.shift();
+      localStorage.setItem(HJ_ERR, JSON.stringify(a));
+    } catch {}
+  }
+  window.hjErrLog = hjErrLog; // 지도(map.js)도 씀
+  const errFile = s => { const m = String(s || '').match(/([\w.-]+\.js)(?:\?[^:]*)?:(\d+)/); return m ? `${m[1]}:${m[2]}` : ''; };
+  addEventListener('error', e => {
+    const f = String(e.filename || '').split('/').pop().split('?')[0];
+    hjErrLog(`코드 오류 ${String(e.message || '').slice(0, 150)}${f ? ` (${f}${e.lineno ? ':' + e.lineno : ''})` : ''}`);
+  });
+  addEventListener('unhandledrejection', e => {
+    const r = e.reason; if (r && (r.name === 'AbortError' || r.name === 'TimeoutError')) return; // 기다리다 그만둔 요청은 오류가 아님
+    const w = r && r.stack ? errFile(r.stack) : '';
+    hjErrLog(`비동기 오류 ${r && r.message ? r.message : String(r)}${w ? ` (${w})` : ''}`);
+  });
+  // 요청 이름: 서버 + 주소 앞 두 마디 (물음표 뒤·나머지 주소는 안 적음 → 키·위치·검색어가 기록에 안 남음)
+  const errReqName = u => {
+    try {
+      let x = new URL(u, location.href);
+      if (x.origin === HJK_PROXY) { const t = x.searchParams.get('u'); if (t) x = new URL(t); else return '중계 서버 ' + x.pathname.split('/').slice(0, 2).join('/'); }
+      return x.host + x.pathname.split('/').slice(0, 3).join('/');
+    } catch { return '?'; }
+  };
   (() => {
     const f0 = window.fetch.bind(window), tok = v => typeof v === 'string' && v.includes('hjk_');
-    window.fetch = (input, init) => {
+    const go = (input, init) => {
       try {
         const url = typeof input === 'string' ? input : input instanceof URL ? input.href : '';
         if (url && !url.startsWith(HJK_PROXY)) {
@@ -17,6 +56,11 @@
         }
       } catch {}
       return f0(input, init);
+    };
+    window.fetch = (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input && input.url) || '';
+      return go(input, init).then(r => { if (r && r.status >= 400) hjErrLog(`요청 실패 ${errReqName(url)} (HTTP ${r.status})`); return r; },
+        e => { if (!(e && (e.name === 'AbortError' || e.name === 'TimeoutError'))) hjErrLog(`요청 실패 ${errReqName(url)} (${e && e.name === 'TypeError' ? '연결 안 됨' : (e && e.name) || '오류'})`); throw e; });
     };
   })();
   const $ = (s, el = document) => el.querySelector(s);
@@ -142,6 +186,26 @@
     }
   }
 
+  // 같은 질문을 두 번까지: 처음 것이 after(3초) 안에 답이 없거나 실패하면 하나 더 보내고, 먼저 온 답을 씀 (나머지는 끊음)
+  function getTextHedge(url, { timeout = 10000, signal, after = 3000 } = {}) {
+    return new Promise((ok, no) => {
+      if (signal && signal.aborted) return no(abortErr());
+      const acs = []; let done = false, started = 0, fails = 0, t2 = 0;
+      const fin = () => { done = true; clearTimeout(t2); acs.forEach(a => a.abort()); if (signal) signal.removeEventListener('abort', onAb); };
+      const onAb = () => { if (done) return; fin(); no(abortErr()); };
+      if (signal) signal.addEventListener('abort', onAb, { once: true });
+      const go = () => {
+        if (done || started >= 2) return;
+        clearTimeout(t2); started++;
+        const ac = new AbortController(); acs.push(ac);
+        getText(url, { timeout, signal: ac.signal }).then(r => { if (done) return; fin(); ok(r); }, e => {
+          if (done) return; fails++;
+          if (started < 2) go(); else if (fails >= 2) { fin(); no(e); }
+        });
+      };
+      go(); t2 = setTimeout(go, after);
+    });
+  }
   // 같은 요청이 진행 중이면 새로 보내지 않고 함께 기다림. 기다리는 쪽이 모두 취소하면 실제 요청도 끊음
   const inflight = new Map();
   function shared(key, make, signal) {
@@ -528,7 +592,8 @@
   async function api(type, box, { timeout = 10000, signal } = {}) {
     if (!state.key) throw new Error('ITS 인증키 오류예요');
     const p = new URLSearchParams({ apiKey: state.key, type, cctvType: '4', minX: box.minX, maxX: box.maxX, minY: box.minY, maxY: box.maxY, getType: 'json' });
-    const { res, text } = await getText(`${API}?${p}`, { timeout, signal });
+    // (1210-283) 좁은 지역(보통 1초 남짓)은 3초 안에 답이 없으면 같은 질문을 한 번 더 보내고 먼저 온 답을 씀 (가끔 10초 넘게 걸리던 것)
+    const { res, text } = timeout <= 10000 ? await getTextHedge(`${API}?${p}`, { timeout, signal }) : await getText(`${API}?${p}`, { timeout, signal });
     let j = null; try { j = JSON.parse(text); } catch {}
     const h = j && (j.header || (j.response && j.response.header));
     if (h && h.resultCode && String(h.resultCode) !== '0') throw new Error(h.resultMsg || `ITS 오류 ${h.resultCode}`);
@@ -1203,20 +1268,45 @@
   // 영상 주소 미리 받기 (1206-207): 목록을 열면 고속도로 CCTV 주소를 한 번에 (전에는 카드마다 ITS에 따로 물어서 1초 넘게 더 걸리고 호출도 카드 수만큼)
   //   광주 시내(gj)는 목록에 주소가 같이 와서 따로 받을 것 없음. 주소는 10분짜리라 목록을 보는 동안 8분마다 다시
   let feedUrlTimer = 0;
+  // 영상 주소 한 번에 받기 (ITS: 고속도로·국도). 주소가 없거나 2분 안에 만료될 것만. 가까운 것끼리(약 30km) 묶어서 묶음마다 한 번
+  //   (즐겨찾기가 서울·광주에 흩어져 있어도 전국을 한 상자로 묻지 않게)
+  function urlPrefetch(items) {
+    const byType = new Map(), now0 = Date.now();
+    for (const c of items) if (c && c.id && c.type !== 'gj' && finite(c.x) && finite(c.y) && !urlWait.has(c.id)) { const h = state.urlCache.get(c.id); if (!h || now0 - h.t > URL_TTL - 2 * 60000) (byType.get(c.type) || byType.set(c.type, []).get(c.type)).push(c); }
+    for (const [type, all] of byType) {
+      const groups = [];
+      for (const c of all.slice().sort((a, b) => a.y - b.y)) { const g = groups.find(g => Math.abs(g.x - c.x) < 0.35 && Math.abs(g.y - c.y) < 0.3); if (g) g.cams.push(c); else groups.push({ x: c.x, y: c.y, cams: [c] }); }
+      for (const { cams } of groups) {
+        const d = 0.01, box = { minX: Math.min(...cams.map(c => c.x)) - d, maxX: Math.max(...cams.map(c => c.x)) + d, minY: Math.min(...cams.map(c => c.y)) - d, maxY: Math.max(...cams.map(c => c.y)) + d };
+        const p = api(type, box).then(list => {
+          indexMerge(type, list); const now = Date.now();
+          for (const c of cams) { const x = pickSame(list, c); if (x && x.url) state.urlCache.set(c.id, { url: x.url, t: now }); }
+        }).catch(() => {}).finally(() => { for (const c of cams) if (urlWait.get(c.id) === p) urlWait.delete(c.id); });
+        for (const c of cams) urlWait.set(c.id, p);
+      }
+    }
+  }
   function feedPrefetch(m) {
     clearTimeout(feedUrlTimer);
-    const byType = new Map();
-    for (const c of m.items) if (c.id && c.type !== 'gj' && finite(c.x) && finite(c.y)) { const h = state.urlCache.get(c.id); if (!h || Date.now() - h.t > URL_TTL - 2 * 60000) (byType.get(c.type) || byType.set(c.type, []).get(c.type)).push(c); }
-    for (const [type, cams] of byType) {
-      const d = 0.01, box = { minX: Math.min(...cams.map(c => c.x)) - d, maxX: Math.max(...cams.map(c => c.x)) + d, minY: Math.min(...cams.map(c => c.y)) - d, maxY: Math.max(...cams.map(c => c.y)) + d };
-      const p = api(type, box).then(list => {
-        indexMerge(type, list); const now = Date.now();
-        for (const c of cams) { const x = pickSame(list, c); if (x && x.url) state.urlCache.set(c.id, { url: x.url, t: now }); }
-      }).catch(() => {}).finally(() => { for (const c of cams) if (urlWait.get(c.id) === p) urlWait.delete(c.id); });
-      for (const c of cams) urlWait.set(c.id, p);
-    }
+    urlPrefetch(m.items);
     feedUrlTimer = setTimeout(() => { if (isMenuView() && state.mode === 'cctv' && menu() === m && !document.hidden) feedPrefetch(m); }, 8 * 60000);
   }
+  // (1210-283) 앱을 켜면 바로: 호남고속도로·⭐ 즐겨찾기 CCTV 영상 주소(ITS)와 순환도로 목록(광주교통정보센터, 주소가 같이 옴)을 미리
+  //   → 메뉴를 누르면 주소를 묻지 않고 바로 재생 (주소 묻기가 처음 1.4초, 가끔 10초 걸렸음). 화면이 켜져 있는 동안 8분마다 다시
+  let camWarmT = 0, camWarmAt = 0;
+  function camWarm() {
+    clearTimeout(camWarmT); camWarmT = 0;
+    if (document.hidden) return;
+    camWarmAt = Date.now();
+    try {
+      const hi = honamMenu(), m = hi >= 0 ? state.menus[hi] : null;
+      urlPrefetch([...(m ? m.items : []), ...(state.stars || [])]);
+      if (ringMenu() >= 0 || (state.stars || []).some(s => s.type === 'gj')) loadGj().catch(() => {});
+    } catch {}
+    camWarmT = setTimeout(camWarm, 8 * 60000);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - camWarmAt > 8 * 60000) camWarm(); });
+  setTimeout(camWarm, 1500); // 첫 화면이 다 뜬 뒤에
 
   async function renderFeed() {
     stopFeed();
@@ -9120,6 +9210,7 @@
     fit: box => barsFit(box), // 한 줄에 안 들어가는 색 막대는 작게
     // 🧭 지도 길찾기 화면 (map.js, 1206-210)
     rtCar: (a, b) => rtCar(a, b),
+    rtCarAt: (a, b, dep) => rtCarAt(a, b, dep), // (1210-283) 출발 시각을 정한 자동차 경로 (카카오 미래 교통)
     rtCarX: (a, b) => rtCarX(a, b), // 더 보기: TMAP 최소 시간 · 네이버 빠른 길 (장소 카드)
     rtCarMore: (a, b, list) => rtCarMore(a, b, list), // 더 보기 (지도 길찾기 자동차 칸)
     // (2026-12-10) '시간 카카오 · 통행료 네이버 기준' 줄은 안 보임 (basisTxt를 넘기지 않음)
@@ -9374,6 +9465,31 @@
     rtLast = { k: rtLastKey(a, b), list };
     return rtByTime(list);
   }
+  // (1210-283) 🚗 지도 길찾기 '출발 시각'을 정했을 때: 카카오 미래 운행 정보 길찾기 (오더와 같은 것) · 추천 · 최단시간 · 최단거리
+  //   TMAP·네이버는 미래 시각 경로를 안 줘서 카카오만. 카카오내비 SDK에도 없어서 앱에서도 REST로 (키는 앱이 채움)
+  async function rtCarAt(a, b, dep) {
+    const d = new Date(dep), p = n => String(n).padStart(2, '0');
+    const ds = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}`;
+    const one = async ([tag, pr]) => {
+      const { r, j } = await fetchJson(`https://apis-navi.kakaomobility.com/v1/future/directions?departure_time=${ds}&origin=${a.lng},${a.lat}&destination=${b.lng},${b.lat}&priority=${pr}&summary=false`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 20000);
+      if (!r.ok) throw new Error(r.status === 401 ? '카카오 REST API 키가 맞지 않아요' : (j && (j.msg || j.message)) || '카카오 길찾기 오류 ' + r.status);
+      const rt = j && j.routes && j.routes[0];
+      if (!rt || rt.result_code !== 0 || !rt.summary) throw new Error((rt && rt.result_msg) || '자동차 경로를 찾지 못했어요');
+      return rtCarOut(tag, rt, 'kakao');
+    };
+    const R = await Promise.allSettled([['추천', 'RECOMMEND'], ['최단시간', 'TIME'], ['최단거리', 'DISTANCE']].map(one));
+    const list = [];
+    for (const x of R) {
+      if (x.status !== 'fulfilled') continue;
+      const v = x.value; v.rec = v.tag === '추천' ? ['kakao'] : [];
+      const same = list.find(y => rtSame(y, v) && rtSame(v, y));
+      if (same) { if (!same.tags) same.tags = [same.tag]; same.tags.push(v.tag); } else list.push(v);
+    }
+    if (!list.length) throw R[0].reason;
+    const out = rtByTime(list);
+    out.note = `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${p(d.getMinutes())} 출발 예상 · 카카오 미래 교통 (TMAP·네이버는 미래 경로가 없어요)`;
+    return out;
+  }
   let rtLast = null; // 마지막 rtCar 결과 (같은 곳 '더 보기'에서 회사별 기준 길로 씀)
   const rtLastKey = (a, b) => `${(+b.lat).toFixed(4)},${(+b.lng).toFixed(4)}|${(a.lat * 400 | 0)},${(a.lng * 330 | 0)}`;
   // [더 보기] 경로 (2026-12-09): 카카오 무료 도로 · TMAP 최소 시간 · 네이버 실시간 빠른 길. 누를 때만 받음 (카카오 1번 + TMAP 1번 + 네이버 1번)
@@ -9508,6 +9624,8 @@
   const HJ_HW = new Set([7, 8, 9, 10, 11, 12, 42, 43, 44, 45, 46, 47, 48, 49, 84, 85, 86, 300, 301]); // 고속도로 쪽 안내
   const HJ_UPD = 5 * 60000; // 막힘 정보 새로 받기 간격
   const HJ_TOLL = new Set([84, 85, 300]); // 🎫 톨게이트 진입(84) · 원톨링(85)
+  const HJ_TURN = /^(l|r|u|hl|hr|sl|sr)$/; // '이어서' 띠를 붙일 회전 (TomTom 부분 지울 때 같이 빠졌던 것 — 1210-281에 되살림)
+  const HJ_TARW = { l: '←', r: '→', u: '↩', sl: '↖', sr: '↗', hl: '↙', hr: '↘' }; // 위 칸 '이어서' 작은 화살표
   // 안내 종류 → 화살표 이름 (up 직진 · l/r 좌·우회전 · u 유턴 · sl/sr 왼쪽·오른쪽 방향 · hl/hr 뒤쪽 왼쪽·오른쪽) 또는 그림 글자
   function hjIc(t) {
     if (t === 101) return '🏁'; if (t === 301) return '🍴'; if (t === 300 || t === 84 || t === 85) return '🎫'; if (t === 1000) return '📍';
@@ -10143,7 +10261,8 @@
     }
     return r.spd = res;
   }
-  const hjNowV = () => hj.dr ? hj.dr.v : hj.fix && Date.now() - hj.gpsAt < 5000 && hj.fix.spd != null ? hj.fix.spd : null;
+  // 지금 속도 (km/h): 카카오내비가 알려 준 속도(3초 안) → 없으면 휴대폰 GPS (1210-281: 터널 추정 속도는 지움)
+  const hjNowV = () => { const k = hjKnP(); if (k && k.v >= 0) return k.v; return hj.fix && Date.now() - hj.gpsAt < 5000 && hj.fix.spd != null ? hj.fix.spd : null; };
   // 삑삑 (과속 경고)
   let hjAc = null;
   function hjBeep() {
@@ -11091,10 +11210,20 @@
     park: ['ParkingViolationCamera'],
     acc: ['TrafficAccidentPos', 'CarAccidentPos', 'PedestrianAccidentPos', 'DrowsyDrivingAccidentPos', 'IntentTrafficAccident'],
     col: ['TrafficCollectionCamera'],
-    etc: ['SeatBeltViolationCamera', 'CutInViolationCamera', 'ShoulderLaneViolationCamera', 'OldDieselCamera', 'CargoViolationCamera', 'OverloadViolationCamera', 'DrivingLaneViolationCamera', 'LandChangeViolationSectionInCamera', 'LandChangeViolationSectionOutCamera'],
+    // (1210-281) 예전 '기타 단속'을 둘로: 차로 단속(lane, 켜 둠) · 기타 단속(etc: 안전띠·갓길·화물·과적·노후 경유차) · 높이·중량 제한(hgt) 새로
+    lane: ['CutInViolationCamera', 'DrivingLaneViolationCamera', 'LandChangeViolationSectionInCamera', 'LandChangeViolationSectionOutCamera'],
+    etc: ['SeatBeltViolationCamera', 'ShoulderLaneViolationCamera', 'OldDieselCamera', 'CargoViolationCamera', 'OverloadViolationCamera'],
+    hgt: ['HeightLimitPos', 'WeightLimitPos'],
     road: ['SharpTurnSection', 'FallingRocksArea', 'FogArea', 'FallingCaution', 'SlippingRoad', 'RoadNarrows', 'SteepDownhillSection', 'AnimalsAppearingCaution', 'UphillSection', 'FrozenRoad', 'CautionSignals', 'RailroadCrossing', 'FogAreaLive', 'FrozenRoadLive', 'UnderPassFlood']
   };
-  const knSetV = (() => { const o = store.get('kn.set', null, v => isObj(v)) || {}; const F = v => ['def', 'always', 'often', 'rare'].includes(v) ? v : 'def'; return { sfN: F(o.sfN), sfH: F(o.sfH), dfN: F(o.dfN), dfH: F(o.dfH), ex: Array.isArray(o.ex) ? o.ex.filter(k => KN_EX[k]) : [] }; })();
+  // (1210-281) 처음부터 끔: 주정차 · 교통정보 수집 · 기타 단속 · 높이·중량 제한 (이미 저장된 설정도 한 번 꺼 줌 · v:2)
+  const KN_EX_OFF = ['park', 'col', 'etc', 'hgt'];
+  const knSetV = (() => {
+    const o = store.get('kn.set', null, v => isObj(v)) || {}; const F = v => ['def', 'always', 'often', 'rare'].includes(v) ? v : 'def';
+    let ex = Array.isArray(o.ex) ? o.ex.filter(k => KN_EX[k]) : [];
+    if (o.v !== 2) { ex = [...new Set([...ex, ...KN_EX_OFF])]; store.set('kn.set', { ...o, ex, v: 2 }); }
+    return { sfN: F(o.sfN), sfH: F(o.sfH), dfN: F(o.dfN), dfH: F(o.dfH), ex, v: 2 };
+  })();
   function knSetSend() {
     const A = window.__hjApp; if (!A || typeof A.knSet !== 'function') return;
     A.knSet({ sfN: knSetV.sfN, sfH: knSetV.sfH, dfN: knSetV.dfN, dfH: knSetV.dfH, ex: knSetV.ex.flatMap(k => KN_EX[k]), car: hj.tollCar });
@@ -12025,7 +12154,7 @@
       { const kg = hjKg(), tl = kg && kg.rc != null ? kg.rc : r.toll; q('.hj-left').textContent = `${fmtMin(left / 60)} · ${hjDistTxt(hjLeftM())}${tl ? ` · 통행료 ${tl.toLocaleString()}원` : ''}`; } // 💴 남은 통행료: 카카오내비
     } else if (hj.arrived) { q('.hj-eta b').textContent = '도착'; q('.hj-left').textContent = ''; }
     hjInfoPaint(now, now + left * 1000);
-    const v = hj.dr ? hj.dr.v : hj.fix && now - hj.gpsAt < 5000 && hj.fix.spd != null ? hj.fix.spd : null;
+    const v = hjNowV();
     q('.hj-spd b').textContent = v == null ? '--' : Math.round(v < 4 ? 0 : v);
     // 🚨 단속: 제한 속도 동그라미 · 넘으면 빨강 · 앞 카메라 칩 · 구간단속 평균 속도 칩
     q('.hj-spd').classList.toggle('over', !!hj.over);
@@ -12937,19 +13066,35 @@
     hjUse(U.r, 'undo', 0);
   }
   // GPS 한 번: 경로 위로 맞추고, 벗어났으면 다시 찾기
+  // (1210-281 · 앱 2.9) 안내 중 차 위치·속도는 카카오내비 SDK가 도로에 맞춘 것만 씀 (hjknpos). 휴대폰(WebView) GPS는
+  //   카카오 위치가 3초 넘게 안 올 때(안내 시작 직전 등)와 안전운전·경로 고르기 화면에서만.
+  //   예전 빙구네비 자체 보정(부정확한 위치 버리기 · 경로에 붙이기 판정 · 정차 판정 · 유턴 앞 붙잡기 · 터널 추정)은 지움:
+  //   카카오가 이미 하는 일이라 겹쳤고, 터널 추정은 WebView GPS가 자주 끊겨서 속도가 그때 평균(예: 50)에 고정되어 보였음
+  const hjKnP = () => { const k = window.__hjApp && window.__hjApp.knPos; return k && Date.now() - k.at < 3000 ? k : null; };
+  const hjKnOn = () => !!(hj.knNav && hj.knPosAt && Date.now() - hj.knPosAt < 3000);
+  window.addEventListener('hjknpos', e => {
+    const m = e.detail; if (!m || !m.nav || !hj.on || !hj.knNav || !hj.r || hj.safe || hj.picking || hj.arrived) return;
+    if (!isFinite(m.lat) || !isFinite(m.lng)) return;
+    const now = Date.now(); hj.knPosAt = now;
+    const f = { lat: m.lat, lng: m.lng, acc: 5, spd: m.v >= 0 ? m.v : null, hd: isFinite(m.hd) ? m.hd : null, t: now, kn: 1 };
+    f.dev = f.spd;
+    hj.fix = f; hj.gpsAt = now;
+    if (f.spd != null) hj.spd.push({ t: now, v: f.spd });
+    while (hj.spd.length && now - hj.spd[0].t > 30000) hj.spd.shift();
+    hjLocate(f);
+  });
   function hjFix(p) {
     if (!hj.on) return;
+    if (hj.r && !hj.safe && !hj.picking && hjKnOn()) return; // 카카오 위치가 오는 동안은 안 씀
     const c = p.coords, now = Date.now();
     const f = { lat: c.latitude, lng: c.longitude, acc: c.accuracy || 99, spd: c.speed != null && isFinite(c.speed) && c.speed >= 0 ? c.speed * 3.6 : null, hd: c.heading, t: now };
     f.dev = f.spd; // 휴대폰이 알려 준 속도 (없으면 null). 아래에서 위치 차이로 계산한 속도는 실내·건물 사이에서 엉터리일 때가 많음
-    if (f.acc > 100) return; // 터널 안에서 튀는 엉터리 위치는 버림 (끊긴 것으로 봄)
     const o = hj.fix;
     if (f.spd == null && o && now - o.t >= 1000) { const km = kmBetween(o.lat, o.lng, f.lat, f.lng); f.spd = km * 1000 < (o.acc + f.acc) / 3 ? 0 : km / ((now - o.t) / 3600000); }
     if (f.spd != null && f.spd > 220) f.spd = null; // 위치가 튀어서 나온 말도 안 되는 속도는 버림
     hj.fix = f; hj.gpsAt = now;
     if (f.spd != null && (f.dev != null || f.acc <= 20)) { hj.spd.push({ t: now, v: f.spd }); } // 위치 차이로 계산한 속도는 GPS가 정확할 때(20m 안)만 평균에 넣음
     while (hj.spd.length && now - hj.spd[0].t > 30000) hj.spd.shift();
-    if (hj.dr) { hj.dr = null; hj.calm = now + 10000; } // 터널을 나옴: 잠깐은 '벗어남'으로 보지 않음
     if (hj.safe) { hjSafeLoc(f); return; }
     if (hj.picking) { if (hj.pk && !hj.pk.busy && !hj.pk.err && !hj.pk.list.length) hjPickLoad(); hjPaint(); return; } // 경로 고르는 중: 처음 위치로 후보 경로들
     if (!hj.r) { if (!hj.busy) hjRoute('start'); hjPaint(); return; }
@@ -12965,52 +13110,21 @@
     return (hj.still = true);
   }
   const hjAng = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
-  // s0~s1 사이에 150° 넘게 꺾이는 곳(유턴 등)이 있으면 그 자리 s, 없으면 null
-  function hjSharp(r, s0, s1) {
-    for (let s = Math.max(12, s0 + 5); s < s1 + 12 && s < r.len - 12; s += 6) {
-      if (hjAng(hjAt(r, s - 12).hd, hjAt(r, s + 12).hd) > 150) return s;
-    }
-    return null;
-  }
-  // 꺾인 뒤 자리(s)의 방향으로 실제로 움직이고 있나: 시속 5km 넘고 GPS 방향 또는 지난 위치→지금 위치가 60° 안
-  function hjTurnOk(r, s, f) {
-    if (!(f.spd >= 5)) return false;
-    const rh = hjAt(r, s).hd;
-    if (f.hd != null && isFinite(f.hd) && f.acc <= 30 && hjAng(f.hd, rh) < 60) return true;
-    const p = hj.lf; if (!p) return false;
-    const dx = (f.lng - p.lng) * r.kx, dy = (f.lat - p.lat) * r.ky;
-    return Math.hypot(dx, dy) >= 6 && hjAng(Math.atan2(dx, dy) * 180 / Math.PI, rh) < 60;
-  }
   // (2026-12-10 앱 1.3) 경로 벗어남 다시 찾기 · 반대 방향 · 출발할 때 도로 왼편 · 경로 진입 전 점선 · 아파트 단지 도착 규칙은 지움:
   //   카카오내비 SDK가 다시 찾고(새 경로를 보내 줌) 도착을 알려 줌. 여기서는 차를 경로 위에 그리기만 (경로에서 멀면 실제 자리에)
+  // (1210-281) 받은 위치(보통 카카오가 도로에 맞춘 위치)를 경로선의 가장 가까운 자리에 그대로 올림 (빙구네비 자체 보정 없음)
+  //   지난 자리 근처(뒤 300m ~ 앞 3km)에서 먼저 찾고, 멀면 경로 전체에서. 선에서 40m(휴대폰 GPS면 오차만큼, 30~50m) 넘게 떨어지면 실제 자리에
   function hjLocate(f) {
-    const r = hj.r, now = Date.now(), x = f.lng * r.kx, y = f.lat * r.ky;
+    const r = hj.r, x = f.lng * r.kx, y = f.lat * r.ky;
     let b = hjNear(r, x, y, hjIdx(r, hj.s - 300), hjIdx(r, hj.s + 3000) + 1);
-    if (!b || b.d > 60) { const g = hjNear(r, x, y, hjIdx(r, hj.s - 300), r.n); if (g && g.d < 30) b = g; } // 크게 건너뛰는 것은 앞쪽만
-    const lim = Math.max(30, Math.min(f.acc, 50) * 1.2);
-    const still = hjStill(f, now); // 🅿 멈춰 있음: GPS가 오차 안에서만 흔들림
-    let bad = !b || b.d > lim;
-    if (!bad && f.spd != null && f.spd >= 20 && f.hd != null && isFinite(f.hd) && f.acc <= 30) {
-      const rh = hjAt(r, b.s).hd, dh = Math.abs(((f.hd - rh) % 360 + 540) % 360 - 180);
-      if (dh > 50) bad = true;
-    }
-    if (!bad && still && hj.pos && !hj.pos.off) { hj.off = 0; } // 정차 중: 위치·방향 그대로
-    else if (!bad) {
-      let s = b.s;
-      if (s < hj.s && hj.s - s < 40) s = hj.s; // 뒤로 조금 튄 것은 무시
-      const noise = f.dev == null ? Math.min(f.acc, 40) * 0.8 : f.dev < 3 ? Math.min(f.acc, 40) * 1.5 : 0;
-      if (s > hj.s && s - hj.s < noise) s = hj.s;
-      if (s > hj.s + 3) { // 유턴처럼 크게 꺾이는 곳은 실제로 꺾인 뒤 방향으로 움직일 때만 건너뜀
-        const sh = hjSharp(r, hj.s, Math.min(s, hj.s + 400));
-        if (sh != null && !hjTurnOk(r, s, f)) {
-          const b2 = hjNear(r, x, y, hjIdx(r, hj.s - 300), hjIdx(r, sh) + 1);
-          s = b2 && b2.d <= lim ? Math.max(hj.s, Math.min(b2.s, sh)) : hj.s;
-        }
-      }
-      hj.off = 0; hj.s = s; const a = hjAt(r, s); hj.pos = { lat: a.lat, lng: a.lng, hd: a.hd };
+    if (!b || b.d > 40) { const g = hjNear(r, x, y, 0, r.n); if (g && (!b || g.d < b.d)) b = g; }
+    const lim = f.kn ? 40 : Math.max(30, Math.min(f.acc || 30, 50));
+    hj.still = f.spd != null && f.spd < 3; // 서 있음 (그림을 속도로 앞당기지 않게)
+    if (b && b.d <= lim) {
+      hj.off = 0; hj.s = b.s; const a = hjAt(r, b.s); hj.pos = { lat: a.lat, lng: a.lng, hd: a.hd };
     } else {
       hj.off++;
-      if (!(still && hj.pos && hj.pos.off)) hj.pos = { lat: f.lat, lng: f.lng, hd: f.hd != null && isFinite(f.hd) ? f.hd : (hj.pos && hj.pos.hd) || 0, off: true };
+      hj.pos = { lat: f.lat, lng: f.lng, hd: f.hd != null && isFinite(f.hd) ? f.hd : (hj.pos && hj.pos.hd) || 0, off: true };
     }
     hj.lf = { lat: f.lat, lng: f.lng };
     // 📍 경유지를 지남 → 화면의 경유지 목록만 줄임 (안내는 카카오가)
@@ -13019,10 +13133,11 @@
       hjDraw();
       hjMsg(`📍 경유지 도착 · ${hj.vias.length ? '다음 경유지로' : '목적지로'} 계속 안내해요`, 4000);
     }
-    if (!hj.arrived && (r.len - hj.s < 25 || kmBetween(f.lat, f.lng, hj.dest.lat, hj.dest.lng) * 1000 < 30)) return hjArrive();
+    // 도착: 카카오 안내 중이면 카카오가 알려 줌(knEnd) · 카카오 안내가 아닐 때만 여기서
+    if (!hj.knNav && !hj.arrived && (r.len - hj.s < 25 || kmBetween(f.lat, f.lng, hj.dest.lat, hj.dest.lng) * 1000 < 30)) return hjArrive();
     hjCam(); hjSpdTick(); hjPaint();
   }
-  // 1초마다: 터널 추정 · 화면 · 5분마다 새 경로
+  // 1초마다: 화면 · 5분마다 새 경로 (터널 추정은 1210-281에 지움: 카카오가 함)
   // (1210-278) ⚡ 충전소를 고른 동안만 빈 자리를 1분마다 새로 (다른 종류를 고르면 안 받음 · 화면이 꺼지면 쉼)
   //   받는 지역 = 앞쪽 100km 안 충전소가 있는 시·도만 (지나온 지역 · 100km 넘게 남은 지역은 안 받음, 100km 안에 들어오면 받기 시작)
   //   같은 지역이라 함께 받아진 먼 충전소 숫자도 그대로 보여 줌 (안 받는 지역은 10분 지나면 숫자를 숨김)
@@ -13047,13 +13162,6 @@
     const now = Date.now();
     try { hjEvAuto(now); } catch {}
     try { hjShieldTick(); } catch {}
-    if (hj.r && !hj.arrived && hj.gpsAt && now - hj.gpsAt > 4000) {
-      if (!hj.dr && !hj.still) { const v = hjAvg(); if (v >= 15) hj.dr = { v, s0: hj.s, t0: hj.gpsAt }; } // 정차 중에는 위치 계산 안 함
-      if (hj.dr) {
-        const dt = (now - hj.dr.t0) / 1000;
-        if (dt < 900) { hj.s = Math.min(hj.r.len - 30, hj.dr.s0 + hj.dr.v / 3.6 * dt); const a = hjAt(hj.r, hj.s); hj.pos = { lat: a.lat, lng: a.lng, hd: a.hd }; hjCam(); hjSpdTick(); }
-      }
-    }
     // 카카오내비 계속 켜 둠: 안내 중 · 안전운전(직접 켰을 때만 · 검색·경로 고르기 중에도 유지) (1210-273)
     if ((hj.r && !hj.arrived && !hj.safe) || (hj.sfOn && (hj.safe || hj.picking))) hjKnPing();
     if (hj.r && !hj.arrived && !hj.dr && now - hj.upAt > HJ_UPD && now - hj.gpsAt < 5000) hjRoute('upd');
@@ -14262,20 +14370,31 @@
   //   1초 시계가 3초 넘게 늦음(계산이 멈춤) · 그리기가 2초 넘게 늦음(그림이 멈춤) · 1초 넘게 걸린 일 · 오류 · GPS 10초 넘게 끊김 ·
   //   휴대폰 메모리 부족 · 앱이 화면을 다시 불러옴. 설정 → 🔧 관리 → [멈춤 기록]에서 휴대폰 쪽 기록과 같이 보고 복사
   const HJ_FRZ = 'hj.frz', HJ_RES = 'hj.resume';
+  const logTm = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
+  // 지금 화면: 빙구네비(꺼짐·고르기·안내·안전운전) · 지도 종류 · 가로/세로 · 메모리
+  function frzWhere() {
+    const st = !hj.on ? '꺼짐' : hj.picking ? '고르기' : hj.r && !hj.arrived ? '안내' : hj.safe ? '안전운전' : '켜짐';
+    const mp = { sky: '스카이뷰', ml: '오픈지도', kk: '카카오맵' }[hjMapK()] || '';
+    const mem = performance.memory ? ` · ${Math.round(performance.memory.usedJSHeapSize / 1048576)}MB` : '';
+    return `${st} · ${mp} · ${innerWidth > innerHeight ? '가로' : '세로'}${mem}`;
+  }
+  // 기타 기록용: 위 메뉴 화면 + (네비 켜짐이면 그 상태) + 도보 따라가기
+  errCtx = () => {
+    const M = { cctv: 'CCTV', rest: '휴게소', wx: '날씨', map: '교통', road: '도로', ord: '오더', bb: '블박' };
+    const parts = [hj.on ? '네비 ' + frzWhere().split(' · ')[0] : (M[state.mode] || state.mode || '')];
+    try { if (window.MapView && MapView.routeFol && MapView.routeFol()) parts.push('도보 따라가기'); else if (navNear || (window.MapView && MapView.routeOn && MapView.routeOn())) parts.push('지도'); } catch {}
+    return parts.filter(Boolean).join(' · ');
+  };
   function frzLog(s) {
     try {
-      const a = store.get(HJ_FRZ, []), d = new Date(), p = n => String(n).padStart(2, '0');
-      const st = !hj.on ? '꺼짐' : hj.picking ? '고르기' : hj.r && !hj.arrived ? '안내' : hj.safe ? '안전운전' : '켜짐';
-      const mp = { sky: '스카이뷰', ml: '오픈지도', kk: '카카오맵' }[hjMapK()] || '';
-      const mem = performance.memory ? ` · ${Math.round(performance.memory.usedJSHeapSize / 1048576)}MB` : '';
-      a.push(`${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())} ${s} [${st} · ${mp} · ${innerWidth > innerHeight ? '가로' : '세로'}${mem}]`);
+      const a = store.get(HJ_FRZ, []);
+      a.push(`${logTm(Date.now())} ${s} [${frzWhere()}]`);
       while (a.length > 80) a.shift();
       store.set(HJ_FRZ, a);
     } catch {}
   }
   {
-    let last = Date.now(), hidAt = 0, raf = 0, rafT = 0, rafSaid = false, errN = 0;
-    const errSeen = new Set();
+    let last = Date.now(), hidAt = 0, raf = 0, rafT = 0, rafSaid = false;
     document.addEventListener('visibilitychange', () => { hidAt = Date.now(); last = Date.now(); });
     setInterval(() => {
       const now = Date.now(), gap = now - last; last = now;
@@ -14292,10 +14411,7 @@
       });
     }, 1000);
     try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.duration >= 1000) frzLog(`오래 걸린 일 ${(e.duration / 1000).toFixed(1)}초`); }).observe({ type: 'longtask' }); } catch {}
-    addEventListener('error', e => {
-      const m = String(e.message || '').slice(0, 120); if (!m || errSeen.has(m) || ++errN > 15) return;
-      errSeen.add(m); frzLog(`오류 ${m}${e.lineno ? ` (${e.lineno})` : ''}`);
-    });
+    // (1210-281) 오류는 '기타 기록'으로 옮김 (맨 위 hjErrLog)
     addEventListener('hjmem', e => frzLog(`휴대폰 메모리 부족 (${e.detail && e.detail.lv})`));
     if (window.__hjRec) frzLog(`앱이 화면을 다시 불러옴 (${({ memory: '메모리 부족', crash: '화면 오류', hang: '응답 없음' })[window.__hjRec.why] || window.__hjRec.why})`);
   }
@@ -14303,21 +14419,67 @@
     if (hj.on && hj.gpsAt && now - hj.gpsAt > 10000) { if (!hj.gpsGap) { hj.gpsGap = hj.gpsAt; frzLog('GPS 끊김 (10초 넘게 위치 없음)'); } }
     else if (hj.gpsGap && hj.gpsAt > hj.gpsGap) { frzLog(`GPS 다시 (${Math.round((hj.gpsAt - hj.gpsGap) / 1000)}초 끊김)`); hj.gpsGap = 0; }
   }
-  async function frzText() {
-    const w = store.get(HJ_FRZ, []);
-    const n = window.__hjApp && typeof window.__hjApp.nlog === 'function' ? await window.__hjApp.nlog() : null;
+  // 휴대폰 쪽 기록(앱 2.8~): '오류 ·'로 시작하는 줄은 기타 기록, 나머지는 멈춤 기록
+  const nlogGet = async () => window.__hjApp && typeof window.__hjApp.nlog === 'function' ? await window.__hjApp.nlog() : null;
+  const isErrN = s => String(s).slice(15).startsWith('오류 · '); // 'MM-dd HH:mm:ss 오류 · …'
+  const errList = () => { try { const a = JSON.parse(localStorage.getItem(HJ_ERR) || '[]'); return Array.isArray(a) ? a.filter(x => x && x.s) : []; } catch { return []; } };
+  const errLine = x => `${logTm(x.t)} ${x.s}${x.n > 1 ? ` ×${x.n}` : ''}${x.c ? ` [${x.c}]` : ''}`;
+  function logHead(name) {
     const ua = (navigator.userAgent.match(/Chrome\/[\d.]+/) || [''])[0], av = (navigator.userAgent.match(/HJNaviApp\/[\d.]+/) || [''])[0];
-    return `빙구네비 멈춤 기록 · 웹 ${MAP_VER} · ${av || '크롬'} · ${ua} · 화면 ${screen.width}x${screen.height}@${devicePixelRatio}\n`
+    const ks = window.__hjApp && window.__hjApp.kStat;
+    return `빙구네비 ${name} · 웹 ${MAP_VER} · ${av || '크롬'} · ${ua} · 화면 ${screen.width}x${screen.height}@${devicePixelRatio}`
+      + (ks ? `\n인증키 요청: 휴대폰이 직접 ${ks.direct}번 · 중계 서버로 ${ks.proxy}번 (이번에 앱을 연 뒤)` : '') + '\n';
+  }
+  async function frzText() {
+    const w = store.get(HJ_FRZ, []), n0 = await nlogGet(), n = n0 && n0.filter(s => !isErrN(s));
+    const av = /HJNaviApp/.test(navigator.userAgent);
+    return logHead('멈춤 기록')
       + `\n[화면 쪽]\n${w.length ? w.join('\n') : '(없음)'}\n`
       + (n ? `\n[휴대폰 쪽]\n${n.length ? n.join('\n') : '(없음)'}\n` : (av ? '\n[휴대폰 쪽] 앱 2.8부터 적어요\n' : ''));
   }
+  async function errText() {
+    const w = errList(), n0 = await nlogGet(), n = n0 && n0.filter(isErrN);
+    const av = /HJNaviApp/.test(navigator.userAgent);
+    return logHead('기타 기록 (오류)')
+      + `\n[화면 쪽]\n${w.length ? w.map(errLine).join('\n') : '(없음)'}\n`
+      + (n ? `\n[휴대폰 쪽]\n${n.length ? n.join('\n') : '(없음)'}\n` : (av ? '\n[휴대폰 쪽] 앱 2.9부터 적어요\n' : ''));
+  }
+  const logCopy = async (t, name) => { try { await navigator.clipboard.writeText(t); vcToast(name + '을 복사했어요'); } catch { toolOut(t); } };
   $('#frzShow').addEventListener('click', async () => { toolOut(await frzText()); });
-  $('#frzCopy').addEventListener('click', async () => { const t = await frzText(); try { await navigator.clipboard.writeText(t); vcToast('멈춤 기록을 복사했어요'); } catch { toolOut(t); } });
+  $('#frzCopy').addEventListener('click', async () => logCopy(await frzText(), '멈춤 기록'));
   $('#frzDel').addEventListener('click', async () => {
     if (!confirm('멈춤 기록을 지울까요?')) return;
-    store.del(HJ_FRZ); if (window.__hjApp && typeof window.__hjApp.nlog === 'function') await window.__hjApp.nlog(true);
-    toolOut('멈춤 기록을 지웠어요');
+    store.del(HJ_FRZ); await nlogKeep(isErrN);
+    toolOut('멈춤 기록을 지웠어요'); logPeek();
   });
+  $('#errShow').addEventListener('click', async () => { toolOut(await errText()); });
+  $('#errCopy').addEventListener('click', async () => logCopy(await errText(), '기타 기록'));
+  $('#errDel').addEventListener('click', async () => {
+    if (!confirm('기타 기록(오류)을 지울까요?')) return;
+    localStorage.removeItem(HJ_ERR); await nlogKeep(s => !isErrN(s));
+    toolOut('기타 기록을 지웠어요'); logPeek();
+  });
+  // 휴대폰 쪽 기록은 한 통이라, 한쪽만 지울 때는 남길 줄만 남김 (앱 2.9: nlog(clear, keep))
+  async function nlogKeep(keepFn) {
+    const A = window.__hjApp; if (!A || typeof A.nlog !== 'function') return;
+    if (typeof A.nlogSet === 'function') { const all = await A.nlog(); await A.nlogSet(all.filter(keepFn)); } else await A.nlog(true);
+  }
+  // 📋 설정을 열면 바로: 최근 하루 요약 한 줄 + 최근 5줄 (멈춤·기타·휴대폰 쪽을 시간 순으로)
+  async function logPeek() {
+    const el = $('#logPeek'); if (!el) return;
+    const now = Date.now(), d1 = logTm(now - 86400000), w = store.get(HJ_FRZ, []), e = errList();
+    let n = []; try { n = (await Promise.race([nlogGet(), sleep(1500).then(() => null)])) || []; } catch {}
+    const day = s => s.slice(0, 14) >= d1; // 'MM-DD HH:MM:SS' 비교 (해가 바뀌는 날 하루만 틀릴 수 있음)
+    const cnt = (L, re) => L.filter(s => day(s) && re.test(s)).length;
+    const frz = cnt(w, /계산 멈춤|그리기 멈춤|그리기 늦음|오래 걸린 일/) + cnt(n, /응답 없음 \d|화면 응답 없음/);
+    const gps = cnt(w, /GPS 끊김/), rec = cnt(n, /화면 다시 불러옴/);
+    const err = e.filter(x => x.t > now - 86400000).reduce((a, x) => a + (x.n || 1), 0) + cnt(n.filter(isErrN), /./);
+    const all = [...w.map(s => ({ k: s.slice(0, 14), s: '멈춤 ' + s })), ...e.map(x => ({ k: logTm(x.t), s: '오류 ' + errLine(x) })), ...n.map(s => ({ k: String(s).slice(0, 14), s: '휴대폰 ' + s }))]
+      .sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : 0).slice(-5).reverse();
+    const sum = frz + gps + rec + err ? `최근 하루: 화면 멈춤 ${frz}번 · GPS 끊김 ${gps}번 · 다시 불러옴 ${rec}번 · 오류 ${err}번` : '최근 하루 동안 멈추거나 오류 난 적 없어요';
+    el.innerHTML = `<b>${esc(sum)}</b>${all.length ? '\n' + all.map(x => esc(x.s)).join('\n') : ''}`;
+  }
+  $('#openSettings').addEventListener('click', () => { logPeek(); });
   // 안내 중이면 15초마다 목적지·경유지를 적어 둠 → 화면이 죽어서 앱이 다시 불러오면(window.__hjRec) 같은 목적지로 바로 다시 안내,
   //   앱이 통째로 꺼졌다가 10분 안에 다시 켜면 같은 목적지로 경로 고르기까지. 안내를 끝내거나 도착하면 지움
   function hjResSave(now) {
@@ -17142,7 +17304,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-280'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-283'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
