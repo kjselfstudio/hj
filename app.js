@@ -2793,7 +2793,7 @@
   // 상행은 그대로 (고서JC에서 출발). 제2순환도로 모양: © OpenStreetMap 기여자(ODbL), 두 방향 차로를 1도 간격으로 평균 낸 가운데 선.
   // 산월IC(서북) → 서창 → 풍암 → 효덕 → 소태 → 두암 → 문흥(동북) 순서. 북쪽은 호남고속도로가 이어 줌
   const GJ_RING = [[35.2011,126.8374],[35.2003,126.8366],[35.1991,126.8356],[35.1980,126.8348],[35.1972,126.8342],[35.1959,126.8336],[35.1949,126.8331],[35.1937,126.8327],[35.1923,126.8325],[35.1908,126.8324],[35.1902,126.8323],[35.1870,126.8325],[35.1859,126.8325],[35.1825,126.8327],[35.1806,126.8327],[35.1792,126.8328],[35.1768,126.8329],[35.1760,126.8329],[35.1740,126.8329],[35.1730,126.8330],[35.1717,126.8331],[35.1711,126.8331],[35.1704,126.8329],[35.1696,126.8327],[35.1688,126.8324],[35.1682,126.8320],[35.1672,126.8310],[35.1668,126.8309],[35.1655,126.8299],[35.1642,126.8289],[35.1637,126.8286],[35.1629,126.8281],[35.1621,126.8278],[35.1613,126.8275],[35.1605,126.8273],[35.1597,126.8271],[35.1588,126.8270],[35.1579,126.8271],[35.1571,126.8271],[35.1561,126.8273],[35.1555,126.8275],[35.1546,126.8278],[35.1535,126.8282],[35.1519,126.8289],[35.1514,126.8291],[35.1505,126.8295],[35.1497,126.8300],[35.1489,126.8306],[35.1481,126.8312],[35.1475,126.8318],[35.1466,126.8325],[35.1458,126.8329],[35.1452,126.8331],[35.1445,126.8331],[35.1436,126.8331],[35.1428,126.8330],[35.1424,126.8327],[35.1406,126.8320],[35.1397,126.8316],[35.1383,126.8311],[35.1376,126.8309],[35.1368,126.8308],[35.1362,126.8308],[35.1348,126.8308],[35.1339,126.8308],[35.1333,126.8309],[35.1326,126.8311],[35.1318,126.8314],[35.1311,126.8320],[35.1304,126.8326],[35.1299,126.8332],[35.1293,126.8344],[35.1289,126.8356],[35.1287,126.8367],[35.1284,126.8383],[35.1282,126.8398],[35.1279,126.8418],[35.1278,126.8422],[35.1276,126.8433],[35.1273,126.8447],[35.1271,126.8458],[35.1269,126.8467],[35.1266,126.8476],[35.1262,126.8489],[35.1257,126.8505],[35.1254,126.8512],[35.1250,126.8521],[35.1248,126.8526],[35.1246,126.8529],[35.1242,126.8537],[35.1236,126.8549],[35.1234,126.8553],[35.1216,126.8588],[35.1215,126.8588],[35.1204,126.8609],[35.1199,126.8617],[35.1197,126.8621],[35.1193,126.8628],[35.1188,126.8635],[35.1184,126.8640],[35.1179,126.8648],[35.1175,126.8653],[35.1172,126.8660],[35.1167,126.8666],[35.1165,126.8673],[35.1162,126.8679],[35.1156,126.8701],[35.1153,126.8708],[35.1153,126.8717],[35.1153,126.8727],[35.1152,126.8732],[35.1152,126.8750],[35.1152,126.8767],[35.1152,126.8774],[35.1150,126.8780],[35.1150,126.8787],[35.1149,126.8794],[35.1147,126.8802],[35.1145,126.8808],[35.1120,126.8874],[35.1119,126.8879],[35.1119,126.8887],[35.1119,126.8896],[35.1120,126.8900],[35.1121,126.8911],[35.1121,126.8921],[35.1122,126.8929],[35.1121,126.8937],[35.1120,126.8945],[35.1118,126.8953],[35.1114,126.8969],[35.1111,126.8984],[35.1110,126.8992],[35.1109,126.9001],[35.1110,126.9010],[35.1110,126.9019],[35.1112,126.9027],[35.1116,126.9039],[35.1118,126.9044],[35.1124,126.9059],[35.1126,126.9067],[35.1129,126.9076],[35.1135,126.9094],[35.1138,126.9103],[35.1140,126.9110],[35.1142,126.9119],[35.1144,126.9132],[35.1146,126.9136],[35.1149,126.9155],[35.1152,126.9169],[35.1154,126.9179],[35.1155,126.9184],[35.1157,126.9192],[35.1160,126.9201],[35.1166,126.9215],[35.1168,126.9220],[35.1171,126.9231],[35.1172,126.9244],[35.1171,126.9260],[35.1165,126.9283],[35.1160,126.9302],[35.1160,126.9321],[35.1161,126.9332],[35.1165,126.9348],[35.1170,126.9358],[35.1175,126.9365],[35.1182,126.9374],[35.1191,126.9381],[35.1200,126.9387],[35.1206,126.9389],[35.1219,126.9391],[35.1238,126.9392],[35.1248,126.9392],[35.1258,126.9394],[35.1266,126.9395],[35.1276,126.9395],[35.1286,126.9394],[35.1299,126.9395],[35.1315,126.9394],[35.1324,126.9394],[35.1333,126.9394],[35.1348,126.9393],[35.1358,126.9395],[35.1368,126.9395],[35.1377,126.9393],[35.1387,126.9395],[35.1451,126.9399],[35.1460,126.9400],[35.1462,126.9400],[35.1469,126.9402],[35.1479,126.9401],[35.1488,126.9400],[35.1495,126.9400],[35.1549,126.9393],[35.1559,126.9391],[35.1568,126.9391],[35.1571,126.9391],[35.1581,126.9391],[35.1587,126.9390],[35.1600,126.9391],[35.1616,126.9391],[35.1619,126.9390],[35.1632,126.9390],[35.1642,126.9390],[35.1649,126.9391],[35.1656,126.9391],[35.1665,126.9392],[35.1676,126.9392],[35.1683,126.9393],[35.1694,126.9394],[35.1715,126.9394],[35.1723,126.9394],[35.1733,126.9396],[35.1745,126.9400],[35.1758,126.9405],[35.1771,126.9410],[35.1782,126.9413],[35.1795,126.9414],[35.1804,126.9412],[35.1832,126.9408],[35.1850,126.9404],[35.1858,126.9403],[35.1871,126.9401],[35.1884,126.9397],[35.1894,126.9394],[35.1906,126.9387],[35.1912,126.9381],[35.1920,126.9371],[35.1925,126.9359],[35.1928,126.9347],[35.1929,126.9336],[35.1931,126.9323]];
-  const GJ_SANWOL = [35.2027, 126.8398], GJ_PUNGAM = [35.1207, 126.8600], GJ_CARLOT = [35.11343, 126.85447];
+  const GJ_RING_END = [35.19304, 126.92943], GJ_SANWOL = [35.2027, 126.8398], GJ_PUNGAM = [35.1207, 126.8600], GJ_CARLOT = [35.11343, 126.85447];
   // 경로 CCTV 목록에 넣을 순환도로 CCTV (광주교통정보센터). 산월IC는 호남선 산월(고속도로) 다음에 광주 쪽 산월IC로 한 번 더
   const GJ_ROUTE_CAMS = ['산월IC', '서창IC', '서광주역교차로', '풍암IC'];
   const GJ_RING_SEG = (() => {
@@ -3579,19 +3579,26 @@
     const s = dir === 'up' ? -1 : 1; // 선은 광주 쪽 순서 → 상행은 반대 방향 차로
     // 노선 순서대로 300m 조각 목록. 앞 선 끝과 이 선 처음이 100m 넘게 떨어지면 새 묶음
     const groups = []; let grp = null, last = null;
+    // (1210-296) 방향과 상관없이 max m 안에 카카오 길이 있나
+    const around = (x, y, max) => kkAny(kk, x, y, 1, 0, max) || kkAny(kk, x, y, -1, 0, max) || kkAny(kk, x, y, 0, 1, max) || kkAny(kk, x, y, 0, -1, max);
+    // (1210-296) 링크의 실제 자리(표준노드링크 좌표) 400m 안에 카카오 길이 없으면 = 카카오가 그 도로를 안 지나감 (막혀서 옆 고속도로로 돌아갈 때 등)
+    //   → 옆 도로의 카카오 선이 가깝다는 이유로 숨기지 않고 우리 선을 그림 (서해안 조남JC~금천 상행이 통째로 비었음)
+    const onMemo = new Map(), linkOn = id => { if (id == null) return true; let o = onMemo.get(id); if (o === undefined) { const g = TR_LINKS.get(id); o = !g || [[g.x, g.y], [g.fx, g.fy], [g.tx, g.ty]].some(([x, y]) => around(x, y, 400)); onMemo.set(id, o); } return o; };
     for (const run of [...mapLinkSets[dir].runs, ...mapLinkSets[dir].base.map(P => [[null, P]])]) {
       if (fake(run)) { grp = null; continue; } // 곧게 이은 가짜 선은 그리지도, 앞뒤를 잇지도 않음 (노선 자료가 실제 길과 다른 곳이라 앞뒤를 '사이'로 보면 안 됨)
-      const fk = false, first = run[0][1][0];
+      // (1210-296) 분기점에서 앞뒤 구간을 곧게 이은 짧은 선: 양 끝 400m 안에 카카오 길이 있으면 그리지 않음 (카카오 선끼리 이미 이어져 있어 옆으로 삐져나온 조각만 남음 · 논산JC)
+      const jn = run.length === 1 && run[0][1].length === 2, fk = jn && around(run[0][1][0][1], run[0][1][0][0], 400) && around(run[0][1][1][1], run[0][1][1][0], 400), first = run[0][1][0];
       if (!grp || !last || Math.hypot((first[1] - last[1]) * KKX, (first[0] - last[0]) * KKY) > 100) groups.push(grp = []);
       grp.push(null); // 선이 바뀌는 곳 (색 줄은 여기서 끊음)
       for (const [id, pts] of run) {
-        const v = speed.get(id);
+        const v = speed.get(id), on = linkOn(id);
         for (let k = 0; k + 1 < pts.length; k++) {
           const p = pts[k], q = pts[k + 1], ex = (q[1] - p[1]) * KKX, ey = (q[0] - p[0]) * KKY, L = Math.hypot(ex, ey), n = Math.max(1, Math.ceil(L / 300));
           for (let j = 0; j < n; j++) {
             const a = [p[0] + (q[0] - p[0]) * j / n, p[1] + (q[1] - p[1]) * j / n], b = [p[0] + (q[0] - p[0]) * (j + 1) / n, p[1] + (q[1] - p[1]) * (j + 1) / n], mx = (a[1] + b[1]) / 2, my = (a[0] + b[0]) / 2;
-            const near = kkAny(kk, mx, my, s * ex, s * ey, KK_NEAR_D);
-            grp.push({ a, b, v, fk, len: L / n, near, mid: near || kkAny(kk, mx, my, s * ex, s * ey, KK_ROUTE_D) });
+            // (1210-296) 카카오 선 '옆'에 있을 때만 가깝다고 봄 (끝을 150m 넘게 지나친 곳은 아님): 카카오 선이 끝난 뒤 900m~2.5km가 비어 보였음 (의정부 · 한남 · 봉담)
+            const near = kkAny(kk, mx, my, s * ex, s * ey, KK_NEAR_D, 150);
+            grp.push({ a, b, v, fk, on, len: L / n, near, mid: near || kkAny(kk, mx, my, s * ex, s * ey, KK_ROUTE_D, 150) });
           }
         }
       }
@@ -3602,12 +3609,24 @@
       const n = G.length, before = new Float64Array(n), after = new Float64Array(n);
       let d = Infinity; for (let i = 0; i < n; i++) { const c = G[i]; if (!c) { before[i] = d; continue; } d = c.near ? 0 : d + c.len; before[i] = d; }
       d = Infinity; for (let i = n - 1; i >= 0; i--) { const c = G[i]; if (!c) { after[i] = d; continue; } d = c.near ? 0 : d + c.len; after[i] = d; }
-      let cur = null;
+      // (1210-296) 카카오 길 때문에 끊긴 우리 선 끝은 가장 가까운 카카오 선(450m 안)까지 이어 붙임: 노선선이 실제 길과 조금 어긋나 있어 끝이 떠 보였음 (의정부 · 하남 · 조남JC)
+      const tie = (pts, atEnd) => { const p = atEnd ? pts[pts.length - 1] : pts[0], t = kkNearPt(kk, p[1], p[0], 450); if (t && t.d > 25) { if (atEnd) pts.push(t.p); else pts.unshift(t.p); } };
+      const hide = G.map((c, i) => !!c && (c.fk || (c.on && (c.near || (c.mid && before[i] < 15000 && after[i] < 15000))))); // 카카오 길이 그림
+      // (1210-296) 숨긴 조각 사이에 홀로 남은 짧은 조각(400m 안)도 숨김: 노선이 갈라지는 곳에서 방향이 달라 남은 점 같은 조각 (남이JC)
+      for (let i = 0; i < n;) {
+        if (!G[i] || hide[i]) { i++; continue; }
+        let j = i, len = 0; while (j < n && (!G[j] || !hide[j])) { if (G[j]) len += G[j].len; j++; }
+        let a = i - 1; while (a >= 0 && !G[a]) a--;
+        if (len < 400 && a >= 0 && j < n) for (let k = i; k < j; k++) hide[k] = true;
+        i = j;
+      }
+      let cur = null, hid = false;
       for (let i = 0; i < n; i++) {
-        const c = G[i]; if (!c) { cur = null; continue; }
-        if (c.fk || c.near || (c.mid && before[i] < 15000 && after[i] < 15000)) { cur = null; continue; } // 카카오 길이 그림
+        const c = G[i]; if (!c) { cur = null; hid = false; continue; }
+        if (hide[i]) { if (cur) tie(cur.pts, true); cur = null; hid = !c.fk; continue; }
         const col = mapCol(c.v);
-        if (cur && cur.c === col) cur.pts.push(c.b); else { cur = { c: col, pts: [c.a, c.b] }; segs[col].push(cur.pts); }
+        if (cur && cur.c === col) cur.pts.push(c.b); else { cur = { c: col, pts: [c.a, c.b] }; segs[col].push(cur.pts); if (hid) tie(cur.pts, false); }
+        hid = false;
       }
     }
     return segs;
@@ -3627,26 +3646,42 @@
     const grid = kkGrid([L], 0.01); kkRouteGrids[dir] = { set, grid };
     return grid;
   }
+  // 경로 하나의 조각 분류 (경로를 받을 때마다 한 번만 셈 · 경로 하나 올 때마다 다시 그리므로)
+  //   a: 조각마다 노선과의 거리 (0 멂 · 1 KK_ROUTE_D 안 · 2 KK_TRIM_D 안 · 3 길이 0에 가까운 점)
+  //   조각의 ah · bh: 거기서 앞으로 · 거기까지 뒤로, 끊김 없이 노선을 따라 이어지는 길이(m) (1210-296: 짧은 가지 자르기용)
+  //   g: 노선을 따라가는 조각만 넣은 격자
+  const KK_SPUR = 1500;
+  function kkCls(v, route) {
+    if (v.cls && v.cls.route === route) return;
+    const a = Uint8Array.from(v.sgs, sg => { const ux = (sg.x2 - sg.x1) * KKX, uy = (sg.y2 - sg.y1) * KKY, mx = (sg.x1 + sg.x2) / 2, my = (sg.y1 + sg.y2) / 2; return Math.hypot(ux, uy) < 0.5 ? 3 : kkNear(route, mx, my, ux, uy, KK_TRIM_D) ? 2 : kkAny(route, mx, my, ux, uy, KK_ROUTE_D) ? 1 : 0; });
+    // 노선에서 멀어졌다가(0) 15km 안에 다시 노선으로 돌아오는 곳은 카카오 길을 그림: 노선선이 분기점 사이를 곧은 선으로 이은 곳
+    //   (예: 평택화성 끝~수원광명 6km. 실제 길은 수도권제2순환을 따라 서쪽으로 돎). 고속도로 조각이 끊김 없이 이어질 때만
+    for (let i = 0; i < a.length;) {
+      if (a[i] !== 0) { i++; continue; }
+      let j = i, len = 0, joined = true;
+      while (j < a.length && a[j] === 0) { const g = v.sgs[j]; len += Math.hypot((g.x2 - g.x1) * KKX, (g.y2 - g.y1) * KKY); if (j > i && (v.sgs[j - 1].x2 !== g.x1 || v.sgs[j - 1].y2 !== g.y1)) joined = false; j++; }
+      if (i > 0 && j < a.length && joined && len < 15000 && v.sgs[i - 1].x2 === v.sgs[i].x1 && v.sgs[j - 1].x2 === v.sgs[j].x1) a.fill(1, i, j);
+      i = j;
+    }
+    const S = v.sgs, n = S.length, L = q => Math.hypot((S[q].x2 - S[q].x1) * KKX, (S[q].y2 - S[q].y1) * KKY);
+    for (let q = n - 1; q >= 0; q--) { const g = S[q], x = S[q + 1]; g.ah = !a[q] ? 0 : L(q) + (x && a[q + 1] && x.x1 === g.x2 && x.y1 === g.y2 ? x.ah : 0); }
+    for (let q = 0; q < n; q++) { const g = S[q], p = S[q - 1]; g.bh = !a[q] ? 0 : L(q) + (p && a[q - 1] && p.x2 === g.x1 && p.y2 === g.y1 ? p.bh : 0); }
+    v.cls = { route, a, g: kkGrid([S.filter((g, q) => a[q] === 1 || a[q] === 2)]) };
+  }
   function kkLines(dir) {
     const memo = kkLineMemo[dir]; if (memo && memo.ver === kkJam.ver && memo.set === mapLinkSets[dir]) return memo;
     const drawn = new Map(), out = [], route = kkRouteGrid(dir);
-    for (const [k, v] of kkJam.trips) {
-      if (!k.endsWith('|' + dir) || Date.now() - v.okAt >= JAM_OLD) continue;
+    const live = [...kkJam.trips].filter(([k, v]) => k.endsWith('|' + dir) && Date.now() - v.okAt < JAM_OLD).map(x => x[1]);
+    for (const v of live) kkCls(v, route); // 짧은 가지를 자를 때 다른 경로의 분류도 보므로 먼저 다 셈
+    // (1210-296) 줄 끝이 줄기인가: 다른 경로가 40m 안에서 같은 방향으로 지나가고, 그 경로가 거기서 KK_SPUR 넘게 노선을 따라 더 가는(ah) / 따라 온(bh) 곳
+    //   need: 그 경로가 더 가야 하는 길이 = 내 줄 끝까지 남은 길이 + KK_SPUR (같은 곳에서 같이 끝나는 경로는 줄기가 아님: 노선 끝에서 서로를 잘라 버리지 않게)
+    const trunkAt = (v, sg, key, need) => {
+      const mx = (sg.x1 + sg.x2) / 2, my = (sg.y1 + sg.y2) / 2, ux = (sg.x2 - sg.x1) * KKX, uy = (sg.y2 - sg.y1) * KKY, ok = g => g[key] >= need;
+      for (const o of live) if (o !== v && kkAny(o.cls.g, mx, my, ux, uy, 40, null, ok)) return true;
+      return false;
+    };
+    for (const v of live) {
       const mine = [], chains = []; let ch = null, cur = null, brk = 0; // brk: 바로 앞에서 줄이 끊긴 까닭 (1 = 앞 경로가 그린 곳)
-      // 조각마다 노선과의 거리(0 멂 · 1 KK_ROUTE_D 안 · 2 KK_TRIM_D 안 · 3 길이 0에 가까운 점)는 경로를 받을 때마다 한 번만 셈 (경로 하나 올 때마다 다시 그리므로)
-      if (!v.cls || v.cls.route !== route) {
-        const a = Uint8Array.from(v.sgs, sg => { const ux = (sg.x2 - sg.x1) * KKX, uy = (sg.y2 - sg.y1) * KKY, mx = (sg.x1 + sg.x2) / 2, my = (sg.y1 + sg.y2) / 2; return Math.hypot(ux, uy) < 0.5 ? 3 : kkNear(route, mx, my, ux, uy, KK_TRIM_D) ? 2 : kkAny(route, mx, my, ux, uy, KK_ROUTE_D) ? 1 : 0; });
-        // 노선에서 멀어졌다가(0) 15km 안에 다시 노선으로 돌아오는 곳은 카카오 길을 그림: 노선선이 분기점 사이를 곧은 선으로 이은 곳
-        //   (예: 평택화성 끝~수원광명 6km. 실제 길은 수도권제2순환을 따라 서쪽으로 돎). 고속도로 조각이 끊김 없이 이어질 때만
-        for (let i = 0; i < a.length;) {
-          if (a[i] !== 0) { i++; continue; }
-          let j = i, len = 0, joined = true;
-          while (j < a.length && a[j] === 0) { const g = v.sgs[j]; len += Math.hypot((g.x2 - g.x1) * KKX, (g.y2 - g.y1) * KKY); if (j > i && (v.sgs[j - 1].x2 !== g.x1 || v.sgs[j - 1].y2 !== g.y1)) joined = false; j++; }
-          if (i > 0 && j < a.length && joined && len < 15000 && v.sgs[i - 1].x2 === v.sgs[i].x1 && v.sgs[j - 1].x2 === v.sgs[j].x1) a.fill(1, i, j);
-          i = j;
-        }
-        v.cls = { route, a };
-      }
       // (1210-295) 앞 경로가 이미 그린 곳인지 먼저 다 봄 → 잠깐(800m 안) 닿았다가 다시 떨어지는 곳은 끊지 않고 이어 그림
       //   분기점에서 연결로가 본선 옆을 지나거나 비스듬히 가로지르면 본선이 거기서 끊기고, 조금 뒤 다시 떨어지는 곳에 짧은 조각만 따로 남았음 (판교JC 경부선)
       const dr = new Uint8Array(v.sgs.length); // 1 = 앞 경로가 그린 곳 · 2 = 그리지 않은 곳
@@ -3677,7 +3712,13 @@
       }
       for (const { s, c, hD, tD } of chains) {
         // 꼬리 자르기는 노선에서 벗어나 끝나는 쪽만 (앞 경로가 그린 곳에 닿아 끊긴 쪽은 그대로 이어 그림)
-        const i0 = hD ? 0 : c.indexOf(true), i1 = tD ? c.length - 1 : c.lastIndexOf(true); if (i0 < 0 || i1 < 0 || i1 < i0) continue;
+        let i0 = hD ? 0 : c.indexOf(true), i1 = tD ? c.length - 1 : c.lastIndexOf(true); if (i0 < 0 || i1 < 0 || i1 < i0) continue;
+        // (1210-296) 짧은 가지 자르기: 줄 끝이 어디에도 닿지 않고 끝나면(카카오가 나들목으로 빠지거나 다른 길로 돌아갈 때 · 연결로로 들어올 때)
+        //   끝에서 KK_SPUR 안에 줄기가 있으면 거기까지만 그림. 줄 전체가 그린 선에서 삐져나온 짧은 가지면 통째로 뺌
+        //   (노선 끝처럼 가까이에 줄기가 없으면 그대로 둠)
+        const sL = g => Math.hypot((g.x2 - g.x1) * KKX, (g.y2 - g.y1) * KKY);
+        if (!tD) { let k = i1, len = 0; while (k >= i0 && len <= KK_SPUR && !trunkAt(v, s[k], 'ah', len + sL(s[k]) + KK_SPUR)) { len += sL(s[k]); k--; } if (k < i0) { if (hD) continue; } else if (len <= KK_SPUR) i1 = k; }
+        if (!hD) { let k = i0, len = 0; while (k <= i1 && len <= KK_SPUR && !trunkAt(v, s[k], 'bh', len + sL(s[k]) + KK_SPUR)) { len += sL(s[k]); k++; } if (k > i1) { if (tD) continue; } else if (len <= KK_SPUR) i0 = k; }
         cur = null;
         for (let i = i0; i <= i1; i++) {
           const sg = s[i], col = mapCol(sg.sp); mine.push(sg);
@@ -3848,6 +3889,8 @@
     if (out.length > 1 && out[0].c === 'none' && (out[0].hi - out[0].lo) * total < 0.009) out[0].c = out[1].c;
     const res = out.map(p => [p.c, cutLine(GJ_RING, p.lo * total, p.hi * total)]);
     if (res.length && out[0].lo < 1e-6) res[0][1] = [GJ_SANWOL, ...res[0][1]];
+    // (1210-296) 반대쪽 끝(문흥 쪽)도 호남선에서 약 260m 떨어져 끝났음 → 마지막 조각 뒤에 호남선 위 점을 붙임
+    if (res.length && out[out.length - 1].hi > 1 - 1e-6) res[res.length - 1][1] = [...res[res.length - 1][1], GJ_RING_END];
     return res;
   }
   // 지도 노선 이름표용: 노선마다 그려진 경로선(정체 색칠과 같은 모양). 한 경로에서 같은 노선이 이어지는 구간은 한 줄로
@@ -4121,7 +4164,17 @@
     return best ? { sg: best, d: bd } : null;
   }
   // max m 안에 같은 방향(±53°) 조각이 하나라도 있나 (가운데 칸부터 둘레로 넓혀 가며 찾으면 바로 멈춤)
-  function kkAny(grid, px, py, ux, uy, max) {
+  //   ov: 조각 끝을 지나친 거리(m)가 이보다 크면 뺌 = 선 옆에 있을 때만 (선 끝 너머는 '가깝다'로 안 봄) · pred: 조각을 더 거르는 함수 (1210-296)
+  // 격자에 든 선 가운데 (px, py)에서 가장 가까운 점 (max m 안 · 없으면 null) → { p: [위도, 경도], d: 거리(m) } (1210-296)
+  function kkNearPt(grid, px, py, max) {
+    const G = grid.G || KK_G, n = Math.max(1, Math.ceil(max / (G * KKX))), cx = Math.floor(px / G), cy = Math.floor(py / G); let best = null;
+    for (let dx = -n; dx <= n; dx++) for (let dy = -n; dy <= n; dy++) for (const sg of grid.get((cx + dx) + ',' + (cy + dy)) || []) {
+      const ax = (sg.x2 - sg.x1) * KKX, ay = (sg.y2 - sg.y1) * KKY, al2 = ax * ax + ay * ay, qx = (px - sg.x1) * KKX, qy = (py - sg.y1) * KKY, u = al2 < 0.25 ? 0 : Math.max(0, Math.min(1, (qx * ax + qy * ay) / al2)), d = Math.hypot(qx - ax * u, qy - ay * u);
+      if (d < max && (!best || d < best.d)) best = { d, p: [sg.y1 + (sg.y2 - sg.y1) * u, sg.x1 + (sg.x2 - sg.x1) * u] };
+    }
+    return best;
+  }
+  function kkAny(grid, px, py, ux, uy, max, ov, pred) {
     const G = grid.G || KK_G, n = Math.max(1, Math.ceil(max / (G * KKX)));
     const ul = Math.hypot(ux, uy) || 1, cx = Math.floor(px / G), cy = Math.floor(py / G);
     for (let r = 0; r <= n; r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
@@ -4129,7 +4182,9 @@
       for (const sg of grid.get((cx + dx) + ',' + (cy + dy)) || []) {
         const ax = (sg.x2 - sg.x1) * KKX, ay = (sg.y2 - sg.y1) * KKY, al = Math.hypot(ax, ay); if (al < 0.5) continue;
         if ((ax * ux + ay * uy) / (al * ul) < 0.6) continue;
-        const qx = (px - sg.x1) * KKX, qy = (py - sg.y1) * KKY, u = Math.max(0, Math.min(1, (qx * ax + qy * ay) / (al * al)));
+        const qx = (px - sg.x1) * KKX, qy = (py - sg.y1) * KKY, u0 = (qx * ax + qy * ay) / (al * al), u = Math.max(0, Math.min(1, u0));
+        if (ov != null && (u0 < 0 ? -u0 : u0 - 1) * al > ov) continue;
+        if (pred && !pred(sg)) continue;
         if (Math.hypot(qx - ax * u, qy - ay * u) < max) return true;
       }
     }
@@ -17735,7 +17790,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-295'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-297'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

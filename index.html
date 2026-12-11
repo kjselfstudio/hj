@@ -2300,6 +2300,20 @@
     /* (1210-294) 가로: ＋/자동/－가 작아져 자리가 남음 → 왼쪽 줄(＋－ · 주변 · ⚙)을 위로 올리고, CCTV·휴게소 고르기 버튼을 왼쪽 끝(그 줄 바로 아래)으로 */
     .hj-lft { top: auto; bottom: calc(134px + env(safe-area-inset-bottom)); transform: none; }
     .hj-poiw { left: 10px; }
+    /* (1210-297) 가로: CCTV 창이 화면보다 높아 맨 윗줄(☆ · ✕ 닫기)이 화면 위로 나갔음 → 영상 높이를 화면에 맞춰 줄이고, 그래도 넘치면 창 안에서 밀어 봄 (윗줄은 붙어 있음) */
+    .hj .map-sheet { max-height: calc(100% - 94px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
+    .hj .map-sheet .ms-head { position: sticky; top: 0; z-index: 3; background: inherit; }
+    /*   CCTV 창은 영상을 왼쪽, CCTV 목록을 오른쪽에 세로로 (목록이 아래에 있으면 영상이 너무 작아짐). 영상 높이 = 화면 높이 − 아래 안내 줄 − 윗줄 */
+    .hj .map-sheet { display: grid; grid-template-columns: auto minmax(0, 1fr); max-width: 580px; --msh: max(96px, min(208px, calc(100vh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))); }
+    /*   CCTV 창은 아래 안내 줄(속도 · 도착 시각)을 덮어도 됨 → 화면 아래 끝까지 내려 영상을 크게 (사용자 요청) */
+    .hj .map-sheet:has(> .ms-screen) { bottom: calc(8px + env(safe-area-inset-bottom)); max-height: calc(100% - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); width: fit-content; max-width: calc(100% - 16px); grid-template-columns: auto 190px;
+      --msh: max(96px, min(calc(100vh - 66px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), calc((100vw - 210px) * 0.5625))); }
+    .hj .map-sheet > * { grid-column: 1 / -1; min-width: 0; }
+    .hj .map-sheet > .ms-screen { grid-column: 1; background: #000; }
+    .hj .map-sheet > .ms-screen .screen { height: var(--msh); }
+    .hj .map-sheet > .ms-list { grid-column: 2; flex-direction: column; height: var(--msh); box-sizing: border-box; overflow-x: hidden; overflow-y: auto; }
+    .hj .map-sheet > .ms-list button { flex: 1 1 0; min-height: 40px; max-width: none; justify-content: center; }
+    .hj .map-sheet > .ms-list button span, .hj .map-sheet > .ms-list button small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
   @media (orientation: landscape) and (max-height: 385px) { /* 키가 아주 낮은 화면: 위 안내 칸에 닿으니 예전 자리 그대로 */
     .hj-lft { top: 56%; bottom: auto; transform: translateY(-50%); }
@@ -3159,6 +3173,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-295" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-297" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

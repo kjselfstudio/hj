@@ -3631,7 +3631,11 @@
     if (!kk.on || !kk.map) return;
     if (rt.fol) rtFolEnd(true);
     kkPcHide(); kkNearClear();
-    if (!rt.on) rt.lock0 = !!kk.lock;
+    if (!rt.on) {
+      rt.lock0 = !!kk.lock;
+      // (1210-297) 길찾기를 열기 전 지도 모습을 적어 둠 → 닫으면(✕ · 뒤로 가기) 그 모습으로 (경로 전체가 보이게 멀리 줄인 채로 남지 않게)
+      try { const c = kk.map.getCenter(); rt.view0 = { lat: c.getLat(), lng: c.getLng(), lv: kk.map.getLevel(), follow: !!kk.follow }; } catch { rt.view0 = null; }
+    }
     kk.lock = true; // 먼 길(서울↔광주)을 한눈에 보려고 줄여도 간략 지도로 넘어가지 않게
     Object.assign(rt, { on: true, a, b, car: null, bus: null, walk: null, fs: null, dep: 0, depK: '0', tp: 0 }); rt.n++; // dep: 출발 시각(ms) · 0이면 지금
     kk.follow = false;
@@ -3648,6 +3652,18 @@
     kk.lock = rt.lock0;
     return true;
   }
+  // (1210-297) 길찾기 닫은 뒤: 지도를 열기 전 모습(자리 · 배율 · 내 위치 따라가기)으로. 적어 둔 것이 없으면 내 위치 기본 배율
+  function rtViewBack() {
+    const v = rt.view0; rt.view0 = null;
+    if (!kk.on || !kk.map || !window.kakao) return;
+    const K = window.kakao.maps;
+    try {
+      if (v && v.lv <= 12) { kk.map.setLevel(v.lv); kk.map.setCenter(new K.LatLng(v.lat, v.lng)); kk.follow = v.follow; }
+      else if (me) { kk.map.setLevel(4); kk.map.setCenter(new K.LatLng(me.lat, me.lng)); }
+      else if (v) { kk.map.setLevel(v.lv); kk.map.setCenter(new K.LatLng(v.lat, v.lng)); }
+      if (kk.follow) kkMe();
+    } catch {}
+  }
   // (2026-12-10) 길찾기 닫기 = 바로 전 화면으로: 다른 화면에서 열었으면(ext) 그 화면 · 장소 카드에서 열었으면 그 카드 · 검색 창에서 열었으면 검색 창
   //   back: 휴대폰 뒤로 가기에서 부를 때 (검색 창은 앱의 뒤로 가기 처리가 엶)
   function rtX(back) {
@@ -3655,6 +3671,7 @@
     if (!back && rt.ext && !rt.fol && ctx.onExtClose) { ctx.onExtClose(); return true; }
     const bk = rt.back, src = rt.src; rt.back = null;
     rtClose();
+    rtViewBack();
     if (bk && kk.on && kk.map) kkPlace({ ...bk.pl, ext: bk.ext });
     else if (!back && src === 'search' && ctx.onRtSearch) ctx.onRtSearch();
     return true;
