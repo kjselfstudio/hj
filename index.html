@@ -1934,6 +1934,8 @@
   .hj-qsp .qs-seg { display: flex; gap: 3px; background: rgba(255,255,255,.08); border-radius: 10px; padding: 3px; }
   .hj-qsp .qs-seg button { flex: 1; min-width: 0; border: 0; border-radius: 8px; background: none; color: #e6eef7; font-family: inherit; font-size: 12.5px; font-weight: 700; padding: 7px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
   .hj-qsp .qs-seg button.on { background: #fff; color: #10263f; font-weight: 900; }
+  .hj-qsp .qs-seg.wr { flex-wrap: wrap; } .hj-qsp .qs-seg.wr button { flex: 1 0 45%; } /* (1210-292) 알려 줄 것 10개: 한 줄에 2개씩 (이름이 안 잘리게) */
+  .hj-qsp .qs-h { margin: 4px 0 -2px; font-size: 12px; font-weight: 900; color: #fff; }
   @media (orientation: landscape) and (max-height: 500px) { .hj-qs { width: 36px; height: 36px; } .hj-qsp { left: 60px; max-height: calc(100% - 100px); top: calc(50% - 20px); } }
   .hj-qpm { width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: #5b6cff; display: grid; place-items: center; font-size: 16px; line-height: 1; box-shadow: 0 2px 6px rgba(0,0,0,.35); cursor: pointer; }
   .hj-qpm.k-CS2 { background: #22b35a; } .hj-qpm.k-PM9 { background: #e5484d; } .hj-qpm.k-PK6 { background: #1f6feb; }
@@ -2224,6 +2226,42 @@
   .seg.hj-zc button { flex: 1 0 45%; padding: 8px 4px; font-size: 13px; }
   .seg.hj-zc button:not(.on) { opacity: .55; text-decoration: line-through; }
   .seg.hj-lmseg button { flex: 1 0 31%; padding: 8px 2px; font-size: 12.5px; } /* 🏷 이름표 14가지: 한 줄에 3개 */
+  /* ===== (1210-291) 안내 화면 다듬기 ===== */
+  /* 위 안내 칸: 늘 두 줄 높이 (안내에 따라 키가 바뀌지 않게). 큰 글씨(.hj-mn)는 작은 글씨 줄이 있으면 한 줄, 없으면 두 줄까지 · 글씨 크기는 app.js hjFit이 맞춤 */
+  .hj-top { height: 80px; box-sizing: border-box; }
+  #hjNav.sky .hj-top { height: calc(80px + env(safe-area-inset-top)); }
+  .hj-tx { max-height: 60px; overflow: hidden; }
+  .hj-mn { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .hj-tx.s2 .hj-mn { display: block; white-space: nowrap; text-overflow: ellipsis; }
+  .hj-tx .hj-dn { display: flex; width: fit-content; margin: 0 0 2px; vertical-align: baseline; }
+  .hj-tx.s2 .hj-dn { flex-wrap: nowrap; }
+  /* 이름 사이 칸막이: 모든 이름 왼쪽에 긋고 2px 왼쪽으로 당김 → 줄 맨 앞의 칸막이는 테두리 밖으로 잘려서 안 보임 (줄이 바뀌어도 혼자 남는 막대 없음) */
+  .hj-dn b { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; margin-left: -2px; border-left: 2px solid rgba(255,255,255,.8); }
+  .hj-dn.rd b { border-left-color: #1f4fb5; }
+  .hj-tx small:has(.hj-then) { white-space: nowrap; } .hj-tx small .hj-then { margin-top: 0; }
+  /* 확대창: ✕ 버튼 없앰 (창을 누르면 닫힘 · 전체 화면 로드뷰에만 남김) → 표지판이 창 너비를 다 씀 */
+  .hj-jvx { display: none; } .hj-jv.rv.full .hj-jvx { display: block; }
+  .hj-sign .hj-sg, .hj-jv.rv .hj-sign .hj-sg { padding-right: 9px; } .hj-jv.rv.full .hj-sign .hj-sg { padding-right: 46px; }
+  .hj-sg .d.dn { overflow: hidden; margin-left: -8px; row-gap: 2px; }
+  .hj-sg .d.dn b, .hj-sg .d.dn b:first-child { padding: 0 8px; margin-left: -2px; border-left: 2px solid rgba(255,255,255,.75); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .hj-sg .d.dn.rd { margin-left: 0; } .hj-sg .d.dn.rd b, .hj-sg .d.dn.rd b:first-child { margin-left: 0; border-left: 0; padding: 0 7px; }
+  /* ＋ / 자동 / － 작게 (지도 자리 확보) */
+  .hj-zm button { width: 44px; height: 36px; font-size: 22px; } .hj-zm .hj-zlv { height: 24px; }
+  /* 지도 위 흰 버튼: 바탕만 살짝 투명 (그림·글씨는 또렷하게 · 누르는 동안은 흰색) */
+  .hj-side button, .hj-side button.hj-bbb.on, .hj-zm, .hj-qk, .hj-qs, .hj-ltb, .hj-cat { background: rgba(255,255,255,.78); }
+  .hj-side button.on:not(.hj-bbb) { background: #e5484d; }
+  .hj-side button:not(.on):active, .hj-side button.hj-bbb:active, .hj-qk:active, .hj-qs:active, .hj-ltb:active, .hj-cat:active { background: #fff; }
+  /* 차로 띠 자리 (자리 계산은 app.js hjLanePaint): 세로 = 차 아래 · 살짝 투명 / 가로 = 차 오른쪽 · 거리 글자는 그림 왼쪽에 */
+  .hj-ln.dn, .hj-ln.rt { bottom: auto; }
+  .hj-ln.rt { transform: none; align-items: flex-start; }
+  .hj-ln.dn .hj-lnw, .hj-ln.rt .hj-lnw { flex-direction: row; align-items: center; gap: 6px; }
+  .hj-ln.dn .hj-lni, .hj-ln.rt .hj-lni { max-width: 210px; object-fit: contain; }
+  .hj-ln.dn .hj-hp img, .hj-ln.rt .hj-hp img { height: 46px; max-width: 210px; object-fit: contain; }
+  .hj-ln.dn .hj-lnd, .hj-ln.rt .hj-lnd { font-size: 15px; }
+  .hj-ln.dn { opacity: .85; } .hj-ln.dn .hj-lni { background: rgba(0,0,0,.4); }
+  /* 세로: 차로 그림을 차 바로 아래 가운데에 맞춤 → 거리 글자는 그림 왼쪽 바깥에 따로 (글자 너비만큼 그림이 밀리지 않게) */
+  .hj-ln.dn .hj-lnw { position: relative; }
+  .hj-ln.dn .hj-lnd { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); margin-right: 6px; white-space: nowrap; }
   @media (orientation: landscape) and (max-height: 500px) {
     .hj-jv { top: calc(10px + env(safe-area-inset-top)); right: 62px; width: min(29%, 240px); max-width: none; }
     .hj-jvm, .hj-jvi { height: min(52vh, 200px); }
@@ -2254,6 +2292,9 @@
     .hj-side button { width: 44px; height: 44px; font-size: 20px; } .hj-side button.hj-si .hj-sv { width: 22px; height: 22px; } .hj-recdot { top: 4px; right: 4px; }
     .hj-find { right: auto; width: min(460px, 60%); max-height: calc(100% - 20px); }
     .hj-endp { left: auto; width: min(460px, 60%); border-radius: 18px 0 0 0; }
+    /* (1210-291) 가로: 안내 칸 높이 고정 54px · ＋/자동/－ 더 작게 */
+    .hj-top, #hjNav.sky .hj-top { height: 54px; } .hj-tx { max-height: 42px; } .hj-tx .hj-dn { margin-bottom: 1px; } .hj-tx .hj-dn b { padding: 0 7px; }
+    .hj-zm button { width: 42px; height: 32px; font-size: 19px; } .hj-zm .hj-zlv { height: 20px; }
   }
   /* 주소 칸 ✕ (칸 안 오른쪽 끝, 📍 표시 왼쪽) */
   .ord-pt input { padding-right: 32px; }
@@ -2789,6 +2830,9 @@
   <div class="seg" id="usrSeg"><button data-usr="hj">HJ</button><button data-usr="di">DI</button><button data-usr="etc">기타</button></div>
   <div class="usr-ad" id="usrAd"></div>
   <p style="margin-top:8px;font-size:12px">고른 사용자의 🏠 집 · 🚗 광주 주소로 '집가자' · '광주가자'를 안내하고, 지도의 🏠 집 건물도 그 자리로 옮겨요. '고치기'를 눌러 아파트·상호·주소로 찾아 바꿀 수 있어요. 🚗 자동차매매단지 건물과 '매매단지 가자'는 그대로예요.</p>
+  <h3>시작 화면</h3>
+  <div class="seg" id="startSeg"><button data-start="home">메인</button><button data-start="wx">날씨</button><button data-start="ord">오더</button><button data-start="map">지도</button><button data-start="nav">네비</button></div>
+  <p style="margin-top:8px;font-size:12px">앱을 열면 처음에 보일 화면이에요. 지도는 내 위치 카카오 지도, 네비는 빙구네비 검색 창이에요. 다음에 앱을 열 때부터 적용돼요.</p>
   <h3>🎨 화면 테마</h3>
   <div class="seg" id="themeSeg"><button data-theme="auto">자동</button><button data-theme="dark">다크</button><button data-theme="light">라이트</button><button data-theme="cream">크림</button><button data-theme="mint">민트</button><button data-theme="pastel">파스텔</button><button data-theme="fantastic">판타스틱</button></div>
   <p style="margin-top:8px;font-size:12px">'자동'은 휴대폰의 다크/라이트 설정을 따라가요. 시작 화면도 밤·낮 그림으로 바뀌어요. 크림·민트·파스텔·판타스틱은 라이트 바탕에 색만 바뀌어요. 판타스틱은 무지개가 계속 움직여서 배터리를 조금 더 써요. 영상 화면은 항상 어둡게 보여요.</p>
@@ -2806,9 +2850,6 @@
   <h3>🐢 긴 배차 버스 기준</h3>
   <div class="seg" id="busIvSeg"><button data-busiv="30">30분</button><button data-busiv="40">40분</button><button data-busiv="50">50분</button><button data-busiv="60">60분</button></div>
   <p style="margin-top:8px;font-size:12px">대중교통 경로에 이 시간 이상 간격으로 오는 버스가 있으면 추천·최소시간·최소환승·최소걷기 순위에서 빼고 <b>다른 경로</b>를 펼쳤을 때 맨 끝에 보여요. 버스 번호 옆에 <b>배차 70분</b>처럼 붙어요. 같은 구간에 자주 오는 버스도 같이 탈 수 있으면(광주) 빼지 않아요. 경로가 전부 그런 버스면 그대로 보여요.</p>
-  <h3>🚦 정체 자료</h3>
-  <div class="seg" id="jamSrcSeg"><button data-jamsrc="kakao">카카오</button><button data-jamsrc="its">ITS</button></div>
-  <p style="margin-top:8px;font-size:12px">도로 탭 정체와 지도의 고속도로 정체 색을 어디서 받을지 골라요. <b>카카오</b>(기본): 앱 경로(서울·인천·수원 ↔ 광주)를 카카오 길찾기로 물어서 몇 초 만에 와요. 카카오맵·카카오내비와 같은 교통 자료예요. 카카오가 한도를 다 썼다고 하는 날만 빙구네비 앱은 카카오내비로(조금 느려요), 크롬은 ITS로 받아요. <b>ITS</b>: 국가교통정보센터 구간 속도(예전 방식, 경부선처럼 긴 노선은 20~45초). 어느 쪽이든 도로공사 자료(1초)로 먼저 그리고, 사고는 ITS로 받아요. 광주 지도의 제2순환도로 정체는 카카오를 고르면 카카오 길찾기로 5분마다 받아요.</p>
   <h3>⛽ 주유소 가격 정보 표시</h3>
   <div class="seg" id="fuelSeg"><button data-fuel="0">끄기</button><button data-fuel="1">켜기</button></div>
   <p style="margin-top:8px;font-size:12px">켜면 휴게소 카드의 주유소 칸에 휘발유·경유 값, LPG 칸에 LPG 값이 나와요. 값은 하루에 한 번 새로 받고, 오늘 받은 값이 아니면 날짜가 붙어요.</p>
@@ -2841,19 +2882,9 @@
   <div class="seg" id="hjMapSeg"><button data-hjmapk="sky">🛰 스카이뷰</button><button data-hjmapk="ml">오픈지도</button><button data-hjmapk="kk">카카오맵</button></div>
   <div class="seg" id="hjSkySeg" style="margin-top:6px"><button data-hjsky="lm">🛰 위 🏷 이름표</button><button data-hjsky="fav">⭐ 즐겨찾기</button><button data-hjsky="road">🛣 도로 이름</button></div>
   <p style="margin-top:8px;font-size:12px">처음은 🛰 스카이뷰예요. 오픈지도: 진행 방향 위 · 기울기 · 교차로 확대 화면 · 밤 지도가 다 돼요(데이터 가장 적게). 카카오맵: 늘 북쪽 위, 상호·건물 이름이 많아요. 🛰 스카이뷰: 카카오 위성사진만(상호·도로 이름 없음) 깔고 그 위에 경로·내 차·카메라·휴게소·깃발 등 빙구네비 표시만 얹어요. 아래 버튼으로 스카이뷰 위에 얹을 이름을 골라요: 🏷 이름표(주요시설·지하철역·카카오 분류 · 종류는 아래 '🏷 지도 이름표'에서 고른 것만) · ⭐ 즐겨찾기 · 🛣 도로 이름(경로 앞쪽 도로 + 차 아래 지금 도로). 진행 방향이 위로 오게 돌아가요(⬆ 버튼으로 북쪽 위). 손으로 끌거나 두 손가락으로 확대하면 그 방향 그대로 멈췄다가 15초 뒤(또는 내 위치 버튼) 다시 따라가요. 카카오맵·스카이뷰에서는 교차로 확대 화면이 '🧪 확대 화면 로드뷰'를 켰을 때 사진으로만 나와요. 스카이뷰는 데이터를 많이 써요(광주→서울 한 번에 약 50~150MB 예상). 바꾸면 앱을 다시 불러와요.</p>
-  <h3>가볍게 (실험)</h3>
-  <div class="seg" id="hjLiteSeg"><button data-hjlite="1">가볍게 그리기 켬</button><button data-hjlite="0">끔</button></div>
-  <div class="seg" id="hjPlSeg" style="margin-top:6px"><button data-hjpl="1">스카이뷰 판 가볍게 켬</button><button data-hjpl="0">끔</button></div>
-  <div class="seg" id="hjLtbSeg" style="margin-top:6px"><button data-hjltb="1">비교 버튼 표시</button><button data-hjltb="0">해제</button></div>
-  <p style="margin-top:8px;font-size:12px">휴대폰이 덜 힘들게 그려요. <b>가볍게 그리기</b>는 보이는 것은 거의 같고, <b>스카이뷰 판 가볍게</b>는 위성사진·경로선·이름표가 조금 흐려지는 대신 메모리를 훨씬 덜 써요. 이상하면 끄세요 (끄면 예전 방식 그대로). <b>비교 버튼</b>을 표시하면 안내 화면 왼쪽에 [가볍게] 버튼이 생겨, 누를 때마다 둘을 한 번에 켜고 꺼요.</p>
   <h3>🌙 지도 밝기</h3>
   <div class="seg" id="hjDarkSeg"><button data-hjdark="auto">자동</button><button data-hjdark="light">늘 밝게</button><button data-hjdark="dark">늘 어둡게</button></div>
   <p style="margin-top:8px;font-size:12px">자동: 지금 위치의 해가 지면(어스름이 끝나면) 지도를 어둡게, 해가 뜨면 밝게 바꿔요(1분마다 확인). 경로 색은 그대로예요.</p>
-  <h3>📐 지도 기울기</h3>
-  <div class="seg" id="hjTiltSeg"><button data-hjtilt="30">세움 30°</button><button data-hjtilt="50">보통 50°</button><button data-hjtilt="65">눕힘 65°</button></div>
-  <h3>🏢 건물 높이</h3>
-  <div class="seg" id="hjBldSeg"><button data-hjbld="0">평면</button><button data-hjbld="0.5">낮게</button><button data-hjbld="1">실제</button><button data-hjbld="1.5">높게</button></div>
-  <p style="margin-top:8px;font-size:12px">기울기: 진행 방향 위(⬆)일 때 지도를 얼마나 눕힐지예요. 눕힐수록 앞길이 멀리 보여요(북쪽 위는 늘 똑바로). 건물 높이: 지도를 가깝게 볼 때 솟아 보이는 건물 높이예요(평면 = 바닥 모양만). 높이 자료가 없는 건물은 낮게 보여요. 둘 다 안내 중 ⚙ 빠른 설정에서도 바로 바꿀 수 있어요.</p>
   <h3>🏷 지도 이름표</h3>
   <div class="seg hj-zc hj-lmseg" id="hjLmSeg"></div>
   <p style="margin-top:8px;font-size:12px">빙구네비 지도에 보일 이름표 종류예요. 누를 때마다 켜고 꺼져요(흐리게 줄이 그어진 것 = 꺼짐). 기차역·터미널·공항·경기장과 큰 병원·대학·관공서는 멀리서도, 대형마트·문화시설·주유소(브랜드 마크)·은행·공영 주차장과 학교·공공기관·명소는 가까이 볼 때 나와요. 바로 지도에 반영돼요.</p>
@@ -2862,9 +2893,8 @@
   <p style="margin-top:8px;font-size:12px">지도 위 내 차 모양과 색이에요. 터널에서 위치를 계산 중일 때는 흐리게, 경로를 벗어나면 빨간 동그라미가 둘러져요.</p>
   <h3>🔊 빙구네비 목소리</h3>
   <div class="navrow"><span style="white-space:nowrap">크기</span><div class="seg" id="hjVolSeg"><button data-hjvol="0.5">작게</button><button data-hjvol="0.8">보통</button><button data-hjvol="1">크게</button></div></div>
-  <div class="navrow"><span style="white-space:nowrap">빠르기</span><div class="seg" id="hjRateSeg"><button data-hjrate="1.05">보통</button><button data-hjrate="1.085">약간 빠르게</button><button data-hjrate="1.12">빠르게</button></div></div>
   <div class="navrow"><span style="white-space:nowrap">빠른 길</span><div class="seg" id="hjFastSeg"><button data-hjfast="off">끔</button><button data-hjfast="ask">물어보기</button><button data-hjfast="auto">자동</button><button data-hjfast="cheap" style="line-height:1.2">요금 안 늘면<br>자동</button></div></div>
-  <p style="margin-top:8px;font-size:12px">길안내 말 · 단속카메라 · 어린이 보호구역 같은 주의 구간 · 갈림길 확대 그림 · 통행료 · 경로 다시 찾기는 모두 <b>카카오내비</b>가 해요(빙구네비 앱에서만, 크롬에서는 길안내가 안 돼요). 여기 크기·빠르기는 날씨 브리핑, 🎤 대답, "빠른 길로 바꿀까요?" 같은 빙구네비 목소리에만 쓰여요. 빠른 길: 5분마다 티맵·네이버 길을 보고, 카카오내비로 그 길을 따라갈 때 5분 넘게 · 남은 시간의 5% 넘게 빠르면 알려요(카카오 자기 길의 더 빠른 길은 카카오내비가 알아서 바꿔요). 물어보기는 [바꾸기] [그대로]로 묻고, 자동은 바로 바꾸고 10초 동안 [되돌리기]를 보여 줘요. 요금 안 늘면 자동은 통행료가 같거나 줄 때만 자동, 늘면 물어봐요.</p>
+  <p style="margin-top:8px;font-size:12px">길안내 말 · 단속카메라 · 어린이 보호구역 같은 주의 구간 · 갈림길 확대 그림 · 통행료 · 경로 다시 찾기는 모두 <b>카카오내비</b>가 해요(빙구네비 앱에서만, 크롬에서는 길안내가 안 돼요). 여기 크기는 날씨 브리핑, 🎤 대답, "빠른 길로 바꿀까요?" 같은 빙구네비 목소리에만 쓰여요. 빠른 길: 5분마다 티맵·네이버 길을 보고, 카카오내비로 그 길을 따라갈 때 5분 넘게 · 남은 시간의 5% 넘게 빠르면 알려요(카카오 자기 길의 더 빠른 길은 카카오내비가 알아서 바꿔요). 물어보기는 [바꾸기] [그대로]로 묻고, 자동은 바로 바꾸고 10초 동안 [되돌리기]를 보여 줘요. 요금 안 늘면 자동은 통행료가 같거나 줄 때만 자동, 늘면 물어봐요.</p>
   </div>
   <h3>🎥 블박</h3>
   <div class="navrow"><span style="white-space:nowrap">화질</span><div class="seg" id="bbResSeg"><button data-bbres="1080">1080p</button><button data-bbres="720">720p</button></div></div>
@@ -3044,7 +3074,7 @@
     </ul></details>
 
     <details><summary>🚧 도로 <small>정체 · 사고</small></summary><ul>
-      <li><b>정체</b>: 지금 막히는 구간과 속도를 보여 줘요. 자료는 설정 <b>🚦 정체 자료</b>에서 카카오맵(몇 초) · ITS 중에 골라요. 정체 정보는 화면을 보고 있는 동안 카카오맵은 <b>5분마다</b>, ITS는 10분마다(서부내륙고속도로는 20분마다) 새로 받아요. 말로 "정체 알려줘"도 같은 자료를 쓰고, 빙구네비는 카카오 길찾기의 실시간 교통으로 길을 찾아요. 앱을 내리면 받지 않아요. 지도에서 <b>카카오 지도를 보는 동안</b>과 빙구네비 화면이 떠 있는 동안에도 쉬고, 간략 지도로 돌아오면 다시 받아요.</li>
+      <li><b>정체</b>: 지금 막히는 구간과 속도를 보여 줘요. 자료는 카카오맵·카카오내비와 같은 교통 정보예요(몇 초). 화면을 보고 있는 동안 <b>5분마다</b> 새로 받아요. 말로 "정체 알려줘"도 같은 자료를 쓰고, 빙구네비는 카카오 길찾기의 실시간 교통으로 길을 찾아요. 앱을 내리면 받지 않아요. 지도에서 <b>카카오 지도를 보는 동안</b>과 빙구네비 화면이 떠 있는 동안에도 쉬고, 간략 지도로 돌아오면 다시 받아요.</li>
       <li><b>사고</b>: 사고·공사·통제 목록이에요. 버튼 옆 숫자가 건수예요.</li>
       <li>하행 · 상행으로 나눠서 볼 수 있고, <b>↻ 새로고침</b>으로 최신 정보를 받아요.</li>
     </ul></details>
@@ -3054,7 +3084,7 @@
       <li>구간마다 <b>🚗 자동차</b> · <b>🚌 대중교통</b> 걸리는 시간을 계산해 줘요. 오더 여러 개도 한 번에 돼요.</li>
       <li>주소 칸을 누르면 주소 검색 창이 열려요(내 위치 · 즐겨찾기 · 최근 검색).</li>
       <li>길찾기 버튼을 누르면 카카오·네이버·티맵으로 바로 안내해요. 보일 앱은 설정 <b>🧭 길찾기 버튼</b>에서 골라요.</li>
-      <li><b>빙구네비</b>(파란 버튼, 늘 맨 앞): 다른 앱으로 넘어가지 않고 이 앱 안에서 지금 위치부터 바로 길안내해요. 다음 안내(방향·남은 거리)는 위에, 도착 시각·남은 시간·속도는 아래에 보이고 음성으로도 미리 알려 줘요. 경로를 벗어나면 다시 찾고, 5분마다 막힘 정보를 새로 받아요. 터널에서 GPS가 끊기면 들어가기 전 평균 속도로 위치를 계산해요(🚇 표시). 오른쪽 <b>블박(카메라)</b> 버튼을 누르면 지도는 그대로 두고 블박 녹화가 돼요(● REC는 처음 3초만 보이고, 그 뒤엔 버튼의 빨간 점이 깜박여요). 스피커 버튼으로 음성을 끄고, 왼쪽 <b>⚙</b>로 기울기·건물 높이·밝기·음성·단속 설정을 안내를 멈추지 않고 바로 바꿔요. 가로 화면에서는 아래 바 가운데에 <b>현재 위치(구) · 목적지 · 도착할 무렵 도착지 날씨</b>가 나와요. <b>안내 종료</b>나 뒤로 가기로 끝내요. 안내 중에는 앱을 앞에 띄워 두세요.</li>
+      <li><b>빙구네비</b>(파란 버튼, 늘 맨 앞): 다른 앱으로 넘어가지 않고 이 앱 안에서 지금 위치부터 바로 길안내해요. 다음 안내(방향·남은 거리)는 위에, 도착 시각·남은 시간·속도는 아래에 보이고 음성으로도 미리 알려 줘요. 경로를 벗어나면 다시 찾고, 5분마다 막힘 정보를 새로 받아요. 터널에서 GPS가 끊기면 들어가기 전 평균 속도로 위치를 계산해요(🚇 표시). 오른쪽 <b>블박(카메라)</b> 버튼을 누르면 지도는 그대로 두고 블박 녹화가 돼요(● REC는 처음 3초만 보이고, 그 뒤엔 버튼의 빨간 점이 깜박여요). 스피커 버튼으로 음성을 끄고, 왼쪽 <b>⚙</b>로 안내 횟수·알려 줄 것·통행료 차종·밝기·목소리 크기·빠른 길을 안내를 멈추지 않고 바로 바꿔요. 가로 화면에서는 아래 바 가운데에 <b>현재 위치(구) · 목적지 · 도착할 무렵 도착지 날씨</b>가 나와요. <b>안내 종료</b>나 뒤로 가기로 끝내요. 안내 중에는 앱을 앞에 띄워 두세요.</li>
       <li>빙구네비 지도는 <b>진행 방향이 위</b>로 돌아가고 글자는 똑바로 서 있어요(OpenFreeMap). 오른쪽 맨 위 화살표 버튼을 누르면 북쪽 위(나침반)로 바뀌어요. 속도에 따라 저절로 넓게·가깝게 보여요. 왼쪽 아래 버튼을 누를 때마다 <b>📷 CCTV → 🍴 휴게소 → ⚡ 충전소 → 🚨 단속카메라 → 표시 끔</b>(거의 투명)으로 바뀌고, 휴게소에는 주유소 정유사 로고와 LPG가 붙고, 이 경로 위·내 차 앞쪽에 있는 것만 <b>오른쪽 위</b>에 거리·도착 예상 시각과 함께 보여요(휴게소는 내 방향 쪽만). 🚨 단속 · ⏱ 구간단속 · 🚇 터널 알림은 왼쪽 위에 떠요. 경로선 색은 교통 상황(초록 원활 · 노랑 서행 · 주황 지체 · 빨강 정체 · 검붉은 사고 · 파랑 정보 없음)이에요. 누르면 CCTV 영상·휴게소 정보·충전기 상태가 열려요. 고속도로를 달릴 때는 🚪 IC 출구·🎫 톨게이트도 같이 나와요.</li>
       <li><b>🏟 주요시설 이름표</b>: 🚄 기차역 · 🚌 터미널 · 🏟 경기장·야구장 · ✈️ 공항 · 🏥 큰 병원 · 🎓 대학 · 🏛 시청·구청이 아이콘과 이름으로 보이고, 가까이 보면 🚇 지하철역도 나와요(공항은 넓게 볼 때부터). 빠진 곳은 update.ps1 [9] 목록에 한 줄 넣고 업데이트.bat을 돌리면 돼요.</li>
       <li><b>🅿 주차장·아파트 단지에서 출발</b>: 경로는 가까운 큰 도로에서 시작해요. 경로에 올라설 때까지 차는 실제 자리에 보이고, 경로 시작점까지 파란 점선으로 이어져요. 그동안은 경로를 벗어났다고 보지 않고, 길 안내 음성은 경로에 올라선 뒤부터 나와요.</li>
@@ -3118,6 +3148,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-290" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-293" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

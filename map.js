@@ -3234,6 +3234,9 @@
       K.event.addListener(kk.map, 'dragend', () => { kk.dragged = true; setTimeout(kkRedoCheck, 350); });
     } else kk.map.relayout();
     kk.Lmax = Math.max(2, Math.min(13, 1 + Math.round(Math.log2(ourMpp / kk.mpp1))));
+    // (1210-292) 위 메뉴 [지도] · 내 주변(내 위치로 여는 것): 넓은 배율(간략 지도와 같은 크기)을 거치지 않고 바로 내 위치 3단계로
+    //   예전엔 넓은 배율로 먼저 띄운 뒤 확대해서, 전국이 보이는 지도가 잠깐 보였다가 바뀌었음
+    if (place && place.me) { if (kk.map.getLevel() !== KK_PLACE_L) kk.map.setLevel(KK_PLACE_L); kk.map.setCenter(ll(c)); kkMe(); kkPlace(place); return; }
     kk.map.setLevel(kk.Lmax); kk.map.setCenter(ll(c));
     kkMe();
     requestAnimationFrame(() => { if (!kk.on) return; if (place) kkPlace(place); else kk.map.setLevel(kk.Lmax - 1, { animate: true, anchor: ll(at) }); });
