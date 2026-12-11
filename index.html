@@ -1155,6 +1155,81 @@
   .memo-act { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
   .memo-act .btn.danger { color: var(--live); font-weight: 700; }
   .memo-at { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+  /* (1210-317) 밝기 측정 · 각도계 */
+  .ms-big { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin: 22px 0 4px; }
+  .ms-big b { font-size: 68px; font-weight: 900; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+  .ms-big small { font-size: 22px; color: var(--muted); font-weight: 700; }
+  .ms-lv { text-align: center; font-size: 15px; font-weight: 700; color: var(--muted); min-height: 20px; }
+  .ms-bar { position: relative; height: 12px; margin: 14px 4px 4px; border-radius: 6px; background: linear-gradient(90deg, #1b2230, #3a4a63 30%, #c9a227 70%, #ffe27a); overflow: hidden; }
+  .ms-bar i { position: absolute; top: -2px; bottom: -2px; left: 0; width: 4px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.5); transition: left .15s; }
+  .ms-scale { display: flex; justify-content: space-between; margin: 0 2px; font-size: 11px; color: var(--muted); }
+  .ms-st { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 16px; }
+  .ms-st.two { grid-template-columns: 1fr 1fr; }
+  .ms-st span { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+  .ms-st b { font-size: 20px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .ms-act { display: flex; gap: 8px; margin-top: 14px; }
+  .ms-act .btn { flex: 1; min-height: 46px; font-size: 16px; font-weight: 800; }
+  .ms-act .btn.on { background: #2f7bff; border-color: #2f7bff; color: #fff; }
+  .ms-msg { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(245,163,0,.14); border: 1px solid rgba(245,163,0,.4); font-size: 14px; line-height: 1.45; }
+  #tiltSeg { margin-top: 12px; }
+  #tiltSeg button.on { background: #2f7bff; border-color: #2f7bff; color: #fff; font-weight: 800; }
+  .tl-lvl { display: block; width: min(250px, 66vw); margin: 18px auto 0; }
+  .tl-lvl .tl-o { fill: var(--panel2); stroke: var(--line); stroke-width: 2; }
+  .tl-lvl .tl-i, .tl-lvl .tl-c { fill: none; stroke: var(--line); stroke-width: 2; }
+  .tl-lvl .tl-x { stroke: var(--line); stroke-width: 1; }
+  .tl-lvl .tl-b { fill: #f5a300; opacity: .9; transition: fill .2s; }
+  .tl-lvl.lv .tl-b { fill: #1f9d55; }
+  .tl-edge { position: relative; height: 120px; margin: 18px 10px 0; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); overflow: hidden; }
+  .tl-edge i { position: absolute; left: 10%; right: 10%; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: #f5a300; transition: transform .1s; }
+  .tl-edge .tl-h { position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed var(--muted); opacity: .6; }
+  .tl-edge.lv i { background: #1f9d55; }
+  .map-sheet.snd-etc { position: static; margin: 0 auto; animation: none; }
+  .map-sheet.snd-etc[hidden] { display: none; }
+  /* (1210-315) LED 전광판 */
+  .led-hdsp { width: 72px; }
+  .led-pv { display: block; width: 100%; height: 96px; border-radius: 12px; background: #000; border: 1px solid var(--line); }
+  .led-lb { margin: 12px 2px 6px; font-size: 13.5px; font-weight: 800; }
+  .led-lb small { font-weight: 500; color: var(--muted); margin-left: 4px; }
+  .led-sets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .led-set { position: relative; display: inline-flex; }
+  .led-set > button:first-child { max-width: 190px; padding: 8px 12px; border-radius: 18px; border: 2px solid var(--c); background: var(--b); color: var(--c); font: inherit; font-size: 13.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .led-set .x { position: absolute; top: -7px; right: -6px; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 11px; line-height: 18px; }
+  .led-set-add { padding: 8px 12px; border-radius: 18px; border: 1px dashed var(--line); background: none; color: var(--muted); font: inherit; font-size: 13.5px; cursor: pointer; }
+  .led-row { display: flex; gap: 5px; margin-bottom: 6px; }
+  .led-row input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); color: var(--text); font: inherit; font-size: 16px; }
+  .led-row button { flex: 0 0 38px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); color: var(--text); font-size: 13px; }
+  .led-row button:disabled { opacity: .3; }
+  .led-add { display: flex; gap: 8px; }
+  .led-add .btn { flex: 1; }
+  .led-emo { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); }
+  .led-emo button { height: 42px; border: 0; border-radius: 8px; background: none; font-size: 24px; }
+  .led-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 14px; padding: 3px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); }
+  .led-tabs button { padding: 9px 0; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 14.5px; font-weight: 800; }
+  .led-tabs button.on { background: #2f7bff; color: #fff; }
+  .led-panel { padding: 6px 2px 90px; }
+  .led-opt { margin-top: 12px; }
+  .led-opt > span { display: block; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+  .led-seg { display: flex; flex-wrap: wrap; gap: 5px; }
+  .led-seg button { flex: 1 0 auto; min-width: 54px; padding: 9px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); color: var(--text); font: inherit; font-size: 14px; }
+  .led-seg.g4 button { flex: 1 0 calc(25% - 5px); }
+  .led-seg button.on { background: #2f7bff; border-color: #2f7bff; color: #fff; font-weight: 800; }
+  .led-sw { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .led-sw button { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--line); padding: 0; }
+  .led-sw button.on { outline: 3px solid #2f7bff; outline-offset: 2px; }
+  .led-cc { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px dashed var(--line); border-radius: 18px; font-size: 13px; color: var(--muted); }
+  .led-cc input { width: 26px; height: 26px; padding: 0; border: 0; background: none; }
+  .led-rg { display: flex; align-items: center; gap: 10px; }
+  .led-rg input { flex: 1; }
+  .led-rg output { min-width: 44px; text-align: right; font-weight: 800; }
+  .led-note { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+  .led-go { position: sticky; bottom: 0; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 30%); }
+  .led-go .btn { width: 100%; min-height: 52px; font-size: 18px; font-weight: 900; }
+  .led-full { position: fixed; inset: 0; z-index: 9000; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+  .led-rot { position: absolute; left: 50%; top: 50%; width: 100vw; height: 100vh; transform: translate(-50%, -50%); }
+  .led-rot.turn { transform: translate(-50%, -50%) rotate(90deg); }
+  #ledCv { display: block; width: 100%; height: 100%; }
+  .led-hint { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 7px 16px; border-radius: 18px; background: rgba(0,0,0,.65); color: #fff; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .led-hint.on { opacity: 1; }
   /* 🔤 OCR 창 */
   .ocr-stop { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; font-size: 16px; font-weight: 800; color: #e5484d; border-color: color-mix(in srgb, #e5484d 45%, var(--line)); }
   .ocr-stop[hidden] { display: none; }
@@ -2755,7 +2830,7 @@
       <button class="mode" data-mode="road" title="도로 (교통 지도 · 정체 · 사고 · 도구)"><span class="full">도로</span></button>
       <button class="mode" data-mode="ord" title="오더 (오더 길찾기)"><span class="full">오더</span></button>
       <button class="mode" data-mode="bb" title="블박 (블랙박스 녹화)"><span class="full">블박</span></button>
-      <button class="mode" data-mode="etc" title="편의 (adb · OCR · 메모 · 맛집 · 위치 보내기 · 돋보기 · 거울)"><span class="full">편의</span></button>
+      <button class="mode" data-mode="etc" title="편의 (adb · OCR · 메모 · 맛집 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 각도계)"><span class="full">편의</span></button>
       <button class="mode" data-kkmap title="지도 (카카오 지도: 내 위치)"><span class="full">지도</span></button>
       <button class="mode" data-hjnav title="네비 (빙구네비: 검색해서 바로 길안내)"><span class="full">네비</span></button>
     </div>
@@ -2825,6 +2900,52 @@
       <input class="memo-t" id="memoT" maxlength="80" placeholder="제목" autocomplete="off" enterkeyhint="next">
       <textarea class="memo-b" id="memoB" rows="12" placeholder="내용"></textarea>
       <div class="memo-act"><button class="btn danger" data-memo="del" id="memoDel">삭제</button><span class="memo-at" id="memoAt"></span></div>
+    </div>
+    <!-- (1210-317) 밝기 측정: 휴대폰 조도 센서 룩스 (앱 4.0) -->
+    <div class="memo" id="luxBox" hidden>
+      <div class="memo-hd"><button class="btn" data-ms="back">← 편의</button><b>밝기 측정</b><span class="led-hdsp"></span></div>
+      <div class="ms-big"><b id="luxV">—</b><small>lx</small></div>
+      <div class="ms-lv" id="luxLv">&nbsp;</div>
+      <div class="ms-bar"><i id="luxBar"></i></div>
+      <div class="ms-scale"><span>1</span><span>10</span><span>100</span><span>1천</span><span>1만</span><span>10만</span></div>
+      <div class="ms-st"><span>최저<b id="luxMin">—</b></span><span>평균<b id="luxAvg">—</b></span><span>최고<b id="luxMax">—</b></span></div>
+      <div class="ms-act"><button class="btn" data-ms="hold" id="luxHold">잠금</button><button class="btn" data-ms="reset">다시 재기</button></div>
+      <div class="ms-msg" id="luxMsg" hidden></div>
+      <div class="led-note">밝기 센서는 보통 휴대폰 앞면 위쪽(앞 카메라 옆)에 있어요. 그 부분을 빛 쪽으로 향하고 손으로 가리지 마세요. 휴대폰마다 센서가 달라 몇십 % 차이가 날 수 있어요.</div>
+    </div>
+    <!-- (1210-317) 각도계: 바닥(눕혀서 앞뒤·좌우 + 수평 물방울) · 옆면(세워서 각도 · 경사 %) -->
+    <div class="memo" id="tiltBox" hidden>
+      <div class="memo-hd"><button class="btn" data-ms="back">← 편의</button><b>각도계</b><span class="led-hdsp"></span></div>
+      <div class="led-seg" id="tiltSeg"><button data-tm="flat">바닥 (눕혀서)</button><button data-tm="edge">옆면 (세워서)</button></div>
+      <div id="tiltFlat">
+        <svg class="tl-lvl" viewBox="-110 -110 220 220" aria-hidden="true"><circle r="100" class="tl-o"/><circle r="50" class="tl-i"/><circle r="12" class="tl-c"/><path d="M-100 0H100M0 -100V100" class="tl-x"/><circle r="15" id="tiltBub" class="tl-b"/></svg>
+        <div class="ms-st two"><span>앞뒤<b id="tiltB">—</b></span><span>좌우<b id="tiltG">—</b></span></div>
+      </div>
+      <div id="tiltEdge" hidden>
+        <div class="ms-big"><b id="tiltA">—</b><small>°</small></div>
+        <div class="ms-lv" id="tiltP">&nbsp;</div>
+        <div class="tl-edge"><i id="tiltLine"></i><span class="tl-h"></span></div>
+      </div>
+      <div class="ms-act"><button class="btn" data-ms="zero" id="tiltZero">0 맞추기</button><button class="btn" data-ms="hold" id="tiltHold">잠금</button></div>
+      <div class="ms-msg" id="tiltMsg" hidden></div>
+      <div class="led-note" id="tiltNote"></div>
+    </div>
+    <!-- (1210-315) 위치 보내기: 지도로 가지 않고 편의 화면 안에서 -->
+    <div class="map-sheet snd-sheet snd-etc" id="sendEtc" hidden></div>
+    <!-- (1210-315) LED 전광판 설정: 미리보기 · 묶음 · 문구 · [글자 | 움직임 | 효과 | 화면] · 켜기 -->
+    <div class="led" id="ledBox" hidden>
+      <div class="memo-hd"><button class="btn" data-led="back">← 편의</button><b>LED 전광판</b><span class="led-hdsp"></span></div>
+      <div class="memo-msg" id="ledMsg" hidden></div>
+      <canvas class="led-pv" id="ledPv"></canvas>
+      <div class="led-lb">저장한 묶음 <small>누르면 바로 켜져요</small></div>
+      <div class="led-sets" id="ledSets"></div>
+      <div class="led-lb">문구 <small>여러 개면 차례로 보여 줘요</small></div>
+      <div id="ledList"></div>
+      <div class="led-add"><button class="btn" data-led="add">＋ 문구 추가</button><button class="btn" data-led="emo">이모티콘</button></div>
+      <div class="led-emo" id="ledEmo" hidden></div>
+      <div class="led-tabs" id="ledTabs"><button data-lt="txt">글자</button><button data-lt="move">움직임</button><button data-lt="fx">효과</button><button data-lt="scr">화면</button></div>
+      <div class="led-panel" id="ledPanel"></div>
+      <div class="led-go"><button class="btn primary" data-led="go">켜기</button></div>
     </div>
   </section>
 
@@ -3088,6 +3209,8 @@
   </div>
   <i class="mag-flash" id="magFlash"></i>
 </div>
+<!-- (1210-315) LED 전광판 켜진 화면: 화면 전체 · 길게 누르면 꺼짐 · '항상 가로'면 세로 폰에서 90° 돌려 그림 -->
+<div class="led-full" id="ledFull" hidden><div class="led-rot" id="ledRot"><canvas id="ledCv"></canvas><div class="led-hint" id="ledHint">길게 누르면 꺼져요</div></div></div>
 
 <dialog id="adbDlg" class="guide adb-dlg">
   <div class="gd-head"><b>🔧 adb 7777 명령어</b><button class="btn primary" id="adbX">닫기</button></div>
@@ -3242,10 +3365,10 @@
       <li><b>💾 저장</b>으로 오더를 저장칸(5개)에 넣고, 칸을 누르면 다시 불러와요. <b>↻</b>는 시간 다시 계산, <b>전체삭제</b>는 모두 지우기.</li>
     </ul></details>
 
-    <details><summary>🧰 편의 <small>adb · OCR · 메모 · 맛집 · 위치 보내기 · 돋보기 · 거울</small></summary><ul>
+    <details><summary>🧰 편의 <small>adb · OCR · 메모 · 맛집 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 각도계</small></summary><ul>
       <li>위 메뉴 <b>편의</b>를 누르면 한 줄에 하나씩 그림 · 이름 · 짧은 설명이 나와요. 예전에 오더 저장칸(OCR · adb) · 지도 도구 줄(맛집 · 위치 보내기) · 블박 화면(돋보기 · 거울)에 있던 것을 모았어요.</li>
       <li><b>메모</b>: 제목과 내용으로 써서 저장해요. 목록은 최근에 고친 것이 위로 오고, 누르면 고치거나 지울 수 있어요. 메모는 <b>이 휴대폰 안에만</b> 저장돼요(앱을 지우거나 앱 데이터를 지우면 사라져요). 🎤 "메모" · "새 메모"도 돼요.</li>
-      <li><b>맛집</b>: 네이버 지도 맛집 폴더를 열어요. <b>위치 보내기</b>: 도로 › 도구 지도로 가서 내 위치를 받아 카톡 보내기 창을 열어요.</li>
+      <li><b>맛집</b>: 네이버 지도 맛집 폴더를 열어요. <b>위치 보내기</b>: 지도로 가지 않고 편의 화면 안에서 내 위치를 받아 카톡 보내기 창을 열어요.</li><li><b>LED 전광판</b>: 문구를 크게 띄워요. 위에 미리보기, 그 아래 저장한 묶음(누르면 바로 켜짐) · 문구(여러 개면 차례로, 이모티콘 가능) · [글자 | 움직임 | 효과 | 화면] 탭, 맨 아래 <b>켜기</b>. 움직임: 왼쪽 · 오른쪽 · 위 · 아래 · 멈춤 · 지그재그 · 확대 · 튀어나오기 · 회전 · 나타나기 · 분할. 효과 12가지(번쩍번쩍은 1초에 3번까지) + 테두리 불빛. 켜진 화면은 <b>길게 누르거나 뒤로 가기</b>로 꺼요. 화면 방향 <b>항상 가로</b>면 휴대폰 회전이 잠겨 있어도 가로로 들면 크게 보여요.</li><li><b>밝기 측정</b>: 휴대폰 밝기 센서(앞면 위쪽)로 지금 밝기를 룩스(lx)로 보여 줘요. 최저 · 평균 · 최고, <b>잠금</b>(숫자 멈춤), <b>다시 재기</b>. 빙구네비 앱 4.0부터 돼요.</li><li><b>각도계</b>: <b>바닥</b> = 눕혀 놓고 앞뒤 · 좌우 기울기와 수평 물방울(가운데 원 안이면 초록). <b>옆면</b> = 세워서 옆면을 대면 그 모서리의 각도(°)와 경사 %. <b>0 맞추기</b>로 지금 면을 0°로, <b>잠금</b>으로 숫자를 멈춰요. 말로 "각도계" · "밝기 측정"도 돼요.</li>
       <li><b>돋보기 · 거울</b>: 블박을 켜지 않고 바로 카메라가 열려요. 닫으면 편의 화면으로 돌아와요.</li>
       <li><b>🔤 OCR</b>(편의 › OCR · 창 안 <b>메모로 저장</b>을 누르면 읽은 글자로 새 메모를 써요): 사진을 찍거나 갤러리에서 고르면 사진 속 글자를 읽어요. <b>📷 사진 찍기</b>는 돋보기 카메라(초광각 아닌 기본 카메라가 기본, 🔄 렌즈 고르기, 1x~10x, 처음엔 2x)로 찍고 <b>✅ 이 사진으로 읽기</b>를 누르면 화면에 보이는 부분을 읽어요. 읽은 글자는 고칠 수 있고, <b>📋 전체 복사</b> 또는 아래 줄을 눌러 그 줄만 복사해요. 종이·간판을 조금 비스듬히 찍어도 줄마다 기울기를 맞춰 읽고, 흐리거나 어두우면 밝게 해서 한 번 더 읽어 더 잘 읽힌 쪽을 보여 줘요.<br>처음 열면 <b>비밀번호</b>를 물어요. 맞게 넣으면 이 휴대폰은 다시 묻지 않고, 창 아래 <b>이 휴대폰에서 비밀번호 지우기</b>로 지울 수 있어요. 사진은 먼저 <b>네이버 CLOVA OCR</b>로 읽어요(한글이 훨씬 정확해요. 사진이 네이버 서버로 가요). 안 되면 휴대폰 안에서 읽어요. 고장 대비로 한 달 1,000장이 되면 그 달은 휴대폰 안에서만 읽어요.</li>
       <li><b>🔧 adb</b>(편의 맨 위): 다른 폰의 무선 디버깅 화면(페어링 팝업을 띄운 채)을 카메라로 찍으면 숫자를 읽어요. 이 휴대폰에서 <b>🔤 OCR</b> 비밀번호를 넣어 두었으면 <b>네이버 CLOVA OCR</b>로 먼저 읽고(더 정확해요), 아니면 휴대폰 안에서 읽어요. <b>📷 사진 찍기</b>는 돋보기 카메라로 찍어요(기본 카메라가 기본, 렌즈 고르기). <b>▶ Termux로 실행</b> → 공유 창에서 Termux를 고르면 페어링·연결·7777이 저절로 돼요(처음 한 번은 창 맨 위 <b>Termux 준비</b>를 해 두세요). 두 폰은 같은 와이파이(또는 핫스팟)여야 해요.</li>
@@ -3280,6 +3403,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-314" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-317" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

@@ -5751,7 +5751,7 @@
   let trapBack = false; // 앱이 덫을 치우려고 스스로 되돌리는 중
   let bigEl = null, bigWatch = null; // ⛶ 크게 보기 중인 영상 칸 (bigOpen·bigClose는 아래 ⛶ 부분)
   const atHome = () => state.mode === 'cctv' && isHome();
-  const overlayOpen = () => !!bigEl || tpShown() || dtpShown() || !!(document.getElementById('bbMag') && !document.getElementById('bbMag').hidden) ||$('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el || !!(window.MapView && MapView.rvOpen && MapView.rvOpen()) || !!(hj && hj.on) || !!navNear;
+  const overlayOpen = () => !!document.querySelector('dialog[open]') || !!(document.getElementById('ledFull') && !document.getElementById('ledFull').hidden) || !!bigEl || tpShown() || dtpShown() || !!(document.getElementById('bbMag') && !document.getElementById('bbMag').hidden) ||$('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el || !!(window.MapView && MapView.rvOpen && MapView.rvOpen()) || !!(hj && hj.on) || !!navNear;
   // 크롬(안드로이드) 뒤로 가기 건너뛰기: 손으로 누른 적이 없는 기록 칸에서 새 칸을 올리면 그 칸은 휴대폰 뒤로 가기에서 건너뜀.
   //   (한 번에 여러 칸을 올리면 중간 칸들은 눌린 적이 없어서 다 건너뜀 → 뒤로 가기 두 번에 앱이 닫혔음)
   // 그래서 화면을 한 번 누를 때마다(지금 칸이 눌린 상태) 덫을 한 칸씩만 쌓음 (5칸까지). 뒤로 가기 처리 중에는
@@ -5779,6 +5779,8 @@
   window.addEventListener('popstate', () => {
     histTap = false; // 되돌아온 칸은 아직 눌린 적이 없음 (여기서 덫을 쌓으면 크롬이 건너뜀)
     if (trapBack) { trapBack = false; histSync(); return; } // 앱이 스스로 되돌린 것
+    // (1210-315) 위에 뜬 창(🔧 adb · 🔤 OCR · 설정 등 <dialog>)이 열려 있으면 그 창만 닫음 (앱 WebView는 뒤로 가기로 창을 안 닫아 뒤 화면이 넘어갔음)
+    { const dl = [...document.querySelectorAll('dialog[open]')].pop(); if (dl) { try { dl.close(); } catch {} histSync(); return; } }
     // 🧭 빙구네비 안내 중: 바로 끝내지 않고 물어봄 (👁 로드뷰가 위에 열려 있으면 그것부터)
     if (hj.on && !mag.on && !bigEl && !tpShown() && !(window.MapView && MapView.rvOpen && MapView.rvOpen())) {
       const jvF = hj.el && hj.el.querySelector('.hj-jv.full');
@@ -5792,7 +5794,8 @@
       return;
     }
     // ⛶ 크게 보기 → 🎤 듣는 창 → …
-    if (dtpShown()) dtpClose(true); // 🕒 오더 날짜·시각 고르기 창
+    if (led.full) ledStop(); // (1210-315) LED 전광판 켜진 화면 → 설정 화면
+    else if (dtpShown()) dtpClose(true); // 🕒 오더 날짜·시각 고르기 창
     else if (mag.on) magClose(true); // 🔍 돋보기
     else if (bigEl) bigClose(true);
     else if (vcShown()) vcClose(true);
@@ -6017,6 +6020,8 @@
     if (/adb|에이디비|에이디피|무선디버깅|디버깅|7777|칠칠칠칠/.test(T)) return { label: 'adb 7777을 열게요', run: () => { vcClean(); adbOpen(); return 'adb 열었어요'; } };
     // (1210-314) 📝 메모 · [기타]: "메모" → 메모 목록, "새 메모"·"메모 써" → 새 메모 쓰기, "기타" → 기타 목록
     if (/메모/.test(T)) { const nw = /새메모|메모(써|쓰|적|남|추가|만들)/.test(T); return { label: nw ? '새 메모를 열게요' : '메모를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); if (nw) memoEdit(null); else etcShow('memo'); return nw ? '새 메모예요' : '메모 열었어요'; } }; }
+    if (/^(밝기|조도|룩스)(측정|재기|계)?$/.test(T)) return { label: '밝기 측정을 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('lux'); return '밝기 측정 열었어요'; } }; // (1210-317)
+    if (/^(각도계|각도측정|각도재기|수평계|기울기측정)$/.test(T)) return { label: '각도계를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('tilt'); return '각도계 열었어요'; } }; // (1210-317)
     if (/^(편의|기타)(메뉴|화면)?$/.test(T)) return { label: '편의 메뉴를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('list'); return '편의 메뉴 열었어요'; } }; // 위 메뉴 이름은 [편의] (사용자가 '기타'에서 바꿈)
     // 블박 녹화 중지 · 녹화 목록 · 화면 보호 ('녹화'가 든 말이라 아래 블박 녹화 시작보다 먼저)
     if (/(녹화|블박|촬영).*(중지|정지|멈춰|멈춤|그만|끝내|꺼|종료|스톱)/.test(T)) return { label: '녹화를 멈출게요', run: vcBbStop };
@@ -6546,7 +6551,7 @@
     return `${p.q} 반경 ${km}킬로 그렸어요`;
   }
   // 지도 도구 📤 위치 보내기 (지도가 위치를 받아 보내기 창을 엶)
-  async function vcSendMe() { await vcMap('tool'); window.MapView.sendMe(); return '위치 보내기 열었어요'; }
+  async function vcSendMe() { vcClean(); etcSend(); return '위치 보내기 열었어요'; } // (1210-315) 편의 화면 안에서
 
   // =====================================================================
   // 설정
@@ -10851,6 +10856,7 @@
       if (x.k === 'sec' && !x.p && (x.avg > 0 || x.rt > 0 || /^SpeedViolationSection(Half)?$/.test(x.c))) { if (!sx || x.d < sx.d) sx = x; continue; }
       const t = hjKnType(x.c);
       if (!t || x.p || x.d > 1500 || (p != null && x.d > p + 5)) continue; // 지난 것 · 멀어지는 것(뒤쪽)은 뺌
+      if (knExHas(x.c)) continue; // (1210-315) 설정 '알려 줄 것'에서 끈 종류 (버스전용 단속 · 차로 단속 · 기타 단속 등)는 글자·말 모두 안 함
       if (t === 'm' && !hjMobOn) continue;
       if (t === 'e' && !sx && !(hj.sec && hj.sec.kn)) continue;
       if (!best || x.d < best.x.d) best = { x, t };
@@ -10859,7 +10865,7 @@
     // ⏱ 구간단속 (카카오가 평균 속도 · 남은 거리 · 남은 시간을 줌)
     if (sx) {
       const lim = sx.lim || (hjKn.sec && hjKn.sec.lim) || 0;
-      if (!hjKn.sec && now - hjKn.kAt > 180000 && hjHeardOnce('ck', sx.lat, sx.lng, 100)) hjSpdSay(`구간 단속 시작${lim ? `, 제한 속도 ${lim}` : ''}입니다`);
+      if (!hjKn.sec && now - hjKn.kAt > 180000) hjHeardOnce('ck', sx.lat, sx.lng, 100); // (1210-315) '구간 단속 시작'은 카카오 목소리만
       hjKn.sec = { kn: true, key: 'kn:sec', lim, avg: sx.avg || 0, left: sx.rd != null ? sx.rd : null, need: sx.rt > 0 && sx.rd > 0 ? sx.rd / sx.rt * 3.6 : 0 };
       hjKn.secAt = now; hj.sec = hjKn.sec;
       if (lim) {
@@ -10867,8 +10873,7 @@
         if (hjOverOk(hjKn.sec.avg, lim) && hjKn.sec.avg < 200 && now - hjKn.secWarn > 60000) { hjKn.secWarn = now; hjBeep(); hjSpdSay(`구간 평균 속도 ${Math.round(hjKn.sec.avg)}킬로미터, 속도를 줄이세요`); }
       }
     } else if (hjKn.sec && now - hjKn.secAt > 3000) { // 구간이 끝남 (3초 넘게 안 보임)
-      const a = hjKn.sec.avg; hjKn.sec = null; if (hj.sec && hj.sec.kn) hj.sec = null;
-      hjSpdSay(`구간 단속이 끝났습니다${a > 5 && a < 200 ? `. 평균 속도 ${Math.round(a)}킬로미터입니다` : ''}`);
+      hjKn.sec = null; if (hj.sec && hj.sec.kn) hj.sec = null; // (1210-315) '구간 단속이 끝났습니다'는 카카오 목소리만
     } else if (hjKn.sec) hj.sec = hjKn.sec;
     // 🚨 앞 카메라: 설정 '안내 시점'대로 한 번 (또는 두 번)
     if (best) {
@@ -10881,8 +10886,8 @@
         if ((!sd || now - sd > 600000) && m > 3) {
           hjKn.said.set(nx.key, now); if (m <= th2 + 150) hjKn.said.set(nx.key + ':2', now);
           if (nx.t === 'k') hjKn.kAt = now;
-          if (hjHeardOnce(hjCamG(nx.t), nx.lat, nx.lng, 60, nx.key)) hjSpdSay(`${m > 25 ? hjDistSay(Math.max(50, Math.round(m / 50) * 50)) + ' 앞' : '바로 앞'} ${hjSpdWhat(nx)}`);
-        } else if (hjCamAt === 'd' && m <= th2 && m > 25 && sd && (!sd2 || sd2 < sd)) { hjKn.said.set(nx.key + ':2', now); hjSpdSay(`${hjDistSay(Math.max(50, Math.round(m / 50) * 50))} 앞 ${hjSpdWhat(nx)}`); }
+          hjHeardOnce(hjCamG(nx.t), nx.lat, nx.lng, 60, nx.key); // (1210-315) 말은 카카오 목소리만 (빙구가 같이 말하던 것 뺌 · 화면 표시는 그대로)
+        } else if (hjCamAt === 'd' && m <= th2 && m > 25 && sd && (!sd2 || sd2 < sd)) { hjKn.said.set(nx.key + ':2', now); }
       }
     }
     for (const [k2, t2] of hjKn.said) if (now - t2 > 900000) hjKn.said.delete(k2);
@@ -11514,6 +11519,8 @@
     if (o.v !== 2) { ex = [...new Set([...ex, ...KN_EX_OFF])]; store.set('kn.set', { ...o, ex, v: 2 }); }
     return { sfN: F(o.sfN), sfH: F(o.sfH), dfN: F(o.dfN), dfH: F(o.dfH), ex, v: 2 };
   })();
+  // (1210-315) 끈 종류인지 (KNSafetyCode 이름). 빙구가 직접 말하는 카카오 카메라 알림(hjKnTick)도 이것으로 거름
+  function knExHas(c) { if (!c) return false; for (const k of knSetV.ex) if (KN_EX[k] && KN_EX[k].includes(c)) return true; return false; }
   function knSetSend() {
     const A = window.__hjApp; if (!A || typeof A.knSet !== 'function') return;
     A.knSet({ sfN: knSetV.sfN, sfH: knSetV.sfH, dfN: knSetV.dfN, dfH: knSetV.dfH, ex: knSetV.ex.flatMap(k => KN_EX[k]), car: hj.tollCar });
@@ -18030,7 +18037,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-314'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-317'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -18306,22 +18313,29 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
         <div class="snd-note">카카오톡이 열리면 받을 친구나 채팅방을 고르세요. 위치는 앱에 저장하지 않아요.</div>
       </div>`;
   }
-  function sendPaint() { if (mapSheet.snd && mapSheet.el) mapSheet.el.innerHTML = sendHtml(); }
-  // map.js 📤 버튼 → 위치를 받은 뒤 여기로
-  function sendMeOpen(p) {
-    mapSheetClose(true);
-    const run = ++snd.run;
-    snd.p = p; snd.addr = undefined; snd.err = ''; snd.road = sendRoad(p);
-    const el = document.createElement('div'); el.className = 'map-sheet snd-sheet';
-    $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.snd = true; histOverlay();
+  function sendPaint() { if (snd.etc ? state.mode === 'etc' && etcView === 'send' && snd.el : mapSheet.snd && mapSheet.el) snd.el.innerHTML = sendHtml(); }
+  const sndToast = m => snd.etc ? vcToast(m) : mapToast(m); // (1210-315) 편의 화면에는 지도가 없어 지도 알림 대신
+  // 보내기 창 눌림 처리 (창마다 한 번만 붙임)
+  function sndBind(el) {
+    if (el._snd) return; el._snd = 1;
     el.addEventListener('click', e => {
-      if (e.target.closest('.ms-x')) { mapSheetClose(); return; }
+      if (e.target.closest('.ms-x')) { if (snd.etc) etcShow('list'); else mapSheetClose(); return; }
       if (e.target.closest('[data-sgo]')) { sendKakao(); return; }
+      if (e.target.closest('[data-sretry]')) { etcSend(); return; }
       if (e.target.closest('[data-scopy]')) {
         const t = sendText();
-        (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => mapToast('복사했어요. 문자나 카톡에 붙여 넣으세요'), () => mapToast('복사하지 못했어요'));
+        (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => sndToast('복사했어요. 문자나 카톡에 붙여 넣으세요'), () => sndToast('복사하지 못했어요'));
       }
     });
+  }
+  // map.js 📤 버튼 → 위치를 받은 뒤 여기로 · host: (1210-315) 편의 화면 안 칸(#sendEtc)에 그림 (지도로 안 감)
+  function sendMeOpen(p, host) {
+    if (!host) mapSheetClose(true);
+    const run = ++snd.run;
+    snd.p = p; snd.addr = undefined; snd.err = ''; snd.road = sendRoad(p); snd.etc = !!host;
+    let el = host;
+    if (!el) { el = document.createElement('div'); el.className = 'map-sheet snd-sheet'; $('#mapBox').appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.snd = true; histOverlay(); }
+    snd.el = el; sndBind(el);
     sendPaint();
     kShareSdk().catch(() => {}); // 미리 받아 둠 (보내기 버튼을 누를 때 바로 열리게)
     sendAddr(p.lat, p.lng).then(a => { if (run === snd.run) { snd.addr = a; sendPaint(); } }, e => { if (run === snd.run) { snd.addr = null; snd.err = e.message; sendPaint(); } });
@@ -18330,7 +18344,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   function sendKakao() {
     const p = snd.p; if (!p) return;
     const K = window.Kakao;
-    if (!K || !K.Share) { mapToast('카카오톡 공유를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요'); kShareSdk().catch(e => mapToast('⚠ ' + e.message)); return; }
+    if (!K || !K.Share) { sndToast('카카오톡 공유를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요'); kShareSdk().catch(e => sndToast('⚠ ' + e.message)); return; }
     const url = pinUrl(p.lat, p.lng), link = { mobileWebUrl: url, webUrl: url };
     const title = `📍 지금 제 위치 (${hhmm(p.t)})`;
     const desc = [snd.road && snd.road.line, (snd.addr && snd.addr.main) || `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`, SND_TIP].filter(Boolean).join('\n');
@@ -18341,7 +18355,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       } else {
         K.Share.sendDefault({ objectType: 'feed', content: { title, description: desc, imageUrl, imageWidth: 800, imageHeight: 400, link }, buttons: [{ title: SND_BTN, link }] });
       }
-    } catch (e) { mapToast('⚠ 카카오톡을 열지 못했어요: ' + (e.message || e)); }
+    } catch (e) { sndToast('⚠ 카카오톡을 열지 못했어요: ' + (e.message || e)); }
   }
   // =====================================================================
   // 🔵 내 위치 카드 (지도의 파란 점을 누르면): 시각·정확도 + 고속도로 줄 + 주소 + 좌표
@@ -20203,7 +20217,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     mj: '<path d="M7 3v7.5M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M7 10.5V21"/><path d="M17 21V3c-2.2 1.2-3.5 4-3.5 7.5 0 1.4.9 2.5 2.2 2.5H17"/>',
     send: '<path d="M21 3L10.5 13.5"/><path d="M21 3l-6.5 18-4-7.5-7.5-4z"/>',
     mag: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3L21 21M10.5 7.5v6M7.5 10.5h6"/>',
-    mir: '<ellipse cx="12" cy="9.5" rx="6" ry="7"/><path d="M12 16.5V21M8.5 21h7"/><path d="M9.5 7.5c.6-1.3 1.6-2 2.9-2.2"/>'
+    mir: '<ellipse cx="12" cy="9.5" rx="6" ry="7"/><path d="M12 16.5V21M8.5 21h7"/><path d="M9.5 7.5c.6-1.3 1.6-2 2.9-2.2"/>',
+    lux: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
+    tilt: '<path d="M3 19.5h18"/><path d="M3 19.5L17 7"/><path d="M10.5 19.5a7.5 7.5 0 0 0-2.2-5.3"/>',
+    led: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><circle cx="7" cy="10" r=".9"/><circle cx="10" cy="10" r=".9"/><circle cx="13" cy="10" r=".9"/><circle cx="7" cy="14" r=".9"/><circle cx="10" cy="14" r=".9"/><circle cx="13" cy="14" r=".9"/><circle cx="17" cy="12" r=".9"/>'
   };
   const ETC_ITEMS = [
     ['adb', 'adb', '다른 폰 무선 디버깅 · 7777 명령어', '#6b8fd6'],
@@ -20212,7 +20229,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ['mj', '맛집', '네이버 지도 맛집 폴더', '#e5484d'],
     ['send', '위치 보내기', '카카오톡으로 내 위치 보내기', '#2f7bff'],
     ['mag', '돋보기', '작은 글씨 크게 보기 (뒤 카메라)', '#8e6bd6'],
-    ['mir', '거울', '앞 카메라로 얼굴 보기', '#20a3a3']
+    ['mir', '거울', '앞 카메라로 얼굴 보기', '#20a3a3'],
+    ['led', 'LED 전광판', '글자를 크게 띄우기 · 효과 · 묶음 저장', '#f5a300'],
+    ['lux', '밝기 측정', '조도 센서로 룩스(lx) 재기 · 최저·평균·최고', '#e0b400'],
+    ['tilt', '각도계', '바닥 수평 · 옆면 각도와 경사 %', '#d6702f']
   ];
   const etcSvg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ETC_IC[k]}</svg>`;
   function etcPaint() {
@@ -20223,8 +20243,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   let etcView = 'list';
   function etcShow(v) {
     etcView = v;
-    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed';
-    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint();
+    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt';
+    try { if (v !== 'lux') luxStop(); else luxStart(); if (v !== 'tilt') tiltStop(); else tiltStart(); } catch {} // (1210-317) 센서는 그 화면에서만
+    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint();
     window.scrollTo(0, 0);
   }
   function etcOpen() { etcShow(etcView); }
@@ -20245,10 +20266,23 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     catch (e) { magMsg('⚠ 카메라를 켜지 못했어요\n' + bbErrText(e), 6000); }
     finally { mag.busy = false; magPaint(); }
   }
-  // 📤 위치 보내기: 지도(도로 › 도구)를 열고 지도가 내 위치를 받아 보내기 창을 엶 (보내기 창이 지도 위 창이라서)
-  async function etcSend() {
-    mapTabView = 'tool'; setMode('map'); window.scrollTo(0, 0);
-    try { await vcWait(() => window.MapView && window.MapView.view && window.MapView.view('tool', true) && window.MapView.sendMe, 25000, 200); window.MapView.sendMe(); } catch {}
+  // 📤 위치 보내기 (1210-315): 지도로 가지 않고 편의 화면 안에서 지금 위치를 새로 받아(30초 안 것은 그대로) 보내기 창을 그림
+  function etcSend() {
+    if (state.mode !== 'etc') setMode('etc');
+    etcShow('send');
+    const box = $('#sendEtc'), run = ++snd.run;
+    const head = '<div class="ms-head"><b>📤 내 위치 보내기</b><button class="ms-x" title="닫기">✕</button></div>';
+    snd.etc = true; snd.el = box; sndBind(box);
+    if (!navigator.geolocation) { box.innerHTML = head + '<div class="snd-body"><div class="snd-addr">⚠ 이 기기에서는 위치를 쓸 수 없어요</div></div>'; return; }
+    box.innerHTML = head + '<div class="snd-body"><div class="snd-addr">내 위치 찾는 중…</div></div>';
+    navigator.geolocation.getCurrentPosition(p => {
+      if (run !== snd.run || state.mode !== 'etc' || etcView !== 'send') return;
+      const c = p.coords;
+      sendMeOpen({ lat: c.latitude, lng: c.longitude, acc: c.accuracy || 0, speed: c.speed, heading: c.heading, t: p.timestamp || Date.now() }, box);
+    }, e => {
+      if (run !== snd.run || state.mode !== 'etc' || etcView !== 'send') return;
+      box.innerHTML = head + `<div class="snd-body"><div class="snd-addr">⚠ ${e.code === 1 ? '위치 권한이 꺼져 있어요' : '위치를 찾지 못했어요'}</div><button class="snd-go" data-sretry>다시 찾기</button></div>`;
+    }, { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
   }
   $('#etcList').addEventListener('click', e => {
     const b = e.target.closest('[data-etc]'); if (!b) return;
@@ -20260,6 +20294,126 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (k === 'send') etcSend();
     else if (k === 'mag') etcMag('bb');
     else if (k === 'mir') etcMag('mir');
+    else if (k === 'led') etcShow('led');
+    else if (k === 'lux') etcShow('lux');
+    else if (k === 'tilt') etcShow('tilt');
+  });
+
+  // ---------- 💡 밝기 측정 (1210-317): 휴대폰 조도 센서 룩스. 앱 4.0(__hjApp.lux · 'hjlux' 이벤트) · 크롬은 AmbientLightSensor가 있을 때만 ----------
+  const lux = { on: false, hold: false, v: null, min: null, max: null, sum: 0, n: 0, sen: null, waitT: 0, raf: 0 };
+  const luxFmt = v => v == null ? '—' : v < 10 ? (Math.round(v * 10) / 10).toFixed(1) : Math.round(v).toLocaleString('ko-KR');
+  const luxLevel = v => v < 1 ? '아주 어두움 (달빛 정도)' : v < 50 ? '어두운 실내' : v < 300 ? '보통 실내 · 거실' : v < 1000 ? '밝은 실내 · 사무실' : v < 10000 ? '흐린 날 바깥 · 그늘' : v < 50000 ? '밝은 바깥' : '맑은 날 햇빛';
+  function luxMsg(t) { const m = $('#luxMsg'); m.textContent = t || ''; m.hidden = !t; }
+  function luxPaint() {
+    lux.raf = 0;
+    $('#luxV').textContent = luxFmt(lux.v);
+    $('#luxLv').textContent = lux.v == null ? ' ' : luxLevel(lux.v);
+    $('#luxBar').style.left = lux.v == null ? '0%' : Math.max(0, Math.min(100, Math.log10(lux.v + 1) / 5 * 100)) + '%';
+    $('#luxMin').textContent = luxFmt(lux.min); $('#luxMax').textContent = luxFmt(lux.max); $('#luxAvg').textContent = luxFmt(lux.n ? lux.sum / lux.n : null);
+    $('#luxHold').textContent = lux.hold ? '잠금 풀기' : '잠금'; $('#luxHold').classList.toggle('on', lux.hold);
+  }
+  const luxPaintSoon = () => { if (!lux.raf) lux.raf = requestAnimationFrame(luxPaint); };
+  function luxReset() { lux.v = null; lux.min = lux.max = null; lux.sum = 0; lux.n = 0; lux.hold = false; luxPaint(); }
+  function luxGot(v) {
+    if (!lux.on || !isFinite(v) || v < 0) return;
+    clearTimeout(lux.waitT); luxMsg('');
+    if (lux.hold) return;
+    lux.v = v; lux.min = lux.min == null ? v : Math.min(lux.min, v); lux.max = lux.max == null ? v : Math.max(lux.max, v); lux.sum += v; lux.n++;
+    luxPaintSoon();
+  }
+  function luxStart() {
+    if (lux.on) return;
+    lux.on = true; luxReset(); luxMsg('');
+    const A = window.__hjApp;
+    if (A && typeof A.lux === 'function') A.lux(true);
+    else if ('AmbientLightSensor' in window) {
+      try { const s = new window.AmbientLightSensor({ frequency: 5 }); s.onreading = () => luxGot(s.illuminance); s.onerror = () => luxMsg('밝기 센서를 쓸 수 없어요'); s.start(); lux.sen = s; }
+      catch { luxMsg('밝기 센서를 쓸 수 없어요'); }
+    } else { luxMsg(A ? '빙구네비 앱 4.0부터 돼요. 새 앱을 설치해 주세요.' : '빙구네비 앱에서만 돼요 (크롬은 밝기 센서를 읽지 못해요).'); return; }
+    lux.waitT = setTimeout(() => { if (lux.on && lux.v == null) luxMsg('센서 값이 아직 안 와요. 빛이 바뀌면 숫자가 나와요.'); }, 3000);
+  }
+  function luxStop() {
+    if (!lux.on) return;
+    lux.on = false; clearTimeout(lux.waitT);
+    try { const A = window.__hjApp; if (A && typeof A.lux === 'function') A.lux(false); } catch {}
+    if (lux.sen) { try { lux.sen.stop(); } catch {} lux.sen = null; }
+  }
+  window.addEventListener('hjlux', e => { const d = e.detail || {}; if (!lux.on) return; if (d.none) { clearTimeout(lux.waitT); luxMsg('이 휴대폰에는 밝기 센서가 없어요'); return; } luxGot(+d.v); });
+  $('#luxBox').addEventListener('click', e => {
+    const b = e.target.closest('[data-ms]'); if (!b) return;
+    const a = b.dataset.ms;
+    if (a === 'back') etcShow('list');
+    else if (a === 'hold') { lux.hold = !lux.hold; luxPaint(); }
+    else if (a === 'reset') luxReset();
+  });
+
+  // ---------- 📐 각도계 (1210-317): 휴대폰 기울기 센서 (deviceorientation · devicemotion, 앱 그대로 됨) ----------
+  //   바닥: 눕혀서 앞뒤(beta) · 좌우(gamma) + 수평 물방울 (물방울은 높은 쪽으로) · 옆면: 세워서 바닥에 닿은 모서리의 기울기 ° · 경사 %
+  const tilt = { on: false, mode: store.str('etc.tiltMode', 'flat') === 'edge' ? 'edge' : 'flat', hold: false, b: null, g: null, ax: null, ay: null, az: null, z: null, got: 0, t0: 0, raf: 0, shown: null };
+  const tiltF = v => (Math.round(v * 10) / 10).toFixed(1);
+  function tiltMsg(t) { const m = $('#tiltMsg'); m.textContent = t || ''; m.hidden = !t; }
+  const tiltLp = (o, v) => o == null ? v : o + (v - o) * 0.25; // 손떨림 줄이기
+  function tiltOri(e) { if (e.beta == null || e.gamma == null) return; tilt.b = tiltLp(tilt.b, e.beta); tilt.g = tiltLp(tilt.g, e.gamma); tilt.got = Date.now(); }
+  function tiltMot(e) { const a = e.accelerationIncludingGravity; if (!a || a.x == null || a.y == null) return; tilt.ax = tiltLp(tilt.ax, a.x); tilt.ay = tiltLp(tilt.ay, a.y); tilt.az = tiltLp(tilt.az, a.z || 0); tilt.got = Date.now(); }
+  // 옆면: 바닥에 닿은 모서리(긴 쪽 또는 짧은 쪽, 중력이 더 걸린 쪽)의 기울기
+  function tiltEdgeRaw() {
+    const x = tilt.ax, y = tilt.ay; if (x == null || y == null) return null;
+    return Math.abs(x) >= Math.abs(y) ? Math.atan2(y, Math.abs(x)) * 180 / Math.PI : Math.atan2(x, Math.abs(y)) * 180 / Math.PI;
+  }
+  function tiltPaintMode() {
+    $$('#tiltSeg [data-tm]').forEach(b => b.classList.toggle('on', b.dataset.tm === tilt.mode));
+    $('#tiltFlat').hidden = tilt.mode !== 'flat'; $('#tiltEdge').hidden = tilt.mode !== 'edge';
+    $('#tiltNote').textContent = tilt.mode === 'flat' ? '휴대폰을 재려는 면에 화면이 위로 오게 눕혀 놓으세요. 물방울은 높은 쪽으로 가고, 가운데 원에 들어가면 초록색(수평)이에요. 휴대폰 뒷면 카메라가 튀어나와 있으면 0 맞추기로 보정하세요.' : '휴대폰을 세워서 옆면(긴 쪽이나 짧은 쪽)을 재려는 면에 대세요. 바닥에 닿은 모서리가 얼마나 기울었는지 보여 줘요. 경사 %는 100m 갈 때 몇 m 오르는지예요.';
+    $('#tiltZero').textContent = tilt.z && tilt.z.mode === tilt.mode ? '0 풀기' : '0 맞추기'; $('#tiltZero').classList.toggle('on', !!(tilt.z && tilt.z.mode === tilt.mode));
+    $('#tiltHold').textContent = tilt.hold ? '잠금 풀기' : '잠금'; $('#tiltHold').classList.toggle('on', tilt.hold);
+  }
+  function tiltFrame() {
+    if (!tilt.on) return;
+    tilt.raf = requestAnimationFrame(tiltFrame);
+    if (!tilt.got) { if (Date.now() - tilt.t0 > 2500) tiltMsg('기울기 센서 값을 받지 못했어요. 이 기기에서는 각도계를 쓸 수 없어요.'); return; }
+    tiltMsg('');
+    if (tilt.hold) return;
+    const z = tilt.z && tilt.z.mode === tilt.mode ? tilt.z : null;
+    if (tilt.mode === 'flat') {
+      if (tilt.b == null) { tiltMsg('바닥 모드에 필요한 센서 값이 없어요. 옆면 모드를 써 보세요.'); return; }
+      const b = tilt.b - (z ? z.b : 0), g = tilt.g - (z ? z.g : 0), lv = Math.abs(b) < 0.5 && Math.abs(g) < 0.5;
+      const k = 85 / 20, x = Math.max(-85, Math.min(85, -g * k)), y = Math.max(-85, Math.min(85, -b * k)); // 20°면 테두리
+      const bub = $('#tiltBub'); bub.setAttribute('cx', x.toFixed(1)); bub.setAttribute('cy', y.toFixed(1));
+      $('.tl-lvl').classList.toggle('lv', lv);
+      $('#tiltB').textContent = tiltF(Math.abs(b)) + '°'; $('#tiltG').textContent = tiltF(Math.abs(g)) + '°';
+    } else {
+      const r = tiltEdgeRaw(); if (r == null) { tiltMsg('옆면 모드에 필요한 센서 값이 없어요. 바닥 모드를 써 보세요.'); return; }
+      const a = r - (z ? z.a : 0), aa = Math.abs(a), flat = tilt.az != null && Math.abs(tilt.az) > 8.3;
+      $('#tiltA').textContent = tiltF(aa);
+      $('#tiltP').textContent = flat ? '휴대폰을 세워 주세요 (지금은 눕혀져 있어요)' : aa < 0.3 ? '수평이에요' : aa >= 89.5 ? '수직이에요' : `경사 ${aa < 45 ? tiltF(Math.tan(aa * Math.PI / 180) * 100) + ' %' : '아주 가파름'}`;
+      $('#tiltLine').style.transform = `rotate(${(-a).toFixed(1)}deg)`;
+      $('.tl-edge').classList.toggle('lv', aa < 0.3);
+    }
+  }
+  function tiltStart() {
+    if (tilt.on) return;
+    tilt.on = true; tilt.got = 0; tilt.t0 = Date.now(); tilt.b = tilt.g = tilt.ax = tilt.ay = tilt.az = null; tilt.hold = false; tiltMsg('');
+    window.addEventListener('deviceorientation', tiltOri); window.addEventListener('devicemotion', tiltMot);
+    tiltPaintMode(); tilt.raf = requestAnimationFrame(tiltFrame);
+  }
+  function tiltStop() {
+    if (!tilt.on) return;
+    tilt.on = false; cancelAnimationFrame(tilt.raf);
+    window.removeEventListener('deviceorientation', tiltOri); window.removeEventListener('devicemotion', tiltMot);
+  }
+  $('#tiltBox').addEventListener('click', e => {
+    const m = e.target.closest('[data-tm]'); if (m) { tilt.mode = m.dataset.tm; store.set('etc.tiltMode', tilt.mode); tilt.hold = false; tiltPaintMode(); return; }
+    const b = e.target.closest('[data-ms]'); if (!b) return;
+    const a = b.dataset.ms;
+    if (a === 'back') etcShow('list');
+    else if (a === 'hold') { tilt.hold = !tilt.hold; tiltPaintMode(); }
+    else if (a === 'zero') {
+      if (tilt.z && tilt.z.mode === tilt.mode) tilt.z = null;
+      else if (tilt.mode === 'flat' && tilt.b != null) tilt.z = { mode: 'flat', b: tilt.b, g: tilt.g };
+      else if (tilt.mode === 'edge' && tiltEdgeRaw() != null) tilt.z = { mode: 'edge', a: tiltEdgeRaw() };
+      else { tiltMsg('센서 값이 아직 없어요'); return; }
+      tilt.hold = false; tiltPaintMode();
+    }
   });
 
   // ---------- 📝 메모: 제목 + 내용. 이 휴대폰(localStorage 'etc.memo')에만 저장 · 최근에 고친 것이 위로 ----------
@@ -20335,9 +20489,283 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (state.mode !== 'etc') setMode('etc');
     memoEdit(null, { t, b });
   });
+
+  // =====================================================================
+  // (1210-315) 편의 › LED 전광판
+  //   설정(localStorage 'etc.led'): 문구 여러 개(차례로) · 글자 색·크기·글꼴 · 방향·속도 · 효과 12가지 + 테두리 불빛 ·
+  //   배경색·밝기·도트·좌우 반전·방향(자동 회전 / 항상 가로)·자동 꺼짐. 묶음 저장('etc.ledSets') = 문구+설정 한 번에 켜기
+  //   그리기: canvas. 도트 켜짐 = 작은 그림(높이 약 30칸)에 글자를 그리고 칸마다 LED 점 하나 (색은 그 칸 색)
+  //   켜진 화면: 화면 전체, 길게(0.7초) 누르면 꺼짐, 뒤로 가기도 꺼짐, 화면 켜 두기(wakeLock)
+  // =====================================================================
+  const LED_LS = 'etc.led', LED_SETS = 'etc.ledSets';
+  const LED_DEF = { list: ['감사합니다'], fg: '#ffd23f', bg: '#000000', size: 3, font: 'bold', dir: 'left', speed: 3, fx: 'none', border: false, bright: 100, dots: true, mirror: false, orient: 'auto', off: 0 };
+  const ledNorm = s => {
+    const o = { ...LED_DEF, ...(s && typeof s === 'object' ? s : {}) };
+    o.list = Array.isArray(o.list) ? o.list.map(x => String(x == null ? '' : x)).slice(0, 20) : LED_DEF.list.slice();
+    if (!o.list.length) o.list = [''];
+    return o;
+  };
+  let ledS = ledNorm(store.get(LED_LS, null, v => !!v && typeof v === 'object'));
+  const ledSave = () => store.set(LED_LS, ledS);
+  const LED_FG = [['#ffd23f', '노랑'], ['#ff3b30', '빨강'], ['#34c759', '초록'], ['#0a84ff', '파랑'], ['#ffffff', '흰색'], ['#ff9500', '주황'], ['#ff2d95', '분홍'], ['#5ac8fa', '하늘']];
+  const LED_BG = [['#000000', '검정'], ['#0a1a3a', '남색'], ['#3a0000', '검붉은색'], ['#00280c', '짙은 초록'], ['#ffffff', '흰색'], ['#ffd23f', '노랑']];
+  const LED_FX = [['none', '없음'], ['rainbow', '무지개'], ['neon', '네온'], ['blink', '깜빡임'], ['breathe', '숨쉬기'], ['strobe', '번쩍번쩍'], ['cycle', '색 바뀜'], ['type', '타자기'], ['bounce', '통통'], ['shake', '흔들림'], ['sparkle', '반짝이'], ['wave', '파도']];
+  const LED_FONT = [['bold', '굵게'], ['normal', '보통'], ['serif', '명조'], ['mono', '고정폭']];
+  const LED_DIR = [['left', '← 왼쪽'], ['right', '→ 오른쪽'], ['up', '↑ 위'], ['down', '↓ 아래'], ['stop', '멈춤'], ['zig', '지그재그'], ['zoom', '확대'], ['pop', '튀어나오기'], ['spin', '회전'], ['fade', '나타나기'], ['split', '분할']];
+  const LED_IN = { zoom: 1, pop: 1, spin: 1, fade: 1, split: 1 }; // 가운데에 나타났다 사라지는 움직임
+  const LED_EMO = ['😊', '😀', '😍', '🥰', '😂', '😭', '🙏', '👍', '👋', '🙇', '❤️', '💕', '🎉', '🔥', '⭐', '✨', '✅', '❌', '⚠️', '🚗', '🚚', '🛻', '🏁', '☕', '🍀', '💯', '😡', '😴', '🙌', '👏'];
+  const ledFont = (f, px) => ({ bold: `900 ${px}px sans-serif`, normal: `500 ${px}px sans-serif`, serif: `700 ${px}px serif`, mono: `700 ${px}px monospace` }[f] || `900 ${px}px sans-serif`);
+  const ledGs = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : null; // 이모티콘(👍🏻 등)을 한 글자로
+  const ledChars = s => ledGs ? Array.from(ledGs.segment(s), x => x.segment) : Array.from(s);
+  const ledRnd = (a, b) => { let h = Math.imul((a | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((b | 0) + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2f); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
+  const ledHex = c => { const m = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  const ledMix = (a, b, k) => { const x = ledHex(a), y = ledHex(b); if (!x || !y) return a; return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',')})`; };
+  const ledDim = bg => { const x = ledHex(bg) || [0, 0, 0], l = (x[0] * 0.3 + x[1] * 0.59 + x[2] * 0.11) / 255; return l < 0.5 ? ledMix(bg, '#ffffff', 0.09) : ledMix(bg, '#000000', 0.12); };
+  // 테두리 불빛: 가장자리를 따라 점이 줄지어 돌아감 (무지개면 점마다 색)
+  function ledBorder(c, W, H, base, t, col, rb) {
+    const s = Math.max(8, base * 0.07), r = s * 0.28, m = s * 0.6, w = W - 2 * m, h = H - 2 * m, per = 2 * (w + h), n = Math.max(8, Math.floor(per / s));
+    for (let k = 0; k < n; k++) {
+      let d = k * per / n, px, py;
+      if (d < w) { px = m + d; py = m; } else if ((d -= w) < h) { px = W - m; py = m + d; } else if ((d -= h) < w) { px = W - m - d; py = H - m; } else { d -= w; px = m; py = H - m - d; }
+      const on = (k + Math.floor(t * 10)) % 3 === 0;
+      c.globalAlpha = on ? 1 : 0.25; c.fillStyle = rb ? `hsl(${(k * 12 + t * 120) % 360},100%,55%)` : col;
+      c.beginPath(); c.arc(px, py, on ? r * 1.25 : r, 0, 6.2832); c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+  // 그리는 틀 하나 (설정 화면 미리보기 · 켜진 화면이 따로 씀). opt.preview: 미리보기 (안 보이면 저절로 멈춤)
+  function ledRenderer(cv, opt) {
+    const ctx = cv.getContext('2d'), L = document.createElement('canvas'), lx = L.getContext('2d', { willReadFrequently: true });
+    const grids = new Map(), st = { i: -1, t0: 0, key: '', ch: [], ws: [], tw: 0 };
+    let raf = 0, run = false;
+    const measure = (ph, fpx) => {
+      const k = ph + '|' + fpx + '|' + ledS.font; if (st.key === k) return; st.key = k;
+      ctx.font = ledFont(ledS.font, fpx); st.ch = ledChars(ph); st.ws = st.ch.map(c => ctx.measureText(c).width); st.tw = st.ws.reduce((a, b) => a + b, 0);
+    };
+    function frame(now) {
+      if (!run) return;
+      raf = requestAnimationFrame(frame);
+      if (opt.preview && !cv.offsetParent) { stop(); return; }
+      const S = ledS, t = now / 1000, cw = cv.clientWidth, chh = cv.clientHeight; if (!cw || !chh) return;
+      const dpr = Math.min(2.5, window.devicePixelRatio || 1), bw = Math.round(cw * dpr), bh = Math.round(chh * dpr);
+      if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+      const W = cw, H = chh, base = opt.preview ? H : Math.min(H, W * 0.6);
+      const list = S.list.map(s => s.trim()).filter(Boolean); if (!list.length) list.push(' ');
+      if (st.i < 0 || st.i >= list.length) { st.i = 0; st.t0 = t; }
+      const ph = list[st.i], adv = () => { st.i = (st.i + 1) % list.length; st.t0 = t; };
+      let fpx = base * [0.4, 0.52, 0.64, 0.76, 0.88][Math.min(4, Math.max(0, (S.size | 0) - 1))];
+      measure(ph, fpx);
+      const mode = S.fx === 'type' ? 'type' : S.dir;
+      if (mode !== 'left' && mode !== 'right' && mode !== 'zig' && st.tw > W * 0.94) { fpx = Math.max(8, fpx * W * 0.94 / st.tw); measure(ph, fpx); } // 멈춤·위아래·타자기·나타나는 움직임: 한 화면에 들어가게
+      const v = base * [0.3, 0.5, 0.75, 1.05, 1.5][Math.min(4, Math.max(0, (S.speed | 0) - 1))], el = t - st.t0;
+      let x, y = H / 2, nCh = st.ch.length, tf = null;
+      if (LED_IN[mode]) { // (1210-315) 가운데에 나타나는 움직임: 들어옴(속도에 따라 1.2~0.5초) → 머묾 → 사라짐 0.5초 → 다음 문구 (한 문구면 되풀이)
+        x = (W - st.tw) / 2;
+        const ein = [1.2, 1, 0.8, 0.65, 0.5][Math.min(4, Math.max(0, (S.speed | 0) - 1))], T = ein + 2.6;
+        if (el > T) adv();
+        const k = Math.min(1, el / ein), ease = 1 - Math.pow(1 - k, 3), out = el > T - 0.5 ? Math.max(0, (T - el) / 0.5) : 1;
+        tf = { s: 1, r: 0, a: out, sp: 0 };
+        if (mode === 'zoom') tf.s = 0.05 + 0.95 * ease;
+        else if (mode === 'pop') tf.s = k < 0.6 ? 0.05 + k / 0.6 * 1.3 : k < 1 ? 1.35 - (k - 0.6) / 0.4 * 0.35 : 1;
+        else if (mode === 'spin') { tf.s = 0.1 + 0.9 * ease; tf.r = (1 - ease) * Math.PI * 2; }
+        else if (mode === 'fade') tf.a = Math.min(ease, out);
+        else if (mode === 'split') tf.sp = (1 - ease) * H * 0.6;
+      }
+      else if (mode === 'left' || mode === 'zig') { x = W - el * v; if (x + st.tw < 0) adv(); if (mode === 'zig') y += Math.sin(el * 3.2) * Math.max(fpx * 0.08, Math.min(fpx * 0.3, (H - fpx * 1.15) / 2)); } // 글자가 위아래로 덜 잘리게
+      else if (mode === 'right') { x = -st.tw + el * v; if (x > W) adv(); }
+      else if (mode === 'up' || mode === 'down') {
+        x = (W - st.tw) / 2; const d = (H + fpx) / 2, t1 = d / v, hold = 1.6;
+        const p = el < t1 ? el * v : el < t1 + hold ? d : d + (el - t1 - hold) * v; // 가운데에서 1.6초 멈췄다 지나감
+        if (p > 2 * d) adv(); y = mode === 'up' ? H + fpx / 2 - p : -fpx / 2 + p;
+      } else if (mode === 'type') { x = (W - st.tw) / 2; nCh = Math.min(st.ch.length, Math.floor(el / 0.14) + 1); if (el > st.ch.length * 0.14 + 2.2) adv(); }
+      else { x = (W - st.tw) / 2; if (list.length > 1 && el > 3) adv(); }
+      // 효과: 색·투명도
+      let fg = S.fg, bg = S.bg, alpha = 1;
+      if (S.fx === 'strobe' && Math.floor(t * 6) % 2) { fg = S.bg; bg = S.fg; } // 번쩍번쩍: 1초에 3번 (눈에 무리 없는 한도)
+      if (S.fx === 'cycle') fg = `hsl(${(t * 50) % 360},100%,55%)`;
+      if (S.fx === 'blink') alpha = (t * 1.6) % 1 < 0.65 ? 1 : 0;
+      if (S.fx === 'breathe') alpha = 0.18 + 0.82 * (0.5 - 0.5 * Math.cos(t * Math.PI * 2 / 2.2));
+      if (S.fx === 'neon' && ledRnd(Math.floor(t * 14), 7) < 0.05) alpha = 0.45; // 네온: 가끔 지직
+      const aMul = tf ? tf.a : 1;
+      // 나타나는 움직임: 글자 가운데를 기준으로 크기·회전, 분할은 위 반쪽·아래 반쪽을 따로 밀어 넣음
+      const drawText = (c, k) => {
+        if (aMul <= 0) return;
+        for (const part of tf && tf.sp ? [-1, 1] : [0]) {
+          c.save();
+          if (part) { c.beginPath(); if (part < 0) c.rect(-1e5, -1e5, 2e5, y + 1e5); else c.rect(-1e5, y, 2e5, 1e5); c.clip(); c.translate(0, part * tf.sp); }
+          if (tf && (tf.s !== 1 || tf.r)) { const cx0 = x + st.tw / 2; c.translate(cx0, y); c.rotate(tf.r); c.scale(tf.s, tf.s); c.translate(-cx0, -y); }
+          drawBody(c, k);
+          c.restore();
+        }
+      };
+      const drawBody = (c, k) => {
+        c.font = ledFont(S.font, fpx); c.textBaseline = 'middle'; c.globalAlpha = alpha * aMul;
+        if (S.fx === 'neon') { c.shadowColor = fg; c.shadowBlur = fpx * 0.28 * k; } else c.shadowBlur = 0;
+        let cx = x;
+        for (let i = 0; i < nCh; i++) {
+          const g = st.ch[i], w = st.ws[i];
+          if (cx > W + w || cx + w < -w) { cx += w; continue; }
+          let dx = 0, dy = 0, col = fg;
+          if (S.fx === 'rainbow') col = `hsl(${(i * 28 + t * 140) % 360},100%,55%)`;
+          else if (S.fx === 'neon') col = ledMix(fg, '#ffffff', 0.45);
+          if (S.fx === 'bounce') dy = -Math.abs(Math.sin(t * 5 + i * 0.45)) * fpx * 0.18;
+          else if (S.fx === 'wave') dy = Math.sin(t * 4 + i * 0.55) * fpx * 0.14;
+          else if (S.fx === 'shake') { dx = Math.sin(t * 47 + i * 3.1) * fpx * 0.03; dy = Math.cos(t * 41 + i * 1.7) * fpx * 0.03; }
+          c.fillStyle = col; c.fillText(g, cx + dx, y + dy); cx += w;
+        }
+        c.shadowBlur = 0;
+        if (S.fx === 'sparkle' && alpha) { // 반짝이: 글자 위에 별빛이 생겼다 사라짐
+          const n = Math.max(4, Math.round(st.tw / fpx * 3));
+          for (let j = 0; j < n; j++) {
+            const o = ledRnd(j, 3), tt = t * 1.6 + o, b = Math.floor(tt), a = Math.sin((tt - b) * Math.PI);
+            const sx = x + ledRnd(b, j * 2 + 1) * st.tw, sy = y + (ledRnd(b, j * 2 + 2) - 0.5) * fpx, r = fpx * 0.05 * (0.5 + a);
+            c.globalAlpha = a; c.fillStyle = '#ffffff'; c.beginPath();
+            c.moveTo(sx, sy - r * 2); c.lineTo(sx + r * 0.5, sy - r * 0.5); c.lineTo(sx + r * 2, sy); c.lineTo(sx + r * 0.5, sy + r * 0.5);
+            c.lineTo(sx, sy + r * 2); c.lineTo(sx - r * 0.5, sy + r * 0.5); c.lineTo(sx - r * 2, sy); c.lineTo(sx - r * 0.5, sy - r * 0.5); c.closePath(); c.fill();
+          }
+        }
+        c.globalAlpha = 1;
+      };
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      if (S.dots) {
+        const p = Math.max(3, base / 30), lw = Math.ceil(W / p), lh = Math.ceil(H / p);
+        if (L.width !== lw || L.height !== lh) { L.width = lw; L.height = lh; }
+        const gk = `${bw}x${bh}|${p}|${bg}`; let grid = grids.get(gk);
+        if (!grid) { // 꺼진 LED 점 판 (크기·배경이 바뀔 때만 다시)
+          if (grids.size > 4) grids.clear();
+          grid = document.createElement('canvas'); grid.width = bw; grid.height = bh;
+          const g = grid.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = ledDim(bg);
+          for (let yy = 0; yy < lh; yy++) for (let xx = 0; xx < lw; xx++) { g.beginPath(); g.arc((xx + 0.5) * p, (yy + 0.5) * p, p * 0.36, 0, 6.2832); g.fill(); }
+          grids.set(gk, grid);
+        }
+        ctx.drawImage(grid, 0, 0, W, H);
+        lx.setTransform(1, 0, 0, 1, 0, 0); lx.clearRect(0, 0, lw, lh); lx.setTransform(1 / p, 0, 0, 1 / p, 0, 0); drawText(lx, 1 / p);
+        const d = lx.getImageData(0, 0, lw, lh).data, r = p * 0.42;
+        for (let yy = 0; yy < lh; yy++) for (let xx = 0; xx < lw; xx++) {
+          const o = (yy * lw + xx) * 4, a = d[o + 3]; if (a < 50) continue;
+          ctx.fillStyle = `rgba(${d[o]},${d[o + 1]},${d[o + 2]},${Math.min(1, a / 190)})`;
+          ctx.beginPath(); ctx.arc((xx + 0.5) * p, (yy + 0.5) * p, r, 0, 6.2832); ctx.fill();
+        }
+      } else drawText(ctx, 1);
+      if (S.border) ledBorder(ctx, W, H, base, t, fg, S.fx === 'rainbow');
+    }
+    function start() { if (run) return; run = true; st.i = -1; st.key = ''; raf = requestAnimationFrame(frame); }
+    function stop() { run = false; cancelAnimationFrame(raf); }
+    return { start, stop, reset() { st.i = -1; st.key = ''; } };
+  }
+  // ---------- 켜진 화면 ----------
+  const led = { full: false, R: null, P: null, offT: 0, lp: 0, hintT: 0, wake: null };
+  function ledLayout() {
+    const rot = $('#ledRot'), land = ledS.orient === 'land' && innerHeight > innerWidth; // 항상 가로: 세로로 든 폰(회전 잠금)에서도 90° 돌려 가로처럼
+    rot.classList.toggle('turn', land);
+    rot.style.width = (land ? innerHeight : innerWidth) + 'px'; rot.style.height = (land ? innerWidth : innerHeight) + 'px';
+    const cv = $('#ledCv'); cv.style.transform = ledS.mirror ? 'scaleX(-1)' : ''; cv.style.opacity = String(Math.max(0.2, Math.min(1, ledS.bright / 100)));
+  }
+  function ledHint() { const h = $('#ledHint'); h.classList.add('on'); clearTimeout(led.hintT); led.hintT = setTimeout(() => h.classList.remove('on'), 2200); }
+  function ledWake() { try { if (navigator.wakeLock && !led.wake) navigator.wakeLock.request('screen').then(w => { if (led.full) { led.wake = w; w.addEventListener && w.addEventListener('release', () => { if (led.wake === w) led.wake = null; }); } else w.release().catch(() => {}); }, () => {}); } catch {} }
+  function ledStart() {
+    if (!ledS.list.some(s => s.trim())) { ledMsg('문구를 먼저 써 주세요'); return; }
+    led.full = true; $('#ledFull').hidden = false; document.documentElement.style.overflow = 'hidden'; ledLayout();
+    if (!led.R) led.R = ledRenderer($('#ledCv'), {});
+    led.R.reset(); led.R.start(); ledHint(); ledWake();
+    clearTimeout(led.offT); if (ledS.off > 0) led.offT = setTimeout(() => { ledStop(); histSync(); }, ledS.off * 60000);
+    histSync();
+  }
+  function ledStop() {
+    if (!led.full) return;
+    led.full = false; $('#ledFull').hidden = true; document.documentElement.style.overflow = ''; if (led.R) led.R.stop();
+    clearTimeout(led.offT); clearTimeout(led.lp); led.lp = 0;
+    if (led.wake) { led.wake.release().catch(() => {}); led.wake = null; }
+    if (state.mode === 'etc' && etcView === 'led') ledPaint();
+  }
+  window.addEventListener('resize', () => { if (led.full) ledLayout(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && led.full) ledWake(); });
+  $('#ledFull').addEventListener('pointerdown', () => { clearTimeout(led.lp); led.lp = setTimeout(() => { led.lp = 0; ledStop(); histSync(); }, 700); });
+  ['pointerup', 'pointercancel'].forEach(n => $('#ledFull').addEventListener(n, () => { if (led.lp) { clearTimeout(led.lp); led.lp = 0; ledHint(); } }));
+  $('#ledFull').addEventListener('contextmenu', e => e.preventDefault());
+  // ---------- 설정 화면 ----------
+  let ledTab = 'txt', ledFocus = { i: 0, pos: null }, ledMsgT = 0;
+  function ledMsg(t) { const m = $('#ledMsg'); m.textContent = t || ''; m.hidden = !t; clearTimeout(ledMsgT); if (t) ledMsgT = setTimeout(() => { m.hidden = true; }, 3000); }
+  const ledSetsAll = () => store.get(LED_SETS, [], a => Array.isArray(a)).filter(x => x && x.s && typeof x.name === 'string');
+  function ledSetsPaint() {
+    $('#ledSets').innerHTML = ledSetsAll().map((x, i) => `<span class="led-set"><button data-lset="${i}" style="--c:${esc(x.s.fg)};--b:${esc(x.s.bg)}">${esc(x.name)}</button><button class="x" data-lsetx="${i}" aria-label="묶음 지우기">✕</button></span>`).join('')
+      + '<button class="led-set-add" data-led="saveset">＋ 지금 설정 저장</button>';
+  }
+  function ledListPaint() {
+    const n = ledS.list.length;
+    $('#ledList').innerHTML = ledS.list.map((s, i) => `<div class="led-row"><input data-li="${i}" value="${esc(s)}" maxlength="80" placeholder="문구 ${i + 1}" autocomplete="off" enterkeyhint="done"><button data-lup="${i}" ${i ? '' : 'disabled'} aria-label="위로">▲</button><button data-ldn="${i}" ${i < n - 1 ? '' : 'disabled'} aria-label="아래로">▼</button><button data-ldel="${i}" aria-label="지우기">✕</button></div>`).join('');
+  }
+  const ledOpt = (label, html) => `<div class="led-opt"><span>${label}</span>${html}</div>`;
+  const ledSegH = (k, opts, cls = '') => `<div class="led-seg ${cls}">${opts.map(([v, l]) => `<button data-lk="${k}" data-lv="${v}" class="${String(ledS[k]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const ledSwH = (k, cols) => `<div class="led-sw">${cols.map(([c, n]) => `<button data-lk="${k}" data-lv="${c}" class="${String(ledS[k]).toLowerCase() === c ? 'on' : ''}" style="background:${c}" aria-label="${n}" title="${n}"></button>`).join('')}<label class="led-cc">직접<input type="color" data-lkc="${k}" value="${esc(ledHex(ledS[k]) ? ledS[k] : '#ffffff')}"></label></div>`;
+  const LED_NUM = [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], LED_ONOFF = [[true, '켜기'], [false, '끄기']], LED_OFFON = [[false, '끄기'], [true, '켜기']];
+  function ledPanelPaint() {
+    $$('#ledTabs [data-lt]').forEach(b => b.classList.toggle('on', b.dataset.lt === ledTab));
+    const P = {
+      txt: () => ledOpt('글자 색', ledSwH('fg', LED_FG)) + ledOpt('글자 크기 <small>(1 작게 · 5 크게)</small>', ledSegH('size', LED_NUM)) + ledOpt('글꼴', ledSegH('font', LED_FONT)),
+      move: () => ledOpt('움직임', ledSegH('dir', LED_DIR, 'g4')) + ledOpt('속도 <small>(1 느리게 · 5 빠르게)</small>', ledSegH('speed', LED_NUM)) + '<div class="led-note">위·아래는 가운데에서 잠깐 멈췄다 지나가요. 지그재그는 출렁이며 왼쪽으로 흘러가요. 확대·튀어나오기·회전·나타나기·분할은 가운데에 나타났다 사라지고 다음 문구로 넘어가요. 멈춤에서 문구가 여러 개면 3초마다 바뀌어요.</div>',
+      fx: () => ledOpt('효과', ledSegH('fx', LED_FX, 'g4')) + ledOpt('테두리 불빛', ledSegH('border', LED_OFFON)) + '<div class="led-note">타자기는 가운데에서 한 글자씩 나와요. 번쩍번쩍은 1초에 3번까지만 번쩍여요.</div>',
+      scr: () => ledOpt('배경색', ledSwH('bg', LED_BG)) + ledOpt('밝기', `<div class="led-rg"><input type="range" min="20" max="100" step="10" value="${ledS.bright}" data-lr="bright"><output>${ledS.bright}%</output></div>`)
+        + ledOpt('도트 (LED 점)', ledSegH('dots', LED_ONOFF)) + ledOpt('좌우 반전', ledSegH('mirror', LED_OFFON))
+        + ledOpt('화면 방향', ledSegH('orient', [['auto', '자동 회전'], ['land', '항상 가로']])) + ledOpt('자동 꺼짐', ledSegH('off', [[0, '끄지 않음'], [1, '1분'], [5, '5분'], [10, '10분'], [30, '30분']]))
+        + '<div class="led-note">항상 가로: 휴대폰 화면 회전이 잠겨 있어도, 휴대폰을 가로로 들면 크게 보여요.</div>'
+    };
+    $('#ledPanel').innerHTML = (P[ledTab] || P.txt)();
+  }
+  function ledPaint() {
+    ledSetsPaint(); ledListPaint(); ledPanelPaint();
+    if (!led.P) led.P = ledRenderer($('#ledPv'), { preview: true });
+    $('#ledPv').style.transform = ledS.mirror ? 'scaleX(-1)' : '';
+    led.P.start();
+  }
+  const ledVal = v => v === 'true' ? true : v === 'false' ? false : /^-?\d+$/.test(v) ? +v : v;
+  const ledSetName = s => { const t = s.list.map(x => x.trim()).filter(Boolean).join(' / ') || '문구 없음', f = (LED_FX.find(([k]) => k === s.fx) || [])[1]; return (t.length > 16 ? t.slice(0, 15) + '…' : t) + (s.fx !== 'none' && f ? ' · ' + f : ''); };
+  $('#ledBox').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset;
+    if (d.led === 'back') { etcShow('list'); return; }
+    if (d.led === 'go') { ledStart(); return; }
+    if (d.led === 'add') {
+      if (ledS.list.length >= 20) { ledMsg('문구는 20개까지예요'); return; }
+      ledS.list.push(''); ledSave(); ledListPaint();
+      const ins = $$('#ledList input'), el = ins[ins.length - 1]; if (el) { el.focus(); ledFocus = { i: ins.length - 1, pos: 0 }; }
+      return;
+    }
+    if (d.led === 'emo') { const box = $('#ledEmo'); if (!box.innerHTML) box.innerHTML = LED_EMO.map(x => `<button data-lemo="${x}">${x}</button>`).join(''); box.hidden = !box.hidden; return; }
+    if (d.lemo) { // 이모티콘: 마지막에 쓰던 문구 칸의 커서 자리에 넣음
+      const i = Math.min(ledS.list.length - 1, Math.max(0, ledFocus.i | 0)), s = ledS.list[i], pos = ledFocus.pos == null ? s.length : Math.min(s.length, ledFocus.pos);
+      ledS.list[i] = s.slice(0, pos) + d.lemo + s.slice(pos); ledFocus = { i, pos: pos + d.lemo.length }; ledSave(); ledListPaint(); return;
+    }
+    if (d.led === 'saveset') {
+      if (!ledS.list.some(s => s.trim())) { ledMsg('문구를 먼저 써 주세요'); return; }
+      const a = ledSetsAll(); if (a.length >= 16) { ledMsg('묶음은 16개까지예요. 안 쓰는 묶음의 ✕로 지워 주세요'); return; }
+      const s = JSON.parse(JSON.stringify(ledS)); a.push({ name: ledSetName(s), s }); store.set(LED_SETS, a); ledSetsPaint(); ledMsg('지금 설정을 묶음으로 저장했어요'); return;
+    }
+    if (d.lset != null) { const x = ledSetsAll()[+d.lset]; if (!x) return; ledS = ledNorm(JSON.parse(JSON.stringify(x.s))); ledSave(); ledPaint(); ledStart(); return; }
+    if (d.lsetx != null) {
+      const a = ledSetsAll(), x = a[+d.lsetx]; if (!x) return;
+      if (!(await appAsk({ title: '이 묶음을 지울까요?', text: x.name, yes: '지우기', no: '그대로 두기', danger: true }))) return;
+      a.splice(+d.lsetx, 1); store.set(LED_SETS, a); ledSetsPaint(); return;
+    }
+    if (d.lup != null || d.ldn != null) { const i = +(d.lup != null ? d.lup : d.ldn), j = d.lup != null ? i - 1 : i + 1; if (j < 0 || j >= ledS.list.length) return; [ledS.list[i], ledS.list[j]] = [ledS.list[j], ledS.list[i]]; ledSave(); ledListPaint(); return; }
+    if (d.ldel != null) { const i = +d.ldel; if (ledS.list.length <= 1) ledS.list = ['']; else ledS.list.splice(i, 1); ledSave(); ledListPaint(); return; }
+    if (d.lt) { ledTab = d.lt; ledPanelPaint(); return; }
+    if (d.lk) { ledS[d.lk] = ledVal(d.lv); ledSave(); ledPanelPaint(); if (d.lk === 'mirror') $('#ledPv').style.transform = ledS.mirror ? 'scaleX(-1)' : ''; }
+  });
+  $('#ledBox').addEventListener('input', e => {
+    const el = e.target, d = el.dataset || {};
+    if (d.li != null) { ledS.list[+d.li] = el.value; ledFocus = { i: +d.li, pos: el.selectionStart }; ledSave(); }
+    else if (d.lkc) { ledS[d.lkc] = el.value; ledSave(); }
+    else if (d.lr) { ledS[d.lr] = +el.value; ledSave(); const o = el.nextElementSibling; if (o) o.textContent = el.value + '%'; }
+  });
+  $('#ledBox').addEventListener('change', e => { if (e.target.dataset && e.target.dataset.lkc) ledPanelPaint(); });
+  $('#ledBox').addEventListener('focusout', e => { const d = e.target.dataset || {}; if (d.li != null) ledFocus = { i: +d.li, pos: e.target.selectionStart }; });
+  $('#ledBox').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.li != null) e.target.blur(); });
   function render() {
     const evMode = state.mode === 'ev', incMode = state.mode === 'inc', jamMode = state.mode === 'jam', mapMode = mapOn(), foodMode = state.mode === 'food', ordMode = state.mode === 'ord', bbMode = state.mode === 'bb', etcMode = state.mode === 'etc';
     $('#etc').hidden = !etcMode; document.body.classList.toggle('etc-mode', etcMode); // (1210-314) 위 메뉴 [기타]
+    if (!etcMode) { try { luxStop(); tiltStop(); } catch {} } // (1210-317) 편의를 떠나면 밝기·기울기 센서 끔 (돌아오면 etcOpen이 다시 켬)
     if (!bbMode) bbClose(); // 블박을 떠나면 녹화·카메라·전체 화면 끔
     document.body.classList.toggle('bb-mode', bbMode);
     $('#bb').hidden = !bbMode;
