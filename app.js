@@ -9885,7 +9885,7 @@
       <div class="hj-endp" hidden><div class="hj-ept"></div><div class="hj-epb"><button type="button" class="hj-eps" data-hjb="safe"><i>${HJ_SHIELD}</i><b>안전운전</b><small>경로 없이 단속카메라만</small></button><button type="button" class="hj-epx" data-hjb="exit"><i>${HJ_EXITI}</i><b>나가기</b><small>다른 곳 검색</small></button></div><button type="button" class="hj-epr" data-hjb="resume">↩ 계속 안내</button></div>
       <div class="hj-poi"></div><div class="hj-poiw"><button type="button" class="hj-cat" data-hjb="cat" title="경로 앞쪽에 보일 것 (누를 때마다 바뀜)"></button></div>
       <div class="hj-lft"><div class="hj-zm"><button type="button" data-hjb="zin" aria-label="한 단계 가깝게">＋</button><button type="button" data-hjb="zlv" class="hj-zlv" title="누르면 자동(0)으로">자동</button><button type="button" data-hjb="zout" aria-label="한 단계 넓게">－</button></div>
-        <button type="button" class="hj-qk" data-hjb="qk" title="내 주변 화장실·편의점·약국·주차장 (누를 때마다 바뀜)"></button><button type="button" class="hj-qs" data-hjb="qs" title="빠른 설정" aria-label="빠른 설정">${HJ_SI.gear}</button></div>
+        <button type="button" class="hj-qk" data-hjb="qk" title="내 주변 화장실·편의점·약국·주차장 (누를 때마다 바뀜)"></button><button type="button" class="hj-qs" data-hjb="qs" title="빠른 설정" aria-label="빠른 설정">${HJ_SI.gear}</button><button type="button" class="hj-ltb" data-hjb="ltb" title="가볍게 그리기 · 스카이뷰 판 가볍게를 한 번에 켜고 끔 (비교용 · 설정에서 숨김)" hidden></button></div>
       <div class="hj-qsp" hidden></div>
       <div class="hj-jv" hidden><div class="hj-sign"></div><button type="button" class="hj-jvf" data-hjb="jvf" aria-label="로드뷰 전체화면"><svg class="on" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="off" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="hj-jvx" data-hjb="jvx" aria-label="이 확대 화면 닫기">✕</button><div class="hj-jvm"></div><div class="hj-jvi"></div><div class="hj-jvr"></div><svg class="hj-rva"></svg><div class="hj-rvdir"></div><div class="hj-jvrl">🗺 지도로</div><div class="hj-jvc"><button type="button" data-hjb="rvzo" aria-label="로드뷰 넓게">－</button><button type="button" data-hjb="rvn" aria-label="가는 방향으로 되돌리기"><i><svg viewBox="0 0 24 24"><path d="M5.6 9.2 A7.2 7.2 0 1 1 5.2 14.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M3.2 4.6 L5.8 10.2 L11.2 7.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button><button type="button" data-hjb="rvzi" aria-label="로드뷰 가깝게">＋</button></div><div class="hj-jvt"></div></div><div class="hj-ln" hidden></div>
       <div class="hj-pb" hidden></div><div class="hj-fast" hidden></div><div class="hj-lp" hidden></div><div class="hj-mp" hidden><i class="hj-mpc">${HJ_LPPIN}</i><div class="hj-mpb"></div></div><div class="hj-mc" hidden></div><div class="hj-rvp" hidden><div class="hj-rvh"><b></b><button type="button" data-hjb="rvre" title="처음 방향으로" aria-label="처음 방향으로">↺</button><button type="button" data-hjb="rvx" aria-label="로드뷰 닫기">✕</button></div><div class="hj-rvb"><div class="hj-rvv"></div><div class="hj-rvm"></div></div></div>
@@ -9940,6 +9940,7 @@
           }
         } catch {}
       }
+      else if (k === 'ltb') hjLtToggle();
       else if (k === 'zin' || k === 'zout' || k === 'zlv') hjZoomStep(k === 'zin' ? 1 : k === 'zout' ? -1 : 0);
       else if (k === 'qk') { hj.qk = HJ_QKS[(HJ_QKS.indexOf(hj.qk) + 1) % HJ_QKS.length]; store.set('hj.qk', hj.qk); hjQkClear(); hjPbClose(); if (hj.qk) hjQkLoad(true); hjPaint(); }
       else if (k === 'pbx') hjPbClose();
@@ -11219,13 +11220,32 @@
   hj.lite = store.str('hj.lite', '1') !== '0'; hj.pl = store.str('hj.plite', '1') !== '0';
   const hjLiteCls = () => document.documentElement.classList.toggle('hjLt', !!hj.lite);
   hjLiteCls();
-  hjSetSeg('#hjLiteSeg', 'data-hjlite', () => hj.lite ? '1' : '0', v => { hj.lite = v === '1'; store.set('hj.lite', v); hjLiteCls(); hj.mbC = null; hj.qC = null; hj.poiR = null; hj.poiH = null; hj.poiBox = null; hj.txH = null; hj.kkUr = null; if (hj.on) hjPaint(); });
-  hjSetSeg('#hjPlSeg', 'data-hjpl', () => hj.pl ? '1' : '0', v => {
-    if ((v === '1') === hj.pl) return;
-    hj.pl = v === '1'; store.set('hj.plite', v);
+  const hjLiteSet = on => { hj.lite = !!on; store.set('hj.lite', on ? '1' : '0'); hjLiteCls(); hj.mbC = null; hj.qC = null; hj.poiR = null; hj.poiH = null; hj.poiBox = null; hj.txH = null; hj.kkUr = null; if (hj.on) hjPaint(); };
+  const hjPlSet = (on, quiet) => {
+    if (!!on === hj.pl) return;
+    hj.pl = !!on; store.set('hj.plite', on ? '1' : '0');
     if (hj.on && hj.sky && hj.map && !hj.swapping && !hj.mapTmp) hjMapSwap('sky'); // 안내 중이면 스카이뷰를 바로 다시 만듦
-    else if (hj.map && hj.sky) vcToast('다음에 앱을 열 때부터 바뀌어요');
-  });
+    else if (!quiet && hj.map && hj.sky) vcToast('다음에 앱을 열 때부터 바뀌어요');
+  };
+  hjSetSeg('#hjLiteSeg', 'data-hjlite', () => hj.lite ? '1' : '0', v => { hjLiteSet(v === '1'); hjLtSync(); });
+  hjSetSeg('#hjPlSeg', 'data-hjpl', () => hj.pl ? '1' : '0', v => { hjPlSet(v === '1'); hjLtSync(); });
+  // (1210-288) 비교 버튼: 안내 화면 왼쪽(설정 버튼 아래)에서 위 두 스위치를 한 번에 켜고 끔. 설정에서 표시/해제 (기본 표시)
+  hj.ltb = store.str('hj.ltbtn', '1') !== '0';
+  hjSetSeg('#hjLtbSeg', 'data-hjltb', () => hj.ltb ? '1' : '0', v => { hj.ltb = v === '1'; store.set('hj.ltbtn', v); hjLtSync(); });
+  function hjLtSync() { // 버튼 글 · 보임 + 설정의 두 스위치 표시를 지금 값에 맞춤
+    const seg = (id, attr, v) => { const el = $(id); if (el) el.querySelectorAll(`[${attr}]`).forEach(b => b.classList.toggle('on', b.getAttribute(attr) === v)); };
+    seg('#hjLiteSeg', 'data-hjlite', hj.lite ? '1' : '0'); seg('#hjPlSeg', 'data-hjpl', hj.pl ? '1' : '0');
+    const b = hj.el && hj.el.querySelector('.hj-ltb'); if (!b) return;
+    b.hidden = !hj.ltb; hj.el.classList.toggle('ltb', !!hj.ltb);
+    const st = hj.lite && hj.pl ? '켬' : !hj.lite && !hj.pl ? '끔' : '일부';
+    if (b.dataset.st !== st) { b.dataset.st = st; b.innerHTML = `<b>가볍게</b><small>${st}</small>`; b.classList.toggle('off', st === '끔'); }
+  }
+  function hjLtToggle() { // 둘 다 켜져 있으면 둘 다 끔, 아니면 둘 다 켬
+    if (hj.swapping || hj.mapTmp) return; // 지도를 다시 만드는 중이면 기다림
+    const on = !(hj.lite && hj.pl);
+    hjLiteSet(on); hjPlSet(on, true); hjLtSync();
+    hjMsg(on ? '가볍게 켬 (그리기 · 스카이뷰 판)' : '가볍게 끔 (예전 방식)', 1500);
+  }
   hjSetSeg('#hjVolSeg', 'data-hjvol', () => String(hj.vVol), v => { hj.vVol = +v; store.set('hj.vvol', v); });
   hjSetSeg('#hjRateSeg', 'data-hjrate', () => String(hj.vRate), v => { hj.vRate = +v; store.set('hj.vrate', v); hjVoiceTry(); });
   hjSetSeg('#hjDetSeg', 'data-hjdet', () => hj.vShort ? 'short' : 'full', v => { hj.vShort = v === 'short'; store.set('hj.vdet', v); });
@@ -11911,6 +11931,7 @@
     if (hj.mapP) return hj.mapP.then(e => { hjResize(); return e; });
     hj.mapP = (async () => {
       const mk = hjMapK();
+      hj.el.classList.toggle('skybg', mk === 'sky'); // (1210-289) 스카이뷰면 만드는 동안에도 어두운 바탕 (밝은 바탕이 번개처럼 번쩍이지 않게)
       if (mk !== 'ml') { hj.sky = mk === 'sky'; await hjKkInit(); hj.eng = 'kk'; hj.el.classList.toggle('sky', hj.sky); hjPaint(); return 'kk'; }
       if (!hj.mlFail) {
         try { await hjMlInit(); hj.eng = 'ml'; hjPaint(); return 'ml'; }
@@ -14748,7 +14769,7 @@
     hj.picking = true; hj.pk = { list: [], sel: 0, busy: false, err: '', key: '' }; hj.opt = null; hj.el.classList.add('pick'); // 경로부터 고름
     Object.assign(hj, { safe: false, sf: null, ending: false, via: null, vias: [], vEdit: false, prev: null, find: null }); hj.el.classList.remove('safe', 'ending', 'finding');
     if (hjSpdMode !== '0') { camLoad().catch(() => {}); try { hjAc = hjAc || new (window.AudioContext || window.webkitAudioContext)(); hjAc.resume(); } catch {} } // 누른 순간에 소리 준비 (나중 삑 소리용)
-    hj.el.hidden = false; hj.kkRz = false; hj.kkRzAt = 0; hj.mbC = null; document.documentElement.classList.add('hjOn'); hjIntro();
+    hj.el.hidden = false; hj.kkRz = false; hj.kkRzAt = 0; hj.mbC = null; hjLtSync(); document.documentElement.classList.add('hjOn'); hjIntro();
     hjMsg(''); hjPaint(); histSync();
     if (hj.cat === 'cctv') hjCamsLoad(); else if (hj.cat === 'ev') hj.evPollT = 0; // ⚡: hjEvAuto가 경로를 받으면 바로
     hjMapReady().then(() => { if (hj.on) { hjDraw(); hjCam(true); hjPaint(); } }, () => hjMsg('⚠ 지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요'));
@@ -14768,7 +14789,7 @@
     hj.run++; Object.assign(hj, { on: true, dest: null, r: null, fix: null, pos: null, s: 0, spd: [], dr: null, off: 0, busy: false, upAt: Date.now(), arrived: false, follow: true, lvl: 0, gpsAt: 0, calm: 0, picking: false, pk: null, opt: null, menuOpen: !noFind });
     hj.said.clear(); hj.lastM.clear(); hj.poiKey = null; hj.lmSaid = null;
     Object.assign(hj, { sec: null, secDone: new Set(), spdSaid: new Set(), overSaid: new Set(), tunSaid: new Set(), over: false, limNow: 0, camNow: null, via: null, vias: [], vEdit: false, prev: null, find: null, ending: false });
-    hj.el.hidden = false; hj.kkRz = false; hj.kkRzAt = 0; hj.mbC = null; document.documentElement.classList.add('hjOn');
+    hj.el.hidden = false; hj.kkRz = false; hj.kkRzAt = 0; hj.mbC = null; hjLtSync(); document.documentElement.classList.add('hjOn');
     hjMsg(''); histSync();
     hjMapReady().then(() => { if (hj.on) { hjCam(true); hjPaint(); } }, () => hjMsg('⚠ 지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요'));
     hjGps(); cglLoad().catch(() => {}); // 🎨 색깔유도선 자료 (작음, 처음 한 번)
@@ -17446,7 +17467,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-287'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-289'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

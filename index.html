@@ -1915,6 +1915,10 @@
   .hj-qk { width: 54px; height: 54px; border: 0; border-radius: 50%; background: #fff; color: #111; font-family: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.05; box-shadow: 0 2px 10px rgba(0,0,0,.3); cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .hj-qk span { font-size: 21px; } .hj-qk small { font-size: 9.5px; font-weight: 800; white-space: nowrap; }
   .hj-qk.off { color: #8b94a3; } .hj-qk.off span { filter: grayscale(1); opacity: .6; }
+  /* (1210-288) 가볍게 비교 버튼: 두 스위치를 한 번에 켜고 끔 (설정에서 표시/해제) */
+  .hj-ltb { width: 54px; padding: 5px 0 6px; border: 0; border-radius: 12px; background: #fff; color: #111; font-family: inherit; display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.1; box-shadow: 0 2px 10px rgba(0,0,0,.3); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .hj-ltb[hidden] { display: none; }
+  .hj-ltb b { font-size: 10.5px; font-weight: 800; } .hj-ltb small { font-size: 13px; font-weight: 900; color: #1f6feb; } .hj-ltb.off small { color: #8b94a3; }
   #hjNav.pick .hj-lft, #hjNav.ending .hj-lft, #hjNav.finding .hj-lft { display: none; }
   /* ⚙ 빠른 설정 (확대 버튼 아래 작은 버튼 → 지도 위 작은 창) */
   .hj-qs { width: 40px; height: 40px; border: 0; border-radius: 50%; background: #fff; color: #1d3557; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.28); cursor: pointer; -webkit-tap-highlight-color: transparent; padding: 0; }
@@ -1979,6 +1983,10 @@
   @property --hjur { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
   #hjNav.sky .hj-map { background: #10161d; overflow: hidden; touch-action: none; } /* 끌기·확대는 빙구네비가 (화면이 같이 밀리지 않게) */
   .hj-kkr { position: absolute; transform-origin: 50% 50%; will-change: transform; }
+  /* (1210-289) 스카이뷰: 사진 조각이 오기 전에 비치는 뒤 바탕을 카카오 기본(밝은 격자 그림) 대신 위성사진과 비슷한 어두운 색으로 */
+  /*   skybg: 스카이뷰를 만들기 시작할 때부터 붙음 (지도를 다시 만드는 동안에도 밝은 바탕이 번쩍이지 않게) */
+  #hjNav.skybg .hj-map, #hjNav.sky .hj-map { background: #2b332b; }
+  #hjNav.skybg .hj-kkr, #hjNav.sky .hj-kkr { background: #2b332b !important; }
   /* (1210-287) 설정 '가볍게 그리기' (html.hjLt): 목록 버튼의 흐림 효과 뺌 (뒤 지도가 움직일 때마다 다시 흐리게 계산함) · 안내 화면이 덮는 동안 뒤 홈 배경은 그리지 않고 움직임도 멈춤 */
   html.hjLt .hj-poi button { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(16,38,63,.66); }
   html.hjLt.hjOn #bg { visibility: hidden; }
@@ -2215,6 +2223,7 @@
     .hj-jv.rv:not(.full) { width: calc(min(52vh, 210px) + 4px); }
     .hj-jv.rv:not(.full) .hj-sg .d { white-space: normal; word-break: keep-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14.5px; line-height: 1.18; }
     .hj-lft { top: 56%; gap: 6px; } .hj-zm button { width: 42px; height: 38px; font-size: 20px; } .hj-zm .hj-zlv { height: 24px; } .hj-qk { width: 46px; height: 46px; }
+    #hjNav.ltb .hj-lft { top: 50%; } .hj-ltb { flex-direction: row; justify-content: center; gap: 3px; padding: 5px 0; border-radius: 10px; } .hj-ltb b { font-size: 9.5px; } .hj-ltb small { font-size: 11px; } /* 비교 버튼이 있으면 왼쪽 줄을 조금 올리고 버튼은 한 줄로 (아래 줄에 겹치지 않게) */
     .hj-pb, .hj-fast { left: auto; right: 62px; width: min(420px, 50%); bottom: calc(80px + env(safe-area-inset-bottom)); }
   }
   @media (orientation: landscape) and (max-height: 500px) {
@@ -2826,7 +2835,8 @@
   <h3>가볍게 (실험)</h3>
   <div class="seg" id="hjLiteSeg"><button data-hjlite="1">가볍게 그리기 켬</button><button data-hjlite="0">끔</button></div>
   <div class="seg" id="hjPlSeg" style="margin-top:6px"><button data-hjpl="1">스카이뷰 판 가볍게 켬</button><button data-hjpl="0">끔</button></div>
-  <p style="margin-top:8px;font-size:12px">휴대폰이 덜 힘들게 그려요. <b>가볍게 그리기</b>는 보이는 것은 거의 같고, <b>스카이뷰 판 가볍게</b>는 위성사진·경로선·이름표가 조금 흐려지는 대신 메모리를 훨씬 덜 써요. 이상하면 끄세요 (끄면 예전 방식 그대로).</p>
+  <div class="seg" id="hjLtbSeg" style="margin-top:6px"><button data-hjltb="1">비교 버튼 표시</button><button data-hjltb="0">해제</button></div>
+  <p style="margin-top:8px;font-size:12px">휴대폰이 덜 힘들게 그려요. <b>가볍게 그리기</b>는 보이는 것은 거의 같고, <b>스카이뷰 판 가볍게</b>는 위성사진·경로선·이름표가 조금 흐려지는 대신 메모리를 훨씬 덜 써요. 이상하면 끄세요 (끄면 예전 방식 그대로). <b>비교 버튼</b>을 표시하면 안내 화면 왼쪽에 [가볍게] 버튼이 생겨, 누를 때마다 둘을 한 번에 켜고 꺼요.</p>
   <h3>🌙 지도 밝기</h3>
   <div class="seg" id="hjDarkSeg"><button data-hjdark="auto">자동</button><button data-hjdark="light">늘 밝게</button><button data-hjdark="dark">늘 어둡게</button></div>
   <p style="margin-top:8px;font-size:12px">자동: 지금 위치의 해가 지면(어스름이 끝나면) 지도를 어둡게, 해가 뜨면 밝게 바꿔요(1분마다 확인). 경로 색은 그대로예요.</p>
@@ -3099,6 +3109,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-287" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-289" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
