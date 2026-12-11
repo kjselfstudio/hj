@@ -11359,10 +11359,13 @@
   const HJ_DK = { bg: '#121922', water: '#0f2536', land: '#16201b', bld: '#222b36', cas: '#0d1218', mw: '#7a6530', major: '#5a6474', minor: '#3a4350', rail: '#3b3f46', text: '#d3dae4', halo: '#0b1016', bnd: '#4b5563' };
   function hjDarkApply(m, force) {
     if (!m || !m.getStyle) return;
+    // (1210-313) 오픈지도 그림 정보가 아직 없음(불러오는 중) → 이번엔 넘어감. 전에는 오류가 나고 '바꿨음'으로 적혀 밤에도 밝게 남았음
+    let st = null; try { st = m.getStyle(); } catch {}
+    if (!st || !Array.isArray(st.layers)) return;
     const on = hjDarkNow(); if (!force && m._hjDark === on) return;
     m._hjDark = on; const O = m._hjOrig || (m._hjOrig = {});
     const set = (id, k, v) => { try { if (!(id + '|' + k in O)) O[id + '|' + k] = m.getPaintProperty(id, k); m.setPaintProperty(id, k, on ? v : O[id + '|' + k]); } catch {} };
-    for (const L of m.getStyle().layers) {
+    for (const L of st.layers) {
       const id = L.id; if (/^hj|^jv/.test(id)) continue;
       if (L.type === 'background') set(id, 'background-color', HJ_DK.bg);
       else if (L.type === 'fill') set(id, 'fill-color', /water/.test(id) ? HJ_DK.water : /building/.test(id) ? HJ_DK.bld : HJ_DK.land);
@@ -12488,6 +12491,32 @@
     if (hj.fStop && now - hj.fStop > 3000) cap = cap ? Math.min(cap, 10) : 10;
     return cap;
   }
+  // (1210-313) 🧭 차 움직임 기록 (멈춤 기록 · 길안내 중만): 같은 종류는 1분에 한 줄 (그 사이 것은 '+N번')
+  //   카카오 위치 늦음 · 위치가 뒤로 튐 · 경로 밖 판정 · 그려진 차와 카카오 위치 차이 · 방향 요동(빠를 때 2초에 25° 넘게) · 빙글빙글(10초에 300° 넘게)
+  function hjMvLog(key, text) {
+    const L = hj.mvL || (hj.mvL = {}), x = L[key] || (L[key] = { t: 0, n: 0 }), now = Date.now();
+    if (now - x.t < 60000) { x.n++; return; }
+    x.t = now; const n = x.n; x.n = 0;
+    try { frzLog(text + (n ? ` (+그 전 1분 동안 ${n}번 더)` : '')); } catch {}
+  }
+  function hjMvWatch(now, mb, want, onR, v) {
+    if (!hj.knNav || hj.safe || hj.picking || document.hidden) { hj.hdS = null; return; }
+    const S = hj.hdS || (hj.hdS = []);
+    if (S.length && now - S[S.length - 1].t < 200) return; // 0.2초마다 한 번
+    S.push({ t: now, mb, w: want }); while (S.length && now - S[0].t > 10200) S.shift();
+    let v1 = v || 0; if (!v1) try { v1 = hjNowV() || 0; } catch {}
+    const df = (a, b) => Math.abs(((b - a) % 360 + 540) % 360 - 180), kmh = Math.round(v1);
+    if (hj.lagM != null && Math.abs(hj.lagM) > 30) hjMvLog('lag', `차 그림이 카카오 위치보다 ${Math.round(Math.abs(hj.lagM))}m ${hj.lagM > 0 ? '뒤' : '앞'} · ${kmh}km/h`);
+    const p2 = S.find(x => now - x.t <= 2000);
+    if (p2 && now - p2.t >= 1600 && kmh >= 40) {
+      const sw = df(p2.mb, mb), rw = df(p2.w, want);
+      if (sw > 25 && rw < 15) hjMvLog('swing', `방향 요동 ${Math.round(sw)}° (2초) · 경로는 ${Math.round(rw)}°만 꺾임 · ${kmh}km/h · ${onR ? '경로 위' : '경로 밖'}`);
+    }
+    if (now - S[0].t >= 9000) {
+      let tot = 0; for (let i = 1; i < S.length; i++) tot += df(S[i - 1].mb, S[i].mb);
+      if (tot > 300) { hjMvLog('spin', `화면 빙글빙글 (10초에 ${Math.round(tot)}° 돎) · ${kmh}km/h · ${onR ? '경로 위' : '경로 밖'}`); hj.hdS = []; }
+    }
+  }
   function hjFrame(ts) {
     if (hj.raf) { cancelAnimationFrame(hj.raf); hj.raf = 0; }
     const skyF = hj.eng === 'kk' && hj.sky && hj.map && hj.car && window.kakao; // 🛰 스카이뷰도 화면마다 이어 그림 (1초마다 툭툭 옮기지 않게)
@@ -12509,15 +12538,28 @@
     //   가속·감속 중에 1초마다 지도가 1~2m씩 튀었음 (시속 10km 차이 = 1.7m)
     const ahead = v => { const w = aheadW(v); let L = hj.ldD; if (L == null || now - (hj.ldT || 0) > 3000) L = w; else L += (w - L) * (1 - Math.exp(-Math.min(120, now - hj.ldT) / 700)); hj.ldD = L; hj.ldT = now; return L; };
     const hdL = v => Math.max(12, Math.min(40, v / 3.6 * 1.2)); // 방향을 볼 구간: 약 1.2초 갈 거리 (12~40m)
-    if (A.r && A.r === hj.r && A.s0 != null) {
-      s = A.s0 + (A.s1 - A.s0) * k;
-      if (k >= 1 && A.v > 3 && !hj.arrived && !hj.still) s = A.s1 + A.v / 3.6 * Math.min(1.5, (now - A.t0 - A.dur) / 1000); // GPS가 늦으면 속도로 조금 더 (1.5초까지)
-      s = Math.min(s, A.r.len); sv = Math.min(A.r.len, s + ahead(A.v));
+    const pd = hj.dp, dtf = Math.min(120, Math.max(0, now - ((pd && pd.t) || now)));
+    const df0 = (a, b) => Math.abs(((b - a) % 360 + 540) % 360 - 180);
+    if (A.r && A.r === hj.r && A.s1 != null) {
+      // (1210-313) 목표 = 카카오 위치(s1)에서 그 뒤 흐른 시간만큼 속도로 간 자리(3초까지). 그려진 차는 제 속도로 가면서 목표 쪽으로 0.6초에 걸쳐 따라붙음
+      //   예전: 위치 사이를 지난 간격 동안 이어 그리고 1.5초 뒤엔 멈춤 · 그려진 차가 앞이면 서서 기다림 · 많이 튀면 직선+조각 방향
+      //   → 위치가 늦거나 몰려 오면 차가 뒤로 처졌다가 앞으로 당겨지고, 방향이 좌우로 흔들렸음 (2026-12-11 고속도로 직선 ±30°)
+      const go = A.v > 3 && !hj.arrived && !hj.still;
+      const tgt = Math.min(A.r.len, A.s1 + (go ? A.v / 3.6 * Math.min(3, Math.max(0, now - A.t0) / 1000) : 0));
+      let cur = pd && pd.r === A.r && pd.s != null ? pd.s : A.s0 != null ? A.s0 : tgt;
+      if (tgt - cur > 300 || tgt - cur < -80) cur = tgt; // 너무 벌어졌으면 바로 그 자리로
+      const nat = cur + (go ? A.v / 3.6 * dtf / 1000 : 0);
+      s = Math.max(cur, Math.min(A.r.len, nat + (tgt - nat) * (1 - Math.exp(-dtf / 600)))); // 뒤로는 안 감 (앞이면 천천히 가며 기다림)
+      hj.lagM = tgt - s;
+      sv = Math.min(A.r.len, s + ahead(A.v));
       const a = hjAtSm(A.r, sv); lat = a.lat; lng = a.lng; want = hjHdAt(A.r, sv, hdL(A.v));
     } else {
-      lat = A.p0.lat + (A.p1.lat - A.p0.lat) * k; lng = A.p0.lng + (A.p1.lng - A.p0.lng) * k;
-      if (k >= 1 && A.r && A.r === hj.r && A.s1 != null && A.v > 3 && !hj.arrived && !hj.still) { s = Math.min(A.r.len, A.s1 + A.v / 3.6 * Math.min(1.5, (now - A.t0 - A.dur) / 1000)); sv = Math.min(A.r.len, s + ahead(A.v)); const a = hjAtSm(A.r, sv); lat = a.lat; lng = a.lng; want = hjHdAt(A.r, sv, hdL(A.v)); }
-      else if (A.r && A.s1 != null) s = A.s1;
+      lat = A.p0.lat + (A.p1.lat - A.p0.lat) * k; lng = A.p0.lng + (A.p1.lng - A.p0.lng) * k; hj.lagM = null;
+      // (1210-313) 경로 밖에서 천천히 갈 때 카카오 방향이 90° 넘게 확 바뀌면 2초 넘게 그대로일 때만 따름
+      //   (교차로·목적지 앞에서 위치가 옆 도로에 붙었다 떨어지며 화면이 빙글빙글 돌던 것 · 2026-12-11 수완 세영리첼 앞)
+      let v0 = 0; try { v0 = hjNowV() || 0; } catch {}
+      if (pd && v0 < 20 && df0(pd.hd, want) > 90) { if (!hj.hdJ || df0(hj.hdJ.w, want) > 45) hj.hdJ = { w: want, t: now }; if (now - hj.hdJ.t < 2000) want = pd.hd; }
+      else hj.hdJ = null;
     }
     const d = hj.dp || { lat: A.p1.lat, lng: A.p1.lng, hd: A.hd1, t: now }, dt = Math.min(120, Math.max(0, now - (d.t || now)));
     // 방향은 부드럽게 돌림 (화면 프레임 수와 상관없이 같은 빠르기). 경로 밖(GPS 방향만 1초마다 옴)은 더 천천히
@@ -12533,6 +12575,7 @@
     if (!hj.mbTr && df(hj.mbT, hd) > 5) hj.mbTr = true;
     if (hj.mbTr) { hj.mbT = hd; if (hj.hdRate < 0.8 && df(d.mb != null ? d.mb : hd, hd) < 1) hj.mbTr = false; }
     const mb = turn(d.mb != null ? d.mb : hd, hj.mbT, 380);
+    hjMvWatch(now, mb, want, sv != null, A.v);
     hj.dp = { lat, lng, hd, mb, s, sv, r: A.r, t: now };
     // 교차로·분기 가까이(시내 300m · 고속도로 1km 안)에서는 남은 거리·확대 화면을 0.25초마다 (평소엔 GPS마다 · 1초마다)
     if (sv != null && A.r === hj.r && !hj.arrived && !hj.picking && now - (hj.fpAt || 0) > 250) {
@@ -13752,7 +13795,10 @@
   window.addEventListener('hjknpos', e => {
     const m = e.detail; if (!m || !m.nav || !hj.on || !hj.knNav || !hj.r || hj.safe || hj.picking || hj.arrived) return;
     if (!isFinite(m.lat) || !isFinite(m.lng)) return;
-    const now = Date.now(); hj.knPosAt = now;
+    const now = Date.now();
+    const gp = hj.knPosAt ? now - hj.knPosAt : 0; // (1210-313) 카카오 위치가 늦게 옴 (화면이 켜져 있을 때만)
+    if (gp > 1800 && gp < 60000 && !document.hidden) hjMvLog('late', `카카오 위치 늦게 옴 ${(gp / 1000).toFixed(1)}초 · ${Math.round(m.v || 0)}km/h`);
+    hj.knPosAt = now;
     if (m.ok === false) { if (!hj.noGpsAt) hj.noGpsAt = now; } else hj.noGpsAt = 0; // (앱 3.4) 진짜 GPS가 없음 → 속도 빨간 대각선
     const f = { lat: m.lat, lng: m.lng, acc: 5, spd: m.v >= 0 ? m.v : null, hd: isFinite(m.hd) ? m.hd : null, t: now, kn: 1, s: m.s != null && isFinite(m.s) && m.s >= 0 ? +m.s : null };
     f.dev = f.spd;
@@ -13805,9 +13851,16 @@
     if (!b || b.d > 40) { const g = hjNear(r, x, y, 0, r.n); if (g && (!b || g.d < b.d)) b = g; }
     const lim = f.kn ? 40 : Math.max(30, Math.min(f.acc || 30, 50));
     hj.still = f.spd != null && f.spd < 3; // 서 있음 (그림을 속도로 앞당기지 않게)
-    if (b && b.d <= lim) {
+    // (1210-313) 카카오 안내 중: 경로선에서 40~80m로 한두 번 벗어난 것은 아직 경로 위로 봄 (경로 위·밖을 오가며 방향 기준이 바뀌어 화면이 흔들리던 것)
+    const near = b && (b.d <= lim || (f.kn && hj.off === 0 && (hj.offMiss || 0) < 2 && b.d <= 80));
+    if (near) {
+      hj.offMiss = b.d > lim ? (hj.offMiss || 0) + 1 : 0;
+      if (f.kn && hj.sR === r && hj.sL != null && b.s < hj.sL - 30) hjMvLog('back', `카카오 위치가 뒤로 ${Math.round(hj.sL - b.s)}m 튐 · ${Math.round(f.spd || 0)}km/h`);
+      hj.sR = r; hj.sL = b.s;
       hj.off = 0; hj.s = b.s; const a = hjAt(r, b.s); hj.pos = { lat: a.lat, lng: a.lng, hd: a.hd };
     } else {
+      if (f.kn && hj.off === 0) hjMvLog('off', `경로 밖으로 봄 · 경로선까지 ${b ? Math.round(b.d) + 'm' : '모름'} · 카카오 방향 ${f.hd != null && isFinite(f.hd) ? Math.round(f.hd) + '°' : '모름'} · 경로 방향 ${b ? Math.round(hjAt(r, b.s).hd) + '°' : '모름'} · ${Math.round(f.spd || 0)}km/h`);
+      hj.offMiss = 0;
       hj.off++;
       hj.pos = { lat: f.lat, lng: f.lng, hd: f.hd != null && isFinite(f.hd) ? f.hd : (hj.pos && hj.pos.hd) || 0, off: true };
     }
@@ -17971,7 +18024,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-312'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-313'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
