@@ -11371,6 +11371,19 @@
     if (hj.el) hj.el.classList.toggle('dark', on);
   }
   function hjDarkAll(force) { hjDarkApply(hj.ml, force); hjDarkApply(hj.jv && hj.jv.m, force); }
+  // (1210-310 · 앱 3.5) 다른 앱 위 안내 창: 켜기·끄기는 휴대폰이 기억 · [허용 화면 열기] = 휴대폰 설정의 "다른 앱 위에 표시"
+  if ($('#hjOvBox')) {
+    const A = () => window.__hjApp, box = $('#hjOvBox');
+    const paint = () => {
+      const o = A() && A().ov; box.hidden = !(A() && A().ovSet);
+      if (!o) return;
+      $$('#hjOvSeg [data-hjov]').forEach(b => b.classList.toggle('on', (b.dataset.hjov === '1') === o.on));
+      const pb = $('#hjOvPerm'); pb.textContent = o.perm ? '허용됨' : '허용 화면 열기'; pb.classList.toggle('ok', o.perm);
+    };
+    window.addEventListener('hjov', paint); paint();
+    $('#hjOvSeg').addEventListener('click', e => { const b = e.target.closest('[data-hjov]'); if (b && A() && A().ovSet) A().ovSet(b.dataset.hjov === '1'); });
+    $('#hjOvPerm').addEventListener('click', () => { if (A() && A().ovPerm) A().ovPerm(); });
+  }
   function hjDarkPaint() { $$('#hjDarkSeg [data-hjdark]').forEach(b => b.classList.toggle('on', b.dataset.hjdark === hj.darkSet)); }
   if ($('#hjDarkSeg')) {
     hjDarkPaint();
@@ -17946,7 +17959,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-309'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-310'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

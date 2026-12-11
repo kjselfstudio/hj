@@ -1757,6 +1757,7 @@
   .hj-spd.over { background: #e5484d; border-color: #ffd34d; animation: hjOver .8s infinite; }
   .hj-spd.over b, .hj-spd.over small { color: #fff; }
   /* (1210-309) GPS 없음(터널 등): 속도는 마지막 값에 멈춰 있음 → 빨간 대각선 */
+  #hjOvBox .navrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .hj-ovperm { padding: 8px 12px; border-radius: 10px; font-weight: 800; } .hj-ovperm.ok { opacity: .6; }
   .hj-spd.nogps::after { content: ''; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 5px; margin-left: -2.5px; border-radius: 3px; background: #e5484d; box-shadow: 0 0 0 1.5px #fff; transform: rotate(45deg); pointer-events: none; }
   @keyframes hjOver { 50% { box-shadow: 0 0 0 6px rgba(229,72,77,.45); } }
   .hj-lim { position: absolute; right: -10px; top: -12px; width: 30px; height: 30px; border-radius: 50%; background: #fff; border: 3px solid #e5484d; color: #111; font-style: normal; font-size: 12.5px; font-weight: 900; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
@@ -2959,7 +2960,11 @@
   <h3>🚗 내 차</h3>
   <div class="hj-carset"><div id="hjCarPv" class="hj-carpv"></div><div class="hj-carsel"><div class="seg hj-cart" id="hjCarT"></div><div class="seg hj-carc" id="hjCarC"></div></div></div>
   <p style="margin-top:8px;font-size:12px">지도 위 내 차 모양과 색이에요. 터널에서 위치를 계산 중일 때는 흐리게, 경로를 벗어나면 빨간 동그라미가 둘러져요.</p>
-  <h3>🔊 빙구네비 목소리</h3>
+  <div id="hjOvBox" hidden>
+  <h3>다른 앱 위 안내 창</h3>
+  <div class="navrow"><div class="seg" id="hjOvSeg"><button data-hjov="1">켜기</button><button data-hjov="0">끄기</button></div><button type="button" class="hj-ovperm" id="hjOvPerm">허용 화면 열기</button></div>
+  <p style="margin-top:8px;font-size:12px" id="hjOvNote">빙구네비로 길안내하는 중에 다른 앱을 열면, 그 위에 다음 안내(화살표·거리)를 작은 초록 창으로 띄워요. 바로 이어지는 회전이 있으면 두 줄로 보여요. 손가락으로 끌어 옮기고, 누르면 빙구네비로 돌아와요. 처음 한 번은 [허용 화면 열기]에서 빙구네비의 "다른 앱 위에 표시"를 켜 주세요.</p>
+  </div>  <h3>🔊 빙구네비 목소리</h3>
   <div class="navrow" style="align-items:flex-start"><span style="white-space:nowrap;padding-top:8px">목소리</span><div class="seg hj-vo" id="hjVoSeg"><button data-hjvo="" class="on">기본 (카카오)</button></div></div>
   <p id="hjVoNote" style="margin:4px 0 0 64px;font-size:12px"></p>
   <div class="navrow"><span style="white-space:nowrap">크기</span><div class="seg" id="hjVolSeg"><button data-hjvol="0.5">작게</button><button data-hjvol="0.8">보통</button><button data-hjvol="1">크게</button></div></div>
@@ -3222,6 +3227,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-309" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-310" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
