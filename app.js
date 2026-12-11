@@ -10029,9 +10029,9 @@
       if (k === 'qsx') { hjQsClose(); return; }
       if (k === 'end') hjAskEnd();
       else if (k === 'pkx') hjPickCancel();
-      else if (k === 'pksafe') { hj.prev = null; hj.dest = null; hjSafe(); } // 🛡 경로 고르기를 그만두고 안전운전으로
+      else if (k === 'pksafe') { hj.prev = null; hj.dest = null; if (!hjKvSafe()) hjSafe(); } // 🛡 경로 고르기를 그만두고 안전운전으로
       else if (k === 'pkdest') { hj.pkEdit = true; hjFindOpen(); } // ✏ 도착지 수정: 검색 창에서 고르면 그곳으로 경로 고르기를 다시
-      else if (k === 'safe') hjSafe();
+      else if (k === 'safe') { if (!hjKvSafe()) hjSafe(); } // (1210-312) 설정이 카카오면 카카오 안전운행 화면
       else if (k === 'exit') hjExitFind();
       else if (k === 'resume') { hj.ending = false; hjPaint(); }
       else if (k === 'find') { if (hj.find) hjFindClose(); else hjFindOpen(); }
@@ -10701,7 +10701,17 @@
     window.__hjApp.knView({ id: kn && kn.id && Date.now() - kr.R.t < 180000 ? kn.id : '', s: knPt(f, '현재 위치'), g: knPt(d, d.q || '목적지'), v, p: 'rec', a: '' });
     hjMsg('카카오내비 화면을 여는 중…', 4000);
   }
-  // (1210-272) 카카오내비를 끝내면 열었던 화면으로: 빙구네비(경로 고르기·안내 중)에서 열었으면 같은 목적지·경유지로 경로 고르기를 다시 띄움
+  // (1210-312 · 앱 3.8) 🛡 안전운전 화면 고르기: 설정이 '카카오 실시간'이면 경로 없이 카카오 화면(카카오 안전운행)을 엶
+  //   직접 켤 때만 (버튼 · 🎤 · 경로 고르기의 안전운전). 앱을 다시 열며 이어 가는 안전운전은 빙구네비 그대로 · 앱 3.7 이하면 빙구네비
+  const hjKvSafeOk = () => !!(window.__hjApp && window.__hjApp.v >= 10 && knViewOk());
+  function hjKvSafe() {
+    if (store.str('hj.sfKv', 'b') !== 'k' || !hjKvSafeOk()) return false;
+    hj.kvSafeAsk = true; // 끝나면 🧭 네비 검색 창으로 (빙구네비가 꺼져 있었어도)
+    window.__hjApp.knView({ safe: true });
+    hjMsg('카카오 안전운행 화면을 여는 중…', 4000); vcToast('카카오 안전운행 화면을 여는 중…');
+    return true;
+  }
+  // (1210-272 → 1210-311 바뀜: 이제는 늘 🧭 네비 검색 창으로) 카카오내비를 끝내면 열었던 화면으로: 빙구네비(경로 고르기·안내 중)에서 열었으면 같은 목적지·경유지로 경로 고르기를 다시 띄움
   //   (목적지 300m 안에서 끝냈으면 도착한 것으로 보고 안 띄움) · 안전운전(목적지 없음)이었으면 안전운전으로 · 지도 카드·휴게소 창은 그대로 남아 있음
   window.addEventListener('hjkn', e => {
     const m = e.detail; if (!m || m.t !== 'knView') return;
@@ -10710,20 +10720,12 @@
       hj.kvBack = hj.on ? (hj.dest ? { dest: hj.dest, vias: (hj.vias || []).slice() } : { safe: true, kn: !!(hj.safe && hj.sfOn), find: !!(osh.hj && oshShown()) || !hj.sfOn }) : null;
       if (hj.on) hjEnd(true);
     } else if (m.st === 'end') {
-      const b = hj.kvBack; hj.kvBack = null;
-      if (!b || hj.on) return;
-      if (b.safe) {
-        if (!b.find) { hjNavOpen(true); return; } // 안전운전 화면에서 열었음 → 안전운전으로
-        hjNavOpen(); // 네비 검색 창에서 열었음 → 검색 창으로 (안전운전 중이었으면 그대로 켬)
-        if (b.kn) { hjSafe(true, true); hj.menuOpen = false; hjFindOpen(); }
-        return;
-      }
-      const back = () => { if (hj.on) return; hjStart(b.dest); if (b.vias.length) { hj.vias = b.vias; hjViaSync(); } hjMsg('카카오내비를 끝냈어요 · 경로를 다시 골라 주세요', 4000); };
-      if (!navigator.geolocation) return back();
-      navigator.geolocation.getCurrentPosition(p => { if (kmBetween(p.coords.latitude, p.coords.longitude, b.dest.lat, b.dest.lng) * 1000 >= 300) back(); },
-        () => back(), { enableHighAccuracy: true, timeout: 4000, maximumAge: 15000 });
+      // (1210-311) 빙구네비의 나가기와 같게: 어디서 열었든 끝나면 🧭 네비 검색 창으로 (경로 고르기·안전운전으로 되돌리지 않음)
+      const b = hj.kvBack, s = hj.kvSafeAsk; hj.kvBack = null; hj.kvSafeAsk = false;
+      if ((!b && !s) || hj.on) return;
+      hjNavOpen();
     }
-    else if (m.st === 'err') { hj.kvBack = null; vcToast('카카오내비 화면을 열지 못했어요' + (m.err ? ' (' + String(m.err).slice(0, 40) + ')' : '')); }
+    else if (m.st === 'err') { hj.kvBack = null; hj.kvSafeAsk = false; vcToast('카카오내비 화면을 열지 못했어요' + (m.err ? ' (' + String(m.err).slice(0, 40) + ')' : '')); }
   });
   function knStop() { hj.knNav = false; hj.kg = null; hj.kgImg = null; hj.kgLn = null; hj.kgHp = null; hj.cits = null; hj.knViaW = null; if (knAp()) { window.__hjApp.knStop(); hjKn.on = 0; } }
   // (앱 2.3) 카카오가 알려 준 거리(m)를 지금 자리로 (받은 뒤 달린 만큼 뺌)
@@ -11371,6 +11373,13 @@
     if (hj.el) hj.el.classList.toggle('dark', on);
   }
   function hjDarkAll(force) { hjDarkApply(hj.ml, force); hjDarkApply(hj.jv && hj.jv.m, force); }
+  // (1210-312) 설정: 안전운전 화면 (빙구네비 / 카카오 실시간) · 앱 3.8부터 보임
+  if ($('#hjSfKvBox')) {
+    const box = $('#hjSfKvBox');
+    const paint = () => { box.hidden = !hjKvSafeOk(); const v = store.str('hj.sfKv', 'b'); $$('#hjSfKvSeg [data-hjsfkv]').forEach(b => b.classList.toggle('on', b.dataset.hjsfkv === v)); };
+    paint(); window.addEventListener('hjov', paint);
+    $('#hjSfKvSeg').addEventListener('click', e => { const b = e.target.closest('[data-hjsfkv]'); if (!b) return; store.set('hj.sfKv', b.dataset.hjsfkv); paint(); });
+  }
   // (1210-310 · 앱 3.5) 다른 앱 위 안내 창: 켜기·끄기는 휴대폰이 기억 · [허용 화면 열기] = 휴대폰 설정의 "다른 앱 위에 표시"
   if ($('#hjOvBox')) {
     const A = () => window.__hjApp, box = $('#hjOvBox');
@@ -15251,6 +15260,7 @@
     if (!dest || !isFinite(dest.lat) || !isFinite(dest.lng)) return;
     if (!knAp()) { vcToast(HJ_APPONLY); return; } // (앱 1.3) 길안내는 카카오내비 SDK로만
     if (!navigator.geolocation) { vcToast('이 기기에서는 위치를 쓸 수 없어요'); return; }
+    if (noFind && hjKvSafe()) return; // (1210-312) 🎤 "안전운전" · 위 메뉴 안전운전: 설정이 카카오면 카카오 안전운행 화면
     navNearEnd(); // 🧭 주변 찾기 중이었으면 카카오 지도를 닫고 그 전 화면으로
     if (tpShown()) tpClose(); // 🚏 정류장 카드·노선 상세에서 [빙구네비]를 눌렀으면 그 창은 닫음 (버튼 클릭은 문서가 먼저 가로채서 창까지 안 감)
     if (hj.on) hjEnd(true);
@@ -15275,6 +15285,7 @@
   function hjNavOpen(noFind) {
     if (!knAp()) { vcToast(HJ_APPONLY); return; }
     if (!navigator.geolocation) { vcToast('이 기기에서는 위치를 쓸 수 없어요'); return; }
+    if (noFind && hjKvSafe()) return; // (1210-312) 🎤 "안전운전" · 위 메뉴 안전운전: 설정이 카카오면 카카오 안전운행 화면
     navNearEnd(); // 🧭 주변 찾기 중이었으면 카카오 지도를 닫고 그 전 화면으로
     if (hj.on) { if (!noFind) hjFindOpen(); else if (!hj.r && !(hj.safe && hj.sfOn)) hjSafe(); return; }
     hjBuild();
@@ -17573,6 +17584,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   $('#oshSafe').addEventListener('click', () => {
     oshClose(); hj.menuOpen = false;
     if (!knAp()) { vcToast(HJ_APPONLY); return; }
+    if (hjKvSafe()) return; // (1210-312)
     if (hj.on) { if (!hj.safe || !hj.sfOn) hjSafe(); else hjMsg('🛡 안전운전 중이에요', 2000); } else hjNavOpen(true);
   });
   $('#oshQ').addEventListener('input', () => oshSearch());
@@ -17959,7 +17971,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-310'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-312'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
