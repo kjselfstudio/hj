@@ -1944,6 +1944,15 @@
     let items = body && body.items; items = items && (items.item || items);
     return items == null ? [] : isArr(items) ? items : [items];
   }
+  // (1210-320) 'xx': 지역 코드 없이 전국 고속도로 휴게소 충전기(C001)를 받아 이미 받는 지역(EV_ZONES) 것은 뺌. 9999줄이 넘으면 다음 쪽도
+  async function evGetXx(op, params, timeout, signal) {
+    let all = [];
+    for (let pg = 1; pg <= 4; pg++) {
+      const rows = await evGet(op, { numOfRows: 9999, pageNo: pg, kindDetail: 'C001', ...params }, { timeout, signal });
+      all = all.concat(rows); if (rows.length < 9999) break;
+    }
+    return all.filter(r => r && !EV_ZONES.includes(String(r.zcode || '')));
+  }
   const hintOf = addr => { const m = /([가-힣0-9~]+)고속(?:국)?도로/.exec(addr || ''); return m ? m[1] : ''; };
   function regionFromRows(rows, t) {
     const stations = new Map();
@@ -1980,9 +1989,10 @@
     }
     return shared(`evr:${z}${force ? ':force' : ''}`, sig => evQueue.run(async () => {
       ev.busyZ.add(z); evAgeText();
-      let rows; try { rows = await evGet('getChargerInfo', { numOfRows: 9999, zcode: z, kindDetail: 'C001' }, { timeout: 30000, signal: sig }); }
+      let rows; try { rows = z === 'xx' ? await evGetXx('getChargerInfo', {}, 40000, sig) : await evGet('getChargerInfo', { numOfRows: 9999, zcode: z, kindDetail: 'C001' }, { timeout: 30000, signal: sig }); }
       finally { ev.busyZ.delete(z); setTimeout(evAgeText); }
       const reg = regionFromRows(rows, Date.now());
+      if (z === 'xx') reg.stations.forEach(st => { st.z = 'xx'; }); // 상태 받기도 'xx'로 한 번에
       // 안전장치: 10% 넘게 줄었으면 원래 목록(1시간 뒤 다시), 빠진 충전소는 서로 다른 날 3번 연속 빠질 때까지 남김 (listGuard)
       //   남겨 둔 충전소는 지금 상태를 모르므로 충전기 상태를 '확인 안 됨'으로
       let prev = ev.regions[z];
@@ -2011,7 +2021,7 @@
     const asked = Date.now();
     return shared(`evs:${z}`, sig => evQueue.run(async () => {
       ev.busyZ.add(z); evAgeText();
-      let rows; try { rows = await evGet('getChargerStatus', { numOfRows: 9999, zcode: z, period, kindDetail: 'C001' }, { timeout: 10000, signal: sig }); }
+      let rows; try { rows = z === 'xx' ? await evGetXx('getChargerStatus', { period }, 15000, sig) : await evGet('getChargerStatus', { numOfRows: 9999, zcode: z, period, kindDetail: 'C001' }, { timeout: 10000, signal: sig }); }
       finally { ev.busyZ.delete(z); setTimeout(evAgeText); }
       if (ev.regions[z] !== reg) return ev.regions[z]; // 그사이 전체 목록을 새로 받았으면 예전 목록으로 덮어쓰지 않음
       let unknown = false;
@@ -2036,6 +2046,7 @@
       if (reg) reg.stations.forEach(st => out.push(st));
       else EV_STATIONS.forEach(a => { if (a[5] === z) out.push({ statId: a[0], name: a[1], lat: a[2], lng: a[3], hint: a[4], z: a[5], busiNm: '', chargers: null }); });
     }
+    if (ev.regions.xx) ev.regions.xx.stations.forEach(st => out.push(st)); // (1210-320) 그 밖 지역(부산·경남·경북·강원 등) 고속도로 휴게소 충전소: 네비가 그쪽으로 갈 때 받음
     return out;
   }
   const roadOk = (hint, s) => {
@@ -2565,7 +2576,7 @@
     shownCards.evAll = all;
     return all;
   }
-  const EV_ZONE_NAME = { '11': '서울', '28': '인천', '41': '경기', '44': '충남', '43': '충북', '30': '대전', '36': '세종', '52': '전북', '12': '전남광주' };
+  const EV_ZONE_NAME = { xx: '그 밖 지역 고속도로', '11': '서울', '28': '인천', '41': '경기', '44': '충남', '43': '충북', '30': '대전', '36': '세종', '52': '전북', '12': '전남광주' };
   function evAgeText() {
     const el = $('#evAge'); if (!el) return;
     const zs = evZonesOf([...(shownCards.evAll || shownCards.evList), ...shownCards.evFavs]);
@@ -10246,7 +10257,9 @@
         if (y) { if (x.name.length > y.name.length) Object.assign(y, { name: x.name, raw: x.raw, key: x.key }); continue; }
         out.push(x);
       }
+      hjRestMore(r, out); // (1210-320) 빙구네비 자료가 없는 길: 도로공사 전국 휴게소 + 카카오맵 고속도로휴게소(민자)
     } else if (cat === 'ev') {
+      if (!ev.regions.xx && hjRouteFar(r)) hjEvXxLoad(); // (1210-320) 그 밖 지역 고속도로 휴게소 충전소
       const rests = hjPoiList('rest'), by = new Map();
       // (1210-275) 휴게소 충전소 방향: 같은 휴게소(내 경로의 휴게소 rx, 없으면 이름)에 이름 방향이 둘 이상이면(백양사 천안·순천, 여산(순천)·익산미륵사지(천안))
       //   충전소 하나하나를 경로선 오른쪽인지 보지 않고, 방향끼리 견줘서 더 오른쪽에 있는 쪽이 내 방향
@@ -10284,6 +10297,202 @@
     out.sort((a, b) => a.s - b.s);
     return r.poi[cat] = out;
   }
+  // =====================================================================
+  // (1210-320) 빙구네비 휴게소 자료(REST_NODES: 서울·인천·수원 ↔ 광주 길)가 없는 길의 앞쪽 휴게소·충전소
+  //   ① 도로공사 휴게소 목록(전국 · 휴게소 탭이 일주일에 한 번 받는 것) ② 카카오맵 '휴게소'(민자 휴게소 등 도로공사 목록에 없는 곳 · 칸마다 30일 저장)
+  //   내 방향 고르기 (같은 휴게소 = 이름이 같고 3km 안):
+  //     방향 이름(부산 · 서울방향)이 둘 이상 → 경로선 오른쪽에 더 가까운 쪽 (우리나라는 오른쪽 통행)
+  //     방향 이름이 하나뿐 → 경로선 오른쪽(왼쪽 20m 안까지)일 때만 · 방향 이름이 없으면 양방향 휴게소로 넣음
+  //   + 그 자리 길이 고속도로여야 하고, 휴게소 노선 이름을 알면 그 자리 길 이름과 같아야 (가로지르는 다른 고속도로 휴게소를 빼려고)
+  //   빙구네비 자료가 15km 안에 있는 곳은 예전 그대로 (서울–광주 길은 바뀌지 않음)
+  //   주유 브랜드·LPG·편의점: 도로공사 주유소 자료 → 없으면 카카오맵에서 그 휴게소 둘레(내 방향 쪽, 이름에 '휴게소'가 든 곳)
+  const HJ_RX_COVER = 15000;
+  const hjXy = (r, i) => ({ lat: r.xy[i][1] / r.ky, lng: r.xy[i][0] / r.kx });
+  function hjRxCovered(lat, lng) { for (const w of hjRests()) if (w.kind === 'r' && kmBetween(w.lat, w.lng, lat, lng) * 1000 < HJ_RX_COVER) return true; return false; }
+  const hjSideM = (r, i, lat, lng) => { const a = r.xy[i], b = r.xy[i + 1] || a, ux = b[0] - a[0], uy = b[1] - a[1], L = Math.hypot(ux, uy) || 1; return (ux * (lat * r.ky - a[1]) - uy * (lng * r.kx - a[0])) / L; }; // 음수 = 오른쪽 (m)
+  const hjRoadKey = n => String(n || '').replace(/\s/g, '').replace(/^\(?고속도로\)?/, '').replace(/\(.*\)$/, '').replace(/(고속도로|고속국도|선)$/, '').slice(0, 2);
+  function hjPoiReset() { if (hj.r && hj.r.poi) { hj.r.poi.rest = null; hj.r.poi.ev = null; } hj.poiKey = null; try { hjPaint(); } catch {} if (mapSheet.rest) try { mapSheet.rest(); } catch {} }
+  let hjFrAsk = 0;
+  function hjFoodRestsLoad() { if (Date.now() - hjFrAsk < 60000) return; hjFrAsk = Date.now(); foodLoadRests().then(hjPoiReset, () => {}); }
+  function hjRestMore(r, out) {
+    const items = [];
+    if (food.rests) { for (const rest of food.rests) if (/휴게소/.test(rest.name) && finite(+rest.y) && finite(+rest.x)) items.push({ name: rest.name, lat: +rest.y, lng: +rest.x, road: rest.road, rest }); }
+    else hjFoodRestsLoad();
+    for (const p of hjKkRests(r)) items.push({ name: p.n, lat: p.y, lng: p.x, road: '', kp: p });
+    const cands = [];
+    for (const it of items) {
+      const o = hjSnap(r, it.lat, it.lng, 400); if (!o) continue;
+      if (hjRxCovered(it.lat, it.lng)) continue;
+      const rn = hjRdName(r, o.s);
+      if (rn && !/고속도로|도시고속|자동차전용/.test(rn)) continue;
+      if (rn && it.road && hjRoadKey(rn) !== hjRoadKey(it.road)) continue;
+      const base = facKey(hjRestBase(it.name)).replace(/휴게소.*$/, '');
+      if (base.length < 2) continue;
+      cands.push({ ...it, s: o.s, side: hjSideM(r, o.i, it.lat, it.lng), dir: hjDirOf(it.name), base, src: it.rest ? 'd' : 'k' });
+    }
+    const groups = [];
+    for (const c of cands) { const g = groups.find(g => g.base === c.base && g.src === c.src && Math.abs(g.s - c.s) < 3000); if (g) g.l.push(c); else groups.push({ base: c.base, src: c.src, s: c.s, l: [c] }); }
+    const avg = a => a.reduce((t, c) => t + c.side, 0) / a.length, picks = [];
+    for (const g of groups) {
+      const by = new Map(); for (const c of g.l) { const a = by.get(c.dir) || []; a.push(c); by.set(c.dir, a); }
+      const named = [...by.keys()].filter(Boolean);
+      let pick = null;
+      if (named.length >= 2) { let bv = Infinity; for (const d of named) { const v = avg(by.get(d)); if (v < bv) { bv = v; pick = by.get(d); } } if (bv > 60) pick = null; }
+      else if (named.length === 1) { const a = by.get(named[0]); if (avg(a) < 20) pick = a; }
+      else pick = by.get('') || null;
+      if (pick && pick.length) picks.push(pick.reduce((b, x) => Math.abs(x.side) < Math.abs(b.side) ? x : b));
+    }
+    picks.sort((a, b) => (a.src === 'd' ? 0 : 1) - (b.src === 'd' ? 0 : 1)); // 도로공사 먼저, 카카오는 도로공사에 없는 곳만
+    const bk = x => (x.base2 || facKey(hjRestBase(x.name || '')).replace(/휴게소.*$/, '')).slice(0, 2);
+    for (const c of picks) {
+      if (out.some(x => Math.abs(x.s - c.s) < 700 || (Math.abs(x.s - c.s) < 2500 && bk(x) === c.base.slice(0, 2)))) continue;
+      out.push({ k: 'rest', key: c.rest ? 'd:' + c.rest.code : 'k:' + c.kp.id, name: c.base + '휴게소', raw: c.name, s: c.s, lat: c.lat, lng: c.lng, rest: c.rest || null, kp: c.kp || null, dirName: c.dir, base2: c.base });
+    }
+  }
+  // 카카오맵 '휴게소' 찾기: 경로가 빙구네비 자료 밖을 지나는 칸(약 16km)마다 한 번 · 30일 저장 ('hj.kkRest')
+  const HJ_KC_LAT = 0.15, HJ_KC_LNG = 0.18, HJ_KC_TTL = 30 * 864e5;
+  const hjKc = { mem: null, busy: new Set(), fail: new Map() };
+  const hjKcStore = () => hjKc.mem || (hjKc.mem = store.get('hj.kkRest', {}, isObj));
+  function hjKkRests(r) {
+    const S = hjKcStore(), now = Date.now(), cells = new Set(), out = [], need = [];
+    const step = Math.max(1, Math.round(3000 / Math.max(1, (r.len || 1) / Math.max(1, r.xy.length))));
+    for (let i = 0; i < r.xy.length; i += step) { const p = hjXy(r, i); if (!hjRxCovered(p.lat, p.lng)) cells.add(Math.floor(p.lat / HJ_KC_LAT) + '_' + Math.floor(p.lng / HJ_KC_LNG)); }
+    for (const c of cells) { const e = S[c]; if (e && isArr(e.l) && now - e.t < HJ_KC_TTL) e.l.forEach(a => out.push({ id: a[0], n: a[1], y: a[2], x: a[3] })); else need.push(c); }
+    if (need.length) hjKcFetch(need);
+    return out;
+  }
+  async function hjKcFetch(cells) {
+    const H = { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } };
+    let got = false;
+    for (const c of cells) {
+      if (hjKc.busy.has(c) || Date.now() - (hjKc.fail.get(c) || 0) < 600000) continue;
+      hjKc.busy.add(c);
+      try {
+        const [cy, cx] = c.split('_').map(Number), y = (cy + 0.5) * HJ_KC_LAT, x = (cx + 0.5) * HJ_KC_LNG, l = [];
+        for (let pg = 1; pg <= 3; pg++) {
+          const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent('휴게소')}&x=${x.toFixed(5)}&y=${y.toFixed(5)}&radius=13000&size=15&page=${pg}`, H, 8000);
+          if (!r.ok || !j || !isArr(j.documents)) throw new Error('카카오 ' + r.status);
+          for (const d of j.documents) {
+            const n = String(d.place_name || '');
+            if (/휴게소/.test(d.category_name || '') && /휴게소/.test(n) && !/졸음|쉼터/.test(n) && !/(주유소|충전소|주차장|화장실|점)$/.test(n)) l.push([String(d.id), n, +(+d.y).toFixed(5), +(+d.x).toFixed(5)]);
+          }
+          if (!j.meta || j.meta.is_end) break;
+        }
+        const S = hjKcStore(); S[c] = { t: Date.now(), l };
+        const ks = Object.keys(S); if (ks.length > 200) ks.sort((a, b) => S[a].t - S[b].t).slice(0, ks.length - 200).forEach(k => delete S[k]);
+        store.set('hj.kkRest', S); got = true;
+      } catch { hjKc.fail.set(c, Date.now()); }
+      finally { hjKc.busy.delete(c); }
+    }
+    if (got) hjPoiReset();
+  }
+  // 카카오맵에서 그 휴게소의 주유소(브랜드) · LPG · 편의점: 내 방향 쪽 + 이름에 '휴게소'나 휴게소 이름이 든 곳만 · 30일 저장 ('hj.kkInfo')
+  const hjKi = { mem: null, busy: new Set(), fail: new Map() };
+  const hjKiKey = x => (+x.lat).toFixed(4) + ',' + (+x.lng).toFixed(4);
+  function hjKkInfo(x) {
+    if (!hjKi.mem) hjKi.mem = store.get('hj.kkInfo', {}, isObj);
+    const k = hjKiKey(x), e = hjKi.mem[k];
+    if (e && Date.now() - e.t < HJ_KC_TTL) return e;
+    if (!hjKi.busy.has(k) && hj.r && Date.now() - (hjKi.fail.get(k) || 0) > 600000) hjKiFetch(x, k, hj.r);
+    return null;
+  }
+  async function hjKiFetch(x, k, r) {
+    hjKi.busy.add(k);
+    try {
+      const H = { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } };
+      const near = async (code, R) => { const { r: rs, j } = await fetchJson(`https://dapi.kakao.com/v2/local/search/category.json?category_group_code=${code}&x=${(+x.lng).toFixed(6)}&y=${(+x.lat).toFixed(6)}&radius=${R}&sort=distance&size=15`, H, 8000); if (!rs.ok || !j || !isArr(j.documents)) throw new Error('카카오'); return j.documents; };
+      const b = x.base2 || facKey(hjRestBase(x.name || '')).replace(/휴게소.*$/, '');
+      const mine = d => {
+        const n = String(d.place_name || ''); if (!(/휴게소/.test(n) || (b.length >= 2 && n.includes(b)))) return false;
+        const dn = hjDirOf(n); if (dn && x.dirName && dn !== x.dirName) return false; // 이름의 방향이 다르면 건너편
+        const o = hjSnap(r, +d.y, +d.x, 900); return !o || hjSideM(r, o.i, +d.y, +d.x) < 25;
+      };
+      const [ol, cs] = await Promise.all([near('OL7', 700), near('CS2', 500)]);
+      const isL = d => /LPG|가스/i.test(String(d.category_name || '') + String(d.place_name || ''));
+      const gas = ol.filter(mine), oil = gas.find(d => !isL(d)), lpg = gas.find(isL), cvs = cs.filter(mine)[0];
+      const oc = oil ? hjOilCode(oil.place_name) : '';
+      const e = { t: Date.now(), oil: oil ? (oc ? HJ_OIL[oc][1] : '') : null, lpg: lpg ? 'LPG' : '', cvs: cvs ? ((/GS25|CU|세븐일레븐|이마트24|미니스톱|씨스페이스/i.exec(cvs.place_name) || [String(cvs.place_name).split(' ')[0]])[0]) : '' };
+      hjKi.mem[k] = e;
+      const ks = Object.keys(hjKi.mem); if (ks.length > 400) ks.sort((a, c) => hjKi.mem[a].t - hjKi.mem[c].t).slice(0, ks.length - 400).forEach(z => delete hjKi.mem[z]);
+      store.set('hj.kkInfo', hjKi.mem);
+      x.oil = undefined; hj.poiKey = null; try { hjPaint(); } catch {} if (mapSheet.rest) try { mapSheet.rest(); } catch {}
+    } catch { hjKi.fail.set(k, Date.now()); }
+    finally { hjKi.busy.delete(k); }
+  }
+  // 주유 로고·LPG (전국 휴게소): 도로공사 주유소 자료 → rest-info.js 카카오 정보 → 카카오맵에서 찾기
+  function hjRestOilX(x) {
+    if (x.oil !== undefined) return x.oil;
+    const fs = food.fac.fuel && food.fac.fuel.data;
+    if (!fs && Date.now() - hjFuelAsk > 600000) { hjFuelAsk = Date.now(); Promise.allSettled([facLoadPart('fuel'), facLoadPart('lpg')]).then(() => { hj.poiKey = null; hjPaint(); }); }
+    let co = null, lp = false;
+    if (x.rest && fs) {
+      const fu = fuelOf(x.rest); if (fu) { co = HJ_OIL[fu[0]] ? fu[0] : hjOilCode(OIL_CO[fu[0]] || fu[0]); lp = !!fu[3]; }
+      if (lpgOf(x.rest) != null) lp = true;
+      const pi = privInfo(x.rest); if (pi && co == null && pi.oil != null) co = hjOilCode(pi.oil); if (pi && pi.lpg) lp = true;
+    }
+    let done = !!(x.rest && fs && (co != null || lp));
+    if (!done && (fs || !x.rest)) { const k = hjKkInfo(x); if (k) { if (k.oil != null) co = hjOilCode(k.oil); lp = lp || !!k.lpg; done = true; } }
+    const v = co == null && !lp ? null : { co, lpg: lp };
+    if (done) x.oil = v;
+    return v;
+  }
+  // 전국 휴게소를 누르면: 충전기 · 메뉴 · 편의시설(도로공사) 또는 카카오맵 정보 + 남은 거리 · 길찾기
+  function hjRestSheetX(x) {
+    mapSheetClose(true);
+    const el = document.createElement('div'); el.className = 'map-sheet wx-sheet rest-sheet';
+    const dn = x.dirName || hjDirOf(x.raw || ''), rest = x.rest;
+    const evg = () => { try { return hjPoiList('ev').find(g => g.key === 'e:r:' + x.key) || null; } catch { return null; } };
+    const paint = () => {
+      if (mapSheet.el !== el) return;
+      const parts = [], g = evg();
+      if (g) {
+        const s = cardStats({ stations: g.sts }, { noFilter: true });
+        parts.push(`<div class="rs-sec"><div class="rs-h">⚡ 전기차 충전 ${s.hasData ? `<span class="rs-free ${s.free ? '' : 'zero'}">사용 가능 ${s.free} / ${s.all}</span>` : ''}</div><div class="tiers rs-tiers">${s.hasData ? tiersHtml(s) : '<span class="none">충전기 상태 받는 중…</span>'}</div></div>`);
+      }
+      const kkPart = why => { const k = hjKkInfo(x); return k && (k.oil != null || k.lpg || k.cvs) ? `<div class="rs-facs">${privFacHtml(k, '')}</div><div class="rs-note"><b class="noinfo-tag kk">카카오맵 정보</b> ${why}</div>` : `<div class="rs-none">${k ? '<b class="noinfo-tag">정보 없음</b><br>' : '카카오맵에서 찾는 중…<br>'}${why}</div>`; };
+      if (!rest) parts.push(kkPart('도로공사 자료에 없는 휴게소(민자 등)라 메뉴·가격은 알 수 없어요.'));
+      else if (!food.rests) parts.push('<div class="rs-none">휴게소 정보 불러오는 중…</div>');
+      else {
+        const ni = restNoInfo(rest), pi = privInfo(rest);
+        if (ni) parts.push(pi ? `<div class="rs-facs">${privFacHtml(pi, '')}</div><div class="rs-note"><b class="noinfo-tag kk">카카오맵 정보</b> 도로공사 자료에 이 휴게소의 메뉴·편의시설이 비어 있어요.</div>` : kkPart('도로공사 자료에 이 휴게소의 메뉴·편의시설이 비어 있어요.'));
+        else {
+          const pick = foodPick(rest), m = food.menus[rest.code], fh = facHtml(rest);
+          if (pick) parts.push(`<div class="rs-pick ${pick[4]}">${pick[4] === 'hot' ? '🔥 맛집' : '👍 추천'} · ${esc(pick[2])}</div>`);
+          if (fh) parts.push(`<div class="rs-facs">${fh}</div>`);
+          const ms = foodMenuState(rest.code);
+          if (ms === 'load') parts.push('<div class="rs-none">메뉴 불러오는 중…</div>');
+          else if (ms === 'fail') parts.push('<div class="rs-none">메뉴 정보를 받지 못했어요</div>');
+          else if (ms === 'empty') parts.push('<div class="rs-none">등록된 메뉴가 없어요</div>');
+          else {
+            const score = it => (pick && it[0].replace(/\s/g, '').includes(pick[1]) ? 50 : 0) + (it[2].includes('B') ? 8 : 0) + (it[2].includes('R') ? 4 : 0) + (it[2].includes('P') ? 2 : 0);
+            parts.push(`<div class="fms rs-menus">${m.items.slice().sort((a, b) => score(b) - score(a) || b[1] - a[1]).slice(0, 4).map(it => menuRow(it, pick)).join('')}</div>`);
+          }
+        }
+      }
+      parts.push(`<div class="rs-note">${hjDistTxt(Math.max(0, x.s - hj.s))} 앞 · ${hjEtaAt(x.s)} 도착 예상</div>`);
+      if (finite(+x.lat) && finite(+x.lng)) parts.push(destLinksHtml({ q: `${x.name}${dn ? `(${dn}방향)` : ''}`, lat: +x.lat, lng: +x.lng }));
+      const rf = !!rest && isFoodFav(rest.code);
+      el.innerHTML = `<div class="ms-head"><b>${esc(x.name)} ${dn ? `<small class="rs-dir">${esc(dn)} 방향</small>` : ''}</b>${rest ? `<button class="ms-star ${rf ? 'on' : ''}" data-rsfav title="휴게소 즐겨찾기">${rf ? '★' : '☆'}</button>` : ''}<button class="ms-x" title="닫기">✕</button></div><div class="rs-body">${parts.join('')}</div>`;
+    };
+    el.addEventListener('click', e => {
+      if (e.target.closest('.ms-x')) { mapSheetClose(); return; }
+      if (e.target.closest('[data-rsfav]') && rest) { toggleFoodFav(rest); paint(); favToast(isFoodFav(rest.code)); }
+    });
+    sheetHost().appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.rest = paint; histOverlay();
+    paint();
+    if (rest) Promise.allSettled([foodLoadRests(), foodLoadFac()]).then(() => { paint(); if (!isPrivCode(rest.code)) foodLoadMenu(rest.code).then(paint, paint); });
+    const g = evg(); if (g && ev.key) Promise.allSettled([...new Set(g.sts.map(s => s.z).filter(Boolean))].map(z => evPollRegion(z))).then(paint);
+  }
+  // 받는 지역(EV_ZONES) 밖으로 가는 경로면 전국 고속도로 휴게소 충전소('xx')를 받음 (하루 한 번 · 폰에 저장)
+  function hjRouteFar(r) {
+    if (r.far != null) return r.far;
+    const step = Math.max(1, Math.floor(r.xy.length / 300));
+    for (let i = 0; i < r.xy.length; i += step) { const p = hjXy(r, i); if (p.lng > 127.6 && !(p.lat < 35.25 && p.lng < 127.85)) return r.far = true; }
+    return r.far = false;
+  }
+  let hjXxAsk = 0;
+  function hjEvXxLoad() { if (!ev.key || Date.now() - hjXxAsk < 120000) return; hjXxAsk = Date.now(); evLoadRegion('xx').then(hjPoiReset, () => {}); }
+
   // ---------- 🚨 단속카메라: 카카오내비 SDK (1210-270 · 경찰청 자료 cam-data.js는 걷어냄) ----------
   //   경로 선 가까이(고속도로 40m · 일반 25m) + 오른쪽(내 방향)인 카메라만. 구간단속은 시작 뒤 구간 길이쯤에 끝이 있어야 내 방향
   //   설정 '🚨 빙구네비 단속카메라': 0 끔 · 1 화면만 · 2 음성까지(처음 값)
@@ -10752,7 +10961,7 @@
   function hjRestAhead() {
     const base = hjPoiList('rest'), ks = hjKnSa();
     if (!ks || !ks.length) return base;
-    const out = base.map(x => { const k = ks.find(y => (y.name === x.name || y.name.startsWith(x.name.replace(/휴게소$/, '')) || x.name.startsWith(y.name.replace(/휴게소$/, ''))) && Math.abs(y.s - x.s) < 3000); return k ? Object.assign(k, { s: k.s, key: x.key, name: x.name }) : x; });
+    const out = base.map(x => { const k = ks.find(y => (y.name === x.name || y.name.startsWith(x.name.replace(/휴게소$/, '')) || x.name.startsWith(y.name.replace(/휴게소$/, ''))) && Math.abs(y.s - x.s) < 3000); return k ? Object.assign(k, { s: k.s, key: x.key, name: x.name, oil: k.rest === x.rest ? k.oil : undefined, rest: x.rest, kp: x.kp, dirName: x.dirName, base2: x.base2, ...(x.rest || x.kp ? { raw: x.raw, lat: x.lat, lng: x.lng } : {}) }) : x; });
     for (const y of ks) if (!out.includes(y) && !base.some(x => Math.abs(x.s - y.s) < 1500)) out.push(y); // 빙구네비 자료에 없는 곳
     return out.sort((a, b) => a.s - b.s);
   }
@@ -11123,6 +11332,7 @@
     return best;
   }
   function hjRestOil(x) {
+    if (x.rest || x.kp) return hjRestOilX(x); // (1210-320) 전국 휴게소
     if (x.oil !== undefined) return x.oil;
     const fs = food.fac.fuel && food.fac.fuel.data;
     if (!fs && Date.now() - hjFuelAsk > 600000) { hjFuelAsk = Date.now(); Promise.allSettled([facLoadPart('fuel'), facLoadPart('lpg')]).then(() => { hj.poiKey = null; hjPaint(); }); }
@@ -11172,7 +11382,7 @@
       // 📷 CCTV 목록: 거의 다 온 것은 목록에서 뺌 (고속도로 500m · 일반도로 100m 안). 지도 아이콘은 그대로
       const lst = hj.cat === 'cctv' ? ahead.filter(x => x.s - hj.s > (hjHwAt(r, x.s) ? 500 : 100)) : ahead;
       // (1210-275) 목록은 목적지까지 앞에 있는 것 모두 (끌어서 봄). 전에는 40km 넘으면 앞 3개만이라 끌어도 더 안 나왔음
-      rows = lst.slice(0, hj.cat === 'cctv' ? 30 : 40);
+      rows = hj.cat === 'cctv' ? lst : lst.slice(0, 40); // (1210-320) CCTV는 목적지까지 전부 (예전엔 30개)
       if (hjOnHw()) { vis = 4; rows = rows.concat(hjExits().filter(x => x.s > hj.s + 20 && x.s - hj.s < 40000).slice(0, 6)).sort((a, b) => a.s - b.s); }
     }
     hj.poiNow = rows.concat(pins.filter(p => !rows.includes(p)));
@@ -11235,6 +11445,7 @@
       return;
     }
     if (x.k === 'ic' || x.k === 'toll') { mapOnIc(x.name, x.lat, x.lng); return; }
+    if (x.k === 'rest' && (x.rest || x.kp)) { hjRestSheetX(x); return; } // (1210-320) 전국 휴게소
     // 휴게소(또는 휴게소 충전소): 앱 지도의 휴게소 창이 있으면 그것 (메뉴·편의시설·충전기)
     const want = x.k === 'rest' ? x.name : x.hw ? hjRestBase(x.name.replace(/\s*(전기차)?\s*충전소$/, '')) : '';
     if (want) {
@@ -18037,7 +18248,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-317'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-321'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -20427,7 +20638,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const list = memoAll().sort((a, b) => (b.at || 0) - (a.at || 0));
     $('#memoList').innerHTML = list.length ? list.map(m => {
       const first = String(m.b || '').split('\n').map(s => s.trim()).find(Boolean) || '';
-      return `<button class="memo-it" data-mid="${esc(m.id)}"><b>${esc(m.t || first || '제목 없음')}</b>${first && m.t ? `<span>${esc(first)}</span>` : ''}<small>${memoWhen(m.at || 0)}</small></button>`;
+      const al = maOf(m.id); // (1210-318) 알람 걸린 메모: 노란 종 + 시각
+      return `<button class="memo-it" data-mid="${esc(m.id)}"><b>${esc(m.t || first || '제목 없음')}</b>${first && m.t ? `<span>${esc(first)}</span>` : ''}${al ? `<em class="memo-alx">${MA_BELL}${al.n ? '다시 울림 ' : ''}${maLabel(al.at)}</em>` : ''}<small>${memoWhen(m.at || 0)}</small></button>`;
     }).join('') : '<div class="memo-empty">아직 메모가 없어요.<br>위 <b>＋ 새 메모</b>를 눌러 써 보세요.</div>';
   }
   // 메모 쓰기 열기: id가 있으면 그 메모, 없으면 새 메모 (pre: OCR에서 넘긴 제목·내용 · 저장은 사용자가 누를 때)
@@ -20440,6 +20652,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     $('#memoEdT').textContent = m ? '메모 고치기' : '새 메모';
     $('#memoDel').hidden = !m;
     $('#memoAt').textContent = m ? `${memoWhen(m.at || 0)} 저장` : '';
+    $('#maPick').hidden = true; maPaint(); // (1210-318) 메모 알람
     etcShow('ed');
     if (!m && !pre) setTimeout(() => $('#memoT').focus(), 50);
   }
@@ -20453,6 +20666,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else { memo.id = 'm' + now.toString(36) + Math.random().toString(36).slice(2, 6); list.push({ id: memo.id, t, b, at: now, c: now }); }
     memoSave(list);
     memo.t0 = $('#memoT').value; memo.b0 = $('#memoB').value;
+    maRetext(memo.id, t, b); // (1210-318) 알람이 걸려 있으면 알림에 나올 제목·내용도 새로
     return true;
   }
   // 쓰기 화면 → 목록 (고친 것이 있으면 물어봄). true면 닫힘
@@ -20467,9 +20681,12 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (a === 'back') etcShow('list');
     else if (a === 'new') memoEdit(null);
     else if (a === 'close') memoClose();
+    else if (a === 'alarm') maOpen(); // (1210-318)
+    else if (a === 'cfg') maCfgOpen(); // (1210-319)
     else if (a === 'save') { if (memoStore()) { etcShow('memo'); memoMsg('저장했어요'); } }
     else if (a === 'del' && memo.id) {
       if (!(await appAsk({ title: '이 메모를 지울까요?', text: '지운 메모는 되살릴 수 없어요.', yes: '지우기', no: '그대로 두기', danger: true }))) return;
+      maOff(memo.id); // (1210-318) 지운 메모의 알람도 끔
       memoSave(memoAll().filter(x => x.id !== memo.id)); memo.id = null; memo.t0 = memo.b0 = '';
       etcShow('memo'); memoMsg('지웠어요');
     }
@@ -20477,6 +20694,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // 휴대폰 뒤로 가기: 메모 쓰기 → 메모 목록 → 기타 목록 → (그다음은 메인 화면)
   function etcBack() {
     if (state.mode !== 'etc' || etcView === 'list') return false;
+    if (etcView === 'memo' && !$('#maCfg').hidden) { maCfgClose(); return true; } // (1210-319) 알람 설정 먼저 닫음
+    if (etcView === 'ed' && !$('#maPick').hidden) { $('#maPick').hidden = true; return true; } // (1210-318) 알람 고르기 먼저 닫음
     if (etcView === 'ed') memoClose(); else etcShow('list');
     return true;
   }
@@ -20490,6 +20709,136 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     memoEdit(null, { t, b });
   });
 
+  // ---------- ⏰ 메모 알람 (1210-318 · 앱 4.1): 시각은 앱(AlarmManager)이 들고 울림. 웹은 맞추기·끄기와 보여 주기만 ----------
+  //   __hjApp.maSet({id, at, t, b}) · maDel(id) · 'hjma' {list:[{id, at, n}], notif, open?} (open = 알림을 눌러 열 메모)
+  var MA_BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a5.5 5.5 0 0 0-5.5 5.5v3.6L4.6 16h14.8l-1.9-3.4V9A5.5 5.5 0 0 0 12 3.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.8 18.6a2.3 2.3 0 0 0 4.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  var ma = { m: new Map(), notif: true }; // var: 앱을 여는 중 메모 목록을 먼저 그려도 괜찮게
+  const maApp = () => !!(window.__hjApp && typeof window.__hjApp.maSet === 'function');
+  function maOf(id) { const a = id && ma && ma.m.get(id); return a && a.at ? a : null; }
+  function maLabel(at) {
+    const d = new Date(at), n = new Date();
+    const k = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 86400000);
+    const nm = { 0: '오늘', 1: '내일', 2: '모레' }[k], h = d.getHours();
+    return `${nm ? nm + ' ' : ''}${d.getMonth() + 1}/${d.getDate()} (${'일월화수목금토'[d.getDay()]}) ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+  function maPaint() {
+    const a = maOf(memo.id), b = $('#memoAl'); if (!b) return;
+    b.classList.toggle('on', !!a);
+    $('#memoAlT').textContent = a ? `알람 ${a.n ? '다시 울림 ' : ''}${maLabel(a.at)}` : '알람 맞추기';
+  }
+  function maTake(d) {
+    if (!d) return;
+    ma.m = new Map((Array.isArray(d.list) ? d.list : []).filter(x => x && x.id).map(x => [String(x.id), x]));
+    ma.notif = d.notif !== false;
+    if (d.cfg && typeof d.cfg === 'object') { ma.cfg = d.cfg; maCfgPaint(); } // (1210-319) 알람 소리 설정
+    if (d.sndFail) memoMsg('알람음 고르기 화면을 열 수 없어요');
+    if (state.mode === 'etc' && etcView === 'memo') memoPaint();
+    if (state.mode === 'etc' && etcView === 'ed') maPaint();
+    if (d.open) { // 알림을 눌렀음 → 그 메모 열기
+      const id = String(d.open), m = memoAll().find(x => x.id === id);
+      try { window.__hjApp.maSeen(); } catch {}
+      if (!m) return;
+      if (state.mode === 'etc' && etcView === 'ed' && memo.id !== id && memoDirty()) { vcToast(`알람 메모 "${m.t || '메모'}"는 메모 목록에서 열어 주세요`); return; }
+      if (state.mode !== 'etc') setMode('etc');
+      memoEdit(id);
+    }
+  }
+  window.addEventListener('hjma', e => { try { maTake(e.detail); } catch {} });
+  setTimeout(() => { try { if (window.__hjApp && window.__hjApp.ma) maTake(window.__hjApp.ma); else if (maApp()) window.__hjApp.maGet(); } catch {} }, 600);
+  const maYmd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const maHm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  function maPickAt() { const d = $('#maD').value, t = $('#maT').value; if (!d || !t) return 0; const [y, mo, da] = d.split('-').map(Number), [h, mi] = t.split(':').map(Number); return new Date(y, mo - 1, da, h, mi, 0, 0).getTime(); }
+  function maWhenPaint() {
+    const at = maPickAt(), w = $('#maWhen');
+    if (!at) { w.textContent = '날짜와 시각을 골라 주세요'; w.classList.remove('bad'); return; }
+    const left = at - Date.now(), bad = left < 30000;
+    w.classList.toggle('bad', bad);
+    if (bad) { w.textContent = '이미 지난 시각이에요'; return; }
+    const mm = Math.round(left / 60000), dd = Math.floor(mm / 1440), hh = Math.floor(mm % 1440 / 60), m2 = mm % 60;
+    w.textContent = `${maLabel(at)} · ${[dd ? dd + '일' : '', hh ? hh + '시간' : '', m2 || (!dd && !hh) ? m2 + '분' : ''].filter(Boolean).join(' ')} 뒤`;
+  }
+  function maOpen() {
+    if (!maApp()) { $('#memoAt').textContent = knAp() ? '메모 알람은 빙구네비 앱 4.1부터 돼요. 새 앱을 설치해 주세요.' : '메모 알람은 빙구네비 앱에서만 돼요'; return; }
+    if (!$('#maPick').hidden) { $('#maPick').hidden = true; return; }
+    if (!memo.id || memoDirty()) { if (!memoStore()) return; $('#memoEdT').textContent = '메모 고치기'; $('#memoDel').hidden = false; $('#memoAt').textContent = '저장했어요'; }
+    const a = maOf(memo.id);
+    let d;
+    if (a && a.at > Date.now()) d = new Date(a.at);
+    else { d = new Date(Date.now() + 3600000); d.setMinutes(0, 0, 0); } // 기본: 다음 정각 (지금부터 1시간 안쪽)
+    $('#maD').value = maYmd(d); $('#maT').value = maHm(d);
+    $('#maOff').hidden = !a;
+    maWhenPaint();
+    $('#maPick').hidden = false;
+    setTimeout(() => { try { $('#maPick').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch {} }, 30);
+  }
+  async function maSetAt(at) {
+    if (!memo.id || !maApp()) return;
+    if (!(at > Date.now() + 30000)) { maWhenPaint(); return; }
+    const t = $('#memoT').value.trim(), b = $('#memoB').value.replace(/\s+$/, '');
+    try { window.__hjApp.maSet({ id: memo.id, at, t, b }); } catch { return; }
+    ma.m.set(memo.id, { id: memo.id, at, n: 0 });
+    $('#maPick').hidden = true; maPaint();
+    $('#memoAt').textContent = `알람: ${maLabel(at)}`;
+    if (!ma.notif && await appAsk({ title: '알림이 꺼져 있어요', text: '빙구네비 알림이 꺼져 있으면 알람이 울리지 않아요. 알림 설정을 열까요?', yes: '설정 열기', no: '나중에' })) { try { window.__hjApp.notifPerm(); } catch {} }
+  }
+  function maOff(id) {
+    if (!id || !ma.m.has(id)) return;
+    ma.m.delete(id);
+    try { window.__hjApp.maDel(id); } catch {}
+  }
+  // 메모를 고쳐 저장하면 알림 글자도 새로 (시각은 그대로)
+  function maRetext(id, t, b) { const a = maOf(id); if (!a || !maApp() || a.at <= Date.now()) return; try { window.__hjApp.maSet({ id, at: a.at, t, b }); a.n = 0; } catch {} }
+  $('#maPick').addEventListener('input', maWhenPaint);
+  $('#maPick').addEventListener('click', e => {
+    const q = e.target.closest('[data-maq]');
+    if (q) {
+      const v = q.dataset.maq; let at;
+      if (v === 'm7') { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(7, 0, 0, 0); at = d.getTime(); }
+      else { at = Date.now() + +v * 60000; at = Math.ceil(at / 60000) * 60000; }
+      maSetAt(at); return;
+    }
+    const b = e.target.closest('[data-ma]'); if (!b) return;
+    if (b.dataset.ma === 'x') $('#maPick').hidden = true;
+    else if (b.dataset.ma === 'ok') maSetAt(maPickAt());
+    else if (b.dataset.ma === 'off') { maOff(memo.id); $('#maPick').hidden = true; maPaint(); $('#memoAt').textContent = '알람을 껐어요'; }
+  });
+
+  // ---------- 🔔 알람 소리 설정 (1210-319 · 앱 4.2): 메모 목록 위 [알람 설정]. 바꾸면 바로 앱에 저장(__hjApp.maCfg) ----------
+  const maCfgApp = () => !!(window.__hjApp && typeof window.__hjApp.maCfg === 'function');
+  const MA_VIB = { off: '진동 끔', short: '진동 짧게', long: '진동 길게', cont: '진동 계속' };
+  const maDurTxt = s => s >= 60 ? `${Math.round(s / 60)}분` : `${s}초`;
+  var maTryT = 0;
+  function maCfgPaint() {
+    const c = ma && ma.cfg; if (!c || !$('#maCfg')) return;
+    $('#maSndN').textContent = c.sndName || '휴대폰 기본 알람음';
+    $('#maVol').value = c.vol; $('#maVolV').textContent = c.vol ? c.vol + '%' : '끔';
+    const val = { ramp: c.ramp ? '1' : '0', vib: c.vib, dur: String(c.dur), manner: c.manner };
+    document.querySelectorAll('#maCfg .ma-seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === val[sg.dataset.mk])));
+    $('#maCfgSum').textContent = `알람 설정 · ${c.vol ? c.vol + '%' : '소리 끔'} · ${MA_VIB[c.vib] || ''} · ${maDurTxt(c.dur)}`;
+  }
+  function maCfgOpen() {
+    if (!maCfgApp()) { memoMsg(knAp() ? '알람 설정은 빙구네비 앱 4.2부터 돼요' : '알람 설정은 빙구네비 앱에서만 돼요'); return; }
+    if (!$('#maCfg').hidden) { maCfgClose(); return; }
+    if (!ma.cfg) ma.cfg = { snd: '', sndName: '', vol: 80, ramp: false, vib: 'long', dur: 60, manner: 'sound' };
+    maCfgPaint(); $('#maCfg').hidden = false;
+  }
+  function maTryStop() { clearTimeout(maTryT); maTryT = 0; $('#maTryB').textContent = '미리 듣기 5초'; }
+  function maCfgClose() { if (maTryT) { try { window.__hjApp.maTry(false); } catch {} maTryStop(); } $('#maCfg').hidden = true; }
+  function maCfgPut(o) { if (!maCfgApp()) return; Object.assign(ma.cfg, o); maCfgPaint(); try { window.__hjApp.maCfg(o); } catch {} }
+  $('#maVol').addEventListener('input', () => { const v = +$('#maVol').value; $('#maVolV').textContent = v ? v + '%' : '끔'; });
+  $('#maVol').addEventListener('change', () => maCfgPut({ vol: +$('#maVol').value }));
+  $('#maCfg').addEventListener('click', e => {
+    const sb = e.target.closest('.ma-seg button');
+    if (sb) { const k = sb.parentElement.dataset.mk, v = sb.dataset.v; maCfgPut({ [k]: k === 'ramp' ? v === '1' : k === 'dur' ? +v : v }); return; }
+    const b = e.target.closest('[data-mc]'); if (!b) return;
+    if (b.dataset.mc === 'close') maCfgClose();
+    else if (b.dataset.mc === 'snd') { try { window.__hjApp.maSnd(); } catch {} }
+    else if (b.dataset.mc === 'try') {
+      if (maTryT) { try { window.__hjApp.maTry(false); } catch {} maTryStop(); return; }
+      try { window.__hjApp.maTry(true); } catch { return; }
+      $('#maTryB').textContent = '멈춤'; maTryT = setTimeout(maTryStop, 5000);
+    }
+  });
   // =====================================================================
   // (1210-315) 편의 › LED 전광판
   //   설정(localStorage 'etc.led'): 문구 여러 개(차례로) · 글자 색·크기·글꼴 · 방향·속도 · 효과 12가지 + 테두리 불빛 ·
