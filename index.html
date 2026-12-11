@@ -2953,6 +2953,10 @@
   <p id="hjVoNote" style="margin:4px 0 0 64px;font-size:12px"></p>
   <div class="navrow"><span style="white-space:nowrap">크기</span><div class="seg" id="hjVolSeg"><button data-hjvol="0.5">작게</button><button data-hjvol="0.8">보통</button><button data-hjvol="1">크게</button></div></div>
   <div class="navrow"><span style="white-space:nowrap">빠른 길</span><div class="seg" id="hjFastSeg"><button data-hjfast="off">끔</button><button data-hjfast="ask">물어보기</button><button data-hjfast="auto">자동</button><button data-hjfast="cheap" style="line-height:1.2">요금 안 늘면<br>자동</button></div></div>
+  <div class="navrow"><span style="white-space:nowrap">교통상황</span><div class="seg" id="hjTrfSeg"><button data-hjtrf="1">켬</button><button data-hjtrf="0">끔</button></div></div>
+  <p style="margin:4px 0 0 64px;font-size:12px">켬: 안내 중 경로선의 막히는 구간을 카카오내비 막힘 색(서행 노랑 · 지체 주황 · 정체 빨강)으로 칠해요 · 끔: 파란색 한 가지</p>
+  <div class="navrow"><span style="white-space:nowrap">지도 프레임</span><div class="seg" id="hjFpsSeg"><button data-hjfps="auto">자동</button><button data-hjfps="30">30</button><button data-hjfps="20">20</button><button data-hjfps="max" style="line-height:1.2">제한<br>없음</button></div></div>
+  <p style="margin:4px 0 0 64px;font-size:12px">안내 중 지도를 1초에 몇 번 그릴지. 적게 그릴수록 휴대폰이 덜 뜨겁고 배터리가 오래 가요 · 자동: 달릴 땐 부드럽게, 멈추면 줄이고, 휴대폰이 뜨거워지면 30 → 20 (뜨거움 알림은 앱 3.2부터) · 20은 지도가 돌 때 조금 끊겨 보여요</p>
   <p style="margin-top:8px;font-size:12px">목소리: <b>기본 (카카오)</b>는 길안내를 카카오내비 목소리로 해요. 휴대폰에 깔린 목소리(삼성 · 구글 등)를 고르면 길안내 · 단속카메라 · 주의 구간 말과 빙구네비 말을 모두 그 목소리로 읽고, 고를 때 바로 들려줘요. 말하는 때와 횟수는 카카오내비 그대로이고, 하이패스 차로 안내나 알림음처럼 문장으로 만들 수 없는 안내는 카카오 목소리로 나와요(빙구네비 앱 3.1부터). 길안내 · 단속카메라 · 어린이 보호구역 같은 주의 구간 · 갈림길 확대 그림 · 통행료 · 경로 다시 찾기는 모두 <b>카카오내비</b>가 해요(빙구네비 앱에서만, 크롬에서는 길안내가 안 돼요). 여기 크기는 날씨 브리핑, 🎤 대답, "빠른 길로 바꿀까요?" 같은 빙구네비 말과 폰 목소리로 읽는 길안내에 쓰여요. 빠른 길: 5분마다 티맵·네이버 길을 보고, 카카오내비로 그 길을 따라갈 때 5분 넘게 · 남은 시간의 5% 넘게 빠르면 알려요(카카오 자기 길의 더 빠른 길은 카카오내비가 알아서 바꿔요). 물어보기는 [바꾸기] [그대로]로 묻고, 자동은 바로 바꾸고 10초 동안 [되돌리기]를 보여 줘요. 요금 안 늘면 자동은 통행료가 같거나 줄 때만 자동, 늘면 물어봐요.</p>
   </div>
   <h3>🎥 블박</h3>
@@ -3207,6 +3211,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-299" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-302" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

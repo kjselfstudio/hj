@@ -10124,6 +10124,8 @@
   hj.vRate = 1.05; // (1210-292) 설정에서 뺌: 늘 보통
   hj.vShort = store.str('hj.vdet', 'full') === 'short';
   // 🔀 빠른 길 바꾸기 (2026-12-09): off 끔 · ask 물어보기 · auto 자동 · cheap 요금 안 늘면 자동 (예전 값 '1' 물어보기 · '0' 끔)
+  hj.trf = store.str('hj.trf', '1') !== '0'; // (1210-300) 교통상황 켬(기본)·끔
+  hj.fps = (v => (['auto', '30', '20', 'max'].includes(v) ? v : 'auto'))(store.str('hj.fps', 'auto')); // (1210-301) 지도 프레임: 자동(기본) · 30 · 20 · 제한 없음
   hj.fastMode = (v => v === '0' ? 'off' : /^(off|ask|auto|cheap)$/.test(v) ? v : 'ask')(store.str('hj.fast', 'ask'));
   // 🧭 기본 엔진 (2026-12-09): 안내 중 다시 찾기 · 빠른 길 비교 기준 시간 · 경유지 경로를 맡는 회사 (처음 값 카카오)
   hj.rtEng = (v => /^(kakao|naver|tmap)$/.test(v) ? v : 'kakao')(store.str('hj.eng', 'kakao')); // (hj.eng는 지도 엔진 kk·ml)
@@ -10773,15 +10775,46 @@
     // 벗어남: 앱 2.1은 숨은 경유지(TMAP·네이버 길 따라가기)를 빼고 다시 찾음 (drop) → 새 경로는 카카오 길
     if (m.t === 'knOut') { if (m.drop) hj.knViaW = null; hjMsg(m.drop ? '↺ 길을 벗어나 카카오 길로 다시 찾는 중…' : '↺ 경로를 다시 찾는 중…', 4000); return; }
     if (m.t === 'knEnd') { hj.knNav = false; if (!hj.arrived) hjArrive(); return; }
+    if (m.t === 'knTrf') { hjTrfNew(m); return; } // (1210-301 · 앱 3.2) 안내 중 막힘 색 새로
     if (m.t !== 'knRc') return;
     if (m.why === 'err') { hjMsg('⚠ 카카오내비 안내를 시작하지 못했어요' + (m.err ? ' · ' + m.err : ''), 6000); return; }
     let R; try { R = hjParse(null, hj.dest, m.rt); } catch { return; }
+    R.kgen = m.gen; // (1210-302 · 앱 3.3) 카카오 경로 번호: 막힘 소식(knTrf)이 이 경로 것인지 가림
     if (hj.knViaW) { R.viaW = hj.knViaW; hjViaHide(R); }
     R.src = hj.knViaW || !hj.r.viaW ? hj.r.src : 'kakao'; R.kn = hj.r.kn; // 숨은 경유지를 뺐으면 카카오 길
     hj.knMsg = m.why === 'OutOfRoute' ? '✓ 새 경로로 안내해요' : m.why === 'DynamicChanged' ? '✓ 카카오가 더 빠른 길로 바꿨어요' : '';
     hj.run++; hj.busy = false;
     hjUse(R, 'kn', 0).then(() => { hjCam(true); hjPaint(); });
   });
+  // (1210-301 · 앱 3.2) 안내 중 막힘 색 새로: 길은 그대로인데 카카오내비 교통정보가 바뀌면 앱이 '색이 바뀌는 자리'만 보냄
+  //   m.same: 카카오가 방금 확인했는데 바뀐 것 없음 → '교통 ○○:○○ 기준' 시각만 새로
+  //   m.c: [[경도, 위도, 막힘], …] 경로를 따라 색이 바뀌는 점 → 경로 점에서 같은 좌표를 차례로 찾아 구간(runs)을 다시 만듦
+  //   (앱 3.1까지는 이 소식이 없음 → 색은 경로를 받은 때 그대로)
+  function hjTrfNew(m) {
+    const r = hj.r; if (!r || !r.n || !r.ll) return false;
+    if (m.gen != null && r.kgen != null && m.gen !== r.kgen) return false; // (1210-302 · 앱 3.3) 경로 번호가 다름: 예전·다음 경로의 소식
+    if (m.dist && r.dist && Math.abs(m.dist - r.dist) > 100) return false; // 다른 경로의 소식
+    if (m.same) { r.t = Date.now(); return true; }
+    const c = Array.isArray(m.c) ? m.c : []; if (!c.length) return false;
+    const runs = []; let i = 0, miss = 0;
+    for (const p of c) {
+      if (!p || p.length < 3) continue;
+      let k = -1;
+      for (let q = i; q < r.n; q++) if (Math.abs(r.ll[q][0] - p[0]) < 2e-6 && Math.abs(r.ll[q][1] - p[1]) < 2e-6) { k = q; break; }
+      if (k < 0) { miss++; continue; } // 못 찾은 자리: 앞 색이 그대로 이어짐
+      i = k;
+      const ts = +p[2] || 0, l = runs[runs.length - 1];
+      if (l) { if (l.ts === ts) continue; l.b = k; if (l.b <= l.a) runs.pop(); }
+      const l2 = runs[runs.length - 1];
+      if (l2 && l2.ts === ts) { l2.b = r.n - 1; continue; }
+      runs.push({ a: k, b: r.n - 1, ts });
+    }
+    if (!runs.length || miss > c.length / 3) return false; // 자리가 많이 안 맞음: 다른 경로일 수 있어 그대로 둠
+    runs[0].a = 0; runs[runs.length - 1].b = r.n - 1;
+    r.runs = runs; r.runs0 = runs.map(x => ({ a: x.a, b: x.b, ts: x.ts })); r.t = Date.now();
+    if (hj.on && hj.trf && !hj.picking && !hj.safe) try { hjDraw(); } catch {}
+    return true;
+  }
   function hjKnItem(x, t) {
     const back = /Backward/.test(x.c) ? '후면 ' : '', lim = x.lim > 0 ? x.lim : 0;
     const name = t === 'x' ? HJ_KN_X[x.c] || '단속 카메라' : back + (t === 'm' ? '이동식 단속' : HJ_SPDN[t]) + (lim && t !== 'e' ? ' ' + lim : '');
@@ -11409,6 +11442,9 @@
   hjSetSeg('#hjRateSeg', 'data-hjrate', () => String(hj.vRate), v => { hj.vRate = +v; store.set('hj.vrate', v); hjVoiceTry(); });
   hjSetSeg('#hjDetSeg', 'data-hjdet', () => hj.vShort ? 'short' : 'full', v => { hj.vShort = v === 'short'; store.set('hj.vdet', v); });
   hjSetSeg('#hjFastSeg', 'data-hjfast', () => hj.fastMode, v => { hj.fastMode = v; store.set('hj.fast', v); });
+  // (1210-300) 교통상황: 안내 중 경로선에 카카오내비 막힘 색(서행 노랑 · 지체 주황 · 정체 빨강)을 칠할지. 끔 = 파란색 한 가지
+  hjSetSeg('#hjTrfSeg', 'data-hjtrf', () => hj.trf ? '1' : '0', v => { hj.trf = v === '1'; store.set('hj.trf', v); if (hj.on && hj.r && !hj.picking) hjDraw(); });
+  hjSetSeg('#hjFpsSeg', 'data-hjfps', () => hj.fps, v => { hj.fps = v; store.set('hj.fps', v); hj.fT = 0; });
   hjSetSeg('#hjEngSeg', 'data-hjeng', () => hj.rtEng, v => { hj.rtEng = v; store.set('hj.eng', v); });
   hjSetSeg('#hjTollSeg', 'data-hjtoll', () => hj.tollCar, v => { hj.tollCar = v === '6' ? '6' : '1'; store.set('hj.toll', hj.tollCar); knSetSend(); });
   // ---------- 🧭 카카오내비 안내 설정 (앱 1.4 · 2026-12-10) ----------
@@ -11483,7 +11519,7 @@
   const HJ_QS = [['#hjVoSeg', '목소리 (고르면 바로 들려줘요)', 'wr'], ['', '빙구네비 · 카카오내비 공통'], ['#knSfN', '카메라·주의 구간 안내 횟수 · 일반 도로'], ['#knSfH', '카메라·주의 구간 안내 횟수 · 고속도로'], ['#knDfN', '길안내 말 횟수 · 일반 도로'], ['#knDfH', '길안내 말 횟수 · 고속도로'],
     ['#knExSeg', '알려 줄 것 (누를 때마다 켜고 꺼짐)', 'wr'], ['#hjTollSeg', '통행료 차종 (다음 경로 찾기부터)'],
     ['', '빙구네비 전용'], ['#hjDarkSeg', '🌙 밝기'], ['#hjVolSeg', '🔊 크기'], ['#hjDetSeg', '💬 안내 말'],
-    ['#hjSpdSeg', '🚨 단속'], ['#hjCamAtSeg', '📏 안내 시점'], ['#hjOverSeg', '🔴 과속 경고'], ['#hjMobSeg', '📸 이동식'], ['#hjZoneSeg', '⚠ 주의 구간'], ['#hjFastSeg', '🔀 빠른 길']];
+    ['#hjSpdSeg', '🚨 단속'], ['#hjCamAtSeg', '📏 안내 시점'], ['#hjOverSeg', '🔴 과속 경고'], ['#hjMobSeg', '📸 이동식'], ['#hjZoneSeg', '⚠ 주의 구간'], ['#hjTrfSeg', '교통상황 (경로선 막힘 색)'], ['#hjFpsSeg', '지도 프레임 (낮을수록 덜 뜨거움)'], ['#hjFastSeg', '🔀 빠른 길']];
   function hjQsHtml() {
     const rows = HJ_QS.map(([id, lab, wr]) => {
       if (!id) return `<div class="qs-h">${lab}</div>`;
@@ -12218,11 +12254,13 @@
     return out.filter(x => x.b - x.a > 5);
   }  function hjDraw(R0) {
     const r = R0 || hj.r; if (!r) return;
-    const drive = !hj.picking; // 카카오내비처럼: 달리는 중엔 한 가지 파랑, 경로 고를 때만 막힘 색
+    const drive = !hj.picking; // 달리는 중: 바탕은 파랑 한 가지 (경로 고를 땐 구간마다 막힘 색)
     const runs = drive ? [{ a: 0, b: r.n - 1, ts: 4 }] : r.runs, cgs = drive && r === hj.r ? hjCgSegs(r) : [];
+    // (1210-300) 교통상황 켬: 달리는 중에도 경로 고를 때 보던 카카오내비 막힘 색 그대로 (원활 파랑이 아닌 구간만 파란 선 위에 덧칠 → 선 개수가 적어 가벼움)
+    const jam = drive && hj.trf ? r.runs.filter(g => g.ts !== 4) : [];
     if (hj.eng === 'ml' && hj.ml) {
       const src = hj.ml.getSource('hjr'); if (!src) return;
-      src.setData({ type: 'FeatureCollection', features: runs.map(g => ({ type: 'Feature', properties: { c: !drive && g.q ? '#ff8a00' : hjTsCol(g.ts, drive), s: hjTsStk(g.ts, drive), q: !drive && g.q ? 1 : 0 }, geometry: { type: 'LineString', coordinates: hjLineSm(r, g.a, g.b) } })).concat(cgs.map(x => ({ type: 'Feature', properties: { c: x.c, s: '#ffffff', q: 0 }, geometry: { type: 'LineString', coordinates: hjLineS(r, x.a, x.b) } }))) });
+      src.setData({ type: 'FeatureCollection', features: runs.map(g => ({ type: 'Feature', properties: { c: !drive && g.q ? '#ff8a00' : hjTsCol(g.ts, drive), s: hjTsStk(g.ts, drive), q: !drive && g.q ? 1 : 0 }, geometry: { type: 'LineString', coordinates: hjLineSm(r, g.a, g.b) } })).concat(jam.map(g => ({ type: 'Feature', properties: { c: hjTsCol(g.ts, false), s: hjTsStk(g.ts, false), q: 0 }, geometry: { type: 'LineString', coordinates: hjLineSm(r, g.a, g.b) } }))).concat(cgs.map(x => ({ type: 'Feature', properties: { c: x.c, s: '#ffffff', q: 0 }, geometry: { type: 'LineString', coordinates: hjLineS(r, x.a, x.b) } }))) });
       const at = [hj.dest.lng, hj.dest.lat];
       if (!hj.mlEnd) hj.mlEnd = new window.maplibregl.Marker({ subpixelPositioning: true, element: hjFlagEl(false), anchor: 'bottom-left' }).setLngLat(at).addTo(hj.ml);
       else hj.mlEnd.setLngLat(at).addTo(hj.ml);
@@ -12244,7 +12282,8 @@
     const LL = a => a.map(p => new K.LatLng(p[1], p[0])), P = LL(r.ll); // 그리는 선은 차가 움직이는 선과 같게 (편 선 + 둥근 꺾임)
     for (const g of runs) hj.ov.push(new K.Polyline({ map: hj.map, path: LL(hjLineSm(r, g.a, g.b)), strokeWeight: hjSw(11), strokeColor: hjTsStk(g.ts, drive), strokeOpacity: 1, zIndex: 1 })); // 테두리
     for (const g of runs) hj.ov.push(new K.Polyline({ map: hj.map, path: LL(hjLineSm(r, g.a, g.b)), strokeWeight: hjSw(7), strokeColor: !drive && g.q ? '#ff8a00' : hjTsCol(g.ts, drive), strokeOpacity: 1, strokeStyle: !drive && g.q ? 'shortdash' : 'solid', zIndex: 2 }));
-    for (const x of cgs) { const p = LL(hjLineS(r, x.a, x.b)); hj.ov.push(new K.Polyline({ map: hj.map, path: p, strokeWeight: hjSw(11), strokeColor: '#ffffff', strokeOpacity: 1, zIndex: 3 })); hj.ov.push(new K.Polyline({ map: hj.map, path: p, strokeWeight: hjSw(7), strokeColor: x.c, strokeOpacity: 1, zIndex: 4 })); } // 🎨 유도선 색 구간 (흰 테두리)
+    for (const g of jam) { const p = LL(hjLineSm(r, g.a, g.b)); hj.ov.push(new K.Polyline({ map: hj.map, path: p, strokeWeight: hjSw(11), strokeColor: hjTsStk(g.ts, false), strokeOpacity: 1, zIndex: 1 })); hj.ov.push(new K.Polyline({ map: hj.map, path: p, strokeWeight: hjSw(7), strokeColor: hjTsCol(g.ts, false), strokeOpacity: 1, zIndex: 3 })); } // 막힘 구간 덧칠 (테두리 + 색)
+    for (const x of cgs) { const p = LL(hjLineS(r, x.a, x.b)); hj.ov.push(new K.Polyline({ map: hj.map, path: p, strokeWeight: hjSw(11), strokeColor: '#ffffff', strokeOpacity: 1, zIndex: 4 })); hj.ov.push(new K.Polyline({ map: hj.map, path: p, strokeWeight: hjSw(7), strokeColor: x.c, strokeOpacity: 1, zIndex: 5 })); } // 🎨 유도선 색 구간 (흰 테두리)
     const dP = new K.LatLng(hj.dest.lat, hj.dest.lng);
     if (kmBetween(r.ll[r.n - 1][1], r.ll[r.n - 1][0], hj.dest.lat, hj.dest.lng) * 1000 > 12) hj.ov.push(new K.Polyline({ map: hj.map, path: [P[P.length - 1], dP], strokeWeight: hjSw(4), strokeColor: '#2f7bff', strokeOpacity: 0.9, strokeStyle: 'shortdash', zIndex: 2 }));
     const end = hjFlagEl(false); hj.endEl = end;
@@ -12393,11 +12432,36 @@
     const fx = hj.fix, vv = !fx ? 0 : fx.dev != null ? fx.dev : fx.acc <= 15 ? hjNowV() || 0 : 0;
     hj.ani = { r: onR ? r : null, s0, s1, p0: { lat: d.lat, lng: d.lng }, p1: { lat: p.lat, lng: p.lng }, hd1: p.hd || 0, t0: now, dur: force || hj.dr ? (hj.dr ? 1000 : 0) : gap, v: onR ? Math.max(0, vv) : 0 };
   }
-  function hjFrame() {
+  // (1210-301) 지도 프레임 제한: 안내·안전운전 중 지도는 화면이 바뀔 때마다(1초에 60번 이상) 다시 그림 → 덜 그리면 발열·배터리가 줆
+  //   hj.fps 'auto'(기본): 달릴 땐 그대로 · 휴대폰이 따뜻하면 1초에 30번 · 뜨거우면 20번 (발열 단계는 앱 3.2가 알려 줌: __hjApp.therm)
+  //          '30' · '20': 늘 그만큼만 · 'max': 제한 없음 (1210-300까지와 같음)
+  //   'max'가 아니면 3초 넘게 서 있을 때는 1초에 10번만 (신호 대기 · 주차 중)
+  //   돌려주는 값: 1초에 그릴 횟수 (0 = 제한 없음)
+  function hjFpsCap(now) {
+    const m = hj.fps;
+    if (m === 'max') return 0;
+    let cap = m === '30' ? 30 : m === '20' ? 20 : 0;
+    if (!cap) { const th = window.__hjApp && typeof window.__hjApp.therm === 'number' ? window.__hjApp.therm : 0; cap = th >= 3 ? 20 : th >= 2 ? 30 : 0; }
+    let v = null; try { v = hjNowV(); } catch {}
+    const slow = hj.still || (v != null && v < 1);
+    if (!slow || hj.zoA) hj.fStop = 0; else if (!hj.fStop) hj.fStop = now; // ＋/－로 배율을 바꾸는 0.3초는 서 있어도 다 그림
+    if (hj.fStop && now - hj.fStop > 3000) cap = cap ? Math.min(cap, 10) : 10;
+    return cap;
+  }
+  function hjFrame(ts) {
     if (hj.raf) { cancelAnimationFrame(hj.raf); hj.raf = 0; }
     const skyF = hj.eng === 'kk' && hj.sky && hj.map && hj.car && window.kakao; // 🛰 스카이뷰도 화면마다 이어 그림 (1초마다 툭툭 옮기지 않게)
     if (!hj.on || !hj.ani || (!skyF && (hj.eng !== 'ml' || !hj.ml || !hj.mlCar))) return;
     const A = hj.ani, now = performance.now(), k = A.dur ? Math.min(1, (now - A.t0) / A.dur) : 1;
+    // (1210-301) 프레임 제한: 화면이 부른 것(ts가 숫자)만 거름 · 버튼 등이 바로 부른 것은 늘 그림. 건너뛴 화면은 아무 계산도 안 하고 다음 화면을 기다림
+    if (typeof ts === 'number') {
+      const cap = hjFpsCap(now);
+      if (cap) {
+        const gap = 1000 / cap, last = hj.fT || 0;
+        if (now - last < gap - 3) { if (!document.hidden) hj.raf = requestAnimationFrame(hjFrame); return; }
+        hj.fT = now - last > gap * 2 ? now : last + gap; // 고르게: 60번 화면에서 30은 한 장 건너 한 장 · 20은 세 장에 한 장
+      } else hj.fT = now;
+    } else hj.fT = now;
     let lat, lng, want = A.hd1, s = null, sv = null;
     // 🚗 경로 위면 차를 경로선을 따라 5m 앞에 + GPS가 늦게 오는 만큼(약 0.6초 거리, 25m까지) 앞에 그림. 멈춰 있으면 5m만
     const aheadW = v => 5 + (!hj.still && v > 8 ? Math.min(25, v / 3.6 * 0.6) : 0);
@@ -13771,7 +13835,7 @@
     const now = Date.now();
     try { hjBlankChk(now); } catch {}
     try { if (hj.qk && !hj.picking) hjQkLoad(); } catch {}
-    try { hjParkCheck(); } catch {} try { ktTick(); } catch {} try { lmkTick(); } catch {} try { hjSkyLbl(); } catch {}
+    try { hjParkCheck(); } catch {} try { lmkTick(); } catch {} try { hjSkyLbl(); } catch {}
     try { hjIncTick(now); } catch {} try { hjAttribFold(); } catch {}
   }
   function hjTick() {
@@ -13801,7 +13865,7 @@
     // 🚦 경로 받기가 1분 넘게 안 끝나면 풀어 주고, 10분 넘게 새 교통정보가 없으면(GPS가 늦어도) 다시 받음
     if (hj.busy && hj.reAt && now - hj.reAt > 60000) hj.busy = false;
     hjRedFix(now);
-    hjParkCheck(); hjFastPend(); ktTick(); lmkTick(); hjSkyLbl();
+    hjParkCheck(); hjFastPend(); lmkTick(); hjSkyLbl();
     try { hjIncTick(now); } catch {} try { hjAttribFold(); } catch {} // 🚨 경로 앞 사고
     try { frzGps(now); hjResSave(now); } catch {} // 🩺 멈춤 기록 · 안내 이어 가기 (1210-280)
     hjPaint();
@@ -13893,8 +13957,6 @@
     if (why !== 'kn') knStart(R);
     hjJvHide(); hjZoneReset(true); hjFastClose();
     await hjMapReady(); if (run !== hj.run) return;
-    // 🚦 카카오맵 교통 색을 먼저 읽고 나서 선을 그림 (1초까지만 기다림)
-    await ktFirst(R, 1000); if (run !== hj.run) return;
     hjDraw();
     const M = { start: '', fast: '✓ 🔀 빠른 길로 바꿨어요', undo: '✓ 원래 길로 안내해요', park: `✓ 🅿 ${hj.dest.q}(으)로 안내해요`, via: `✓ 📍 ${hj.via ? hj.via.q : '경유지'} 들렀다 가는 경로예요`, kn: hj.knMsg || '' };
     if (M[why] != null) hjMsg(M[why], M[why] ? 3000 : 0);
@@ -13999,114 +14061,10 @@
     if (now - hj.rf.t0 < 30000) return;
     hj.rf = null;
     r.runs.splice(k, 1, ...(i > g.a ? [{ a: g.a, b: i, ts: 1 }, { a: i, b: g.b, ts: 4 }] : [{ a: g.a, b: g.b, ts: 4 }]));
-    (r.kfix || (r.kfix = [])).push({ a: Math.max(g.a, i), b: g.b, t: now + 600000 }); // 카카오맵 색을 다시 읽어도 10분은 초록 그대로
-    hjDraw(); hjMsg('🚦 막힘 없이 달리고 있어요 · 이 구간은 원활로 표시', 3000);
+    if (hj.trf) { hjDraw(); hjMsg('막힘 없이 달리고 있어요 · 이 구간은 원활로 표시', 3000); }
   }
-  // 🚦 카카오맵 교통 색을 경로 색으로: 길찾기 API는 긴 도로 하나를 한 색으로 줌 (예: 죽봉대로 2.7km 전체가 '정체').
-  //   카카오맵 교통 레이어는 짧은 구간마다 색이 달라서, 같은 자리가 카카오맵은 노랑인데 네비는 빨강인 일이 있었음.
-  //   그래서 카카오맵이 그리는 교통 그림(타일 256px · 1px = 1m)을 받아 경로 오른쪽(가는 방향 차선)의 색을 읽음.
-  //   앞 6km만 · 5분마다 다시(카카오 교통 정보가 약 5분마다 바뀜 · 데이터 아끼기) · 못 읽은 곳(그림에 선이 없음 · 인터넷 문제)은 길찾기 색 그대로
-  const KT = { tiles: new Map(), busy: false };
-  function ktTm(lat, lng) { // 위도·경도 → EPSG:5181 (카카오 지도 좌표 = 이 값 × 2.5)
-    const a = 6378137, f = 1 / 298.257222101, e2 = f * (2 - f), ep2 = e2 / (1 - e2), d = Math.PI / 180, p = lat * d, p0 = 38 * d;
-    const A0 = 1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 ** 3 / 256, A2 = 3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * e2 ** 3 / 1024, A4 = 15 * e2 * e2 / 256 + 45 * e2 ** 3 / 1024, A6 = 35 * e2 ** 3 / 3072;
-    const M = q => a * (A0 * q - A2 * Math.sin(2 * q) + A4 * Math.sin(4 * q) - A6 * Math.sin(6 * q));
-    const s = Math.sin(p), c = Math.cos(p), t = Math.tan(p), N = a / Math.sqrt(1 - e2 * s * s), T = t * t, C = ep2 * c * c, A = (lng - 127) * d * c;
-    return [200000 + N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * A ** 5 / 120),
-      500000 + M(p) - M(p0) + N * t * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * A ** 6 / 720)];
-  }
-  function ktTile(row, col) { // 타일 한 장의 픽셀 (5분 가까이 기억)
-    const k = row + '/' + col, now = Date.now(), c = KT.tiles.get(k);
-    if (c && now - c.t < 280000) return c.p;
-    if (KT.tiles.size > 300) KT.tiles.clear();
-    const p = fetch(`https://ctt-image.kakaocdn.net/mapserver/file/realtimeroad/L3/${row}/${col}.png`, { cache: 'no-cache' })
-      .then(r => r.ok ? r.blob() : null).then(b => b && createImageBitmap(b)).then(im => {
-        if (!im) return null;
-        const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(256, 256) : Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
-        const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 256, 256); return x.getImageData(0, 0, 256, 256).data;
-      }).catch(() => null);
-    KT.tiles.set(k, { t: now, p }); return p;
-  }
-  // 픽셀 색 → 1 정체(빨강) · 2 지체(주황) · 3 서행(노랑) · 4 원활(초록) · 0 선 아님(흰 테두리 · 빈 곳 · 섞인 색)
-  const ktCls = (D, i) => {
-    const r = D[i], g = D[i + 1], b = D[i + 2]; if (!(D[i + 3] >= 200)) return 0;
-    if (r > 200 && g < 100 && b < 100) return 1; if (r > 200 && g >= 100 && g < 165 && b < 70) return 2;
-    if (r > 200 && g >= 170 && g < 230 && b < 110) return 3; if (g > 150 && r < 120 && b < 120) return 4; return 0;
-  };
-  async function ktAt(X, Y, rx, ry) { // 경로 점에서 오른쪽으로 0~10m 사이 첫 교통 선의 색
-    for (let o = 0; o <= 10; o++) {
-      const gx = (X + rx * o + 30000) / 256, gy = (Y + ry * o + 60000) / 256, col = Math.floor(gx), row = Math.floor(gy);
-      const D = await ktTile(row, col); if (!D) return 0;
-      const x = Math.min(255, Math.floor((gx - col) * 256)), y = Math.min(255, Math.floor((1 - (gy - row)) * 256)), c = ktCls(D, (y * 256 + x) * 4);
-      if (c) return c;
-    }
-    return 0;
-  }
-  //   순서: ① 읽을 자리(20m 간격)를 먼저 다 정하고 ② 필요한 그림을 내 자리에서 가까운 것부터 한꺼번에 요청(동시에 받음)
-  //   ③ 앞 1km를 읽으면 바로 그만큼 먼저 칠하고 ④ 나머지 6km까지 읽어서 다시 칠함
-  async function ktRun(R) {
-    const i0 = hjIdx(R, Math.max(0, hj.s - 50)), i1 = Math.min(R.n - 1, hjIdx(R, hj.s + 6000) + 1), seg = new Array(R.n - 1).fill(0), sl = [], pts = [];
-    for (let k = i0; k < i1; k++) {
-      const L = R.cum[k + 1] - R.cum[k]; sl[k] = L; if (L < 0.5) continue;
-      const hx = (R.xy[k + 1][0] - R.xy[k][0]) / L, hy = (R.xy[k + 1][1] - R.xy[k][1]) / L, m = Math.max(1, Math.round(L / 20));
-      for (let j = 0; j < m; j++) {
-        const t = (j + 0.5) / m, [X, Y] = ktTm(R.ll[k][1] + (R.ll[k + 1][1] - R.ll[k][1]) * t, R.ll[k][0] + (R.ll[k + 1][0] - R.ll[k][0]) * t);
-        pts.push({ k, X, Y, rx: hy, ry: -hx });
-      }
-    }
-    const tk = (X, Y) => [Math.floor((Y + 60000) / 256), Math.floor((X + 30000) / 256)];
-    for (const p of pts) { ktTile(...tk(p.X, p.Y)); ktTile(...tk(p.X + p.rx * 10, p.Y + p.ry * 10)); } // 요청만 (기억해 둔 그림이면 그대로)
-    const s1 = hj.s + 1000; let k1 = -1, H = [0, 0, 0, 0, 0], kc = -1;
-    const fin = k => { // 한 조각(점 k~k+1)의 색 = 그 조각에서 가장 많이 읽힌 색
-      if (kc >= 0) { let best = 0; for (let c = 1; c <= 4; c++) if (H[c] > H[best] || (!best && H[c])) best = c; if (best && H[best]) seg[kc] = best; }
-      H = [0, 0, 0, 0, 0]; kc = k;
-    };
-    for (const p of pts) {
-      if (p.k !== kc) {
-        fin(p.k);
-        if (k1 < 0 && R.cum[p.k] > s1) { k1 = p.k; if (hj.r !== R) return; ktPaint(R, seg, sl, i0, k1, false); } // 앞 1km 먼저
-      }
-      H[await ktAt(p.X, p.Y, p.rx, p.ry)]++;
-    }
-    fin(-1);
-    if (hj.r !== R) return;
-    R.ktEnd = R.cum[i1];
-    ktPaint(R, seg, sl, i0, i1, true);
-  }
-  // 읽은 색(seg)을 경로 색에 얹음. 다 읽었으면(all) 6km 너머는 길찾기 색, 아직 읽는 중이면 안 읽은 곳은 지금 색 그대로
-  function ktPaint(R, seg, sl, i0, i1, all) {
-    const sg = seg.slice();
-    if (!sg.some(Boolean)) return;
-    // 교차로의 짧은 조각(가로지르는 길 색이 잡힘)은 앞뒤 색이 같으면 그 색으로
-    for (let k = i0 + 1; k < i1 - 1; k++) {
-      let p = k - 1, q = k + 1; while (p > i0 && !sg[p]) p--; while (q < i1 - 1 && !sg[q]) q++;
-      if (sg[p] && sg[p] === sg[q] && sg[k] !== sg[p] && (!sg[k] || sl[k] < 35)) sg[k] = sg[p];
-    }
-    const ts = new Array(R.n - 1).fill(0);
-    for (const g of all ? R.runs0 : R.runs) for (let k = g.a; k < g.b; k++) ts[k] = g.ts;
-    for (let k = i0; k < i1; k++) if (sg[k]) ts[k] = sg[k];
-    const now = Date.now(); R.kfix = (R.kfix || []).filter(f => f.t > now);
-    for (const f of R.kfix) for (let k = f.a; k < f.b; k++) ts[k] = 4; // 🚦 달려 보니 잘 뚫린 구간 (hjRedFix)
-    const runs = [];
-    for (let k = 0; k < R.n - 1; k++) { const l = runs[runs.length - 1]; if (l && l.ts === ts[k]) l.b = k + 1; else runs.push({ a: k, b: k + 1, ts: ts[k] }); }
-    const same = runs.length === R.runs.length && runs.every((g, i) => g.a === R.runs[i].a && g.b === R.runs[i].b && g.ts === R.runs[i].ts);
-    if (same) return;
-    R.runs = runs; R.ktOk = true; if (hj.r === R && !R.ktHold) hjDraw(); // 새 경로를 그리려고 기다리는 중(ktHold)이면 hjUse가 그림
-  }
-  function ktTick() {
-    const R = hj.r; if (!R || KT.busy || hj.arrived || hj.safe || hj.picking) return;
-    const now = Date.now(); if (R.ktAt && now - R.ktAt < 300000 && !(R.ktEnd != null && hj.s > R.ktEnd - 2000 && now - R.ktAt > 30000)) return; // 읽어 둔 끝 2km 앞까지 오면 그 전에라도 (받은 그림은 다시 안 받음)
-    R.ktAt = now; KT.busy = true;
-    ktRun(R).catch(() => { }).finally(() => { KT.busy = false; });
-  }
-  // 새 경로: 카카오 색 읽기를 시작하고 ms까지 기다림 (그 안에 다 읽으면 바로 그 색으로 그림)
-  async function ktFirst(R, ms) {
-    if (hj.safe || hj.picking || hj.arrived) return;
-    R.ktAt = Date.now(); R.ktHold = true; KT.busy = true;
-    const p = ktRun(R).catch(() => { }).finally(() => { KT.busy = false; });
-    await Promise.race([p, new Promise(r => setTimeout(r, ms))]);
-    R.ktHold = false;
-  }
+  // (1210-300) 카카오맵 교통 그림(타일)을 5분마다 읽어 경로 색에 얹던 코드(KT · ktRun · ktTick · ktFirst)는 걷어냄:
+  //   막힘 색은 카카오내비가 경로와 함께 준 것(점마다 trfSt)만 씀 → 색이 두 번 바뀌어 보이던 것 · 5분마다 그림 받던 데이터가 없어짐
   // ---------- 🛣 아래 차로 띠 (내 차 바로 위): 시내 300m · 고속도로 1km 앞부터, 지나면 사라짐 ----------
   //   이용할 차로는 파란 화살표(흰 테두리), 나머지는 반투명 흰색. 위에 남은 거리
   const LN_AR = { S: ['M12 27 V9', 12, 3, 0, -1], L: ['M14 27 V16 Q14 11 9 11 H8', 3, 11, -1, 0], SL: ['M14 27 V17 L9 12', 5, 8, -0.7071, -0.7071], HL: ['M14 27 V10 L9 15', 5, 19, -0.7071, 0.7071], U: ['M15 27 V11 Q15 5 10.5 5 Q6 5 6 11 V14', 6, 20, 0, 1] };
@@ -17968,7 +17926,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-299'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-302'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
