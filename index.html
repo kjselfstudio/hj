@@ -1127,6 +1127,34 @@
   .ord-slots .slot.adb .fd i { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 24px; }
   .ord-slots .slot.adb small { color: var(--text); font-weight: 800; font-size: 11.5px; }
   .ord-slots .slot.ocr { border-color: #1f9d55; background: color-mix(in srgb, #1f9d55 9%, var(--panel2)); }
+  /* (1210-314) 위 메뉴 [기타]: 그림 + 이름 + 한 줄 설명 목록 · 📝 메모 */
+  body.etc-mode #favs, body.etc-mode #route, body.etc-mode #player, body.etc-mode #feed, body.etc-mode #menuTools, body.etc-mode #bg { display: none !important; }
+  #etc { padding: 12px 12px 24px; }
+  .etc-list { display: flex; flex-direction: column; gap: 8px; }
+  .etc-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .etc-row:active { transform: scale(.985); }
+  .etc-ic { flex: 0 0 44px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+  .etc-ic svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .etc-tx { display: flex; flex-direction: column; min-width: 0; }
+  .etc-tx b { font-size: 17px; font-weight: 800; }
+  .etc-tx small { margin-top: 2px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .etc-row .etc-n { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+  @media (orientation: landscape) { .etc-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .memo-hd { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .memo-hd b { flex: 1; text-align: center; font-size: 17px; font-weight: 800; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .memo-msg { margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, #1f9d55 14%, var(--panel2)); font-size: 14px; }
+  .memo-list { display: flex; flex-direction: column; gap: 8px; }
+  .memo-it { display: block; width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .memo-it b { display: block; font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .memo-it span { display: block; margin-top: 3px; font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .memo-it small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+  .memo-empty { padding: 36px 10px; text-align: center; color: var(--muted); font-size: 14.5px; line-height: 1.6; }
+  .memo-t, .memo-b { display: block; width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--text); font: inherit; }
+  .memo-t { padding: 11px 13px; font-size: 17px; font-weight: 700; }
+  .memo-b { margin-top: 8px; padding: 11px 13px; font-size: 15.5px; line-height: 1.55; min-height: 46vh; resize: vertical; }
+  .memo-act { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .memo-act .btn.danger { color: var(--live); font-weight: 700; }
+  .memo-at { margin-left: auto; font-size: 12.5px; color: var(--muted); }
   /* 🔤 OCR 창 */
   .ocr-stop { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; font-size: 16px; font-weight: 800; color: #e5484d; border-color: color-mix(in srgb, #e5484d 45%, var(--line)); }
   .ocr-stop[hidden] { display: none; }
@@ -2723,10 +2751,11 @@
       <button class="mode on" data-mode="cctv" title="CCTV"><span class="full">CCTV</span></button>
       <button class="mode" data-mode="rest" title="휴게소 · 충전소"><span class="full">휴게소</span></button>
       <button class="mode" data-mode="wx" title="날씨"><span class="full">날씨</span></button>
-      <button class="mode" data-mode="map" title="교통 (간략 지도 · 정체 · 도구)"><span class="full">교통</span></button>
-      <button class="mode" data-mode="road" title="정체 · 사고"><span class="full">도로</span></button>
+      <!-- (1210-314) 위 메뉴 [교통]은 없앰: 교통 지도·도구는 [도로] 안 [교통 | 정체 | 사고 | 도구] -->
+      <button class="mode" data-mode="road" title="도로 (교통 지도 · 정체 · 사고 · 도구)"><span class="full">도로</span></button>
       <button class="mode" data-mode="ord" title="오더 (오더 길찾기)"><span class="full">오더</span></button>
       <button class="mode" data-mode="bb" title="블박 (블랙박스 녹화)"><span class="full">블박</span></button>
+      <button class="mode" data-mode="etc" title="편의 (adb · OCR · 메모 · 맛집 · 위치 보내기 · 돋보기 · 거울)"><span class="full">편의</span></button>
       <button class="mode" data-kkmap title="지도 (카카오 지도: 내 위치)"><span class="full">지도</span></button>
       <button class="mode" data-hjnav title="네비 (빙구네비: 검색해서 바로 길안내)"><span class="full">네비</span></button>
     </div>
@@ -2782,6 +2811,22 @@
   </section>
 
   <section id="map" hidden><div id="mapBox"></div></section>
+
+  <!-- (1210-314) 위 메뉴 [기타]: adb · OCR · 메모 · 맛집 · 위치 보내기 · 돋보기 · 거울 (설명 붙은 목록) + 📝 메모 (제목·내용, 이 휴대폰에만 저장) -->
+  <section id="etc" hidden>
+    <div class="etc-list" id="etcList"></div>
+    <div class="memo" id="memoBox" hidden>
+      <div class="memo-hd"><button class="btn" data-memo="back">← 편의</button><b>메모</b><button class="btn primary" data-memo="new">＋ 새 메모</button></div>
+      <div class="memo-msg" id="memoMsg" hidden></div>
+      <div class="memo-list" id="memoList"></div>
+    </div>
+    <div class="memo" id="memoEd" hidden>
+      <div class="memo-hd"><button class="btn" data-memo="close">← 목록</button><b id="memoEdT">새 메모</b><button class="btn primary" data-memo="save">저장</button></div>
+      <input class="memo-t" id="memoT" maxlength="80" placeholder="제목" autocomplete="off" enterkeyhint="next">
+      <textarea class="memo-b" id="memoB" rows="12" placeholder="내용"></textarea>
+      <div class="memo-act"><button class="btn danger" data-memo="del" id="memoDel">삭제</button><span class="memo-at" id="memoAt"></span></div>
+    </div>
+  </section>
 
   <section id="food" hidden>
     <div class="ev-info"><div id="foodInfo"></div></div>
@@ -2874,13 +2919,8 @@
     <div class="bb-recw"><button class="bb-sm" data-bb="mic" id="bbMic" title="음성 포함 켜기·끄기">🎤</button><b class="bb-recl" data-bb="mic" id="bbMicL">음성 포함</b></div>
     <div class="bb-recw"><button class="bb-rec" data-bb="rec" id="bbRec" title="녹화 시작·정지"><span></span></button><b class="bb-recl" id="bbRecL">녹화 시작</b></div>
     <div class="bb-recw"><button class="bb-sm" data-bb="dim" title="화면 보호 (화면을 검게, 녹화는 계속)">🌙</button><b class="bb-recl" data-bb="dim">화면 보호</b></div>
-    <!-- 녹화 중에는 숨김 (bb-hrec): 녹화 목록·돋보기·거울 -->
+    <!-- 녹화 중에는 숨김 (bb-hrec): 녹화 목록 · (1210-314) 돋보기·거울은 위 메뉴 [기타]로 옮김 -->
     <div class="bb-recw bb-hrec"><button class="bb-sm" data-bb="list" title="녹화 목록">📂</button><b class="bb-recl" data-bb="list">녹화 목록</b></div>
-    <!-- 돋보기·거울: 세로 화면은 같은 줄, 가로 화면은 왼쪽 가운데로 따로 (오른쪽 버튼이 닫기와 겹치지 않게) -->
-    <div class="bb-side bb-hrec">
-      <div class="bb-recw"><button class="bb-sm" data-bb="mag" title="돋보기 (작은 글씨 크게 보기)">🔍</button><b class="bb-recl" data-bb="mag">돋보기</b></div>
-      <div class="bb-recw"><button class="bb-sm" data-bb="mir" title="거울 (앞 카메라로 얼굴 보기)">🪞</button><b class="bb-recl" data-bb="mir">거울</b></div>
-    </div>
 
   </div>
   <div class="bb-msg" id="bbMsg" hidden></div>
@@ -3091,7 +3131,7 @@
     <img class="ocr-img" id="ocrImg" alt="읽은 사진" hidden>
     <div class="ocr-res" id="ocrRes" hidden>
       <textarea id="ocrTx" rows="8" spellcheck="false" placeholder="읽은 글자가 여기에 나와요"></textarea>
-      <div class="adb-act"><button class="btn primary" id="ocrCp">📋 전체 복사</button><button class="btn" id="ocrShare">↗ 보내기</button></div>
+      <div class="adb-act"><button class="btn primary" id="ocrCp">📋 전체 복사</button><button class="btn" id="ocrShare">↗ 보내기</button><button class="btn" id="ocrMemo">메모로 저장</button></div>
       <div class="ocr-lh">줄을 누르면 그 줄만 복사해요</div>
       <div class="ocr-lines" id="ocrLines"></div>
     </div>
@@ -3133,7 +3173,8 @@
       <li>특보(대설·호우 등)가 있으면 위에 알림이 떠요.</li>
     </ul></details>
 
-    <details><summary>🗺 지도 <small>교통 · 도구</small></summary><ul>
+    <details><summary>🗺 교통 지도 <small>도로 › 교통 · 도구</small></summary><ul>
+      <li>위 메뉴 <b>도로</b> 안의 <b>교통</b> · <b>도구</b>예요(예전 위 메뉴 [교통]).</li>
       <li>위 줄에서 <b>전국 · 수도권 · 서울 · 인천 · 수원 · 광주</b> 지도를 골라요. 두 손가락으로 확대·축소해요.</li>
       <li><b>교통</b>: 경로선 색이 <b style="color:#e53935">빨강 정체</b> · <b style="color:#e8a100">노랑 서행</b> · <b style="color:#2e9e4f">초록 원활</b>이에요. 🚦정체 · CCTV · 휴게소 · 쉼터 · 충전 버튼으로 지도 위 표시를 켜고 꺼요.</li>
       <li>지도 위 CCTV 아이콘을 누르면 영상이, 휴게소를 누르면 정보가 나와요. 휴게소·⚡ 충전소 창 아래 <b>🧭 길찾기 [카카오][네이버][티맵]</b>으로 지금 위치에서 바로 길안내를 받아요.</li>
@@ -3142,7 +3183,7 @@
         <br>지도를 끌어 옮기거나 확대·축소하면 위에 <b>🔄 이 화면에서 다시 찾기</b>가 떠요 (카카오 지도 위쪽 ⛽ · 🅿 · 🍚 같은 버튼과 🔎 이 근처 찾기도 같아요). 🚏 정류장 핀이 있는 동안은 <b>🔄 이 화면 정류장 새로고침</b>이 늘 떠 있어서, 누르면 지금 화면 안의 정류장만 다시 받아요. 길 건너 같은 이름 정류장 둘은 이름표가 각자 자기 쪽(아래 오른쪽 · 위 왼쪽)에 붙어요.
         <br>🚻 화장실은 공공데이터(행정안전부 공중화장실, 수도권·충청·전라·광주)라 개방시간·칸 수·장애인 화장실·비상벨이 같이 나와요(실제와 다를 수 있어요). 처음 한 번 자료를 받아요(약 1.8MB).
         <br>💊 약국은 <b>오늘 영업시간과 지금 영업 중인지</b>, 요일별 영업시간이 나와요(국립중앙의료원 자료). 영업이 끝난 약국은 핀이 흐려요. 공휴일에는 공휴일 영업시간으로, 새벽에는 어제 영업이 자정을 넘겨 이어지는지까지 보고 판단해요 (공휴일: 한국천문연구원 특일 정보, 신청 전에는 앱에 넣은 2026년 공휴일).</li>
-      <li><b>📍 장소</b>: 주소나 장소를 찾아 지도에 표시. <b>🍽 맛집</b>: 네이버 맛집 목록을 열어요.</li>
+      <li><b>📍 장소</b>: 주소나 장소를 찾아 지도에 표시. (맛집 · 위치 보내기는 위 메뉴 <b>편의</b>로 옮겼어요)</li>
       <li>끝까지 확대하면 <b>상세지도로 전환할지</b> 물어봐요.</li>
       <li>카카오 상세지도 위 버튼: <b>🛰 스카이뷰</b>(위성사진), <b>🚦 교통</b>(시내 도로까지 정체 색), <b>🚏 정류장 · ⚡ 충전소 · 🚻 화장실 · 🏪 편의점 · 💊 약국 · 🚇 역 · 🅿 주차 · ⛽ 주유</b>(지금 보는 곳 가운데에서 가까운 곳 찾기, 같은 버튼을 다시 누르면 지워져요). 검색한 장소로 간 뒤 누르면 <b>그 장소 근처</b>를 찾아요. <b>＋ 더보기</b>를 누르면 식당·카페·숙박·병원·은행도 있어요.</li>
       <li><b>🔎 이 근처</b>: 지금 화면 안에서만 찾아요(예: 세차장, 타이어, 정비소).</li>
@@ -3152,11 +3193,12 @@
       <li>대중교통 경로의 <b>🚌 버스 · 🚇 지하철 줄 끝</b>에 그 버스 · 지하철이 <b>지금</b> 그 정류장 · 역에 오는 시간이 한 줄에 하나씩 3줄로 보여요(지금 오는 차 · 다음 · 다다음). 앞 구간 시간을 더하지 않아서 노선 팝업과 같은 숫자예요(경로 전체 도착 시각은 맨 위 🕐에). 초록 글씨는 실시간, 보통 글씨는 시간표, <b>약</b>은 노선 배차간격으로 계산한 거예요. 버스는 서울(서울시) · 경기(경기도) · 광주(광주 버스정보) · 인천(인천 버스정보) · 그 밖(국토부 TAGO) 실시간이고, 광주 · 인천은 다음 · 다다음 차도 실제 버스 위치로 센 정거장 수 + <b>약</b> 시간이 나와요, 지하철은 서울은 실시간 + 시간표, 그 밖은 시간표예요. <b>노선 이름(알약)</b>을 누르면 노선 상세가 떠요: 버스는 기점↔종점 · 첫차·막차·배차 · 도착 3줄 · <b>🚌 탈 곳 앞 6정거장</b>(버스가 지금 어디쯤 오는지, 서울 · 경기 · 광주 · 인천) · 탈 곳부터 내릴 곳까지 정류장, 지하철은 다음 열차 10대 · 첫차·막차 · 지나는 역(내릴 역 · 나가는 출구 · 빠른 환승). 정류장·역 목록은 새로 찾은 경로부터 나와요.</li>
       <li>경로 위 <b>🕐 지금 출발하면 몇 시 도착</b>은 걷는 시간 + 기다리는 시간(도착정보) + 타는 시간(버스는 카카오 지금 막힘)으로 계산해요. 화면에 보이는 경로만 5분 동안 30초마다 새로 받고, 그 뒤는 <b>↻</b>로 새로 받아요. ↻는 ODsay 조회 횟수를 쓰지 않아요.</li>
       <li>탈 버스가 <b>운행 종료</b>이거나 지하철 막차가 지났으면 <b>🔀 경로 다시 찾기</b>가 나와요. 누를 때만 ODsay 1번을 써요.</li>
-      <li><b>도구</b>: 📡 반경(내 위치에서 몇 km 원), 📏 거리(두 곳 사이 직선거리), 🚇 지하철 노선, 📤 위치 보내기(카톡으로 내 위치 전송).</li>
+      <li><b>도구</b>: 📡 반경(내 위치에서 몇 km 원), 📏 거리(두 곳 사이 직선거리), 🚇 지하철 노선.</li>
       <li><b>🗺 노선도</b>: 전철 노선도를 크게 볼 수 있어요. 광주 탭이거나, 전국 탭에서 광주 근처를 보고 있으면(또는 내 위치가 광주면) 광주 도시철도 노선도, 아니면 수도권 전철 노선도가 나와요.</li>
     </ul></details>
 
-    <details><summary>🚧 도로 <small>정체 · 사고</small></summary><ul>
+    <details><summary>🚧 도로 <small>교통 · 정체 · 사고 · 도구</small></summary><ul>
+      <li>안쪽 버튼은 <b>교통 | 정체 | 사고 | 도구</b> 순서예요. 교통 · 도구는 위 <b>🗺 교통 지도</b> 설명을 보세요. 도로를 누르면 마지막에 본 화면이 열려요.</li>
       <li><b>정체</b>: 지금 막히는 구간과 속도를 보여 줘요. 자료는 카카오맵·카카오내비와 같은 교통 정보예요(몇 초). 화면을 보고 있는 동안 <b>5분마다</b> 새로 받아요. 말로 "정체 알려줘"도 같은 자료를 쓰고, 빙구네비는 카카오 길찾기의 실시간 교통으로 길을 찾아요. 앱을 내리면 받지 않아요. 지도에서 <b>카카오 지도를 보는 동안</b>과 빙구네비 화면이 떠 있는 동안에도 쉬고, 간략 지도로 돌아오면 다시 받아요.</li>
       <li><b>사고</b>: 사고·공사·통제 목록이에요. 버튼 옆 숫자가 건수예요.</li>
       <li>하행 · 상행으로 나눠서 볼 수 있고, <b>↻ 새로고침</b>으로 최신 정보를 받아요.</li>
@@ -3197,9 +3239,16 @@
       <li>안내 중 경로 앞 🍴 휴게소를 누르면 휴게소 카드가 떠요. 앱 지도 자료에 없는 휴게소(일부 민자 구간 등)는 <b>상세 정보 없음</b>과 남은 거리·도착 예상 시각만 보여 줘요.</li>
       <li>⚙ 설정 <b>📏 단속카메라 안내 시점</b>(기본 · 멀리 · 두 번)과 <b>🔴 과속 경고</b>(넘으면 바로 · +5km · +10km, 처음 +5km)로 카메라 알림을 바꿀 수 있어요.</li>
       <li><b>🔀 연속 출구</b>: 갈라지는 곳을 지나 1km 안에 또 갈라짐·회전이 있으면 위 칸에 노란 <b>이어서 ↖ 370m 뒤</b>가 붙고, 500m(시내 300m) 앞과 잠시 후 안내에 “이어서 400미터 뒤 ○○ 방향입니다”를 덧붙여요. 시내 교차로 확대 화면은 큰 지도보다 더 가깝게 보여 주고, 가로 화면에서는 확대 화면 폭이 조금 좁아요.</li>
-      <li><b>💾 저장</b>으로 오더를 저장칸(3개)에 넣고, 칸을 누르면 다시 불러와요. <b>↻</b>는 시간 다시 계산, <b>전체삭제</b>는 모두 지우기.</li>
-      <li><b>🔤 OCR</b>(저장칸 3번 옆): 사진을 찍거나 갤러리에서 고르면 사진 속 글자를 읽어요. <b>📷 사진 찍기</b>는 돋보기 카메라(초광각 아닌 기본 카메라가 기본, 🔄 렌즈 고르기, 1x~10x, 처음엔 2x)로 찍고 <b>✅ 이 사진으로 읽기</b>를 누르면 화면에 보이는 부분을 읽어요. 읽은 글자는 고칠 수 있고, <b>📋 전체 복사</b> 또는 아래 줄을 눌러 그 줄만 복사해요. 종이·간판을 조금 비스듬히 찍어도 줄마다 기울기를 맞춰 읽고, 흐리거나 어두우면 밝게 해서 한 번 더 읽어 더 잘 읽힌 쪽을 보여 줘요.<br>처음 열면 <b>비밀번호</b>를 물어요. 맞게 넣으면 이 휴대폰은 다시 묻지 않고, 창 아래 <b>이 휴대폰에서 비밀번호 지우기</b>로 지울 수 있어요. 사진은 먼저 <b>네이버 CLOVA OCR</b>로 읽어요(한글이 훨씬 정확해요. 사진이 네이버 서버로 가요). 안 되면 휴대폰 안에서 읽어요. 고장 대비로 한 달 1,000장이 되면 그 달은 휴대폰 안에서만 읽어요.</li>
-      <li><b>🔧 adb</b>(저장칸 맨 끝): 다른 폰의 무선 디버깅 화면(페어링 팝업을 띄운 채)을 카메라로 찍으면 숫자를 읽어요. 이 휴대폰에서 <b>🔤 OCR</b> 비밀번호를 넣어 두었으면 <b>네이버 CLOVA OCR</b>로 먼저 읽고(더 정확해요), 아니면 휴대폰 안에서 읽어요. <b>📷 사진 찍기</b>는 돋보기 카메라로 찍어요(기본 카메라가 기본, 렌즈 고르기). <b>▶ Termux로 실행</b> → 공유 창에서 Termux를 고르면 페어링·연결·7777이 저절로 돼요(처음 한 번은 창 맨 위 <b>Termux 준비</b>를 해 두세요). 두 폰은 같은 와이파이(또는 핫스팟)여야 해요.</li>
+      <li><b>💾 저장</b>으로 오더를 저장칸(5개)에 넣고, 칸을 누르면 다시 불러와요. <b>↻</b>는 시간 다시 계산, <b>전체삭제</b>는 모두 지우기.</li>
+    </ul></details>
+
+    <details><summary>🧰 편의 <small>adb · OCR · 메모 · 맛집 · 위치 보내기 · 돋보기 · 거울</small></summary><ul>
+      <li>위 메뉴 <b>편의</b>를 누르면 한 줄에 하나씩 그림 · 이름 · 짧은 설명이 나와요. 예전에 오더 저장칸(OCR · adb) · 지도 도구 줄(맛집 · 위치 보내기) · 블박 화면(돋보기 · 거울)에 있던 것을 모았어요.</li>
+      <li><b>메모</b>: 제목과 내용으로 써서 저장해요. 목록은 최근에 고친 것이 위로 오고, 누르면 고치거나 지울 수 있어요. 메모는 <b>이 휴대폰 안에만</b> 저장돼요(앱을 지우거나 앱 데이터를 지우면 사라져요). 🎤 "메모" · "새 메모"도 돼요.</li>
+      <li><b>맛집</b>: 네이버 지도 맛집 폴더를 열어요. <b>위치 보내기</b>: 도로 › 도구 지도로 가서 내 위치를 받아 카톡 보내기 창을 열어요.</li>
+      <li><b>돋보기 · 거울</b>: 블박을 켜지 않고 바로 카메라가 열려요. 닫으면 편의 화면으로 돌아와요.</li>
+      <li><b>🔤 OCR</b>(편의 › OCR · 창 안 <b>메모로 저장</b>을 누르면 읽은 글자로 새 메모를 써요): 사진을 찍거나 갤러리에서 고르면 사진 속 글자를 읽어요. <b>📷 사진 찍기</b>는 돋보기 카메라(초광각 아닌 기본 카메라가 기본, 🔄 렌즈 고르기, 1x~10x, 처음엔 2x)로 찍고 <b>✅ 이 사진으로 읽기</b>를 누르면 화면에 보이는 부분을 읽어요. 읽은 글자는 고칠 수 있고, <b>📋 전체 복사</b> 또는 아래 줄을 눌러 그 줄만 복사해요. 종이·간판을 조금 비스듬히 찍어도 줄마다 기울기를 맞춰 읽고, 흐리거나 어두우면 밝게 해서 한 번 더 읽어 더 잘 읽힌 쪽을 보여 줘요.<br>처음 열면 <b>비밀번호</b>를 물어요. 맞게 넣으면 이 휴대폰은 다시 묻지 않고, 창 아래 <b>이 휴대폰에서 비밀번호 지우기</b>로 지울 수 있어요. 사진은 먼저 <b>네이버 CLOVA OCR</b>로 읽어요(한글이 훨씬 정확해요. 사진이 네이버 서버로 가요). 안 되면 휴대폰 안에서 읽어요. 고장 대비로 한 달 1,000장이 되면 그 달은 휴대폰 안에서만 읽어요.</li>
+      <li><b>🔧 adb</b>(편의 맨 위): 다른 폰의 무선 디버깅 화면(페어링 팝업을 띄운 채)을 카메라로 찍으면 숫자를 읽어요. 이 휴대폰에서 <b>🔤 OCR</b> 비밀번호를 넣어 두었으면 <b>네이버 CLOVA OCR</b>로 먼저 읽고(더 정확해요), 아니면 휴대폰 안에서 읽어요. <b>📷 사진 찍기</b>는 돋보기 카메라로 찍어요(기본 카메라가 기본, 렌즈 고르기). <b>▶ Termux로 실행</b> → 공유 창에서 Termux를 고르면 페어링·연결·7777이 저절로 돼요(처음 한 번은 창 맨 위 <b>Termux 준비</b>를 해 두세요). 두 폰은 같은 와이파이(또는 핫스팟)여야 해요.</li>
     </ul></details>
 
     <details><summary>🎥 블박 <small>휴대폰 블랙박스</small></summary><ul>
@@ -3208,9 +3257,9 @@
       <li><b>🎤 음성 포함</b>: 소리도 같이 녹음할지 켜고 꺼요. 녹화 중에도 누르면 바로 적용돼요(끈 동안만 소리 없이 저장).</li>
       <li><b>🌙 화면 보호</b>: 화면만 검게 하고 녹화는 계속돼요. 화면을 누르면 돌아와요.</li>
       <li><b>📂 녹화 목록</b>: 찍은 영상을 보고, 남겨야 할 영상은 <b>🖼 갤러리로 이동</b>하세요(자동으로 안 지워져요).</li>
-      <li>녹화 중에는 <b>🎤 음성 · ● 녹화 · 🌙 화면 보호</b>만 보여요. 녹화를 멈추면 📂 녹화 목록 · 🔍 돋보기 · 🪞 거울이 다시 나와요. 가로 화면에서는 돋보기·거울이 왼쪽에 있어요.</li>
-      <li><b>🔍 돋보기</b>: 작은 글씨를 2x·4x·6x·8x·10x로 크게 봐요. 글씨에서 15cm쯤 떨어져서 보고, 화면을 누르면 그 자리에 초점을 맞춰요. 🔄 렌즈(뒤 카메라 고르기, 처음엔 초광각이 아닌 기본 카메라 — 이름이 camera 0 또는 camera2 0인 렌즈, 없으면 렌즈 2. 창에 렌즈 이름이 같이 보여요) · 💡 손전등 · ⏸ 멈춤(카메라로 고화질 사진을 찍어 멈춤, 두 손가락으로 더 키우기) · 📷 사진(보이는 그대로 갤러리 → 다운로드 폴더) · ◐ 또렷하게(글씨 진하게). 왼쪽 위 작은 글은 이 폰에서 되는 기능이에요. 녹화를 멈춘 상태에서 열 수 있어요.</li>
-      <li><b>🪞 거울</b>(돋보기 옆): 앞 카메라를 켜서 거울처럼 좌우를 뒤집어 보여 줘요. 1x·1.5x·2x·3x(바꾸면 기억), 두 손가락으로 더 키우기, 화면을 누르면 그 자리에 초점. 💡 조명: 화면 가장자리를 하얗게 밝혀 어두운 차 안에서 얼굴을 비춰요. ☀ 밝게: 어두운 영상을 밝게 보정해요. 녹화를 멈춘 상태에서 열 수 있고, 닫으면 블박 카메라가 다시 켜져요.</li>
+      <li>녹화 중에는 <b>🎤 음성 · ● 녹화 · 🌙 화면 보호</b>만 보여요. 녹화를 멈추면 📂 녹화 목록이 다시 나와요. 돋보기·거울은 위 메뉴 <b>편의</b>로 옮겼어요.</li>
+      <li><b>🔍 돋보기</b>: 작은 글씨를 2x·4x·6x·8x·10x로 크게 봐요. 글씨에서 15cm쯤 떨어져서 보고, 화면을 누르면 그 자리에 초점을 맞춰요. 🔄 렌즈(뒤 카메라 고르기, 처음엔 초광각이 아닌 기본 카메라 — 이름이 camera 0 또는 camera2 0인 렌즈, 없으면 렌즈 2. 창에 렌즈 이름이 같이 보여요) · 💡 손전등 · ⏸ 멈춤(카메라로 고화질 사진을 찍어 멈춤, 두 손가락으로 더 키우기) · 📷 사진(보이는 그대로 갤러리 → 다운로드 폴더) · ◐ 또렷하게(글씨 진하게). 왼쪽 위 작은 글은 이 폰에서 되는 기능이에요. 편의 › 돋보기로 열어요.</li>
+      <li><b>🪞 거울</b>(편의 › 거울): 앞 카메라를 켜서 거울처럼 좌우를 뒤집어 보여 줘요. 1x·1.5x·2x·3x(바꾸면 기억), 두 손가락으로 더 키우기, 화면을 누르면 그 자리에 초점. 💡 조명: 화면 가장자리를 하얗게 밝혀 어두운 차 안에서 얼굴을 비춰요. ☀ 밝게: 어두운 영상을 밝게 보정해요. 닫으면 편의 화면으로 돌아와요.</li>
       <li>저장 공간이 차면 오래된 영상부터 지워져요. 화질·저장 용량은 설정 <b>🎥 블박</b>에서 바꿔요.</li>
     </ul><p class="gd-tip">💡 가로로 두면 더 넓게 찍혀요. 녹화 중에 뒤로 가기를 누르면 실수로 멈추지 않게 한 번 물어봐요.</p></details>
 
@@ -3231,6 +3280,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-313" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-314" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

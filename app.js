@@ -5809,6 +5809,7 @@
     else if (navNear && state.mode === 'map' && !mapSheet.el) { if (navKind === 'map') navNearEnd(); else navNearBack(); } // 🧭 네비 주변 찾기(카카오 지도) → 네비 검색 창 · 위 메뉴 [지도] → 그 전 화면 (교통에서 왔으면 간략 지도)
     else if (state.mode === 'map' && window.MapView && MapView.back && oshMapBack()) {} // 지도 위 노선도 창·카카오 지도 (🔍 검색에서 열었으면 검색 창으로)
     else if (mapSheet.el) { if (!mapSheetBack()) mapSheetClose(true); } // 레이더 창은 연 창으로 돌아감
+    else if (etcBack()) {} // (1210-314) [기타] 메모 쓰기 → 메모 목록 → 기타 목록
     else if (!atHome()) { state.mode = 'cctv'; state.view = 'home'; render(); } // 메인 화면으로
     histSync(); // 아직 되돌아갈 것이 있으면 덫을 다시 올림
   });
@@ -6014,6 +6015,9 @@
     if (/돋보기|돋보끼|확대경/.test(T)) return { label: '돋보기를 열게요', run: () => vcMag('bb') };
     if (/ocr|오씨알|오시알|글자읽|글씨읽|문자인식|글자인식|사진글자/.test(T)) return { label: '글자 읽기(OCR)를 열게요', run: () => { vcClean(); ocrOpen(); return '글자 읽기 열었어요'; } };
     if (/adb|에이디비|에이디피|무선디버깅|디버깅|7777|칠칠칠칠/.test(T)) return { label: 'adb 7777을 열게요', run: () => { vcClean(); adbOpen(); return 'adb 열었어요'; } };
+    // (1210-314) 📝 메모 · [기타]: "메모" → 메모 목록, "새 메모"·"메모 써" → 새 메모 쓰기, "기타" → 기타 목록
+    if (/메모/.test(T)) { const nw = /새메모|메모(써|쓰|적|남|추가|만들)/.test(T); return { label: nw ? '새 메모를 열게요' : '메모를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); if (nw) memoEdit(null); else etcShow('memo'); return nw ? '새 메모예요' : '메모 열었어요'; } }; }
+    if (/^(편의|기타)(메뉴|화면)?$/.test(T)) return { label: '편의 메뉴를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('list'); return '편의 메뉴 열었어요'; } }; // 위 메뉴 이름은 [편의] (사용자가 '기타'에서 바꿈)
     // 블박 녹화 중지 · 녹화 목록 · 화면 보호 ('녹화'가 든 말이라 아래 블박 녹화 시작보다 먼저)
     if (/(녹화|블박|촬영).*(중지|정지|멈춰|멈춤|그만|끝내|꺼|종료|스톱)/.test(T)) return { label: '녹화를 멈출게요', run: vcBbStop };
     if (/녹화목록|녹화파일|녹화영상|녹화본|녹화한거|녹화된거|블박영상|블박목록/.test(T)) return { label: '녹화 목록을 열게요', run: vcBbList };
@@ -6143,14 +6147,13 @@
     return rec ? '' : '블박 열었어요'; // 녹화는 시작될 때 '녹화를 시작합니다'라고 말함
   }
   // 지도 🍽 맛집 버튼을 대신 누름. 말한 뒤 시간이 지나 크롬이 네이버 지도 앱 열기를 막으면 버튼이 반짝 → 손으로 한 번
+  //   (1210-314) 맛집 버튼이 [기타]로 옮김: [기타] 화면을 열고 맛집 줄이 반짝 + 바로 엶 (안 열리면 그 줄을 손으로 한 번)
   async function vcMj() {
-    await vcMap(mapTabView && mapTabView !== 'weather' ? mapTabView : 'traffic');
-    mapSheetClose(true);
-    const b = $('#mapBox [data-l="mj"]');
-    if (!b) throw new Error('맛집 버튼을 찾지 못했어요');
-    b.classList.remove('vc-flash'); void b.offsetWidth; b.classList.add('vc-flash');
-    b.click();
-    vcToast('🍽 네이버 지도가 안 열리면 반짝이는 맛집 버튼을 눌러 주세요');
+    vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('list');
+    const b = $('#etcList [data-etc="mj"]');
+    if (b) { b.classList.remove('vc-flash'); void b.offsetWidth; b.classList.add('vc-flash'); }
+    etcMj();
+    vcToast('네이버 지도가 안 열리면 반짝이는 맛집을 눌러 주세요');
     return '';
   }
   // 사고·정체 화면 + 경로 위 건수 (자료가 12초 안에 안 오면 '열었어요'만)
@@ -6336,12 +6339,11 @@
     return names.some(n => String(n || '').replace(/\s/g, '').toLowerCase().includes(k));
   }
   // 🪞 거울·🔍 돋보기: 블박 화면을 열고 카메라가 켜지면 그 화면으로 (녹화 중이면 magOpen이 멈출지 물어봄)
+  //   (1210-314) 돋보기·거울이 [기타]로 옮겨서 블박 화면을 거치지 않고 바로 (블박 화면이면 예전처럼)
   async function vcMag(mode) {
     vcClean();
     if (mag.on) return '';
-    if (state.mode !== 'bb') { setMode('bb'); window.scrollTo(0, 0); }
-    await vcWait(() => bb.open, 15000, 200);
-    await magOpen(mode);
+    await etcMag(mode);
     return mode === 'mir' ? '거울 열었어요' : '돋보기 열었어요';
   }
   function vcGo(m, say) {
@@ -15083,7 +15085,7 @@
   }
   // 기타 기록용: 위 메뉴 화면 + (네비 켜짐이면 그 상태) + 도보 따라가기
   errCtx = () => {
-    const M = { cctv: 'CCTV', rest: '휴게소', wx: '날씨', map: '교통', road: '도로', ord: '오더', bb: '블박' };
+    const M = { cctv: 'CCTV', rest: '휴게소', wx: '날씨', map: '도로 지도', road: '도로', jam: '정체', inc: '사고', ord: '오더', bb: '블박', etc: '편의' };
     const parts = [hj.on ? '네비 ' + frzWhere().split(' · ')[0] : (M[state.mode] || state.mode || '')];
     try { if (window.MapView && MapView.routeFol && MapView.routeFol()) parts.push('도보 따라가기'); else if (navNear || (window.MapView && MapView.routeOn && MapView.routeOn())) parts.push('지도'); } catch {}
     return parts.filter(Boolean).join(' · ');
@@ -16755,7 +16757,8 @@
   // ---------- 저장칸 5개 ----------
   // 저장칸 3개 + 4번 자리는 🔤 OCR (1206-63), 5번 자리는 🔧 adb 버튼 (1206-47).
   // 예전 4·5번 칸에 저장된 오더는 빈 칸으로 옮김 (빈 칸이 없으면 따로 보관 → 칸을 ✕로 비우면 그 자리로 돌아옴)
-  const SLOT_LS = 'order.slots', SLOT_N = 3, SLOT_OLD = 'order.slots.old';
+  // (1210-314) OCR·adb는 위 메뉴 [기타]로 옮김 → 그 두 자리도 저장칸 (저장칸 5개). 따로 보관해 둔 예전 오더가 있으면 빈 칸으로 돌려놓음
+  const SLOT_LS = 'order.slots', SLOT_N = 5, SLOT_OLD = 'order.slots.old';
   {
     const v = store.get(SLOT_LS, [], a => Array.isArray(a));
     if (v.length > SLOT_N) {
@@ -16765,6 +16768,12 @@
         if (i === undefined) store.set(SLOT_OLD, [...store.get(SLOT_OLD, [], a => Array.isArray(a)), x]); else keep[i] = x;
       }
       store.set(SLOT_LS, keep);
+    }
+    const old = store.get(SLOT_OLD, [], a => Array.isArray(a)).filter(x => x && Array.isArray(x.list) && x.list.length);
+    if (old.length) {
+      const keep = Array.from({ length: SLOT_N }, (_, k) => { const s = store.get(SLOT_LS, [], a => Array.isArray(a))[k]; return s && Array.isArray(s.list) ? s : null; });
+      for (let k = 0; k < SLOT_N && old.length; k++) if (!keep[k]) keep[k] = old.shift();
+      store.set(SLOT_LS, keep); store.set(SLOT_OLD, old);
     }
   }
   const slotsGet = () => { const v = store.get(SLOT_LS, [], a => Array.isArray(a)); return Array.from({ length: SLOT_N }, (_, i) => v[i] && Array.isArray(v[i].list) ? v[i] : null); };
@@ -16780,8 +16789,7 @@
       if (!v) return `<div class="slot free"><button class="nm" data-slot="${i}" title="빈 칸"><span class="fd">${FOLDER(false)}<b>${i + 1}</b></span><small>비어 있음</small></button></div>`;
       const d = v.list.find(o => o.date), md = d ? d.date.slice(5).replace(/^0/, '').replace('-0', '-').replace('-', '/') : '';
       return `<div class="slot${i === ord.slot ? ' cur' : ''}"><button class="nm" data-slot="${i}" title="저장${i + 1} 불러오기"><span class="fd">${FOLDER(true)}<b>${i + 1}</b></span><small>${esc(md ? md + '·' : '')}${v.list.length}건</small></button><button class="x" data-slotx="${i}" title="저장${i + 1} 지우기">✕</button></div>`;
-    }).join('') + `<div class="slot adb ocr"><button class="nm" data-ocr title="사진 속 글자 읽기 (OCR)"><span class="fd"><i>🔤</i></span><small>OCR</small></button></div>`
-      + `<div class="slot adb"><button class="nm" data-adb title="adb 7777 명령어 만들기"><span class="fd"><i>🔧</i></span><small>adb</small></button></div>`;
+    }).join(''); // (1210-314) OCR·adb 버튼은 위 메뉴 [기타]로
   }
   function slotSave(i) {
     const list = ordFilled();
@@ -16807,8 +16815,6 @@
     slotSave(i);
   });
   $('#ordSlots').addEventListener('click', async e => {
-    if (e.target.closest('[data-adb]')) { adbOpen(); return; }
-    if (e.target.closest('[data-ocr]')) { ocrOpen(); return; }
     const x = e.target.closest('[data-slotx]');
     if (x) {
       const i = +x.dataset.slotx, n = (slotsGet()[i] || { list: [] }).list.length;
@@ -17863,10 +17869,11 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // 화면 전환 · 시작
   // =====================================================================
   // 맨 위 메뉴 묶음: 휴게소(휴게소·충전소), 도로(정체·사고). 안쪽 화면은 그대로 food·ev, jam·inc
-  const SUBS = { rest: [['food', '휴게소'], ['ev', '충전소']], road: [['jam', '정체'], ['inc', '사고']] };
+  // (1210-314) 위 메뉴 [교통]을 없애고 [도로] 안으로: [교통 | 정체 | 사고 | 도구]. 교통·도구는 같은 지도 화면(mode 'map')의 두 보기 (세 번째 칸 = 지도 보기)
+  const SUBS = { rest: [['food', '휴게소'], ['ev', '충전소']], road: [['map', '교통', 'traffic'], ['jam', '정체'], ['inc', '사고'], ['map', '도구', 'tool']] };
   const groupOf = m => Object.keys(SUBS).find(g => SUBS[g].some(s => s[0] === m)) || m;
-  // 묶음마다 마지막에 본 안쪽 화면 (처음엔 휴게소·정체, 앱을 켜 둔 동안만 기억)
-  const subLast = { rest: 'food', road: 'jam' };
+  // 묶음마다 마지막에 본 안쪽 화면 (처음엔 휴게소·교통 지도, 앱을 켜 둔 동안만 기억)
+  const subLast = { rest: 'food', road: 'map' };
   // 도로 안쪽 버튼의 건수: 정체는 20분 넘게 늦어지는 경로 수(하행+상행), 사고는 경로 위 사고 수(겹치면 한 번). 모르면 null
   function roadCounts() {
     const out = { jam: null, inc: null }, list = incUsable();
@@ -17892,7 +17899,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   let mapTabView = 'traffic';
   function subSegPaint() {
     const g = groupOf(state.mode), el = $('#subSeg');
-    el.hidden = !SUBS[g] && g !== 'map' && g !== 'cctv';
+    el.hidden = !SUBS[g] && g !== 'cctv';
     $('#flwInfo').hidden = true; // 🧭 안내 줄은 뺌 (탭 옆 버튼만)
     // CCTV: [호남고속도로 | 순환도로 | 하행 | 상행]. 호남고속도로 = 광주영업소·산월·동림 등이 든 광주 CCTV 화면,
     // 순환도로 = 산월IC·서창IC·서광주역교차로·풍암IC (광주교통정보센터 영상). 처음(메인)은 모두 꺼짐
@@ -17903,14 +17910,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
         .map(([d, l]) => `<button class="${on === d ? 'on' : ''}" data-cdir="${d}">${l}</button>`).join('');
       return;
     }
-    if (g === 'map') {
-      const now = mapView === 'tool' ? 'tool' : 'traffic';
-      el.innerHTML = MAP_VIEWS.map(([v, l]) => `<button class="${now === v ? 'on' : ''}" data-mv="${v}">${l}</button>`).join('');
-      return;
-    }
     if (!SUBS[g]) { el.innerHTML = ''; return; }
-    const c = g === 'road' ? roadCounts() : {};
-    el.innerHTML = SUBS[g].map(([m, l]) => {
+    const c = g === 'road' ? roadCounts() : {}, mvNow = mapView === 'tool' ? 'tool' : 'traffic';
+    el.innerHTML = SUBS[g].map(([m, l, v]) => {
+      if (v) return `<button class="${state.mode === m && mvNow === v ? 'on' : ''}" data-mv="${v}">${l}</button>`; // 도로 › 교통·도구 (지도)
       const n = c[m];
       return `<button class="${state.mode === m ? 'on' : ''}${m === 'inc' && n ? ' hot' : ''}" data-sub="${m}">${l}${n == null ? '' : `<span class="n ${n ? '' : 'zero'}">${n}</span>`}</button>`;
     }).join('') + (g === 'rest' ? flwBtnHtml() : ''); // 휴게소·충전소: 옆에 🧭 따라가기
@@ -17932,8 +17935,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     }
     const v = e.target.closest('[data-mv]');
     if (v) {
-      // 지도 탭 [교통 | 도구]. 지도가 아직 안 떴으면 아무것도 안 함 (처음엔 교통, 도구는 지도가 뜬 뒤에)
-      if (window.MapView && window.MapView.view && window.MapView.view(v.dataset.mv)) mapTabView = v.dataset.mv;
+      // (1210-314) 도로 › [교통] · [도구]: 지도 화면이 아니면 지도를 열고 그 보기로 (mapOpen이 mapTabView를 씀), 지도 화면이면 보기만 바꿈
+      const w = v.dataset.mv;
+      if (state.mode !== 'map') { mapTabView = w; setMode('map'); window.scrollTo(0, 0); return; }
+      if (window.MapView && window.MapView.view && window.MapView.view(w)) mapTabView = w;
       return;
     }
     if (e.target.closest('[data-flw]')) { flwToggle(); return; }
@@ -17975,7 +17980,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       kkMapOpen(); return;
     }
     // [교통]: 보통 간략 지도로 (교통 | 도구 줄 다시). 위 메뉴 [지도]에서 왔으면 카카오 지도는 닫음
-    if (navNear) { const k = navKind; navNearSet(false); if (b.dataset.mode === 'map') { if (k === 'map') { try { if (window.MapView && MapView.back) MapView.back(); } catch {} } render(); return; } }
+    //   (1210-314) [교통]이 [도로] 안으로: 카카오 지도(mode 'map')를 보다가 [도로]를 누르면 카카오 지도를 닫고 마지막에 본 도로 화면 (교통 지도면 그대로 그림)
+    if (navNear) { const k = navKind; navNearSet(false); if (state.mode === 'map' && b.dataset.mode === 'road') { if (k === 'map') { try { if (window.MapView && MapView.back) MapView.back(); } catch {} } if (subLast.road === 'map') { render(); return; } } }
     // 블박 녹화 중에 다른 메뉴를 누르면 먼저 물어봄
     if (state.mode === 'bb' && b.dataset.mode !== 'bb' && !(await bbLeaveOk())) return;
     // 위 메뉴의 날씨: 전국 지도부터 (메인 화면 날씨 카드로 들어올 때는 그 카드가 고른 지도 그대로)
@@ -18001,7 +18007,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (document.hidden) {
       bbHidden(); // 블박: 지금 파일을 닫고 카메라 끔 (돌아오면 이어서 녹화)
       hjHidden(); // 🧭 빙구네비: 📹 녹화 파일을 닫고 카메라 끔, 터널 추정 멈춤
-      if (mag.on && mag.mode === 'cap') magClose(); // adb·OCR 사진 찍기 카메라도 끔 (원래 창으로)
+      if (mag.on && (mag.mode === 'cap' || !bb.open)) magClose(); // adb·OCR 사진 찍기 카메라도 끔 (원래 창으로) · (1210-314) [기타]에서 연 돋보기·거울도
       // 네비: 치다 만 주소·시각 칸도 저장되게 (칸에서 빠져나가면 저장됨)
       const ae = document.activeElement; if (ae && ae.tagName === 'INPUT' && $('#ordList').contains(ae)) ae.blur();
       stopFeed(); if (player.handle) { player.handle.destroy(); player.handle = null; }
@@ -18024,7 +18030,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-313'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-314'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -20186,8 +20192,152 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const want = on ? m.dataset.base + ', maximum-scale=1, user-scalable=no' : m.dataset.base;
     if (m.content !== want) m.content = want;
   }
+  // =====================================================================
+  // (1210-314) 위 메뉴 [기타]: 그림 + 이름 + 한 줄 설명 목록 (그림은 이모티콘 대신 SVG)
+  //   adb · OCR · 메모 · 맛집 · 위치 보내기 · 돋보기 · 거울 (예전엔 오더 저장칸 · 지도 도구 줄 · 블박 화면에 있던 것)
+  // =====================================================================
+  const ETC_IC = {
+    adb: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 10l3 2.5L7 15M12.5 15.5H17"/>',
+    ocr: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 9.5h8M8 12.5h8M8 15.5h5"/>',
+    memo: '<path d="M6 3.5h9l3.5 3.5v13a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5v-16A.5.5 0 0 1 6 3.5z"/><path d="M14.5 3.5V7.5h4M8.5 11h7M8.5 14h7M8.5 17h4.5"/>',
+    mj: '<path d="M7 3v7.5M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M7 10.5V21"/><path d="M17 21V3c-2.2 1.2-3.5 4-3.5 7.5 0 1.4.9 2.5 2.2 2.5H17"/>',
+    send: '<path d="M21 3L10.5 13.5"/><path d="M21 3l-6.5 18-4-7.5-7.5-4z"/>',
+    mag: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3L21 21M10.5 7.5v6M7.5 10.5h6"/>',
+    mir: '<ellipse cx="12" cy="9.5" rx="6" ry="7"/><path d="M12 16.5V21M8.5 21h7"/><path d="M9.5 7.5c.6-1.3 1.6-2 2.9-2.2"/>'
+  };
+  const ETC_ITEMS = [
+    ['adb', 'adb', '다른 폰 무선 디버깅 · 7777 명령어', '#6b8fd6'],
+    ['ocr', 'OCR', '사진 속 글자 읽기 · 복사 · 메모로 저장', '#1f9d55'],
+    ['memo', '메모', '제목과 내용으로 저장', '#e0a526'],
+    ['mj', '맛집', '네이버 지도 맛집 폴더', '#e5484d'],
+    ['send', '위치 보내기', '카카오톡으로 내 위치 보내기', '#2f7bff'],
+    ['mag', '돋보기', '작은 글씨 크게 보기 (뒤 카메라)', '#8e6bd6'],
+    ['mir', '거울', '앞 카메라로 얼굴 보기', '#20a3a3']
+  ];
+  const etcSvg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ETC_IC[k]}</svg>`;
+  function etcPaint() {
+    const n = memoAll().length;
+    $('#etcList').innerHTML = ETC_ITEMS.map(([k, nm, d, c]) => `<button class="etc-row" data-etc="${k}" style="--c:${c}"><span class="etc-ic">${etcSvg(k)}</span><span class="etc-tx"><b>${nm}</b><small>${d}</small></span>${k === 'memo' && n ? `<span class="etc-n">${n}개</span>` : ''}</button>`).join('');
+  }
+  // 기타 화면 안: 'list' 목록 · 'memo' 메모 목록 · 'ed' 메모 쓰기
+  let etcView = 'list';
+  function etcShow(v) {
+    etcView = v;
+    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed';
+    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint();
+    window.scrollTo(0, 0);
+  }
+  function etcOpen() { etcShow(etcView); }
+  // 🍽 맛집: 네이버 지도 즐겨찾기 공유 폴더 (map.js mjOpen과 같은 주소 · 폰은 네이버 지도 앱으로 바로, 앱이 없으면 웹 목록, 장소명순)
+  const ETC_MJ_ID = '8486d909a303456c82f5b713f0c738d7', ETC_MJ_SORT = 'sortOrder=name';
+  function etcMj() {
+    if (window.MapView && MapView.mj) { MapView.mj(); return; }
+    const web = `https://pages.map.naver.com/save-pages/web/detail-list/${ETC_MJ_ID}?${ETC_MJ_SORT}`;
+    if (/Android/i.test(navigator.userAgent)) { location.href = `intent://bookmark/share?version=2&id=${ETC_MJ_ID}&appSchemeName=nmap&${ETC_MJ_SORT}#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent(web)};end`; return; }
+    const a = document.createElement('a'); a.href = `https://map.naver.com/p/favorite/sharedPlace/folder/${ETC_MJ_ID}`; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+  }
+  // 🔍 돋보기 · 🪞 거울: 블박 화면이 열려 있으면 예전처럼(녹화 중이면 물어봄), 아니면 블박 없이 그 카메라만 (닫으면 기타 화면 그대로)
+  async function etcMag(mode) {
+    if (mag.on || mag.busy) return;
+    if (state.mode === 'bb' && bb.open) { await magOpen(mode); return; }
+    mag.busy = true;
+    try { magShow(mode); await magStart(); }
+    catch (e) { magMsg('⚠ 카메라를 켜지 못했어요\n' + bbErrText(e), 6000); }
+    finally { mag.busy = false; magPaint(); }
+  }
+  // 📤 위치 보내기: 지도(도로 › 도구)를 열고 지도가 내 위치를 받아 보내기 창을 엶 (보내기 창이 지도 위 창이라서)
+  async function etcSend() {
+    mapTabView = 'tool'; setMode('map'); window.scrollTo(0, 0);
+    try { await vcWait(() => window.MapView && window.MapView.view && window.MapView.view('tool', true) && window.MapView.sendMe, 25000, 200); window.MapView.sendMe(); } catch {}
+  }
+  $('#etcList').addEventListener('click', e => {
+    const b = e.target.closest('[data-etc]'); if (!b) return;
+    const k = b.dataset.etc;
+    if (k === 'adb') adbOpen();
+    else if (k === 'ocr') ocrOpen();
+    else if (k === 'memo') etcShow('memo');
+    else if (k === 'mj') etcMj();
+    else if (k === 'send') etcSend();
+    else if (k === 'mag') etcMag('bb');
+    else if (k === 'mir') etcMag('mir');
+  });
+
+  // ---------- 📝 메모: 제목 + 내용. 이 휴대폰(localStorage 'etc.memo')에만 저장 · 최근에 고친 것이 위로 ----------
+  const MEMO_LS = 'etc.memo';
+  const memoAll = () => store.get(MEMO_LS, [], a => Array.isArray(a)).filter(m => m && typeof m.id === 'string');
+  const memoSave = list => store.set(MEMO_LS, list);
+  const memoWhen = t => { const d = new Date(t), now = new Date(), hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; return d.toDateString() === now.toDateString() ? `오늘 ${hm}` : `${d.getFullYear() !== now.getFullYear() ? d.getFullYear() + '/' : ''}${d.getMonth() + 1}/${d.getDate()} ${hm}`; };
+  const memo = { id: null, t0: '', b0: '', msgT: 0 };
+  function memoMsg(t) { const m = $('#memoMsg'); m.textContent = t || ''; m.hidden = !t; clearTimeout(memo.msgT); if (t) memo.msgT = setTimeout(() => { m.hidden = true; }, 3000); }
+  function memoPaint() {
+    const list = memoAll().sort((a, b) => (b.at || 0) - (a.at || 0));
+    $('#memoList').innerHTML = list.length ? list.map(m => {
+      const first = String(m.b || '').split('\n').map(s => s.trim()).find(Boolean) || '';
+      return `<button class="memo-it" data-mid="${esc(m.id)}"><b>${esc(m.t || first || '제목 없음')}</b>${first && m.t ? `<span>${esc(first)}</span>` : ''}<small>${memoWhen(m.at || 0)}</small></button>`;
+    }).join('') : '<div class="memo-empty">아직 메모가 없어요.<br>위 <b>＋ 새 메모</b>를 눌러 써 보세요.</div>';
+  }
+  // 메모 쓰기 열기: id가 있으면 그 메모, 없으면 새 메모 (pre: OCR에서 넘긴 제목·내용 · 저장은 사용자가 누를 때)
+  function memoEdit(id, pre) {
+    const m = id ? memoAll().find(x => x.id === id) : null;
+    memo.id = m ? m.id : null;
+    const t = m ? m.t || '' : pre ? pre.t || '' : '', b = m ? m.b || '' : pre ? pre.b || '' : '';
+    $('#memoT').value = t; $('#memoB').value = b;
+    memo.t0 = m ? t : ''; memo.b0 = m ? b : ''; // OCR에서 넘긴 새 메모는 아직 저장 전 → 닫을 때 물어봄
+    $('#memoEdT').textContent = m ? '메모 고치기' : '새 메모';
+    $('#memoDel').hidden = !m;
+    $('#memoAt').textContent = m ? `${memoWhen(m.at || 0)} 저장` : '';
+    etcShow('ed');
+    if (!m && !pre) setTimeout(() => $('#memoT').focus(), 50);
+  }
+  const memoDirty = () => $('#memoT').value !== memo.t0 || $('#memoB').value !== memo.b0;
+  function memoStore() {
+    const t = $('#memoT').value.trim(), b = $('#memoB').value.replace(/\s+$/, '');
+    if (!t && !b.trim()) { memoMsg(''); $('#memoAt').textContent = '제목이나 내용을 써 주세요'; return false; }
+    const list = memoAll(), now = Date.now();
+    const i = memo.id ? list.findIndex(x => x.id === memo.id) : -1;
+    if (i >= 0) list[i] = { ...list[i], t, b, at: now };
+    else { memo.id = 'm' + now.toString(36) + Math.random().toString(36).slice(2, 6); list.push({ id: memo.id, t, b, at: now, c: now }); }
+    memoSave(list);
+    memo.t0 = $('#memoT').value; memo.b0 = $('#memoB').value;
+    return true;
+  }
+  // 쓰기 화면 → 목록 (고친 것이 있으면 물어봄). true면 닫힘
+  async function memoClose() {
+    if (memoDirty() && !(await appAsk({ title: '저장하지 않고 닫을까요?', text: '쓴 내용이 저장되지 않아요.', yes: '닫기', no: '계속 쓰기', danger: true }))) return false;
+    etcShow('memo'); return true;
+  }
+  $('#etc').addEventListener('click', async e => {
+    const it = e.target.closest('[data-mid]'); if (it) { memoEdit(it.dataset.mid); return; }
+    const b = e.target.closest('[data-memo]'); if (!b) return;
+    const a = b.dataset.memo;
+    if (a === 'back') etcShow('list');
+    else if (a === 'new') memoEdit(null);
+    else if (a === 'close') memoClose();
+    else if (a === 'save') { if (memoStore()) { etcShow('memo'); memoMsg('저장했어요'); } }
+    else if (a === 'del' && memo.id) {
+      if (!(await appAsk({ title: '이 메모를 지울까요?', text: '지운 메모는 되살릴 수 없어요.', yes: '지우기', no: '그대로 두기', danger: true }))) return;
+      memoSave(memoAll().filter(x => x.id !== memo.id)); memo.id = null; memo.t0 = memo.b0 = '';
+      etcShow('memo'); memoMsg('지웠어요');
+    }
+  });
+  // 휴대폰 뒤로 가기: 메모 쓰기 → 메모 목록 → 기타 목록 → (그다음은 메인 화면)
+  function etcBack() {
+    if (state.mode !== 'etc' || etcView === 'list') return false;
+    if (etcView === 'ed') memoClose(); else etcShow('list');
+    return true;
+  }
+  // 🔤 OCR [메모로 저장]: 읽은(고친) 글자를 새 메모 쓰기 화면에 채워 엶. 제목 = 첫 줄(30자 넘으면 '글자 읽기 날짜 시각')
+  $('#ocrMemo').addEventListener('click', () => {
+    const b = $('#ocrTx').value.trim(); if (!b) return;
+    const first = b.split('\n').map(s => s.trim()).find(Boolean) || '', d = new Date();
+    const t = first.length <= 30 ? first : `글자 읽기 ${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    ocrDlg.close();
+    if (state.mode !== 'etc') setMode('etc');
+    memoEdit(null, { t, b });
+  });
   function render() {
-    const evMode = state.mode === 'ev', incMode = state.mode === 'inc', jamMode = state.mode === 'jam', mapMode = mapOn(), foodMode = state.mode === 'food', ordMode = state.mode === 'ord', bbMode = state.mode === 'bb';
+    const evMode = state.mode === 'ev', incMode = state.mode === 'inc', jamMode = state.mode === 'jam', mapMode = mapOn(), foodMode = state.mode === 'food', ordMode = state.mode === 'ord', bbMode = state.mode === 'bb', etcMode = state.mode === 'etc';
+    $('#etc').hidden = !etcMode; document.body.classList.toggle('etc-mode', etcMode); // (1210-314) 위 메뉴 [기타]
     if (!bbMode) bbClose(); // 블박을 떠나면 녹화·카메라·전체 화면 끔
     document.body.classList.toggle('bb-mode', bbMode);
     $('#bb').hidden = !bbMode;
@@ -20202,9 +20352,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     document.body.classList.toggle('food-mode', foodMode);
     document.body.classList.toggle('ord-mode', ordMode);
     $('#ord').hidden = !ordMode;
-    $('#menus').hidden = evMode || incMode || jamMode || mapMode || foodMode || ordMode || bbMode;
+    $('#menus').hidden = evMode || incMode || jamMode || mapMode || foodMode || ordMode || bbMode || etcMode;
     // 지도·날씨에서도 맨 위 🔍 (그 화면에서는 장소 검색 → 지도가 그곳으로)
-    $('#openSearch').hidden = incMode || jamMode || ordMode || bbMode;
+    $('#openSearch').hidden = incMode || jamMode || ordMode || bbMode || etcMode;
     $('#openSearch').title = mapMode ? '장소 검색' : '검색해서 즐겨찾기';
     $('#foodTrips').hidden = !foodMode; $('#foodRoutes').hidden = !foodMode; $('#food').hidden = !foodMode;
     $('#map').hidden = !mapMode;
@@ -20216,12 +20366,12 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (!incMode) incStopPlayer();
     if (!jamMode) jamStop();
     if (!mapMode) { mapSheetClose(); clearTimeout(wx.timer); if (window.MapView && window.MapView.locStop) window.MapView.locStop(); } // 지도를 떠나면 위치·날씨 받기도 끔
-    if (evMode || incMode || jamMode || mapMode || foodMode || ordMode || bbMode) {
+    if (evMode || incMode || jamMode || mapMode || foodMode || ordMode || bbMode || etcMode) {
       $('#routeChips').hidden = true;
       showBanner('');
       stopFeed(); stopOne(true); cancel('route'); cancel('feed'); stopRouteIncidents();
       document.body.classList.remove('home', 'favview'); applyTheme();
-      if (evMode) evOpen(); else { evStop(); evBgKick(); if (incMode) incOpen(); else if (jamMode) jamOpen(); else if (foodMode) foodOpen(); else if (ordMode) ordOpen(); else if (bbMode) bbOpen(); else mapOpen(); }
+      if (evMode) evOpen(); else { evStop(); evBgKick(); if (incMode) incOpen(); else if (jamMode) jamOpen(); else if (foodMode) foodOpen(); else if (ordMode) ordOpen(); else if (bbMode) bbOpen(); else if (etcMode) etcOpen(); else mapOpen(); }
       return;
     }
     evStop(); evBgKick(); // 전기차충전은 다른 화면에서도 뒤에서 3분마다

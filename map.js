@@ -946,7 +946,8 @@
       ${ctx.traffic ? `<div class="mv-tog"><button data-tg="tf" class="${tfOn ? 'on' : ''}">🚦<span>정체</span></button><button data-tg="cam" class="${showOn.cam ? 'on' : ''}">${icon('cam')}<span>CCTV</span></button>${ctx.rests ? `<button data-tg="rest" class="${showOn.rest ? 'on' : ''}">${icon('rest')}<span>휴게소</span></button><button data-tg="sh" class="${showOn.sh ? 'on' : ''}">${icon('zzz')}<span>쉼터</span></button>` : ''}${ctx.restEv ? `<button data-tg="ev" class="${showOn.ev ? 'on' : ''}">${icon('bolt')}<span>충전</span></button>` : ''}${ctx.restFac ? '<button data-tg="fc">🔧<span>시설</span></button>' : ''}<button data-tg="rad">📡<span>반경</span></button><button data-tg="radx" class="rdx" hidden aria-label="반경 끄기">✕</button><button data-tg="dst">📏<span>거리</span></button><button data-tg="dstx" class="rdx dsx" hidden aria-label="거리 끄기">✕</button><button data-tg="sub">🚇<span>지하철</span></button><button data-tg="subx" class="rdx sbx" hidden aria-label="지하철 노선 끄기">✕</button></div>` : ''}
       ${ctx.traffic ? '<button class="mv-lmb" data-lm="open" title="전철 노선도 (광주 근처면 광주)">🗺<span>노선도</span></button>' : ''}
       ${ctx.traffic && ctx.restFac ? `<div class="mv-fac">${FACS.map(([k, e, t]) => `<button data-fc="${k}">${e} ${t}</button>`).join('')}</div><div class="mv-facst" hidden></div>` : ''}
-      ${ctx.traffic ? `<div class="mv-loc">${navigator.geolocation ? `<button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button>` : ''}<button data-l="pl" class="plb">📍<span>장소</span></button><button data-l="mj" class="mjb">🍽<span>맛집</span></button>${navigator.geolocation && ctx.onSendMe ? '<button data-l="send" class="sndb">📤<span>위치 보내기</span></button>' : ''}</div>` : ''}
+      ${ctx.traffic ? `<div class="mv-loc">${navigator.geolocation ? `<button data-l="me">${icon('me')}<span>내 위치</span></button><button data-l="follow">${icon('nav')}<span>따라가기</span></button>` : ''}<button data-l="pl" class="plb">📍<span>장소</span></button></div>` : ''}
+      ${/* (1210-314) 🍽 맛집 · 📤 위치 보내기 버튼은 위 메뉴 [기타]로 옮김 (mjOpen · sendMe는 MapView로 그대로 부름) */ ''}
       <div class="mv-pl" hidden><div class="pl-h"><b>📍 내 장소</b><button type="button" data-p="x" aria-label="닫기">✕</button></div>
         <form><input type="search" placeholder="주소나 장소 이름 (예: 안양역)" autocomplete="off" enterkeyhint="search"><button>검색</button></form><div class="pl-bd"></div></div>
       ${ctx.traffic ? `<div class="mv-pl mv-ds" hidden><div class="pl-h"><b>📏 두 곳 사이 직선거리</b><button type="button" data-q="x" aria-label="닫기">✕</button></div>
@@ -5164,6 +5165,7 @@
   if ('HJ_HOME' in window) homeSet(window.HJ_HOME);
   window.MapView = {
     setHome: h => homeSet(h),
+    mj: () => mjOpen(), // (1210-314) 🍽 맛집: 위 메뉴 [기타]에서 엶
     // 🧭 네비 검색의 내 주변(app.js navNearSet): 카카오 지도를 줄여도 간략 지도로 안 넘어감
     navLock(on) { kk.lock = !!on; kk.nav = !!on; if (!on) kk.kr = null; kkKrBtn(); if (on) kkPre(); else kkPreOff(); },
     open(container, context) {
