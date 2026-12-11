@@ -609,6 +609,9 @@
   .mv-kk .mv-zoom { z-index: 5; background: rgba(255,255,255,.95); border-color: rgba(0,0,0,.12); }
   .mv-kk .mv-zoom button { color: #1b1f24; }
   .mv-kk .mv-zoom button[data-k="me"] { font-size: 18px; color: #2f7bff; }
+  .mv-kk .mv-zoom button[data-k="kr"] { display: flex; align-items: center; justify-content: center; padding: 0; color: #2b5fb8; border-bottom: 1px solid rgba(0,0,0,.1); }
+  .mv-kk .mv-zoom button[data-k="kr"][hidden] { display: none; }
+  .mv-kk .mv-zoom button[data-k="kr"].on { background: rgba(47,123,255,.2); }
   .mv-kk .kk-me { width: 15px; height: 15px; border-radius: 50%; background: #2f7bff; border: 3px solid #fff; box-shadow: 0 0 0 7px rgba(47,123,255,.22), 0 1px 4px rgba(0,0,0,.35); }
   .mv-kk { z-index: 20; }
   /* 🚶 도보 따라가기 (2026-12-10): 진행 방향 위로 지도판 돌림 · 스카이뷰 고정(위 줄 🛰 숨김) · 내 점에 보는 방향 부채꼴 · 출발/도착 표는 똑바로 */
@@ -3119,6 +3122,9 @@
   // 카카오에서는 도시가 다 보일 만큼까지는 마음껏 줄이고 늘림. 도 단위가 보일 만큼(KK_BACK_MPP) 줄이거나
   // '↩ 간략 지도'(또는 휴대폰 뒤로 가기)를 누르면, 보던 자리를 가운데로 우리 지도에 돌아옴
   const KK_BACK_MPP = 250; // 카카오에서 이만큼(1px당 m) 줄이면 우리 지도로
+  // (1210-303) 전국 버튼: 가운데 자리 · 카카오 13단계(눈금 64km, 휴대폰 화면에 제주~휴전선이 들어옴) / 아이콘 = 우리나라 윤곽 + 제주 (이모티콘 아님)
+  const KK_KR = { lat: 36.1, lng: 127.8, lv: 13 };
+  const KK_KR_SVG = '<svg viewBox="3.5 0 17 24" width="20" height="28" fill="rgba(47,123,255,.14)" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8.6 4.8 9.8 2.9 12.6 2.7 13.7 1.8 14.5 3.3 16 5.6 17 7.8 17.1 10.1 17.4 11.5 17 13.5 16 15.1 14.5 16 12.6 15.8 11.4 16.6 10.1 17.3 8.3 18.1 7.4 17 7.7 15.1 8 13.2 8.6 11.6 8 10.5 6.9 9 8 7.8 9.1 7.8 8.3 6.1Z"/><ellipse cx="8.3" cy="21.5" rx="1.8" ry=".8"/></svg>';
   const kk = { on: false, busy: false, el: null, map: null, me: null, Lmax: 0, mpp1: 0, follow: false };
   // 🧭 길찾기 화면 (1206-210): a 출발 · b 도착 · mode car/bus/walk · 받은 경로 · 지도에 그린 선(ov)·출발/도착 표시(ends) · fol 🚶 지도로 따라가기
   // mode: 처음 열리는 탭 = 지난번에 누른 탭 (2026-12-10, 처음엔 자동차)
@@ -3150,7 +3156,7 @@
       + `<div class="kk-tools"><div class="kk-row"><button data-kx="q">🔎 이 근처</button><button data-kt="sky">🛰 스카이뷰</button><button data-kt="tf">🚦 교통</button><button data-kt="rvl">🛣 로드뷰 길</button><i></i>${[KK_BUS, KK_EV, ...KK_NB].map(([c, e, t]) => `<button data-kn="${c}">${e} ${t}</button>`).join('')}<button data-kx="more">＋ 더보기</button></div>` // 🚏 정류장 · ⚡ 충전소는 로드뷰 길 바로 뒤 (1206-207 요청)
       + `<div class="kk-row" data-r="more" hidden>${KK_NB2.map(([c, e, t]) => `<button data-kn="${c}">${e} ${t}</button>`).join('')}</div>`
       + `<form class="kk-q" hidden><input type="search" placeholder="이 근처에서 찾기 (예: 세차장, 타이어, 정비소)" autocomplete="off" enterkeyhint="search"><button>찾기</button><button type="button" data-kx="qx" class="qx" aria-label="닫기">✕</button></form></div>`
-      + `<div class="mv-zoom">${navigator.geolocation ? '<button data-k="me" title="내 위치">◎</button>' : ''}<button data-k="in" title="확대">＋</button><button data-k="out" title="축소">−</button></div><div class="kk-pc" hidden></div><button type="button" class="kk-redo" hidden>🔄 이 화면에서 다시 찾기</button>`;
+      + `<div class="mv-zoom"><button data-k="kr" title="전국 지도" aria-label="전국 지도" hidden>${KK_KR_SVG}</button>${navigator.geolocation ? '<button data-k="me" title="내 위치">◎</button>' : ''}<button data-k="in" title="확대">＋</button><button data-k="out" title="축소">−</button></div><div class="kk-pc" hidden></div><button type="button" class="kk-redo" hidden>🔄 이 화면에서 다시 찾기</button>`;
     root.appendChild(d); kk.el = d;
     // 위 버튼 줄 높이가 바뀌면(＋ 더보기 · 🔎 찾기 칸 · 화면 돌림) 🔄 다시 찾기 버튼도 바로 그 아래로 (지도를 움직일 때까지 가리지 않게)
     if (window.ResizeObserver) new ResizeObserver(() => kkRedoTop()).observe(d.querySelector('.kk-tools'));
@@ -3173,9 +3179,33 @@
       const nb = e.target.closest('[data-kn]'); if (nb && kk.on && kk.map) { kkNear(nb.dataset.kn); return; }
       const b = e.target.closest('[data-k]'); if (!b || !kk.on || !kk.map) return;
       const k = b.dataset.k;
-      if (k === 'back') return kkClose();      if (k === 'me') { if (!me) { toast('내 위치를 찾는 중…'); return; } kk.follow = rt.fol || follow || followPaused; kk.map.panTo(new window.kakao.maps.LatLng(me.lat, me.lng)); return; }
+      if (k === 'back') return kkClose();
+      if (k === 'kr') return kkKr();
+      if (k === 'me') { if (!me) { toast('내 위치를 찾는 중…'); return; } kk.follow = rt.fol || follow || followPaused; kk.map.panTo(new window.kakao.maps.LatLng(me.lat, me.lng)); return; }
       kk.map.setLevel(kk.map.getLevel() + (k === 'in' ? -1 : 1), { animate: true });
     });
+  }
+  // (1210-303) 전국 버튼: 위 메뉴 [지도](카카오 지도에 묶인 화면)의 ◎ 위. 누르면 전국이 한 화면에(카카오 13단계 · 눈금 64km),
+  //   한 번 더 누르면 지도를 처음 열 때 화면(내 위치 · 골목이 보이는 배율)으로. 손으로 다시 확대했으면 다음엔 또 전국으로.
+  //   다른 화면의 카카오 지도는 그만큼 줄이면 간략 지도로 넘어가므로 버튼을 안 보임 (kk.nav = 묶인 화면 · 길찾기 중에도 숨김)
+  function kkKrBtn() {
+    const b = kk.el && kk.el.querySelector('[data-k="kr"]'); if (!b) return;
+    b.hidden = !(kk.nav && !rt.on); b.classList.toggle('on', !!kk.kr);
+  }
+  function kkKr() {
+    if (!kk.on || !kk.map || !window.kakao) return;
+    const K = window.kakao.maps;
+    if (kk.kr && kk.map.getLevel() >= KK_KR.lv - 1) { // 전국을 보는 중 → 기본 화면
+      const v = kk.kr; kk.kr = null;
+      if (me) { kk.map.setLevel(KK_PLACE_L); kk.map.setCenter(new K.LatLng(me.lat, me.lng)); kk.follow = follow || followPaused; kkMe(); }
+      else { kk.map.setLevel(v.lv); kk.map.setCenter(new K.LatLng(v.lat, v.lng)); toast('내 위치를 찾는 중… · 보던 자리로 돌아왔어요'); } // 내 위치를 아직 모름: 누르기 전 자리로
+    } else {
+      const c = kk.map.getCenter();
+      kk.kr = { lat: c.getLat(), lng: c.getLng(), lv: Math.min(kk.map.getLevel(), KK_KR.lv - 2) };
+      kk.follow = false; kkPcHide();
+      kk.map.setLevel(KK_KR.lv); kk.map.setCenter(new K.LatLng(KK_KR.lat, KK_KR.lng));
+    }
+    kkKrBtn();
   }
   // 지금 카카오 배율에서 화면 1px이 몇 m인지 (위도 0.01° = 1113.2m를 화면에 찍어 봄)
   function kkMpp() {
@@ -3227,13 +3257,14 @@
       // 누른 곳: 핀 + 가장 가까운 장소 카드 (🛣 로드뷰 길을 켠 동안은 그 자리 로드뷰)
       K.event.addListener(kk.map, 'click', e => kkOpt.rvl ? rvAt(e.latLng) : rt.on ? null : kkPick(e.latLng)); // 🧭 길찾기 화면에서는 장소 카드를 띄우지 않음
       // 도 단위가 보일 만큼(1px ≈ 250m 이상, 눈금 20km쯤) 줄이면 우리 지도로 (그보다 가까이는 카카오에서 마음껏)
-      K.event.addListener(kk.map, 'zoom_changed', () => { if (kk.on && !kk.lock && kk.mpp1 * Math.pow(2, kk.map.getLevel() - 1) >= KK_BACK_MPP) { kkClose(); return; } kkRedoZoom(); });
+      K.event.addListener(kk.map, 'zoom_changed', () => { if (kk.kr && kk.map.getLevel() < KK_KR.lv - 1) { kk.kr = null; kkKrBtn(); } if (kk.on && !kk.lock && kk.mpp1 * Math.pow(2, kk.map.getLevel() - 1) >= KK_BACK_MPP) { kkClose(); return; } kkRedoZoom(); });
       kkLayer('sky', kkOpt.sky, true); kkLayer('tf', kkOpt.tf, true); // 켜 두었던 스카이뷰·교통
       K.event.addListener(kk.map, 'idle', () => { kkNbLayout(); if (kk.dragged) { kk.dragged = false; kkRedoCheck(); } }); // 주변 찾기 핀 이름표 다시 (겹치면 아이콘만)
       // 손으로 끈 것만 🔄 다시 찾기 판단 (찾기가 넓힌 것·◎·확대는 아님). idle이 늦거나 먼저 와도 놓치지 않게 dragend 뒤에도 한 번 더
       K.event.addListener(kk.map, 'dragend', () => { kk.dragged = true; setTimeout(kkRedoCheck, 350); });
     } else kk.map.relayout();
     kk.Lmax = Math.max(2, Math.min(13, 1 + Math.round(Math.log2(ourMpp / kk.mpp1))));
+    kk.kr = null; kkKrBtn(); // (1210-303) 전국 버튼: 묶인 화면([지도])에서만 보임
     // (1210-292) 위 메뉴 [지도] · 내 주변(내 위치로 여는 것): 넓은 배율(간략 지도와 같은 크기)을 거치지 않고 바로 내 위치 3단계로
     //   예전엔 넓은 배율로 먼저 띄운 뒤 확대해서, 전국이 보이는 지도가 잠깐 보였다가 바뀌었음
     if (place && place.me) { if (kk.map.getLevel() !== KK_PLACE_L) kk.map.setLevel(KK_PLACE_L); kk.map.setCenter(ll(c)); kkMe(); kkPlace(place); return; }
@@ -3639,6 +3670,7 @@
     kk.lock = true; // 먼 길(서울↔광주)을 한눈에 보려고 줄여도 간략 지도로 넘어가지 않게
     Object.assign(rt, { on: true, a, b, car: null, bus: null, walk: null, fs: null, dep: 0, depK: '0', tp: 0 }); rt.n++; // dep: 출발 시각(ms) · 0이면 지금
     kk.follow = false;
+    kk.kr = null; kkKrBtn(); // (1210-303) 길찾기 중에는 전국 버튼 숨김
     rtEl().hidden = false;
     rtEnds();
     rtMode(rt.mode);
@@ -3650,6 +3682,7 @@
     if (rt.el) rt.el.hidden = true;
     if (kk.el) kk.el.classList.remove('pcon');
     kk.lock = rt.lock0;
+    kkKrBtn();
     return true;
   }
   // (1210-297) 길찾기 닫은 뒤: 지도를 열기 전 모습(자리 · 배율 · 내 위치 따라가기)으로. 적어 둔 것이 없으면 내 위치 기본 배율
@@ -5090,7 +5123,7 @@
   window.MapView = {
     setHome: h => homeSet(h),
     // 🧭 네비 검색의 내 주변(app.js navNearSet): 카카오 지도를 줄여도 간략 지도로 안 넘어감
-    navLock(on) { kk.lock = !!on; if (on) kkPre(); else kkPreOff(); },
+    navLock(on) { kk.lock = !!on; kk.nav = !!on; if (!on) kk.kr = null; kkKrBtn(); if (on) kkPre(); else kkPreOff(); },
     open(container, context) {
       if (!built) { box = container; ctx = context || {}; if (ctx.dir) dir = ctx.dir(); if (!D[cur]) cur = LAYERS.find(n => D[n]) || cur; build(); show(cur, false); idleBuild(); }
       else { if (ctx.dir) setDir(ctx.dir(), 'sync'); if (W) layout(); if (kk.on && kk.map) setTimeout(() => kk.map.relayout(), 0); } // 사고·정체 화면에서 고른 방향과 맞춤
