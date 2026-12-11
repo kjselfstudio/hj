@@ -6033,6 +6033,8 @@
     if (/메모/.test(T)) { const nw = /새메모|메모(써|쓰|적|남|추가|만들)/.test(T); return { label: nw ? '새 메모를 열게요' : '메모를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); if (nw) memoEdit(null); else etcShow('memo'); return nw ? '새 메모예요' : '메모 열었어요'; } }; }
     if (/^(OTT|오티티|ott)\s*(순위|랭킹)?$|^(넷플릭스|드라마|예능)\s*(순위|랭킹)$/i.test(T)) return { label: 'OTT 순위를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('ott'); return 'OTT 순위 열었어요'; } }; // (1210-324)
     if (/^(영화(흥행)?(순위|랭킹)|박스오피스(순위)?)$/i.test(T)) return { label: '영화 순위를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('mv'); return '영화 순위 열었어요'; } }; // (1210-325)
+    if (/^(로또|연금복권|복권)(당첨)?(번호|결과|조회|당첨|확인)?$/.test(T)) return { label: '로또를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); if (/연금/.test(T)) { lo.k = 'p'; store.set('lo.k', 'p'); } etcShow('lo'); return '로또 열었어요'; } }; // (1210-326)
+    if (/^(전국)?축제(지도|정보|일정)?$/.test(T)) return { label: '축제를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('fe'); return '축제 열었어요'; } }; // (1210-326)
     if (/^(밝기|조도|룩스)(측정|재기|계)?$/.test(T)) return { label: '밝기 측정을 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('lux'); return '밝기 측정 열었어요'; } }; // (1210-317)
     if (/^(각도계|각도측정|각도재기|수평계|기울기측정)$/.test(T)) return { label: '각도계를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('tilt'); return '각도계 열었어요'; } }; // (1210-317)
     if (/^(편의|기타)(메뉴|화면)?$/.test(T)) return { label: '편의 메뉴를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('list'); return '편의 메뉴 열었어요'; } }; // 위 메뉴 이름은 [편의] (사용자가 '기타'에서 바꿈)
@@ -7347,7 +7349,7 @@
     else if (a === 'lock' && name) bbLock([name], !bb.lock.has(name));
     else if (a === 'locksel' && bb.sel && bb.sel.size) { const ns = [...bb.sel]; bb.sel = null; bbLock(ns, true); }
     else if (a === 'saveall') bbSaveMany((bb.listFiles || []).map(f => f.name), 'all');
-    else if (a === 'exit') { if (await bbLeaveOk()) { state.view = 'home'; setMode('cctv'); window.scrollTo(0, 0); } } // 닫기: 늘 메인 화면으로 (전에 보던 CCTV 노선 화면 말고)
+    else if (a === 'exit') { if (await bbLeaveOk()) { setMode('etc'); etcShow('list'); window.scrollTo(0, 0); } } // 닫기: (1210-326) 블박이 편의 안으로 들어가서 편의 목록으로 (전엔 메인 화면)
   });
   // 화면 보호·인트로: 누르면 그것만 닫힘 (아래 버튼이 같이 눌리지 않게)
   $('#bbDim').addEventListener('click', e => { e.stopPropagation(); bbDimOff(); bbPaint(); });
@@ -18280,7 +18282,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-325'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-326'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -20464,6 +20466,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     lux: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
     ott: '<rect x="3" y="5.5" width="18" height="12.5" rx="2"/><path d="M8.5 21h7M10 9l5 3-5 3z"/>',
     mv: '<rect x="3.5" y="9" width="17" height="11" rx="1.5"/><path d="M3.5 9l15.6-4.2.9 3.3M7.6 7.9l2.3 1.1M12.4 6.6l2.3 1.1M3.5 13h17"/>',
+    lo: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 9.5h1.5v5M13.5 9.5c1.6 0 2.2.8 2.2 1.6 0 1.4-2.2 1.8-2.2 3.4h2.4"/>',
+    fe: '<path d="M5 21V3.5"/><path d="M5 4h11l-2.2 3.5L16 11H5"/><path d="M18.5 14.5l.7 1.6 1.7.2-1.3 1.1.4 1.7-1.5-.9-1.5.9.4-1.7-1.3-1.1 1.7-.2z"/>',
     bb: '<rect x="2.5" y="7" width="14" height="10.5" rx="2"/><path d="M16.5 10.5l5-2.5v8l-5-2.5"/><circle cx="7" cy="12.2" r="1.6" fill="currentColor" stroke="none"/>',
     tilt: '<path d="M3 19.5h18"/><path d="M3 19.5L17 7"/><path d="M10.5 19.5a7.5 7.5 0 0 0-2.2-5.3"/>',
     led: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><circle cx="7" cy="10" r=".9"/><circle cx="10" cy="10" r=".9"/><circle cx="13" cy="10" r=".9"/><circle cx="7" cy="14" r=".9"/><circle cx="10" cy="14" r=".9"/><circle cx="13" cy="14" r=".9"/><circle cx="17" cy="12" r=".9"/>'
@@ -20473,6 +20477,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ['ocr', 'OCR', '사진 속 글자 읽기 · 복사 · 메모로 저장', '#1f9d55'],
     ['ott', 'OTT 순위', '넷플릭스·티빙·쿠팡플레이·디즈니+·웨이브 오늘 순위', '#e5383b'],
     ['mv', '영화 순위', '박스오피스 일별·주간·월별·연도별 (영화진흥위원회)', '#7a5af8'],
+    ['lo', '로또', '로또·연금복권 당첨번호 · 당첨 판매점 지도 · 용지 QR 확인', '#e8a300'],
+    ['fe', '축제', '전국 축제 · 진행 중 · 이번 주 · 지도 (한국관광공사)', '#e0457b'],
     ['mj', '맛집', '네이버 지도 맛집 폴더', '#e5484d'],
     ['memo', '메모', '제목과 내용으로 저장', '#e0a526'],
     ['send', '위치 보내기', '카카오톡으로 내 위치 보내기', '#2f7bff'],
@@ -20492,9 +20498,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   let etcView = 'list';
   function etcShow(v) {
     etcView = v;
-    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt';
+    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe';
     try { if (v !== 'lux') luxStop(); else luxStart(); if (v !== 'tilt') tiltStop(); else tiltStart(); } catch {} // (1210-317) 센서는 그 화면에서만
-    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen();
+    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen(); else if (v === 'lo') loOpen(); else if (v === 'fe') feOpen();
     window.scrollTo(0, 0);
   }
   function etcOpen() { etcShow(etcView); }
@@ -20548,6 +20554,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (k === 'tilt') etcShow('tilt');
     else if (k === 'ott') etcShow('ott');
     else if (k === 'mv') etcShow('mv');
+    else if (k === 'lo') etcShow('lo');
+    else if (k === 'fe') etcShow('fe');
     else if (k === 'bb') { setMode('bb'); window.scrollTo(0, 0); } // (1210-325) 블박: 위 메뉴 대신 편의에서 (블박 화면에선 위 메뉴 [편의]가 켜져 있고, 누르면 편의로)
   });
 
@@ -20705,11 +20713,18 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // ---------- (1210-325) 작품·영화 자세히: 다른 사이트 페이지 대신 빙구네비 창 (위 메뉴·광고 없이) ----------
   const dt = { from: 'ott', y: 0, run: 0, kind: '' };
   const dtArr = v => v == null ? [] : isArr(v) ? v : [v];
-  function dtLink(u) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+  // (1210-326) 넷플릭스·티빙 등 [○○에서 보기]·유튜브 영상: 폰에 그 앱이 있으면 앱으로 먼저 (없으면 브라우저)
+  const DT_APP = [[/netflix\.com/i, 'com.netflix.mediaclient'], [/tving\.com/i, 'net.cj.cjhv.gs.tving'], [/coupangplay\.com/i, 'com.coupang.mobile.play'], [/disneyplus\.com/i, 'com.disney.disneyplus'], [/wavve\.com/i, 'kr.co.captv.pooqV2'], [/watcha\.com/i, 'com.frograms.wplay'], [/youtube\.com|youtu\.be/i, 'com.google.android.youtube']];
+  function dtAppUrl(u) {
+    const m = /^https?:\/\/(.+)$/i.exec(String(u || '')), a = DT_APP.find(x => x[0].test(u));
+    if (!m || !a || !/Android/i.test(navigator.userAgent)) return u;
+    return `intent://${m[1]}#Intent;scheme=https;package=${a[1]};S.browser_fallback_url=${encodeURIComponent(u)};end`;
+  }
+  function dtLink(u) { if (/^intent:/i.test(u)) { location.href = u; return; } if (/^tel:/i.test(u)) { location.href = u; return; } const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
   function dtShow(from, title) {
     dt.y = window.scrollY; dt.from = from; dt.run++;
     $('#dtTitle').textContent = title || '자세히';
-    $('#dtBack').textContent = from === 'mv' ? '← 영화 순위' : '← OTT 순위';
+    $('#dtBack').textContent = '← ' + ({ mv: '영화 순위', ott: 'OTT 순위', fe: '축제', lo: '로또' }[from] || '편의');
     $('#dtMsg').hidden = true;
     etcShow('dt');
     return dt.run;
@@ -20720,10 +20735,11 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   function dtTop(img, name, subs) {
     return `<div class="dt-top">${img ? `<img class="dt-po" src="${esc(img)}" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : '<span class="dt-po"></span>'}<div class="dt-hd"><b>${esc(name)}</b>${subs.filter(Boolean).map(s => `<small>${s}</small>`).join('')}</div></div>`;
   }
+  function dtBackGo() { const y = dt.y; etcShow(dt.from); window.scrollTo(0, y); }
   $('#dtBox').addEventListener('click', e => {
     const b = e.target.closest('[data-dt],[data-dtu]'); if (!b) return;
-    if (b.dataset.dt === 'back') { const y = dt.y; etcShow(dt.from); window.scrollTo(0, y); }
-    else if (b.dataset.dtu) dtLink(b.dataset.dtu);
+    if (b.dataset.dt === 'back') dtBackGo();
+    else if (b.dataset.dtu) dtLink(dtAppUrl(b.dataset.dtu));
   });
 
   // OTT 작품: ott raon 작품 페이지(/contents/번호)의 검색엔진용 정보(JSON-LD)를 읽어 그림 (앱 4.3부터: 순위와 같은 길)
@@ -20761,13 +20777,12 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       + dtSec('소개', o.abs && o.abs !== o.desc ? dtP(o.abs) : '')
       + dtSec('연출 · 출연', [o.dir.length ? `연출 ${esc(o.dir.join(', '))}` : '', o.act.length ? `출연 ${esc(o.act.slice(0, 10).join(', '))}` : ''].filter(Boolean).join('<br>'))
       + dtSec('순위 기록', o.rank ? dtP(o.rank) : '')
-      + dtSec('영상', o.vids.length ? `<div class="dt-go">${o.vids.map((v, i) => `<button class="btn dt-btn sub" data-dtu="${esc(v.u)}">${esc(vName(v, i))}</button>`).join('')}</div>` : '')
-      + `<button class="btn dt-site" data-dtu="${esc(OT_HOST + '/contents/' + encodeURIComponent(row.id))}">ott raon 페이지 열기</button>`;
+      + dtSec('영상', o.vids.length ? `<div class="dt-go">${o.vids.map((v, i) => `<button class="btn dt-btn sub" data-dtu="${esc(v.u)}">${esc(vName(v, i))}</button>`).join('')}</div>` : '');
   }
   async function otDetOpen(row) {
     const run = dtShow('ott', row.n || 'OTT 작품');
     if (otDet[row.id]) { otDetPaint(otDet[row.id], row); return; }
-    $('#dtBody').innerHTML = dtTop(row.img, row.n || '', ['자세한 정보 받는 중…']) + `<button class="btn dt-site" data-dtu="${esc(OT_HOST + '/contents/' + encodeURIComponent(row.id))}">ott raon 페이지 열기</button>`;
+    $('#dtBody').innerHTML = dtTop(row.img, row.n || '', ['자세한 정보 받는 중…']);
     try {
       const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 25000);
       let html; try { const r = await fetch(HJK_PROXY + '/k?u=' + encodeURIComponent(`${OT_HOST}/contents/${encodeURIComponent(row.id)}`), { signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); html = await r.text(); } finally { clearTimeout(tm); }
@@ -20922,8 +20937,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     $('#dtBody').innerHTML = dtTop(ex && ex.img, i.movieNm || o.n, subs)
       + dtSec('개봉', [od ? esc(od) : '', i.prdtStatNm && i.prdtStatNm !== '개봉' ? esc(i.prdtStatNm) : '', dist.length ? `배급 ${esc(dist.join(', '))}` : ''].filter(Boolean).join(' · '))
       + dtSec('감독 · 출연', [nm(i.directors).length ? `감독 ${esc(nm(i.directors).join(', '))}` : '', acts.length ? `출연 ${esc(acts.join(', '))}` : ''].filter(Boolean).join('<br>'))
-      + dtSec('줄거리', ex && ex.plot ? dtP(ex.plot) : exErr ? `<span class="dt-dim">${esc(exErr)}</span>` : ex ? '' : '<span class="dt-dim">받는 중…</span>')
-      + (o.cd ? `<button class="btn dt-site" data-dtu="${esc(`${KB_WEB}/mast/mvie/searchMovieList.do?dtTp=movie&dtCd=${encodeURIComponent(o.cd)}`)}">KOBIS 영화정보 페이지 열기</button>` : '');
+      + dtSec('줄거리', ex && ex.plot ? dtP(ex.plot) : exErr ? `<span class="dt-dim">${esc(exErr)}</span>` : ex ? '' : '<span class="dt-dim">받는 중…</span>'); // (1210-326) 'KOBIS 영화정보 페이지 열기' 버튼은 뺌
   }
   async function kbDetOpen(o) {
     const run = dtShow('mv', o.n || '영화');
@@ -20943,6 +20957,257 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     }
     await Promise.all(jobs);
   }
+
+  // ---------- (1210-326) 지도에 핀 찍기 (로또 당첨 판매점 · 축제): 카카오 지도 SDK(window.kkSdk)를 그 칸 안에 ----------
+  async function pinMap(el, pts, onTap) {
+    el.hidden = false;
+    const ok = pts.filter(p => isFinite(p.lat) && isFinite(p.lng) && p.lat > 30 && p.lng > 120);
+    if (!ok.length) { el.innerHTML = '<div class="pm-msg">지도에 찍을 곳이 없어요</div>'; return; }
+    el.innerHTML = '<div class="pm-msg">지도 불러오는 중…</div>';
+    try { await window.kkSdk(); } catch { el.innerHTML = '<div class="pm-msg">⚠ 카카오 지도를 불러오지 못했어요</div>'; return; }
+    if (el.hidden) return;
+    const K = window.kakao.maps; el.innerHTML = '';
+    const m = new K.Map(el, { center: new K.LatLng(36.3, 127.8), level: 13 }), bd = new K.LatLngBounds();
+    ok.forEach(p => {
+      const pos = new K.LatLng(p.lat, p.lng); bd.extend(pos);
+      const d = document.createElement('button'); d.type = 'button'; d.className = 'pm-pin' + (p.cls ? ' ' + p.cls : ''); d.textContent = p.label;
+      d.addEventListener('click', ev => { ev.stopPropagation(); onTap(p); });
+      new K.CustomOverlay({ map: m, position: pos, content: d, yAnchor: 1.15, clickable: true });
+    });
+    try { const me = rtMyPos(); if (me) { const c = document.createElement('div'); c.className = 'pm-me'; new K.CustomOverlay({ map: m, position: new K.LatLng(me.lat, me.lng), content: c, yAnchor: .5, zIndex: 3 }); } } catch {}
+    if (ok.length === 1) { m.setCenter(new K.LatLng(ok[0].lat, ok[0].lng)); m.setLevel(5); } else m.setBounds(bd, 30, 30, 30, 30);
+    return m;
+  }
+  // 앱만 직접 받는 사이트 (그 사이트는 다른 사이트에서 부르는 것을 막음): 중계 주소(/k)로 보내면 앱이 가로채 직접 받음
+  async function appGet(u, ms = 25000) {
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
+    try { const r = await fetch(HJK_PROXY + '/k?u=' + encodeURIComponent(u), { signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.text(); } finally { clearTimeout(tm); }
+  }
+  const errTxt = er => er && er.name === 'AbortError' ? '응답이 없어요' : er && er.name === 'TypeError' ? '연결 안 됨' : (er && er.message) || '받지 못했어요';
+  const ymdDot = s => s ? `${+String(s).slice(4, 6)}월 ${+String(s).slice(6, 8)}일` : '';
+  const kst = () => new Date(Date.now() + 9 * 3600e3);
+  const kstYmd = () => kst().toISOString().slice(0, 10).replace(/-/g, '');
+
+  // ---------- (1210-326) 로또: 동행복권(dhlottery.co.kr) 새 사이트가 쓰는 자료 (앱 4.5부터 · 키 없음) ----------
+  //   로또 회차 목록 /lt645/selectLtEpsdInfo.do · 회차 결과 /lt645/selectPstLt645Info.do · 연금 전 회차 /pt720/selectPstPt720WnList.do · 연금 등수 /pt720/selectPstPt720WnInfo.do
+  //   당첨 판매점 /wnprchsplcsrch/selectLtWnShp.do · selectPtWnShp.do (좌표 있음) · 용지 QR = m.dhlottery.co.kr/?v=회차+게임(m 수동·q 자동·s 반자동 + 12자리)
+  const LO_HOST = 'https://www.dhlottery.co.kr';
+  const lo = { k: store.str('lo.k', 'l') === 'p' ? 'p' : 'l', ep: { l: 0, p: 0 }, list: { l: store.get('lo.ll', null, isObj), p: store.get('lo.pl', null, isObj) }, d: {}, shop: {}, busy: new Set(), err: {}, map: false, qr: null, run: 0 };
+  const loJ = async p => { const j = JSON.parse(await appGet(LO_HOST + p)); if (!j || !j.data) throw new Error('자료가 비어 있어요'); return j.data; };
+  const loStale = e => !e || !isArr(e.l) || !e.l.length || Date.now() - e.t > 3 * 3600e3;
+  const loLatest = k => { const e = lo.list[k]; return e && isArr(e.l) && e.l.length ? e.l[0].e : 0; };
+  const loEp = k => lo.ep[k] || loLatest(k);
+  const LO_PT_PRIZE = ['', '월 700만원 × 20년', '월 100만원 × 10년', '100만원', '10만원', '5만원', '5천원', '1천원', '월 100만원 × 10년'];
+  const LO_PT_RULE = ['', '1등 (조 + 6자리)', '2등 (6자리)', '3등 (끝 5자리)', '4등 (끝 4자리)', '5등 (끝 3자리)', '6등 (끝 2자리)', '7등 (끝 1자리)', '보너스 (6자리)'];
+  const loWon = n => { n = +n || 0; if (n >= 1e8) { const e = Math.floor(n / 1e8), m = Math.round((n % 1e8) / 1e4); return `${e}억${m ? ` ${m.toLocaleString('ko-KR')}만` : ''}원`; } return n >= 1e4 ? `${Math.round(n / 1e4).toLocaleString('ko-KR')}만원` : `${n.toLocaleString('ko-KR')}원`; };
+  const loBall = (n, cls = '') => `<span class="lo-ball b${n <= 10 ? 1 : n <= 20 ? 2 : n <= 30 ? 3 : n <= 40 ? 4 : 5}${cls}">${n}</span>`;
+  async function loLoadList(k, force) {
+    if (!force && !loStale(lo.list[k])) return;
+    const key = 'list:' + k; if (lo.busy.has(key)) return;
+    if (!window.__hjApp) { lo.err[k] = 'app'; loPaint(); return; }
+    lo.busy.add(key); delete lo.err[k]; loPaint();
+    try {
+      let l;
+      if (k === 'l') l = dtArr((await loJ('/lt645/selectLtEpsdInfo.do')).list).map(x => ({ e: +x.ltEpsd, d: String(x.ltRflYmd || '') })).filter(x => x.e);
+      else l = dtArr((await loJ('/pt720/selectPstPt720WnList.do')).result).map(x => ({ e: +x.psltEpsd, d: String(x.psltRflYmd || ''), b: String(x.wnBndNo || ''), n: String(x.wnRnkVl || ''), bn: String(x.bnsRnkVl || '') })).filter(x => x.e);
+      l.sort((a, b) => b.e - a.e);
+      if (!l.length) throw new Error('회차가 비어 있어요');
+      lo.list[k] = { t: Date.now(), l }; store.set(k === 'l' ? 'lo.ll' : 'lo.pl', lo.list[k]);
+    } catch (er) { lo.err[k] = errTxt(er); }
+    finally { lo.busy.delete(key); loPaint(); }
+  }
+  async function loLoadInfo(k, e) {
+    const key = k + ':' + e; if (lo.d[key] || lo.busy.has(key) || !e || !window.__hjApp) return lo.d[key];
+    lo.busy.add(key); delete lo.err[key]; loPaint();
+    try {
+      if (k === 'l') { const x = dtArr((await loJ('/lt645/selectPstLt645Info.do?srchLtEpsd=' + e)).list)[0]; if (!x) throw new Error('그 회차 결과가 없어요'); lo.d[key] = x; }
+      else lo.d[key] = dtArr((await loJ('/pt720/selectPstPt720WnInfo.do?srchPsltEpsd=' + e)).result);
+    } catch (er) { lo.err[key] = errTxt(er); }
+    finally { lo.busy.delete(key); loPaint(); }
+    return lo.d[key];
+  }
+  async function loLoadShop(k, e) {
+    const key = 's' + k + ':' + e; if (lo.shop[key] || lo.busy.has(key)) return;
+    lo.busy.add(key); delete lo.err[key]; loPaint();
+    try {
+      const l = dtArr((await loJ(`/wnprchsplcsrch/${k === 'l' ? 'selectLtWnShp' : 'selectPtWnShp'}.do?srchWnShpRnk=all&srchLtEpsd=${e}&srchShpLctn=`)).list);
+      lo.shop[key] = l.map(x => ({ n: String(x.shpNm || x.tradNm || ''), a: String(x.shpAddr || ''), lat: +x.shpLat, lng: +x.shpLot, r: String(x.wnShpRnk || ''), am: String(x.atmtPsvYnTxt || ''), web: /인터넷|동행복권/.test(String(x.shpNm || '') + String(x.tradNm || '')) })).sort((a, b) => (+a.r === 21 ? 3 : +a.r) - (+b.r === 21 ? 3 : +b.r)); // 1등 먼저
+    } catch (er) { lo.err[key] = errTxt(er); }
+    finally { lo.busy.delete(key); loPaint(); if (lo.map) loMapPaint(); }
+  }
+  const loRankName = (k, r) => k === 'p' && r === '21' ? '보너스' : r + '등';
+  function loMapPaint() {
+    const k = lo.k, e = loEp(k), l = lo.shop['s' + k + ':' + e];
+    if (!l) { $('#loMap').hidden = true; return; }
+    pinMap($('#loMap'), l.filter(x => !x.web).map(x => ({ lat: x.lat, lng: x.lng, label: `${loRankName(k, x.r)} ${x.n}`, cls: x.r === '1' ? 'r1' : '', x })), p => loShopOpen(p.x));
+  }
+  function loShopOpen(x) {
+    dtShow('lo', x.n);
+    const b = { q: x.n, lat: x.lat, lng: x.lng };
+    $('#dtBody').innerHTML = dtTop('', x.n, [`<span class="dt-rk">${esc(lo.k === 'l' ? '로또' : '연금복권')} 제${loEp(lo.k)}회 ${esc(loRankName(lo.k, x.r))} 판매점</span>`, x.am ? esc(x.am) : ''])
+      + dtSec('주소', esc(x.a)) + (isFinite(x.lat) && x.lat > 30 ? destLinksHtml(b) : '');
+  }
+  function loPaint() {
+    if (etcView !== 'lo') return;
+    const k = lo.k, e = loEp(k), L = lo.list[k], l = L && isArr(L.l) ? L.l : [], it = l.find(x => x.e === e), latest = loLatest(k);
+    $('#loTabs').innerHTML = [['l', '로또 6/45'], ['p', '연금복권720+']].map(([x, nm]) => `<button data-lok="${x}" class="${x === k ? 'on' : ''}">${nm}</button>`).join('');
+    $('#loWhen').innerHTML = e ? `제${e}회 <small>${it ? ymdDot(it.d) + ' 추첨' : ''}</small>` : '회차 받는 중…';
+    $('#loPrev').disabled = !e || e <= 1; $('#loNext').disabled = !e || e >= latest;
+    const key = k + ':' + e, d = lo.d[key], err = lo.err[k] || lo.err[key], busy = lo.busy.has('list:' + k) || lo.busy.has(key);
+    let h = '';
+    if (k === 'l' && d) {
+      const ns = [1, 2, 3, 4, 5, 6].map(i => +d['tm' + i + 'WnNo']);
+      h = `<div class="lo-balls">${ns.map(n => loBall(n)).join('')}<span class="lo-plus">+</span>${loBall(+d.bnsWnNo, ' bn')}</div>`
+        + `<table class="lo-tb"><tr><th>등수</th><th>당첨자</th><th>1명당</th></tr>${[1, 2, 3, 4, 5].map(r => `<tr><td>${r}등</td><td>${(+d['rnk' + r + 'WnNope'] || 0).toLocaleString('ko-KR')}명</td><td>${loWon(d['rnk' + r + 'WnAmt'])}</td></tr>`).join('')}</table>`
+        + `<div class="lo-sub">1등 자동 ${+d.winType1 || 0} · 수동 ${+d.winType2 || 0} · 반자동 ${+d.winType3 || 0}${d.rlvtEpsdSumNtslAmt ? ` · 판매 ${loWon(d.rlvtEpsdSumNtslAmt)}` : ''}</div>`;
+    } else if (k === 'p' && it) {
+      const cnt = r => { const x = isArr(d) ? d.find(y => +y.wnRnk === r) : null; return x ? `${(+x.wnTotalCnt || 0).toLocaleString('ko-KR')}장` : busy ? '…' : '—'; };
+      h = `<div class="lo-pt"><div><small>1등</small><b>${esc(it.b)}조</b>${[...it.n].map(c => `<span class="lo-dg">${esc(c)}</span>`).join('')}</div><div><small>보너스</small><b>각 조</b>${[...it.bn].map(c => `<span class="lo-dg bn">${esc(c)}</span>`).join('')}</div></div>`
+        + `<table class="lo-tb"><tr><th>등수</th><th>당첨금</th><th>당첨</th></tr>${[1, 2, 3, 4, 5, 6, 7, 8].map(r => `<tr><td>${LO_PT_RULE[r]}</td><td>${LO_PT_PRIZE[r]}</td><td>${cnt(r)}</td></tr>`).join('')}</table>`;
+    } else if (busy) h = '<div class="ot-none">받는 중…</div>';
+    $('#loBody').innerHTML = h;
+    const sk = 's' + k + ':' + e, sl = lo.shop[sk];
+    $('#loShopBtn').textContent = lo.map ? '판매점 지도 닫기' : '당첨 판매점 지도';
+    $('#loShops').innerHTML = lo.map ? (sl ? (sl.length ? sl.map((x, i) => `<li><button class="lo-shop" data-loshop="${i}"><b>${esc(loRankName(k, x.r))}</b><span><b>${esc(x.n)}</b><small>${esc(x.web ? '인터넷 구매' : x.a)}${x.am ? ' · ' + esc(x.am) : ''}</small></span></button></li>`).join('') : '<li class="ot-none">당첨 판매점이 없어요</li>') : lo.busy.has(sk) ? '<li class="ot-none">판매점 받는 중…</li>' : '') : '';
+    const q = lo.qr; $('#loQr').hidden = !q; if (q) $('#loQr').innerHTML = loQrHtml(q);
+    const m = $('#loMsg'), er2 = lo.err[sk];
+    m.hidden = !(err || er2);
+    m.textContent = err === 'app' ? '로또는 빙구네비 앱 4.5에서 볼 수 있어요 (동행복권 자료를 앱이 직접 받아요)' : (err || er2) ? `⚠ 받지 못했어요 (${err || er2})${window.__hjApp ? ' · 앱 4.5부터 돼요' : ''}` : '';
+  }
+  function loGo(k, e) { lo.k = k; store.set('lo.k', k); if (e) lo.ep[k] = e; const ee = loEp(k); loPaint(); if (ee) { loLoadInfo(k, ee); if (lo.map) loLoadShop(k, ee); } }
+  async function loOpen() { loPaint(); await loLoadList(lo.k); loGo(lo.k); }
+  // 🎟 용지 QR: 'm.dhlottery.co.kr/?v=1253m010203040506q071119263341…' → 회차 + 게임(A~E)
+  function loQrParse(s) {
+    const v = (/[?&]v=([0-9a-z]+)/i.exec(String(s)) || [])[1]; if (!v) return null;
+    const m = /^(\d{3,4})((?:[a-z]\d{12})+)/i.exec(v); if (!m) return null;
+    const g = [...m[2].matchAll(/([a-z])(\d{12})/gi)].map(x => ({ t: x[1].toLowerCase(), n: x[2].match(/\d\d/g).map(Number) })).filter(x => x.n.every(n => n >= 1 && n <= 45));
+    return g.length ? { e: +m[1], g } : null;
+  }
+  function loQrHtml(q) {
+    if (q.err) return `<div class="lo-qr-hd">⚠ ${esc(q.err)}</div>`;
+    const d = lo.d['l:' + q.e], it = (lo.list.l && lo.list.l.l || []).find(x => x.e === q.e);
+    const head = `<div class="lo-qr-hd"><b>내 복권 · 제${q.e}회</b><button class="btn" data-lo="qrx">닫기</button></div>`;
+    if (q.e > loLatest('l')) return head + `<div class="lo-sub">아직 추첨 전이에요${it ? '' : ' (토요일 밤 8시 35분 추첨)'}</div>` + q.g.map((g, i) => `<div class="lo-g"><span class="lo-gl">${'ABCDE'[i]}</span>${g.n.map(n => loBall(n, ' dim')).join('')}</div>`).join('');
+    if (!d) return head + '<div class="lo-sub">당첨번호 받는 중…</div>';
+    const win = [1, 2, 3, 4, 5, 6].map(i => +d['tm' + i + 'WnNo']), bn = +d.bnsWnNo;
+    return head + q.g.map((g, i) => {
+      const hit = g.n.filter(n => win.includes(n)).length, hb = g.n.includes(bn);
+      const r = hit === 6 ? 1 : hit === 5 && hb ? 2 : hit === 5 ? 3 : hit === 4 ? 4 : hit === 3 ? 5 : 0;
+      return `<div class="lo-g${r ? ' win' : ''}"><span class="lo-gl">${'ABCDE'[i]}</span>${g.n.map(n => loBall(n, win.includes(n) ? '' : n === bn && hit === 5 ? ' bn' : ' dim')).join('')}<span class="lo-gr">${r ? `${r}등 · ${loWon(d['rnk' + r + 'WnAmt'])}` : `${hit}개 · 낙첨`}</span></div>`;
+    }).join('');
+  }
+  function loQrGot(v) {
+    const q = loQrParse(v);
+    if (!q) { if (/dhlottery\.co\.kr/i.test(v)) { dtLink(v); lo.qr = null; } else lo.qr = { err: '복권 QR이 아니에요' }; loPaint(); return; }
+    lo.qr = q; lo.k = 'l'; store.set('lo.k', 'l');
+    if (q.e <= loLatest('l')) lo.ep.l = q.e;
+    loGo('l'); loLoadInfo('l', q.e).then(() => loPaint());
+  }
+  window.addEventListener('hjqr', e => { const d = e.detail || {}; if (etcView !== 'lo') return; if (d.v) loQrGot(String(d.v)); else if (d.err) { lo.qr = { err: 'QR을 읽지 못했어요 (' + d.err + ')' }; loPaint(); } });
+  $('#loBox').addEventListener('click', e => {
+    const b = e.target.closest('[data-lo],[data-lok],[data-loshop]'); if (!b || b.disabled) return;
+    const k = lo.k, ep = loEp(k), a = b.dataset.lo;
+    if (a === 'back') etcShow('list');
+    else if (a === 're') { lo.d = {}; lo.shop = {}; loLoadList(k, true).then(() => loGo(k)); }
+    else if (a === 'prev' || a === 'next') { const n = ep + (a === 'prev' ? -1 : 1); if (n < 1 || n > loLatest(k)) return; loGo(k, n); }
+    else if (a === 'pick') { const s = prompt(`몇 회를 볼까요? (1 ~ ${loLatest(k)})`, String(ep)); const n = parseInt(s, 10); if (n >= 1 && n <= loLatest(k)) loGo(k, n); }
+    else if (a === 'map') { lo.map = !lo.map; if (lo.map) { loLoadShop(k, ep); loMapPaint(); } else $('#loMap').hidden = true; loPaint(); }
+    else if (a === 'qr') { const A = window.__hjApp; if (A && typeof A.qr === 'function') A.qr(); else { lo.qr = { err: A ? '용지 QR은 앱 4.5부터 돼요. 새 앱을 설치해 주세요.' : '용지 QR은 빙구네비 앱에서 돼요' }; loPaint(); } }
+    else if (a === 'qrx') { lo.qr = null; loPaint(); }
+    else if (b.dataset.lok) { lo.map = false; $('#loMap').hidden = true; loGo(b.dataset.lok); loLoadList(b.dataset.lok).then(() => loGo(lo.k)); }
+    else if (b.dataset.loshop != null) { const x = (lo.shop['s' + k + ':' + ep] || [])[+b.dataset.loshop]; if (x) loShopOpen(x); }
+  });
+
+  // ---------- (1210-326) 축제: 한국관광공사 TourAPI (공공데이터포털 키 hjk_dgk · 앱·크롬 모두) ----------
+  //   searchFestival2(오늘 이후 끝나는 축제 전부) · 누르면 detailIntro2(장소·시간·요금·프로그램) + detailCommon2(소개·홈페이지)
+  const FE_API = 'https://apis.data.go.kr/B551011/KorService2/';
+  const fe = { c: store.get('fe.c', null, isObj), w: store.str('fe.w', 'now'), r: '', s: store.str('fe.s', 'date'), busy: false, err: '', map: false, me: null, d: {} };
+  const feQ = (p, q) => `${FE_API}${p}?serviceKey=hjk_dgk&MobileOS=AND&MobileApp=HJNavi&_type=json&${q}`;
+  const feItems = j => { const b = j && j.response && j.response.body; if (!b) throw new Error((j && j.response && j.response.header && j.response.header.resultMsg) || '자료가 이상해요'); return dtArr(b.items && b.items.item); };
+  const FE_REG = [['서울', '서울'], ['부산', '부산'], ['대구', '대구'], ['인천', '인천'], ['광주', '광주'], ['대전', '대전'], ['울산', '울산'], ['세종', '세종'], ['경기', '경기'], ['강원', '강원'], ['충청북', '충북'], ['충북', '충북'], ['충청남', '충남'], ['충남', '충남'], ['전라북', '전북'], ['전북', '전북'], ['전라남', '전남'], ['전남', '전남'], ['경상북', '경북'], ['경북', '경북'], ['경상남', '경남'], ['경남', '경남'], ['제주', '제주']];
+  const feReg = a => { a = String(a || ''); const r = FE_REG.find(x => a.startsWith(x[0])); return r ? r[1] : ''; };
+  const feTxt = s => String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  const feHref = s => (/href=["']([^"']+)["']/i.exec(String(s || '')) || /(https?:\/\/[^\s"'<]+)/.exec(String(s || '')) || [])[1] || '';
+  async function feLoad(force) {
+    if (!force && fe.c && isArr(fe.c.l) && fe.c.day === kstYmd() && Date.now() - fe.c.t < 6 * 3600e3) return;
+    if (fe.busy) return; fe.busy = true; fe.err = ''; fePaint();
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 30000);
+    try {
+      const r = await fetch(feQ('searchFestival2', `eventStartDate=${kstYmd()}&arrange=A&numOfRows=500&pageNo=1`), { signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status);
+      const l = feItems(await r.json()).map(x => ({ id: String(x.contentid), n: String(x.title || ''), s: String(x.eventstartdate || ''), e: String(x.eventenddate || ''), a: String(x.addr1 || ''), a2: String(x.addr2 || ''), img: String(x.firstimage || ''), th: String(x.firstimage2 || x.firstimage || ''), lat: +x.mapy, lng: +x.mapx, tel: String(x.tel || '') })).filter(x => x.n);
+      fe.c = { t: Date.now(), day: kstYmd(), l }; store.set('fe.c', fe.c);
+    } catch (er) { fe.err = errTxt(er); }
+    finally { clearTimeout(tm); fe.busy = false; fePaint(); if (fe.map) feMapPaint(); }
+  }
+  function feWeekEnd() { const t = kst(), w = t.getUTCDay(); t.setUTCDate(t.getUTCDate() + (w === 0 ? 0 : 7 - w)); return t.toISOString().slice(0, 10).replace(/-/g, ''); }
+  function feShown() {
+    const l = fe.c && isArr(fe.c.l) ? fe.c.l : [], td = kstYmd(), we = feWeekEnd(), me = td.slice(0, 6) + '31';
+    const inW = x => fe.w === 'now' ? x.s <= td : fe.w === 'week' ? x.s <= we : fe.w === 'month' ? x.s <= me : true;
+    let s = l.filter(x => x.e >= td && inW(x));
+    const regs = new Map(); s.forEach(x => { const r = feReg(x.a); if (r) regs.set(r, (regs.get(r) || 0) + 1); });
+    if (fe.r && !regs.has(fe.r)) fe.r = '';
+    if (fe.r) s = s.filter(x => feReg(x.a) === fe.r);
+    const me2 = fe.me;
+    if (fe.s === 'near' && me2) s = s.map(x => ({ ...x, km: isFinite(x.lat) ? Math.hypot((x.lat - me2.lat) * 111, (x.lng - me2.lng) * 111 * Math.cos(me2.lat * Math.PI / 180)) : 1e9 })).sort((a, b) => a.km - b.km);
+    else s = s.slice().sort((a, b) => a.s.localeCompare(b.s) || a.e.localeCompare(b.e));
+    return { s, regs };
+  }
+  const feWhen = x => { const td = kstYmd(), md = s => `${+s.slice(4, 6)}.${+s.slice(6, 8)}`; const dd = Math.round((Date.UTC(+x.s.slice(0, 4), +x.s.slice(4, 6) - 1, +x.s.slice(6, 8)) - Date.UTC(+td.slice(0, 4), +td.slice(4, 6) - 1, +td.slice(6, 8))) / 864e5); return { t: `${md(x.s)} ~ ${md(x.e)}`, b: x.s <= td ? '진행 중' : dd <= 7 ? `${dd}일 뒤` : '' }; };
+  function fePaint() {
+    if (etcView !== 'fe') return;
+    $('#feWhenTabs').innerHTML = [['now', '진행 중'], ['week', '이번 주'], ['month', '이번 달'], ['all', '전체']].map(([k, nm]) => `<button data-few="${k}" class="${k === fe.w ? 'on' : ''}">${nm}</button>`).join('');
+    const { s, regs } = feShown();
+    $('#feReg').innerHTML = regs.size > 1 ? ['', ...[...regs.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0])].map(r => `<button data-fer="${esc(r)}" class="${r === fe.r ? 'on' : ''}">${r ? `${esc(r)} ${regs.get(r)}` : '전국'}</button>`).join('') : '';
+    $('#feSort').innerHTML = [['date', '날짜순'], ['near', '가까운 순']].map(([k, nm]) => `<button data-fes="${k}" class="${k === fe.s ? 'on' : ''}">${nm}</button>`).join('') + `<button data-fe="map" class="${fe.map ? 'on' : ''}">${fe.map ? '지도 닫기' : '지도로 보기'}</button>`;
+    $('#feSub').textContent = fe.busy ? (s.length ? '새로 받는 중…' : '축제 받는 중…') : fe.c ? `${s.length}개${fe.s === 'near' && !fe.me ? ' · 내 위치 찾는 중…' : ''}` : '';
+    $('#feList').innerHTML = s.length ? s.map(x => { const w = feWhen(x); return `<li><button class="ot-row fe-row" data-feid="${esc(x.id)}">${x.th ? `<img class="ot-po fe-po" src="${esc(x.th)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="ot-po fe-po"></span>'}<span class="ot-tx"><b>${esc(x.n)}</b><small class="fe-d">${w.t}${w.b ? ` <span class="fe-b${w.b === '진행 중' ? ' on' : ''}">${w.b}</span>` : ''}</small><small>${esc([feReg(x.a), x.a.split(' ').slice(1, 3).join(' ')].filter(Boolean).join(' · '))}${x.km != null && x.km < 1e8 ? ` · ${x.km < 10 ? x.km.toFixed(1) : Math.round(x.km)}km` : ''}</small></span></button></li>`; }).join('') : fe.busy ? '' : `<li class="ot-none">${fe.c ? '고른 기간에 축제가 없어요' : '축제가 아직 없어요'}</li>`;
+    const m = $('#feMsg'); m.hidden = !fe.err; m.textContent = fe.err ? `⚠ 축제를 받지 못했어요 (${fe.err})${fe.c ? ' · 저장해 둔 목록을 보여 드려요' : ''}` : '';
+  }
+  function feMapPaint() { if (!fe.map) { $('#feMap').hidden = true; return; } const { s } = feShown(); pinMap($('#feMap'), s.map(x => ({ lat: x.lat, lng: x.lng, label: x.n.length > 12 ? x.n.slice(0, 11) + '…' : x.n, cls: x.s <= kstYmd() ? 'r1' : '', x })), p => feDetOpen(p.x)); }
+  function feMe() {
+    const m = rtMyPos(); if (m) { fe.me = m; return; }
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(p => { fe.me = { lat: p.coords.latitude, lng: p.coords.longitude }; fePaint(); }, () => {}, { enableHighAccuracy: false, maximumAge: 300000, timeout: 15000 });
+  }
+  function feOpen() { if (fe.s === 'near') feMe(); fePaint(); feLoad(); if (fe.map) feMapPaint(); }
+  async function feDetOpen(x) {
+    const run = dtShow('fe', x.n), w = feWhen(x), b = { q: x.n, lat: x.lat, lng: x.lng };
+    const paint = () => {
+      const d = fe.d[x.id] || {}, i = d.i || {}, c = d.c || {};
+      const home = feHref(c.homepage) || feHref(i.eventhomepage);
+      const tel = String(i.sponsor1tel || x.tel || '').trim();
+      $('#dtBody').innerHTML = dtTop(x.img || x.th, x.n, [`<span class="dt-rk">${w.t}${w.b ? ` · ${w.b}` : ''}</span>`, esc([x.a, x.a2].filter(Boolean).join(' '))])
+        + (isFinite(x.lat) && x.lat > 30 ? destLinksHtml(b) : '')
+        + `<div class="dt-go">${tel ? `<button class="btn dt-btn sub" data-dtu="tel:${esc(tel.replace(/[^\d+]/g, ''))}">전화 ${esc(tel)}</button>` : ''}${home ? `<button class="btn dt-btn sub" data-dtu="${esc(home)}">홈페이지</button>` : ''}</div>`
+        + dtSec('장소', esc(feTxt(i.eventplace)))
+        + dtSec('시간', dtP(feTxt(i.playtime)))
+        + dtSec('요금', dtP(feTxt(i.usetimefestival)))
+        + dtSec('소개', d.c ? dtP(feTxt(c.overview)) : d.err ? '' : '<span class="dt-dim">받는 중…</span>')
+        + dtSec('프로그램', dtP(feTxt(i.program)))
+        + dtSec('부대 행사', dtP(feTxt(i.subevent)))
+        + dtSec('주최', esc([feTxt(i.sponsor1), feTxt(i.sponsor2)].filter(Boolean).join(' · ')))
+        + dtSec('나이', esc(feTxt(i.agelimit)));
+    };
+    paint();
+    if (fe.d[x.id] && fe.d[x.id].c) return;
+    const d = fe.d[x.id] = fe.d[x.id] || {};
+    try {
+      const [ji, jc] = await Promise.all([fetch(feQ('detailIntro2', `contentId=${encodeURIComponent(x.id)}&contentTypeId=15`)).then(r => r.json()), fetch(feQ('detailCommon2', `contentId=${encodeURIComponent(x.id)}`)).then(r => r.json())]);
+      d.i = feItems(ji)[0] || {}; d.c = feItems(jc)[0] || {};
+    } catch (er) { d.err = errTxt(er); if (run === dt.run && etcView === 'dt') dtMsg(`⚠ 자세한 정보를 받지 못했어요 (${d.err})`); }
+    if (run === dt.run && etcView === 'dt') paint();
+  }
+  $('#feBox').addEventListener('click', e => {
+    const b = e.target.closest('[data-fe],[data-few],[data-fer],[data-fes],[data-feid]'); if (!b) return;
+    const a = b.dataset.fe;
+    if (a === 'back') etcShow('list');
+    else if (a === 're') feLoad(true);
+    else if (a === 'map') { fe.map = !fe.map; fePaint(); feMapPaint(); }
+    else if (b.dataset.few) { fe.w = b.dataset.few; store.set('fe.w', fe.w); fePaint(); if (fe.map) feMapPaint(); }
+    else if (b.dataset.fer != null) { fe.r = b.dataset.fer; fePaint(); if (fe.map) feMapPaint(); }
+    else if (b.dataset.fes) { fe.s = b.dataset.fes; store.set('fe.s', fe.s); if (fe.s === 'near') feMe(); fePaint(); }
+    else if (b.dataset.feid) { const x = (fe.c && fe.c.l || []).find(y => y.id === b.dataset.feid); if (x) feDetOpen(x); }
+  });
 
   // ---------- 📐 각도계 (1210-317): 휴대폰 기울기 센서 (deviceorientation · devicemotion, 앱 그대로 됨) ----------
   //   바닥: 눕혀서 앞뒤(beta) · 좌우(gamma) + 수평 물방울 (물방울은 높은 쪽으로) · 옆면: 세워서 바닥에 닿은 모서리의 기울기 ° · 경사 %
@@ -21082,6 +21347,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (state.mode !== 'etc' || etcView === 'list') return false;
     if (etcView === 'memo' && !$('#maCfg').hidden) { maCfgClose(); return true; } // (1210-319) 알람 설정 먼저 닫음
     if (etcView === 'ed' && !$('#maPick').hidden) { $('#maPick').hidden = true; return true; } // (1210-318) 알람 고르기 먼저 닫음
+    if (etcView === 'dt') { dtBackGo(); return true; } // (1210-326) 작품·영화·축제·판매점 자세히 → 그 목록으로 한 단계만
     if (etcView === 'ed') memoClose(); else etcShow('list');
     return true;
   }
