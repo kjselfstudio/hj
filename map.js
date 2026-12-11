@@ -1536,8 +1536,13 @@
   // (네이버가 프레임 안에 넣는 걸 막아서 지도 안에는 못 띄움)
   // 폰(안드로이드): naver.me 짧은 링크는 'Chrome / NAVER 중 열기' 창이 떠서, 폴더 주소를 네이버 지도 앱으로 바로 엶 (앱이 없으면 웹 목록)
   const MJ_URL = 'https://map.naver.com/p/favorite/sharedPlace/folder/8486d909a303456c82f5b713f0c738d7';
+  // (1210-304) 폰: 네이버 지도 앱 주소(nmap://bookmark/share)로 바로. 예전엔 웹 주소를 넘겨서 앱이 안 받고 브라우저를 한 번 거쳐 갔음
+  //   (네이버 웹 페이지가 앱을 열 때 쓰는 주소와 같은 모양 · 앱이 없으면 웹 목록)
+  //   (1210-304) 장소명순으로: sortOrder=name (네이버 웹 목록이 주소에서 읽는 값 · 최신순 lastUseTime / 별명순 nickname / 장소명순 name / 거리순 distance)
+  //   앱도 같은 값을 받는지는 모름 → 앱 주소와 웹 주소 둘 다에 붙임 (앱이 무시하면 예전처럼 최신순)
+  const MJ_ID = MJ_URL.split('/').pop(), MJ_SORT = 'sortOrder=name', MJ_WEB = `https://pages.map.naver.com/save-pages/web/detail-list/${MJ_ID}?${MJ_SORT}`;
   function mjOpen() {
-    if (andr) { location.href = `intent://${MJ_URL.replace(/^https:\/\//, '')}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent(MJ_URL)};end`; return; }
+    if (andr) { location.href = `intent://bookmark/share?version=2&id=${MJ_ID}&appSchemeName=nmap&${MJ_SORT}#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent(MJ_WEB)};end`; return; }
     const a = document.createElement('a'); a.href = MJ_URL; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
   }
   function plUi(ui) {
@@ -3494,7 +3499,7 @@
   // 장소 상세: 분류 전체 · 내 위치에서 직선거리 / 도로명 / 지번 / [📞 전화] [카카오 상세] [네이버 상세]
   // (영업시간·메뉴·사진·리뷰는 카카오가 밖으로 주지 않아서 [카카오 상세]·[네이버 상세]로 앱에서 봄)
   const intentUrl = (scheme, pkg, q, fb) => andr ? `intent://${q}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=${pkg};${fb ? `S.browser_fallback_url=${encodeURIComponent(fb)};` : ''}end` : `${scheme}://${q}`;
-  function kkInfo(p, a, kkBtn) {
+  function kkInfo(p, a, kkBtn, apps) {
     const cats = p.cats ? p.cats.split('>').map(s => s.trim()).filter(Boolean).join(' › ') : p.cat;
     const km = a ? Math.hypot((p.lng - a.lng) * 88.2, (p.lat - a.lat) * 111.32) : null;
     const l1 = [cats, km != null ? `내 위치에서 직선 ${km < 1 ? Math.round(km * 1000) + 'm' : fmtKm(km) + 'km'}` : ''].filter(Boolean).join(' · ');
@@ -3503,9 +3508,10 @@
     if (p.wc) h += wcHtml(p.wc); else if (p.pm) h += phHtml(p.ph); else if (p.oil) h += oilHtml(p.oil); // 🚻 개방시간·칸 수 / 💊 영업시간 / ⛽ 가격
     if (road) h += `<span class="ad ra">${escH(road)}</span>`;
     if (jib) h += `<span class="ad ja">지번 ${escH(jib)}</span>`;
-    // (2026-12-10) [카카오앱 ↗][네이버앱 ↗]은 뺌: 앱으로 넘기는 길안내는 [경로 안내] → 길찾기 화면 아래 버튼
-    // 📞 전화 · 🗺 상세지도보기(우리 지도 카드만) · 👁 로드뷰 (앱 안에서) · ⭐ 즐겨찾기
-    h += `<div class="ord-as kd">${p.tel ? `<a class="ord-a tel" href="tel:${escH(p.tel.replace(/[^\d+]/g, ''))}">📞 ${escH(p.tel)}</a>` : ''}${kkBtn ? '<button type="button" class="ord-a sk" data-pcb="kk">🗺 상세지도보기</button>' : ''}<button type="button" class="ord-a rv" data-pcb="rv">👁 로드뷰</button>${ctx.onFavPlace ? '<button type="button" class="ord-a fv" data-pcb="fav">⭐ 즐겨찾기</button>' : ''}</div>`;
+    // (2026-12-10) [카카오앱][네이버앱]은 뺐다가 (1210-304) 다시 넣음: 그 장소를 각 앱에서 바로 엶 (네비 검색 창 장소 카드와 같은 버튼 · 길안내 아님)
+    // 📞 전화 · 🗺 상세지도보기(우리 지도 카드만) · 👁 로드뷰 (앱 안에서) · ⭐ 즐겨찾기 · 카카오앱 · 네이버앱
+    const nk = window.navKit, ap = apps && nk && nk.plcApps ? nk.plcApps(p) : '';
+    h += `<div class="ord-as kd">${p.tel ? `<a class="ord-a tel" href="tel:${escH(p.tel.replace(/[^\d+]/g, ''))}">📞 ${escH(p.tel)}</a>` : ''}${kkBtn ? '<button type="button" class="ord-a sk" data-pcb="kk">🗺 상세지도보기</button>' : ''}<button type="button" class="ord-a rv" data-pcb="rv">👁 로드뷰</button>${ctx.onFavPlace ? '<button type="button" class="ord-a fv" data-pcb="fav">⭐ 즐겨찾기</button>' : ''}${ap}</div>`;
     return h;
   }
   // 카드 그리기. 🚇 역 카드는 맨 위에 노선 색 칩, 도보 버튼(네이버·카카오), [🗺 카카오 지도에서 보기]
@@ -3537,7 +3543,7 @@
     //   (1210-266) 빙구네비 앱 1.5부터는 [경로 안내] 옆에 [카카오 실시간] (카카오내비 화면으로 바로)
     const kv = nk && nk.kvBtn ? nk.kvBtn(p) : '';
     const go = nk && nk.guiding && nk.guiding() && nk.hjBtn ? nk.hjBtn(p) : `<div class="pc-gorow${kv ? ' two' : ''}"><button type="button" class="pc-rt" data-pcb="route">${RT_GO_IC}<span>경로 안내</span></button>${kv}</div>`;
-    pc.innerHTML = `${head}${kkInfo(p, a, sb)}<div class="pc-go">${go}</div><button class="${sb ? 'sb-x' : 'x'}" data-pcb="x" aria-label="닫기">✕</button>`;
+    pc.innerHTML = `${head}${kkInfo(p, a, sb, true)}<div class="pc-go">${go}</div><button class="${sb ? 'sb-x' : 'x'}" data-pcb="x" aria-label="닫기">✕</button>`;
     pc.classList.remove('big');
     pc.hidden = false;
     if (!sb) { kk.el.style.setProperty('--kkpc', pc.offsetHeight + 'px'); kk.el.classList.add('pcon'); }

@@ -9101,7 +9101,22 @@
   }
 
   // ---------- 화면 ----------
-  const kakaoLink = (kind, a, b) => `https://map.kakao.com/link/by/${kind === 'car' ? 'car' : 'traffic'}/${encodeURIComponent(ordShort(a.q).replace(/[,/]/g, ' '))},${a.lat},${a.lng}/${encodeURIComponent(ordShort(b.q).replace(/[,/]/g, ' '))},${b.lat},${b.lng}`;
+  // (1210-304) 폰: 웹 주소(map.kakao.com)는 브라우저를 거쳐 카카오맵을 열어서, 앱으로 바로 넘김
+  //   자동차 → 카카오내비 앱 길안내 (카카오 JS SDK의 Navi.start가 만드는 주소와 같은 모양 · 출발은 카카오내비가 지금 내 위치에서)
+  //   대중교통 → 카카오맵 앱 대중교통 길찾기 (kakaomap://route … by=PUBLICTRANSIT)
+  //   컴퓨터는 예전처럼 카카오맵 웹 길찾기
+  const kakaoLink = (kind, a, b) => /Android/i.test(navigator.userAgent) ? (kind === 'car' ? kakaoNaviLink(b) : kakaoPubLink(a, b)) : kakaoWebLink(kind, a, b);
+  function kakaoNaviLink(b) {
+    const ka = ['sdk/2.7.4', 'os/javascript', 'sdk_type/javascript', `lang/${navigator.language || 'ko-KR'}`, `device/${(navigator.platform || '').replace(/ /g, '_')}`, `origin/${encodeURIComponent(location.origin)}`, `app_key/${KAKAO_JS_KEY}`].join(' ');
+    const P = { appkey: KAKAO_JS_KEY, apiver: '1.0', extras: { KA: ka }, param: { destination: { name: ordShort(b.q) || '목적지', x: +b.lng, y: +b.lat }, option: { coord_type: 'wgs84', vehicle_type: 1, rpoption: 100, route_info: false } } };
+    const qs = Object.keys(P).map(k => `${encodeURIComponent(k)}=${encodeURIComponent(typeof P[k] === 'object' ? JSON.stringify(P[k]) : P[k])}`).join('&');
+    return `intent://navigate?${qs}#Intent;scheme=kakaonavi-sdk;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.locnall.KimGiSa;end`;
+  }
+  function kakaoPubLink(a, b) {
+    const q = `route?${a ? `sp=${a.lat},${a.lng}&` : ''}ep=${b.lat},${b.lng}&by=PUBLICTRANSIT`;
+    return `intent://${q}#Intent;scheme=kakaomap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=net.daum.android.map;S.browser_fallback_url=${encodeURIComponent(kakaoWebLink('bus', a, b))};end`;
+  }
+  const kakaoWebLink = (kind, a, b) => `https://map.kakao.com/link/by/${kind === 'car' ? 'car' : 'traffic'}/${encodeURIComponent(ordShort(a.q).replace(/[,/]/g, ' '))},${a.lat},${a.lng}/${encodeURIComponent(ordShort(b.q).replace(/[,/]/g, ' '))},${b.lat},${b.lng}`;
   // 네이버지도 앱으로 길찾기 (자동차 car / 대중교통 public / 도보 walk). 안드로이드는 앱이 없으면 플레이스토어로
   // a가 없으면 출발지를 비워서 네이버 앱이 지금 내 위치에서 출발하게 함
   function naverLink(kind, a, b) {
@@ -9280,7 +9295,7 @@
   const mapLinks = (kind, a, b) => {
     const car = kind === 'car', h = [];
     if (car) h.push(hjBtn(b)); // 🧭 빙구네비: 늘 맨 앞 (지금 내 위치에서 b로)
-    if (navOn(car ? 'kakao' : 'kakaobus')) h.push(`<a class="ord-a ka${car ? ' aic' : ''}" href="${kakaoLink(kind, a, b)}" target="_blank" rel="noopener">${car ? appIc('kakao') + '카카오' : '카카오대중교통'}</a>`);
+    if (navOn(car ? 'kakao' : 'kakaobus')) h.push(`<a class="ord-a ka${car ? ' aic' : ''}" href="${esc(kakaoLink(kind, a, b))}"${/Android/i.test(navigator.userAgent) ? '' : ' target="_blank" rel="noopener"'}>${car ? appIc('kakao') + '카카오' : '카카오대중교통'}</a>`);
     if (car && navOn('naver')) h.push(`<a class="ord-a nv aic" href="${esc(naverLink('car', a, b))}">${appIc('naver')}네이버</a>`);
     if (car && navOn('tmap')) h.push(`<a class="ord-a tm aic" href="${esc(tmapLink(a, b))}">${appIc('tmap')}티맵</a>`);
     if (navOn('naverbus')) h.push(`<a class="ord-a nv pub" href="${esc(naverLink('bus', a, b))}">네이버대중교통</a>`);
@@ -9290,6 +9305,7 @@
   // 🚗 예상 시간(카카오 길찾기), 🚌 대중교통(ODsay, 하루 한도 그대로), 길찾기 앱 버튼(⚙ '🧭 길찾기 버튼'에서 켜 둔 것만 + 도보)
   window.navKit = {
     toast: m => vcToast(m), histSync: () => histSync(), // 지도 밖에서 연 👁 로드뷰의 알림·뒤로 가기
+    plcApps: p => hjPlcApps(p), // (1210-304) 지도 장소 카드의 [카카오앱][네이버앱] (네비 검색 창 카드와 같은 버튼)
     car: (a, b) => ordCar(a, b),
     bus: (a, b) => ordBus(a, b),
     fmtMin,
@@ -17926,7 +17942,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-303'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-304'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
