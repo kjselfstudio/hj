@@ -18282,7 +18282,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-329'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-332'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -20614,7 +20614,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const OT_P = [['all', '통합', '/rankings'], ['netflix', '넷플릭스', '/rankings/netflix'], ['tving', '티빙', '/rankings/tving'], ['coupang', '쿠팡플레이', '/rankings/coupang'], ['disney', '디즈니+', '/rankings/disney'], ['wavve', '웨이브', '/rankings/wavve'], ['weekly', '주간 TOP 10', '/rankings/weekly']];
   const OT_HOST = 'https://ott.raondr.com';
   // (1210-325) ot.p는 글자 그대로 저장돼서 store.str로 읽음 (store.get(JSON)으로 읽으면 '설정 초기화' 알림이 떴음)
-  const ot = { p: (v => OT_P.some(x => x[0] === v) ? v : 'all')(store.str('ot.p', 'all')), g: '', c: store.get('ot.c', {}, isObj), busy: new Set(), err: {} };
+  const ot = { p: (v => OT_P.some(x => x[0] === v) ? v : 'all')(store.str('ot.p', 'all')), g: '', c: store.get('ot.c', {}, isObj), busy: new Set(), err: {}, wk: '', weeks: store.get('ot.wks', [], isArr) };
+  // (1210-331) 주간 TOP 10 지난 주: ott raon /rankings/weekly/2026-W48 … (최근 10주). wk '' = 이번 주. 지난 주 순위는 안 바뀌어 한 번 받으면 계속 저장
+  const otKey = p => p === 'weekly' && ot.wk ? 'weekly:' + ot.wk : p;
   const otKst = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
   const otStale = e => !e || !isArr(e.l) || !e.l.length || otKst(e.t) !== otKst(Date.now()) || Date.now() - e.t > 12 * 3600e3;
   function otParse(html) {
@@ -20661,21 +20663,29 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       return o;
     }).filter(o => o.n);
     const tm = d.querySelector('time[datetime]'), h1 = (d.querySelector('h1') || {}).textContent || '';
-    const wk = /((?:1[0-2]|[1-9])월\s*\d+일\s*~\s*(?:1[0-2]|[1-9])월\s*\d+일)/.exec(h1); // 제목이 'TOP 1011월 30일~' 처럼 붙어 있음
-    return { day: wk ? wk[1].replace(/\s+/g, ' ') : tm ? tm.getAttribute('datetime') : '', l };
+    const wk = /((?:1[0-2]|[1-9])월\s*\d+일\s*~\s*(?:(?:1[0-2]|[1-9])월\s*)?\d+일)/.exec(h1); // 제목이 'TOP 1011월 30일~' 처럼 붙어 있음 · 지난 주는 '11월 2일~8일'
+    const weeks = [];
+    for (const a of d.querySelectorAll('a[href^="/rankings/weekly"]')) {
+      const m = /^\/rankings\/weekly(?:\/(\d{4})-W(\d+))?$/.exec(a.getAttribute('href') || ''), tx = a.textContent.replace(/\s+/g, ' ').trim();
+      if (!m || !/^\d+월 ?\d+일 ?~/.test(tx)) continue;
+      const k = m[1] ? `${m[1]}-W${m[2]}` : ''; if (!weeks.some(x => x.k === k)) weeks.push({ k, l: tx, n: m[1] ? +m[1] * 100 + +m[2] : 1e9 });
+    }
+    return { day: wk ? wk[1].replace(/\s+/g, ' ') : tm ? tm.getAttribute('datetime') : '', l, weeks: weeks.sort((a, b) => b.n - a.n) };
   }
   async function otLoad(p, force) {
-    const e = ot.c[p]; if (!force && !otStale(e)) return;
-    if (ot.busy.has(p)) return; ot.busy.add(p); delete ot.err[p]; otPaint();
+    const key = otKey(p), wk = p === 'weekly' ? ot.wk : '', e = ot.c[key];
+    if (!force && (wk ? e && isArr(e.l) && e.l.length : !otStale(e) && !(p === 'weekly' && !ot.weeks.length))) return;
+    if (ot.busy.has(key)) return; ot.busy.add(key); delete ot.err[key]; otPaint();
     try {
-      const path = OT_P.find(x => x[0] === p)[2];
+      const path = wk ? '/rankings/weekly/' + wk : OT_P.find(x => x[0] === p)[2];
       const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 25000);
       let html; try { const r = await fetch(HJK_PROXY + '/k?u=' + encodeURIComponent(OT_HOST + path), { signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); html = await r.text(); } finally { clearTimeout(tm); }
       const o = otParse(html); if (!o.l.length) throw new Error('순위가 비어 있어요');
-      ot.c[p] = { t: Date.now(), day: o.day, l: o.l };
+      ot.c[key] = { t: Date.now(), day: o.day, l: o.l };
       store.set('ot.c', ot.c);
-    } catch (er) { ot.err[p] = er && er.name === 'AbortError' ? '응답이 없어요' : er && er.name === 'TypeError' ? '연결 안 됨' : (er && er.message) || '받지 못했어요'; }
-    finally { ot.busy.delete(p); otPaint(); }
+      if (p === 'weekly' && !wk && o.weeks.length > 1) { ot.weeks = o.weeks; store.set('ot.wks', ot.weeks); }
+    } catch (er) { ot.err[key] = er && er.name === 'AbortError' ? '응답이 없어요' : er && er.name === 'TypeError' ? '연결 안 됨' : (er && er.message) || '받지 못했어요'; }
+    finally { ot.busy.delete(key); otPaint(); }
   }
   // 장르는 사이트 글자 그대로라 갈래가 많음 → 예능 · 드라마로 묶고, 2편 넘는 장르만 따로, 나머지는 '그 밖'
   const otGen0 = o => (o.meta.split('·')[1] || '').trim();
@@ -20683,14 +20693,17 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   function otPaint() {
     if (etcView !== 'ott') return;
     $('#otTabs').innerHTML = OT_P.map(([k, nm]) => `<button data-otp="${k}" class="${k === ot.p ? 'on' : ''}">${nm}</button>`).join('');
-    const e = ot.c[ot.p], l = e && isArr(e.l) ? e.l : [], busy = ot.busy.has(ot.p), err = ot.err[ot.p];
+    const key = otKey(ot.p), e = ot.c[key], l = e && isArr(e.l) ? e.l : [], busy = ot.busy.has(key), err = ot.err[key];
+    const nav = $('#otWkNav'), wi = ot.weeks.findIndex(x => x.k === ot.wk);
+    nav.hidden = ot.p !== 'weekly' || ot.weeks.length < 2;
+    if (!nav.hidden) { $('#otWkL').textContent = (ot.weeks[wi] || {}).l || ''; $('#otWkPrev').disabled = wi < 0 || wi >= ot.weeks.length - 1; $('#otWkNext').disabled = wi <= 0; }
     const gs0 = new Map(); l.forEach(o => { const g = otGenOf(o); if (g) gs0.set(g, (gs0.get(g) || 0) + 1); });
     const big = g => g === '예능' || g === '드라마' || gs0.get(g) >= 2, gk = o => { const g = otGenOf(o); return !g ? '' : big(g) ? g : '그 밖'; };
     const gs = new Map(); l.forEach(o => { const g = gk(o); if (g) gs.set(g, (gs.get(g) || 0) + 1); });
     if (ot.g && !gs.has(ot.g)) ot.g = '';
     $('#otGen').innerHTML = gs.size > 1 ? ['', ...[...gs.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]).sort((a, b) => (a === '그 밖') - (b === '그 밖'))].map(g => `<button data-otg="${esc(g)}" class="${g === ot.g ? 'on' : ''}">${g ? `${esc(g)} ${gs.get(g)}` : '전체'}</button>`).join('') : '';
     const day = e && e.day ? (/^\d{4}-\d{2}-\d{2}$/.test(e.day) ? `${+e.day.slice(5, 7)}월 ${+e.day.slice(8)}일` : e.day) : '';
-    $('#otWhen').textContent = busy ? (l.length ? `${day} 기준 · 새로 받는 중…` : '순위 받는 중…') : l.length ? `${day} 기준${ot.p === 'weekly' ? ' (7일 합산)' : ''} · ${l.length}편${e && otStale(e) ? ' · 오늘 것을 아직 못 받았어요' : ''}` : '';
+    $('#otWhen').textContent = busy ? (l.length ? `${day} 기준 · 새로 받는 중…` : '순위 받는 중…') : l.length ? (ot.p === 'weekly' && !nav.hidden ? `7일 합산 · ${l.length}편${ot.wk ? ' · 지난 주' : e && otStale(e) ? ' · 오늘 것을 아직 못 받았어요' : ''}` : `${day} 기준${ot.p === 'weekly' ? ' (7일 합산)' : ''} · ${l.length}편${e && otStale(e) ? ' · 오늘 것을 아직 못 받았어요' : ''}`) : '';
     const show = ot.g ? l.filter(o => gk(o) === ot.g) : l;
     $('#otList').innerHTML = show.length ? show.map(o => {
       const ch = o.ch === 'new' ? '<span class="ot-ch new">NEW</span>' : o.ch ? `<span class="ot-ch ${o.ch[0] === '+' ? 'up' : 'dn'}">${o.ch[0] === '+' ? '▲' : '▼'}${o.ch.slice(1)}</span>` : '<span class="ot-ch">—</span>';
@@ -20705,9 +20718,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const b = e.target.closest('[data-ot],[data-otp],[data-otg],[data-oid]'); if (!b) return;
     if (b.dataset.ot === 'back') etcShow('list');
     else if (b.dataset.ot === 're') otLoad(ot.p, true);
+    else if (b.dataset.ot === 'wprev' || b.dataset.ot === 'wnext') { const i = ot.weeks.findIndex(x => x.k === ot.wk) + (b.dataset.ot === 'wprev' ? 1 : -1), w = ot.weeks[i]; if (!w) return; ot.wk = w.k; ot.g = ''; otPaint(); otLoad('weekly'); }
     else if (b.dataset.otp) { ot.p = b.dataset.otp; ot.g = ''; store.set('ot.p', ot.p); otPaint(); otLoad(ot.p); b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }
     else if (b.dataset.otg != null) { ot.g = b.dataset.otg; otPaint(); }
-    else if (b.dataset.oid) { const e = ot.c[ot.p], o = (e && isArr(e.l) ? e.l : []).find(x => x.id === b.dataset.oid) || { id: b.dataset.oid, n: '' }; otDetOpen(o); } // (1210-325) 사이트 대신 빙구네비 창
+    else if (b.dataset.oid) { const e = ot.c[otKey(ot.p)], o = (e && isArr(e.l) ? e.l : []).find(x => x.id === b.dataset.oid) || { id: b.dataset.oid, n: '' }; otDetOpen(o); } // (1210-325) 사이트 대신 빙구네비 창
   });
 
   // ---------- (1210-325) 작품·영화 자세히: 다른 사이트 페이지 대신 빙구네비 창 (위 메뉴·광고 없이) ----------
@@ -20735,6 +20749,17 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   function dtTop(img, name, subs) {
     return `<div class="dt-top">${img ? `<img class="dt-po" src="${esc(img)}" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : '<span class="dt-po"></span>'}<div class="dt-hd"><b>${esc(name)}</b>${subs.filter(Boolean).map(s => `<small>${s}</small>`).join('')}</div></div>`;
   }
+  // (1210-332) 포스터 크게 보기: 영화(KOBIS)는 원본 큰 그림(/thumb_x192/thn_ 뺀 주소)을 받아 다 오면 바꿈 · OTT는 그 그림 그대로
+  function pzOpen(src) {
+    const d = $('#pzDlg'), im = $('#pzImg'); if (!d || !im || !src) return;
+    const big = String(src).replace(/\/thumb_x\d+\/thn_/, '/');
+    im.src = src; im.dataset.want = big !== src ? big : '';
+    if (big !== src) { const p = new Image(); p.referrerPolicy = 'no-referrer'; p.onload = () => { if (d.open && im.dataset.want === big) im.src = big; }; p.src = big; }
+    try { d.showModal(); } catch { d.setAttribute('open', ''); }
+    histOverlay();
+  }
+  $('#pzDlg').addEventListener('click', () => { const d = $('#pzDlg'); try { d.close(); } catch { d.removeAttribute('open'); } histOverlayClosed(); });
+  $('#dtBody').addEventListener('click', e => { const im = e.target.closest('img.dt-po'); if (im && im.style.visibility !== 'hidden') pzOpen(im.currentSrc || im.src); });
   function dtBackGo() { const y = dt.y; etcShow(dt.from); window.scrollTo(0, y); }
   $('#dtBox').addEventListener('click', e => {
     const b = e.target.closest('[data-dt],[data-dtu]'); if (!b) return;

@@ -580,6 +580,16 @@
   dialog::backdrop { background: rgba(0,0,0,.6); }
   /* 창(adb·앱 설명 등)이 떠 있는 동안: 창 안 스크롤이 끝에 닿아도 뒤 화면으로 안 넘어가고, 뒤 화면은 잠금 */
   dialog { overscroll-behavior: contain; }
+  /* (1210-332) 포스터 크게 보기 */
+  dialog.pz { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: rgba(0,0,0,.94); overflow: hidden; }
+  dialog.pz[open] { display: flex; align-items: center; justify-content: center; animation: pzIn .18s ease-out; }
+  dialog.pz::backdrop { background: rgba(0,0,0,.7); }
+  @keyframes pzIn { from { opacity: 0; } }
+  .pz img { max-width: 94vw; max-height: 86vh; max-height: 86dvh; object-fit: contain; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.6); animation: pzZoom .22s ease-out; }
+  @keyframes pzZoom { from { transform: scale(.85); } }
+  .pz-x { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; width: 48px; height: 48px; padding: 11px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.14); color: #fff; cursor: pointer; }
+  .pz-x svg { width: 100%; height: 100%; display: block; }
+  #dtBody img.dt-po { cursor: zoom-in; }
   html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; }
   dialog h3 { margin: 16px 0 8px; font-size: 16px; }
   dialog h3:first-child { margin-top: 0; }
@@ -3152,8 +3162,9 @@
     </div>
     <!-- (1210-324) OTT 순위: ott raon(ott.raondr.com) 순위 페이지를 앱이 받아 그림 (앱 4.3) -->
     <div class="memo" id="ottBox" hidden>
-      <div class="memo-hd"><button class="btn" data-ot="back">← 편의</button><b>OTT 순위</b><button class="btn" data-ot="re" id="otRe">새로</button></div>
+      <div class="memo-hd"><button class="btn" data-ot="back">← 편의</button><b>OTT 순위</b><button class="btn" style="visibility:hidden" tabindex="-1" aria-hidden="true">← 편의</button></div>
       <div class="ot-tabs" id="otTabs"></div>
+      <div class="kb-nav" id="otWkNav" hidden><button class="btn" data-ot="wprev" id="otWkPrev" aria-label="지난 주">◀</button><b id="otWkL"></b><button class="btn" data-ot="wnext" id="otWkNext" aria-label="다음 주">▶</button></div>
       <div class="ot-gen" id="otGen"></div>
       <div class="ot-when" id="otWhen"></div>
       <ol class="ot-list" id="otList"></ol>
@@ -3162,7 +3173,7 @@
     </div>
     <!-- (1210-325) 영화 순위: 영화진흥위원회 KOBIS (일별·주간·주말 = 오픈API · 월별·연도별 = KOBIS 통계 페이지, 앱 4.4) -->
     <div class="memo" id="mvBox" hidden>
-      <div class="memo-hd"><button class="btn" data-kb="back">← 편의</button><b>영화 순위</b><button class="btn" data-kb="re">새로</button></div>
+      <div class="memo-hd"><button class="btn" data-kb="back">← 편의</button><b>영화 순위</b><button class="btn" style="visibility:hidden" tabindex="-1" aria-hidden="true">← 편의</button></div>
       <div class="ot-tabs kb-tabs" id="mvTabs"></div>
       <div class="kb-nav"><button class="btn" data-kb="prev" id="mvPrev" aria-label="이전">◀</button><b id="mvWhen"></b><button class="btn" data-kb="next" id="mvNext" aria-label="다음">▶</button></div>
       <div class="ot-when" id="mvSub"></div>
@@ -3484,6 +3495,8 @@
 <!-- (1210-315) LED 전광판 켜진 화면: 화면 전체 · 길게 누르면 꺼짐 · '항상 가로'면 세로 폰에서 90° 돌려 그림 -->
 <div class="led-full" id="ledFull" hidden><div class="led-rot" id="ledRot"><canvas id="ledCv"></canvas><div class="led-hint" id="ledHint">길게 누르면 꺼져요</div></div></div>
 
+<!-- (1210-332) 자세히 화면 포스터 크게 보기: 아무 데나 누르거나 뒤로 가기로 닫힘 -->
+<dialog id="pzDlg" class="pz"><img id="pzImg" alt="포스터 크게" referrerpolicy="no-referrer"><button type="button" class="pz-x" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></dialog>
 <dialog id="adbDlg" class="guide adb-dlg">
   <div class="gd-head"><b>🔧 adb 7777 명령어</b><button class="btn primary" id="adbX">닫기</button></div>
   <div class="adb-body">
@@ -3675,6 +3688,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-329" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-332" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
