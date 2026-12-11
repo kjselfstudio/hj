@@ -1756,6 +1756,8 @@
   .hj-spd { position: relative; transition: background .2s, border-color .2s; }
   .hj-spd.over { background: #e5484d; border-color: #ffd34d; animation: hjOver .8s infinite; }
   .hj-spd.over b, .hj-spd.over small { color: #fff; }
+  /* (1210-309) GPS 없음(터널 등): 속도는 마지막 값에 멈춰 있음 → 빨간 대각선 */
+  .hj-spd.nogps::after { content: ''; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 5px; margin-left: -2.5px; border-radius: 3px; background: #e5484d; box-shadow: 0 0 0 1.5px #fff; transform: rotate(45deg); pointer-events: none; }
   @keyframes hjOver { 50% { box-shadow: 0 0 0 6px rgba(229,72,77,.45); } }
   .hj-lim { position: absolute; right: -10px; top: -12px; width: 30px; height: 30px; border-radius: 50%; background: #fff; border: 3px solid #e5484d; color: #111; font-style: normal; font-size: 12.5px; font-weight: 900; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
   .hj-lim[hidden] { display: none; }
@@ -1970,6 +1972,13 @@
   /* (앱 1.3) 확대 화면 = 카카오내비 갈림길 그림 */
   .hj-jvk { display: none; width: 100%; height: auto; background: #1b2633; }
   .hj-jv.kn .hj-jvk { display: block; }
+  /* (1210-307) 카카오 그림 창: 방면 표지판은 위 안내 칸에 있으니 빼고, 카카오처럼 정사각형으로 늘려서 · 폭은 카카오(약 66%)와 전(48%)의 중간 */
+  .hj-jv.kn { width: 57%; max-width: 300px; }
+  .hj-jv.kn .hj-sign { display: none; }
+  .hj-jv.kn .hj-jvk { aspect-ratio: 1 / 1; object-fit: fill; }
+  /* 갈림길·버스 알림 칸은 그림 창 왼쪽에서 끝나게 (밑으로 들어가 글이 가려지던 것) */
+  #hjNav.jv .hj-chips { max-width: calc(100% - min(48%, 260px) - 28px); }
+  #hjNav.jv:has(.hj-jv.kn:not([hidden])) .hj-chips { max-width: calc(100% - min(57%, 300px) - 28px); }
   .hj-jv.kn .hj-jvm, .hj-jv.kn .hj-jvi, .hj-jv.kn .hj-jvr, .hj-jv.kn .hj-jvc, .hj-jv.kn .hj-jvf, .hj-jv.kn .hj-jvrl, .hj-jv.kn .hj-rva, .hj-jv.kn .hj-rvdir { display: none !important; }
   /* 네비 검색 창 오른쪽 위: 안전운전 */
   .osh-safe { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; font-weight: 800; white-space: nowrap; }
@@ -2302,6 +2311,8 @@
     .hj-jv { top: calc(10px + env(safe-area-inset-top)); right: 62px; width: min(29%, 240px); max-width: none; }
     .hj-jvm, .hj-jvi { height: min(52vh, 200px); }
     .hj-jv.rv { width: auto; } .hj-jv.rv .hj-jvr { width: min(52vh, 210px); } /* 가로 화면: 사진은 화면 높이에 맞춘 정사각형 */
+    .hj-jv.kn { width: min(33%, 52vh, 260px); max-width: none; } /* (1210-307) 가로: 카카오 그림 정사각형은 화면 높이에 맞춤 */
+    #hjNav.jv .hj-chips, #hjNav.jv:has(.hj-jv.kn:not([hidden])) .hj-chips { max-width: calc(55% - 72px); }
     /* (2026-12-10) 긴 방면 이름이 판을 옆으로 늘려 사진 오른쪽이 회색으로 비던 것 → 판은 사진 너비 그대로, 이름은 두 줄까지 */
     .hj-jv.rv:not(.full) { width: calc(min(52vh, 210px) + 4px); }
     .hj-jv.rv:not(.full) .hj-sg .d { white-space: normal; word-break: keep-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14.5px; line-height: 1.18; }
@@ -2937,8 +2948,8 @@
   <div class="set-grph">빙구네비 전용<small>빙구네비 화면으로 안내할 때만 · 지도 · 내 차 · 목소리 · 빠른 길</small></div>
   <h3>🗺 지도</h3>
   <div class="seg" id="hjMapSeg"><button data-hjmapk="sky">🛰 스카이뷰</button><button data-hjmapk="ml">오픈지도</button><button data-hjmapk="kk">카카오맵</button></div>
-  <div class="seg" id="hjSkySeg" style="margin-top:6px"><button data-hjsky="lm">🛰 위 🏷 이름표</button><button data-hjsky="fav">⭐ 즐겨찾기</button><button data-hjsky="road">🛣 도로 이름</button></div>
-  <p style="margin-top:8px;font-size:12px">처음은 🛰 스카이뷰예요. 오픈지도: 진행 방향 위 · 기울기 · 교차로 확대 화면 · 밤 지도가 다 돼요(데이터 가장 적게). 카카오맵: 늘 북쪽 위, 상호·건물 이름이 많아요. 🛰 스카이뷰: 카카오 위성사진만(상호·도로 이름 없음) 깔고 그 위에 경로·내 차·카메라·휴게소·깃발 등 빙구네비 표시만 얹어요. 아래 버튼으로 스카이뷰 위에 얹을 이름을 골라요: 🏷 이름표(주요시설·지하철역·카카오 분류 · 종류는 아래 '🏷 지도 이름표'에서 고른 것만) · ⭐ 즐겨찾기 · 🛣 도로 이름(경로 앞쪽 도로 + 차 아래 지금 도로). 진행 방향이 위로 오게 돌아가요(⬆ 버튼으로 북쪽 위). 손으로 끌거나 두 손가락으로 확대하면 그 방향 그대로 멈췄다가 15초 뒤(또는 내 위치 버튼) 다시 따라가요. 카카오맵·스카이뷰에서는 교차로 확대 화면이 '🧪 확대 화면 로드뷰'를 켰을 때 사진으로만 나와요. 스카이뷰는 데이터를 많이 써요(광주→서울 한 번에 약 50~150MB 예상). 바꾸면 앱을 다시 불러와요.</p>
+  <div class="seg" id="hjSkySeg" style="margin-top:6px"><button data-hjsky="lm">🛰 위 🏷 이름표</button><button data-hjsky="fav">⭐ 즐겨찾기</button><button data-hjsky="road">🛣 도로 이름</button><button data-hjsky="now">차 아래 도로 이름</button></div>
+  <p style="margin-top:8px;font-size:12px">처음은 🛰 스카이뷰예요. 오픈지도: 진행 방향 위 · 기울기 · 교차로 확대 화면 · 밤 지도가 다 돼요(데이터 가장 적게). 카카오맵: 늘 북쪽 위, 상호·건물 이름이 많아요. 🛰 스카이뷰: 카카오 위성사진만(상호·도로 이름 없음) 깔고 그 위에 경로·내 차·카메라·휴게소·깃발 등 빙구네비 표시만 얹어요. 아래 버튼으로 스카이뷰 위에 얹을 이름을 골라요: 🏷 이름표(주요시설·지하철역·카카오 분류 · 종류는 아래 '🏷 지도 이름표'에서 고른 것만) · ⭐ 즐겨찾기 · 🛣 도로 이름(경로 앞쪽 도로) · 차 아래 도로 이름(지금 달리는 도로 · 카카오내비가 알려 주는 이름). 진행 방향이 위로 오게 돌아가요(⬆ 버튼으로 북쪽 위). 손으로 끌거나 두 손가락으로 확대하면 그 방향 그대로 멈췄다가 15초 뒤(또는 내 위치 버튼) 다시 따라가요. 카카오맵·스카이뷰에서는 교차로 확대 화면이 '🧪 확대 화면 로드뷰'를 켰을 때 사진으로만 나와요. 스카이뷰는 데이터를 많이 써요(광주→서울 한 번에 약 50~150MB 예상). 바꾸면 앱을 다시 불러와요.</p>
   <h3>🌙 지도 밝기</h3>
   <div class="seg" id="hjDarkSeg"><button data-hjdark="auto">자동</button><button data-hjdark="light">늘 밝게</button><button data-hjdark="dark">늘 어둡게</button></div>
   <p style="margin-top:8px;font-size:12px">자동: 지금 위치의 해가 지면(어스름이 끝나면) 지도를 어둡게, 해가 뜨면 밝게 바꿔요(1분마다 확인). 경로 색은 그대로예요.</p>
@@ -3211,6 +3222,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-304" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-309" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

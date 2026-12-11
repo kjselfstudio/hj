@@ -11534,7 +11534,7 @@
   //   (1210-294) 맨 위에 목소리 (기본(카카오) + 휴대폰 목소리들)
   const HJ_QS = [['#hjVoSeg', '목소리 (고르면 바로 들려줘요)', 'wr'], ['', '빙구네비 · 카카오내비 공통'], ['#knSfN', '카메라·주의 구간 안내 횟수 · 일반 도로'], ['#knSfH', '카메라·주의 구간 안내 횟수 · 고속도로'], ['#knDfN', '길안내 말 횟수 · 일반 도로'], ['#knDfH', '길안내 말 횟수 · 고속도로'],
     ['#knExSeg', '알려 줄 것 (누를 때마다 켜고 꺼짐)', 'wr'], ['#hjTollSeg', '통행료 차종 (다음 경로 찾기부터)'],
-    ['', '빙구네비 전용'], ['#hjDarkSeg', '🌙 밝기'], ['#hjVolSeg', '🔊 크기'], ['#hjDetSeg', '💬 안내 말'],
+    ['', '빙구네비 전용'], ['#hjSkySeg', '스카이뷰 위 이름 (누를 때마다 켜고 꺼짐)', 'wr'], ['#hjDarkSeg', '🌙 밝기'], ['#hjVolSeg', '🔊 크기'], ['#hjDetSeg', '💬 안내 말'],
     ['#hjSpdSeg', '🚨 단속'], ['#hjCamAtSeg', '📏 안내 시점'], ['#hjOverSeg', '🔴 과속 경고'], ['#hjMobSeg', '📸 이동식'], ['#hjZoneSeg', '⚠ 주의 구간'], ['#hjTrfSeg', '교통상황 (경로선 막힘 색)'], ['#hjFpsSeg', '지도 프레임 (낮을수록 덜 뜨거움)'], ['#hjFastSeg', '🔀 빠른 길']];
   function hjQsHtml() {
     const rows = HJ_QS.map(([id, lab, wr]) => {
@@ -11755,7 +11755,9 @@
     const items = hj.picking && lv > 5 ? [] : hjSkyItems(lv); // 경로 고르기: 출발·목적지·경로만 (가까이 확대했을 때만 이름표)
     // 🛣 경로 앞쪽 도로 이름: 이름이 바뀌는 곳마다 (200m 넘는 도로만) 시작에서 60m 들어간 자리
     const r = hj.r;
-    const nm = r && !hj.picking && !(hj.pos && hj.pos.off) && !hjSkyOff.has('road') ? hjRdName(r, hjSv()) : ''; // 지금 달리는 도로 (차 아래에 따로 · 경로 위에는 안 씀)
+    // (1210-309 · 앱 3.4) 카카오가 지금 자리라고 주는 도로 이름(rn)을 먼저, 비었거나 예전 앱이면 경로 자료에서 찾은 이름
+    const knp = hj.knNav ? hjKnP() : null, krn = knp && typeof knp.rn === 'string' ? knp.rn : '';
+    const nm = r && !hj.picking && !(hj.pos && hj.pos.off) && !hjSkyOff.has('now') ? krn || hjRdName(r, hjSv()) : ''; // (1210-309) 차 아래 이름은 따로 켜고 끔 ('now') // 지금 달리는 도로 (차 아래에 따로 · 경로 위에는 안 씀)
     if (r && r.rdn && !hjSkyOff.has('road') && !hj.picking && lv <= 7) {
       let prev = '';
       for (const g of r.rdn) {
@@ -12582,7 +12584,13 @@
     else if (!r) { icSet('pick', HJ_PICKIC); dt.textContent = ''; txSet(`${hj.fix ? '경로 찾는 중…' : '내 위치 찾는 중…'}<small>${esc(hj.dest.q || '')}</small>`); }
     else {
       const sv = hjSv(), g = r.gs.find(x => x.s > sv + 3) || r.gs[r.gs.length - 1];
-      const m = g ? Math.max(0, g.s - sv) : r.len - sv;
+      const m0 = g ? Math.max(0, g.s - sv) : r.len - sv;
+      // (1210-307) 카카오 안내 중이면 위 칸 거리는 카카오가 잰 '다음 회전까지 거리' (같은 회전일 때만: 위치가 비슷하거나 종류·거리가 비슷함)
+      //   확대 그림·차로 그림도 같은 교차로면 이 숫자를 씀 (hj.bnD) → 세 숫자가 서로 다르게 보이던 것
+      const kc = knAp() ? hjKg() : null, kcd = kc && kc.cur && kc.cur.d != null && g ? hjKgD(kc, kc.cur.d) : null;
+      const kOk = kcd != null && (Math.abs((kc.cur.s ?? -1e9) - g.s) < 300 || (kc.cur.type === g.type && Math.abs(kcd - m0) < 400));
+      const m = kOk ? Math.max(0, kcd) : m0;
+      hj.bnD = kOk ? { cd: kc.cur.d, m, at: Date.now() } : null;
       icSet('k' + (g ? g.type : 0), hjIcH(g ? g.type : 0)); dt.textContent = hjDistTxt(m);
       const main = g ? (g.type === 301 || HJ_TOLL.has(g.type)) && g.name ? g.name : g.txt || '직진' : '직진';
       const sub = g && HJ_TOLL.has(g.type) && g.fee > 0 ? `🎫 통행료 ${g.fee.toLocaleString()}원` : g && g.name && g.name !== main && g.type !== 101 ? g.name : g && g.type === 101 ? hj.dest.q || '' : '';
@@ -12626,6 +12634,8 @@
     q('.hj-spd b').textContent = v == null ? '--' : Math.round(v < 4 ? 0 : v);
     // 🚨 단속: 제한 속도 동그라미 · 넘으면 빨강 · 앞 카메라 칩 · 구간단속 평균 속도 칩
     q('.hj-spd').classList.toggle('over', !!hj.over);
+    // (1210-309 · 앱 3.4) GPS 없음(터널 등) 2초 넘게: 카카오 속도는 마지막 값에 멈춰 있어서 빨간 대각선 (GPS가 돌아오면 바로 지움)
+    q('.hj-spd').classList.toggle('nogps', !!(hj.knNav && hj.noGpsAt && hjKnP() && Date.now() - hj.noGpsAt >= 2000));
     const lv = hj.limNow, lim = q('.hj-lim'); lim.hidden = !lv; if (lv && lim.textContent !== String(lv)) lim.textContent = lv; lim.classList.toggle('rd', false); // 🚨 카메라 제한 속도 (카카오)
     const cm = q('.hj-chip.cam'), cx = hj.camNow && hj.camNow.x;
     cm.hidden = !cx || hj.safe; if (cx) cm.textContent = `${cx.pic} ${cx.name} · ${hjDistTxt(hj.camNow.m)}`;
@@ -12639,16 +12649,7 @@
       let bt = '';
       if (k && k.bus && hjOnHw()) { const f = hjKgD(k, k.bus.f), t = hjKgD(k, k.bus.t); if (f != null && t != null && t > 0) bt = f <= 0 ? `버스전용차로 운영 중 · ${hjDistTxt(t)} 남음` : f <= 3000 ? `${hjDistTxt(f)} 앞부터 버스전용차로 운영 중` : ''; }
       bc.hidden = !bt; if (bt && bc.textContent !== bt) bc.textContent = bt;
-      let mt = '';
-      const mr = k && k.mr, md = mr ? hjKgD(k, mr.d) : null;
-      if (mr && md != null && md >= 0 && md <= 2000) {
-        const p = [], tg = +mr.tg || 0, dg = +mr.dg || 0, cg = +mr.cg || 0;
-        if (Math.abs(tg) >= 60) p.push(`${Math.round(Math.abs(tg) / 60)}분 ${tg > 0 ? '더 걸림' : '빠름'}`); else if (tg) p.push(`${Math.abs(tg)}초 ${tg > 0 ? '더 걸림' : '빠름'}`);
-        if (Math.abs(dg) >= 100) p.push(`${(Math.abs(dg) / 1000).toFixed(1)}km ${dg > 0 ? '더 멂' : '가까움'}`);
-        if (cg) p.push(`통행료 ${Math.abs(cg).toLocaleString()}원 ${cg > 0 ? '더' : '덜'}`);
-        if (p.length) mt = `${hjDistTxt(md)} 앞 갈림길 · 다른 길: ${p.join(' · ')}`;
-      }
-      mc.hidden = !mt; if (mt && mc.textContent !== mt) mc.textContent = mt; }
+      mc.hidden = true; } // (1210-308) 갈림길 '다른 길' 비교는 뺌: 보여 줘도 그 길로 바꿀 방법이 없음 (더 빠른 길은 카카오가 알아서 바꿈 → '✓ 카카오가 더 빠른 길로 바꿨어요')
     const vc = q('.hj-chip.via'), vs =hj.via && r && r.viaS != null && !hj.arrived ? r.viaS - hj.s : null;
     vc.hidden = vs == null; if (vs != null) vc.textContent = `📍 경유 ${hj.via.q} · ${hjDistTxt(Math.max(0, vs))} · ${hjEtaAt(r.viaS)}`;
     const sc = q('.hj-chip.sec'), sec = hj.sec;
@@ -12816,6 +12817,8 @@
   // 로드뷰 가로 버튼(－ 🧭 ＋)을 사진 맨 위(하늘 쪽)에: 표지판 높이가 바뀌어도 사진 바로 위에 붙게
   function hjJvcTop(el) { const t = (el.querySelector('.hj-jvr').offsetTop + 6) + 'px'; for (const c of el.querySelectorAll('.hj-jvc, .hj-jvf')) if (c.style.top !== t) c.style.top = t; } // ⛶ 버튼도 사진 오른쪽 위 안에
   // 🔍 확대 화면 (앱 1.3): 카카오내비가 주는 갈림길 그림 (로드뷰·지도 그림 대신). 카카오가 그림을 줄 때만 보임
+  // (1210-307) 그림·차로가 위 칸과 같은 교차로면(카카오 거리로 위 칸 회전 200m 앞 ~ 30m 뒤) 위 칸 숫자를 그대로 · 아니면 null
+  function hjBnSame(d) { const b = hj.bnD; return b && d != null && Date.now() - b.at < 3000 && d >= b.cd - 200 && d <= b.cd + 30 ? b.m : null; }
   function hjJvKn(at) {
     const r = hj.r, el = hj.el.querySelector('.hj-jv'), I = hj.kgImg, k = hjKg();
     if (!r || !el || !I || !k || !k.imgK || k.imgK !== I.k) return hjJvHide();
@@ -12831,7 +12834,7 @@
     }
     el.classList.add('kn'); el.classList.remove('rv', 'ld', 'jvhw', 'ill', 'full');
     if (el.hidden) { el.hidden = false; hj.el.classList.add('jv'); }
-    const t = el.querySelector('.hj-jvt'), tt = hjDistTxt(Math.max(0, k.imgD != null ? k.imgD - (Date.now() - k.at) / 1000 * (hjNowV() || 0) / 3.6 : 0)); if (t.textContent !== tt) t.textContent = tt;
+    const t = el.querySelector('.hj-jvt'), tt = hjDistTxt(hjBnSame(k.imgD) ?? Math.max(0, k.imgD != null ? k.imgD - (Date.now() - k.at) / 1000 * (hjNowV() || 0) / 3.6 : 0)); if (t.textContent !== tt) t.textContent = tt;
   }
   function hjJvShow(g, gi, m) {
     const r = hj.r, el = hj.el.querySelector('.hj-jv'); if (!r || !el) return;
@@ -13728,6 +13731,7 @@
     const m = e.detail; if (!m || !m.nav || !hj.on || !hj.knNav || !hj.r || hj.safe || hj.picking || hj.arrived) return;
     if (!isFinite(m.lat) || !isFinite(m.lng)) return;
     const now = Date.now(); hj.knPosAt = now;
+    if (m.ok === false) { if (!hj.noGpsAt) hj.noGpsAt = now; } else hj.noGpsAt = 0; // (앱 3.4) 진짜 GPS가 없음 → 속도 빨간 대각선
     const f = { lat: m.lat, lng: m.lng, acc: 5, spd: m.v >= 0 ? m.v : null, hd: isFinite(m.hd) ? m.hd : null, t: now, kn: 1, s: m.s != null && isFinite(m.s) && m.s >= 0 ? +m.s : null };
     f.dev = f.spd;
     hj.fix = f; hj.gpsAt = now;
@@ -14145,7 +14149,7 @@
     const k = hj.knNav && !hj.safe ? hjKg() : null, lw = el.querySelector('.hj-lnw'), L = hj.kgLn;
     const ld = k && L && k.lnK && L.k === k.lnK ? hjKgD(k, k.lnD) : null, lok = ld != null && ld > -30 && ld <= (hjOnHw() ? 1500 : 700);
     if (lok) {
-      const im = lw.querySelector('img'), t = hjDistTxt(Math.max(0, ld)), b = lw.querySelector('b');
+      const im = lw.querySelector('img'), t = hjDistTxt(hjBnSame(k.lnD) ?? Math.max(0, ld)), b = lw.querySelector('b');
       if (im.getAttribute('src') !== L.src) im.src = L.src;
       if (b.textContent !== t) b.textContent = t;
       any = true;
@@ -17942,7 +17946,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-304'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-309'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

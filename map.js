@@ -630,6 +630,13 @@
   .mv-kk .kk-pc[hidden] { display: none; }
   .mv-kk.pcon .mv-zoom { bottom: calc(12px + var(--kkpc, 0px) + 10px + env(safe-area-inset-bottom)); }
   .mv-kk .kk-pc > b { display: block; font-size: 16px; font-weight: 900; line-height: 1.3; }
+  /* (1210-305) 제목 줄: 이름(두 줄까지) + 오른쪽 [카카오앱][네이버앱] */
+  .mv .pc-hd { display: flex; align-items: center; gap: 6px; }
+  .mv .pc-hd > b { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.3; }
+  .mv-kk .kk-pc .pc-hd > b { font-size: 16px; font-weight: 900; }
+  .mv-pc.sb .pc-hd > b small { font-size: 12px; font-weight: 700; color: var(--mv-muted); margin-left: 4px; display: inline; }
+  .mv .pc-hd .pc-ap { flex: none; display: flex; gap: 5px; }
+  .mv .pc-hd .hj-plk { height: 30px; padding: 0 8px; font-size: 12.5px; }
   .mv-kk .kk-pc .ad { display: block; margin-top: 2px; font-size: 12.5px; color: #6b7280; }
   .mv-kk .kk-pc .x { position: absolute; top: 9px; right: 9px; width: 36px; height: 36px; border-radius: 10px; border: 1px solid #d5d9df; background: #f4f6f8; color: #1b1f24; font-size: 14px; font-weight: 800; }
   .mv-kk .kk-pc .ln { margin-top: 8px; font-size: 14px; font-weight: 800; }
@@ -3509,7 +3516,8 @@
     if (road) h += `<span class="ad ra">${escH(road)}</span>`;
     if (jib) h += `<span class="ad ja">지번 ${escH(jib)}</span>`;
     // (2026-12-10) [카카오앱][네이버앱]은 뺐다가 (1210-304) 다시 넣음: 그 장소를 각 앱에서 바로 엶 (네비 검색 창 장소 카드와 같은 버튼 · 길안내 아님)
-    // 📞 전화 · 🗺 상세지도보기(우리 지도 카드만) · 👁 로드뷰 (앱 안에서) · ⭐ 즐겨찾기 · 카카오앱 · 네이버앱
+    //   (1210-305) 장소 카드는 제목 줄 오른쪽에 넣음(cPaint) → 여기는 apps를 준 곳만
+    // 📞 전화 · 🗺 상세지도보기(우리 지도 카드만) · 👁 로드뷰 (앱 안에서) · ⭐ 즐겨찾기
     const nk = window.navKit, ap = apps && nk && nk.plcApps ? nk.plcApps(p) : '';
     h += `<div class="ord-as kd">${p.tel ? `<a class="ord-a tel" href="tel:${escH(p.tel.replace(/[^\d+]/g, ''))}">📞 ${escH(p.tel)}</a>` : ''}${kkBtn ? '<button type="button" class="ord-a sk" data-pcb="kk">🗺 상세지도보기</button>' : ''}<button type="button" class="ord-a rv" data-pcb="rv">👁 로드뷰</button>${ctx.onFavPlace ? '<button type="button" class="ord-a fv" data-pcb="fav">⭐ 즐겨찾기</button>' : ''}${ap}</div>`;
     return h;
@@ -3543,7 +3551,10 @@
     //   (1210-266) 빙구네비 앱 1.5부터는 [경로 안내] 옆에 [카카오 실시간] (카카오내비 화면으로 바로)
     const kv = nk && nk.kvBtn ? nk.kvBtn(p) : '';
     const go = nk && nk.guiding && nk.guiding() && nk.hjBtn ? nk.hjBtn(p) : `<div class="pc-gorow${kv ? ' two' : ''}"><button type="button" class="pc-rt" data-pcb="route">${RT_GO_IC}<span>경로 안내</span></button>${kv}</div>`;
-    pc.innerHTML = `${head}${kkInfo(p, a, sb, true)}<div class="pc-go">${go}</div><button class="${sb ? 'sb-x' : 'x'}" data-pcb="x" aria-label="닫기">✕</button>`;
+    // (1210-305) [카카오앱][네이버앱]은 제목 줄 오른쪽에 (✕ 바로 왼쪽 · 긴 이름은 두 줄까지 줄임) → 아래 버튼 줄이 넘쳐 둘째 줄로 떨어지지 않게
+    const ap = nk && nk.plcApps ? nk.plcApps(p) : '';
+    if (ap) head = head.replace(/^<b>[\s\S]*?<\/b>/, m => `<div class="pc-hd">${m}<span class="pc-ap">${ap}</span></div>`);
+    pc.innerHTML = `${head}${kkInfo(p, a, sb)}<div class="pc-go">${go}</div><button class="${sb ? 'sb-x' : 'x'}" data-pcb="x" aria-label="닫기">✕</button>`;
     pc.classList.remove('big');
     pc.hidden = false;
     if (!sb) { kk.el.style.setProperty('--kkpc', pc.offsetHeight + 'px'); kk.el.classList.add('pcon'); }
@@ -3741,7 +3752,7 @@
       return;
     }
     const dep = m === 'car' && rt.dep && nk.rtCarAt ? rt.dep : 0;
-    try { const list = await (dep ? nk.rtCarAt(rt.a, rt.b, dep) : (m === 'car' ? nk.rtCar : nk.rtWalk)(rt.a, rt.b)); if (n !== rt.n || (m === 'car' && dep !== (rt.dep || 0))) return; rt[m] = { st: 'ok', list, sel: 0, dep }; }
+    try { const list = await (dep ? nk.rtCarAt(rt.a, rt.b, dep) : (m === 'car' ? nk.rtCar : nk.rtWalk)(rt.a, rt.b)); if (n !== rt.n || (m === 'car' && dep !== (rt.dep || 0))) return; rt[m] = { st: 'ok', list, sel: 0, dep }; if (m === 'car') rtPre(); }
     catch (e) { if (n !== rt.n || (m === 'car' && dep !== (rt.dep || 0))) return; rt[m] = { st: 'err', err: e.message || '경로를 못 받았어요' }; }
     if (rt.mode !== m) return;
     if (rt.fol) { rtPrep(); rtDraw(false); rtTick(); return; }
@@ -3750,9 +3761,31 @@
   // 🚗 보이는 경로: 더 보기 전엔 처음 3개 (3사 추천이 겹치는 길 → 빠른 순, 2026-12-09)
   const rtVis = d => rt.mode !== 'car' || d.more === 'done' ? d.list : d.list.slice(0, 3);
   // 🚗 [더 보기]: 무료 도로 · TMAP 최소 시간 · 네이버 빠른 길을 받아 보탬 (고른 경로는 그대로)
+  // (1210-306) 다른 길이 실제로 있을 때만 [더 보기]:
+  //   직선 3km 안 → 다른 길이 나올 수 없어서 받지 않음(한도 안 씀) · 그보다 멀면 길이 나온 뒤 뒤에서 미리 받아 보고 새 길이 있을 때만 보여 줌
+  //   d.pre: short(가까움) · load(받는 중) · new(새 길 있음) · none(같은 길뿐) · err(못 받음 → 예전처럼 버튼으로 다시) / 숨은 경로가 있으면 늘 보여 줌
+  const RT_MORE_KM = 3;
+  const rtKm = (a, b) => { const r = Math.PI / 180, h = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lng - a.lng) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
+  function rtPre() {
+    const d = rt.car, nk = window.navKit, n = rt.n;
+    if (!d || d.st !== 'ok' || d.dep || d.pre || !nk || !nk.rtCarMore) return;
+    if (rtKm(rt.a, rt.b) < RT_MORE_KM) { d.pre = 'short'; return; }
+    d.pre = 'load';
+    const done = () => { if (rt.mode === 'car' && !rt.fol) { rtPaint(); if (d.more === 'done') rtDraw(false); } };
+    nk.rtCarMore(rt.a, rt.b, d.list).then(L => {
+      if (n !== rt.n || rt.car !== d) return;
+      d.preL = L; d.pre = L.length > d.list.length ? 'new' : 'none';
+      if (d.more === 'load') rtMoreUse(d); // 미리 받는 중에 눌렀으면 이어서 펼침
+      done();
+    }, () => { if (n !== rt.n || rt.car !== d) return; d.pre = 'err'; if (d.more === 'load') d.more = 'err'; done(); });
+  }
+  function rtMoreUse(d) { const cur = d.list[d.sel], L = d.preL || d.list; d.list = L; d.sel = Math.max(0, L.findIndex(y => y.pts === cur.pts)); d.more = 'done'; }
   async function rtMore() {
     const d = rt.car, nk = window.navKit, n = rt.n;
     if (!d || d.st !== 'ok' || d.more === 'load' || d.more === 'done' || !nk || !nk.rtCarMore) return;
+    // (1210-306) 미리 받아 두었거나(new·none) 가까운 길(short)이면 받지 않고 바로 펼침 (숨은 경로만 있으면 그것만)
+    if (d.pre === 'new' || d.pre === 'none' || d.pre === 'short') { rtMoreUse(d); if (rt.mode === 'car' && !rt.fol) { rtPaint(); rtDraw(true); } return; }
+    if (d.pre === 'load') { d.more = 'load'; rtPaint(); return; } // 미리 받기가 끝나면 rtPre가 펼침
     d.more = 'load'; rtPaint();
     try {
       const cur = d.list[d.sel], L = await nk.rtCarMore(rt.a, rt.b, d.list); if (n !== rt.n || rt.car !== d) return;
@@ -3831,8 +3864,11 @@
       const sic = car && nk && nk.srcIc && d.list.some(y => (y.src || []).some(s => s !== 'kakao')) ? y => nk.srcIc(y.src) : () => '';
       const vis = rtVis(d), hid = d.list.length - vis.length;
       const rc = y => car && y.rec && y.rec.length >= 2 ? `<i class="rc">${y.rec.length}사 추천</i>` : '';
-      const more = !car || fut || d.more === 'done' || !nk || !nk.rtCarMore ? '' : d.more === 'load' ? '<div class="pc-more wait">더 찾는 중… (무료 도로 · TMAP 최소 시간 · 네이버 빠른 길)</div>'
-        : `<button type="button" class="pc-more" data-rt="more">${d.more === 'err' ? '⚠ 못 받았어요 · 다시 ' : ''}더 보기 <small>무료 도로 · TMAP 최소 시간 · 네이버 빠른 길${hid > 0 ? ` · 숨은 경로 ${hid}개` : ''}</small></button>`;
+      // (1210-306) 다른 길이 없으면(가까움 · 같은 길뿐 · 아직 미리 받는 중) 숨은 경로가 없을 때 [더 보기]를 안 보임
+      const noNew = d.pre === 'short' || d.pre === 'none' || d.pre === 'load', newN = d.pre === 'new' && d.preL ? d.preL.length - d.list.length : 0;
+      const more = !car || fut || d.more === 'done' || !nk || !nk.rtCarMore || (noNew && hid <= 0) ? '' : d.more === 'load' ? '<div class="pc-more wait">더 찾는 중… (무료 도로 · TMAP 최소 시간 · 네이버 빠른 길)</div>'
+        : noNew ? `<button type="button" class="pc-more" data-rt="more">더 보기 <small>숨은 경로 ${hid}개</small></button>`
+        : `<button type="button" class="pc-more" data-rt="more">${d.more === 'err' ? '⚠ 못 받았어요 · 다시 ' : ''}더 보기 <small>${newN > 0 ? `다른 길 ${newN}개 (무료 도로 · TMAP 최소 시간 · 네이버 빠른 길)` : '무료 도로 · TMAP 최소 시간 · 네이버 빠른 길'}${hid > 0 ? ` · 숨은 경로 ${hid}개` : ''}</small></button>`;
       const tb = `<div class="rt-tb">${vis.map((y, i) => `<button data-rs="${i}" class="${i === d.sel ? 'on' : ''}"><b>${sic(y)}${escH(y.tag)}</b>${rc(y)}<span>${rtFm(y.min)}</span><small>${car ? fmtKm(y.km) + 'km' : rtDist(y.m)}</small></button>`).join('')}</div>`
         + (d.list.note ? `<div class="ln"><small>${escH(d.list.note)}</small></div>` : '')
         + (car && d.list.bt && nk && nk.basisTxt ? `<div class="pc-basis">${escH(nk.basisTxt(d.list.bt, d.list.tt))}</div>` : '') + more;
