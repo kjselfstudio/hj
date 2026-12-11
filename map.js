@@ -669,9 +669,22 @@
   .kk-rt .rt-md button.on { background: #1f6feb; border-color: #1f6feb; color: #fff; }
   /* (1210-283) 🚗 출발 시각: [지금] [+30분] [+1시간] [+2시간] [시각] → 카카오 미래 교통 */
   .kk-rt .rt-dep { display: flex; gap: 5px; margin: 8px 0 2px; align-items: center; }
-  .kk-rt .rt-dep button, .kk-rt .rt-dep label { flex: 1 1 0; min-width: 0; height: 34px; border-radius: 9px; border: 1px solid #d5d9df; background: #fff; color: #374151; font: inherit; font-size: 12.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; white-space: nowrap; cursor: pointer; position: relative; padding: 0 2px; }
+  .kk-rt .rt-dep button { flex: 1 1 0; min-width: 0; height: 34px; border-radius: 9px; border: 1px solid #d5d9df; background: #fff; color: #374151; font: inherit; font-size: 12.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; white-space: nowrap; cursor: pointer; padding: 0 2px; }
   .kk-rt .rt-dep .on { background: #1b1f24; border-color: #1b1f24; color: #fff; }
-  .kk-rt .rt-dep label input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+  .kk-rt .rt-dep [data-rdep="t"] { flex-grow: 1.4; }
+  /* (1210-284) [시각] 창: 날짜 하루씩 · 시각 30분씩 */
+  .mv-kk .kk-rt.tpon { min-height: 250px; overflow: hidden !important; }
+  .kk-rt .rt-tp { position: absolute; inset: 0; z-index: 8; background: #fff; border-radius: inherit; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 14px 16px; }
+  .kk-rt .rt-tp h4 { margin: 0 0 2px; font-size: 15px; font-weight: 900; color: #1b1f24; }
+  .kk-rt .rt-tp .row { display: flex; align-items: center; gap: 10px; }
+  .kk-rt .rt-tp .row > span { width: 34px; font-size: 13px; font-weight: 800; color: #6b7280; }
+  .kk-rt .rt-tp .row > b { flex: 1; text-align: center; font-size: 22px; font-weight: 900; color: #1b1f24; font-variant-numeric: tabular-nums; }
+  .kk-rt .rt-tp .row > button { width: 54px; height: 44px; border-radius: 11px; border: 1px solid #d5d9df; background: #f4f6f8; color: #1b1f24; font: inherit; font-size: 24px; font-weight: 900; line-height: 1; cursor: pointer; }
+  .kk-rt .rt-tp .row > button:disabled { opacity: .3; cursor: default; }
+  .kk-rt .rt-tp .row > button:not(:disabled):active { filter: brightness(.9); }
+  .kk-rt .rt-tp .act { display: flex; gap: 8px; margin-top: 2px; }
+  .kk-rt .rt-tp .act button { flex: 1; height: 44px; border-radius: 11px; border: 1px solid #d5d9df; background: #fff; color: #374151; font: inherit; font-size: 14.5px; font-weight: 900; cursor: pointer; }
+  .kk-rt .rt-tp .act button.go { flex: 1.6; background: #1f6feb; border-color: #1f6feb; color: #fff; }
   .kk-rt .rt-bd > .ln:first-child { margin-top: 12px; }
   .kk-rt .rt-tb { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
   .kk-rt .rt-tb button { flex: 1 0 auto; min-width: 70px; padding: 6px 4px; border-radius: 10px; border: 1px solid #d5d9df; background: #fff; color: #1b1f24; font: inherit; display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; }
@@ -3572,10 +3585,32 @@
   const rtArr = (min, from) => { const t = new Date((from || Date.now()) + min * 60000), d0 = new Date(); return `${t.toDateString() !== d0.toDateString() ? `${t.getMonth() + 1}/${t.getDate()} ` : ''}${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')} 도착`; };
   // (1210-283) 🚗 출발 시각 줄: [지금] [+30분] [+1시간] [+2시간] [시각 고르기]
   const RT_DEPS = [['0', '지금'], ['30', '+30분'], ['60', '+1시간'], ['120', '+2시간']];
+  const RT_WD = '일월화수목금토', RT_SLOT = 30 * 60000, RT_DAY = 86400000;
+  const rtDayTxt = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}(${RT_WD[d.getDay()]})`; };
+  const rtHmTxt = t => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const rtSlot0 = () => Math.floor(Date.now() / RT_SLOT) * RT_SLOT + RT_SLOT; // 지금 다음 :00·:30 (지나간 시각은 못 고름)
   function rtDepRow() {
-    const p = n => String(n).padStart(2, '0'), t = rt.depK === 't' && rt.dep ? new Date(rt.dep) : null;
+    const t = rt.depK === 't' && rt.dep ? rt.dep : 0, today = new Date().toDateString() === new Date(t).toDateString();
     return `<div class="rt-dep">${RT_DEPS.map(([k, s]) => `<button type="button" data-rdep="${k}" class="${rt.depK === k ? 'on' : ''}">${s}</button>`).join('')}`
-      + `<label class="${t ? 'on' : ''}">${t ? `${t.getHours()}:${p(t.getMinutes())}` : '시각'}<input type="time" data-rdept value="${t ? `${p(t.getHours())}:${p(t.getMinutes())}` : ''}" aria-label="출발 시각 고르기"></label></div>`;
+      + `<button type="button" data-rdep="t" class="${t ? 'on' : ''}" aria-label="출발 시각 고르기">${t ? `${today ? '' : rtDayTxt(t).replace(/\(.\)/, '') + ' '}${rtHmTxt(t)}` : '시각'}</button></div>`;
+  }
+  // [시각] 창 (1210-284): 지금 기준(다음 :00·:30)으로 열림 · 이미 고른 시각이 있으면 그 시각으로. 날짜 −+ 하루 · 시각 −+ 30분
+  function rtTpHtml() {
+    const t = rt.tp, min = rtSlot0();
+    return `<div class="rt-tp"><h4>출발 시각</h4>`
+      + `<div class="row"><span>날짜</span><button type="button" data-rtp="d-" ${t - RT_DAY < min ? 'disabled' : ''} aria-label="하루 앞">−</button><b>${rtDayTxt(t)}</b><button type="button" data-rtp="d+" aria-label="하루 뒤">+</button></div>`
+      + `<div class="row"><span>시각</span><button type="button" data-rtp="t-" ${t - RT_SLOT < min ? 'disabled' : ''} aria-label="30분 앞">−</button><b>${rtHmTxt(t)}</b><button type="button" data-rtp="t+" aria-label="30분 뒤">+</button></div>`
+      + `<div class="act"><button type="button" data-rtp="x">취소</button><button type="button" class="go" data-rtp="ok">이 시각에 출발</button></div></div>`;
+  }
+  function rtTpOpen() { rt.tp = Math.max(rtSlot0(), rt.depK === 't' && rt.dep ? rt.dep : 0); if (rt.el) rt.el.scrollTop = 0; rtPaint(); }
+  function rtTpStep(k) {
+    if (!rt.tp) return;
+    const min = rtSlot0();
+    if (k === 'x') { rt.tp = 0; rtPaint(); return; }
+    if (k === 'ok') { const t = Math.max(min, rt.tp); rt.tp = 0; rtSetDep('t', t); rtPaint(); return; }
+    const d = { 'd-': -RT_DAY, 'd+': RT_DAY, 't-': -RT_SLOT, 't+': RT_SLOT }[k] || 0;
+    if (rt.tp + d >= min && rt.tp + d < Date.now() + 30 * RT_DAY) rt.tp += d; // 30일 넘게는 안 감
+    rtPaint();
   }
   function rtSetDep(k, ms) {
     rt.depK = k; rt.dep = ms || 0; rt.car = null;
@@ -3587,13 +3622,6 @@
     const d = document.createElement('div'); d.className = 'kk-pc kk-rt'; d.hidden = true;
     kk.el.appendChild(d); rt.el = d;
     d.addEventListener('click', e => { if (rtClick(e)) e.stopPropagation(); }); // 카카오 지도 칸의 장소 카드 버튼 처리로 넘어가지 않게
-    // (1210-283) 출발 시각 고르기: 지금보다 이른 시각이면 내일 그 시각
-    d.addEventListener('change', e => {
-      const inp = e.target.closest('[data-rdept]'); if (!inp || !inp.value) return;
-      const [h, mi] = inp.value.split(':').map(Number); if (!isFinite(h) || !isFinite(mi)) return;
-      const t = new Date(); t.setHours(h, mi, 0, 0); if (t.getTime() < Date.now() + 60000) t.setDate(t.getDate() + 1);
-      rtSetDep('t', t.getTime());
-    });
     return d;
   }
   function rtOpen(a, b) {
@@ -3602,7 +3630,7 @@
     kkPcHide(); kkNearClear();
     if (!rt.on) rt.lock0 = !!kk.lock;
     kk.lock = true; // 먼 길(서울↔광주)을 한눈에 보려고 줄여도 간략 지도로 넘어가지 않게
-    Object.assign(rt, { on: true, a, b, car: null, bus: null, walk: null, fs: null, dep: 0, depK: '0' }); rt.n++; // dep: 출발 시각(ms) · 0이면 지금
+    Object.assign(rt, { on: true, a, b, car: null, bus: null, walk: null, fs: null, dep: 0, depK: '0', tp: 0 }); rt.n++; // dep: 출발 시각(ms) · 0이면 지금
     kk.follow = false;
     rtEl().hidden = false;
     rtEnds();
@@ -3762,7 +3790,9 @@
       }
     }
     el.classList.remove('fol');
-    el.innerHTML = hd + md + (rt.mode === 'car' && nk && nk.rtCarAt ? rtDepRow() : '') + `<div class="rt-bd">${bd}</div>`;
+    const depOk = rt.mode === 'car' && nk && nk.rtCarAt;
+    el.innerHTML = hd + md + (depOk ? rtDepRow() : '') + `<div class="rt-bd">${bd}</div>` + (depOk && rt.tp ? rtTpHtml() : '');
+    el.classList.toggle('tpon', !!(depOk && rt.tp));
     el.classList.toggle('big', big); el.hidden = false;
     if (rt.mode === 'bus' && big && nk.fit) nk.fit(el);
     kk.el.style.setProperty('--kkpc', el.offsetHeight + 'px'); kk.el.classList.add('pcon');
@@ -3773,9 +3803,10 @@
     if (s) { const b = rt.bus; if (b && b.st === 'ok') { if (s.dataset.ksort) b.so = kk.so = s.dataset.ksort; else b.open = !b.open; rtPaint(); } return true; }
     const kr = e.target.closest('[data-pcb="kre"]'); if (kr) { rt.bus = null; rtLoad('bus'); return true; } // 🚏 운행 종료 → 경로 다시 찾기
     const m = e.target.closest('[data-rm]'); if (m) { try { localStorage.setItem('mv.rtMode', m.dataset.rm); } catch {} rt.mode0 = m.dataset.rm; if (m.dataset.rm !== rt.mode) rtMode(m.dataset.rm); return true; }
+    const tp = e.target.closest('[data-rtp]'); if (tp) { if (!tp.disabled) rtTpStep(tp.dataset.rtp); return true; }
+    if (e.target.closest('.rt-tp')) return true; // 창 빈 곳
     const dp = e.target.closest('[data-rdep]');
-    if (dp) { const k = dp.dataset.rdep; if (k !== rt.depK) rtSetDep(k, +k ? Date.now() + +k * 60000 : 0); return true; }
-    if (e.target.closest('[data-rdept], .rt-dep label')) return true; // 시각 고르기 창은 휴대폰이 띄움 (고르면 change)
+    if (dp) { const k = dp.dataset.rdep; if (k === 't') rtTpOpen(); else if (k !== rt.depK) rtSetDep(k, +k ? Date.now() + +k * 60000 : 0); return true; }
     const sb = e.target.closest('[data-rs]'); if (sb) { rtSel(+sb.dataset.rs); return true; }
     const st = e.target.closest('[data-rst]');
     if (st) { const d = rt.walk, s2 = d && d.st === 'ok' && d.list[d.sel].steps[+st.dataset.rst]; if (s2 && isFinite(s2.lat)) { kk.follow = false; kk.map.setLevel(2); kk.map.panTo(new window.kakao.maps.LatLng(s2.lat, s2.lng)); } return true; }

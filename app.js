@@ -1234,7 +1234,7 @@
   const feedOnScreen = el => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
   function feedStart(el, id) {
     feedQueue.delete(id);
-    if (players.has(id) || player.handle || feedOff.has(id)) return;
+    if (players.has(id) || player.handle || feedOff.has(id) || hjCovers()) return; // 빙구네비가 덮고 있으면 틀지 않음
     const cam = menu() && menu().items.find(f => f.id === id);
     if (cam) players.set(id, playInto(el, cam));
   }
@@ -1264,6 +1264,16 @@
     if (feedQueue.size && !feedPumpT) feedPumpT = setTimeout(feedPump, 400);
   }, { rootMargin: '50% 0px', threshold: 0.25 });
   function stopFeed() { clearTimeout(feedPumpT); feedPumpT = 0; feedQueue.clear(); feedLeave.forEach(t => clearTimeout(t)); feedLeave.clear(); players.forEach(p => p.destroy()); players.clear(); io.disconnect(); }
+  // (1210-284) 🧭 빙구네비가 화면을 덮는 동안(html.hjOn)은 뒤의 CCTV 영상을 끔: 안 보이는데도 영상 5개를 계속 풀고 있어서
+  //   휴대폰 메모리·그래픽을 먹었음 (스카이뷰 번쩍임). 안내를 끝내면 보던 CCTV 화면을 다시 틀음
+  const hjCovers = () => document.documentElement.classList.contains('hjOn');
+  let feedNavOff = false;
+  new MutationObserver(() => {
+    const on = hjCovers(); if (on === feedNavOff) return;
+    feedNavOff = on;
+    if (on) { stopFeed(); if (player.handle) { player.handle.destroy('대기 중'); player.handle = null; } }
+    else if (state.mode === 'cctv') render();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   function observeFeed() { if (isMenuView() && state.mode === 'cctv' && !player.handle) $$('.card[data-id]').forEach(el => io.observe(el)); }
   // 영상 주소 미리 받기 (1206-207): 목록을 열면 고속도로 CCTV 주소를 한 번에 (전에는 카드마다 ITS에 따로 물어서 1초 넘게 더 걸리고 호출도 카드 수만큼)
   //   광주 시내(gj)는 목록에 주소가 같이 와서 따로 받을 것 없음. 주소는 10분짜리라 목록을 보는 동안 8분마다 다시
@@ -11593,7 +11603,7 @@
       const c = hj.fix || hj.dest || hjLastPos();
       // 🛰 스카이뷰: 화면 대각선 크기 판(.hj-kkr)에 지도를 만들고 판째로 돌림 (진행 방향 위)
       let box = hj.el.querySelector('.hj-map');
-      if (hj.sky) { const k = document.createElement('div'); k.className = 'hj-kkr'; box.appendChild(k); hj.kkr = k; hjKkBox(); box = k; }
+      if (hj.sky) { const k = document.createElement('div'); k.className = 'hj-kkr'; box.appendChild(k); hj.kkr = k; hjKkBox(); box = k; hj.skyAt = Date.now(); } // skyAt: 처음 5초는 빈칸 기록 안 함 (사진 받는 중)
       hj.map = new K.Map(box, { center: new K.LatLng(c.lat, c.lng), level: 3 });
       if (hj.sky) { hj.map.setMapTypeId(K.MapTypeId.SKYVIEW); hjKkDragInit(); for (const ev of ['zoom_changed', 'dragend']) K.event.addListener(hj.map, ev, () => setTimeout(() => hjSkyLbl(true), 50)); } // 확대·옮기면 이름표 바로 다시 // 위성사진만 (상호·도로 이름 층 없음)
       K.event.addListener(hj.map, 'dragstart', hjFollowOff);
@@ -13157,9 +13167,39 @@
       if (hj.on && hj.cat === 'ev') { hj.poiKey = null; hjPaint(); }
     });
   }
+  // (1210-285) 🛰 스카이뷰 빈칸 기록 (멈춤 기록): 1초마다 화면 네 모서리·가운데에 다 받은 위성사진 조각이 있는지
+  //   (위에 덮인 안내 띠 밑까지 봄). 비어 있던 동안을 묶어 한 줄로 · 1분에 한 줄까지 (그 사이 것은 다음 줄에 '+N번')
+  //   → 모서리만 비면 사진 조각이 늦게 오는 것(판을 키우면 됨), 화면 전체 번쩍은 여기 안 잡히고 메모리 부족·그리기 멈춤 기록과 시각을 맞춰 봄
+  const HJ_BLK_PTS = [['왼쪽 위', 0.03, 0.03], ['오른쪽 위', 0.97, 0.03], ['왼쪽 아래', 0.03, 0.97], ['오른쪽 아래', 0.97, 0.97], ['가운데', 0.5, 0.5]];
+  let hjBlk = null, hjBlkAt = 0, hjBlkSkip = 0;
+  function hjBlankChk(now) {
+    const ok0 = hj.on && hj.sky && hj.kkr && hj.map && hj.el && !hj.el.hidden && !document.hidden && !hj.el.classList.contains('hji-on') && hj.gpsAt && now - (hj.skyAt || 0) > 5000;
+    if (!ok0) { hjBlkEnd(now); return; }
+    const mb = hj.el.querySelector('.hj-map'); if (!mb) return;
+    const b = mb.getBoundingClientRect(); if (b.width < 80 || b.height < 80) return;
+    const miss = [];
+    for (const [n, fx, fy] of HJ_BLK_PTS) {
+      const els = document.elementsFromPoint(b.left + b.width * fx, b.top + b.height * fy);
+      if (!els.some(e => e.tagName === 'IMG' && /map_skyview/.test(e.src) && e.complete && e.naturalWidth > 0 && hj.kkr.contains(e))) miss.push(n);
+    }
+    if (miss.length) {
+      if (!hjBlk) { const v = hjNowV(); hjBlk = { t0: now, n: 0, w: new Set(), deg: Math.round((((hj.kkRot || 0) % 360) + 360) % 360), v, lv: hj.map.getLevel() }; }
+      hjBlk.n++; miss.forEach(m => hjBlk.w.add(m));
+    } else hjBlkEnd(now);
+  }
+  function hjBlkEnd(now) {
+    if (!hjBlk) return;
+    const B = hjBlk; hjBlk = null;
+    if (now - hjBlkAt < 60000) { hjBlkSkip++; return; }
+    hjBlkAt = now;
+    const all = B.w.size === HJ_BLK_PTS.length, where = all ? '화면 전체' : [...B.w].join('·');
+    frzLog(`스카이뷰 빈칸 (${where}) 약 ${B.n}초 · 지도 각도 ${B.deg}° · ${B.v != null ? Math.round(B.v) + 'km/h' : '속도 모름'} · 확대 ${B.lv}${hjBlkSkip ? ` (+그 전 1분 동안 ${hjBlkSkip}번 더)` : ''}`);
+    hjBlkSkip = 0;
+  }
   function hjTick() {
     if (!hj.on) return;
     const now = Date.now();
+    try { hjBlankChk(now); } catch {}
     try { hjEvAuto(now); } catch {}
     try { hjShieldTick(); } catch {}
     // 카카오내비 계속 켜 둠: 안내 중 · 안전운전(직접 켰을 때만 · 검색·경로 고르기 중에도 유지) (1210-273)
@@ -14472,11 +14512,11 @@
     const day = s => s.slice(0, 14) >= d1; // 'MM-DD HH:MM:SS' 비교 (해가 바뀌는 날 하루만 틀릴 수 있음)
     const cnt = (L, re) => L.filter(s => day(s) && re.test(s)).length;
     const frz = cnt(w, /계산 멈춤|그리기 멈춤|그리기 늦음|오래 걸린 일/) + cnt(n, /응답 없음 \d|화면 응답 없음/);
-    const gps = cnt(w, /GPS 끊김/), rec = cnt(n, /화면 다시 불러옴/);
+    const gps = cnt(w, /GPS 끊김/), rec = cnt(n, /화면 다시 불러옴/), blk = cnt(w, /스카이뷰 빈칸/);
     const err = e.filter(x => x.t > now - 86400000).reduce((a, x) => a + (x.n || 1), 0) + cnt(n.filter(isErrN), /./);
     const all = [...w.map(s => ({ k: s.slice(0, 14), s: '멈춤 ' + s })), ...e.map(x => ({ k: logTm(x.t), s: '오류 ' + errLine(x) })), ...n.map(s => ({ k: String(s).slice(0, 14), s: '휴대폰 ' + s }))]
       .sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : 0).slice(-5).reverse();
-    const sum = frz + gps + rec + err ? `최근 하루: 화면 멈춤 ${frz}번 · GPS 끊김 ${gps}번 · 다시 불러옴 ${rec}번 · 오류 ${err}번` : '최근 하루 동안 멈추거나 오류 난 적 없어요';
+    const sum = frz + gps + rec + err + blk ? `최근 하루: 화면 멈춤 ${frz}번 · GPS 끊김 ${gps}번 · 다시 불러옴 ${rec}번 · 오류 ${err}번${blk ? ` · 스카이뷰 빈칸 ${blk}번` : ''}` : '최근 하루 동안 멈추거나 오류 난 적 없어요';
     el.innerHTML = `<b>${esc(sum)}</b>${all.length ? '\n' + all.map(x => esc(x.s)).join('\n') : ''}`;
   }
   $('#openSettings').addEventListener('click', () => { logPeek(); });
@@ -14583,6 +14623,7 @@
     el.innerHTML = hjIntroArt() + `<div class="hji-sub"><b>경로 찾는 중<i>...</i></b>${to}</div>`;
     el.addEventListener('click', e => { e.stopPropagation(); hjIntroEnd(); }); // 누르면 건너뜀
     hj.el.appendChild(el);
+    hj.el.classList.add('hji-on'); // (1210-284) 덮는 동안 뒤 지도는 숨김 (휴대폰 그래픽 메모리 아끼기 · 번쩍임)
     // 3초(나가는 장면 포함)에 끝냄. 그때 경로를 아직 찾는 중이면 찾을 때까지 기다리되 최대 5초
     const t0 = Date.now();
     const tick = () => {
@@ -14597,11 +14638,12 @@
   function hjIntroOut(found) { // 차가 슝 빠지며 화면을 쓸어 냄 (경로를 찾았으면 '경로를 찾았어요!')
     const el = hj.el && hj.el.querySelector('.hji'); if (!el) return;
     if (found) { const s = el.querySelector('.hji-sub'); s.classList.add('ok'); s.querySelector('b').textContent = '경로를 찾았어요!'; }
-    el.classList.add('out');
+    el.classList.add('out'); hj.el.classList.remove('hji-on'); // 쓸어 내는 동안 지도가 보이게
     clearTimeout(hj.introT); hj.introT = setTimeout(hjIntroEnd, HJI_OUT);
   }
   function hjIntroEnd() {
     clearTimeout(hj.introT); hj.introT = null;
+    if (hj.el) hj.el.classList.remove('hji-on');
     const el = hj.el && hj.el.querySelector('.hji'); if (el) el.remove();
   }
   async function hjStart(dest) {
@@ -17304,7 +17346,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-283'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-285'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
