@@ -6031,6 +6031,8 @@
     if (/adb|에이디비|에이디피|무선디버깅|디버깅|7777|칠칠칠칠/.test(T)) return { label: 'adb 7777을 열게요', run: () => { vcClean(); adbOpen(); return 'adb 열었어요'; } };
     // (1210-314) 📝 메모 · [기타]: "메모" → 메모 목록, "새 메모"·"메모 써" → 새 메모 쓰기, "기타" → 기타 목록
     if (/메모/.test(T)) { const nw = /새메모|메모(써|쓰|적|남|추가|만들)/.test(T); return { label: nw ? '새 메모를 열게요' : '메모를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); if (nw) memoEdit(null); else etcShow('memo'); return nw ? '새 메모예요' : '메모 열었어요'; } }; }
+    if (/^(OTT|오티티|ott)\s*(순위|랭킹)?$|^(넷플릭스|드라마|예능)\s*(순위|랭킹)$/i.test(T)) return { label: 'OTT 순위를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('ott'); return 'OTT 순위 열었어요'; } }; // (1210-324)
+    if (/^(영화(흥행)?(순위|랭킹)|박스오피스(순위)?)$/i.test(T)) return { label: '영화 순위를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('mv'); return '영화 순위 열었어요'; } }; // (1210-325)
     if (/^(밝기|조도|룩스)(측정|재기|계)?$/.test(T)) return { label: '밝기 측정을 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('lux'); return '밝기 측정 열었어요'; } }; // (1210-317)
     if (/^(각도계|각도측정|각도재기|수평계|기울기측정)$/.test(T)) return { label: '각도계를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('tilt'); return '각도계 열었어요'; } }; // (1210-317)
     if (/^(편의|기타)(메뉴|화면)?$/.test(T)) return { label: '편의 메뉴를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('list'); return '편의 메뉴 열었어요'; } }; // 위 메뉴 이름은 [편의] (사용자가 '기타'에서 바꿈)
@@ -10310,11 +10312,36 @@
   const hjXy = (r, i) => ({ lat: r.xy[i][1] / r.ky, lng: r.xy[i][0] / r.kx });
   function hjRxCovered(lat, lng) { for (const w of hjRests()) if (w.kind === 'r' && kmBetween(w.lat, w.lng, lat, lng) * 1000 < HJ_RX_COVER) return true; return false; }
   const hjSideM = (r, i, lat, lng) => { const a = r.xy[i], b = r.xy[i + 1] || a, ux = b[0] - a[0], uy = b[1] - a[1], L = Math.hypot(ux, uy) || 1; return (ux * (lat * r.ky - a[1]) - uy * (lng * r.kx - a[0])) / L; }; // 음수 = 오른쪽 (m)
+  const HJ_ROAD_AKA = { 당진: '청주' }; // 도로공사 '청주영덕선' = 길 이름 '당진영덕고속도로'
+  const hjRoadAka = k => HJ_ROAD_AKA[k] || k;
   const hjRoadKey = n => String(n || '').replace(/\s/g, '').replace(/^\(?고속도로\)?/, '').replace(/\(.*\)$/, '').replace(/(고속도로|고속국도|선)$/, '').slice(0, 2);
   function hjPoiReset() { if (hj.r && hj.r.poi) { hj.r.poi.rest = null; hj.r.poi.ev = null; } hj.poiKey = null; try { hjPaint(); } catch {} if (mapSheet.rest) try { mapSheet.rest(); } catch {} }
   let hjFrAsk = 0;
   function hjFoodRestsLoad() { if (Date.now() - hjFrAsk < 60000) return; hjFrAsk = Date.now(); foodLoadRests().then(hjPoiReset, () => {}); }
+  // (1210-322) 휴게소 이름 바탕 (괄호·방향·'휴게소' 뺌): 곡성(천안)휴게소 → 곡성
+  const hjRestKey = n => facKey(hjRestBase(String(n || ''))).replace(/휴게소.*$/, '').replace(/\s/g, '');
+  // 앱 지도 휴게소 창(서울–광주 휴게소 탭 자료)이 있는 휴게소인지
+  function hjMapRestOf(x) {
+    const want = x.name; let best = null, bd = 3;
+    for (const o of mapRests()) { if (o.kind !== 'r' || o.base !== want && !want.startsWith(o.base) && !o.base.startsWith(want)) continue; const d = kmBetween(o.lat, o.lng, x.lat, x.lng); if (d < bd) { bd = d; best = o; } }
+    return best;
+  }
+  // 같은 휴게소의 도로공사 자료 찾기 (이름 바탕이 같고 3km 안). 방향이 둘이면: 이름의 방향 → 경로선 오른쪽에 더 가까운 쪽 → 더 가까운 쪽
+  function hjRestMatch(r, x) {
+    if (!food.rests || !finite(+x.lat) || !finite(+x.lng)) return null;
+    const b = hjRestKey(x.raw || x.name); if (b.length < 2) return null;
+    let c = food.rests.filter(o => /휴게소/.test(o.name) && hjRestKey(o.name) === b && kmBetween(+o.y, +o.x, +x.lat, +x.lng) < 3);
+    if (!c.length) c = food.rests.filter(o => { const k = hjRestKey(o.name); return /휴게소/.test(o.name) && k.length >= 2 && (b.startsWith(k) || k.startsWith(b)) && kmBetween(+o.y, +o.x, +x.lat, +x.lng) < 1.5; }); // 곡성기차마을 ↔ 곡성(천안)
+    if (c.length <= 1) return c[0] || null;
+    const dn = x.dirName || hjDirOf(x.raw || x.name || '');
+    if (dn) { const m = c.filter(o => hjDirOf(o.name) === dn); if (m.length === 1) return m[0]; }
+    const sd = o => { const q = r && hjSnap(r, +o.y, +o.x, 900); return q ? hjSideM(r, q.i, +o.y, +o.x) : Infinity; };
+    const by = c.map(o => [o, sd(o)]).sort((a, b2) => a[1] - b2[1]);
+    if (finite(by[0][1])) return by[0][0];
+    return c.reduce((a, o) => kmBetween(+o.y, +o.x, +x.lat, +x.lng) < kmBetween(+a.y, +a.x, +x.lat, +x.lng) ? o : a);
+  }
   function hjRestMore(r, out) {
+    if (food.rests) for (const x of out) if (!x.rest && !x.kp && !hjMapRestOf(x)) { const m = hjRestMatch(r, x); if (m) { x.rest = m; x.dirName = hjDirOf(m.name); x.raw = m.name; x.base2 = hjRestKey(m.name); x.oil = undefined; } }
     const items = [];
     if (food.rests) { for (const rest of food.rests) if (/휴게소/.test(rest.name) && finite(+rest.y) && finite(+rest.x)) items.push({ name: rest.name, lat: +rest.y, lng: +rest.x, road: rest.road, rest }); }
     else hjFoodRestsLoad();
@@ -10322,10 +10349,10 @@
     const cands = [];
     for (const it of items) {
       const o = hjSnap(r, it.lat, it.lng, 400); if (!o) continue;
-      if (hjRxCovered(it.lat, it.lng)) continue;
+      if (!it.rest && hjRxCovered(it.lat, it.lng)) continue; // (1210-323) 도로공사 휴게소는 빙구네비 자료 둘레여도 넣음 (매송·부안고려청자·덕평 등이 가려졌음) · 겹치면 아래에서 뺌
       const rn = hjRdName(r, o.s);
-      if (rn && !/고속도로|도시고속|자동차전용/.test(rn)) continue;
-      if (rn && it.road && hjRoadKey(rn) !== hjRoadKey(it.road)) continue;
+      if (rn ? !/고속도로|도시고속|자동차전용/.test(rn) : !it.rest) continue; // 카카오에서 찾은 곳은 길 이름이 고속도로로 확인될 때만
+      if (rn && it.road && hjRoadAka(hjRoadKey(rn)) !== hjRoadAka(hjRoadKey(it.road))) continue;
       const base = facKey(hjRestBase(it.name)).replace(/휴게소.*$/, '');
       if (base.length < 2) continue;
       cands.push({ ...it, s: o.s, side: hjSideM(r, o.i, it.lat, it.lng), dir: hjDirOf(it.name), base, src: it.rest ? 'd' : 'k' });
@@ -10345,7 +10372,7 @@
     picks.sort((a, b) => (a.src === 'd' ? 0 : 1) - (b.src === 'd' ? 0 : 1)); // 도로공사 먼저, 카카오는 도로공사에 없는 곳만
     const bk = x => (x.base2 || facKey(hjRestBase(x.name || '')).replace(/휴게소.*$/, '')).slice(0, 2);
     for (const c of picks) {
-      if (out.some(x => Math.abs(x.s - c.s) < 700 || (Math.abs(x.s - c.s) < 2500 && bk(x) === c.base.slice(0, 2)))) continue;
+      if (out.some(x => Math.abs(x.s - c.s) < 1000 || (Math.abs(x.s - c.s) < 2500 && bk(x) === c.base.slice(0, 2)))) continue;
       out.push({ k: 'rest', key: c.rest ? 'd:' + c.rest.code : 'k:' + c.kp.id, name: c.base + '휴게소', raw: c.name, s: c.s, lat: c.lat, lng: c.lng, rest: c.rest || null, kp: c.kp || null, dirName: c.dir, base2: c.base });
     }
   }
@@ -10374,7 +10401,7 @@
           if (!r.ok || !j || !isArr(j.documents)) throw new Error('카카오 ' + r.status);
           for (const d of j.documents) {
             const n = String(d.place_name || '');
-            if (/휴게소/.test(d.category_name || '') && /휴게소/.test(n) && !/졸음|쉼터/.test(n) && !/(주유소|충전소|주차장|화장실|점)$/.test(n)) l.push([String(d.id), n, +(+d.y).toFixed(5), +(+d.x).toFixed(5)]);
+            if (/고속도로휴게소/.test(d.category_name || '') && /휴게소/.test(n) && !/졸음|쉼터/.test(n) && !/(주유소|충전소|주차장|화장실|점)$/.test(n)) l.push([String(d.id), n, +(+d.y).toFixed(5), +(+d.x).toFixed(5)]);
           }
           if (!j.meta || j.meta.is_end) break;
         }
@@ -10453,8 +10480,9 @@
       if (!rest) parts.push(kkPart('도로공사 자료에 없는 휴게소(민자 등)라 메뉴·가격은 알 수 없어요.'));
       else if (!food.rests) parts.push('<div class="rs-none">휴게소 정보 불러오는 중…</div>');
       else {
-        const ni = restNoInfo(rest), pi = privInfo(rest);
-        if (ni) parts.push(pi ? `<div class="rs-facs">${privFacHtml(pi, '')}</div><div class="rs-note"><b class="noinfo-tag kk">카카오맵 정보</b> 도로공사 자료에 이 휴게소의 메뉴·편의시설이 비어 있어요.</div>` : kkPart('도로공사 자료에 이 휴게소의 메뉴·편의시설이 비어 있어요.'));
+        const ni = restNoInfo(rest), pi = privInfo(rest), fh0 = ni ? facHtml(rest) : '';
+        if (ni && fh0) parts.push(`<div class="rs-facs">${fh0}</div>${pi && (pi.cvs || pi.shops) ? `<div class="rs-facs">${privFacHtml({ cvs: pi.cvs, shops: pi.shops }, '')}</div>` : ''}<div class="rs-note">도로공사 자료에 이 휴게소의 메뉴·편의시설이 비어 있어요 (주유소 자료만 있어요).</div>`);
+        else if (ni) parts.push(pi ? `<div class="rs-facs">${privFacHtml(pi, '')}</div><div class="rs-note"><b class="noinfo-tag kk">카카오맵 정보</b> 도로공사 자료에 이 휴게소의 메뉴·편의시설이 비어 있어요.</div>` : kkPart('도로공사 자료에 이 휴게소의 메뉴·편의시설이 비어 있어요.'));
         else {
           const pick = foodPick(rest), m = food.menus[rest.code], fh = facHtml(rest);
           if (pick) parts.push(`<div class="rs-pick ${pick[4]}">${pick[4] === 'hot' ? '🔥 맛집' : '👍 추천'} · ${esc(pick[2])}</div>`);
@@ -11452,7 +11480,10 @@
       let best = null, bd = 3;
       for (const o of mapRests()) { if (o.kind !== 'r' || o.base !== want && !want.startsWith(o.base) && !o.base.startsWith(want)) continue; const d = kmBetween(o.lat, o.lng, x.lat, x.lng); if (d < bd) { bd = d; best = o; } }
       if (best) { mapOnRest(best.id); return; }
-      if (x.k === 'rest') { hjRestNone(x); return; }
+      if (x.k === 'rest') { // (1210-322)
+        if (finite(+x.lat) && finite(+x.lng)) { const m = hjRestMatch(hj.r, x); if (m) { x.rest = m; x.dirName = hjDirOf(m.name); x.raw = m.name; x.base2 = hjRestKey(m.name); x.oil = undefined; } else if (!food.rests) hjFoodRestsLoad(); hjRestSheetX(x); return; }
+        hjRestNone(x); return;
+      }
     }
     if (x.k === 'ev') hjEvSheet(x);
   }
@@ -18089,7 +18120,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // 맨 위 메뉴 묶음: 휴게소(휴게소·충전소), 도로(정체·사고). 안쪽 화면은 그대로 food·ev, jam·inc
   // (1210-314) 위 메뉴 [교통]을 없애고 [도로] 안으로: [교통 | 정체 | 사고 | 도구]. 교통·도구는 같은 지도 화면(mode 'map')의 두 보기 (세 번째 칸 = 지도 보기)
   const SUBS = { rest: [['food', '휴게소'], ['ev', '충전소']], road: [['map', '교통', 'traffic'], ['jam', '정체'], ['inc', '사고'], ['map', '도구', 'tool']] };
-  const groupOf = m => Object.keys(SUBS).find(g => SUBS[g].some(s => s[0] === m)) || m;
+  // (1210-325) 블박은 위 메뉴에서 빠지고 편의 안으로 → 블박 화면에선 [편의] 버튼이 켜짐
+  const groupOf = m => m === 'bb' ? 'etc' : Object.keys(SUBS).find(g => SUBS[g].some(s => s[0] === m)) || m;
   // 묶음마다 마지막에 본 안쪽 화면 (처음엔 휴게소·교통 지도, 앱을 켜 둔 동안만 기억)
   const subLast = { rest: 'food', road: 'map' };
   // 도로 안쪽 버튼의 건수: 정체는 20분 넘게 늦어지는 경로 수(하행+상행), 사고는 경로 위 사고 수(겹치면 한 번). 모르면 null
@@ -18248,7 +18280,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-321'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-325'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -20430,20 +20462,26 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     mag: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3L21 21M10.5 7.5v6M7.5 10.5h6"/>',
     mir: '<ellipse cx="12" cy="9.5" rx="6" ry="7"/><path d="M12 16.5V21M8.5 21h7"/><path d="M9.5 7.5c.6-1.3 1.6-2 2.9-2.2"/>',
     lux: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
+    ott: '<rect x="3" y="5.5" width="18" height="12.5" rx="2"/><path d="M8.5 21h7M10 9l5 3-5 3z"/>',
+    mv: '<rect x="3.5" y="9" width="17" height="11" rx="1.5"/><path d="M3.5 9l15.6-4.2.9 3.3M7.6 7.9l2.3 1.1M12.4 6.6l2.3 1.1M3.5 13h17"/>',
+    bb: '<rect x="2.5" y="7" width="14" height="10.5" rx="2"/><path d="M16.5 10.5l5-2.5v8l-5-2.5"/><circle cx="7" cy="12.2" r="1.6" fill="currentColor" stroke="none"/>',
     tilt: '<path d="M3 19.5h18"/><path d="M3 19.5L17 7"/><path d="M10.5 19.5a7.5 7.5 0 0 0-2.2-5.3"/>',
     led: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><circle cx="7" cy="10" r=".9"/><circle cx="10" cy="10" r=".9"/><circle cx="13" cy="10" r=".9"/><circle cx="7" cy="14" r=".9"/><circle cx="10" cy="14" r=".9"/><circle cx="13" cy="14" r=".9"/><circle cx="17" cy="12" r=".9"/>'
   };
   const ETC_ITEMS = [
     ['adb', 'adb', '다른 폰 무선 디버깅 · 7777 명령어', '#6b8fd6'],
     ['ocr', 'OCR', '사진 속 글자 읽기 · 복사 · 메모로 저장', '#1f9d55'],
-    ['memo', '메모', '제목과 내용으로 저장', '#e0a526'],
+    ['ott', 'OTT 순위', '넷플릭스·티빙·쿠팡플레이·디즈니+·웨이브 오늘 순위', '#e5383b'],
+    ['mv', '영화 순위', '박스오피스 일별·주간·월별·연도별 (영화진흥위원회)', '#7a5af8'],
     ['mj', '맛집', '네이버 지도 맛집 폴더', '#e5484d'],
+    ['memo', '메모', '제목과 내용으로 저장', '#e0a526'],
     ['send', '위치 보내기', '카카오톡으로 내 위치 보내기', '#2f7bff'],
     ['mag', '돋보기', '작은 글씨 크게 보기 (뒤 카메라)', '#8e6bd6'],
     ['mir', '거울', '앞 카메라로 얼굴 보기', '#20a3a3'],
     ['led', 'LED 전광판', '글자를 크게 띄우기 · 효과 · 묶음 저장', '#f5a300'],
     ['lux', '밝기 측정', '조도 센서로 룩스(lx) 재기 · 최저·평균·최고', '#e0b400'],
-    ['tilt', '각도계', '바닥 수평 · 옆면 각도와 경사 %', '#d6702f']
+    ['tilt', '각도계', '바닥 수평 · 옆면 각도와 경사 %', '#d6702f'],
+    ['bb', '블랙박스', '앞·뒤 카메라 녹화 (예전 위 메뉴 [블박])', '#556070'] // (1210-325) 위 메뉴에서 편의 안으로
   ];
   const etcSvg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ETC_IC[k]}</svg>`;
   function etcPaint() {
@@ -20454,9 +20492,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   let etcView = 'list';
   function etcShow(v) {
     etcView = v;
-    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt';
+    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt';
     try { if (v !== 'lux') luxStop(); else luxStart(); if (v !== 'tilt') tiltStop(); else tiltStart(); } catch {} // (1210-317) 센서는 그 화면에서만
-    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint();
+    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen();
     window.scrollTo(0, 0);
   }
   function etcOpen() { etcShow(etcView); }
@@ -20508,6 +20546,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (k === 'led') etcShow('led');
     else if (k === 'lux') etcShow('lux');
     else if (k === 'tilt') etcShow('tilt');
+    else if (k === 'ott') etcShow('ott');
+    else if (k === 'mv') etcShow('mv');
+    else if (k === 'bb') { setMode('bb'); window.scrollTo(0, 0); } // (1210-325) 블박: 위 메뉴 대신 편의에서 (블박 화면에선 위 메뉴 [편의]가 켜져 있고, 누르면 편의로)
   });
 
   // ---------- 💡 밝기 측정 (1210-317): 휴대폰 조도 센서 룩스. 앱 4.0(__hjApp.lux · 'hjlux' 이벤트) · 크롬은 AmbientLightSensor가 있을 때만 ----------
@@ -20557,6 +20598,351 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (a === 'hold') { lux.hold = !lux.hold; luxPaint(); }
     else if (a === 'reset') luxReset();
   });
+
+  // ---------- (1210-324) OTT 순위: ott raon(ott.raondr.com)의 순위 페이지를 앱이 직접 받아 그림 ----------
+  //   그 사이트는 다른 사이트에서 부르는 것을 막아서(CORS) 앱 4.3부터 (앱이 받는 주소 목록에 넣음)
+  //   페이지마다 검색엔진용 목록(JSON-LD ItemList: 순위·제목·주소)이 있고, 같은 작품 칸에서 포스터·변동(▲▼ NEW)·연도·장르·볼 수 있는 곳을 읽음
+  //   하루 한 번 (한국 0시에 바뀜) · 탭마다 저장('ot.c') · 못 받으면 저장된 것
+  const OT_P = [['all', '통합', '/rankings'], ['netflix', '넷플릭스', '/rankings/netflix'], ['tving', '티빙', '/rankings/tving'], ['coupang', '쿠팡플레이', '/rankings/coupang'], ['disney', '디즈니+', '/rankings/disney'], ['wavve', '웨이브', '/rankings/wavve'], ['weekly', '주간 TOP 10', '/rankings/weekly']];
+  const OT_HOST = 'https://ott.raondr.com';
+  // (1210-325) ot.p는 글자 그대로 저장돼서 store.str로 읽음 (store.get(JSON)으로 읽으면 '설정 초기화' 알림이 떴음)
+  const ot = { p: (v => OT_P.some(x => x[0] === v) ? v : 'all')(store.str('ot.p', 'all')), g: '', c: store.get('ot.c', {}, isObj), busy: new Set(), err: {} };
+  const otKst = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
+  const otStale = e => !e || !isArr(e.l) || !e.l.length || otKst(e.t) !== otKst(Date.now()) || Date.now() - e.t > 12 * 3600e3;
+  function otParse(html) {
+    const d = new DOMParser().parseFromString(html, 'text/html');
+    let il = null;
+    for (const s of d.querySelectorAll('script[type="application/ld+json"]')) {
+      let o; try { o = JSON.parse(s.textContent); } catch { continue; }
+      for (const x of (isArr(o['@graph']) ? o['@graph'] : [o])) if (x && x['@type'] === 'ItemList' && isArr(x.itemListElement)) { il = x; break; }
+      if (il) break;
+    }
+    if (!il) throw new Error('순위 목록을 찾지 못했어요');
+    const leaves = e => { const w = d.createTreeWalker(e, NodeFilter.SHOW_TEXT), a = []; let n; while ((n = w.nextNode())) { const s = n.textContent.trim(); if (s && !/^(My List|Watch)$/.test(s)) a.push(s); } return a; };
+    const cardOf = href => { // 이 작품 하나만 든 가장 큰 칸 (포스터 있는 칸 먼저)
+      let best = null, bs = -1;
+      for (const a of d.querySelectorAll(`a[href="${href}"]`)) {
+        let e = a;
+        while (e.parentElement && e.parentElement !== d.body) {
+          const hs = new Set([...e.parentElement.querySelectorAll('a[href^="/contents/"]')].map(x => x.getAttribute('href')));
+          if (hs.size > 1) break; e = e.parentElement;
+        }
+        const sc = (e.querySelector('img') ? 1000 : 0) + leaves(e).length;
+        if (sc > bs) { bs = sc; best = e; }
+      }
+      return best;
+    };
+    const PF = /넷플릭스|티빙|쿠팡플레이|디즈니\+?|웨이브|왓챠|애플\s*TV|U\+|시리즈온|라프텔/;
+    const l = il.itemListElement.slice().sort((a, b) => a.position - b.position).map(x => {
+      const href = String(x.url || '').replace(/^https?:\/\/[^/]+/, ''), id = (href.match(/\/contents\/(\d+)/) || [])[1] || '';
+      const o = { r: +x.position, n: String(x.name || ''), id, img: '', ch: '', meta: '', pf: '', sc: '' };
+      const c = id && cardOf(href);
+      if (c) {
+        const im = c.querySelector('img'); if (im) o.img = im.getAttribute('src') || '';
+        const t = leaves(c); let i = t.indexOf(o.n); if (i < 0) i = 0;
+        for (let k = i + 1; k < t.length; k++) {
+          const s = t[k];
+          if ((s === '▲' || s === '▼') && /^\d+$/.test(t[k + 1] || '')) { o.ch = (s === '▲' ? '+' : '-') + t[k + 1]; k++; }
+          else if (s === 'NEW') o.ch = 'new';
+          else if (/^\d{4}\s*·/.test(s)) o.meta = s;
+          else if (/^\d+점$/.test(s)) o.sc = s;
+          else if (!o.pf && PF.test(s)) o.pf = s;
+        }
+        if (!o.ch) for (const e of c.querySelectorAll('[aria-label]')) { const m = /(\d+)계단\s*(상승|하락)/.exec(e.getAttribute('aria-label') || ''); if (m) { o.ch = (m[2] === '상승' ? '+' : '-') + m[1]; break; } }
+      }
+      return o;
+    }).filter(o => o.n);
+    const tm = d.querySelector('time[datetime]'), h1 = (d.querySelector('h1') || {}).textContent || '';
+    const wk = /((?:1[0-2]|[1-9])월\s*\d+일\s*~\s*(?:1[0-2]|[1-9])월\s*\d+일)/.exec(h1); // 제목이 'TOP 1011월 30일~' 처럼 붙어 있음
+    return { day: wk ? wk[1].replace(/\s+/g, ' ') : tm ? tm.getAttribute('datetime') : '', l };
+  }
+  async function otLoad(p, force) {
+    const e = ot.c[p]; if (!force && !otStale(e)) return;
+    if (ot.busy.has(p)) return; ot.busy.add(p); delete ot.err[p]; otPaint();
+    try {
+      const path = OT_P.find(x => x[0] === p)[2];
+      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 25000);
+      let html; try { const r = await fetch(HJK_PROXY + '/k?u=' + encodeURIComponent(OT_HOST + path), { signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); html = await r.text(); } finally { clearTimeout(tm); }
+      const o = otParse(html); if (!o.l.length) throw new Error('순위가 비어 있어요');
+      ot.c[p] = { t: Date.now(), day: o.day, l: o.l };
+      store.set('ot.c', ot.c);
+    } catch (er) { ot.err[p] = er && er.name === 'AbortError' ? '응답이 없어요' : er && er.name === 'TypeError' ? '연결 안 됨' : (er && er.message) || '받지 못했어요'; }
+    finally { ot.busy.delete(p); otPaint(); }
+  }
+  // 장르는 사이트 글자 그대로라 갈래가 많음 → 예능 · 드라마로 묶고, 2편 넘는 장르만 따로, 나머지는 '그 밖'
+  const otGen0 = o => (o.meta.split('·')[1] || '').trim();
+  const otGenOf = o => { const g = otGen0(o); return /예능|리얼리티|토크|관찰|버라이어티|서바이벌|쇼$/.test(g) ? '예능' : /드라마|사극|막장|로맨|멜로|시트콤/.test(g) ? '드라마' : g; };
+  function otPaint() {
+    if (etcView !== 'ott') return;
+    $('#otTabs').innerHTML = OT_P.map(([k, nm]) => `<button data-otp="${k}" class="${k === ot.p ? 'on' : ''}">${nm}</button>`).join('');
+    const e = ot.c[ot.p], l = e && isArr(e.l) ? e.l : [], busy = ot.busy.has(ot.p), err = ot.err[ot.p];
+    const gs0 = new Map(); l.forEach(o => { const g = otGenOf(o); if (g) gs0.set(g, (gs0.get(g) || 0) + 1); });
+    const big = g => g === '예능' || g === '드라마' || gs0.get(g) >= 2, gk = o => { const g = otGenOf(o); return !g ? '' : big(g) ? g : '그 밖'; };
+    const gs = new Map(); l.forEach(o => { const g = gk(o); if (g) gs.set(g, (gs.get(g) || 0) + 1); });
+    if (ot.g && !gs.has(ot.g)) ot.g = '';
+    $('#otGen').innerHTML = gs.size > 1 ? ['', ...[...gs.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]).sort((a, b) => (a === '그 밖') - (b === '그 밖'))].map(g => `<button data-otg="${esc(g)}" class="${g === ot.g ? 'on' : ''}">${g ? `${esc(g)} ${gs.get(g)}` : '전체'}</button>`).join('') : '';
+    const day = e && e.day ? (/^\d{4}-\d{2}-\d{2}$/.test(e.day) ? `${+e.day.slice(5, 7)}월 ${+e.day.slice(8)}일` : e.day) : '';
+    $('#otWhen').textContent = busy ? (l.length ? `${day} 기준 · 새로 받는 중…` : '순위 받는 중…') : l.length ? `${day} 기준${ot.p === 'weekly' ? ' (7일 합산)' : ''} · ${l.length}편${e && otStale(e) ? ' · 오늘 것을 아직 못 받았어요' : ''}` : '';
+    const show = ot.g ? l.filter(o => gk(o) === ot.g) : l;
+    $('#otList').innerHTML = show.length ? show.map(o => {
+      const ch = o.ch === 'new' ? '<span class="ot-ch new">NEW</span>' : o.ch ? `<span class="ot-ch ${o.ch[0] === '+' ? 'up' : 'dn'}">${o.ch[0] === '+' ? '▲' : '▼'}${o.ch.slice(1)}</span>` : '<span class="ot-ch">—</span>';
+      const sub = [o.meta, o.sc].filter(Boolean).map(esc).join(' · ');
+      return `<li><button class="ot-row ${o.r <= 3 ? 'top' : ''}" data-oid="${esc(o.id)}"><span class="ot-r">${o.r}</span>${o.img ? `<img class="ot-po" src="${esc(o.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="ot-po"></span>'}<span class="ot-tx"><b>${esc(o.n)}</b>${sub ? `<small>${sub}</small>` : ''}${o.pf ? `<small class="ot-pf">${esc(o.pf)}</small>` : ''}</span>${ch}</button></li>`;
+    }).join('') : busy ? '' : `<li class="ot-none">${l.length ? '이 장르는 없어요' : '순위가 아직 없어요'}</li>`;
+    const m = $('#otMsg');
+    m.hidden = !err; m.textContent = err ? `⚠ 순위를 받지 못했어요 (${err})${l.length ? ' · 저장해 둔 순위를 보여 드려요' : ''}${window.__hjApp ? ' · 앱 4.3부터 돼요' : ' · 빙구네비 앱 4.3에서 돼요'}` : '';
+  }
+  function otOpen() { otPaint(); otLoad(ot.p); }
+  $('#ottBox').addEventListener('click', e => {
+    const b = e.target.closest('[data-ot],[data-otp],[data-otg],[data-oid]'); if (!b) return;
+    if (b.dataset.ot === 'back') etcShow('list');
+    else if (b.dataset.ot === 're') otLoad(ot.p, true);
+    else if (b.dataset.otp) { ot.p = b.dataset.otp; ot.g = ''; store.set('ot.p', ot.p); otPaint(); otLoad(ot.p); b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }
+    else if (b.dataset.otg != null) { ot.g = b.dataset.otg; otPaint(); }
+    else if (b.dataset.oid) { const e = ot.c[ot.p], o = (e && isArr(e.l) ? e.l : []).find(x => x.id === b.dataset.oid) || { id: b.dataset.oid, n: '' }; otDetOpen(o); } // (1210-325) 사이트 대신 빙구네비 창
+  });
+
+  // ---------- (1210-325) 작품·영화 자세히: 다른 사이트 페이지 대신 빙구네비 창 (위 메뉴·광고 없이) ----------
+  const dt = { from: 'ott', y: 0, run: 0, kind: '' };
+  const dtArr = v => v == null ? [] : isArr(v) ? v : [v];
+  function dtLink(u) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+  function dtShow(from, title) {
+    dt.y = window.scrollY; dt.from = from; dt.run++;
+    $('#dtTitle').textContent = title || '자세히';
+    $('#dtBack').textContent = from === 'mv' ? '← 영화 순위' : '← OTT 순위';
+    $('#dtMsg').hidden = true;
+    etcShow('dt');
+    return dt.run;
+  }
+  function dtMsg(t) { const m = $('#dtMsg'); m.textContent = t || ''; m.hidden = !t; }
+  const dtSec = (h, body) => body ? `<div class="dt-sec"><h4>${h}</h4><div>${body}</div></div>` : '';
+  const dtP = s => esc(String(s || '').trim()).replace(/\n{2,}/g, '\n\n').replace(/\n/g, '<br>');
+  function dtTop(img, name, subs) {
+    return `<div class="dt-top">${img ? `<img class="dt-po" src="${esc(img)}" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : '<span class="dt-po"></span>'}<div class="dt-hd"><b>${esc(name)}</b>${subs.filter(Boolean).map(s => `<small>${s}</small>`).join('')}</div></div>`;
+  }
+  $('#dtBox').addEventListener('click', e => {
+    const b = e.target.closest('[data-dt],[data-dtu]'); if (!b) return;
+    if (b.dataset.dt === 'back') { const y = dt.y; etcShow(dt.from); window.scrollTo(0, y); }
+    else if (b.dataset.dtu) dtLink(b.dataset.dtu);
+  });
+
+  // OTT 작품: ott raon 작품 페이지(/contents/번호)의 검색엔진용 정보(JSON-LD)를 읽어 그림 (앱 4.3부터: 순위와 같은 길)
+  const otDet = {}; // 번호 → 읽은 정보 (앱을 켜 둔 동안)
+  function otDetParse(html) {
+    const d = new DOMParser().parseFromString(html, 'text/html');
+    let w = null, faq = [];
+    for (const s of d.querySelectorAll('script[type="application/ld+json"]')) {
+      let o; try { o = JSON.parse(s.textContent); } catch { continue; }
+      for (const x of (isArr(o['@graph']) ? o['@graph'] : [o])) {
+        if (!x) continue;
+        const ty = String(dtArr(x['@type']).join(' '));
+        if (!w && /TVSeries|Movie|TVSeason|CreativeWork/.test(ty) && x.name) w = x;
+        if (/FAQPage/.test(ty)) faq = dtArr(x.mainEntity).map(q => [String(q.name || ''), String((q.acceptedAnswer || {}).text || '')]);
+      }
+    }
+    if (!w) throw new Error('작품 정보를 찾지 못했어요');
+    const names = v => dtArr(v).map(p => typeof p === 'string' ? p : p && p.name).filter(Boolean);
+    const urlOf = t => typeof t === 'string' ? t : t && (t.urlTemplate || t.url) || '';
+    const watch = dtArr(w.potentialAction).filter(a => a && /WatchAction/.test(a['@type'])).map(a => ({ n: String(a.name || '보러 가기'), u: urlOf(a.target) })).filter(x => /^https?:\/\//.test(x.u));
+    let vids = dtArr(w.video).map(v => ({ n: String((v && v.name) || ''), u: v && (v.url || v.contentUrl || v.embedUrl) || '' })).filter(x => /^https?:\/\//.test(x.u));
+    if (!vids.length) vids = [...new Set([...d.querySelectorAll('a[href*="youtube.com/"],a[href*="youtu.be/"]')].map(a => a.href))].map(u => ({ n: '', u }));
+    const fq = re => (faq.find(q => re.test(q[0])) || [])[1] || '';
+    const img = typeof w.image === 'string' ? w.image : w.image && (w.image.url || (isArr(w.image) ? w.image[0] : '')) || '';
+    return { n: String(w.name), movie: /Movie/.test(String(w['@type'])), img: String(img || ''), y: String(w.datePublished || '').slice(0, 4), g: names(w.genre).join(', '), desc: String(w.description || ''), abs: String(w.abstract || ''),
+      dir: names(w.director), act: names(w.actor), watch, vids: vids.slice(0, 4), where: fq(/어디서/), rank: fq(/순위/) };
+  }
+  function otDetPaint(o, row) {
+    const subs = [[o.y, o.g, o.movie ? '영화' : '시리즈'].filter(Boolean).map(esc).join(' · '), row && row.r ? `<span class="dt-rk">${esc(OT_P.find(x => x[0] === ot.p)[1])} ${row.r}위</span>` : ''];
+    const vName = (v, i) => v.n && v.n !== o.n ? v.n : `영상 ${i + 1}`;
+    $('#dtBody').innerHTML = dtTop(o.img || (row && row.img), o.n, subs)
+      + (o.watch.length ? `<div class="dt-go">${o.watch.map(x => `<button class="btn dt-btn" data-dtu="${esc(x.u)}">${esc(x.n)}</button>`).join('')}</div>` : '')
+      + dtSec('어디서 볼 수 있나요', o.where ? dtP(o.where) : '')
+      + dtSec('줄거리', dtP(o.desc))
+      + dtSec('소개', o.abs && o.abs !== o.desc ? dtP(o.abs) : '')
+      + dtSec('연출 · 출연', [o.dir.length ? `연출 ${esc(o.dir.join(', '))}` : '', o.act.length ? `출연 ${esc(o.act.slice(0, 10).join(', '))}` : ''].filter(Boolean).join('<br>'))
+      + dtSec('순위 기록', o.rank ? dtP(o.rank) : '')
+      + dtSec('영상', o.vids.length ? `<div class="dt-go">${o.vids.map((v, i) => `<button class="btn dt-btn sub" data-dtu="${esc(v.u)}">${esc(vName(v, i))}</button>`).join('')}</div>` : '')
+      + `<button class="btn dt-site" data-dtu="${esc(OT_HOST + '/contents/' + encodeURIComponent(row.id))}">ott raon 페이지 열기</button>`;
+  }
+  async function otDetOpen(row) {
+    const run = dtShow('ott', row.n || 'OTT 작품');
+    if (otDet[row.id]) { otDetPaint(otDet[row.id], row); return; }
+    $('#dtBody').innerHTML = dtTop(row.img, row.n || '', ['자세한 정보 받는 중…']) + `<button class="btn dt-site" data-dtu="${esc(OT_HOST + '/contents/' + encodeURIComponent(row.id))}">ott raon 페이지 열기</button>`;
+    try {
+      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 25000);
+      let html; try { const r = await fetch(HJK_PROXY + '/k?u=' + encodeURIComponent(`${OT_HOST}/contents/${encodeURIComponent(row.id)}`), { signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); html = await r.text(); } finally { clearTimeout(tm); }
+      const o = otDetParse(html); otDet[row.id] = o;
+      if (run === dt.run && etcView === 'dt') { $('#dtTitle').textContent = o.n; otDetPaint(o, row); }
+    } catch (er) {
+      if (run !== dt.run || etcView !== 'dt') return;
+      const sm = $('#dtBody small'); if (sm) sm.textContent = '';
+      dtMsg(`⚠ 자세한 정보를 받지 못했어요 (${er && er.name === 'AbortError' ? '응답이 없어요' : er && er.name === 'TypeError' ? '연결 안 됨' : (er && er.message) || '오류'})${window.__hjApp ? '' : ' · 빙구네비 앱에서 볼 수 있어요'}`);
+    }
+  }
+
+  // ---------- (1210-325) 영화 순위: 영화진흥위원회 KOBIS ----------
+  //   일별·주간·주말 = KOBIS 오픈API (키는 여기 그대로: 하루 3000번 · 사용자가 고름) · 크롬에서도 됨 (그 API는 다른 사이트에서 불러도 됨)
+  //   월별·연도별 = API에 없어서 KOBIS 통계 페이지(표)를 앱이 직접 받아 읽음 (앱 4.4부터: 그 페이지는 다른 사이트에서 부르는 것을 막음)
+  //   지난 기간은 바뀌지 않아 저장해 둔 것 그대로, 받을 때 지금 기간(어제·지난주·이번 달·올해)이던 것은 6시간 지나면 새로
+  const KOBIS_KEY = 'a007c223ddda2078fe7ac35ad41c7a9b';
+  const KB_API = 'https://www.kobis.or.kr/kobisopenapi/webservice/rest', KB_WEB = 'https://www.kobis.or.kr/kobis/business';
+  const KB_P = [['d', '일별'], ['w', '주간'], ['we', '주말'], ['m', '월별'], ['y', '연도별']];
+  const KB_MIN = { d: '20040101', w: '20040104', we: '20040104', m: '200401', y: '2004' };
+  const kb = { p: (v => KB_P.some(x => x[0] === v) ? v : 'd')(store.str('kb.p', 'd')), at: {}, c: store.get('kb.c', {}, isObj), busy: new Set(), err: {}, d: {} };
+  const kbYmd = d => d.toISOString().slice(0, 10).replace(/-/g, '');
+  const kbDate = s => new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8) || 1));
+  const kbDay = (s, n) => { const d = kbDate(s); d.setUTCDate(d.getUTCDate() + n); return kbYmd(d); };
+  function kbMax(p) { // 고를 수 있는 마지막 기간 (한국 시각)
+    const t = new Date(Date.now() + 9 * 3600e3), y = kbYmd(t), yd = kbDay(y, -1);
+    if (p === 'd') return yd;
+    if (p === 'w' || p === 'we') { const w = t.getUTCDay(); return kbDay(y, -(w === 0 ? 7 : w)); } // 끝난 한 주(월~일)의 일요일
+    if (p === 'm') return yd.slice(0, 6); // 어제가 든 달 (1일엔 지난달)
+    return yd.slice(0, 4);
+  }
+  const kbAt = p => { const a = kb.at[p], mx = kbMax(p); return a && a <= mx && a >= KB_MIN[p] ? a : mx; };
+  function kbStep(p, a, n) {
+    if (p === 'd') return kbDay(a, n);
+    if (p === 'w' || p === 'we') return kbDay(a, 7 * n);
+    if (p === 'm') { let y = +a.slice(0, 4), m = +a.slice(4) + n; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return y + String(m).padStart(2, '0'); }
+    return String(+a + n);
+  }
+  const kbMd = s => `${+s.slice(4, 6)}월 ${+s.slice(6, 8)}일`;
+  function kbLabel(p, a, e) {
+    const thisY = kbMax('y'), yy = s => s.slice(0, 4) !== thisY ? `${s.slice(0, 4)}년 ` : '';
+    if (p === 'd') return `${yy(a)}${kbMd(a)} (${'일월화수목금토'[kbDate(a).getUTCDay()]})`;
+    if (p === 'w' || p === 'we') {
+      const r = e && /^(\d{8})~(\d{8})$/.exec(e.range || ''), s = r ? r[1] : kbDay(a, p === 'w' ? -6 : -2), t = r ? r[2] : a;
+      return `${yy(s)}${kbMd(s)} ~ ${kbMd(t)}${p === 'we' ? ' (금~일)' : ''}`;
+    }
+    const cur = a === kbMax(p), yd = kbMax('d');
+    if (p === 'm') return `${a.slice(0, 4)}년 ${+a.slice(4)}월${cur ? ` (${+yd.slice(6)}일까지)` : ''}`;
+    return `${a}년${cur ? ` (${kbMd(yd)}까지)` : ''}`;
+  }
+  const kbStale = e => !e || !isArr(e.l) || (!e.fin && Date.now() - e.t > 6 * 3600e3);
+  const kbN = n => !n ? '0' : n >= 1e4 ? `${(n / 1e4).toFixed(n >= 1e6 ? 0 : 1).replace(/\.0$/, '')}만` : n.toLocaleString('ko-KR');
+  const kbApiRow = x => ({ r: +x.rank, cd: String(x.movieCd || ''), n: String(x.movieNm || ''), od: String(x.openDt || '').trim(), a: +x.audiCnt || 0, ac: +x.audiAcc || 0, sh: x.salesShare ? x.salesShare + '%' : '', sc: +x.scrnCnt || 0,
+    ch: x.rankOldAndNew === 'NEW' ? 'new' : +x.rankInten ? (+x.rankInten > 0 ? '+' : '-') + Math.abs(+x.rankInten) : '' });
+  async function kbGetJson(path, q, signal) {
+    const r = await fetch(`${KB_API}/${path}?key=${KOBIS_KEY}&${q}`, { signal }); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json(); if (j && j.faultInfo) throw new Error(j.faultInfo.message || '오류'); return j;
+  }
+  async function kbGetPage(u, signal) { const r = await fetch(HJK_PROXY + '/k?u=' + encodeURIComponent(u), { signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }
+  // KOBIS 통계 표: 머리줄 이름으로 칸을 찾음 (월별엔 누적이 있고 연도별엔 없음 · 머리줄에 '오름차순내림차순' 정렬 글자가 붙어 있음)
+  //   월별 페이지는 달마다 'YYYY년 M월' 제목 + 위 10편 표(머리줄 있음) + 나머지 표(머리줄 없음)를 여러 달 한꺼번에 줌 → 고른 달 묶음만
+  function kbParseTable(html, mon) {
+    const d = new DOMParser().parseFromString(html, 'text/html');
+    let tbs = [];
+    if (mon) {
+      const want = +mon; let cur = 0; // 제목은 '2024년 02월'처럼 0이 붙기도 함 → 숫자로 맞춤
+      for (const e of d.querySelectorAll('h4, table')) { if (e.tagName === 'H4') { const m = /(\d{4})\s*년\s*(\d{1,2})\s*월/.exec(e.textContent); cur = m ? +m[1] * 100 + +m[2] : 0; } else if (cur === want) tbs.push(e); }
+      if (!tbs.length) throw new Error(`${+mon.slice(4)}월 표가 없어요`);
+    } else tbs = [...d.querySelectorAll('table')];
+    const tb = tbs.find(t => t.tHead && /영화명/.test(t.tHead.textContent));
+    if (!tb) throw new Error('순위 표를 찾지 못했어요');
+    const hs = [...tb.tHead.querySelectorAll('th')].map(th => th.textContent.replace(/\s+/g, '').replace(/오름차순|내림차순/g, ''));
+    const ix = n => hs.indexOf(n), num = s => +String(s || '').replace(/[^\d]/g, '') || 0;
+    const iR = ix('순위'), iN = ix('영화명'), iO = ix('개봉일'), iA = ix('관객수'), iAc = ix('누적관객수'), iSh = ix('매출액점유율'), iSc = ix('스크린수');
+    if (iA < 0) throw new Error('관객 수 칸을 찾지 못했어요');
+    const l = [];
+    for (const tr of tbs.slice(tbs.indexOf(tb)).flatMap(t => [...t.querySelectorAll('tbody tr')])) {
+      const td = [...tr.children]; if (td.length < 5) continue;
+      const tx = i => i >= 0 && td[i] ? td[i].textContent.trim() : '';
+      const a = tr.querySelector('a[onclick*="mstView"]'), cd = a ? ((a.getAttribute('onclick') || '').match(/'movie'\s*,\s*'(\d+)'/) || [])[1] || '' : '';
+      const n = (a ? a.getAttribute('title') || a.textContent : tx(iN)).trim(); if (!n) continue;
+      l.push({ r: num(tx(iR)) || l.length + 1, cd, n, od: tx(iO), a: num(tx(iA)), ac: iAc >= 0 ? num(tx(iAc)) : 0, sh: tx(iSh), sc: num(tx(iSc)), ch: '' });
+      if (l.length >= 50) break;
+    }
+    return l;
+  }
+  async function kbLoad(p, a, force) {
+    const k = p + ':' + a, e = kb.c[k];
+    if (!force && !kbStale(e)) return;
+    if (kb.busy.has(k)) return;
+    if ((p === 'm' || p === 'y') && !window.__hjApp) { kb.err[k] = 'app'; kbPaint(); return; } // 크롬: 앱에서만
+    kb.busy.add(k); delete kb.err[k]; kbPaint();
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 30000);
+    try {
+      let l, range = '';
+      if (p === 'd') { const j = await kbGetJson('boxoffice/searchDailyBoxOfficeList.json', 'targetDt=' + a, ac.signal); l = dtArr(j.boxOfficeResult && j.boxOfficeResult.dailyBoxOfficeList).map(kbApiRow); }
+      else if (p === 'w' || p === 'we') { const j = await kbGetJson('boxoffice/searchWeeklyBoxOfficeList.json', `targetDt=${a}&weekGb=${p === 'w' ? 0 : 1}`, ac.signal); l = dtArr(j.boxOfficeResult && j.boxOfficeResult.weeklyBoxOfficeList).map(kbApiRow); range = String((j.boxOfficeResult || {}).showRange || ''); }
+      else if (p === 'm') { const y = a.slice(0, 4), m = a.slice(4); l = kbParseTable(await kbGetPage(`${KB_WEB}/stat/boxs/findMonthlyBoxOfficeList.do?loadEnd=0&searchType=search&sSearchYearFrom=${y}&sSearchMonthFrom=${m}&sSearchYearTo=${y}&sSearchMonthTo=${m}`, ac.signal), a); }
+      else l = kbParseTable(await kbGetPage(`${KB_WEB}/stat/boxs/findYearlyBoxOfficeList.do?loadEnd=0&searchType=search&sSearchYearFrom=${a}`, ac.signal));
+      kb.c[k] = { t: Date.now(), fin: a !== kbMax(p), range, l };
+      const ks = Object.keys(kb.c); if (ks.length > 40) ks.sort((x, y) => kb.c[x].t - kb.c[y].t).slice(0, ks.length - 40).forEach(x => delete kb.c[x]);
+      store.set('kb.c', kb.c);
+    } catch (er) { kb.err[k] = er && er.name === 'AbortError' ? '응답이 없어요' : er && er.name === 'TypeError' ? '연결 안 됨' : (er && er.message) || '받지 못했어요'; }
+    finally { clearTimeout(tm); kb.busy.delete(k); kbPaint(); }
+  }
+  function kbPaint() {
+    if (etcView !== 'mv') return;
+    const p = kb.p, a = kbAt(p), k = p + ':' + a, e = kb.c[k], l = e && isArr(e.l) ? e.l : [], busy = kb.busy.has(k), err = kb.err[k];
+    $('#mvTabs').innerHTML = KB_P.map(([x, nm]) => `<button data-kbp="${x}" class="${x === p ? 'on' : ''}">${nm}</button>`).join('');
+    $('#mvWhen').textContent = kbLabel(p, a, e);
+    $('#mvPrev').disabled = a <= KB_MIN[p]; $('#mvNext').disabled = a >= kbMax(p);
+    const aw = { d: '관객', w: '주간 관객', we: '주말 관객', m: '월간 관객', y: '연간 관객' }[p];
+    $('#mvSub').textContent = busy ? (l.length ? '새로 받는 중…' : '순위 받는 중…') : l.length ? `${l.length}편 · 관객 수 많은 순` : '';
+    $('#mvList').innerHTML = l.length ? l.map(o => {
+      const ch = o.ch === 'new' ? '<span class="ot-ch new">NEW</span>' : o.ch ? `<span class="ot-ch ${o.ch[0] === '+' ? 'up' : 'dn'}">${o.ch[0] === '+' ? '▲' : '▼'}${o.ch.slice(1)}</span>` : (p === 'm' || p === 'y') ? '' : '<span class="ot-ch">—</span>';
+      const s1 = [`${aw} <span class="kb-n">${kbN(o.a)}</span>`, o.ac ? `누적 ${kbN(o.ac)}` : ''].filter(Boolean).join(' · ');
+      const s2 = [o.od ? `개봉 ${esc(o.od)}` : '', o.sh ? `점유율 ${esc(o.sh)}` : ''].filter(Boolean).join(' · ');
+      return `<li><button class="ot-row kb-row ${o.r <= 3 ? 'top' : ''}" data-kcd="${esc(o.cd)}" data-kr="${o.r}"><span class="ot-r">${o.r}</span><span class="ot-tx"><b>${esc(o.n)}</b><small class="kb-a">${s1}</small>${s2 ? `<small>${s2}</small>` : ''}</span>${ch}</button></li>`;
+    }).join('') : busy ? '' : err ? '' : `<li class="ot-none">${e ? '이 기간 자료가 없어요' : '순위가 아직 없어요'}</li>`;
+    const m = $('#mvMsg');
+    m.hidden = !err;
+    m.textContent = err === 'app' ? '월별·연도별은 빙구네비 앱 4.4에서 볼 수 있어요 (영화진흥위원회 페이지를 앱이 직접 받아요)'
+      : err ? `⚠ 순위를 받지 못했어요 (${err})${l.length ? ' · 저장해 둔 순위를 보여 드려요' : ''}${(p === 'm' || p === 'y') ? ' · 앱 4.4부터 돼요' : ''}` : '';
+  }
+  function kbOpen() { kbPaint(); kbLoad(kb.p, kbAt(kb.p)); }
+  $('#mvBox').addEventListener('click', e => {
+    const b = e.target.closest('[data-kb],[data-kbp],[data-kcd]'); if (!b || b.disabled) return;
+    const p = kb.p, a = kbAt(p), q = b.dataset.kb;
+    if (q === 'back') etcShow('list');
+    else if (q === 're') kbLoad(p, a, true);
+    else if (q === 'prev' || q === 'next') { const n = kbStep(p, a, q === 'prev' ? -1 : 1); if (n < KB_MIN[p] || n > kbMax(p)) return; kb.at[p] = n; kbPaint(); kbLoad(p, n); }
+    else if (b.dataset.kbp) { kb.p = b.dataset.kbp; store.set('kb.p', kb.p); kbPaint(); kbLoad(kb.p, kbAt(kb.p)); }
+    else if (b.dataset.kcd != null) { const e2 = kb.c[p + ':' + a], o = (e2 && isArr(e2.l) ? e2.l : []).find(x => String(x.r) === b.dataset.kr) || { n: '', cd: b.dataset.kcd }; kbDetOpen(o); }
+  });
+
+  // 영화 자세히: KOBIS 영화정보 API(감독·배우·장르·등급·상영시간 · 크롬에서도 됨) + 앱에선 KOBIS 영화 상세(포스터·줄거리)
+  function kbDtlParse(html) {
+    const d = new DOMParser().parseFromString(html, 'text/html');
+    const im = [...d.querySelectorAll('img')].map(i => i.getAttribute('src') || '').find(s => /\/common\/mast\/movie\/.+thumb_x192/.test(s)) || [...d.querySelectorAll('img')].map(i => i.getAttribute('src') || '').find(s => /\/common\/mast\/movie\//.test(s)) || '';
+    let plot = '';
+    const h = [...d.querySelectorAll('strong,h4,dt')].find(x => x.textContent.trim() === '시놉시스');
+    if (h) { let p = h.nextElementSibling; while (p && !/^P$/i.test(p.tagName)) p = p.nextElementSibling; if (p) { p.querySelectorAll('br').forEach(br => br.replaceWith('\n')); plot = p.textContent.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); } }
+    return { img: im ? (/^https?:/.test(im) ? im : 'https://www.kobis.or.kr' + im) : '', plot };
+  }
+  function kbDetPaint(o, info, ex, exErr) {
+    const nm = v => dtArr(v).map(x => x && (x.peopleNm || x.genreNm || x.nationNm || x.watchGradeNm)).filter(Boolean);
+    const i = info || {}, od = String(i.openDt || o.od || '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+    const dist = dtArr(i.companys).filter(c => c && /배급/.test(c.companyPartNm || '')).map(c => c.companyNm);
+    const subs = [i.movieNmEn ? esc(i.movieNmEn) : '', [i.prdtYear, nm(i.nations).join(', '), nm(i.genres).join(', '), i.showTm ? `${i.showTm}분` : '', nm(i.audits)[0]].filter(Boolean).map(esc).join(' · '),
+      o.r ? `<span class="dt-rk">${esc(KB_P.find(x => x[0] === kb.p)[1])} ${o.r}위 · 관객 ${kbN(o.a)}${o.ac ? ` · 누적 ${kbN(o.ac)}` : ''}</span>` : ''];
+    const acts = dtArr(i.actors).slice(0, 10).map(x => x.peopleNm + (x.cast ? ` (${x.cast})` : ''));
+    $('#dtBody').innerHTML = dtTop(ex && ex.img, i.movieNm || o.n, subs)
+      + dtSec('개봉', [od ? esc(od) : '', i.prdtStatNm && i.prdtStatNm !== '개봉' ? esc(i.prdtStatNm) : '', dist.length ? `배급 ${esc(dist.join(', '))}` : ''].filter(Boolean).join(' · '))
+      + dtSec('감독 · 출연', [nm(i.directors).length ? `감독 ${esc(nm(i.directors).join(', '))}` : '', acts.length ? `출연 ${esc(acts.join(', '))}` : ''].filter(Boolean).join('<br>'))
+      + dtSec('줄거리', ex && ex.plot ? dtP(ex.plot) : exErr ? `<span class="dt-dim">${esc(exErr)}</span>` : ex ? '' : '<span class="dt-dim">받는 중…</span>')
+      + (o.cd ? `<button class="btn dt-site" data-dtu="${esc(`${KB_WEB}/mast/mvie/searchMovieList.do?dtTp=movie&dtCd=${encodeURIComponent(o.cd)}`)}">KOBIS 영화정보 페이지 열기</button>` : '');
+  }
+  async function kbDetOpen(o) {
+    const run = dtShow('mv', o.n || '영화');
+    if (!o.cd) { kbDetPaint(o, null, null, ''); dtMsg('⚠ 이 영화는 영화 코드가 없어 자세한 정보를 못 받아요'); return; }
+    const c = kb.d[o.cd] || (kb.d[o.cd] = {});
+    kbDetPaint(o, c.info, c.ex, c.exErr);
+    const live = () => run === dt.run && etcView === 'dt';
+    const re = () => { if (live()) kbDetPaint(o, c.info, c.ex, c.exErr); };
+    const tmo = ms => { const ac = new AbortController(); setTimeout(() => ac.abort(), ms); return ac.signal; };
+    const jobs = [];
+    if (!c.info) jobs.push(kbGetJson('movie/searchMovieInfo.json', 'movieCd=' + encodeURIComponent(o.cd), tmo(20000)).then(j => { c.info = (j.movieInfoResult || {}).movieInfo || {}; re(); })
+      .catch(er => { if (live()) dtMsg(`⚠ 영화 정보를 받지 못했어요 (${er && er.name === 'TypeError' ? '연결 안 됨' : er && er.name === 'AbortError' ? '응답이 없어요' : (er && er.message) || '오류'})`); }));
+    if (!c.ex) {
+      if (!window.__hjApp) { c.exErr = '포스터·줄거리는 빙구네비 앱 4.4에서 볼 수 있어요'; re(); }
+      else jobs.push(kbGetPage(`${KB_WEB}/mast/mvie/searchMovieDtl.do?code=${encodeURIComponent(o.cd)}`, tmo(25000)).then(h => { c.ex = kbDtlParse(h); delete c.exErr; re(); })
+        .catch(() => { c.exErr = '포스터·줄거리를 받지 못했어요 (앱 4.4부터 돼요)'; re(); delete c.exErr; }));
+    }
+    await Promise.all(jobs);
+  }
 
   // ---------- 📐 각도계 (1210-317): 휴대폰 기울기 센서 (deviceorientation · devicemotion, 앱 그대로 됨) ----------
   //   바닥: 눕혀서 앞뒤(beta) · 좌우(gamma) + 수평 물방울 (물방울은 높은 쪽으로) · 옆면: 세워서 바닥에 닿은 모서리의 기울기 ° · 경사 %
