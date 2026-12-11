@@ -18282,7 +18282,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-327'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-329'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -20477,7 +20477,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ['ocr', 'OCR', '사진 속 글자 읽기 · 복사 · 메모로 저장', '#1f9d55'],
     ['ott', 'OTT 순위', '넷플릭스·티빙·쿠팡플레이·디즈니+·웨이브 오늘 순위', '#e5383b'],
     ['mv', '영화 순위', '박스오피스 일별·주간·월별·연도별 (영화진흥위원회)', '#7a5af8'],
-    ['lo', '로또', '로또·연금복권 당첨번호 · 당첨 판매점 지도 · 용지 QR 확인', '#e8a300'],
+    ['lo', '로또/연금복권', '당첨번호 · 빙구도사 추천 번호 · 당첨 판매점 지도 · 용지 QR 확인', '#e8a300'],
     ['fe', '축제', '전국 축제 · 진행 중 · 이번 주 · 지도 (한국관광공사)', '#e0457b'],
     ['mj', '맛집', '네이버 지도 맛집 폴더', '#e5484d'],
     ['memo', '메모', '제목과 내용으로 저장', '#e0a526'],
@@ -20724,7 +20724,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   function dtShow(from, title) {
     dt.y = window.scrollY; dt.from = from; dt.run++;
     $('#dtTitle').textContent = title || '자세히';
-    $('#dtBack').textContent = '← ' + ({ mv: '영화 순위', ott: 'OTT 순위', fe: '축제', lo: '로또' }[from] || '편의');
+    $('#dtBack').textContent = '← ' + ({ mv: '영화 순위', ott: 'OTT 순위', fe: '축제', lo: '로또/연금복권' }[from] || '편의');
     $('#dtMsg').hidden = true;
     etcShow('dt');
     return dt.run;
@@ -20764,20 +20764,46 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (!vids.length) vids = [...new Set([...d.querySelectorAll('a[href*="youtube.com/"],a[href*="youtu.be/"]')].map(a => a.href))].map(u => ({ n: '', u }));
     const fq = re => (faq.find(q => re.test(q[0])) || [])[1] || '';
     const img = typeof w.image === 'string' ? w.image : w.image && (w.image.url || (isArr(w.image) ? w.image[0] : '')) || '';
+    // (1210-329) 순위 배지(티빙 1위 오늘 …) · 지금의 흐름 · 작품 해설 숫자·관전 포인트 · 공식 예고편 (페이지 HTML에서. 못 읽으면 그 칸만 빠짐)
+    const tx = el => (el && el.textContent || '').replace(/\s+/g, ' ').trim();
+    let badges = [], rkWhen = '', trend = [], stats = [], summary = '', points = [], forWho = '', tr = null;
+    try {
+      const rk = d.querySelector('section[aria-labelledby="rank-title"]');
+      if (rk) { rkWhen = tx(rk.querySelector('h2')).replace(/^순위\s*·\s*/, ''); badges = [...rk.querySelectorAll('li a')].map(a => { const sp = a.querySelectorAll('span'); return { p: tx(sp[0]), r: tx(sp[1]), c: tx(sp[2]), tip: a.getAttribute('title') || '' }; }).filter(x => x.p && x.r); }
+      const th = d.getElementById('trend-title'), ts = th && th.closest('section');
+      if (ts) trend = [...ts.querySelectorAll('ul > li')].map(li => { const ps = li.querySelectorAll(':scope > p'), sp = li.querySelector(':scope > span'), sub = sp && sp.querySelector('span'); return { p: tx(ps[0]), r: tx(ps[1]), ch: sp ? tx(sp).replace(tx(sub), '').trim() : '', was: tx(sub), best: tx(ps[2]) }; }).filter(x => x.p && x.r);
+      const ed = d.querySelector('section[aria-labelledby="editorial-title"]');
+      if (ed) {
+        stats = [...ed.querySelectorAll('dl > div')].map(x => { const dd = x.querySelectorAll('dd'); return { k: tx(x.querySelector('dt')), v: tx(dd[0]), s: tx(dd[1]) }; }).filter(x => x.k && x.v);
+        summary = tx(ed.querySelector('.rounded-card p'));
+        const pt = [...ed.querySelectorAll('p')].find(p => tx(p) === '관전 포인트'); if (pt) points = [...pt.parentElement.querySelectorAll('ol li p')].map(tx).filter(Boolean);
+        const fw = [...ed.querySelectorAll('span')].find(s => tx(s) === '이런 분께'); if (fw && fw.nextElementSibling) forWho = tx(fw.nextElementSibling);
+      }
+      const ti = /trailer_youtube_id\\*"\s*:\s*\\*"([\w-]{11})/.exec(html);
+      if (ti) { const tt = /trailer_title\\*"\s*:\s*\\*"(.*?)\\*"/.exec(html); tr = { id: ti[1], t: tt ? tt[1].replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))) : '' }; }
+    } catch {}
     return { n: String(w.name), movie: /Movie/.test(String(w['@type'])), img: String(img || ''), y: String(w.datePublished || '').slice(0, 4), g: names(w.genre).join(', '), desc: String(w.description || ''), abs: String(w.abstract || ''),
-      dir: names(w.director), act: names(w.actor), watch, vids: vids.slice(0, 4), where: fq(/어디서/), rank: fq(/순위/) };
+      dir: names(w.director), act: names(w.actor), watch, vids: vids.slice(0, 4), where: fq(/어디서/), rank: fq(/순위/), badges, rkWhen, trend, stats, summary, points, forWho, tr };
   }
+  const OT_CLR = [[/넷플릭스/, '#e50914'], [/티빙/, '#ff153c'], [/디즈니/, '#1f4bd6'], [/쿠팡/, '#5b3df5'], [/웨이브/, '#1e6bff'], [/왓챠/, '#ff0558'], [/통합|전체/, '#7a5af8']];
+  const otClr = p => (OT_CLR.find(x => x[0].test(p)) || [0, '#7a5af8'])[1];
+  const otCh = s => { s = String(s || ''); const up = /▲/.test(s), dn = /▼/.test(s); return `<span class="ot-ch${up ? ' up' : dn ? ' dn' : ''}">${esc(s.replace(/\s+/g, ' '))}</span>`; };
   function otDetPaint(o, row) {
     const subs = [[o.y, o.g, o.movie ? '영화' : '시리즈'].filter(Boolean).map(esc).join(' · '), row && row.r ? `<span class="dt-rk">${esc(OT_P.find(x => x[0] === ot.p)[1])} ${row.r}위</span>` : ''];
-    const vName = (v, i) => v.n && v.n !== o.n ? v.n : `영상 ${i + 1}`;
+    const B = o.badges || [], T = o.trend || [], S = o.stats || [], P = o.points || [];
+    const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
     $('#dtBody').innerHTML = dtTop(o.img || (row && row.img), o.n, subs)
+      + (B.length ? `<div class="ot-bdgs">${B.map(x => `<span class="ot-bdg" style="--c:${otClr(x.p)}" title="${esc(x.tip)}"><i></i>${esc(x.p)}<b>${esc(x.r)}</b>${x.c ? otCh(x.c) : ''}</span>`).join('')}</div>${o.rkWhen ? `<div class="ot-when2">${esc(o.rkWhen)}</div>` : ''}` : '')
       + (o.watch.length ? `<div class="dt-go">${o.watch.map(x => `<button class="btn dt-btn" data-dtu="${esc(x.u)}">${esc(x.n)}</button>`).join('')}</div>` : '')
-      + dtSec('어디서 볼 수 있나요', o.where ? dtP(o.where) : '')
+      + (o.tr ? `<button class="ot-tr" data-dtu="https://www.youtube.com/watch?v=${esc(o.tr.id)}"><img src="https://i.ytimg.com/vi/${esc(o.tr.id)}/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="ot-play">${PLAY}</span><span class="ot-trt"><b>공식 예고편</b>${o.tr.t ? `<small>${esc(o.tr.t)}</small>` : ''}</span></button>` : '')
+      + (o.summary ? `<div class="ot-sum">${esc(o.summary)}</div>` : '')
+      + (S.length ? `<div class="ot-st">${S.map(x => `<div><small>${esc(x.k)}</small><b>${esc(x.v)}</b><span>${esc(x.s)}</span></div>`).join('')}</div>` : '')
+      + dtSec('지금의 흐름', T.length ? `<div class="ot-tdl">${T.map(x => `<div class="ot-trow" style="--c:${otClr(x.p)}"><i></i><span class="ot-tp">${esc(x.p)}</span><b>${esc(x.r)}</b>${otCh(x.ch)}<small>${esc([x.was, x.best].filter(Boolean).join(' · '))}</small></div>`).join('')}</div>` : '')
       + dtSec('줄거리', dtP(o.desc))
-      + dtSec('소개', o.abs && o.abs !== o.desc ? dtP(o.abs) : '')
-      + dtSec('연출 · 출연', [o.dir.length ? `연출 ${esc(o.dir.join(', '))}` : '', o.act.length ? `출연 ${esc(o.act.slice(0, 10).join(', '))}` : ''].filter(Boolean).join('<br>'))
-      + dtSec('순위 기록', o.rank ? dtP(o.rank) : '')
-      + dtSec('영상', o.vids.length ? `<div class="dt-go">${o.vids.map((v, i) => `<button class="btn dt-btn sub" data-dtu="${esc(v.u)}">${esc(vName(v, i))}</button>`).join('')}</div>` : '');
+      + dtSec('관전 포인트', P.length ? `<ol class="ot-pts">${P.map((p, i) => `<li><span>${String(i + 1).padStart(2, '0')}</span><p>${esc(p)}</p></li>`).join('')}</ol>` : '')
+      + dtSec('이런 분께', o.forWho ? dtP(o.forWho) : '')
+      + dtSec('어디서 볼 수 있나요', o.where ? dtP(o.where) : '')
+      + dtSec('연출 · 출연', [o.dir.length ? `연출 ${esc(o.dir.join(', '))}` : '', o.act.length ? `출연 ${esc(o.act.slice(0, 10).join(', '))}` : ''].filter(Boolean).join('<br>'));
   }
   async function otDetOpen(row) {
     const run = dtShow('ott', row.n || 'OTT 작품');
@@ -20933,11 +20959,25 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const dist = dtArr(i.companys).filter(c => c && /배급/.test(c.companyPartNm || '')).map(c => c.companyNm);
     const subs = [i.movieNmEn ? esc(i.movieNmEn) : '', [i.prdtYear, nm(i.nations).join(', '), nm(i.genres).join(', '), i.showTm ? `${i.showTm}분` : '', nm(i.audits)[0]].filter(Boolean).map(esc).join(' · '),
       o.r ? `<span class="dt-rk">${esc(KB_P.find(x => x[0] === kb.p)[1])} ${o.r}위 · 관객 ${kbN(o.a)}${o.ac ? ` · 누적 ${kbN(o.ac)}` : ''}</span>` : ''];
-    const acts = dtArr(i.actors).slice(0, 10).map(x => x.peopleNm + (x.cast ? ` (${x.cast})` : ''));
-    $('#dtBody').innerHTML = dtTop(ex && ex.img, i.movieNm || o.n, subs)
-      + dtSec('개봉', [od ? esc(od) : '', i.prdtStatNm && i.prdtStatNm !== '개봉' ? esc(i.prdtStatNm) : '', dist.length ? `배급 ${esc(dist.join(', '))}` : ''].filter(Boolean).join(' · '))
-      + dtSec('감독 · 출연', [nm(i.directors).length ? `감독 ${esc(nm(i.directors).join(', '))}` : '', acts.length ? `출연 ${esc(acts.join(', '))}` : ''].filter(Boolean).join('<br>'))
-      + dtSec('줄거리', ex && ex.plot ? dtP(ex.plot) : exErr ? `<span class="dt-dim">${esc(exErr)}</span>` : ex ? '' : '<span class="dt-dim">받는 중…</span>'); // (1210-326) 'KOBIS 영화정보 페이지 열기' 버튼은 뺌
+    // (1210-329) 예쁘게: 관람등급 배지 · 순위 카드(관객·누적·점유율·개봉 며칠째) · 예고편(유튜브 앱) · 감독·출연 칩
+    const grade = nm(i.audits)[0] || '', gc = /전체/.test(grade) ? 'g0' : /12/.test(grade) ? 'g12' : /15/.test(grade) ? 'g15' : /청소년|18|제한/.test(grade) ? 'g18' : '';
+    const gl = /전체/.test(grade) ? 'ALL' : (/(12|15)/.exec(grade) || [])[1] || (gc === 'g18' ? '18' : '');
+    const chips = [nm(i.genres).join(' · '), i.showTm ? `${i.showTm}분` : '', [i.prdtYear, nm(i.nations).join(', ')].filter(Boolean).join(' · ')].filter(Boolean);
+    const subs2 = [i.movieNmEn ? `<span class="mv-en">${esc(i.movieNmEn)}</span>` : '', `<span class="mv-chips">${gl ? `<span class="mv-gr ${gc}" title="${esc(grade)}">${gl}</span>` : ''}${chips.map(c => `<span class="mv-chip">${esc(c)}</span>`).join('')}</span>`];
+    let dday = ''; const om = /^(\d{4})-(\d{2})-(\d{2})$/.exec(od);
+    if (om) { const k = new Date(Date.now() + 9 * 3600e3), dd = Math.round((Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - Date.UTC(+om[1], +om[2] - 1, +om[3])) / 864e5); dday = dd >= 0 ? `개봉 ${dd + 1}일째` : `개봉 D-${-dd}`; }
+    const pName = (KB_P.find(x => x[0] === kb.p) || [0, ''])[1];
+    const tiles = [o.a ? [({ d: '하루 관객', w: '주간 관객', we: '주말 관객', m: '월간 관객', y: '연간 관객' }[kb.p] || '관객'), kbN(o.a)] : null, o.ac ? ['누적 관객', kbN(o.ac)] : null, o.sh ? ['점유율', esc(o.sh)] : null, od ? ['개봉일', `${esc(od.slice(2).replace(/-/g, '.'))}${dday ? `<span>${esc(dday)}</span>` : ''}`] : null].filter(Boolean);
+    const tq = encodeURIComponent(`${i.movieNm || o.n} 예고편`);
+    const dirs = nm(i.directors), acts2 = dtArr(i.actors).slice(0, 12);
+    $('#dtBody').innerHTML = dtTop(ex && ex.img, i.movieNm || o.n, subs2)
+      + (o.r || tiles.length ? `<div class="mv-rk">${o.r ? `<div class="mv-rkn"><small>${esc(pName)}</small><b>${o.r}<i>위</i></b></div>` : ''}<div class="ot-st mv-st">${tiles.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></div>` : '')
+      + (i.movieNm || o.n ? `<button class="ot-tr mv-tr" data-dtu="https://www.youtube.com/results?search_query=${tq}"><span class="ot-play">${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>'}</span><span class="ot-trt"><b>예고편 보기</b><small>유튜브에서 "${esc(i.movieNm || o.n)} 예고편"</small></span></button>` : '')
+      + dtSec('줄거리', ex && ex.plot ? dtP(ex.plot) : exErr ? `<span class="dt-dim">${esc(exErr)}</span>` : ex ? '' : '<span class="dt-dim">받는 중…</span>')
+      + dtSec('감독', dirs.length ? `<div class="mv-ppl">${dirs.map(n => `<span class="mv-p dir"><b>${esc(n)}</b></span>`).join('')}</div>` : '')
+      + dtSec('출연', acts2.length ? `<div class="mv-ppl">${acts2.map(x => `<span class="mv-p"><b>${esc(x.peopleNm)}</b>${x.cast ? `<small>${esc(x.cast)} 역</small>` : ''}</span>`).join('')}</div>` : '')
+      + dtSec('배급 · 상태', [dist.length ? esc(dist.join(', ')) : '', i.prdtStatNm && i.prdtStatNm !== '개봉' ? esc(i.prdtStatNm) : ''].filter(Boolean).join(' · ')); // (1210-326) 'KOBIS 영화정보 페이지 열기' 버튼은 뺌
+    void subs;
   }
   async function kbDetOpen(o) {
     const run = dtShow('mv', o.n || '영화');
@@ -21070,12 +21110,52 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     $('#loShopBtn').textContent = lo.map ? '판매점 지도 닫기' : '당첨 판매점 지도';
     $('#loShops').innerHTML = lo.map ? (sl ? (sl.length ? sl.map((x, i) => `<li><button class="lo-shop" data-loshop="${i}"><b>${esc(loRankName(k, x.r))}</b><span><b>${esc(x.n)}</b><small>${esc(x.web ? '인터넷 구매' : x.a)}${x.am ? ' · ' + esc(x.am) : ''}</small></span></button></li>`).join('') : '<li class="ot-none">당첨 판매점이 없어요</li>') : lo.busy.has(sk) ? '<li class="ot-none">판매점 받는 중…</li>' : '') : '';
     const q = lo.qr; $('#loQr').hidden = !q; if (q) $('#loQr').innerHTML = loQrHtml(q);
+    loDosaPaint();
     const m = $('#loMsg'), er2 = lo.err[sk];
     m.hidden = !(err || er2);
     m.textContent = err === 'app' ? '로또는 빙구네비 앱 4.5에서 볼 수 있어요 (동행복권 자료를 앱이 직접 받아요)' : (err || er2) ? `⚠ 받지 못했어요 (${err || er2})${window.__hjApp ? ' · 앱 4.5부터 돼요' : ''}` : '';
   }
   function loGo(k, e) { lo.k = k; store.set('lo.k', k); if (e) lo.ep[k] = e; const ee = loEp(k); loPaint(); if (ee) { loLoadInfo(k, ee); if (lo.map) loLoadShop(k, ee); } }
   async function loOpen() { loPaint(); await loLoadList(lo.k); loGo(lo.k); }
+  // (1210-328) 빙구도사 추천 번호: 누르면 추첨기가 돌고 공이 하나씩 나옴 (crypto 난수 · 1~45 중 6개). 다음 회차용으로 저장 → 추첨 뒤 그 회차를 보면 몇 개 맞았는지
+  const loDs = { s: store.get('lo.ds', null, isObj), busy: false, shown: [] };
+  const DOSA_SAY = ['허허, 이 번호에 기운이 모였느니라', '오늘은 바람이 이 숫자들 쪽으로 부는구나', '믿거나 말거나, 빙구도사가 점지한 번호니라', '욕심을 비우면 숫자가 따라오느니라', '이번 주엔 이 공들이 웃고 있구나', '길 위에서 번 복은 길 위에서 오느니라', '꿈자리가 좋았다면 이 번호를 믿어 보거라'];
+  const DOSA_SVG = '<svg class="ds-face" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="15" rx="21" ry="4" fill="#1f1f24"/><rect x="15" y="3" width="18" height="12" rx="3" fill="#1f1f24"/><circle cx="24" cy="25" r="11" fill="#f6d2a8"/><path d="M18 24q2 2 4 0M26 24q2 2 4 0" stroke="#5a3b22" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M15 29q9 22 18 0q-4 4-9 4t-9-4z" fill="#fff" stroke="#d9dde3" stroke-width=".8"/><path d="M20 30q4 2 8 0" stroke="#bfc5cc" stroke-width="1" fill="none"/></svg>';
+  const dsRand = n => { const r = new Uint32Array(1); crypto.getRandomValues(r); return r[0] % n; };
+  function loDosaPick() { const a = []; while (a.length < 6) { const n = dsRand(45) + 1; if (!a.includes(n)) a.push(n); } return a; }
+  function loDosaPaint() {
+    const el = $('#loDosa'); if (!el) return;
+    el.hidden = lo.k !== 'l'; if (el.hidden || loDs.busy) return;
+    const s = loDs.s, ok = s && isArr(s.n) && s.n.length === 6;
+    let res = '';
+    if (ok && s.e <= loLatest('l')) {
+      const d = lo.d['l:' + s.e];
+      if (d) { const win = [1, 2, 3, 4, 5, 6].map(i => +d['tm' + i + 'WnNo']), bn = +d.bnsWnNo, hit = s.n.filter(n => win.includes(n)).length, r = hit === 6 ? 1 : hit === 5 && s.n.includes(bn) ? 2 : hit === 5 ? 3 : hit === 4 ? 4 : hit === 3 ? 5 : 0;
+        res = `<div class="ds-res${r ? ' win' : ''}">제${s.e}회 결과: ${hit}개 맞음${r ? ` · ${r}등!` : ' · 다음엔 꼭'}</div>`; }
+      else res = `<div class="ds-res"><button class="btn" data-lo="dsgo">제${s.e}회 결과 보기</button></div>`;
+    }
+    el.innerHTML = `<div class="ds-hd">${DOSA_SVG}<div><b>빙구도사 추천 번호</b><small>${ok ? `제${s.e}회용 · ${esc(s.say || '')}` : '도사님께 이번 주 번호를 받아 보세요'}</small></div></div>`
+      + (ok ? `<div class="lo-balls ds-balls">${s.n.map(n => loBall(n)).join('')}</div>` : '') + res
+      + `<button class="btn ds-go" data-lo="dosa">${ok ? '한 번 더 받기' : '빙구도사에게 번호 받기'}</button>`;
+  }
+  async function loDosaRun() {
+    if (loDs.busy) return; loDs.busy = true;
+    const el = $('#loDosa'), n = loDosaPick(), W = ms => new Promise(r => setTimeout(r, ms));
+    const mix = Array.from({ length: 10 }, (_, i) => `<span class="lo-ball b${(i % 5) + 1} ds-m" style="--d:${(i * 0.11).toFixed(2)}s;--x:${dsRand(70) - 35}px"></span>`).join('');
+    el.innerHTML = `<div class="ds-hd">${DOSA_SVG.replace('ds-face', 'ds-face spin')}<div><b>빙구도사가 공을 섞는 중…</b><small>잠시만 기다리거라</small></div></div>`
+      + `<div class="ds-drum">${mix}</div><div class="lo-balls ds-balls">${n.map((_, i) => `<span class="lo-ball ds-slot" id="dsS${i}">?</span>`).join('')}</div>`;
+    try { navigator.vibrate && navigator.vibrate(30); } catch {}
+    await W(1300);
+    for (let i = 0; i < 6; i++) {
+      const s = $('#dsS' + i); if (!s) break;
+      s.outerHTML = loBall(n[i], ' ds-pop');
+      try { navigator.vibrate && navigator.vibrate(15); } catch {}
+      await W(i < 5 ? 650 : 400);
+    }
+    await W(500);
+    loDs.s = { e: loLatest('l') + 1, n: n.slice().sort((a, b) => a - b), say: DOSA_SAY[dsRand(DOSA_SAY.length)], t: Date.now() };
+    store.set('lo.ds', loDs.s); loDs.busy = false; loDosaPaint();
+  }
   // 🎟 용지 QR: 'm.dhlottery.co.kr/?v=1253m010203040506q071119263341…' → 회차 + 게임(A~E)
   function loQrParse(s) {
     const v = (/[?&]v=([0-9a-z]+)/i.exec(String(s)) || [])[1]; if (!v) return null;
@@ -21114,6 +21194,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (a === 'map') { lo.map = !lo.map; if (lo.map) { loLoadShop(k, ep); loMapPaint(); } else $('#loMap').hidden = true; loPaint(); }
     else if (a === 'qr') { const A = window.__hjApp; if (A && typeof A.qr === 'function') A.qr(); else { lo.qr = { err: A ? '용지 QR은 앱 4.5부터 돼요. 새 앱을 설치해 주세요.' : '용지 QR은 빙구네비 앱에서 돼요' }; loPaint(); } }
     else if (a === 'qrx') { lo.qr = null; loPaint(); }
+    else if (a === 'dosa') loDosaRun();
+    else if (a === 'dsgo' && loDs.s) loGo('l', loDs.s.e);
     else if (b.dataset.lok) { lo.map = false; $('#loMap').hidden = true; loGo(b.dataset.lok); loLoadList(b.dataset.lok).then(() => loGo(lo.k)); }
     else if (b.dataset.loshop != null) { const x = (lo.shop['s' + k + ':' + ep] || [])[+b.dataset.loshop]; if (x) loShopOpen(x); }
   });

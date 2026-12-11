@@ -1249,6 +1249,59 @@
   .dt-dim { color: var(--muted); font-size: 13.5px; }
   .dt-site { width: 100%; height: 44px; margin-top: 20px; }
   #dtBody .rs-go { margin-top: 14px; }
+  /* (1210-329) OTT · 영화 자세히 예쁘게 */
+  .ot-bdgs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding: 2px 0; }
+  .ot-bdg { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 7px 12px 7px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .ot-bdg i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 25%, transparent); }
+  .ot-bdg b { color: var(--c); font-size: 15px; font-weight: 900; }
+  .ot-ch { font-size: 11.5px; font-weight: 800; color: var(--muted); }
+  .ot-bdg .ot-ch, .ot-ch.up { color: #18a058; }
+  .ot-ch.dn { color: #3b82f6; }
+  .ot-when2 { margin-top: 4px; font-size: 11.5px; color: var(--muted); }
+  .ot-tr { position: relative; display: block; width: 100%; margin-top: 14px; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: #000; color: #fff; text-align: left; cursor: pointer; font: inherit; }
+  .ot-tr img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; opacity: .82; }
+  .ot-tr .ot-play { position: absolute; left: 50%; top: 42%; width: 62px; height: 44px; margin: -22px 0 0 -31px; border-radius: 12px; background: #ff0033; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(0,0,0,.45); }
+  .ot-tr .ot-play svg { width: 26px; height: 26px; }
+  .ot-tr .ot-trt { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 12px 10px; background: linear-gradient(transparent, rgba(0,0,0,.85)); display: flex; flex-direction: column; gap: 2px; }
+  .ot-tr .ot-trt b { font-size: 15px; font-weight: 900; }
+  .ot-tr .ot-trt small { font-size: 12px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ot-tr.mv-tr { display: flex; align-items: center; gap: 12px; padding: 12px; background: linear-gradient(135deg, #2a0f14, #14161c); }
+  .ot-tr.mv-tr .ot-play { position: static; margin: 0; flex: none; width: 52px; height: 38px; }
+  .ot-tr.mv-tr .ot-trt { position: static; padding: 0; background: none; min-width: 0; }
+  .ot-sum { margin-top: 14px; padding: 12px 14px; border-left: 4px solid #7a5af8; border-radius: 4px 12px 12px 4px; background: rgba(122,90,248,.1); font-size: 14.5px; font-weight: 600; line-height: 1.6; }
+  .ot-st { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin-top: 12px; }
+  .ot-st > div { padding: 10px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); min-width: 0; }
+  .ot-st small { display: block; font-size: 11.5px; color: var(--muted); font-weight: 700; }
+  .ot-st b { display: block; margin-top: 2px; font-size: 19px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .ot-st b span { display: block; font-size: 11.5px; font-weight: 700; color: #e0457b; }
+  .ot-st > div > span { display: block; margin-top: 1px; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ot-tdl { display: flex; flex-direction: column; gap: 6px; }
+  .ot-trow { display: grid; grid-template-columns: 10px 1fr auto auto; grid-template-areas: "i p r c" ". s s s"; align-items: center; column-gap: 8px; padding: 9px 12px; border-radius: 12px; background: var(--panel2); }
+  .ot-trow i { grid-area: i; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .ot-trow .ot-tp { grid-area: p; font-weight: 700; font-size: 14px; }
+  .ot-trow b { grid-area: r; font-size: 17px; font-weight: 900; color: var(--c); }
+  .ot-trow .ot-ch { grid-area: c; min-width: 70px; text-align: right; }
+  .ot-trow small { grid-area: s; font-size: 11.5px; color: var(--muted); }
+  .ot-pts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .ot-pts li { display: flex; gap: 10px; align-items: flex-start; }
+  .ot-pts li span { flex: none; width: 28px; height: 28px; border-radius: 8px; background: #7a5af8; color: #fff; font-weight: 900; font-size: 12.5px; display: flex; align-items: center; justify-content: center; }
+  .ot-pts li p { margin: 3px 0 0; line-height: 1.55; }
+  .mv-en { font-style: italic; }
+  .mv-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  .mv-chip { padding: 3px 8px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--text); }
+  .mv-gr { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 24px; padding: 0 5px; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 900; }
+  .mv-gr.g0 { background: #18a058; } .mv-gr.g12 { background: #2f80ed; } .mv-gr.g15 { background: #f2a100; } .mv-gr.g18 { background: #e5484d; }
+  .mv-rk { display: flex; gap: 8px; align-items: stretch; margin-top: 14px; }
+  .mv-rkn { flex: none; width: 82px; border-radius: 14px; background: linear-gradient(160deg, #e0457b, #7a5af8); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .mv-rkn small { font-size: 12px; font-weight: 700; opacity: .9; }
+  .mv-rkn b { font-size: 34px; font-weight: 900; line-height: 1.1; }
+  .mv-rkn b i { font-style: normal; font-size: 15px; margin-left: 1px; }
+  .mv-st { flex: 1; margin-top: 0; grid-template-columns: 1fr 1fr; }
+  .mv-ppl { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mv-p { display: inline-flex; flex-direction: column; padding: 6px 10px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); }
+  .mv-p b { font-size: 13.5px; font-weight: 800; }
+  .mv-p small { font-size: 11.5px; color: var(--muted); }
+  .mv-p.dir { border-color: #e0457b; }
   /* (1210-326) 로또 · 축제 · 지도 핀 */
   .lo-tabs button.on { background: #e8a300; border-color: #e8a300; }
   .fe-tabs button.on { background: #e0457b; border-color: #e0457b; }
@@ -1272,6 +1325,25 @@
   .lo-dg { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 38px; border-radius: 8px; background: #e8a300; color: #fff; font-size: 19px; font-weight: 900; }
   .lo-dg.bn { background: #7a5af8; }
   .lo-act { display: flex; gap: 8px; margin-top: 16px; }
+  /* (1210-328) 빙구도사 추천 번호 */
+  .lo-dosa { margin-top: 16px; padding: 12px; border-radius: 14px; background: linear-gradient(135deg, rgba(232,163,0,.16), rgba(122,90,248,.14)); border: 1px solid rgba(232,163,0,.45); }
+  .ds-hd { display: flex; align-items: center; gap: 10px; }
+  .ds-hd b { display: block; font-size: 16px; font-weight: 900; }
+  .ds-hd small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+  .ds-face { width: 48px; height: 48px; flex: none; }
+  .ds-face.spin { animation: dsNod .5s ease-in-out infinite alternate; }
+  @keyframes dsNod { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+  .ds-balls { margin: 12px 0 8px; }
+  .ds-go { width: 100%; height: 46px; margin-top: 4px; font-weight: 900; background: #e8a300; border-color: #e8a300; color: #fff; }
+  .ds-res { margin: 2px 0 8px; text-align: center; font-size: 14px; font-weight: 800; color: var(--muted); }
+  .ds-res.win { color: #e5484d; font-size: 16px; }
+  .ds-res .btn { height: 36px; }
+  .ds-drum { position: relative; height: 92px; margin: 12px auto 0; width: 150px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, rgba(255,255,255,.35), rgba(127,127,127,.12) 70%); border: 2px solid rgba(127,127,127,.35); overflow: hidden; }
+  .ds-m { position: absolute; left: calc(50% - 11px); top: 34px; width: 22px; height: 22px; animation: dsMix .55s ease-in-out var(--d) infinite alternate; }
+  @keyframes dsMix { 0% { transform: translate(var(--x), 24px) rotate(0); } 50% { transform: translate(calc(var(--x) * -1), -26px) rotate(180deg); } 100% { transform: translate(calc(var(--x) * .5), 18px) rotate(360deg); } }
+  .ds-slot { background: transparent; color: var(--muted); text-shadow: none; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .ds-pop { animation: dsPop .45s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes dsPop { from { transform: scale(.2) rotate(-180deg); opacity: 0; } }
   .lo-act .btn { flex: 1; height: 46px; font-weight: 800; }
   .lo-qr { margin-top: 14px; padding: 12px; border: 2px solid #e8a300; border-radius: 12px; }
   .lo-qr-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 15px; }
@@ -2956,7 +3028,7 @@
       <button class="mode" data-mode="road" title="도로 (교통 지도 · 정체 · 사고 · 도구)"><span class="full">도로</span></button>
       <button class="mode" data-mode="ord" title="오더 (오더 길찾기)"><span class="full">오더</span></button>
       <!-- (1210-325) [블박]은 [편의] 안으로 (블랙박스 줄) -->
-      <button class="mode" data-mode="etc" title="편의 (adb · OCR · OTT 순위 · 영화 순위 · 로또 · 축제 · 맛집 · 메모 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 각도계 · 블랙박스)"><span class="full">편의</span></button>
+      <button class="mode" data-mode="etc" title="편의 (adb · OCR · OTT 순위 · 영화 순위 · 로또/연금복권 · 축제 · 맛집 · 메모 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 각도계 · 블랙박스)"><span class="full">편의</span></button>
       <button class="mode" data-kkmap title="지도 (카카오 지도: 내 위치)"><span class="full">지도</span></button>
       <button class="mode" data-hjnav title="네비 (빙구네비: 검색해서 바로 길안내)"><span class="full">네비</span></button>
     </div>
@@ -3100,11 +3172,12 @@
     </div>
     <!-- (1210-326) 로또: 동행복권 당첨번호 · 당첨 판매점 지도 · 용지 QR (앱 4.5) -->
     <div class="memo" id="loBox" hidden>
-      <div class="memo-hd"><button class="btn" data-lo="back">← 편의</button><b>로또</b><button class="btn" data-lo="re">새로</button></div>
+      <div class="memo-hd"><button class="btn" data-lo="back">← 편의</button><b>로또/연금복권</b><button class="btn" data-lo="re">새로</button></div>
       <div class="ot-tabs lo-tabs" id="loTabs"></div>
       <div class="kb-nav"><button class="btn" data-lo="prev" id="loPrev" aria-label="이전 회차">◀</button><b id="loWhen" data-lo="pick" title="회차 고르기"></b><button class="btn" data-lo="next" id="loNext" aria-label="다음 회차">▶</button></div>
       <div class="lo-qr" id="loQr" hidden></div>
       <div id="loBody"></div>
+      <div class="lo-dosa" id="loDosa" hidden></div>
       <div class="lo-act"><button class="btn" data-lo="qr">QR로 내 복권 확인</button><button class="btn" data-lo="map" id="loShopBtn">당첨 판매점 지도</button></div>
       <div class="pm-map" id="loMap" hidden></div>
       <ol class="ot-list lo-shops" id="loShops"></ol>
@@ -3602,6 +3675,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-327" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-329" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
