@@ -2098,6 +2098,11 @@
   .hj-plct { display: inline-block; margin-top: 5px; color: #9cc8ff; font-size: 15px; font-weight: 800; text-decoration: none; }
   .hj-plcb { margin-top: 10px; } .hj-plcb button { font-size: 15px; padding: 0 2px; white-space: nowrap; }
   .hj-plc .hj-pbm, .hj-kmc .hj-pbm { margin-bottom: 4px; }
+  /* (1210-299) 상호 옆 [카카오앱] [네이버앱] (그 앱에서 영업시간·리뷰 보기). 버튼에 자리를 내준 상호는 두 줄까지 */
+  .hj-plk { flex: none; height: 32px; padding: 0 9px; border-radius: 9px; display: flex; align-items: center; font-size: 13px; font-weight: 900; letter-spacing: -.3px; text-decoration: none; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+  .hj-plk.kk { background: #fee500; color: #191600; } .hj-plk.nv { background: #03c75a; color: #fff; }
+  .hj-plc .hj-pbh, .hj-kmc .hj-pbh { gap: 6px; }
+  .hj-plc .hj-pbh b, .hj-kmc .hj-pbh b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: break-all; line-height: 1.25; }
   .hj-pbi { flex: none; height: 34px; padding: 0 11px 0 8px; border: 0; border-radius: 17px; background: rgba(255,255,255,.14); color: #fff; font-family: inherit; font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 4px; cursor: pointer; }
   .hj-pbi svg { width: 19px; height: 19px; display: block; }
   .hj-plm { display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); -webkit-tap-highlight-color: transparent; }
@@ -2109,7 +2114,7 @@
   #hjNav.mp .hj-plc, #hjNav.mp .hj-plm { visibility: hidden; }
   .hj-info .hi[data-hjb] { cursor: pointer; } .hj-info .hi[data-hjb]:active { background: rgba(255,255,255,.12); }
   @media (orientation: landscape) and (max-height: 500px) {
-    .hj-kmb { flex-direction: row; } .hj-kmc { width: 300px; max-height: none; box-sizing: border-box; }
+    .hj-kmb { flex-direction: row; } .hj-kmc { width: 340px; max-height: none; box-sizing: border-box; }
     .hj-plc { right: auto; width: min(430px, calc(100% - 20px)); }
     /* 날씨 카드: 가로에서는 아래 안내 줄을 덮고 화면 높이를 다 씀 */
     .hj .map-sheet.wx-sheet { display: block; bottom: calc(8px + env(safe-area-inset-bottom)); max-height: calc(100% - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
@@ -3202,6 +3207,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-298" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-299" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

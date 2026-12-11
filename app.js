@@ -13329,13 +13329,27 @@
     const nm = s => String(s || '').replace(/\s+/g, ''), hit = d.find(x => nm(x.place_name) === nm(p.q)) || d.find(x => +x.distance <= 40);
     return hit ? hjPlOf(hit) : null;
   }
+  // (1210-299) 상호 옆 [카카오앱] [네이버앱]: 영업시간·메뉴·사진·리뷰는 그 앱에서 (카카오가 밖으로 주지 않음). 길안내를 넘기는 버튼이 아님
+  //   카카오맵: 장소 번호가 있으면 그 가게 상세(앱이 없으면 웹 상세), 없으면 이름으로 그 자리 근처 검색, 주소뿐이면 그 자리 지도
+  //   네이버지도: 장소 번호가 없어 '이름 + 시·구'로 검색, 주소뿐이면 그 자리에 핀
+  const hjAppUrl = (scheme, pkg, q, fb) => /Android/i.test(navigator.userAgent)
+    ? `intent://${q}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=${pkg};${fb ? `S.browser_fallback_url=${encodeURIComponent(fb)};` : ''}end` : `${scheme}://${q}`;
+  function hjPlcApps(p) {
+    if (!p.q || p.q === '누른 곳' || !finite(+p.lat) || !finite(+p.lng)) return '';
+    const E = encodeURIComponent, at = `${(+p.lat).toFixed(6)},${(+p.lng).toFixed(6)}`, shop = !p.addrOnly, ap = 'appname=io.github.kjselfstudio';
+    const area = (p.jib || p.road || '').split(/\s+/).slice(0, 2).join(' ');
+    const kk = shop && p.kid ? hjAppUrl('kakaomap', 'net.daum.android.map', `place?id=${E(p.kid)}`, `https://place.map.kakao.com/${E(p.kid)}`)
+      : hjAppUrl('kakaomap', 'net.daum.android.map', shop ? `search?q=${E(p.q)}&p=${at}` : `look?p=${at}`);
+    const nv = hjAppUrl('nmap', 'com.nhn.android.nmap', shop ? `search?query=${E((p.q + ' ' + area).trim())}&${ap}` : `place?lat=${(+p.lat).toFixed(6)}&lng=${(+p.lng).toFixed(6)}&name=${E(p.q)}&${ap}`);
+    return `<a class="hj-plk kk" href="${esc(kk)}" title="카카오맵 앱에서 보기">카카오앱</a><a class="hj-plk nv" href="${esc(nv)}" title="네이버지도 앱에서 보기">네이버앱</a>`;
+  }
   function hjPlcHtml(p, wait) {
     const me = hj.pos || hj.fix, km = me ? kmBetween(me.lat, me.lng, p.lat, p.lng) : null;
     const canVia = !!(hj.r && !hj.arrived && !hj.safe && !hj.picking);
     const cats = p.cats ? p.cats.split('>').map(s => s.trim()).filter(Boolean).join(' › ') : (p.cat || '');
     const road = p.road || '', jib = p.jib && p.jib !== road ? p.jib : '';
     const meta = [km != null ? `<b>${hjKmTxt(km)}</b>` : '', esc(cats), wait ? '정보 찾는 중…' : ''].filter(Boolean).join(' · ');
-    return `<div class="hj-pbh"><i class="hj-lpi">${HJ_LPPIN}</i><b>${esc(p.q || '누른 곳')}</b><button type="button" class="hj-pbx" data-hjb="plcx" aria-label="닫기">✕</button></div>`
+    return `<div class="hj-pbh"><i class="hj-lpi">${HJ_LPPIN}</i><b>${esc(p.q || '누른 곳')}</b>${hjPlcApps(p)}<button type="button" class="hj-pbx" data-hjb="plcx" aria-label="닫기">✕</button></div>`
       + (meta ? `<div class="hj-pbm">${meta}</div>` : '')
       + (road && road !== p.q ? `<div class="hj-plca">${esc(road)}</div>` : '') + (jib && jib !== p.q ? `<div class="hj-plca">지번 ${esc(jib)}</div>` : '')
       + (p.tel ? `<a class="hj-plct" href="tel:${esc(p.tel.replace(/[^\d+]/g, ''))}">전화 ${esc(p.tel)}</a>` : '')
@@ -17954,7 +17968,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-298'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-299'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
