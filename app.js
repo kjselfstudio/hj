@@ -11648,7 +11648,7 @@
       hj.kkF = hj.sky && hj.pl ? 2 : 1; hj.kkRz = false; hj.kkRzAt = 0; hj.kkUr = null; hj.mbC = null; // (1210-287) 가벼운 판은 지도를 만들 때 정함
       if (hj.sky) { const k = document.createElement('div'); k.className = 'hj-kkr' + (hj.kkF > 1 ? ' f2' : ''); box.appendChild(k); hj.kkr = k; hjKkBox(); box = k; hj.skyAt = Date.now(); } // skyAt: 처음 5초는 빈칸 기록 안 함 (사진 받는 중)
       hj.map = new K.Map(box, { center: new K.LatLng(c.lat, c.lng), level: 3 });
-      if (hj.sky) { hj.map.setMapTypeId(K.MapTypeId.SKYVIEW); hjKkDragInit(); for (const ev of ['zoom_changed', 'dragend']) K.event.addListener(hj.map, ev, () => setTimeout(() => hjSkyLbl(true), 50)); } // 확대·옮기면 이름표 바로 다시 // 위성사진만 (상호·도로 이름 층 없음)
+      if (hj.sky) { hj.map.setMapTypeId(K.MapTypeId.SKYVIEW); hjKkDragInit(); for (const ev of ['zoom_changed', 'dragend']) K.event.addListener(hj.map, ev, () => setTimeout(() => hjSkyLbl(true), 50)); K.event.addListener(hj.map, 'zoom_changed', () => hjKkLayFix()); } // 확대·옮기면 이름표 바로 다시 // 위성사진만 (상호·도로 이름 층 없음)
       K.event.addListener(hj.map, 'dragstart', hjFollowOff);
       K.event.addListener(hj.map, 'zoom_start', () => { if (hj.zoomMe) return; hjFollowOff(); });
       // 📱 세로 ↔ 가로로 돌리면: 카카오 지도는 스스로 크기를 안 맞춰서 (오픈지도는 알아서 함) 판 크기·지도 다시 맞추고 차 자리로
@@ -11671,7 +11671,7 @@
   const hjResize = () => {
     try {
       if (hj.eng === 'ml' && hj.ml) hj.ml.resize();
-      else if (hj.eng === 'kk' && hj.map) { const c = hj.map.getCenter(); hjKkBox(); hj.map.relayout(); hj.map.setCenter(c); hj.kkA = null; } // 판이 커지거나 작아져도 지도 가운데는 그대로
+      else if (hj.eng === 'kk' && hj.map) { const c = hj.map.getCenter(); hjKkOldOff(); hjKkBox(); hj.map.relayout(); hj.map.setCenter(c); hj.kkA = null; } // 판이 커지거나 작아져도 지도 가운데는 그대로
     } catch {}
   };
   // ---------- 🗺 빙구네비 지도 고르기 (설정): ml 새 지도(기본) · kk 카카오맵(북쪽 위) · sky 🛰 카카오 스카이뷰(진행 방향 위, 실험) (2026-12-09) ----------
@@ -11690,6 +11690,7 @@
   //   카카오 지도는 1px 단위로만 옮겨져서 매 화면 setCenter 하면 차가 좌우로 떨림 →
   //   지도 가운데는 40px 넘게 어긋날 때만 정수 px로 옮기고, 나머지(소수점까지)는 판을 CSS로 밀어 맞춤 · 차는 화면에 고정된 그림
   const HJ_KKM = 64;
+  const HJ_KKH = [0.5, -0.5];
   // (1210-287) 판 배율 = 확대 이어 주기(kkS · 평소 1) × 가벼운 판(kkF · 2면 한 단계 넓은 사진을 절반 크기 판에 받아 2배로 늘림)
   const hjKkZ = () => (hj.kkS || 1) * (hj.kkF || 1);
   const hjKkE = () => (hj.kkF || 1) > 1 ? 1 : 0; // 가벼운 판: 카카오 단계를 하나 넓게
@@ -11737,6 +11738,9 @@
     // 이름표·핀을 바로 세우는 각도: 가볍게 그리기면 1°마다만 바꿈 (바꿀 때마다 판 안 전체의 모양 계산이 다시 돌아서)
     const ur = hj.lite ? Math.round(hj.kkRot || 0) + 'deg' : (hj.kkRot || 0).toFixed(2) + 'deg';
     if (hj.kkUr !== ur) { hj.kkUr = ur; k.style.setProperty('--hjur', ur); }
+    // (1210-290) 판을 키워도(단계 사이 1~2.1배 · 가벼운 판 2배) 핀·이름표·경로선 굵기는 화면에서 같은 크기로: 배율의 거꾸로를 CSS 값으로 (1.5%마다만 바꿈)
+    const kq = Math.round(Math.log(hj.kkS || 1) / 0.015), ps = F + ':' + kq;
+    if (hj.kkPs !== ps) { hj.kkPs = ps; const ks = Math.exp(-kq * 0.015); k.style.setProperty('--hjks', ks.toFixed(4)); k.style.setProperty('--hjps', (ks / F).toFixed(4)); }
     // 돌아갔거나 판을 키운 동안은 카카오 끌기·확대를 막고 빙구네비가 직접 (방향·배율이 엉킴) · ＋/－ 버튼은 됨
     const lock = F > 1 || Math.abs((((hj.kkRot || 0) % 360) + 360) % 360) > 0.5 || Math.abs((hj.kkS || 1) - 1) > 0.01;
     if (lock !== hj.kkLock) { hj.kkLock = lock; try { hj.map.setDraggable(!lock); hj.map.setZoomable(!lock); } catch {} }
@@ -11746,7 +11750,16 @@
     const K = window.kakao.maps, m = hj.map, pr = m.getProjection(), c = m.getCenter(), lv = m.getLevel(), A = hj.kkA;
     if (A && A.lv === lv && A.cl === c.getLat() && A.cn === c.getLng()) return A;
     const a = pr.containerPointFromCoords(c), e = pr.containerPointFromCoords(new K.LatLng(c.getLat(), c.getLng() + 0.05)), n = pr.containerPointFromCoords(new K.LatLng(c.getLat() + 0.05, c.getLng()));
-    return hj.kkA = { lv, cl: c.getLat(), cn: c.getLng(), la: c.getLat(), ln: c.getLng(), x: a.x, y: a.y, j: [(e.x - a.x) / 0.05, (n.x - a.x) / 0.05, (e.y - a.y) / 0.05, (n.y - a.y) / 0.05] };
+    const j = [(e.x - a.x) / 0.05, (n.x - a.x) / 0.05, (e.y - a.y) / 0.05, (n.y - a.y) / 0.05];
+    // (1210-290) 기준점을 소수점까지: 카카오는 정수 px만 알려 줘서 최대 0.5px 틀렸고, 판을 2~4배로 늘리니 단계가 바뀔 때마다 사진이 2~3px 튀었음
+    //   → 1px 안에서 조금씩 옮긴 20곳을 물어 평균 (반올림이 서로 지워져 0.03px 안)
+    let ax = a.x, ay = a.y;
+    if (hj.sky && j[0] && j[3]) {
+      let sx = 0, sy = 0; const N = 20;
+      for (let i = 0; i < N; i++) { const d = (i + 0.5) / N - 0.5, q = pr.containerPointFromCoords(new K.LatLng(c.getLat() + d / j[3], c.getLng() + d / j[0])); sx += q.x - d; sy += q.y - d; }
+      ax = sx / N + HJ_KKH[0]; ay = sy / N + HJ_KKH[1]; // 카카오는 반올림이 아니라 한쪽으로 잘라 알려 줌 → 평균이 0.5씩 치우침 (사진 조각으로 재서 확인: 가로 +0.5 · 세로 −0.5)
+    }
+    return hj.kkA = { lv, cl: c.getLat(), cn: c.getLng(), la: c.getLat(), ln: c.getLng(), x: ax, y: ay, j };
   }
   const hjKkXY = (A, lat, lng) => { const dn = lng - A.ln, dl = lat - A.la; return { x: A.x + A.j[0] * dn + A.j[1] * dl, y: A.y + A.j[2] * dn + A.j[3] * dl }; };
   // 🧭 경로 고르기: 카카오는 2배 단계라 경로를 맞추면 빈 곳이 많이 남음 → 남은 만큼(1.9배까지) 판을 키우고 빈 곳 가운데로 밀어 꽉 차게
@@ -11788,14 +11801,71 @@
     hj.kkS = Math.exp(Math.log(A.a) + (Math.log(A.b) - Math.log(A.a)) * e);
     if (k >= 1) { hjKkZoomEnd(); hj.kkS = 1; }
   }
+  // (1210-290) 카카오 단계를 바꾸는 순간: 카카오는 옛 사진을 바로 지우고 새 사진을 받아서, 그 사이 바탕이 번쩍 보였음
+  //   → 바꾸기 직전 사진 조각을 그대로 베껴 판 맨 밑에 깔아 두고(새 단계 크기에 맞춰 2배·절반), 새 사진이 다 오면 치움
+  function hjKkOldOff() { const o = hj.kkOld; if (!o) return; hj.kkOld = null; clearInterval(o.iv); try { o.el.remove(); } catch {} hjKkLayFix(); }
+  //   카카오도 옛 단계 사진을 1초쯤 밑에 남겨 두는데 크기를 안 맞춰서(2배 틀린 채) 새 사진이 오기 전에 비쳐 보임 → 깔아 둔 동안은 그 층을 숨김
+  function hjKkLayFix() {
+    if (!hj.kkr || !hj.map) return;
+    try {
+      const lv = hj.map.getLevel(), seen = new Set();
+      for (const im of hj.kkr.querySelectorAll('img')) {
+        const L = im.parentElement; if (seen.has(L) || im.closest('.hj-kkold')) continue;
+        const m = /\/L(\d+)\/\d+\/\d+\./.exec(im.src); if (!m) continue; seen.add(L);
+        const v = hj.kkOld && +m[1] !== lv ? 'hidden' : ''; if (L.style.visibility !== v) L.style.visibility = v;
+      }
+    } catch {}
+  }
+  function hjKkOldTf() { const o = hj.kkOld; if (o) o.el.style.transform = `translate(${o.tx.toFixed(2)}px,${o.ty.toFixed(2)}px) scale(${o.f})`; }
+  const hjKkTiles = () => hj.kkr ? [...hj.kkr.querySelectorAll('img')].filter(im => /\/L\d+\/\d+\/\d+\./.test(im.src) && !im.closest('.hj-kkold') && im.parentElement.style.display !== 'none') : [];
+  function hjKkLvSet(lv) {
+    const m = hj.map, k = hj.kkr, cur = m.getLevel(); if (lv === cur) return;
+    let A0 = null, el = null;
+    try {
+      const ti = hjKkTiles().filter(im => im.complete && im.naturalWidth);
+      if (k && ti.length) {
+        A0 = hjKkAnc();
+        const lay = [...new Set(ti.map(im => im.parentElement))];
+        el = document.createElement('div'); el.className = 'hj-kkold';
+        for (const L of lay) { const pan = L.parentElement, w = document.createElement('div'); w.style.cssText = pan.style.cssText; w.appendChild(L.cloneNode(true)); el.appendChild(w); }
+      }
+    } catch { el = null; }
+    hjKkOldOff();
+    hj.zoomMe = true; m.setLevel(lv); clearTimeout(hj.zoomMeT); hj.zoomMeT = setTimeout(() => { hj.zoomMe = false; }, 400);
+    if (!el || !A0) return;
+    try {
+      hj.kkA = null; const A1 = hjKkAnc(), f = 2 ** (cur - lv), p = hjKkXY(A1, A0.la, A0.ln); // 옛 판의 점 q → 새 판: p + f·(q − 옛 기준점)
+      const o = hj.kkOld = { el, f, tx: p.x - f * A0.x, ty: p.y - f * A0.y, t0: performance.now(), iv: 0 };
+      hjKkOldTf(); k.insertBefore(el, k.firstChild); hjKkLayFix();
+      o.iv = setInterval(() => { // 새 사진이 다 왔으면(또는 4초) 치움
+        const ti = hjKkTiles().filter(im => im.parentElement.style.visibility !== 'hidden'), age = performance.now() - o.t0; hjKkLayFix();
+        if (hj.kkOld !== o || age > 4000 || (age > 150 && ti.length >= 4 && ti.every(im => im.complete))) { if (hj.kkOld === o) setTimeout(() => { if (hj.kkOld === o) hjKkOldOff(); }, 80); clearInterval(o.iv); }
+      }, 100);
+    } catch { hjKkOldOff(); }
+  }
   // 🛰 한 화면: 판 돌리기, 지도 가운데(차가 화면 아래 22%에 오게), 화면에 고정된 차
   function hjKkFrame(lat, lng, hd, mb) {
     const K = window.kakao.maps, { b, W, H } = hjMb();
     const fol = hj.follow && !hj.picking && !(hj.find && hj.find.list.length);
     if (fol) {
-      const lo = hjKkE(), lv = Math.max(1, Math.min(12 + lo, hjKkLv() - hj.zoffK + lo));
-      if (lv !== hj.lvl) { const first = !hj.lvl; hj.lvl = lv; if (first) { hj.zoomMe = true; hj.map.setLevel(lv); setTimeout(() => { hj.zoomMe = false; }, 400); } else hjKkZoom(lv, hj.kkZms || 1500); hj.kkZms = 0; } // 속도 따라 바뀔 땐 천천히 (2026-12-10: 0.6초 → 1.5초)
-    }
+      // (1210-290) 속도 따라 확대·축소를 단계 없이: 소수 단계(hjLvGlide)를 화면마다 받아, 카카오 단계는 그보다 넓은 정수로 두고 모자란 만큼 판을 키움(1~2.1배)
+      //   예전엔 30·60·100km에서 한 단계(2배)씩 1.5초에 바뀌어, 급가속하면 세 번 끊겨 보였음
+      const lo = hjKkE();
+      if (!hj.zgOn || !hj.lvl) { // 따라가기를 (다시) 시작: 바로 그 배율로 (처음·내 위치 버튼) / 보던 배율에서 빨리 이어서 (그 밖)
+        hjKkZoomEnd(); hj.zgW = null;
+        hj.zg = hj.lvl ? { x: hj.map.getLevel() - lo - Math.log2(hj.kkS || 1) + hjZoEff(), v: 0, t: performance.now() } : null;
+        if (hj.lvl) hj.zgFast = performance.now() + 1500;
+        hj.zgOn = true; hj.lvl = 1;
+      }
+      const Lv = Math.max(1, Math.min(12, hjLvGlide() - hjZoEff()));
+      let c = hj.map.getLevel() - lo;
+      const zs = hj.zg, still = !!(zs && !zs.v && zs.x === hj.zgW); // 다 따라가서 멈춘 배율
+      if (Lv > c + 1e-6 || Lv < c - 1.07 || (still && Lv < c - 0.999)) { // 넓은 쪽은 바로, 가까운 쪽은 조금 넘어서야 단계를 바꿈 (경계에서 왔다 갔다 하지 않게)
+        c = Math.max(1, Math.ceil(Lv - 1e-6));
+        hjKkLvSet(c + lo);
+      }
+      hj.kkS = 2 ** (c - Lv); hj.kkSA = null; hj.kkZms = 0;
+    } else hj.zgOn = false;
     hjKkZoomStep(); // 경로 고르기: 경로가 꽉 차게 키운 배율(hjPickFill)은 손대기 전까지 그대로
     const th = fol && hj.up ? mb : hj.up && !hj.picking && !(hj.find && hj.find.list.length) ? (hj.kkRot || 0) : 0; // 손으로 끄는 동안은 지금 방향 그대로 (15초 뒤 다시 따라가기)
     const cur = hj.kkRot || 0, dd = ((th - cur) % 360 + 540) % 360 - 180; hj.kkRot = Math.abs(dd) < 0.05 ? cur : cur + dd;
@@ -11814,6 +11884,7 @@
           //   (전에는 판이 수백 px 밀려 위성 사진 밖 까만 모서리가 잠깐씩 보였음 · 서 있을 때 위치가 튈 때)
           if (Math.abs(sx - rx) > 3 || Math.abs(sy - ry) > 3) { sx = rx; sy = ry; hj.kkA = null; }
           const c = hj.map.getCenter(); A.cl = c.getLat(); A.cn = c.getLng(); A.x -= sx; A.y -= sy; P.x -= sx; P.y -= sy; ox -= sx; oy -= sy;
+          if (hj.kkOld) { hj.kkOld.tx -= sx; hj.kkOld.ty -= sy; hjKkOldTf(); }
         } catch {}
       }
       // 판을 여유(HJ_KKM)보다 더 밀지 않음: 더 밀면 돌린 판 모서리가 화면에 드러남 (차가 몇 px 어긋나는 게 까만 모서리보다 나음)
@@ -11910,8 +11981,9 @@
       hjPinRm(hj.lpMk); hjPinRm(hj.rvMk); hj.lpMk = hj.rvMk = null;
       // 2) 지도 없애기
       if (hj.ml) { try { hj.ml.remove(); } catch {} hj.ml = null; }
+      hjKkOldOff();
       const box = hj.el.querySelector('.hj-map'); box.innerHTML = ''; box.className = 'hj-map'; box.removeAttribute('style');
-      Object.assign(hj, { map: null, kkr: null, kkA: null, kkD: '', kkT: null, kkS: 1, kkSA: null, kkRot: 0, kkLock: false, lvl: 0, zd: null, mapP: null, sky: false, eng: '', dp: null, mbT: null, kkF: 1, kkRz: false, kkRzAt: 0, kkUr: null, mbC: null });
+      Object.assign(hj, { map: null, kkr: null, kkA: null, kkD: '', kkT: null, kkS: 1, kkSA: null, kkRot: 0, kkLock: false, lvl: 0, zd: null, mapP: null, sky: false, eng: '', dp: null, mbT: null, kkF: 1, kkRz: false, kkRzAt: 0, kkUr: null, mbC: null, zg: null, zgW: null, zgOn: false, zoA: null, kkPs: null });
       hj.el.classList.remove('sky');
       // 3) 새 지도
       await hjMapReady();
@@ -12055,6 +12127,37 @@
     return hj.kLv;
   }
   function hjZo() { return hj.zoffK; } // ＋/－ 단계: 오픈지도·스카이뷰 같이 (2026-12-10)
+  // (1210-290) 🔍 단계 없는 자동 확대 (스카이뷰 · 오픈지도 같이)
+  //   바라는 단계: 20km 아래 1 · 30km마다 한 단계 · 110km 넘으면 4 (소수로: 50km = 2.0, 65km = 2.5) · 최근 3초 속도
+  //   화면은 그 값을 천천히 따라감: 천천히 시작해 천천히 멈추고, 축소는 1초에 0.4단계 · 확대는 0.28단계보다 빠르지 않게
+  //   → 0→100km 급가속이면 9초쯤, 100→0 급감속이면 12초쯤에 걸쳐 끊김 없이 이어짐. 멈춰 있으면 천천히 가장 가깝게
+  function hjLvWant() {
+    const now = Date.now(), rec = hj.spd.filter(x => now - x.t < 3000);
+    const v = hj.dr ? hj.dr.v : rec.length ? rec.reduce((a, x) => a + x.v, 0) / rec.length : 0;
+    return Math.max(1, Math.min(4, 1 + (v - 20) / 30));
+  }
+  function hjLvGlide() {
+    const t = performance.now(), w = hjLvWant();
+    // 속도가 조금씩 오르내리는 것(0.12단계 ≈ 3.6km)은 따라가지 않음 (화면이 계속 숨 쉬듯 움직이지 않게)
+    if (hj.zgW == null || Math.abs(w - hj.zgW) > 0.12 || ((w === 1 || w === 4) && w !== hj.zgW)) hj.zgW = w;
+    const want = hj.zgW, S = hj.zg;
+    if (!S) return (hj.zg = { x: want, v: 0, t }).x;
+    const dt = Math.min(0.1, Math.max(0, (t - S.t) / 1000)); S.t = t;
+    if (!dt || (S.x === want && !S.v)) return S.x;
+    const fast = t < (hj.zgFast || 0), out = want > S.x, T = fast ? 0.4 : out ? 2.4 : 3.4, vmax = fast ? 12 : out ? 0.4 : 0.28;
+    // 부드럽게 따라가기 (속도까지 이어지는 감쇠: 목표가 바뀌어도 움직임이 꺾이지 않음)
+    const om = 2 / T, k = om * dt, ex = 1 / (1 + k + 0.48 * k * k + 0.235 * k * k * k);
+    const ch = Math.max(-vmax * T, Math.min(vmax * T, S.x - want)), tg = S.x - ch, tmp = (S.v + om * ch) * dt;
+    S.v = (S.v - om * tmp) * ex; let x = tg + (ch + tmp) * ex;
+    if ((want - S.x > 0) === (x > want) || Math.abs(x - want) < 0.002 && Math.abs(S.v) < 0.01) { x = want; S.v = 0; }
+    return (S.x = x);
+  }
+  // ＋/－ 버튼으로 바꾼 단계는 0.3초 동안 이어서
+  function hjZoEff() {
+    const A = hj.zoA, n = hj.zoffK; if (!A || A.to !== n) return n;
+    const k = Math.min(1, (performance.now() - A.t0) / A.d); if (k >= 1) { hj.zoA = null; return n; }
+    return A.from + (n - A.from) * k * k * (3 - 2 * k);
+  }
   // 오픈지도도 스카이뷰와 같은 축척 (2026-12-10): 카카오 1단계 = 줌 19 · 2 = 18 · 3 = 17 · 4 = 16 (같은 단계 · 같은 ＋/－)
   //   바뀔 때는 hjFrame이 0.9초쯤에 걸쳐 부드럽게 따라감
   function hjZoomWant() {
@@ -12071,7 +12174,7 @@
       } else if (!hj.mlCar._map) hj.mlCar.addTo(m);
       const inner = hj.mlCar.getElement().firstChild; inner.classList.toggle('dr', !!hj.dr); inner.classList.toggle('off', !!p.off && !p.pre);
       hjAniTo(force);
-      if (force && hj.follow) { hj.zd = hjZoomWant(); hj.zA = null; hjFrame(); }
+      if (force && hj.follow) { hj.zg = null; hj.zgW = null; hjFrame(); } // 바로 그 배율로 (내 위치 버튼 등)
       else if (!hj.raf) hj.raf = requestAnimationFrame(hjFrame);
       return;
     }
@@ -12099,7 +12202,7 @@
     const now = performance.now(), A = hj.ani, r = hj.r;
     const onR = !!(r && !p.off && !hj.safe && !hj.picking && !hj.dr);
     const gap = A && A.t0 ? Math.min(1500, Math.max(500, now - A.t0)) : 1000;
-    if (force || !hj.dp) hj.dp = { lat: p.lat, lng: p.lng, hd: p.hd || 0, s: onR ? hj.s : null, r: onR ? r : null, t: now };
+    if (force || !hj.dp) { hj.dp = { lat: p.lat, lng: p.lng, hd: p.hd || 0, s: onR ? hj.s : null, r: onR ? r : null, t: now }; hj.ldD = null; }
     const d = hj.dp;
     let s0 = onR && d.r === r && d.s != null ? d.s : null, s1 = onR ? hj.s : null;
     if (s0 != null && (s1 - s0 > 500 || s1 - s0 < -80)) s0 = null; // 너무 멀면 직선으로 바로
@@ -12115,7 +12218,10 @@
     const A = hj.ani, now = performance.now(), k = A.dur ? Math.min(1, (now - A.t0) / A.dur) : 1;
     let lat, lng, want = A.hd1, s = null, sv = null;
     // 🚗 경로 위면 차를 경로선을 따라 5m 앞에 + GPS가 늦게 오는 만큼(약 0.6초 거리, 25m까지) 앞에 그림. 멈춰 있으면 5m만
-    const ahead = v => 5 + (!hj.still && v > 8 ? Math.min(25, v / 3.6 * 0.6) : 0);
+    const aheadW = v => 5 + (!hj.still && v > 8 ? Math.min(25, v / 3.6 * 0.6) : 0);
+    // (1210-290) 앞당기는 거리는 그대로, 바뀔 때만 0.7초에 걸쳐 이어서: 예전엔 위치를 받을 때마다(1초) 새 속도에 맞춰 한 장에 툭 바뀌어
+    //   가속·감속 중에 1초마다 지도가 1~2m씩 튀었음 (시속 10km 차이 = 1.7m)
+    const ahead = v => { const w = aheadW(v); let L = hj.ldD; if (L == null || now - (hj.ldT || 0) > 3000) L = w; else L += (w - L) * (1 - Math.exp(-Math.min(120, now - hj.ldT) / 700)); hj.ldD = L; hj.ldT = now; return L; };
     const hdL = v => Math.max(12, Math.min(40, v / 3.6 * 1.2)); // 방향을 볼 구간: 약 1.2초 갈 거리 (12~40m)
     if (A.r && A.r === hj.r && A.s0 != null) {
       s = A.s0 + (A.s1 - A.s0) * k;
@@ -12150,11 +12256,9 @@
     if (skyF) { hjKkFrame(lat, lng, hd, mb); if (!document.hidden) hj.raf = requestAnimationFrame(hjFrame); return; }
     hj.mlCar.setLngLat([lng, lat]); hj.mlCar.setRotation(hd);
     if (hj.follow && !hj.hand && !hj.picking && !(hj.find && hj.find.list.length)) {
-      const m = hj.ml, z = hjZoomWant();
-      // (2026-12-10) 스카이뷰처럼 1.5초 동안 천천히 시작해서 천천히 멈춤 (＋/－ 버튼은 0.3초)
-      if (hj.zd == null) hj.zd = z;
-      let Z = hj.zA; if (!Z || Z.to !== z) { Z = hj.zA = { from: hj.zd, to: z, t0: now, d: hj.zAniMs || 1500 }; hj.zAniMs = 0; }
-      const zk = Math.min(1, (now - Z.t0) / Z.d); hj.zd = Z.from + (Z.to - Z.from) * (zk < 0.5 ? 4 * zk ** 3 : 1 - (-2 * zk + 2) ** 3 / 2);
+      const m = hj.ml;
+      // (1210-290) 스카이뷰와 같이 단계 없이: 속도를 천천히 따라가는 소수 단계 그대로 (＋/－ 버튼은 0.3초)
+      hj.zd = Math.max(11, Math.min(19.5, 20 - hjLvGlide() + hjZoEff())); hj.zA = null; hj.zAniMs = 0;
       const H = m.getContainer().clientHeight || 600;
       try { m.easeTo({ center: [lng, lat], bearing: hj.up ? mb : 0, pitch: hj.up ? hj.tilt : 0, zoom: hj.zd, offset: [0, hj.up ? Math.round(H * 0.2) : 0], duration: 0 }); } catch {}
     }
@@ -12370,13 +12474,14 @@
   // ---------- ＋/－ 한 단계씩 (자동 확대 위에 더함, 다음에도 기억) · 가운데 숫자를 누르면 자동(0) ----------
   function hjZoomStep(d) {
     const n = d ? Math.max(-4, Math.min(3, hjZo() + d)) : 0;
+    if (n !== hj.zoffK) hj.zoA = { from: hjZoEff(), to: n, t0: performance.now(), d: 300 }; // 따라가는 중이면 0.3초 동안 이어서
     hj.zoffK = n; store.set('hj.zoffK', String(n));
     if (!hj.follow) { // 손으로 움직이던 지도는 지금 지도만 한 단계
       if (hj.eng === 'ml' && hj.ml && d) { try { hj.ml.easeTo({ zoom: hj.ml.getZoom() + d, duration: 250 }); } catch {} }
       else if (hj.eng === 'kk' && hj.map && d && hj.sky) hjKkZoom((hj.kkSA && hj.kkSA.lv != null ? hj.kkSA.lv : hj.map.getLevel()) - d);
       else if (hj.eng === 'kk' && hj.map && d) { hj.zoomMe = true; hj.map.setLevel(Math.max(1, hj.map.getLevel() - d)); setTimeout(() => { hj.zoomMe = false; }, 400); }
-    } else if (hj.eng === 'ml') hj.zAniMs = 300; // 오픈지도 버튼도 0.3초 부드럽게
-    else if (hj.eng === 'kk' && hj.sky) { hj.lvl = -1; hj.kkZms = 300; hjCam(true); } // 🛰 버튼은 빨리(0.3초) 부드럽게
+    } else if ((hj.eng === 'ml' || (hj.eng === 'kk' && hj.sky)) && !hj.raf) hj.raf = requestAnimationFrame(hjFrame); // 버튼은 0.3초 동안 이어서 (hjZoEff)
+    else if (hj.eng === 'ml' || (hj.eng === 'kk' && hj.sky)) { /* 화면이 돌고 있으면 그대로 따라감 */ }
     else if (hj.eng === 'kk') { hj.lvl = 0; hjCam(true); }
     hjMsg(n ? `🔍 ${n > 0 ? n + '단계 가깝게' : -n + '단계 넓게'}` : '🔍 자동 확대', 1200);
     hjPaint();
@@ -17467,7 +17572,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-289'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-290'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

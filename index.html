@@ -1985,15 +1985,24 @@
   .hj-kkr { position: absolute; transform-origin: 50% 50%; will-change: transform; }
   /* (1210-289) 스카이뷰: 사진 조각이 오기 전에 비치는 뒤 바탕을 카카오 기본(밝은 격자 그림) 대신 위성사진과 비슷한 어두운 색으로 */
   /*   skybg: 스카이뷰를 만들기 시작할 때부터 붙음 (지도를 다시 만드는 동안에도 밝은 바탕이 번쩍이지 않게) */
-  #hjNav.skybg .hj-map, #hjNav.sky .hj-map { background: #2b332b; }
+  #hjNav.skybg, #hjNav.sky, #hjNav.skybg .hj-map, #hjNav.sky .hj-map { background: #2b332b; }
+  .hj-kkold { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; pointer-events: none; } /* 단계 바꿀 때 밑에 깔아 두는 옛 사진 */
   #hjNav.skybg .hj-kkr, #hjNav.sky .hj-kkr { background: #2b332b !important; }
   /* (1210-287) 설정 '가볍게 그리기' (html.hjLt): 목록 버튼의 흐림 효과 뺌 (뒤 지도가 움직일 때마다 다시 흐리게 계산함) · 안내 화면이 덮는 동안 뒤 홈 배경은 그리지 않고 움직임도 멈춤 */
   html.hjLt .hj-poi button { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(16,38,63,.66); }
   html.hjLt.hjOn #bg { visibility: hidden; }
   html.hjLt.hjOn #bg, html.hjLt.hjOn #bg * { animation-play-state: paused !important; }
   /* 설정 '스카이뷰 판 가볍게' (.hj-kkr.f2): 판을 2배로 늘려 보여 주니 판 위 표시는 절반으로 줄여 같은 크기로 */
-  .hj-kkr.f2 .hj-pm, .hj-kkr.f2 .hj-qpm, .hj-kkr.f2 .hj-fpm, .hj-kkr.f2 .hj-mycm, .hj-kkr.f2 .hj-lpm, .hj-kkr.f2 .hj-flag, .hj-kkr.f2 .hj-incm, .hj-kkr.f2 .hj-sl, .hj-kkr.f2 .hj-um { scale: .5; }
-  .hj-kkr.f2 .hj-sigm { scale: .5; transform-origin: 50% 100%; } /* 돌리기는 화면마다 조금씩 (hjKkFrame) */
+  /*   (1210-290) 배율이 화면마다 달라질 수 있어 고정 .5 대신 값으로: --hjps = 1 ÷ (판 전체 배율), --hjks = 1 ÷ (단계 사이 배율) */
+  .hj-kkr .hj-pm, .hj-kkr .hj-qpm, .hj-kkr .hj-fpm, .hj-kkr .hj-mycm, .hj-kkr .hj-lpm, .hj-kkr .hj-flag, .hj-kkr .hj-incm, .hj-kkr .hj-sl, .hj-kkr .hj-um { scale: var(--hjps, 1); }
+  .hj-kkr .hj-sigm { scale: var(--hjps, 1); transform-origin: 50% 100%; }
+  /*   경로선 굵기도 같이 (카카오가 선에 적어 둔 굵기를 찾아 배율만큼 가늘게): 예전 판 11·7·4 · 가벼운 판 5.5·3.5·2 */
+  .hj-kkr svg path[style*="stroke-width: 11px"] { stroke-width: calc(11px * var(--hjks, 1)) !important; }
+  .hj-kkr svg path[style*="stroke-width: 7px"] { stroke-width: calc(7px * var(--hjks, 1)) !important; }
+  .hj-kkr svg path[style*="stroke-width: 4px"] { stroke-width: calc(4px * var(--hjks, 1)) !important; }
+  .hj-kkr svg path[style*="stroke-width: 5.5px"] { stroke-width: calc(5.5px * var(--hjks, 1)) !important; }
+  .hj-kkr svg path[style*="stroke-width: 3.5px"] { stroke-width: calc(3.5px * var(--hjks, 1)) !important; }
+  .hj-kkr svg path[style*="stroke-width: 2px"] { stroke-width: calc(2px * var(--hjks, 1)) !important; }
   /* 🛰 스카이뷰: 위 안내창이 위성사진 위에 비쳐 겹치면 헷갈려서 → 화면 맨 위에 꽉 붙은 불투명 띠 (사진은 그 아래부터 보임) · 가로는 자리 그대로 투명만 없앰 (아래 가로 화면 칸) */
   #hjNav.sky .hj-top { left: 0; right: 0; top: 0; border-radius: 0; padding-top: calc(10px + env(safe-area-inset-top)); background: #10263f; box-shadow: 0 2px 10px rgba(0,0,0,.45); }
   .hj-kkr .hj-car { visibility: hidden; } /* 차는 화면에 고정된 그림(.hj-skycar)으로 */
@@ -3109,6 +3118,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-289" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-290" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
