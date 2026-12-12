@@ -7828,32 +7828,44 @@
   // ---------- 💾 설정 저장 · 불러오기: 휴대폰에 기억한 설정·즐겨찾기·최근 검색을 파일 하나로 ----------
   //   다시 받으면 되는 임시 자료(CCTV·충전소 목록, 교통·보호구역 자료, 공휴일, 블박 영상 기록 등)는 빼고.
   //   같은 주소(github.io)를 쓰는 다른 페이지 자료가 섞이지 않게 이 앱이 쓰는 이름만
-  const BK_OK = /^(bb|brf|bus|cctv|ev|food|hj|jam|mag|map|ord|order|st|ta|ui|usr|wx)(\.|$)/;
-  const BK_NO = /^(cctv\.index\.|ev\.region\.|ev\.hit1\.|hj\.zp\.|hj\.zpIdx$|hj\.zpG$|food\.fac\.|food\.rests$|food\.menus$|hol\.|its\.k$|ta\.node$|ta\.stn$|st\.ri$|jam\.par$|bb\.(kept|sent|lock)$|order\.odsayN$|order\.bus$)|\.broken$/;
-  const BK_LB = [['ord.favPlaces', '⭐ 네비 즐겨찾기'], ['ord.recentPlaces', '🕘 최근 검색'], ['cctv.stars', '📹 CCTV 즐겨찾기'], ['map.places', '📍 지도 내 장소'], ['wx.favs.v2', '🌤 날씨 즐겨찾기'], ['ev.favs', '⚡ 충전소 즐겨찾기'], ['food.favs', '🍜 휴게소 즐겨찾기'], ['order.list', '📦 오더']];
+  //   (1210-344) 메모·전광판(etc) · 로또·연금 내 번호(lo) · 축제(fe) · OTT(ot) · 카카오 안내(kn) · 지도 길찾기(mv) · 즐겨찾기 개수(fav) 등 추가. OCR 비밀번호(ocr.pass)는 일부러 안 넣음
+  const BK_OK = /^(bb|brf|bus|cctv|etc|ev|fav|fe|food|hj|jam|kb|kn|lo|mag|map|mv|ord|order|ot|st|ta|ui|usr|wx)(\.|$)/;
+  const BK_NO = /^(cctv\.index\.|ev\.region\.|ev\.hit1\.|hj\.zp\.|hj\.zpIdx$|hj\.zpG$|food\.fac\.|food\.rests$|food\.menus$|hol\.|its\.k$|ta\.node$|ta\.stn$|st\.ri$|jam\.par$|bb\.(kept|sent|lock)$|order\.odsayN$|order\.bus$|hj\.(resume|err|frz)$|lo\.(ds|ll|pl)$|fe\.c$|kb\.c$|ot\.(c|wks)$)|\.broken$/;
+  const BK_LB = [['ord.favPlaces', '⭐ 네비 즐겨찾기'], ['ord.recentPlaces', '🕘 최근 검색'], ['cctv.stars', '📹 CCTV 즐겨찾기'], ['map.places', '📍 지도 내 장소'], ['wx.favs.v2', '🌤 날씨 즐겨찾기'], ['ev.favs', '⚡ 충전소 즐겨찾기'], ['food.favs', '🍜 휴게소 즐겨찾기'], ['order.list', '📦 오더'], ['etc.memo', '📝 메모'], ['lo.myl', '🎱 로또 내 번호'], ['lo.myp', '🎟 연금복권 내 번호'], ['etc.ledSets', '💡 전광판 저장']];
   const bkKeys = () => { let ks = []; try { ks = Object.keys(localStorage); } catch {} return ks.filter(k => BK_OK.test(k) && !BK_NO.test(k)).sort(); };
-  function bkSum(data) { // "⭐ 네비 즐겨찾기 5 · 🕘 최근 검색 12 · … · 설정 48가지"
+  // (1210-344 · 앱 5.4) 앱 쪽 설정: 메모 알람 · 알람 소리 · 오더알림 (웹 저장소에 없어서 앱에 물어봄)
+  const bkApp = () => !!(window.__hjApp && window.__hjApp.bkGet && window.__hjApp.bkPut);
+  const bkPhone = async () => { try { return bkApp() ? await window.__hjApp.bkGet() : null; } catch { return null; } };
+  const bkOld = () => window.__hjApp && !bkApp() ? ' · ⚠ 메모 알람·알람 소리·오더알림은 앱 5.4부터 들어가요' : '';
+  const bkMiss = B => bkApp() && !B.phone ? ' · ⚠ 메모 알람·오더알림 설정은 앱이 답하지 않아 못 넣었어요. 다시 해 보세요' : bkOld();
+  function bkPhSum(ph) {
+    if (!isObj(ph)) return []; const out = [], a = isObj(ph.ma) ? Object.keys(ph.ma).length : 0, h = isArr(ph.hist) ? ph.hist.length : 0;
+    if (a) out.push(`⏰ 메모 알람 ${a}`); if (ph.maCfg) out.push('🔔 알람 소리 설정'); if (ph.oaCfg) out.push('🔔 오더알림 설정'); if (h) out.push(`📨 받은 오더알림 ${h}`);
+    return out;
+  }
+  function bkSum(data, ph) { // "⭐ 네비 즐겨찾기 5 · 🕘 최근 검색 12 · … · 설정 48가지"
     const out = [];
     for (const [k, n] of BK_LB) { if (data[k] == null) continue; let c = 0; try { const v = JSON.parse(data[k]); c = isArr(v) ? v.length : isObj(v) ? Object.keys(v).length : 0; } catch {} if (c) out.push(`${n} ${c}`); }
-    return [...out, `설정 ${Object.keys(data).length}가지`].join(' · ');
+    return [...out, ...bkPhSum(ph), `설정 ${Object.keys(data).length}가지`].join(' · ');
   }
-  function bkFile() {
+  async function bkFile() {
+    const phone = await bkPhone();
     const data = {}; for (const k of bkKeys()) { try { const v = localStorage.getItem(k); if (v != null) data[k] = v; } catch {} }
     const d = new Date(), p = n => String(n).padStart(2, '0'), ymd = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
     const name = `빙구네비-설정-${ymd}.txt`; // .txt: 휴대폰 공유(카톡·드라이브)로 보낼 수 있는 종류 (안은 JSON)
-    return { data, name, file: new File([JSON.stringify({ app: '빙구네비', v: 1, ver: MAP_VER, at: d.getTime(), data })], name, { type: 'text/plain' }) };
+    return { data, phone, name, file: new File([JSON.stringify({ app: '빙구네비', v: phone ? 2 : 1, ver: MAP_VER, at: d.getTime(), data, ...(phone ? { phone } : {}) })], name, { type: 'text/plain' }) };
   }
   const bkMsg = t => { const o = $('#bkOut'); if (o) o.textContent = t; };
   if ($('#bkShare')) $('#bkShare').addEventListener('click', async () => { // 📤 카톡 '나에게'·구글 드라이브 등으로 보내기
-    const B = bkFile();
+    const B = await bkFile();
     if (!(navigator.canShare && navigator.canShare({ files: [B.file] }))) { bkMsg('⚠ 이 휴대폰은 파일 보내기가 안 돼요 · 💾 폰에 저장을 눌러 주세요'); return; }
-    try { await navigator.share({ files: [B.file], title: B.name }); bkMsg(`📤 보냈어요 (${B.name}) · ${bkSum(B.data)}`); }
+    try { await navigator.share({ files: [B.file], title: B.name }); bkMsg(`📤 보냈어요 (${B.name}) · ${bkSum(B.data, B.phone)}${bkMiss(B)}`); }
     catch (e) { bkMsg(e && e.name === 'AbortError' ? '보내기를 그만뒀어요' : '⚠ 보내지 못했어요 · 💾 폰에 저장을 눌러 주세요'); }
   });
-  if ($('#bkDown')) $('#bkDown').addEventListener('click', () => { // 💾 다운로드 폴더에 파일로
-    const B = bkFile(), a = document.createElement('a'); a.href = URL.createObjectURL(B.file); a.download = B.name;
+  if ($('#bkDown')) $('#bkDown').addEventListener('click', async () => { // 💾 다운로드 폴더에 파일로
+    const B = await bkFile(), a = document.createElement('a'); a.href = URL.createObjectURL(B.file); a.download = B.name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    bkMsg(`💾 다운로드 폴더에 저장했어요 (${B.name}) · ${bkSum(B.data)}`);
+    bkMsg(`💾 다운로드 폴더에 저장했어요 (${B.name}) · ${bkSum(B.data, B.phone)}${bkMiss(B)}`);
   });
   if ($('#bkLoad')) $('#bkLoad').addEventListener('click', () => $('#bkPick').click());
   if ($('#bkPick')) $('#bkPick').addEventListener('change', async e => { // 📥 고른 파일을 먼저 보여 주고, 확인하면 덮어쓴 뒤 앱을 새로 엶
@@ -7861,12 +7873,16 @@
     let j = null; try { j = JSON.parse(await f.text()); } catch {}
     if (!j || j.app !== '빙구네비' || !isObj(j.data)) { bkMsg('⚠ 빙구네비 설정 파일이 아니에요'); return; }
     const data = {}; for (const k of Object.keys(j.data)) if (BK_OK.test(k) && !BK_NO.test(k) && typeof j.data[k] === 'string') data[k] = j.data[k];
-    if (!Object.keys(data).length) { bkMsg('⚠ 파일 안에 설정이 없어요'); return; }
+    const ph = isObj(j.phone) ? { ...j.phone } : null; if (ph && data['etc.memo'] == null) delete ph.ma; // 메모 없이 저장한 파일이면 지금 메모 알람은 그대로
+    if (!Object.keys(data).length && !ph) { bkMsg('⚠ 파일 안에 설정이 없어요'); return; }
     const at = finite(j.at) ? new Date(j.at) : null, when = at ? `${at.getMonth() + 1}월 ${at.getDate()}일 ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : '';
-    if (!confirm(`${when ? when + '에 ' : ''}저장한 설정이에요${j.ver ? ` (버전 ${j.ver})` : ''}.\n\n${bkSum(data).replace(/ · /g, '\n')}\n\n지금 폰의 설정·즐겨찾기·최근 검색을 이걸로 바꿀까요?\n(파일에 없는 설정은 그대로 둬요)`)) { bkMsg('불러오기를 그만뒀어요'); return; }
+    if (!confirm(`${when ? when + '에 ' : ''}저장한 설정이에요${j.ver ? ` (버전 ${j.ver})` : ''}.\n\n${bkSum(data, ph).replace(/ · /g, '\n')}${ph ? bkOld().replace(' · ', '\n\n') : ''}\n\n지금 폰의 설정·즐겨찾기·최근 검색을 이걸로 바꿀까요?\n(파일에 없는 설정은 그대로 둬요)`)) { bkMsg('불러오기를 그만뒀어요'); return; }
     let n = 0; for (const k in data) { try { localStorage.setItem(k, data[k]); n++; } catch {} }
-    bkMsg(`📥 ${n}가지를 불러왔어요 · 앱을 새로 열어요…`);
-    setTimeout(() => location.reload(), 900);
+    let bad = ''; // 앱 쪽: 알람을 다시 맞추고 소리·오더알림 설정을 되돌림
+    if (ph && bkApp()) { let r = null; try { r = await window.__hjApp.bkPut(ph); } catch {} if (!r || r.ok === false) bad = '⚠ 메모 알람·오더알림 설정은 못 불러왔어요. 한 번 더 불러와 주세요'; }
+    else if (ph) bad = '⚠ 메모 알람·오더알림 설정은 앱 5.4를 설치한 뒤 다시 불러와 주세요';
+    bkMsg(`📥 ${n}가지를 불러왔어요${bad ? ' · ' + bad : ''} · 앱을 새로 열어요…`);
+    setTimeout(() => location.reload(), bad ? 4000 : 900);
   });
   const toolOut = t => { $('#toolOut').textContent = t; };
   $('#toolIndex').addEventListener('click', async () => {
@@ -18367,7 +18383,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-343'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-344'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
