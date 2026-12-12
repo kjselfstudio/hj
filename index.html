@@ -1307,6 +1307,20 @@
   .oa-im { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 12px; color: var(--muted); }
   .oa-im em { font-style: normal; }
   .oa-im em.slow { color: #e5383b; font-weight: 700; }
+  .oa-setb { position: relative; flex: none; width: 72px; }
+  .oa-dot { position: absolute; top: 4px; right: 5px; width: 10px; height: 10px; border-radius: 50%; background: #e5383b; box-shadow: 0 0 0 2px var(--panel); }
+  .oa-sh { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .oa-sh b { font-size: 15.5px; }
+  .oa-sh .btn { min-height: 34px; padding: 0 12px; font-size: 13.5px; }
+  .oa-lh { flex-wrap: wrap; }
+  .oa-selh b { font-size: 14.5px; }
+  .oa-selh .btn.danger:not(:disabled) { color: #fff; background: #e5383b; border-color: #e5383b; }
+  /* (1210-340) 선택 지우기: 왼쪽 동그라미를 눌러 고름 */
+  .oa-it.pick { position: relative; padding-left: 46px; cursor: pointer; }
+  .oa-it.pick::before { content: ''; position: absolute; left: 13px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%; border: 2px solid var(--muted); box-sizing: border-box; }
+  .oa-it.pick.on { background: color-mix(in srgb, #e5383b 10%, var(--panel2)); }
+  .oa-it.pick.on::before { border-color: #e5383b; background: #e5383b; }
+  .oa-it.pick.on::after { content: ''; position: absolute; left: 20.5px; top: 50%; width: 6px; height: 11px; margin-top: -8px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
   .oa-empty { padding: 22px 12px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.6; border: 1px dashed var(--line); border-radius: 14px; }
   /* (1210-324) OTT 순위 */
   .ot-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
@@ -3281,9 +3295,12 @@
     </div>
     <!-- (1210-339 · 앱 4.9) 오더알림: 오픈마일 매크로(PC 크롬 확장)가 Firebase로 보내는 알림 받기 -->
     <div class="memo" id="oaBox" hidden>
-      <div class="memo-hd"><button class="btn" data-ms="back">← 편의</button><b>오더알림</b><span class="led-hdsp"></span></div>
+      <div class="memo-hd"><button class="btn" data-ms="back">← 편의</button><b>오더알림</b><button class="btn oa-setb" data-oa="set" id="oaSetB">설정<i class="oa-dot" id="oaDot" hidden></i></button></div>
       <div class="led-note" id="oaNeed" hidden>오더알림은 <b>빙구네비 앱 4.9</b>부터 쓸 수 있어요. 새 앱을 설치해 주세요.</div>
       <div id="oaMain">
+        <!-- (1210-340) 설정 창: 상태 · 토큰 · 5단계 크게 · 단계별 소리 · 시험 (오더알림에 들어가면 받은 오더 목록부터) -->
+        <div id="oaSetV" hidden>
+        <div class="oa-sh"><button class="btn" data-oa="setx">← 받은 오더</button><b>오더알림 설정</b></div>
         <div class="oa-st" id="oaSt"></div>
         <div class="oa-tk">
           <div class="oa-tkh"><b>이 휴대폰 토큰</b><small>PC 오픈마일 매크로 › 알림 설정 › ② 휴대폰 토큰 칸에 붙여 넣기 (다른 토큰과 줄을 바꿔 같이 넣어도 돼요)</small></div>
@@ -3293,8 +3310,12 @@
         <div class="oa-ring"><span><b>5단계(배정)는 알람처럼 크게</b><small>메모 알람 소리 설정으로 울려요. 알림을 누르거나 [소리 끄기]로 멈춰요</small></span><button class="ma-sw" data-oa="ring" id="oaRing" role="switch" aria-checked="false" aria-label="5단계 크게 울리기"><i></i></button></div>
         <div class="oa-ch"><span>단계별 소리·진동 설정</span><button data-och="1">1</button><button data-och="2">2</button><button data-och="3">3</button><button data-och="4">4</button><button data-och="5">5</button></div>
         <div class="ms-act"><button class="btn" data-oa="test">시험 알림 (5단계)</button></div>
-        <div class="oa-lh"><b>받은 오더</b><span id="oaN"></span><button class="btn" data-oa="clr" id="oaClr" hidden>기록 지우기</button></div>
+        </div>
+        <div id="oaListV">
+        <div class="oa-lh" id="oaLh"><b>받은 오더</b><span id="oaN"></span><button class="btn" data-oa="sel" id="oaSel" hidden>선택 지우기</button><button class="btn danger" data-oa="clr" id="oaClr" hidden>전체 지우기</button></div>
+        <div class="oa-lh oa-selh" id="oaSelH" hidden><b id="oaSelN">지울 오더를 누르세요</b><span></span><button class="btn" data-oa="selall" id="oaSelAll">모두</button><button class="btn" data-oa="selx">취소</button><button class="btn danger" data-oa="seldel" id="oaSelDel" disabled>지우기</button></div>
         <div id="oaList"></div>
+        </div>
       </div>
       <div class="ms-msg" id="oaMsg" hidden></div>
     </div>
@@ -3857,6 +3878,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-339" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-340" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

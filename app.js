@@ -10930,7 +10930,7 @@
     if (!knAp() || !R || !hj.dest) return;
     const kn = R.kn || {}, o = hj.opt || {}, f = hj.fix || hj.pos;
     if (!f) return;
-    hj.knViaW = R.viaW || null; hj.kg = null; hj.kgImg = null; hj.knNav = true; knSetSend();
+    hj.knViaW = R.viaW || null; hj.kg = null; hj.kgImg = null; hj.knNav = true; hj.knPosAt = 0; hj.knSrc = ''; hj.knHold = false; hj.knGpsAt = 0; knSetSend(); // (1210-340) 새 안내: 카카오 위치가 처음 올 때까지는 휴대폰 GPS
     const v = R.viaW ? R.viaW.map(w => Object.assign(knPt(w, '경유'), w.h ? { h: true } : {})) : (hj.vias || []).map(x => knPt(x, x.q || '경유지'));
     window.__hjApp.knGo({ id: kn.id && Date.now() - R.t < 180000 ? kn.id : '', p: kn.p || KN_P[o.p] || 'rec', a: kn.a != null ? kn.a : o.avoid || '', s: knPt(f, '현재 위치'), g: knPt(hj.dest, hj.dest.q || '목적지'), v, hv: !!(R.viaW && R.viaW.some(w => w.h)), night: hjDarkNow(), mute: !!hj.mute });
   }
@@ -10975,7 +10975,7 @@
     }
     else if (m.st === 'err') { hj.kvBack = null; hj.kvSafeAsk = false; vcToast('카카오내비 화면을 열지 못했어요' + (m.err ? ' (' + String(m.err).slice(0, 40) + ')' : '')); }
   });
-  function knStop() { hj.knNav = false; hj.kg = null; hj.kgImg = null; hj.kgLn = null; hj.kgHp = null; hj.cits = null; hj.knViaW = null; if (knAp()) { window.__hjApp.knStop(); hjKn.on = 0; } }
+  function knStop() { hj.knNav = false; hj.knPosAt = 0; hj.kg = null; hj.kgImg = null; hj.kgLn = null; hj.kgHp = null; hj.cits = null; hj.knViaW = null; if (knAp()) { window.__hjApp.knStop(); hjKn.on = 0; } }
   // (앱 2.3) 카카오가 알려 준 거리(m)를 지금 자리로 (받은 뒤 달린 만큼 뺌)
   const hjKgD = (k, d) => d == null || d < -1e6 ? null : d - (Date.now() - k.at) / 1000 * (hjNowV() || 0) / 3.6;
   // 🍴 고속도로 앞 휴게소 (카카오내비 · 가까운 순): 빙구네비 휴게소 목록 대신 (안내 중 · 앱 2.3)
@@ -12698,7 +12698,7 @@
       return;
     }
     const K = window.kakao && window.kakao.maps; if (!K || !hj.map) return;
-    const pa = hj.r && !p.off && !hj.safe && !hj.picking && !hj.dr ? hjAt(hj.r, Math.min(hj.r.len, hj.s + 5)) : p; // 경로선을 따라 5m 앞
+    const pa = hj.r && !p.off && !hj.safe && !hj.picking && !hj.dr ? hjAt(hj.r, Math.min(hj.r.len, hj.s)) : p; // 경로선 위 그 자리 (1210-340: 5m 앞당김 없앰)
     const ll = new K.LatLng(pa.lat, pa.lng);
     if (!hj.car) {
       const c = document.createElement('div'); c.className = 'hj-car';
@@ -12761,7 +12761,8 @@
     S.push({ t: now, mb, w: want }); while (S.length && now - S[0].t > 10200) S.shift();
     let v1 = v || 0; if (!v1) try { v1 = hjNowV() || 0; } catch {}
     const df = (a, b) => Math.abs(((b - a) % 360 + 540) % 360 - 180), kmh = Math.round(v1);
-    if (hj.lagM != null && Math.abs(hj.lagM) > 30) hjMvLog('lag', `차 그림이 카카오 위치보다 ${Math.round(Math.abs(hj.lagM))}m ${hj.lagM > 0 ? '뒤' : '앞'} · ${kmh}km/h`);
+    // (1210-340) 이어 그리는 동안은 늘 조금 뒤(최대 위치 간격 1.5초 거리)라 그보다 많이 뒤일 때만
+    if (hj.lagM != null && Math.abs(hj.lagM) > Math.max(30, v1 / 3.6 * 1.6)) hjMvLog('lag', `차 그림이 카카오 위치보다 ${Math.round(Math.abs(hj.lagM))}m ${hj.lagM > 0 ? '뒤' : '앞'} · ${kmh}km/h`);
     const p2 = S.find(x => now - x.t <= 2000);
     if (p2 && now - p2.t >= 1600 && kmh >= 40) {
       const sw = df(p2.mb, mb), rw = df(p2.w, want);
@@ -12787,26 +12788,21 @@
       } else hj.fT = now;
     } else hj.fT = now;
     let lat, lng, want = A.hd1, s = null, sv = null;
-    // 🚗 경로 위면 차를 경로선을 따라 5m 앞에 + GPS가 늦게 오는 만큼(약 0.6초 거리, 25m까지) 앞에 그림. 멈춰 있으면 5m만
-    const aheadW = v => 5 + (!hj.still && v > 8 ? Math.min(25, v / 3.6 * 0.6) : 0);
-    // (1210-290) 앞당기는 거리는 그대로, 바뀔 때만 0.7초에 걸쳐 이어서: 예전엔 위치를 받을 때마다(1초) 새 속도에 맞춰 한 장에 툭 바뀌어
-    //   가속·감속 중에 1초마다 지도가 1~2m씩 튀었음 (시속 10km 차이 = 1.7m)
-    const ahead = v => { const w = aheadW(v); let L = hj.ldD; if (L == null || now - (hj.ldT || 0) > 3000) L = w; else L += (w - L) * (1 - Math.exp(-Math.min(120, now - hj.ldT) / 700)); hj.ldD = L; hj.ldT = now; return L; };
+    // (1210-340) 앞당김 없음: 예전엔 경로선 5m 앞 + 달릴 때 0.6초 갈 거리(25m까지) 앞에 그렸음 → 차는 카카오 위치 그대로
     const hdL = v => Math.max(12, Math.min(40, v / 3.6 * 1.2)); // 방향을 볼 구간: 약 1.2초 갈 거리 (12~40m)
     const pd = hj.dp, dtf = Math.min(120, Math.max(0, now - ((pd && pd.t) || now)));
     const df0 = (a, b) => Math.abs(((b - a) % 360 + 540) % 360 - 180);
     if (A.r && A.r === hj.r && A.s1 != null) {
-      // (1210-313) 목표 = 카카오 위치(s1)에서 그 뒤 흐른 시간만큼 속도로 간 자리(3초까지). 그려진 차는 제 속도로 가면서 목표 쪽으로 0.6초에 걸쳐 따라붙음
-      //   예전: 위치 사이를 지난 간격 동안 이어 그리고 1.5초 뒤엔 멈춤 · 그려진 차가 앞이면 서서 기다림 · 많이 튀면 직선+조각 방향
-      //   → 위치가 늦거나 몰려 오면 차가 뒤로 처졌다가 앞으로 당겨지고, 방향이 좌우로 흔들렸음 (2026-12-11 고속도로 직선 ±30°)
-      const go = A.v > 3 && !hj.arrived && !hj.still;
-      const tgt = Math.min(A.r.len, A.s1 + (go ? A.v / 3.6 * Math.min(3, Math.max(0, now - A.t0) / 1000) : 0));
+      // (1210-340) 미리 예측 없음: 목표 = 카카오 위치(s1) 그대로. 그려진 자리에서 목표까지 지난 간격(0.5~1.5초) 동안 경로선을 따라 고르게 옮기고,
+      //   목표를 넘어가지 않음 (새 위치가 안 오면 그 자리에 섬 · 신호 대기에서 차가 혼자 앞으로 가던 것)
+      //   (1210-313~339: 카카오 위치에서 속도×흐른 시간(3초까지) 앞을 목표로 따라붙었음)
+      const tgt = Math.min(A.r.len, A.s1);
       let cur = pd && pd.r === A.r && pd.s != null ? pd.s : A.s0 != null ? A.s0 : tgt;
       if (tgt - cur > 300 || tgt - cur < -80) cur = tgt; // 너무 벌어졌으면 바로 그 자리로
-      const nat = cur + (go ? A.v / 3.6 * dtf / 1000 : 0);
-      s = Math.max(cur, Math.min(A.r.len, nat + (tgt - nat) * (1 - Math.exp(-dtf / 600)))); // 뒤로는 안 감 (앞이면 천천히 가며 기다림)
+      const left = A.t0 + (A.dur || 0) - now; // 목표에 닿을 때까지 남은 시간
+      s = tgt <= cur ? cur : left <= 0 ? tgt : cur + (tgt - cur) * Math.min(1, dtf / (left + dtf)); // 뒤로는 안 감 (카카오가 조금 뒤면 그 자리에서 기다림)
       hj.lagM = tgt - s;
-      sv = Math.min(A.r.len, s + ahead(A.v));
+      sv = s;
       const a = hjAtSm(A.r, sv); lat = a.lat; lng = a.lng; want = hjHdAt(A.r, sv, hdL(A.v));
     } else {
       lat = A.p0.lat + (A.p1.lat - A.p0.lat) * k; lng = A.p0.lng + (A.p1.lng - A.p0.lng) * k; hj.lagM = null;
@@ -14052,7 +14048,13 @@
     if (!isFinite(m.lat) || !isFinite(m.lng)) return;
     const now = Date.now();
     const gp = hj.knPosAt ? now - hj.knPosAt : 0; // (1210-313) 카카오 위치가 늦게 옴 (화면이 켜져 있을 때만)
-    if (gp > 1800 && gp < 60000 && !document.hidden) hjMvLog('late', `카카오 위치 늦게 옴 ${(gp / 1000).toFixed(1)}초 · ${Math.round(m.v || 0)}km/h`);
+    // (1210-340) 서 있는 동안(휴대폰 속도 8km/h 아래) 쉰 것은 따로: 카카오는 서 있으면 위치를 안 보냄 (2026-12-12 기록: 신호 대기마다 27~56초)
+    if (gp > 1800 && gp < 60000 && !document.hidden) {
+      if (hj.knHold && (hj.knHoldV || 0) < 8) hjMvLog('pause', `카카오 위치 ${Math.round(gp / 1000)}초 쉼 · 서 있었음 (차는 그 자리에 둠) · 다시 ${Math.round(m.v || 0)}km/h`);
+      else hjMvLog('late', `카카오 위치 늦게 옴 ${(gp / 1000).toFixed(1)}초 · ${Math.round(m.v || 0)}km/h${hj.knHold ? ` · 그 사이 휴대폰 최고 ${Math.round(hj.knHoldV || 0)}km/h` : ''}`);
+    }
+    if (hj.knGpsAt) hjMvLog('kback', `카카오 위치로 돌아옴 · 휴대폰 GPS로 ${Math.round((now - hj.knGpsAt) / 1000)}초 그렸음`);
+    hj.knSrc = 'kn'; hj.knGpsAt = 0; hj.knHold = false; hj.knHoldV = 0;
     hj.knPosAt = now;
     if (m.ok === false) { if (!hj.noGpsAt) hj.noGpsAt = now; } else hj.noGpsAt = 0; // (앱 3.4) 진짜 GPS가 없음 → 속도 빨간 대각선
     const f = { lat: m.lat, lng: m.lng, acc: 5, spd: m.v >= 0 ? m.v : null, hd: isFinite(m.hd) ? m.hd : null, t: now, kn: 1, s: m.s != null && isFinite(m.s) && m.s >= 0 ? +m.s : null };
@@ -14066,6 +14068,19 @@
     if (!hj.on) return;
     if (hj.r && !hj.safe && !hj.picking && hjKnOn()) return; // 카카오 위치가 오는 동안은 안 씀
     const c = p.coords, now = Date.now();
+    // (1210-340) 카카오 안내 중 카카오 위치가 멈춤(보통 신호 대기 · 카카오는 서 있으면 안 보냄): 휴대폰 GPS로 넘기지 않고 차·방향을 그 자리에 둠
+    //   예전: 3초 뒤 바로 휴대폰 GPS로 그려서, 서 있을 때 흔들리는 위치·엉터리 방향에 화면이 빙글빙글 돌고, 카카오가 다시 오면 뒤로 튀고 위성사진이 비었음
+    //   휴대폰 GPS는 카카오가 10초 넘게 없고 휴대폰이 15km/h 넘게 달린다고 할 때만 (카카오가 정말 멈춤). 속도 표시는 휴대폰 속도로
+    if (hj.r && !hj.safe && !hj.picking && hj.knNav && hj.knPosAt) {
+      const gap = now - hj.knPosAt, pv = c.speed != null && isFinite(c.speed) && c.speed >= 0 ? c.speed * 3.6 : null;
+      if (gap < 10000 || pv == null || pv < 15 || (c.accuracy || 99) > 30) {
+        hj.knHold = true; hj.knHoldV = Math.max(hj.knHoldV || 0, pv || 0); hj.gpsAt = now; // 'GPS 끊김'으로 보지 않게
+        if (pv != null) { if (hj.fix) { hj.fix.spd = pv; hj.fix.dev = pv; } hj.spd.push({ t: now, v: pv }); hj.still = pv < 3; }
+        if (hj.knSrc === 'gps') hj.knSrc = 'hold'; // 휴대폰 GPS로 그리다 다시 느려짐 → 그 자리에 둠
+        return;
+      }
+      if (hj.knSrc !== 'gps') { hj.knSrc = 'gps'; hj.knGpsAt = now; hjMvLog('gps', `휴대폰 GPS로 바꿈 · 카카오 위치 ${Math.round(gap / 1000)}초 없음 · 휴대폰 ${Math.round(pv)}km/h`); }
+    }
     const f = { lat: c.latitude, lng: c.longitude, acc: c.accuracy || 99, spd: c.speed != null && isFinite(c.speed) && c.speed >= 0 ? c.speed * 3.6 : null, hd: c.heading, t: now };
     f.dev = f.spd; // 휴대폰이 알려 준 속도 (없으면 null). 아래에서 위치 차이로 계산한 속도는 실내·건물 사이에서 엉터리일 때가 많음
     const o = hj.fix;
@@ -14110,8 +14125,16 @@
     const near = b && (b.d <= lim || (f.kn && hj.off === 0 && (hj.offMiss || 0) < 2 && b.d <= 80));
     if (near) {
       hj.offMiss = b.d > lim ? (hj.offMiss || 0) + 1 : 0;
-      if (f.kn && hj.sR === r && hj.sL != null && b.s < hj.sL - 30) hjMvLog('back', `카카오 위치가 뒤로 ${Math.round(hj.sL - b.s)}m 튐 · ${Math.round(f.spd || 0)}km/h`);
-      hj.sR = r; hj.sL = b.s;
+      // (1210-340) 튐 기록에 원인 가릴 것: 바로 전 자리가 카카오/휴대폰 GPS 어느 것이었나 · 카카오가 준 '출발점에서 온 거리'도 같이 움직였나 · 경로선까지 거리
+      //   카카오 자체 거리도 같이 튀면 카카오 위치가 튄 것, 카카오 거리는 고른데 우리 자리만 튀면 경로선에 잘못 올린 것
+      if (f.kn && hj.sR === r && hj.sL != null) {
+        const dS = f.s != null && hj.knSL != null ? f.s - hj.knSL : null, dt = Math.max(0, (f.t - (hj.sAt || f.t)) / 1000);
+        const why = ` · 그 전 자리 ${hj.sSrc === 'gps' ? '휴대폰 GPS' : '카카오'} · 카카오 자체 거리 ${dS == null ? '모름' : (dS >= 0 ? '+' : '') + Math.round(dS) + 'm'} · 경로선까지 ${Math.round(b.d)}m`;
+        if (b.s < hj.sL - 30) hjMvLog('back', `카카오 위치가 뒤로 ${Math.round(hj.sL - b.s)}m 튐 · ${Math.round(f.spd || 0)}km/h${why}`);
+        else if (b.s - hj.sL > Math.max(60, (f.spd || 0) / 3.6 * dt * 1.5 + 30)) hjMvLog('fwd', `카카오 위치가 앞으로 ${Math.round(b.s - hj.sL)}m 튐 (${dt.toFixed(1)}초 만) · ${Math.round(f.spd || 0)}km/h${why}`);
+      }
+      hj.sR = r; hj.sL = b.s; hj.sSrc = f.kn ? 'kn' : 'gps'; hj.sAt = f.t;
+      if (f.kn) hj.knSL = f.s;
       hj.off = 0; hj.s = b.s; const a = hjAt(r, b.s); hj.pos = { lat: a.lat, lng: a.lng, hd: a.hd };
     } else {
       if (f.kn && hj.off === 0) hjMvLog('off', `경로 밖으로 봄 · 경로선까지 ${b ? Math.round(b.d) + 'm' : '모름'} · 카카오 방향 ${f.hd != null && isFinite(f.hd) ? Math.round(f.hd) + '°' : '모름'} · 경로 방향 ${b ? Math.round(hjAt(r, b.s).hd) + '°' : '모름'} · ${Math.round(f.spd || 0)}km/h`);
@@ -18284,7 +18307,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-339'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-340'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -20614,7 +20637,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
 
   // ---------- (1210-339 · 앱 4.9) 오더알림: 오픈마일 매크로(PC 크롬 확장)가 Firebase(FCM)로 보내는 알림을 앱이 받음 ----------
   //   __hjApp.oaGet · oaTest · oaClear · oaRing(on) · oaChan(p) · oaSeen → 'hjoa' {tok, err, hist:[{k,title,body,p,rcv,sent,made,dlv,org,shown,test}], notif, batt, ring5, chan5, open?}
-  var oa = { d: null, hi: '' };
+  // (1210-340) 들어가면 받은 오더 목록(최신이 위)부터 · [설정] 창에 상태·토큰·소리·시험 (문제 있으면 [설정]에 빨간 점)
+  //   지우기: [전체 지우기] · [선택 지우기] → 오더를 눌러 고르고 [지우기] (앱 5.0 oaDel)
+  var oa = { d: null, hi: '', set: false, sel: null };
   const oaApp = () => !!(window.__hjApp && typeof window.__hjApp.oaGet === 'function');
   const OA_C = ['#8a93a3', '#8a93a3', '#2f7bff', '#e8870e', '#e5383b'];
   function oaMsg(t) { const m = $('#oaMsg'); m.textContent = t; m.hidden = false; clearTimeout(oa.mt); oa.mt = setTimeout(() => { m.hidden = true; }, 3500); }
@@ -20629,28 +20654,46 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (dl >= 0) tg.push(`<em class="${dl > 60000 ? 'slow' : ''}">전달 ${oaSec(dl)}</em>`);
     if (x.dlv === 2 && x.org === 1) tg.push('<em class="slow">우선순위 낮춰짐</em>'); // 높음으로 보냈는데 구글이 보통으로 낮춤 (배터리 최적화 등)
     if (x.shown === false) tg.push('<em class="slow">알림 못 띄움</em>');
-    return `<div class="oa-it${x.k === oa.hi ? ' hi' : ''}" data-k="${esc(x.k)}" style="--c:${OA_C[p - 1]}"><div class="oa-ih"><span class="oa-p">${p}단계</span><b>${esc(x.title || '알림')}</b></div>${x.body ? `<div class="oa-ib">${esc(x.body)}</div>` : ''}<div class="oa-im"><span>${oaWhen(x.rcv)}</span>${tg.join('')}</div></div>`;
+    const pk = oa.sel ? ` pick${oa.sel.has(String(x.k)) ? ' on' : ''}` : '';
+    return `<div class="oa-it${x.k === oa.hi ? ' hi' : ''}${pk}" data-k="${esc(x.k)}" style="--c:${OA_C[p - 1]}"><div class="oa-ih"><span class="oa-p">${p}단계</span><b>${esc(x.title || '알림')}</b></div>${x.body ? `<div class="oa-ib">${esc(x.body)}</div>` : ''}<div class="oa-im"><span>${oaWhen(x.rcv)}</span>${tg.join('')}</div></div>`;
   }
   function oaPaint() {
     const app = oaApp(), d = oa.d;
-    $('#oaNeed').hidden = app; $('#oaMain').hidden = !app;
-    if (!app || !d) { $('#oaTok').textContent = '받는 중…'; return; }
+    $('#oaNeed').hidden = app; $('#oaMain').hidden = !app; $('#oaSetB').hidden = !app;
+    $('#oaSetV').hidden = !oa.set; $('#oaListV').hidden = oa.set;
+    if (!app || !d) { $('#oaTok').textContent = '받는 중…'; $('#oaDot').hidden = true; if (!d) $('#oaList').innerHTML = '<div class="oa-empty">받은 오더를 불러오는 중…</div>'; return; }
     const rows = [
       [d.notif !== false, '알림 허용', d.notif !== false ? '켜짐' : '꺼짐', 'notif'],
       [d.chan5 !== 'off', '5단계(배정) 알림', d.chan5 === 'off' ? '꺼짐' : '켜짐', 'ch5'],
       [!!d.batt, '배터리 최적화 제외', d.batt ? '됨' : '안 됨', 'batt'],
       [!!d.tok, 'Firebase 연결', d.tok ? '됨' : (d.err || '연결하는 중…'), 'tok']
     ];
+    $('#oaDot').hidden = rows.every(r => r[0]); $('#oaSetB').title = rows.every(r => r[0]) ? '오더알림 설정' : '설정에 확인할 것이 있어요';
     $('#oaSt').innerHTML = rows.map(([ok, k, v, f]) => `<div class="oa-r${ok ? '' : ' bad'}"><i></i><span>${k}</span><b>${esc(v)}</b>${ok ? '' : `<button class="btn" data-oa="fix" data-f="${f}">${f === 'tok' ? '다시' : '고치기'}</button>`}</div>`).join('');
     $('#oaTok').textContent = d.tok || (d.err ? '토큰 없음' : '받는 중…');
     $('#oaCopy').disabled = $('#oaShare').disabled = !d.tok;
     const sw = $('#oaRing'); sw.classList.toggle('on', !!d.ring5); sw.setAttribute('aria-checked', d.ring5 ? 'true' : 'false');
-    const h = Array.isArray(d.hist) ? d.hist : [];
+    // 최신이 맨 위 (받은 시각 순 · 앱도 최신을 앞에 넣지만 한 번 더 맞춤)
+    const h = (Array.isArray(d.hist) ? d.hist : []).filter(x => x && x.k != null).slice().sort((a, b) => (+b.rcv || 0) - (+a.rcv || 0));
+    if (oa.sel) { const ks = new Set(h.map(x => String(x.k))); for (const k of [...oa.sel]) if (!ks.has(k)) oa.sel.delete(k); if (!h.length) oa.sel = null; }
+    const sel = oa.sel, canDel = typeof (window.__hjApp || {}).oaDel === 'function';
+    $('#oaLh').hidden = !!sel; $('#oaSelH').hidden = !sel;
     $('#oaN').textContent = h.length ? `${h.length}개` : '';
-    $('#oaClr').hidden = !h.length;
-    $('#oaList').innerHTML = h.length ? h.map(oaItem).join('') : '<div class="oa-empty">아직 받은 오더가 없어요.<br>위 토큰을 PC 매크로에 넣고 <b>시험 보내기</b>를 눌러 보세요.</div>';
+    $('#oaClr').hidden = !h.length; $('#oaSel').hidden = !h.length || !canDel;
+    if (sel) {
+      $('#oaSelN').textContent = sel.size ? `${sel.size}개 고름` : '지울 오더를 누르세요';
+      $('#oaSelDel').disabled = !sel.size; $('#oaSelDel').textContent = sel.size ? `지우기 (${sel.size})` : '지우기';
+      $('#oaSelAll').textContent = sel.size === h.length ? '모두 풀기' : '모두';
+    }
+    $('#oaList').innerHTML = h.length ? h.map(oaItem).join('') : '<div class="oa-empty">아직 받은 오더가 없어요.<br>[설정]에서 토큰을 복사해 PC 매크로에 넣고 <b>시험 보내기</b>를 눌러 보세요.</div>';
   }
-  function oaOpen() { oaPaint(); if (oaApp()) try { window.__hjApp.oaGet(); } catch {} }
+  function oaOpen() { oa.set = false; oa.sel = null; oaPaint(); if (oaApp()) try { window.__hjApp.oaGet(); } catch {} }
+  // 휴대폰 뒤로 가기: 설정 창·고르기 먼저 닫음 (닫은 것이 있으면 true)
+  function oaBack() {
+    if (oa.sel) { oa.sel = null; oaPaint(); return true; }
+    if (oa.set) { oa.set = false; oaPaint(); window.scrollTo(0, 0); return true; }
+    return false;
+  }
   function oaTake(d) {
     if (!d) return;
     oa.d = d;
@@ -20668,10 +20711,31 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   window.addEventListener('hjoa', e => { try { oaTake(e.detail); } catch {} });
   setTimeout(() => { try { if (window.__hjApp && window.__hjApp.oa) oaTake(window.__hjApp.oa); } catch {} }, 700);
   $('#oaBox').addEventListener('click', e => {
-    const b = e.target.closest('[data-ms],[data-oa],[data-och]'); if (!b) return;
+    const b = e.target.closest('[data-ms],[data-oa],[data-och]');
+    if (!b) { // 고르는 중: 오더 칸을 누르면 고름/풂
+      const it = oa.sel && e.target.closest('#oaList [data-k]'); if (!it) return;
+      const k = it.dataset.k; if (oa.sel.has(k)) oa.sel.delete(k); else oa.sel.add(k);
+      oaPaint(); return;
+    }
     if (b.dataset.ms === 'back') { etcShow('list'); return; }
     const A = window.__hjApp, a = b.dataset.oa;
     if (!oaApp()) return;
+    if (a === 'set') { oa.set = !oa.set; oa.sel = null; oaPaint(); window.scrollTo(0, 0); return; }
+    if (a === 'setx') { oa.set = false; oaPaint(); window.scrollTo(0, 0); return; }
+    if (a === 'sel') { oa.sel = new Set(); oaPaint(); return; }
+    if (a === 'selx') { oa.sel = null; oaPaint(); return; }
+    if (a === 'selall') {
+      const all = ((oa.d && oa.d.hist) || []).filter(x => x && x.k != null).map(x => String(x.k));
+      oa.sel = new Set(oa.sel && oa.sel.size === all.length ? [] : all); oaPaint(); return;
+    }
+    if (a === 'seldel') {
+      const ks = oa.sel ? [...oa.sel] : []; if (!ks.length) return;
+      if (!confirm(`고른 오더 ${ks.length}개를 지울까요?`)) return;
+      try { A.oaDel(ks); } catch {}
+      // 바로 화면에서 빼 둠 (앱이 새 목록을 보내면 그걸로 다시 그림)
+      if (oa.d && Array.isArray(oa.d.hist)) { const rm = new Set(ks); oa.d = { ...oa.d, hist: oa.d.hist.filter(x => !rm.has(String(x.k))) }; }
+      oa.sel = null; oaPaint(); oaMsg(`${ks.length}개 지웠어요`); return;
+    }
     try {
       if (b.dataset.och) A.oaChan(+b.dataset.och);
       else if (a === 'fix') { const f = b.dataset.f; if (f === 'ch5') A.oaChan(5); else if (f === 'tok') { A.oaGet(); oaMsg('Firebase에 다시 연결하는 중…'); } else A.maFix(f); }
@@ -20679,7 +20743,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       else if (a === 'share') navigator.share({ text: oa.d.tok }).catch(() => {});
       else if (a === 'ring') A.oaRing(!(oa.d && oa.d.ring5));
       else if (a === 'test') { A.oaTest(); oaMsg('시험 알림을 띄웠어요 (휴대폰 안에서만)'); }
-      else if (a === 'clr') { if (confirm('받은 오더 기록을 모두 지울까요?')) A.oaClear(); }
+      else if (a === 'clr') { if (confirm('받은 오더 기록을 모두 지울까요?')) { A.oaClear(); if (oa.d) oa.d = { ...oa.d, hist: [] }; oa.sel = null; oaPaint(); oaMsg('모두 지웠어요'); } }
     } catch {}
   });
 
@@ -21651,6 +21715,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (etcView === 'ed' && !$('#maCfg').hidden) { maCfgClose(); return true; } // (1210-338) 알람 설정 먼저
     if (etcView === 'ed' && !$('#maPick').hidden) { maPickHide(); return true; } // (1210-318) 알람 고르기 먼저 닫음
     if (etcView === 'dt') { dtBackGo(); return true; } // (1210-326) 작품·영화·축제·판매점 자세히 → 그 목록으로 한 단계만
+    if (etcView === 'oa' && oaBack()) return true; // (1210-340) 오더알림 설정 창·고르기 먼저 닫음
     if (etcView === 'ed') memoClose(); else etcShow('list');
     return true;
   }
