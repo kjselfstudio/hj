@@ -3424,7 +3424,7 @@
     if (best) pl = { lat: +best.y, lng: +best.x, q: best.place_name, ad: best.road_address_name || best.address_name || '', cat: (best.category_name || '').split('>').pop().trim(),
       tel: best.phone || '', url: best.place_url || '', kid: best.id || '', cats: best.category_name || '', road: best.road_address_name || '', jib: best.address_name || '' };
     else if (a) { const r = a.road_address, b = r && r.building_name; pl = { lat: at.lat, lng: at.lng, q: b || (r ? r.address_name : a.address.address_name), ad: b ? r.address_name : (r ? a.address.address_name : ''), cat: '', road: r ? r.address_name : '', jib: a.address ? a.address.address_name : '' }; }
-    pl = cPl(pl); kkPin(pl);
+    pl = cPl(pl); pl.bo = true; kkPin(pl);
     cSet(kkC, pl);
   }
   function kkPin(p) {
@@ -3533,6 +3533,16 @@
     h += `<div class="ord-as kd">${p.tel ? `<a class="ord-a tel" href="tel:${escH(p.tel.replace(/[^\d+]/g, ''))}">📞 ${escH(p.tel)}</a>` : ''}${kkBtn ? '<button type="button" class="ord-a sk" data-pcb="kk">🗺 상세지도보기</button>' : ''}<button type="button" class="ord-a rv" data-pcb="rv">👁 로드뷰</button>${ctx.onFavPlace ? '<button type="button" class="ord-a fv" data-pcb="fav">⭐ 즐겨찾기</button>' : ''}${ap}</div>`;
     return h;
   }
+  // (1210-352) 이 건물 가게: 주소를 알면 같은 주소의 상호들을 받아 카드에 목록으로 (앱이 준 navKit.bld). p.bo = 펼침 (지도를 눌러 연 카드는 펼친 채로)
+  function cBld(C) {
+    const p = C.pl, nk = window.navKit; if (C !== kkC || !p || p.bld || p.bldJ || p.wc || !(p.road || p.jib) || !nk || !nk.bld) return;
+    p.bldJ = 1; nk.bld(p, l => { if (C.pl && C.pl.bld === l) cPaint(C); }).then(l => {
+      p.bld = l; if (C.pl !== p) return;
+      cPaint(C); if (!p.bo || !kk.on || !kk.map || l.length < 2) return;
+      const pc = kk.el.querySelector('.kk-pc'), y = kk.map.getProjection().containerPointFromCoords(new window.kakao.maps.LatLng(p.lat, p.lng)).y, bot = H - pc.offsetHeight - 12; // 카드가 길어져 핀을 덮으면 지도를 올림
+      if (y > bot - 12) kk.map.panBy(0, Math.round(y - Math.max(104, (64 + bot) / 2)));
+    }, () => {});
+  }
   // 카드 그리기. 🚇 역 카드는 맨 위에 노선 색 칩, 도보 버튼(네이버·카카오), [🗺 카카오 지도에서 보기]
   function cPaint(C) {
     const p = C.pl; if (!p) return;
@@ -3565,10 +3575,11 @@
     // (1210-305) [카카오앱][네이버앱]은 제목 줄 오른쪽에 (✕ 바로 왼쪽 · 긴 이름은 두 줄까지 줄임) → 아래 버튼 줄이 넘쳐 둘째 줄로 떨어지지 않게
     const ap = nk && nk.plcApps ? nk.plcApps(p) : '';
     if (ap) head = head.replace(/^<b>[\s\S]*?<\/b>/, m => `<div class="pc-hd">${m}<span class="pc-ap">${ap}</span></div>`);
-    pc.innerHTML = `${head}${kkInfo(p, a, sb)}<div class="pc-go">${go}</div><button class="${sb ? 'sb-x' : 'x'}" data-pcb="x" aria-label="닫기">✕</button>`;
+    const ol = pc.querySelector('.bl-l'), oy = ol ? ol.scrollTop : 0;
+    pc.innerHTML = `${head}${kkInfo(p, a, sb)}${!sb && nk && nk.bldHtml ? nk.bldHtml(p) : ''}<div class="pc-go">${go}</div><button class="${sb ? 'sb-x' : 'x'}" data-pcb="x" aria-label="닫기">✕</button>`;
     pc.classList.remove('big');
     pc.hidden = false;
-    if (!sb) { kk.el.style.setProperty('--kkpc', pc.offsetHeight + 'px'); kk.el.classList.add('pcon'); }
+    if (!sb) { const l = pc.querySelector('.bl-l'); if (l) l.scrollTop = oy; kk.el.style.setProperty('--kkpc', pc.offsetHeight + 'px'); kk.el.classList.add('pcon'); cBld(C); }
   }
   function cHide(C) {
     C.n++; C.pl = null; C.car = C.bus = null;
@@ -3585,6 +3596,12 @@
     const b = e.target.closest('[data-pcb]'); if (!b) return false;
     const k = b.dataset.pcb;
     if (k === 'x') { if (C === kkC && kkC.ext && kkC.ext === kkC.n && ctx.onExtClose) ctx.onExtClose(); else cHide(C); } // 다른 화면에서 연 카드면 그 화면으로
+    else if (k === 'bldt' && C.pl) { C.pl.bo = !C.pl.bo; cPaint(C); }
+    else if (k === 'bldi' && C.pl && C.pl.bld) { // 이 건물 가게에서 고름 → 그 가게 카드로 (목록은 그대로)
+      const x = C.pl.bld[+b.dataset.i]; if (!x) return true;
+      const ext = !!(C.ext && C.ext === C.n), pl = Object.assign(cPl({ ...x, ad: x.road || x.jib }), { bld: C.pl.bld, bo: true });
+      kkPin(pl); const n = cSet(C, pl); if (ext) C.ext = n;
+    }
     else if (k === 'bus') cBus(C);
     else if (k === 'kre') { kkBusMem.delete(cBusKey(C)); C.bus = null; cBus(C); } // 🚏 운행 종료 → 🔀 경로 다시 찾기 (ODsay 1번)
     else if (k === 'rv' && C.pl) rvOpen(C.pl);
