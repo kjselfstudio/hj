@@ -12212,6 +12212,7 @@
   // (1210-287) 판 배율 = 확대 이어 주기(kkS · 평소 1) × 가벼운 판(kkF · 2면 한 단계 넓은 사진을 절반 크기 판에 받아 2배로 늘림)
   const hjKkZ = () => (hj.kkS || 1) * (hj.kkF || 1);
   const hjKkE = () => (hj.kkF || 1) > 1 ? 1 : 0; // 가벼운 판: 카카오 단계를 하나 넓게
+  const hjKkMin = () => hjKkE(); // (1210-345) 스카이뷰 가장 가까운 단계: 카카오 사진은 0단계(축척 10m)까지 있음 · 가벼운 판은 1단계를 2배로 늘려 같은 크기 (일반 지도는 카카오가 1단계 = 20m까지만)
   const hjSw = w => w / (hj.sky ? hj.kkF || 1 : 1); // 판 위 선 굵기 (판을 2배로 늘리니 절반으로)
   // (가볍게 그리기) 지도 칸·판 크기를 기억: 화면마다 다시 재지 않음 (크기가 바뀌면 hjKkBox·ResizeObserver·지도 바꾸기가 지움)
   function hjMb() {
@@ -12307,7 +12308,7 @@
   function hjKkZoom(lv, ms = 300) {
     if (!hj.map) return;
     hjKkZoomEnd();
-    const cur = hj.map.getLevel(); lv = Math.max(1, Math.min(13, lv)); if (lv === cur) return;
+    const cur = hj.map.getLevel(); lv = Math.max(hjKkMin(), Math.min(13, lv)); if (lv === cur) return;
     const s0 = hj.kkS || 1, now = performance.now();
     if (lv > cur) { hj.zoomMe = true; hj.map.setLevel(lv); setTimeout(() => { hj.zoomMe = false; }, 400); hj.kkSA = { a: s0 * 2 ** (lv - cur), b: 1, t0: now, d: ms }; }
     else hj.kkSA = { a: s0, b: 2 ** (cur - lv), t0: now, d: ms, lv };
@@ -12376,11 +12377,11 @@
         if (hj.lvl) hj.zgFast = performance.now() + 1500;
         hj.zgOn = true; hj.lvl = 1;
       }
-      const Lv = Math.max(1, Math.min(12, hjLvGlide() - hjZoEff()));
+      const zo = hjZoEff(), Lv = Math.max(1 - Math.max(0, Math.min(1, zo)), Math.min(12, hjLvGlide() - zo)); // (1210-345) 자동은 20m까지, ＋를 눌러 두면 10m까지
       let c = hj.map.getLevel() - lo;
       const zs = hj.zg, still = !!(zs && !zs.v && zs.x === hj.zgW); // 다 따라가서 멈춘 배율
       if (Lv > c + 1e-6 || Lv < c - 1.07 || (still && Lv < c - 0.999)) { // 넓은 쪽은 바로, 가까운 쪽은 조금 넘어서야 단계를 바꿈 (경계에서 왔다 갔다 하지 않게)
-        c = Math.max(1, Math.ceil(Lv - 1e-6));
+        c = Math.max(0, Math.ceil(Lv - 1e-6));
         hjKkLvSet(c + lo);
       }
       hj.kkS = 2 ** (c - Lv); hj.kkSA = null; hj.kkZms = 0;
@@ -12442,7 +12443,7 @@
       if (v.length >= 2 && st.pinch) {
         // 손가락 벌린 만큼 판을 그대로 키우고 줄임 · 1.4배 넘으면 카카오 단계를 바꾸고 판은 그만큼 되돌림 (보이는 크기는 그대로)
         const f = st.s0 * Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) / st.pinch, n = Math.round(Math.log2(Math.max(1e-3, f)));
-        const lv = Math.max(1, Math.min(13, st.lv - n)), z = Math.max(0.6, Math.min(1.7, f / 2 ** (st.lv - lv)));
+        const lv = Math.max(hjKkMin(), Math.min(13, st.lv - n)), z = Math.max(0.6, Math.min(1.7, f / 2 ** (st.lv - lv)));
         if (!st.moved && Math.abs(Math.log2(f / st.s0)) > 0.05) { st.moved = true; hjFollowOff(); }
         if (lv !== hj.map.getLevel()) { hj.zoomMe = true; hj.map.setLevel(lv); setTimeout(() => { hj.zoomMe = false; }, 400); }
         hj.kkS = z; hjKkApply(); movedAt = Date.now();
@@ -18383,7 +18384,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-344'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-345'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
