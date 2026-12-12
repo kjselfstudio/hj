@@ -18284,7 +18284,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-337'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-338'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -20482,7 +20482,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ['lo', '로또/연금복권', '당첨번호 · 빙구도사 추천 번호 · 당첨 판매점 지도 · 용지 QR 확인', '#e8a300'],
     ['fe', '축제', '전국 축제 · 진행 중 · 이번 주 · 지도 (한국관광공사)', '#e0457b'],
     ['mj', '맛집', '네이버 지도 맛집 폴더', '#e5484d'],
-    ['memo', '메모/알림', '메모 · 알람 (요일 반복 · 공휴일 끄기) · 알림 목록', '#e0a526'],
+    ['memo', '메모/알람', '메모 · 알람 (요일 반복 · 공휴일 끄기) · 알람 목록', '#e0a526'],
     ['send', '위치 보내기', '카카오톡으로 내 위치 보내기', '#2f7bff'],
     ['mag', '돋보기', '작은 글씨 크게 보기 (뒤 카메라)', '#8e6bd6'],
     ['mir', '거울', '앞 카메라로 얼굴 보기', '#20a3a3'],
@@ -21494,7 +21494,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const memoAll = () => store.get(MEMO_LS, [], a => Array.isArray(a)).filter(m => m && typeof m.id === 'string');
   const memoSave = list => store.set(MEMO_LS, list);
   const memoWhen = t => { const d = new Date(t), now = new Date(), hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; return d.toDateString() === now.toDateString() ? `오늘 ${hm}` : `${d.getFullYear() !== now.getFullYear() ? d.getFullYear() + '/' : ''}${d.getMonth() + 1}/${d.getDate()} ${hm}`; };
-  const memo = { id: null, t0: '', b0: '', msgT: 0, tab: 'all' }; // tab: all 전체 · al 알림 목록 (1210-337)
+  const memo = { id: null, t0: '', b0: '', msgT: 0, tab: 'all' }; // tab: all 전체 · al 알람 목록 (1210-337)
+  function maPickHide() { $('#maPick').hidden = true; if (!$('#maCfg').hidden) maCfgClose(); } // (1210-338) 알람 설정이 고르기 창 안으로 옮김 → 같이 닫음 (미리 듣기도 멈춤)
+  function maSay(t) { if (etcView === 'ed') $('#memoAt').textContent = t; else memoMsg(t); }
   function memoMsg(t) { const m = $('#memoMsg'); m.textContent = t || ''; m.hidden = !t; clearTimeout(memo.msgT); if (t) memo.msgT = setTimeout(() => { m.hidden = true; }, 3000); }
   function memoPaint() {
     document.querySelectorAll('#memoTabs [data-mt]').forEach(b => b.classList.toggle('on', b.dataset.mt === memo.tab));
@@ -21503,7 +21505,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     $('#memoList').innerHTML = list.length ? list.map(m => {
       const first = String(m.b || '').split('\n').map(s => s.trim()).find(Boolean) || '';
       const al = maOf(m.id); // (1210-318) 알람 걸린 메모: 노란 종 + 시각
-      return `<button class="memo-it" data-mid="${esc(m.id)}"><b>${esc(m.t || first || '제목 없음')}</b>${first && m.t ? `<span>${esc(first)}</span>` : ''}${al ? `<em class="memo-alx${al.on === false ? ' off' : ''}">${MA_BELL}${esc(maShort(al))}</em>` : ''}<small>${memoWhen(m.at || 0)}</small></button>`;
+      const sw = al && maApp() ? `<button class="ma-sw${al.on === false ? '' : ' on'}" data-maon="${esc(m.id)}" role="switch" aria-checked="${al.on !== false}" aria-label="알람 ${al.on === false ? '켜기' : '끄기'}"><i></i></button>` : ''; // (1210-338) 전체 메모에서도 켬/끔
+      return (sw ? '<div class="memo-wrap">' : '') + `<button class="memo-it" data-mid="${esc(m.id)}"><b>${esc(m.t || first || '제목 없음')}</b>${first && m.t ? `<span>${esc(first)}</span>` : ''}${al ? `<em class="memo-alx${al.on === false ? ' off' : ''}">${MA_BELL}${esc(maShort(al))}</em>` : ''}<small>${memoWhen(m.at || 0)}</small></button>` + (sw ? sw + '</div>' : '');
     }).join('') : '<div class="memo-empty">아직 메모가 없어요.<br>위 <b>＋ 새 메모</b>를 눌러 써 보세요.</div>';
   }
   // 메모 쓰기 열기: id가 있으면 그 메모, 없으면 새 메모 (pre: OCR에서 넘긴 제목·내용 · 저장은 사용자가 누를 때)
@@ -21516,7 +21519,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     $('#memoEdT').textContent = m ? '메모 고치기' : '새 메모';
     $('#memoDel').hidden = !m;
     $('#memoAt').textContent = m ? `${memoWhen(m.at || 0)} 저장` : '';
-    $('#maPick').hidden = true; maPaint(); // (1210-318) 메모 알람
+    maPickHide(); maPaint(); // (1210-318) 메모 알람
     etcShow('ed');
     if (!m && !pre) setTimeout(() => $('#memoT').focus(), 50);
   }
@@ -21539,7 +21542,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     etcShow('memo'); return true;
   }
   $('#etc').addEventListener('click', async e => {
-    const sw = e.target.closest('[data-maon]'); if (sw) { maToggle(sw.dataset.maon); return; } // (1210-337) 알림 목록 켬/끔
+    const sw = e.target.closest('[data-maon]'); if (sw) { maToggle(sw.dataset.maon); return; } // (1210-337) 알람 목록 켬/끔
     const mt = e.target.closest('[data-mt]'); if (mt) { memo.tab = mt.dataset.mt; memoPaint(); if (memo.tab === 'al') maHolSync(); return; }
     const it = e.target.closest('[data-mid]'); if (it) { memoEdit(it.dataset.mid); return; }
     const b = e.target.closest('[data-memo]'); if (!b) return;
@@ -21557,7 +21560,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       if (p && p.at > Date.now() + 30000) { maSetAt(p.at, p); say = `저장했어요 · 알람 ${maShort(p)}`; }
       else if (pick && maP.mode === 'rep' && !p.rep) say = '저장했어요 · 요일을 고르지 않아 알람은 맞추지 않았어요';
       else if (p && p.at) say = '저장했어요 · 알람은 이미 지난 시각이라 맞추지 않았어요';
-      $('#maPick').hidden = true;
+      maPickHide();
       etcShow('memo'); memoMsg(say);
     }
     else if (a === 'del' && memo.id) {
@@ -21571,7 +21574,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   function etcBack() {
     if (state.mode !== 'etc' || etcView === 'list') return false;
     if (etcView === 'memo' && !$('#maCfg').hidden) { maCfgClose(); return true; } // (1210-319) 알람 설정 먼저 닫음
-    if (etcView === 'ed' && !$('#maPick').hidden) { $('#maPick').hidden = true; return true; } // (1210-318) 알람 고르기 먼저 닫음
+    if (etcView === 'ed' && !$('#maCfg').hidden) { maCfgClose(); return true; } // (1210-338) 알람 설정 먼저
+    if (etcView === 'ed' && !$('#maPick').hidden) { maPickHide(); return true; } // (1210-318) 알람 고르기 먼저 닫음
     if (etcView === 'dt') { dtBackGo(); return true; } // (1210-326) 작품·영화·축제·판매점 자세히 → 그 목록으로 한 단계만
     if (etcView === 'ed') memoClose(); else etcShow('list');
     return true;
@@ -21609,7 +21613,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ma.notif = d.notif !== false;
     if (d.cfg && typeof d.cfg === 'object') { ma.cfg = d.cfg; maCfgPaint(); } // (1210-319) 알람 소리 설정
     if (d.diag && typeof d.diag === 'object') { ma.diag = d.diag; maDiagPaint(); } // (1210-334 · 앱 4.6) 알람 진단
-    if (d.sndFail) memoMsg('알람음 고르기 화면을 열 수 없어요');
+    if (d.sndFail) maSay('알람음 고르기 화면을 열 수 없어요');
     if (!maHolAt) maHolSync(); // (1210-337) 공휴일 날짜를 앱에 (반복 알람 공휴일 건너뛰기)
     if (state.mode === 'etc' && etcView === 'memo') memoPaint();
     if (state.mode === 'etc' && etcView === 'ed') maPaint();
@@ -21626,7 +21630,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   setTimeout(() => { try { if (window.__hjApp && window.__hjApp.ma) maTake(window.__hjApp.ma); else if (maApp()) window.__hjApp.maGet(); } catch {} }, 600);
   const maYmd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const maHm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  // ---------- (1210-337 · 앱 4.8) 반복 알람: 한 번만 / 요일마다 (일~토 · 매일 · 평일 · 주말) · 공휴일엔 안 울림 · 켬/끔 · 알림 목록 ----------
+  // ---------- (1210-337 · 앱 4.8) 반복 알람: 한 번만 / 요일마다 (일~토 · 매일 · 평일 · 주말) · 공휴일엔 안 울림 · 켬/끔 · 알람 목록 ----------
   //   rep = 요일 비트 (1 일 · 2 월 · … · 64 토) · tm = 하루 중 분 · 다음 날짜는 앱이 계산 (웹은 보여 주기용으로 같은 계산)
   const MA_DN = '일월화수목금토';
   const maP = { mode: 'once', rep: 0, hol: true };
@@ -21651,7 +21655,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // 짧은 글: 목록 · 알람 단추 · 저장 알림
   function maShort(a) {
     if (!a) return '';
-    const s = a.rep ? `${maRepTxt(a.rep)} ${maHmTxt(a.tm)}${a.hol ? ' · 공휴일 빼고' : ''}` : maLabel(a.at);
+    const s = a.rep ? `${maRepTxt(a.rep)} ${maHmTxt(a.tm)}${a.hol ? ' · 공휴일 제외' : ''}` : maLabel(a.at);
     return a.on === false ? `꺼짐 · ${s}` : a.n ? `다시 울림 ${maLabel(a.at)}${a.rep ? ` · ${maRepTxt(a.rep)}` : ''}` : s;
   }
   // 고르기 창에서 지금 고른 것 → {at, rep, tm, hol}
@@ -21683,7 +21687,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (!$('#maPick').hidden) maWhenPaint();
     if (state.mode === 'etc' && etcView === 'memo' && memo.tab === 'al') maListPaint();
   }
-  // 알림 목록: 알람 걸린 메모만 · 켠 것 먼저(다음 울림 빠른 순) · 시계 앱처럼 시각 크게 + 요일 + 다음 알람 · 남은 시간 + 켬/끔
+  // 알람 목록: 알람 걸린 메모만 · 켠 것 먼저(다음 울림 빠른 순) · 시계 앱처럼 시각 크게 + 요일 + 다음 알람 · 남은 시간 + 켬/끔
   function maListPaint() {
     const now = Date.now(), list = memoAll().map(m => ({ m, a: maOf(m.id) })).filter(x => x.a)
       .sort((p, q) => ((p.a.on === false) - (q.a.on === false)) || p.a.at - q.a.at);
@@ -21694,7 +21698,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       const kind = a.rep ? `<span class="ma-dl">${[0, 1, 2, 3, 4, 5, 6].map(i => `<i class="${a.rep >> i & 1 ? 'on' : ''}${i === 0 ? ' su' : i === 6 ? ' sa' : ''}">${MA_DN[i]}</i>`).join('')}</span><span class="ma-kd">${maRepTxt(a.rep)}</span>`
         : `<span class="ma-kd">한 번만 · ${esc(maLabel(a.at).replace(/ 오[전후] .*$/, ''))}</span>`;
       const nx = off ? '꺼져 있어요 · 오른쪽 스위치로 켜요' : a.at > now ? `${a.n ? '다시 울림' : '다음 알람'} ${maLabel(a.at)} · ${maLeft(a.at)}` : '지난 알람이에요';
-      const tags = [a.rep && a.hol ? '공휴일엔 안 울림' : '', a.n ? `확인 안 함 · ${a.n}번 울림 · 10분마다 다시` : ''].filter(Boolean);
+      const tags = [a.rep && a.hol ? '공휴일 제외' : '', a.n ? `확인 안 함 · ${a.n}번 울림 · 10분마다 다시` : ''].filter(Boolean);
       return `<div class="ma-card${off ? ' off' : ''}"><button class="ma-cd" data-mid="${esc(m.id)}">`
         + `<span class="ma-ctop"><b class="ma-hm">${maHmTxt(tm)}</b>${kind}</span>`
         + `<b class="ma-tt">${esc(m.t || first || '제목 없음')}</b>${first && m.t ? `<span class="ma-bd">${esc(first)}</span>` : ''}`
@@ -21728,7 +21732,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   function maOpen() {
     if (!maApp()) { $('#memoAt').textContent = knAp() ? '메모 알람은 빙구네비 앱 4.1부터 돼요. 새 앱을 설치해 주세요.' : '메모 알람은 빙구네비 앱에서만 돼요'; return; }
-    if (!$('#maPick').hidden) { $('#maPick').hidden = true; return; }
+    if (!$('#maPick').hidden) { maPickHide(); return; }
     if (!memo.id || memoDirty()) { if (!memoStore()) return; $('#memoEdT').textContent = '메모 고치기'; $('#memoDel').hidden = false; $('#memoAt').textContent = '저장했어요'; }
     const a = maOf(memo.id);
     let d;
@@ -21752,7 +21756,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const t = $('#memoT').value.trim(), b = $('#memoB').value.replace(/\s+$/, '');
     try { window.__hjApp.maSet({ id: memo.id, at, t, b, rep, tm, hol, on: true }); } catch { return; }
     ma.m.set(memo.id, { id: memo.id, at, n: 0, rep, tm, hol, on: true });
-    $('#maPick').hidden = true; maPaint();
+    maPickHide(); maPaint();
     $('#memoAt').textContent = (+window.__hjApp.v || 0) < 16 ? '이 앱은 메모 알람이 안 걸려요. 빙구네비 앱 4.7을 설치해 주세요' : `알람: ${rep ? `${maShort({ rep, tm, hol })} · 다음 ${maLabel(at)}` : maLabel(at)}`; // (1210-336) 앱 4.6까지는 제목이 메시지 종류를 덮어써 알람이 안 걸렸음
     if (!ma.notif && await appAsk({ title: '알림이 꺼져 있어요', text: '빙구네비 알림이 꺼져 있으면 알람이 울리지 않아요. 알림 설정을 열까요?', yes: '설정 열기', no: '나중에' })) { try { window.__hjApp.notifPerm(); } catch {} }
   }
@@ -21777,9 +21781,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const md = e.target.closest('[data-md]'); if (md) { maP.rep ^= 1 << +md.dataset.md; maModePaint(); maWhenPaint(); return; }
     const mq = e.target.closest('[data-mdq]'); if (mq) { maP.rep = +mq.dataset.mdq; maModePaint(); maWhenPaint(); return; }
     const b = e.target.closest('[data-ma]'); if (!b) return;
-    if (b.dataset.ma === 'x') $('#maPick').hidden = true;
+    if (b.dataset.ma === 'x') maPickHide();
     else if (b.dataset.ma === 'ok') { const p = maPickRead(); if (maP.mode === 'rep' && !p.rep) { maWhenPaint(); return; } maSetAt(p.at, p); }
-    else if (b.dataset.ma === 'off') { maOff(memo.id); $('#maPick').hidden = true; maPaint(); $('#memoAt').textContent = '알람을 껐어요'; }
+    else if (b.dataset.ma === 'off') { maOff(memo.id); maPickHide(); maPaint(); $('#memoAt').textContent = '알람을 껐어요'; }
   });
 
   // ---------- 🔔 알람 소리 설정 (1210-319 · 앱 4.2): 메모 목록 위 [알람 설정]. 바꾸면 바로 앱에 저장(__hjApp.maCfg) ----------
@@ -21797,7 +21801,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     $('#maCfgSum').textContent = `알람 설정 · ${c.vol ? c.vol + '%' : '소리 끔'} · ${MA_VIB[c.vib] || ''} · ${maDurTxt(c.dur)}`;
   }
   function maCfgOpen() {
-    if (!maCfgApp()) { memoMsg(knAp() ? '알람 설정은 빙구네비 앱 4.2부터 돼요' : '알람 설정은 빙구네비 앱에서만 돼요'); return; }
+    if (!maCfgApp()) { maSay(knAp() ? '알람 설정은 빙구네비 앱 4.2부터 돼요' : '알람 설정은 빙구네비 앱에서만 돼요'); return; }
     if (!$('#maCfg').hidden) { maCfgClose(); return; }
     if (!ma.cfg) ma.cfg = { snd: '', sndName: '', vol: 80, ramp: false, vib: 'long', dur: 60, manner: 'sound' };
     maCfgPaint(); $('#maCfg').hidden = false;

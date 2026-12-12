@@ -1187,7 +1187,7 @@
   .ma-q button { padding: 10px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; }
   .ma-dt { display: flex; gap: 8px; margin-top: 10px; }
   .ma-dt input { flex: 1; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-size: 15.5px; color-scheme: dark; }
-  /* (1210-337) 반복 알람 · 알림 목록 */
+  /* (1210-337) 반복 알람 · 알람 목록 */
   .ma-mode { margin-bottom: 10px; }
   .ma-q[hidden], .ma-rep[hidden], .ma-dt input[hidden] { display: none; }
   .ma-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
@@ -1201,7 +1201,21 @@
   .ma-hol input { width: 20px; height: 20px; accent-color: #e0a100; flex: none; }
   .ma-hol small { color: var(--muted); font-size: 12.5px; }
   .memo-tabs { margin: 8px 0 0; }
-  .memo-alx.off { opacity: .55; }
+  .memo-alx.off { color: var(--muted); }
+  /* (1210-338) 알람 설정은 고르기 창 안 · [알람 맞추기]는 늘 노란 바탕 · 밝은 화면은 진한 황토색 글 · 전체 메모에도 켬/끔 */
+  #maPick .ma-cfg-b { margin: 0 0 10px; }
+  #maPick .ma-cfg { margin: 0 0 10px; border-color: var(--line); background: var(--panel); }
+  #memoAl { color: var(--text); border-color: #e0a100; background: rgba(224,161,0,.12); font-weight: 700; }
+  #memoAl svg { color: #e0a100; }
+  .memo-wrap { position: relative; }
+  .memo-wrap .memo-it { padding-right: 76px; }
+  .memo-wrap .ma-sw { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
+  :root[data-theme="light"] .memo-alx:not(.off), :root[data-theme="light"] .ma-card:not(.off) .ma-nx, :root[data-theme="light"] .ma-dl i.on:not(.su):not(.sa), :root[data-theme="light"] #memoAl svg, :root[data-theme="light"] .memo-al.on svg { color: #8a5a00; }
+  :root[data-theme="light"] #memoAl, :root[data-theme="light"] .memo-al.on { background: rgba(224,161,0,.16); border-color: #c58d00; }
+  @media (prefers-color-scheme: light) {
+    :root[data-theme="auto"] .memo-alx:not(.off), :root[data-theme="auto"] .ma-card:not(.off) .ma-nx, :root[data-theme="auto"] .ma-dl i.on:not(.su):not(.sa), :root[data-theme="auto"] #memoAl svg, :root[data-theme="auto"] .memo-al.on svg { color: #8a5a00; }
+    :root[data-theme="auto"] #memoAl, :root[data-theme="auto"] .memo-al.on { background: rgba(224,161,0,.16); border-color: #c58d00; }
+  }
   .ma-card { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 14px; border: 1px solid #e0a100; border-radius: 14px; background: var(--panel2); }
   .ma-card.off { border-color: var(--line); }
   .ma-card.off .ma-cd { opacity: .5; }
@@ -3127,7 +3141,7 @@
       <button class="mode" data-mode="road" title="도로 (교통 지도 · 정체 · 사고 · 도구)"><span class="full">도로</span></button>
       <button class="mode" data-mode="ord" title="오더 (오더 길찾기)"><span class="full">오더</span></button>
       <!-- (1210-325) [블박]은 [편의] 안으로 (블랙박스 줄) -->
-      <button class="mode" data-mode="etc" title="편의 (adb · OCR · OTT 순위 · 영화 순위 · 로또/연금복권 · 축제 · 맛집 · 메모/알림 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 각도계 · 블랙박스)"><span class="full">편의</span></button>
+      <button class="mode" data-mode="etc" title="편의 (adb · OCR · OTT 순위 · 영화 순위 · 로또/연금복권 · 축제 · 맛집 · 메모/알람 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 각도계 · 블랙박스)"><span class="full">편의</span></button>
       <button class="mode" data-kkmap title="지도 (카카오 지도: 내 위치)"><span class="full">지도</span></button>
       <button class="mode" data-hjnav title="네비 (빙구네비: 검색해서 바로 길안내)"><span class="full">네비</span></button>
     </div>
@@ -3188,25 +3202,10 @@
   <section id="etc" hidden>
     <div class="etc-list" id="etcList"></div>
     <div class="memo" id="memoBox" hidden>
-      <div class="memo-hd"><button class="btn" data-memo="back">← 편의</button><b>메모/알림</b><button class="btn primary" data-memo="new">＋ 새 메모</button></div>
+      <div class="memo-hd"><button class="btn" data-memo="back">← 편의</button><b>메모/알람</b><button class="btn primary" data-memo="new">＋ 새 메모</button></div>
       <div class="memo-msg" id="memoMsg" hidden></div>
-      <!-- (1210-337) 전체 메모 / 알림 목록 (알람 걸린 메모만 · 자세히 · 켬/끔) -->
-      <div class="ot-tabs memo-tabs" id="memoTabs"><button data-mt="all" class="on">전체 메모</button><button data-mt="al">알림 목록</button></div>
-      <!-- (1210-319) 메모 알람 소리 설정 (앱 4.2): 알람음 · 크기 · 점점 크게 · 진동 · 울리는 시간 · 매너모드일 때 -->
-      <button class="memo-al ma-cfg-b" data-memo="cfg" id="maCfgB"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a5.5 5.5 0 0 0-5.5 5.5v3.6L4.6 16h14.8l-1.9-3.4V9A5.5 5.5 0 0 0 12 3.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.8 18.6a2.3 2.3 0 0 0 4.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="maCfgSum">알람 설정</span></button>
-      <div class="ma-pick ma-cfg" id="maCfg" hidden>
-        <div class="ma-row"><span>알람음</span><b id="maSndN">휴대폰 기본 알람음</b><button type="button" class="btn" data-mc="snd">바꾸기</button></div>
-        <div class="ma-row"><span>소리 크기</span><input type="range" id="maVol" min="0" max="100" step="5" aria-label="소리 크기"><b id="maVolV" class="ma-vv">80%</b></div>
-        <div class="ma-lab">점점 크게</div><div class="ma-seg" data-mk="ramp"><button type="button" data-v="0">끔</button><button type="button" data-v="1">켬 (20초에 걸쳐)</button></div>
-        <div class="ma-lab">진동</div><div class="ma-seg" data-mk="vib"><button type="button" data-v="off">끔</button><button type="button" data-v="short">짧게</button><button type="button" data-v="long">길게</button><button type="button" data-v="cont">계속</button></div>
-        <div class="ma-lab">울리는 시간</div><div class="ma-seg" data-mk="dur"><button type="button" data-v="30">30초</button><button type="button" data-v="60">1분</button><button type="button" data-v="120">2분</button><button type="button" data-v="300">5분</button></div>
-        <div class="ma-lab">매너모드(진동 · 무음)일 때</div><div class="ma-seg" data-mk="manner"><button type="button" data-v="sound">소리도 냄</button><button type="button" data-v="vib">진동만</button></div>
-        <div class="ma-b"><button type="button" class="btn" data-mc="try" id="maTryB">미리 듣기 5초</button><button type="button" class="btn primary" data-mc="close">닫기</button></div>
-        <div class="ma-lab">알람이 안 울릴 때</div>
-        <div class="ma-dg" id="maDiag"></div>
-        <div class="ma-b"><button type="button" class="btn" data-mc="test" id="maTestB" hidden>1분 뒤 시험 알람</button></div>
-        <p class="ma-note" id="maCfgNote">모든 메모 알람에 똑같이 써요. 소리 크기는 휴대폰 알람 볼륨을 울리는 동안만 이 크기로 바꿨다가 원래대로 돌려놔요. 울리는 시간이 지나면 멈추고, 확인하지 않았으면 10분 뒤 다시 울려요.</p>
-      </div>
+      <!-- (1210-337) 전체 메모 / 알람 목록 (알람 걸린 메모만 · 자세히 · 켬/끔) -->
+      <div class="ot-tabs memo-tabs" id="memoTabs"><button data-mt="all" class="on">전체 메모</button><button data-mt="al">알람 목록</button></div>
       <div class="memo-list" id="memoList"></div>
     </div>
     <div class="memo" id="memoEd" hidden>
@@ -3216,6 +3215,21 @@
       <!-- (1210-318) 메모 알람 (앱 4.1): 그 시각에 알람 소리 + 알림 · 확인 안 하면 10분 뒤 다시 (1시간까지) -->
       <button class="memo-al" data-memo="alarm" id="memoAl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a5.5 5.5 0 0 0-5.5 5.5v3.6L4.6 16h14.8l-1.9-3.4V9A5.5 5.5 0 0 0 12 3.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.8 18.6a2.3 2.3 0 0 0 4.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="memoAlT">알람 맞추기</span></button>
       <div class="ma-pick" id="maPick" hidden>
+        <!-- (1210-319) 메모 알람 소리 설정 (앱 4.2) · (1210-338) 메모 목록 위 → 알람 고르기 창 맨 위로: 알람음 · 크기 · 점점 크게 · 진동 · 울리는 시간 · 매너모드일 때 -->
+        <button class="memo-al ma-cfg-b" data-memo="cfg" id="maCfgB"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a5.5 5.5 0 0 0-5.5 5.5v3.6L4.6 16h14.8l-1.9-3.4V9A5.5 5.5 0 0 0 12 3.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.8 18.6a2.3 2.3 0 0 0 4.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="maCfgSum">알람 설정</span></button>
+        <div class="ma-pick ma-cfg" id="maCfg" hidden>
+          <div class="ma-row"><span>알람음</span><b id="maSndN">휴대폰 기본 알람음</b><button type="button" class="btn" data-mc="snd">바꾸기</button></div>
+          <div class="ma-row"><span>소리 크기</span><input type="range" id="maVol" min="0" max="100" step="5" aria-label="소리 크기"><b id="maVolV" class="ma-vv">80%</b></div>
+          <div class="ma-lab">점점 크게</div><div class="ma-seg" data-mk="ramp"><button type="button" data-v="0">끔</button><button type="button" data-v="1">켬 (20초에 걸쳐)</button></div>
+          <div class="ma-lab">진동</div><div class="ma-seg" data-mk="vib"><button type="button" data-v="off">끔</button><button type="button" data-v="short">짧게</button><button type="button" data-v="long">길게</button><button type="button" data-v="cont">계속</button></div>
+          <div class="ma-lab">울리는 시간</div><div class="ma-seg" data-mk="dur"><button type="button" data-v="30">30초</button><button type="button" data-v="60">1분</button><button type="button" data-v="120">2분</button><button type="button" data-v="300">5분</button></div>
+          <div class="ma-lab">매너모드(진동 · 무음)일 때</div><div class="ma-seg" data-mk="manner"><button type="button" data-v="sound">소리도 냄</button><button type="button" data-v="vib">진동만</button></div>
+          <div class="ma-b"><button type="button" class="btn" data-mc="try" id="maTryB">미리 듣기 5초</button><button type="button" class="btn primary" data-mc="close">닫기</button></div>
+          <div class="ma-lab">알람이 안 울릴 때</div>
+          <div class="ma-dg" id="maDiag"></div>
+          <div class="ma-b"><button type="button" class="btn" data-mc="test" id="maTestB" hidden>1분 뒤 시험 알람</button></div>
+          <p class="ma-note" id="maCfgNote">모든 메모 알람에 똑같이 써요. 소리 크기는 휴대폰 알람 볼륨을 울리는 동안만 이 크기로 바꿨다가 원래대로 돌려놔요. 울리는 시간이 지나면 멈추고, 확인하지 않았으면 10분 뒤 다시 울려요.</p>
+        </div>
         <div class="ma-seg ma-mode" id="maMode"><button type="button" data-mm="once" class="on">한 번만</button><button type="button" data-mm="rep">요일마다 반복</button></div>
         <div class="ma-q" id="maQ"><button type="button" data-maq="10">10분 뒤</button><button type="button" data-maq="30">30분 뒤</button><button type="button" data-maq="60">1시간 뒤</button><button type="button" data-maq="m7">내일 아침 7시</button></div>
         <div class="ma-rep" id="maRep" hidden>
@@ -3751,9 +3765,9 @@
       <li><b>💾 저장</b>으로 오더를 저장칸(5개)에 넣고, 칸을 누르면 다시 불러와요. <b>↻</b>는 시간 다시 계산, <b>전체삭제</b>는 모두 지우기.</li>
     </ul></details>
 
-    <details><summary>🧰 편의 <small>adb · OCR · 메모/알림 · 맛집 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 각도계</small></summary><ul>
+    <details><summary>🧰 편의 <small>adb · OCR · 메모/알람 · 맛집 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 각도계</small></summary><ul>
       <li>위 메뉴 <b>편의</b>를 누르면 한 줄에 하나씩 그림 · 이름 · 짧은 설명이 나와요. 예전에 오더 저장칸(OCR · adb) · 지도 도구 줄(맛집 · 위치 보내기) · 블박 화면(돋보기 · 거울)에 있던 것을 모았어요.</li>
-      <li><b>메모</b>: 제목과 내용으로 써서 저장해요. 목록은 최근에 고친 것이 위로 오고, 누르면 고치거나 지울 수 있어요. 메모는 <b>이 휴대폰 안에만</b> 저장돼요(앱을 지우거나 앱 데이터를 지우면 사라져요). 🎤 "메모" · "새 메모"도 돼요.</li><li><b>메모 알람</b>: 메모 쓰기 화면의 <b>알람 맞추기</b> → 10분 뒤 · 30분 뒤 · 1시간 뒤 · 내일 아침 7시를 누르거나 날짜와 시각을 골라 <b>맞추기</b>. 그 시각에 알람 소리와 함께 메모 제목과 첫 줄이 떠요. 알림을 누르면 그 메모가 열리고 끝나요. <b>[확인]</b>을 눌러도 끝나고, <b>[10분 뒤]</b>는 10분 뒤 다시. 그냥 두거나 밀어서 지우면 10분 뒤 다시 울려요(1시간까지). 휴대폰을 껐다 켜도 그대로예요. 목록에서 알람 걸린 메모는 노란 종 표시. 빙구네비 앱 4.1부터 돼요. <b>요일마다 반복</b>(앱 4.8부터): 시계 앱처럼 일~토를 골라(매일 · 평일 · 주말 버튼도 있음) 매주 그 요일 그 시각에 울려요. <b>공휴일에는 울리지 않기</b>를 켜 두면 공휴일 · 대체공휴일은 건너뛰어요. <b>알림 목록</b>(메모 목록 위): 알람 걸린 메모만 모아 시각 · 요일 · 다음 알람까지 남은 시간을 보여 주고, 오른쪽 스위치로 켜고 꺼요(꺼도 설정은 남아요). <b>알람 설정</b>(메모 목록 위, 앱 4.2부터): 알람음 고르기 · 소리 크기 · 점점 크게 · 진동(끔 · 짧게 · 길게 · 계속) · 울리는 시간(30초 ~ 5분) · 매너모드일 때 소리도 낼지, <b>미리 듣기 5초</b>.</li>
+      <li><b>메모</b>: 제목과 내용으로 써서 저장해요. 목록은 최근에 고친 것이 위로 오고, 누르면 고치거나 지울 수 있어요. 메모는 <b>이 휴대폰 안에만</b> 저장돼요(앱을 지우거나 앱 데이터를 지우면 사라져요). 🎤 "메모" · "새 메모"도 돼요.</li><li><b>메모 알람</b>: 메모 쓰기 화면의 <b>알람 맞추기</b> → 10분 뒤 · 30분 뒤 · 1시간 뒤 · 내일 아침 7시를 누르거나 날짜와 시각을 골라 <b>맞추기</b>. 그 시각에 알람 소리와 함께 메모 제목과 첫 줄이 떠요. 알림을 누르면 그 메모가 열리고 끝나요. <b>[확인]</b>을 눌러도 끝나고, <b>[10분 뒤]</b>는 10분 뒤 다시. 그냥 두거나 밀어서 지우면 10분 뒤 다시 울려요(1시간까지). 휴대폰을 껐다 켜도 그대로예요. 목록에서 알람 걸린 메모는 노란 종 표시. 빙구네비 앱 4.1부터 돼요. <b>요일마다 반복</b>(앱 4.8부터): 시계 앱처럼 일~토를 골라(매일 · 평일 · 주말 버튼도 있음) 매주 그 요일 그 시각에 울려요. <b>공휴일에는 울리지 않기</b>를 켜 두면 공휴일 · 대체공휴일은 건너뛰어요. <b>알람 목록</b>(메모 목록 위): 알람 걸린 메모만 모아 시각 · 요일 · 다음 알람까지 남은 시간을 보여 주고, 오른쪽 스위치로 켜고 꺼요(꺼도 설정은 남아요). 전체 메모에서도 알람 걸린 메모 오른쪽 스위치로 켜고 꺼요. 반복 글은 "평일 오전 7:00 · 공휴일 제외"처럼 나와요. <b>알람 설정</b>(알람 맞추기 창 맨 위, 앱 4.2부터): 알람음 고르기 · 소리 크기 · 점점 크게 · 진동(끔 · 짧게 · 길게 · 계속) · 울리는 시간(30초 ~ 5분) · 매너모드일 때 소리도 낼지, <b>미리 듣기 5초</b>.</li>
       <li><b>맛집</b>: 네이버 지도 맛집 폴더를 열어요. <b>위치 보내기</b>: 지도로 가지 않고 편의 화면 안에서 내 위치를 받아 카톡 보내기 창을 열어요.</li><li><b>LED 전광판</b>: 문구를 크게 띄워요. 위에 미리보기, 그 아래 저장한 묶음(누르면 바로 켜짐) · 문구(여러 개면 차례로, 이모티콘 가능) · [글자 | 움직임 | 효과 | 화면] 탭, 맨 아래 <b>켜기</b>. 움직임: 왼쪽 · 오른쪽 · 위 · 아래 · 멈춤 · 지그재그 · 확대 · 튀어나오기 · 회전 · 나타나기 · 분할. 효과 12가지(번쩍번쩍은 1초에 3번까지) + 테두리 불빛. 켜진 화면은 <b>길게 누르거나 뒤로 가기</b>로 꺼요. 화면 방향 <b>항상 가로</b>면 휴대폰 회전이 잠겨 있어도 가로로 들면 크게 보여요.</li><li><b>밝기 측정</b>: 휴대폰 밝기 센서(앞면 위쪽)로 지금 밝기를 룩스(lx)로 보여 줘요. 최저 · 평균 · 최고, <b>잠금</b>(숫자 멈춤), <b>다시 재기</b>. 빙구네비 앱 4.0부터 돼요.</li><li><b>각도계</b>: <b>바닥</b> = 눕혀 놓고 앞뒤 · 좌우 기울기와 수평 물방울(가운데 원 안이면 초록). <b>옆면</b> = 세워서 옆면을 대면 그 모서리의 각도(°)와 경사 %. <b>0 맞추기</b>로 지금 면을 0°로, <b>잠금</b>으로 숫자를 멈춰요. 말로 "각도계" · "밝기 측정"도 돼요.</li>
       <li><b>돋보기 · 거울</b>: 블박을 켜지 않고 바로 카메라가 열려요. 닫으면 편의 화면으로 돌아와요.</li>
       <li><b>🔤 OCR</b>(편의 › OCR · 창 안 <b>메모로 저장</b>을 누르면 읽은 글자로 새 메모를 써요): 사진을 찍거나 갤러리에서 고르면 사진 속 글자를 읽어요. <b>📷 사진 찍기</b>는 돋보기 카메라(초광각 아닌 기본 카메라가 기본, 🔄 렌즈 고르기, 1x~10x, 처음엔 2x)로 찍고 <b>✅ 이 사진으로 읽기</b>를 누르면 화면에 보이는 부분을 읽어요. 읽은 글자는 고칠 수 있고, <b>📋 전체 복사</b> 또는 아래 줄을 눌러 그 줄만 복사해요. 종이·간판을 조금 비스듬히 찍어도 줄마다 기울기를 맞춰 읽고, 흐리거나 어두우면 밝게 해서 한 번 더 읽어 더 잘 읽힌 쪽을 보여 줘요.<br>처음 열면 <b>비밀번호</b>를 물어요. 맞게 넣으면 이 휴대폰은 다시 묻지 않고, 창 아래 <b>이 휴대폰에서 비밀번호 지우기</b>로 지울 수 있어요. 사진은 먼저 <b>네이버 CLOVA OCR</b>로 읽어요(한글이 훨씬 정확해요. 사진이 네이버 서버로 가요). 안 되면 휴대폰 안에서 읽어요. 고장 대비로 한 달 1,000장이 되면 그 달은 휴대폰 안에서만 읽어요.</li>
@@ -3789,6 +3803,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-337" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-338" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
