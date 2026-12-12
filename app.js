@@ -80,6 +80,7 @@
         ${o.icon ? `<div class="ask-ic${o.danger ? ' red' : ''}">${o.icon}</div>` : ''}
         ${o.title ? `<div class="ask-tt">${esc(o.title)}</div>` : ''}
         ${o.text ? `<div class="ask-tx">${esc(o.text).replace(/\n/g, '<br>')}</div>` : ''}
+        ${o.steps ? `<ol class="ask-st">${o.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
         ${inp ? `<input class="ask-in" value="${esc(o.input)}" placeholder="${esc(o.placeholder || '')}" maxlength="30">` : ''}
         <div class="ask-bt"><button class="no">${esc(o.no || (inp ? '취소' : '아니오'))}</button><button class="yes${o.danger ? ' red' : ''}">${esc(o.yes || (inp ? '확인' : '네'))}</button></div>
       </div>`;
@@ -6595,6 +6596,10 @@
 
   // ---------- 지도 글자 크기 (보통 / 크게): 누르는 즉시 적용, 휴대폰에 저장 ----------
   let mapBig = store.str('ui.mapBig') === '1';
+  // (1210-347) 메인 화면 '오늘도, 안전운전' 옆 하트 사진 켬/끔 (기본 켬)
+  const heartSet = () => { const on = store.str('ui.heart', '1') !== '0'; document.documentElement.classList.toggle('noheart', !on); $$('#heartSeg button').forEach(b => b.classList.toggle('on', (b.dataset.heart === '1') === on)); };
+  $('#heartSeg').addEventListener('click', e => { const b = e.target.closest('[data-heart]'); if (!b) return; store.set('ui.heart', b.dataset.heart); heartSet(); });
+  heartSet();
   const paintBig = () => $$('#bigSeg button').forEach(b => b.classList.toggle('on', (b.dataset.big === '1') === mapBig));
   $('#bigSeg').addEventListener('click', e => {
     const b = e.target.closest('[data-big]'); if (!b) return;
@@ -9869,6 +9874,7 @@
         for (let k = 0; k + 1 < v.length; k += 2) {
           const q = ll[ll.length - 1];
           if (q && Math.abs(q[0] - v[k]) < 1e-7 && Math.abs(q[1] - v[k + 1]) < 1e-7) continue;
+          if (!k && q && hjFold(ll, +v[0], +v[1])) continue;
           ll.push([+v[k], +v[k + 1]]);
         }
         const b = ll.length - 1;
@@ -9919,6 +9925,17 @@
     // TMAP·네이버는 구간이 하나라 경유지 자리를 안내 지점(경유지)으로 (기본 엔진 경유지 경로, 2026-12-09)
     if (!R.viaSs.length) { const vs = R.gs.filter(g => g.type === 1000).map(g => g.s); if (vs.length) { R.viaSs = vs; R.viaS = vs[0]; } }
     return R;
+  }
+  // (1210-347) 앱 5.6까지는 도로 조각의 첫 점을 조각 시작 자리가 아니라 '그 앞 꼭짓점'으로 보내서, 조각이 바뀔 때마다 선이 뒤로 갔다 되돌아왔음
+  //   (선이 겹쳐 접힘 → 같은 자리가 경로 위 거리 두세 곳에 맞아 차가 수십~수백 m 앞뒤로 튐) → 새 조각 첫 점이 방금 지나온 점이면 버림.
+  //   그 점부터 끝까지가 곧은 선일 때만 (진짜 유턴은 꼭짓점에서 조각이 바뀌므로 건드리지 않음)
+  function hjFold(ll, x, y) {
+    const n = ll.length, kx = 111320 * Math.cos(y * Math.PI / 180), ky = 110540, D = (a, b) => Math.hypot((a[0] - b[0]) * kx, (a[1] - b[1]) * ky);
+    for (let i = n - 2, L = 0; i >= Math.max(0, n - 6); i--) {
+      L += D(ll[i], ll[i + 1]);
+      if (Math.abs(ll[i][0] - x) < 1e-7 && Math.abs(ll[i][1] - y) < 1e-7) return L - D(ll[i], ll[n - 1]) < 0.5 + L * 0.002;
+    }
+    return false;
   }
   // 거리 s(m)가 들어 있는 점 번호
   function hjIdx(r, s) {
@@ -12142,6 +12159,8 @@
     m.addLayer({ id: 'hjr-case', type: 'line', source: 'hjr', layout: lay, paint: { 'line-color': ['coalesce', ['get', 's'], '#2459a0'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 8, 14, 14, 17, 22] } }, first || undefined); // 반투명 남색 테두리 (노란 서행도 지도 도로와 구분)
     m.addLayer({ id: 'hjr-line', type: 'line', source: 'hjr', layout: lay, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 14, 7, 17, 12] } }, first || undefined);
     m.addLayer({ id: 'hjr-q', type: 'line', source: 'hjr', filter: ['==', ['get', 'q'], 1], layout: { 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 14, 3, 17, 5], 'line-dasharray': [1.4, 1.4] } }, first || undefined); // 🚦 확인 필요: 주황 위 흰 점선
+    try { if (!m.hasImage('hj-arw')) m.addImage('hj-arw', hjArwImg(), { pixelRatio: 2 }); } catch {}
+    m.addLayer({ id: 'hjr-arw', type: 'symbol', source: 'hjr', minzoom: 12, filter: ['==', ['get', 'g'], 1], layout: { 'symbol-placement': 'line', 'symbol-spacing': ['interpolate', ['linear'], ['zoom'], 12, 22, 17, 36], 'icon-image': 'hj-arw', 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.2, 14, 0.28, 17, 0.5, 19, 0.6], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-keep-upright': false, 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-padding': 0 } }, first || undefined); // (1210-347) 색깔 유도선 흰 > 화살표
     m.addSource('hjd', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     m.addLayer({ id: 'hjd-line', type: 'line', source: 'hjd', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#2f7bff', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2.5, 17, 5], 'line-dasharray': [1.2, 1.6] } }, first || undefined);
     m.addSource('hjs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }); // 🅿 경로 진입 전: 내 자리 → 경로 시작점
@@ -12173,6 +12192,7 @@
       if (hj.sky) { const k = document.createElement('div'); k.className = 'hj-kkr' + (hj.kkF > 1 ? ' f2' : ''); box.appendChild(k); hj.kkr = k; hjKkBox(); box = k; hj.skyAt = Date.now(); } // skyAt: 처음 5초는 빈칸 기록 안 함 (사진 받는 중)
       hj.map = new K.Map(box, { center: new K.LatLng(c.lat, c.lng), level: 3 });
       if (hj.sky) { hj.map.setMapTypeId(K.MapTypeId.SKYVIEW); hjKkDragInit(); for (const ev of ['zoom_changed', 'dragend']) K.event.addListener(hj.map, ev, () => setTimeout(() => hjSkyLbl(true), 50)); K.event.addListener(hj.map, 'zoom_changed', () => hjKkLayFix()); } // 확대·옮기면 이름표 바로 다시 // 위성사진만 (상호·도로 이름 층 없음)
+      K.event.addListener(hj.map, 'zoom_changed', () => { try { hjArwKk(); } catch {} }); // (1210-347) 유도선 화살표 크기
       K.event.addListener(hj.map, 'dragstart', hjFollowOff);
       K.event.addListener(hj.map, 'zoom_start', () => { if (hj.zoomMe) return; hjFollowOff(); });
       // 📱 세로 ↔ 가로로 돌리면: 카카오 지도는 스스로 크기를 안 맞춰서 (오픈지도는 알아서 함) 판 크기·지도 다시 맞추고 차 자리로
@@ -12576,15 +12596,40 @@
       out.push({ a: L && L.b > a ? L.b : a, b, c: CGL_CSS[cg] }); // 앞 갈림길 구간과 겹치면 그 뒤부터
     }
     return out.filter(x => x.b - x.a > 5);
-  }  function hjDraw(R0) {
+  }
+  // (1210-347) 색깔 유도선 위에 흰 > 화살표 (가는 방향). 오픈지도 = 'hjr-arw' 층 · 카카오 지도/스카이뷰 = 여기서 그림
+  //   화면에서 크기·간격이 늘 같게 지도 단계에 맞춰 다시 만들고, 앞 3km 안 구간만 (선 하나로 묶어 가벼움)
+  function hjArwKk(force) {
+    const K = window.kakao && window.kakao.maps; if (!K || !hj.map || hj.eng === 'ml') return;
+    const r = hj.r, lv = hj.map.getLevel(), L = r && !hj.picking && hj.cgs && hj.cgs.r === r ? hj.cgs.l.filter(x => x.b > hj.s - 200 && x.a < hj.s + 3000) : [];
+    const key = L.length ? lv + '|' + r.t + '|' + L.map(x => Math.round(x.a)).join() : '';
+    if (!force && key === hj.arwK) return;
+    hj.arwK = key; if (hj.arw) { hj.arw.setMap(null); hj.arw = null; }
+    const mpp = Math.pow(2, lv - 3) * (hj.sky && hj.kkF > 1 ? 1 / hj.kkF : 1); // 화면 1px = 몇 m
+    if (!L.length || mpp > 8) return;
+    const h = 3.3 * mpp, gap = 17 * mpp, P = [];
+    for (const x of L) for (let s = x.a + gap / 2; s < x.b - h; s += gap) {
+      const p = hjAtSm(r, s), q0 = hjAtSm(r, Math.max(0, s - h)), q1 = hjAtSm(r, Math.min(r.len, s + h)), dx = (q1.lng - q0.lng) * r.kx, dy = (q1.lat - q0.lat) * 110540, dl = Math.hypot(dx, dy) || 1, fx = dx / dl, fy = dy / dl; // 방향: 그린 선 그대로 (꺾이는 곳은 둥근 선을 따라)
+      const at = (f, w) => new K.LatLng(p.lat + (fy * f - fx * w) / 110540, p.lng + (fx * f + fy * w) / r.kx); // f 앞으로 · w 오른쪽으로 (m)
+      P.push([at(-h * 0.75, -h), at(h * 0.75, 0), at(-h * 0.75, h)]);
+    }
+    if (P.length) hj.arw = new K.Polyline({ map: hj.map, path: P, strokeWeight: hjSw(2.2), strokeColor: '#ffffff', strokeOpacity: 1, zIndex: 6 });
+  }
+  function hjArwImg() { // 오픈지도 화살표 그림 (오른쪽 = 가는 방향)
+    const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d');
+    x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#fff'; x.lineWidth = 9; x.beginPath(); x.moveTo(16, 8); x.lineTo(32, 24); x.lineTo(16, 40); x.stroke();
+    return x.getImageData(0, 0, 48, 48);
+  }
+  function hjDraw(R0) {
     const r = R0 || hj.r; if (!r) return;
     const drive = !hj.picking; // 달리는 중: 바탕은 파랑 한 가지 (경로 고를 땐 구간마다 막힘 색)
     const runs = drive ? [{ a: 0, b: r.n - 1, ts: 4 }] : r.runs, cgs = drive && r === hj.r ? hjCgSegs(r) : [];
+    hj.cgs = { r, l: cgs };
     // (1210-300) 교통상황 켬: 달리는 중에도 경로 고를 때 보던 카카오내비 막힘 색 그대로 (원활 파랑이 아닌 구간만 파란 선 위에 덧칠 → 선 개수가 적어 가벼움)
     const jam = drive && hj.trf ? r.runs.filter(g => g.ts !== 4) : [];
     if (hj.eng === 'ml' && hj.ml) {
       const src = hj.ml.getSource('hjr'); if (!src) return;
-      src.setData({ type: 'FeatureCollection', features: runs.map(g => ({ type: 'Feature', properties: { c: !drive && g.q ? '#ff8a00' : hjTsCol(g.ts, drive), s: hjTsStk(g.ts, drive), q: !drive && g.q ? 1 : 0 }, geometry: { type: 'LineString', coordinates: hjLineSm(r, g.a, g.b) } })).concat(jam.map(g => ({ type: 'Feature', properties: { c: hjTsCol(g.ts, false), s: hjTsStk(g.ts, false), q: 0 }, geometry: { type: 'LineString', coordinates: hjLineSm(r, g.a, g.b) } }))).concat(cgs.map(x => ({ type: 'Feature', properties: { c: x.c, s: '#ffffff', q: 0 }, geometry: { type: 'LineString', coordinates: hjLineS(r, x.a, x.b) } }))) });
+      src.setData({ type: 'FeatureCollection', features: runs.map(g => ({ type: 'Feature', properties: { c: !drive && g.q ? '#ff8a00' : hjTsCol(g.ts, drive), s: hjTsStk(g.ts, drive), q: !drive && g.q ? 1 : 0 }, geometry: { type: 'LineString', coordinates: hjLineSm(r, g.a, g.b) } })).concat(jam.map(g => ({ type: 'Feature', properties: { c: hjTsCol(g.ts, false), s: hjTsStk(g.ts, false), q: 0 }, geometry: { type: 'LineString', coordinates: hjLineSm(r, g.a, g.b) } }))).concat(cgs.map(x => ({ type: 'Feature', properties: { c: x.c, s: '#ffffff', q: 0, g: 1 }, geometry: { type: 'LineString', coordinates: hjLineS(r, x.a, x.b) } }))) });
       const at = [hj.dest.lng, hj.dest.lat];
       if (!hj.mlEnd) hj.mlEnd = new window.maplibregl.Marker({ subpixelPositioning: true, element: hjFlagEl(false), anchor: 'bottom-left' }).setLngLat(at).addTo(hj.ml);
       else hj.mlEnd.setLngLat(at).addTo(hj.ml);
@@ -12607,7 +12652,8 @@
     for (const g of runs) hj.ov.push(new K.Polyline({ map: hj.map, path: LL(hjLineSm(r, g.a, g.b)), strokeWeight: hjSw(11), strokeColor: hjTsStk(g.ts, drive), strokeOpacity: 1, zIndex: 1 })); // 테두리
     for (const g of runs) hj.ov.push(new K.Polyline({ map: hj.map, path: LL(hjLineSm(r, g.a, g.b)), strokeWeight: hjSw(7), strokeColor: !drive && g.q ? '#ff8a00' : hjTsCol(g.ts, drive), strokeOpacity: 1, strokeStyle: !drive && g.q ? 'shortdash' : 'solid', zIndex: 2 }));
     for (const g of jam) { const p = LL(hjLineSm(r, g.a, g.b)); hj.ov.push(new K.Polyline({ map: hj.map, path: p, strokeWeight: hjSw(11), strokeColor: hjTsStk(g.ts, false), strokeOpacity: 1, zIndex: 1 })); hj.ov.push(new K.Polyline({ map: hj.map, path: p, strokeWeight: hjSw(7), strokeColor: hjTsCol(g.ts, false), strokeOpacity: 1, zIndex: 3 })); } // 막힘 구간 덧칠 (테두리 + 색)
-    for (const x of cgs) { const p = LL(hjLineS(r, x.a, x.b)); hj.ov.push(new K.Polyline({ map: hj.map, path: p, strokeWeight: hjSw(11), strokeColor: '#ffffff', strokeOpacity: 1, zIndex: 4 })); hj.ov.push(new K.Polyline({ map: hj.map, path: p, strokeWeight: hjSw(7), strokeColor: x.c, strokeOpacity: 1, zIndex: 5 })); } // 🎨 유도선 색 구간 (흰 테두리)
+    for (const x of cgs) { const p = LL(hjLineS(r, x.a, x.b)); hj.ov.push(new K.Polyline({ map: hj.map, path: p, strokeWeight: hjSw(14), strokeColor: '#ffffff', strokeOpacity: 1, zIndex: 4 })); hj.ov.push(new K.Polyline({ map: hj.map, path: p, strokeWeight: hjSw(10.5), strokeColor: x.c, strokeOpacity: 1, zIndex: 5 })); } // 🎨 유도선 색 구간 (흰 테두리 · 1210-347: 화살표가 보이게 조금 굵게)
+    hjArwKk(true);
     const dP = new K.LatLng(hj.dest.lat, hj.dest.lng);
     if (kmBetween(r.ll[r.n - 1][1], r.ll[r.n - 1][0], hj.dest.lat, hj.dest.lng) * 1000 > 12) hj.ov.push(new K.Polyline({ map: hj.map, path: [P[P.length - 1], dP], strokeWeight: hjSw(4), strokeColor: '#2f7bff', strokeOpacity: 0.9, strokeStyle: 'shortdash', zIndex: 2 }));
     const end = hjFlagEl(false); hj.endEl = end;
@@ -12637,6 +12683,7 @@
   // 경로·깃발·앞쪽 아이콘 치움 (지도와 내 위치 표시는 그대로)
   function hjRouteClear() {
     hj.ov.forEach(o => o.setMap(null)); hj.ov = [];
+    if (hj.arw) { hj.arw.setMap(null); hj.arw = null; } hj.arwK = ''; hj.cgs = null;
     hj.join = false; hj.preKey = ''; if (hj.preLn) { hj.preLn.setMap(null); hj.preLn = null; }
     try { for (const id of ['hjr', 'hjd', 'hjs']) { const src = hj.ml && hj.ml.getSource(id); if (src) src.setData({ type: 'FeatureCollection', features: [] }); } } catch {}
     [hj.mlEnd, ...(hj.mlVias || [])].forEach(m => { if (m) m.remove(); }); hj.mlEnd = null; hj.mlVias = []; hj.endEl = hj.viaEl = null;
@@ -13016,7 +13063,7 @@
     if (knAp()) { if (hj.r && !hj.find && !hj.ending && !hj.arrived && !hj.safe && !hj.picking) hjJvKn(jvAt); else hjJvHide(); }
     else if (jvAt && !hj.find && !hj.ending && !hj.arrived) hjJvShow(jvAt.g, jvAt.gi, jvAt.m); else hjJvHide();
     { const je = hj.el.querySelector('.hj-jv'); const sd = je && !je.hidden ? je.querySelector('.hj-sign .d') : null; if (sd) hjFit(sd, 'sg', sd.textContent + je.className); } // 확대창 표지판 글씨도 자리에 맞춰 줄임
-    hjUturnMark(); hjLanePaint();
+    hjUturnMark(); hjLanePaint(); hjArwKk();
     hjPoiPaint();
   }
   // ---------- 🎨 노면 색깔유도선 · ↗ 차로 미리 ----------
@@ -13161,9 +13208,26 @@
   // 🔍 확대 화면 (앱 1.3): 카카오내비가 주는 갈림길 그림 (로드뷰·지도 그림 대신). 카카오가 그림을 줄 때만 보임
   // (1210-307) 그림·차로가 위 칸과 같은 교차로면(카카오 거리로 위 칸 회전 200m 앞 ~ 30m 뒤) 위 칸 숫자를 그대로 · 아니면 null
   function hjBnSame(d) { const b = hj.bnD; return b && d != null && Date.now() - b.at < 3000 && d >= b.cd - 200 && d <= b.cd + 30 ? b.m : null; }
+  // (1210-347) 확대 그림 · 차로 그림을 열고 닫는 거리 (m): [열기, 닫기]. 닫기는 도로를 가리지 않게 지나기 전에
+  const HJ_WIN = { jv: { hw: [700, 200], rd: [300, 20] }, ln: { hw: [300, 0], rd: [100, 0] } };
+  // 그 갈림길이 고속도로(자동차전용·순환도로 포함)인가: 100m 앞 도로 이름으로, 이름을 모르면 지금 도로 이름 → 달리는 속도로
+  function hjHwy(d) {
+    const r = hj.r, p = hjKnP(), nm = (r && hjRdName(r, Math.min(r.len, hj.s + Math.max(0, d - 100)))) || (p && p.rn) || '';
+    return nm ? HJ_BIGRD.test(nm) : hjOnHw();
+  }
+  //   w: 'jv'|'ln' · key: 그림마다 다른 값 · d: 그 자리까지 남은 거리 · t: 화면에 쓰는 거리(위 칸과 같은 숫자). 한 번 닫은 그림은 다시 안 엶
+  function hjWinOn(w, key, d, t) {
+    const W = hj.win || (hj.win = {}); let o = W[w];
+    if (!o || o.key !== key) o = W[w] = { key, st: 0, hw: hjHwy(d) };
+    const [on, off] = HJ_WIN[w][o.hw ? 'hw' : 'rd'];
+    if (o.st === 2 && d > off + 150) o.st = 0; // 거리가 크게 되돌아감 (경로 새로 · 위치 고침)
+    if (d <= off) o.st = 2; else if (!o.st && Math.min(d, t ?? d) <= on) o.st = 1;
+    return o.st === 1;
+  }
   function hjJvKn(at) {
     const r = hj.r, el = hj.el.querySelector('.hj-jv'), I = hj.kgImg, k = hjKg();
     if (!r || !el || !I || !k || !k.imgK || k.imgK !== I.k) return hjJvHide();
+    { const d = hjKgD(k, k.imgD); if (d != null && !hjWinOn('jv', I.k, d, hjBnSame(k.imgD))) return hjJvHide(); }
     const key = 'kn:' + I.k; hj.jvKey = key;
     if (hj.jvNo === key) return hjJvHide();
     let im = el.querySelector('.hj-jvk');
@@ -14534,9 +14598,9 @@
       any = true;
     }
     se.hidden = !sg;
-    // 차로: 카카오가 차로 정보를 줄 때 (고속도로 1.5km · 일반 도로 700m 안)
+    // 차로: 카카오가 차로 정보를 줄 때 (1210-347: 고속도로 300m · 일반 도로 100m 앞부터 지나는 순간까지)
     const k = hj.knNav && !hj.safe ? hjKg() : null, lw = el.querySelector('.hj-lnw'), L = hj.kgLn;
-    const ld = k && L && k.lnK && L.k === k.lnK ? hjKgD(k, k.lnD) : null, lok = ld != null && ld > -30 && ld <= (hjOnHw() ? 1500 : 700);
+    const ld = k && L && k.lnK && L.k === k.lnK ? hjKgD(k, k.lnD) : null, lok = ld != null && hjWinOn('ln', L.k, ld, hjBnSame(k.lnD));
     if (lok) {
       const im = lw.querySelector('img'), t = hjDistTxt(hjBnSame(k.lnD) ?? Math.max(0, ld)), b = lw.querySelector('b');
       if (im.getAttribute('src') !== L.src) im.src = L.src;
@@ -15627,7 +15691,6 @@
     if (!dest || !isFinite(dest.lat) || !isFinite(dest.lng)) return;
     if (!knAp()) { vcToast(HJ_APPONLY); return; } // (앱 1.3) 길안내는 카카오내비 SDK로만
     if (!navigator.geolocation) { vcToast('이 기기에서는 위치를 쓸 수 없어요'); return; }
-    if (noFind && hjKvSafe()) return; // (1210-312) 🎤 "안전운전" · 위 메뉴 안전운전: 설정이 카카오면 카카오 안전운행 화면
     navNearEnd(); // 🧭 주변 찾기 중이었으면 카카오 지도를 닫고 그 전 화면으로
     if (tpShown()) tpClose(); // 🚏 정류장 카드·노선 상세에서 [빙구네비]를 눌렀으면 그 창은 닫음 (버튼 클릭은 문서가 먼저 가로채서 창까지 안 감)
     if (hj.on) hjEnd(true);
@@ -18393,7 +18456,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-346'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-347'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -20751,11 +20814,11 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const rows = [
       [d.notif !== false, '알림 허용', d.notif !== false ? '켜짐' : '꺼짐', 'notif'],
       [d.chan5 !== 'off', '5단계(배정) 알림', d.chan5 === 'off' ? '꺼짐' : '켜짐', 'ch5'],
-      [!!d.batt, '배터리 최적화 제외', d.batt ? '됨' : '안 됨', 'batt'],
+      [!!d.batt, "배터리 '제한 없음'", d.batt ? '됨' : '안 됨', 'batt'],
       [!!d.tok, 'Firebase 연결', d.tok ? '됨' : (d.err || '연결하는 중…'), 'tok']
     ];
     $('#oaDot').hidden = rows.every(r => r[0]); $('#oaSetB').title = rows.every(r => r[0]) ? '오더알림 설정' : '설정에 확인할 것이 있어요';
-    $('#oaSt').innerHTML = rows.map(([ok, k, v, f]) => `<div class="oa-r${ok ? '' : ' bad'}"><i></i><span>${k}</span><b>${esc(v)}</b>${ok ? '' : `<button class="btn" data-oa="fix" data-f="${f}">${f === 'tok' ? '다시' : '고치기'}</button>`}</div>`).join('');
+    $('#oaSt').innerHTML = rows.map(([ok, k, v, f]) => `<div class="oa-r${ok ? '' : ' bad'}"><i></i><span>${k}</span><b>${esc(v)}</b>${ok ? '' : `<button class="btn" data-oa="fix" data-f="${f}">${f === 'tok' ? '다시' : f === 'batt' ? '켜는 법' : '고치기'}</button>`}</div>`).join('');
     $('#oaTok').textContent = d.tok || (d.err ? '토큰 없음' : '받는 중…');
     $('#oaCopy').disabled = $('#oaShare').disabled = !d.tok;
     const sw = $('#oaRing'); sw.classList.toggle('on', !!d.ring5); sw.setAttribute('aria-checked', d.ring5 ? 'true' : 'false');
@@ -20863,7 +20926,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     }
     try {
       if (b.dataset.och) A.oaChan(+b.dataset.och);
-      else if (a === 'fix') { const f = b.dataset.f; if (f === 'ch5') A.oaChan(5); else if (f === 'tok') { A.oaGet(); oaMsg('Firebase에 다시 연결하는 중…'); } else A.maFix(f); }
+      else if (a === 'fix') { const f = b.dataset.f; if (f === 'ch5') A.oaChan(5); else if (f === 'tok') { A.oaGet(); oaMsg('Firebase에 다시 연결하는 중…'); } else maHow(f); }
       else if (a === 'copy') navigator.clipboard.writeText(oa.d.tok).then(() => oaMsg('복사했어요. PC 매크로 알림 설정에 붙여 넣으세요'), () => oaMsg('복사하지 못했어요'));
       else if (a === 'share') navigator.share({ text: oa.d.tok }).catch(() => {});
       else if (a === 'ring') A.oaRing(!(oa.d && oa.d.ring5));
@@ -21902,7 +21965,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ma.m = new Map((Array.isArray(d.list) ? d.list : []).filter(x => x && x.id).map(x => [String(x.id), x]));
     ma.notif = d.notif !== false;
     if (d.cfg && typeof d.cfg === 'object') { ma.cfg = d.cfg; maCfgPaint(); } // (1210-319) 알람 소리 설정
-    if (d.diag && typeof d.diag === 'object') { ma.diag = d.diag; maDiagPaint(); } // (1210-334 · 앱 4.6) 알람 진단
+    if (d.diag && typeof d.diag === 'object') { ma.diag = d.diag; maDiagPaint(); maHowBack(d.diag); if (d.cfg) maCfgPaint(); } // (1210-334 · 앱 4.6) 알람 진단
     if (d.sndFail) maSay('알람음 고르기 화면을 열 수 없어요');
     if (!maHolAt) maHolSync(); // (1210-337) 공휴일 날짜를 앱에 (반복 알람 공휴일 건너뛰기)
     if (state.mode === 'etc' && etcView === 'memo') memoPaint();
@@ -22048,8 +22111,28 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ma.m.set(memo.id, { id: memo.id, at, n: 0, rep, tm, hol, on: true });
     maPickHide(); maPaint();
     $('#memoAt').textContent = (+window.__hjApp.v || 0) < 16 ? '이 앱은 메모 알람이 안 걸려요. 빙구네비 앱 4.7을 설치해 주세요' : `알람: ${rep ? `${maShort({ rep, tm, hol })} · 다음 ${maLabel(at)}` : maLabel(at)}`; // (1210-336) 앱 4.6까지는 제목이 메시지 종류를 덮어써 알람이 안 걸렸음
-    if (!ma.notif && await appAsk({ title: '알림이 꺼져 있어요', text: '빙구네비 알림이 꺼져 있으면 알람이 울리지 않아요. 알림 설정을 열까요?', yes: '설정 열기', no: '나중에' })) { try { window.__hjApp.notifPerm(); } catch {} }
+    if (!ma.notif && await appAsk({ title: '알림이 꺼져 있어요', text: '빙구네비 알림이 꺼져 있으면 알람이 울리지 않아요. 알림 설정을 열까요?', yes: '설정 열기', no: '나중에' })) { try { window.__hjApp.notifPerm(); } catch {} return; }
+    if (ma.diag && ma.diag.exact === false) { $('#memoAt').textContent += MA_LATE; maHow('exact'); } // (1210-347) 알람은 이미 맞췄고, 정확한 알람을 켜는 법만 보여 줌
   }
+  // (1210-347 · 앱 5.7) 정확한 알람 · 배터리는 앱이 저절로 켜지 않고 사용자가 설정에서 직접 켬 → 켜는 법 + [설정 열기]. 돌아오면 켜졌는지 다시 봄
+  const MA_HOW = {
+    exact: ['알람이 제시간에 울리게 하려면', '이 설정이 꺼져 있으면 알람이 몇 분 늦게 울릴 수 있어요.', ['아래 [설정 열기]를 눌러요', "'알람 및 리마인더 허용'을 켜요", '뒤로 가기로 돌아와요']],
+    batt: ['오래 안 써도 바로 울리게 하려면', '휴대폰이 배터리를 아끼려고 빙구네비를 재우면 알림이 늦어질 수 있어요.', ['아래 [설정 열기]를 눌러요 (빙구네비 앱 정보)', "'배터리'를 눌러요", "'제한 없음'을 골라요", '뒤로 가기로 두 번 돌아와요']]
+  };
+  var maHowK = '';
+  async function maHow(k) {
+    const A = window.__hjApp, h = MA_HOW[k]; if (!A || typeof A.maFix !== 'function') return false;
+    if (!h || maV() < 23) { try { A.maFix(k); } catch {} return true; } // 예전 앱: 묻는 창이 바로 뜸
+    if (!(await appAsk({ title: h[0], text: h[1], steps: h[2], yes: '설정 열기', no: '나중에' }))) return false;
+    maHowK = k; try { A.maFix(k); } catch {} return true;
+  }
+  function maHowBack(g) { // 설정에서 돌아옴 (앱이 상태를 다시 보냄)
+    const k = maHowK; if (!k || !g) return; maHowK = '';
+    const ok = k === 'exact' ? g.exact !== false : !!g.batt;
+    vcToast(ok ? (k === 'exact' ? '켜졌어요 · 알람이 제시간에 울려요' : "켜졌어요 · 배터리 '제한 없음'") : '아직 꺼져 있어요');
+    if (ok && k === 'exact') { const t = $('#memoAt'); t.textContent = t.textContent.replace(MA_LATE, ''); }
+  }
+  const MA_LATE = ' · 조금 늦게 울릴 수 있어요';
   function maOff(id) {
     if (!id || !ma.m.has(id)) return;
     ma.m.delete(id);
@@ -22092,7 +22175,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const val = { ramp: c.ramp ? '1' : '0', vib: c.vib, dur: String(c.dur), manner: c.manner, rings: String(c.rings) };
     document.querySelectorAll('#maCfg .ma-seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === val[sg.dataset.mk])));
     maDiagPaint();
-    $('#maCfgSum').textContent = `알람 설정 · ${c.vol ? c.vol + '%' : '소리 끔'} · ${MA_VIB[c.vib] || ''} · ${maDurTxt(c.dur)} · 다시 ${MA_RINGS[c.rings] || ''}`;
+    $('#maCfgSum').textContent = ma.diag && ma.diag.exact === false ? '알람 설정 · 제시간에 울리게 켜 주세요' : `알람 설정 · ${c.vol ? c.vol + '%' : '소리 끔'} · ${MA_VIB[c.vib] || ''} · ${maDurTxt(c.dur)} · 다시 ${MA_RINGS[c.rings] || ''}`;
   }
   function maCfgOpen() {
     if (!maCfgApp()) { maSay(knAp() ? '알람 설정은 빙구네비 앱 4.2부터 돼요' : '알람 설정은 빙구네비 앱에서만 돼요'); return; }
@@ -22108,8 +22191,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     tb.hidden = false;
     const row = (ok, nm, k, fx) => `<div class="ma-dr ${ok ? 'ok' : 'no'}"><i></i><span>${nm}</span>${ok ? '<b>괜찮아요</b>' : `<button type="button" class="btn" data-mfix="${k}">${fx}</button>`}</div>`;
     const logs = isArr(g.log) ? g.log.slice(-12).reverse() : [];
-    el.innerHTML = row(g.exact !== false, '정확한 시각 알람 허용', 'exact', '허용하기')
-      + row(!!g.batt, '배터리 최적화에서 빠짐', 'batt', '빼기')
+    el.innerHTML = row(g.exact !== false, '정확한 시각에 울리기', 'exact', '켜는 법')
+      + row(!!g.batt, "배터리 '제한 없음'", 'batt', '켜는 법')
       + row(g.notif !== false, '빙구네비 알림 허용', 'notif', '켜기')
       + row(g.chan !== 'off', "'메모 알람' 알림 켜짐", 'chan', '켜기')
       + `<div class="ma-dn">휴대폰의 다음 알람 (시계 알람 포함): <b>${g.next ? esc(maLabel(g.next)) : '없음'}</b></div>`
@@ -22123,7 +22206,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   $('#maCfg').addEventListener('click', e => {
     const sb = e.target.closest('.ma-seg button');
     if (sb) { const k = sb.parentElement.dataset.mk, v = sb.dataset.v; maCfgPut({ [k]: k === 'ramp' ? v === '1' : k === 'dur' || k === 'rings' ? +v : v }); return; }
-    const fx = e.target.closest('[data-mfix]'); if (fx) { try { window.__hjApp.maFix(fx.dataset.mfix); } catch {} return; }
+    const fx = e.target.closest('[data-mfix]'); if (fx) { maHow(fx.dataset.mfix); return; }
     const b = e.target.closest('[data-mc]'); if (!b) return;
     if (b.dataset.mc === 'close') maCfgClose();
     else if (b.dataset.mc === 'test') { try { window.__hjApp.maTest(); } catch { return; } vcToast('1분 뒤 시험 알람이 울려요. 화면을 끄고 기다려 보세요'); }
