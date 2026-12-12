@@ -1187,6 +1187,43 @@
   .ma-q button { padding: 10px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; }
   .ma-dt { display: flex; gap: 8px; margin-top: 10px; }
   .ma-dt input { flex: 1; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-size: 15.5px; color-scheme: dark; }
+  /* (1210-337) 반복 알람 · 알림 목록 */
+  .ma-mode { margin-bottom: 10px; }
+  .ma-q[hidden], .ma-rep[hidden], .ma-dt input[hidden] { display: none; }
+  .ma-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .ma-days button { aspect-ratio: 1; min-height: 38px; border: 1px solid var(--line); border-radius: 50%; background: var(--panel); color: var(--text); font: 800 15px sans-serif; cursor: pointer; padding: 0; }
+  .ma-days button.su { color: #e5484d; } .ma-days button.sa { color: #3b82f6; }
+  .ma-days button.on { background: #e0a100; border-color: #e0a100; color: #fff; }
+  .ma-q3 { display: flex; gap: 6px; margin-top: 8px; }
+  .ma-q3 button { flex: 1; padding: 8px 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .ma-q3 button.on { border-color: #e0a100; background: rgba(224,161,0,.18); }
+  .ma-hol { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14.5px; cursor: pointer; }
+  .ma-hol input { width: 20px; height: 20px; accent-color: #e0a100; flex: none; }
+  .ma-hol small { color: var(--muted); font-size: 12.5px; }
+  .memo-tabs { margin: 8px 0 0; }
+  .memo-alx.off { opacity: .55; }
+  .ma-card { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 14px; border: 1px solid #e0a100; border-radius: 14px; background: var(--panel2); }
+  .ma-card.off { border-color: var(--line); }
+  .ma-card.off .ma-cd { opacity: .5; }
+  .ma-cd { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .ma-ctop { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ma-hm { font-size: 26px; font-weight: 900; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+  .ma-dl { display: inline-flex; gap: 2px; }
+  .ma-dl i { font-style: normal; font-size: 12.5px; font-weight: 700; width: 18px; text-align: center; color: var(--muted); opacity: .45; }
+  .ma-dl i.on { opacity: 1; color: #e0a100; font-weight: 900; }
+  .ma-dl i.on.su { color: #e5484d; } .ma-dl i.on.sa { color: #3b82f6; }
+  .ma-kd { font-size: 13px; font-weight: 700; color: var(--muted); }
+  .ma-tt { font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ma-bd { font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ma-nx { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 13px; font-weight: 700; color: #e0a100; }
+  .ma-card.off .ma-nx { color: var(--muted); }
+  .ma-nx svg { width: 15px; height: 15px; flex: none; }
+  .ma-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+  .ma-tags i { font-style: normal; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--panel3); color: var(--muted); }
+  .ma-sw { flex: none; position: relative; width: 52px; height: 30px; border: 0; border-radius: 999px; background: var(--line); cursor: pointer; padding: 0; transition: background .15s; }
+  .ma-sw i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: left .15s; }
+  .ma-sw.on { background: #e0a100; }
+  .ma-sw.on i { left: 25px; }
   .ma-when { margin-top: 8px; min-height: 1.3em; font-size: 13.5px; color: var(--muted); text-align: center; }
   .ma-when.bad { color: var(--live); font-weight: 700; }
   .ma-b { display: flex; gap: 8px; margin-top: 8px; }
@@ -1367,6 +1404,46 @@
   .ds-pop { animation: dsPop .45s cubic-bezier(.2,1.6,.4,1); }
   @keyframes dsPop { from { transform: scale(.2) rotate(-180deg); opacity: 0; } }
   .lo-act .btn { flex: 1; height: 46px; font-weight: 800; }
+  /* (1210-335) 내 번호 저장 */
+  .lo-my { margin-top: 16px; padding: 12px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); }
+  .my-hd { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .my-hd b { font-size: 16px; font-weight: 900; }
+  .my-hd small { font-size: 12.5px; color: var(--muted); }
+  .lo-g.my-row { gap: 4px; flex-wrap: nowrap; }
+  .my-tap { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+  .my-row .lo-gr { flex: 1; min-width: 44px; display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-size: 12.5px; line-height: 1.3; word-break: keep-all; }
+  .my-row .lo-gr b { font-weight: 900; }
+  .my-row .lo-gr small { font-size: 11.5px; font-weight: 700; }
+  .my-ds { font-style: normal; font-size: 11px; font-weight: 800; color: #e8a300; }
+  .my-del { flex: none; width: 34px; height: 34px; margin-left: 4px; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--muted); font-size: 15px; cursor: pointer; }
+  .my-jo1 { font-size: 15px; font-weight: 900; margin-right: 2px; padding: 2px 6px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .my-jo1.hit { background: #e8a300; color: #fff; box-shadow: none; }
+  .my-row .lo-dg { width: 26px; height: 32px; font-size: 16px; }
+  .lo-dg.off { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line); }
+  .my-msg { margin-top: 6px; font-size: 13px; font-weight: 700; color: #18a058; }
+  .my-add { width: 100%; height: 44px; margin-top: 8px; font-weight: 900; }
+  .my-cnt { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 42px; margin: 4px 0 8px; flex-wrap: wrap; }
+  .my-cnt > span:not(.lo-ball) { font-size: 13.5px; color: var(--muted); }
+  .my-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
+  .my-grid button { aspect-ratio: 1; min-height: 32px; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--text); font: 800 14px sans-serif; padding: 0; cursor: pointer; }
+  .my-grid button.on { color: #fff; border-color: transparent; text-shadow: 0 1px 1px rgba(0,0,0,.35); }
+  .my-grid button.b1 { background: #f2b600; } .my-grid button.b2 { background: #3b82f6; } .my-grid button.b3 { background: #e5484d; } .my-grid button.b4 { background: #7c8591; } .my-grid button.b5 { background: #22a35a; }
+  .my-st { margin-top: 8px; text-align: center; font-size: 13px; color: var(--muted); }
+  .my-lab { margin: 6px 0 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .my-jo { display: flex; gap: 6px; }
+  .my-jo button { flex: 1; height: 42px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--text); font: 900 15px sans-serif; cursor: pointer; }
+  .my-jo button.on { background: #e8a300; border-color: #e8a300; color: #fff; }
+  .my-dgs { display: flex; justify-content: center; gap: 6px; margin: 2px 0 10px; }
+  .lo-dg.em { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .lo-dg.cur { box-shadow: inset 0 0 0 2.5px #e8a300; }
+  .my-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .my-pad button { height: 48px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel3); color: var(--text); font: 900 20px sans-serif; cursor: pointer; }
+  .my-pad button.sm { font-size: 14px; font-weight: 800; }
+  .my-b { display: flex; gap: 8px; margin-top: 12px; }
+  .my-b .btn { flex: 1; height: 46px; font-weight: 900; }
+  .ds-bs { display: flex; gap: 8px; }
+  .ds-bs .ds-go { flex: 2; }
+  .ds-sv { flex: 1; height: 46px; margin-top: 4px; font-weight: 900; }
   .lo-qr { margin-top: 14px; padding: 12px; border: 2px solid #e8a300; border-radius: 12px; }
   .lo-qr-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 15px; }
   .lo-g { display: flex; align-items: center; gap: 4px; padding: 6px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
@@ -3050,7 +3127,7 @@
       <button class="mode" data-mode="road" title="도로 (교통 지도 · 정체 · 사고 · 도구)"><span class="full">도로</span></button>
       <button class="mode" data-mode="ord" title="오더 (오더 길찾기)"><span class="full">오더</span></button>
       <!-- (1210-325) [블박]은 [편의] 안으로 (블랙박스 줄) -->
-      <button class="mode" data-mode="etc" title="편의 (adb · OCR · OTT 순위 · 영화 순위 · 로또/연금복권 · 축제 · 맛집 · 메모 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 각도계 · 블랙박스)"><span class="full">편의</span></button>
+      <button class="mode" data-mode="etc" title="편의 (adb · OCR · OTT 순위 · 영화 순위 · 로또/연금복권 · 축제 · 맛집 · 메모/알림 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 각도계 · 블랙박스)"><span class="full">편의</span></button>
       <button class="mode" data-kkmap title="지도 (카카오 지도: 내 위치)"><span class="full">지도</span></button>
       <button class="mode" data-hjnav title="네비 (빙구네비: 검색해서 바로 길안내)"><span class="full">네비</span></button>
     </div>
@@ -3111,8 +3188,10 @@
   <section id="etc" hidden>
     <div class="etc-list" id="etcList"></div>
     <div class="memo" id="memoBox" hidden>
-      <div class="memo-hd"><button class="btn" data-memo="back">← 편의</button><b>메모</b><button class="btn primary" data-memo="new">＋ 새 메모</button></div>
+      <div class="memo-hd"><button class="btn" data-memo="back">← 편의</button><b>메모/알림</b><button class="btn primary" data-memo="new">＋ 새 메모</button></div>
       <div class="memo-msg" id="memoMsg" hidden></div>
+      <!-- (1210-337) 전체 메모 / 알림 목록 (알람 걸린 메모만 · 자세히 · 켬/끔) -->
+      <div class="ot-tabs memo-tabs" id="memoTabs"><button data-mt="all" class="on">전체 메모</button><button data-mt="al">알림 목록</button></div>
       <!-- (1210-319) 메모 알람 소리 설정 (앱 4.2): 알람음 · 크기 · 점점 크게 · 진동 · 울리는 시간 · 매너모드일 때 -->
       <button class="memo-al ma-cfg-b" data-memo="cfg" id="maCfgB"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a5.5 5.5 0 0 0-5.5 5.5v3.6L4.6 16h14.8l-1.9-3.4V9A5.5 5.5 0 0 0 12 3.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.8 18.6a2.3 2.3 0 0 0 4.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="maCfgSum">알람 설정</span></button>
       <div class="ma-pick ma-cfg" id="maCfg" hidden>
@@ -3137,11 +3216,17 @@
       <!-- (1210-318) 메모 알람 (앱 4.1): 그 시각에 알람 소리 + 알림 · 확인 안 하면 10분 뒤 다시 (1시간까지) -->
       <button class="memo-al" data-memo="alarm" id="memoAl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a5.5 5.5 0 0 0-5.5 5.5v3.6L4.6 16h14.8l-1.9-3.4V9A5.5 5.5 0 0 0 12 3.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.8 18.6a2.3 2.3 0 0 0 4.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="memoAlT">알람 맞추기</span></button>
       <div class="ma-pick" id="maPick" hidden>
-        <div class="ma-q"><button type="button" data-maq="10">10분 뒤</button><button type="button" data-maq="30">30분 뒤</button><button type="button" data-maq="60">1시간 뒤</button><button type="button" data-maq="m7">내일 아침 7시</button></div>
+        <div class="ma-seg ma-mode" id="maMode"><button type="button" data-mm="once" class="on">한 번만</button><button type="button" data-mm="rep">요일마다 반복</button></div>
+        <div class="ma-q" id="maQ"><button type="button" data-maq="10">10분 뒤</button><button type="button" data-maq="30">30분 뒤</button><button type="button" data-maq="60">1시간 뒤</button><button type="button" data-maq="m7">내일 아침 7시</button></div>
+        <div class="ma-rep" id="maRep" hidden>
+          <div class="ma-days" id="maDays"><button type="button" data-md="0" class="su">일</button><button type="button" data-md="1">월</button><button type="button" data-md="2">화</button><button type="button" data-md="3">수</button><button type="button" data-md="4">목</button><button type="button" data-md="5">금</button><button type="button" data-md="6" class="sa">토</button></div>
+          <div class="ma-q3"><button type="button" data-mdq="127">매일</button><button type="button" data-mdq="62">평일</button><button type="button" data-mdq="65">주말</button></div>
+          <label class="ma-hol"><input type="checkbox" id="maHolC" checked><span>공휴일에는 울리지 않기 <small>(대체공휴일 포함)</small></span></label>
+        </div>
         <div class="ma-dt"><input type="date" id="maD" aria-label="알람 날짜"><input type="time" id="maT" aria-label="알람 시각"></div>
         <div class="ma-when" id="maWhen"></div>
         <div class="ma-b"><button type="button" class="btn danger" data-ma="off" id="maOff">알람 끄기</button><button type="button" class="btn" data-ma="x">취소</button><button type="button" class="btn primary" data-ma="ok">맞추기</button></div>
-        <p class="ma-note">그 시각에 알람 소리와 함께 메모 제목이 떠요. 알림을 누르거나 [확인]을 누르지 않으면 10분 뒤 다시 울려요(1시간까지).</p>
+        <p class="ma-note">그 시각에 알람 소리와 함께 메모 제목이 떠요. 알림을 누르거나 [확인]을 누르지 않으면 10분 뒤 다시 울려요(1시간까지). 요일마다 반복은 확인하면 다음 요일로 넘어가요.</p>
       </div>
       <div class="memo-act"><button class="btn danger" data-memo="del" id="memoDel">삭제</button><span class="memo-at" id="memoAt"></span></div>
     </div>
@@ -3203,12 +3288,13 @@
       <div class="kb-nav"><button class="btn" data-lo="prev" id="loPrev" aria-label="이전 회차">◀</button><b id="loWhen" data-lo="pick" title="회차 고르기"></b><button class="btn" data-lo="next" id="loNext" aria-label="다음 회차">▶</button></div>
       <div class="lo-qr" id="loQr" hidden></div>
       <div id="loBody"></div>
+      <div class="lo-my" id="loMy"></div>
       <div class="lo-dosa" id="loDosa" hidden></div>
       <div class="lo-act"><button class="btn" data-lo="qr">QR로 내 복권 확인</button><button class="btn" data-lo="map" id="loShopBtn">당첨 판매점 지도</button></div>
       <div class="pm-map" id="loMap" hidden></div>
       <ol class="ot-list lo-shops" id="loShops"></ol>
       <div class="ms-msg" id="loMsg" hidden></div>
-      <div class="led-note">출처: 동행복권 · 회차를 누르면 번호로 고를 수 있어요 · 용지 QR을 찍으면 게임마다 맞은 개수와 등수를 보여 드려요</div>
+      <div class="led-note">출처: 동행복권 · 회차를 누르면 번호로 고를 수 있어요 · 용지 QR을 찍으면 게임마다 맞은 개수와 등수를 보여 드려요 · 내 번호는 이 휴대폰에만 저장돼요</div>
     </div>
     <!-- (1210-326) 축제: 한국관광공사 TourAPI -->
     <div class="memo" id="feBox" hidden>
@@ -3665,9 +3751,9 @@
       <li><b>💾 저장</b>으로 오더를 저장칸(5개)에 넣고, 칸을 누르면 다시 불러와요. <b>↻</b>는 시간 다시 계산, <b>전체삭제</b>는 모두 지우기.</li>
     </ul></details>
 
-    <details><summary>🧰 편의 <small>adb · OCR · 메모 · 맛집 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 각도계</small></summary><ul>
+    <details><summary>🧰 편의 <small>adb · OCR · 메모/알림 · 맛집 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 각도계</small></summary><ul>
       <li>위 메뉴 <b>편의</b>를 누르면 한 줄에 하나씩 그림 · 이름 · 짧은 설명이 나와요. 예전에 오더 저장칸(OCR · adb) · 지도 도구 줄(맛집 · 위치 보내기) · 블박 화면(돋보기 · 거울)에 있던 것을 모았어요.</li>
-      <li><b>메모</b>: 제목과 내용으로 써서 저장해요. 목록은 최근에 고친 것이 위로 오고, 누르면 고치거나 지울 수 있어요. 메모는 <b>이 휴대폰 안에만</b> 저장돼요(앱을 지우거나 앱 데이터를 지우면 사라져요). 🎤 "메모" · "새 메모"도 돼요.</li><li><b>메모 알람</b>: 메모 쓰기 화면의 <b>알람 맞추기</b> → 10분 뒤 · 30분 뒤 · 1시간 뒤 · 내일 아침 7시를 누르거나 날짜와 시각을 골라 <b>맞추기</b>. 그 시각에 알람 소리와 함께 메모 제목과 첫 줄이 떠요. 알림을 누르면 그 메모가 열리고 끝나요. <b>[확인]</b>을 눌러도 끝나고, <b>[10분 뒤]</b>는 10분 뒤 다시. 그냥 두거나 밀어서 지우면 10분 뒤 다시 울려요(1시간까지). 휴대폰을 껐다 켜도 그대로예요. 목록에서 알람 걸린 메모는 노란 종 표시. 빙구네비 앱 4.1부터 돼요. <b>알람 설정</b>(메모 목록 위, 앱 4.2부터): 알람음 고르기 · 소리 크기 · 점점 크게 · 진동(끔 · 짧게 · 길게 · 계속) · 울리는 시간(30초 ~ 5분) · 매너모드일 때 소리도 낼지, <b>미리 듣기 5초</b>.</li>
+      <li><b>메모</b>: 제목과 내용으로 써서 저장해요. 목록은 최근에 고친 것이 위로 오고, 누르면 고치거나 지울 수 있어요. 메모는 <b>이 휴대폰 안에만</b> 저장돼요(앱을 지우거나 앱 데이터를 지우면 사라져요). 🎤 "메모" · "새 메모"도 돼요.</li><li><b>메모 알람</b>: 메모 쓰기 화면의 <b>알람 맞추기</b> → 10분 뒤 · 30분 뒤 · 1시간 뒤 · 내일 아침 7시를 누르거나 날짜와 시각을 골라 <b>맞추기</b>. 그 시각에 알람 소리와 함께 메모 제목과 첫 줄이 떠요. 알림을 누르면 그 메모가 열리고 끝나요. <b>[확인]</b>을 눌러도 끝나고, <b>[10분 뒤]</b>는 10분 뒤 다시. 그냥 두거나 밀어서 지우면 10분 뒤 다시 울려요(1시간까지). 휴대폰을 껐다 켜도 그대로예요. 목록에서 알람 걸린 메모는 노란 종 표시. 빙구네비 앱 4.1부터 돼요. <b>요일마다 반복</b>(앱 4.8부터): 시계 앱처럼 일~토를 골라(매일 · 평일 · 주말 버튼도 있음) 매주 그 요일 그 시각에 울려요. <b>공휴일에는 울리지 않기</b>를 켜 두면 공휴일 · 대체공휴일은 건너뛰어요. <b>알림 목록</b>(메모 목록 위): 알람 걸린 메모만 모아 시각 · 요일 · 다음 알람까지 남은 시간을 보여 주고, 오른쪽 스위치로 켜고 꺼요(꺼도 설정은 남아요). <b>알람 설정</b>(메모 목록 위, 앱 4.2부터): 알람음 고르기 · 소리 크기 · 점점 크게 · 진동(끔 · 짧게 · 길게 · 계속) · 울리는 시간(30초 ~ 5분) · 매너모드일 때 소리도 낼지, <b>미리 듣기 5초</b>.</li>
       <li><b>맛집</b>: 네이버 지도 맛집 폴더를 열어요. <b>위치 보내기</b>: 지도로 가지 않고 편의 화면 안에서 내 위치를 받아 카톡 보내기 창을 열어요.</li><li><b>LED 전광판</b>: 문구를 크게 띄워요. 위에 미리보기, 그 아래 저장한 묶음(누르면 바로 켜짐) · 문구(여러 개면 차례로, 이모티콘 가능) · [글자 | 움직임 | 효과 | 화면] 탭, 맨 아래 <b>켜기</b>. 움직임: 왼쪽 · 오른쪽 · 위 · 아래 · 멈춤 · 지그재그 · 확대 · 튀어나오기 · 회전 · 나타나기 · 분할. 효과 12가지(번쩍번쩍은 1초에 3번까지) + 테두리 불빛. 켜진 화면은 <b>길게 누르거나 뒤로 가기</b>로 꺼요. 화면 방향 <b>항상 가로</b>면 휴대폰 회전이 잠겨 있어도 가로로 들면 크게 보여요.</li><li><b>밝기 측정</b>: 휴대폰 밝기 센서(앞면 위쪽)로 지금 밝기를 룩스(lx)로 보여 줘요. 최저 · 평균 · 최고, <b>잠금</b>(숫자 멈춤), <b>다시 재기</b>. 빙구네비 앱 4.0부터 돼요.</li><li><b>각도계</b>: <b>바닥</b> = 눕혀 놓고 앞뒤 · 좌우 기울기와 수평 물방울(가운데 원 안이면 초록). <b>옆면</b> = 세워서 옆면을 대면 그 모서리의 각도(°)와 경사 %. <b>0 맞추기</b>로 지금 면을 0°로, <b>잠금</b>으로 숫자를 멈춰요. 말로 "각도계" · "밝기 측정"도 돼요.</li>
       <li><b>돋보기 · 거울</b>: 블박을 켜지 않고 바로 카메라가 열려요. 닫으면 편의 화면으로 돌아와요.</li>
       <li><b>🔤 OCR</b>(편의 › OCR · 창 안 <b>메모로 저장</b>을 누르면 읽은 글자로 새 메모를 써요): 사진을 찍거나 갤러리에서 고르면 사진 속 글자를 읽어요. <b>📷 사진 찍기</b>는 돋보기 카메라(초광각 아닌 기본 카메라가 기본, 🔄 렌즈 고르기, 1x~10x, 처음엔 2x)로 찍고 <b>✅ 이 사진으로 읽기</b>를 누르면 화면에 보이는 부분을 읽어요. 읽은 글자는 고칠 수 있고, <b>📋 전체 복사</b> 또는 아래 줄을 눌러 그 줄만 복사해요. 종이·간판을 조금 비스듬히 찍어도 줄마다 기울기를 맞춰 읽고, 흐리거나 어두우면 밝게 해서 한 번 더 읽어 더 잘 읽힌 쪽을 보여 줘요.<br>처음 열면 <b>비밀번호</b>를 물어요. 맞게 넣으면 이 휴대폰은 다시 묻지 않고, 창 아래 <b>이 휴대폰에서 비밀번호 지우기</b>로 지울 수 있어요. 사진은 먼저 <b>네이버 CLOVA OCR</b>로 읽어요(한글이 훨씬 정확해요. 사진이 네이버 서버로 가요). 안 되면 휴대폰 안에서 읽어요. 고장 대비로 한 달 1,000장이 되면 그 달은 휴대폰 안에서만 읽어요.</li>
@@ -3703,6 +3789,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-334" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-337" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

@@ -9278,7 +9278,9 @@
   //   한국천문연구원 '특일 정보' (공공데이터포털, 날씨와 같은 인증키 · 활용신청 필요). 해마다 30일 기억
   //   신청 전이거나 못 받으면 앱에 넣은 2026년 관공서 공휴일(대체공휴일 · 6/3 지방선거 포함)만
   const HOL_BUILTIN = new Set(['20260101', '20260216', '20260217', '20260218', '20260301', '20260302', '20260505', '20260524', '20260525',
-    '20260603', '20260606', '20260815', '20260817', '20260924', '20260925', '20260926', '20261003', '20261005', '20261009', '20261225']);
+    '20260603', '20260606', '20260815', '20260817', '20260924', '20260925', '20260926', '20261003', '20261005', '20261009', '20261225',
+    // (1210-337) 2027년도 (특일 정보를 못 받을 때만): 설 2/6~8 + 대체 2/9 · 부처님오신날 5/13 · 광복절 대체 8/16 · 추석 9/14~16 · 개천절 대체 10/4 · 한글날 대체 10/11 · 성탄절 대체 12/27
+    '20270101', '20270206', '20270207', '20270208', '20270209', '20270301', '20270505', '20270513', '20270606', '20270815', '20270816', '20270914', '20270915', '20270916', '20271003', '20271004', '20271009', '20271011', '20271225', '20271227']);
   const holGot = new Map(); // 해 → Set('YYYYMMDD') (특일 정보에서 받은 것)
   let holNoAuth = false;
   const holKey = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
@@ -18282,7 +18284,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-334'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-337'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -20480,7 +20482,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ['lo', '로또/연금복권', '당첨번호 · 빙구도사 추천 번호 · 당첨 판매점 지도 · 용지 QR 확인', '#e8a300'],
     ['fe', '축제', '전국 축제 · 진행 중 · 이번 주 · 지도 (한국관광공사)', '#e0457b'],
     ['mj', '맛집', '네이버 지도 맛집 폴더', '#e5484d'],
-    ['memo', '메모', '제목과 내용으로 저장', '#e0a526'],
+    ['memo', '메모/알림', '메모 · 알람 (요일 반복 · 공휴일 끄기) · 알림 목록', '#e0a526'],
     ['send', '위치 보내기', '카카오톡으로 내 위치 보내기', '#2f7bff'],
     ['mag', '돋보기', '작은 글씨 크게 보기 (뒤 카메라)', '#8e6bd6'],
     ['mir', '거울', '앞 카메라로 얼굴 보기', '#20a3a3'],
@@ -21135,7 +21137,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     $('#loShopBtn').textContent = lo.map ? '판매점 지도 닫기' : '당첨 판매점 지도';
     $('#loShops').innerHTML = lo.map ? (sl ? (sl.length ? sl.map((x, i) => `<li><button class="lo-shop" data-loshop="${i}"><b>${esc(loRankName(k, x.r))}</b><span><b>${esc(x.n)}</b><small>${esc(x.web ? '인터넷 구매' : x.a)}${x.am ? ' · ' + esc(x.am) : ''}</small></span></button></li>`).join('') : '<li class="ot-none">당첨 판매점이 없어요</li>') : lo.busy.has(sk) ? '<li class="ot-none">판매점 받는 중…</li>' : '') : '';
     const q = lo.qr; $('#loQr').hidden = !q; if (q) $('#loQr').innerHTML = loQrHtml(q);
-    loDosaPaint();
+    loMyPaint(); loDosaPaint();
     const m = $('#loMsg'), er2 = lo.err[sk];
     m.hidden = !(err || er2);
     m.textContent = err === 'app' ? '로또는 빙구네비 앱 4.5에서 볼 수 있어요 (동행복권 자료를 앱이 직접 받아요)' : (err || er2) ? `⚠ 받지 못했어요 (${err || er2})${window.__hjApp ? ' · 앱 4.5부터 돼요' : ''}` : '';
@@ -21161,7 +21163,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     }
     el.innerHTML = `<div class="ds-hd">${DOSA_SVG}<div><b>빙구도사 추천 번호</b><small>${ok ? `제${s.e}회용 · ${esc(s.say || '')}` : '도사님께 이번 주 번호를 받아 보세요'}</small></div></div>`
       + (ok ? `<div class="lo-balls ds-balls">${s.n.map(n => loBall(n)).join('')}</div>` : '') + res
-      + `<button class="btn ds-go" data-lo="dosa">${ok ? '한 번 더 받기' : '빙구도사에게 번호 받기'}</button>`;
+      + (ok ? `<div class="ds-bs"><button class="btn ds-go" data-lo="dosa">한 번 더 받기</button>${loMy.l.some(y => y.n.join() === s.n.join()) ? '<button class="btn ds-sv" disabled>저장됨</button>' : '<button class="btn ds-sv" data-lo="dssave">저장</button>'}</div>` : `<button class="btn ds-go" data-lo="dosa">빙구도사에게 번호 받기</button>`);
   }
   async function loDosaRun() {
     if (loDs.busy) return; loDs.busy = true;
@@ -21180,6 +21182,106 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     await W(500);
     loDs.s = { e: loLatest('l') + 1, n: n.slice().sort((a, b) => a - b), say: DOSA_SAY[dsRand(DOSA_SAY.length)], t: Date.now() };
     store.set('lo.ds', loDs.s); loDs.busy = false; loDosaPaint();
+  }
+  // (1210-335) 내 번호: 로또 6개(1~45) · 연금복권 조+6자리를 직접 눌러 저장 (최대 5줄씩 A~E, 휴대폰 안 localStorage) → 보고 있는 회차와 맞춰 등수
+  //   빙구도사 번호도 [저장]으로 여기에 들어옴 (src 'd'). 줄을 누르면 고치기, ✕는 지우기
+  const LO_MY_MAX = 5;
+  const loMy = { l: store.get('lo.myl', [], isArr).filter(x => x && isArr(x.n) && x.n.length === 6), p: store.get('lo.myp', [], isArr).filter(x => x && /^[1-5]$/.test(x.b) && /^\d{6}$/.test(x.n)), ed: null, msg: '' };
+  const loMySave = k => store.set(k === 'l' ? 'lo.myl' : 'lo.myp', loMy[k]);
+  const loLtRank = (n, win, bn) => { const hit = n.filter(x => win.includes(x)).length; return { hit, r: hit === 6 ? 1 : hit === 5 && n.includes(bn) ? 2 : hit === 5 ? 3 : hit === 4 ? 4 : hit === 3 ? 5 : 0 }; };
+  // 연금: 1등 조+6자리 · 2등 6자리 · 3~7등 끝 5~1자리 · 보너스 = 보너스 6자리 (조 상관없음)
+  function loPtRank(x, it) {
+    let s = 0; while (s < 6 && x.n[5 - s] === it.n[5 - s]) s++;
+    const r = s === 6 ? (x.b === it.b ? 1 : 2) : s ? 8 - s : 0;
+    return { r, s, bonus: !!it.bn && x.n === it.bn };
+  }
+  function loMyEdOpen(k, i) {
+    const x = i >= 0 ? loMy[k][i] : null;
+    loMy.ed = { k, i, n: k === 'l' ? (x ? x.n.slice() : []) : (x ? x.n : ''), b: k === 'p' && x ? x.b : '' };
+    loMy.msg = ''; loMyPaint();
+    const el = $('#loMy'); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function loMyEdHtml() {
+    const d = loMy.ed, title = `${d.i >= 0 ? `${'ABCDE'[d.i]}줄 고치기` : '내 번호 저장'}`;
+    let body, ok;
+    if (d.k === 'l') {
+      ok = d.n.length === 6;
+      body = `<div class="my-cnt">${d.n.length ? d.n.slice().sort((a, b) => a - b).map(n => loBall(n)).join('') : '<span>번호 6개를 눌러 고르세요</span>'}</div>`
+        + `<div class="my-grid">${Array.from({ length: 45 }, (_, i) => i + 1).map(n => `<button type="button" data-lo="myn" data-v="${n}" class="${d.n.includes(n) ? 'on b' + (n <= 10 ? 1 : n <= 20 ? 2 : n <= 30 ? 3 : n <= 40 ? 4 : 5) : ''}">${n}</button>`).join('')}</div>`
+        + `<div class="my-st">${d.n.length} / 6 골랐어요${d.n.length ? ' · 다시 누르면 빠져요' : ''}</div>`;
+    } else {
+      ok = !!d.b && d.n.length === 6;
+      body = `<div class="my-lab">조</div><div class="my-jo">${[1, 2, 3, 4, 5].map(b => `<button type="button" data-lo="myb" data-v="${b}" class="${d.b === String(b) ? 'on' : ''}">${b}조</button>`).join('')}</div>`
+        + `<div class="my-lab">번호 6자리</div><div class="my-dgs">${[0, 1, 2, 3, 4, 5].map(i => `<span class="lo-dg${d.n[i] != null ? '' : ' em'}${i === d.n.length ? ' cur' : ''}">${d.n[i] != null ? d.n[i] : ''}</span>`).join('')}</div>`
+        + `<div class="my-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-lo="myd" data-v="${n}">${n}</button>`).join('')}<button type="button" data-lo="myd" data-v="clr" class="sm">모두 지움</button><button type="button" data-lo="myd" data-v="0">0</button><button type="button" data-lo="myd" data-v="bs" class="sm" aria-label="한 자리 지우기">← 지움</button></div>`;
+    }
+    return `<div class="my-ed"><div class="my-hd"><b>${title}</b><small>${d.k === 'l' ? '로또 6/45' : '연금복권720+'}</small></div>${body}`
+      + `<div class="my-b"><button type="button" class="btn" data-lo="myx">취소</button><button type="button" class="btn primary" data-lo="myok"${ok ? '' : ' disabled'}>저장</button></div></div>`;
+  }
+  function loMyPaint() {
+    const el = $('#loMy'); if (!el) return;
+    const k = lo.k, l = loMy[k], e = loEp(k);
+    if (loMy.ed && loMy.ed.k === k) { el.innerHTML = loMyEdHtml(); return; }
+    loMy.ed = null;
+    let rows = '', basis = '';
+    if (k === 'l') {
+      const d = lo.d['l:' + e], win = d ? [1, 2, 3, 4, 5, 6].map(i => +d['tm' + i + 'WnNo']) : null, bn = d ? +d.bnsWnNo : 0;
+      if (d) basis = `제${e}회와 맞춰 봤어요`;
+      rows = l.map((x, i) => {
+        const R = win ? loLtRank(x.n, win, bn) : null;
+        const balls = x.n.map(n => loBall(n, !win ? '' : win.includes(n) ? '' : n === bn && R.hit === 5 ? ' bn' : ' dim')).join('');
+        return `<div class="lo-g my-row${R && R.r ? ' win' : ''}"><button type="button" class="my-tap" data-lo="myed" data-i="${i}" aria-label="${'ABCDE'[i]}줄 고치기"><span class="lo-gl">${'ABCDE'[i]}</span>${balls}</button>`
+          + `<span class="lo-gr">${x.src === 'd' ? '<em class="my-ds">도사</em>' : ''}${R ? (R.r ? `${R.r}등${d['rnk' + R.r + 'WnAmt'] ? ' · ' + loWon(d['rnk' + R.r + 'WnAmt']) : ''}` : `${R.hit}개`) : ''}</span>`
+          + `<button type="button" class="my-del" data-lo="mydel" data-i="${i}" aria-label="${'ABCDE'[i]}줄 지우기">✕</button></div>`;
+      }).join('');
+    } else {
+      const L = lo.list.p, it = L && isArr(L.l) ? L.l.find(x => x.e === e) : null, ok = it && /^\d{6}$/.test(it.n);
+      if (ok) basis = `제${e}회와 맞춰 봤어요`;
+      rows = l.map((x, i) => {
+        const R = ok ? loPtRank(x, it) : null, win = R && (R.r || R.bonus);
+        const dg = [...x.n].map((c, j) => `<span class="lo-dg${!R ? '' : j >= 6 - R.s ? '' : R.bonus ? ' bn' : ' off'}">${c}</span>`).join('');
+        const res = R ? [R.r ? `<b>${R.r}등</b><small>${LO_PT_PRIZE[R.r]}</small>` : '', R.bonus ? `<b>보너스</b><small>${LO_PT_PRIZE[8]}</small>` : ''].join('') || '낙첨' : '';
+        return `<div class="lo-g my-row${win ? ' win' : ''}"><button type="button" class="my-tap" data-lo="myed" data-i="${i}" aria-label="${'ABCDE'[i]}줄 고치기"><span class="lo-gl">${'ABCDE'[i]}</span><b class="my-jo1${R && R.r === 1 ? ' hit' : ''}">${x.b}조</b>${dg}</button>`
+          + `<span class="lo-gr">${res}</span><button type="button" class="my-del" data-lo="mydel" data-i="${i}" aria-label="${'ABCDE'[i]}줄 지우기">✕</button></div>`;
+      }).join('');
+    }
+    el.innerHTML = `<div class="my-hd"><b>내 번호</b><small>${l.length ? (basis || '줄을 누르면 고칠 수 있어요') : '자주 사는 번호를 저장해 두면 회차마다 맞춰 봐요'}</small></div>`
+      + rows + (loMy.msg ? `<div class="my-msg">${esc(loMy.msg)}</div>` : '')
+      + `<button type="button" class="btn my-add" data-lo="myadd"${l.length >= LO_MY_MAX ? ' disabled' : ''}>${l.length >= LO_MY_MAX ? `5줄 다 찼어요 (✕로 지우고 저장)` : `+ 내 번호 저장${l.length ? ` (${l.length}/5)` : ''}`}</button>`;
+  }
+  function loMyAct(a, b) {
+    const d = loMy.ed, v = b.dataset.v, i = +b.dataset.i;
+    if (a === 'myadd') { if (loMy[lo.k].length < LO_MY_MAX) loMyEdOpen(lo.k, -1); }
+    else if (a === 'myed') loMyEdOpen(lo.k, i);
+    else if (a === 'mydel') {
+      const k = lo.k, x = loMy[k][i]; if (!x) return;
+      if (!confirm(`${'ABCDE'[i]}줄 (${k === 'l' ? x.n.join(' ') : x.b + '조 ' + x.n}) 을 지울까요?`)) return;
+      loMy[k].splice(i, 1); loMySave(k); loMy.msg = ''; loMyPaint(); loDosaPaint();
+    }
+    else if (a === 'myx') { loMy.ed = null; loMyPaint(); }
+    else if (!d) return;
+    else if (a === 'myn') { const n = +v, j = d.n.indexOf(n); if (j >= 0) d.n.splice(j, 1); else if (d.n.length < 6) d.n.push(n); else { loMy.msg = ''; } loMyPaint(); }
+    else if (a === 'myb') { d.b = v; loMyPaint(); }
+    else if (a === 'myd') { if (v === 'bs') d.n = d.n.slice(0, -1); else if (v === 'clr') d.n = ''; else if (d.n.length < 6) d.n += v; loMyPaint(); }
+    else if (a === 'myok') {
+      const k = d.k, x = k === 'l' ? { n: d.n.slice().sort((p, q) => p - q), t: Date.now() } : { b: d.b, n: d.n, t: Date.now() };
+      if (k === 'l' ? d.n.length !== 6 : !(d.b && d.n.length === 6)) return;
+      const same = loMy[k].findIndex((y, j) => j !== d.i && (k === 'l' ? y.n.join() === x.n.join() : y.b === x.b && y.n === x.n));
+      if (same >= 0) { loMy.ed = null; loMy.msg = `이미 ${'ABCDE'[same]}줄에 있는 번호예요`; loMyPaint(); return; }
+      if (d.i >= 0) { if (loMy[k][d.i].src) x.src = loMy[k][d.i].src; loMy[k][d.i] = x; } else loMy[k].push(x);
+      loMySave(k); loMy.ed = null; loMy.msg = d.i >= 0 ? `${'ABCDE'[d.i]}줄을 고쳤어요` : `${'ABCDE'[loMy[k].length - 1]}줄에 저장했어요`;
+      loMyPaint(); loDosaPaint();
+    }
+  }
+  // 빙구도사 번호를 내 번호에 저장
+  function loDosaSave() {
+    const s = loDs.s; if (!s || !isArr(s.n)) return;
+    const j = loMy.l.findIndex(y => y.n.join() === s.n.join());
+    if (j >= 0) loMy.msg = `이미 ${'ABCDE'[j]}줄에 있어요`;
+    else if (loMy.l.length >= LO_MY_MAX) loMy.msg = '내 번호 5줄이 다 찼어요. ✕로 하나 지우고 다시 저장하세요';
+    else { loMy.l.push({ n: s.n.slice(), src: 'd', t: Date.now() }); loMySave('l'); loMy.msg = `빙구도사 번호를 ${'ABCDE'[loMy.l.length - 1]}줄에 저장했어요`; }
+    loMy.ed = null; loMyPaint(); loDosaPaint();
+    const el = $('#loMy'); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
   // 🎟 용지 QR: 'm.dhlottery.co.kr/?v=1253m010203040506q071119263341…' → 회차 + 게임(A~E)
   function loQrParse(s) {
@@ -21221,7 +21323,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (a === 'qrx') { lo.qr = null; loPaint(); }
     else if (a === 'dosa') loDosaRun();
     else if (a === 'dsgo' && loDs.s) loGo('l', loDs.s.e);
-    else if (b.dataset.lok) { lo.map = false; $('#loMap').hidden = true; loGo(b.dataset.lok); loLoadList(b.dataset.lok).then(() => loGo(lo.k)); }
+    else if (a === 'dssave') loDosaSave();
+    else if (a && a.startsWith('my')) loMyAct(a, b);
+    else if (b.dataset.lok) { loMy.ed = null; loMy.msg = ''; lo.map = false; $('#loMap').hidden = true; loGo(b.dataset.lok); loLoadList(b.dataset.lok).then(() => loGo(lo.k)); }
     else if (b.dataset.loshop != null) { const x = (lo.shop['s' + k + ':' + ep] || [])[+b.dataset.loshop]; if (x) loShopOpen(x); }
   });
 
@@ -21390,14 +21494,16 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const memoAll = () => store.get(MEMO_LS, [], a => Array.isArray(a)).filter(m => m && typeof m.id === 'string');
   const memoSave = list => store.set(MEMO_LS, list);
   const memoWhen = t => { const d = new Date(t), now = new Date(), hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; return d.toDateString() === now.toDateString() ? `오늘 ${hm}` : `${d.getFullYear() !== now.getFullYear() ? d.getFullYear() + '/' : ''}${d.getMonth() + 1}/${d.getDate()} ${hm}`; };
-  const memo = { id: null, t0: '', b0: '', msgT: 0 };
+  const memo = { id: null, t0: '', b0: '', msgT: 0, tab: 'all' }; // tab: all 전체 · al 알림 목록 (1210-337)
   function memoMsg(t) { const m = $('#memoMsg'); m.textContent = t || ''; m.hidden = !t; clearTimeout(memo.msgT); if (t) memo.msgT = setTimeout(() => { m.hidden = true; }, 3000); }
   function memoPaint() {
+    document.querySelectorAll('#memoTabs [data-mt]').forEach(b => b.classList.toggle('on', b.dataset.mt === memo.tab));
+    if (memo.tab === 'al') { maListPaint(); return; }
     const list = memoAll().sort((a, b) => (b.at || 0) - (a.at || 0));
     $('#memoList').innerHTML = list.length ? list.map(m => {
       const first = String(m.b || '').split('\n').map(s => s.trim()).find(Boolean) || '';
       const al = maOf(m.id); // (1210-318) 알람 걸린 메모: 노란 종 + 시각
-      return `<button class="memo-it" data-mid="${esc(m.id)}"><b>${esc(m.t || first || '제목 없음')}</b>${first && m.t ? `<span>${esc(first)}</span>` : ''}${al ? `<em class="memo-alx">${MA_BELL}${al.n ? '다시 울림 ' : ''}${maLabel(al.at)}</em>` : ''}<small>${memoWhen(m.at || 0)}</small></button>`;
+      return `<button class="memo-it" data-mid="${esc(m.id)}"><b>${esc(m.t || first || '제목 없음')}</b>${first && m.t ? `<span>${esc(first)}</span>` : ''}${al ? `<em class="memo-alx${al.on === false ? ' off' : ''}">${MA_BELL}${esc(maShort(al))}</em>` : ''}<small>${memoWhen(m.at || 0)}</small></button>`;
     }).join('') : '<div class="memo-empty">아직 메모가 없어요.<br>위 <b>＋ 새 메모</b>를 눌러 써 보세요.</div>';
   }
   // 메모 쓰기 열기: id가 있으면 그 메모, 없으면 새 메모 (pre: OCR에서 넘긴 제목·내용 · 저장은 사용자가 누를 때)
@@ -21433,6 +21539,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     etcShow('memo'); return true;
   }
   $('#etc').addEventListener('click', async e => {
+    const sw = e.target.closest('[data-maon]'); if (sw) { maToggle(sw.dataset.maon); return; } // (1210-337) 알림 목록 켬/끔
+    const mt = e.target.closest('[data-mt]'); if (mt) { memo.tab = mt.dataset.mt; memoPaint(); if (memo.tab === 'al') maHolSync(); return; }
     const it = e.target.closest('[data-mid]'); if (it) { memoEdit(it.dataset.mid); return; }
     const b = e.target.closest('[data-memo]'); if (!b) return;
     const a = b.dataset.memo;
@@ -21443,11 +21551,12 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (a === 'cfg') maCfgOpen(); // (1210-319)
     else if (a === 'save') {
       // (1210-333) 알람 고르기 창을 열어 둔 채 [저장]을 누르면 그 시각으로 알람도 맞춤 (전엔 [맞추기]를 안 누르면 알람이 안 걸려 울리지 않았음)
-      const pick = !$('#maPick').hidden && maApp(), at = pick ? maPickAt() : 0;
+      const pick = !$('#maPick').hidden && maApp(), p = pick ? maPickRead() : null;
       if (!memoStore()) return;
       let say = '저장했어요';
-      if (pick && at > Date.now() + 30000) { maSetAt(at); say = `저장했어요 · 알람 ${maLabel(at)}`; }
-      else if (pick && at) say = '저장했어요 · 알람은 이미 지난 시각이라 맞추지 않았어요';
+      if (p && p.at > Date.now() + 30000) { maSetAt(p.at, p); say = `저장했어요 · 알람 ${maShort(p)}`; }
+      else if (pick && maP.mode === 'rep' && !p.rep) say = '저장했어요 · 요일을 고르지 않아 알람은 맞추지 않았어요';
+      else if (p && p.at) say = '저장했어요 · 알람은 이미 지난 시각이라 맞추지 않았어요';
       $('#maPick').hidden = true;
       etcShow('memo'); memoMsg(say);
     }
@@ -21491,8 +21600,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   function maPaint() {
     const a = maOf(memo.id), b = $('#memoAl'); if (!b) return;
-    b.classList.toggle('on', !!a);
-    $('#memoAlT').textContent = a ? `알람 ${a.n ? '다시 울림 ' : ''}${maLabel(a.at)}` : '알람 맞추기';
+    b.classList.toggle('on', !!a && a.on !== false);
+    $('#memoAlT').textContent = a ? `알람 ${maShort(a)}` : '알람 맞추기';
   }
   function maTake(d) {
     if (!d) return;
@@ -21501,6 +21610,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (d.cfg && typeof d.cfg === 'object') { ma.cfg = d.cfg; maCfgPaint(); } // (1210-319) 알람 소리 설정
     if (d.diag && typeof d.diag === 'object') { ma.diag = d.diag; maDiagPaint(); } // (1210-334 · 앱 4.6) 알람 진단
     if (d.sndFail) memoMsg('알람음 고르기 화면을 열 수 없어요');
+    if (!maHolAt) maHolSync(); // (1210-337) 공휴일 날짜를 앱에 (반복 알람 공휴일 건너뛰기)
     if (state.mode === 'etc' && etcView === 'memo') memoPaint();
     if (state.mode === 'etc' && etcView === 'ed') maPaint();
     if (d.open) { // 알림을 눌렀음 → 그 메모 열기
@@ -21516,9 +21626,99 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   setTimeout(() => { try { if (window.__hjApp && window.__hjApp.ma) maTake(window.__hjApp.ma); else if (maApp()) window.__hjApp.maGet(); } catch {} }, 600);
   const maYmd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const maHm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  // ---------- (1210-337 · 앱 4.8) 반복 알람: 한 번만 / 요일마다 (일~토 · 매일 · 평일 · 주말) · 공휴일엔 안 울림 · 켬/끔 · 알림 목록 ----------
+  //   rep = 요일 비트 (1 일 · 2 월 · … · 64 토) · tm = 하루 중 분 · 다음 날짜는 앱이 계산 (웹은 보여 주기용으로 같은 계산)
+  const MA_DN = '일월화수목금토';
+  const maP = { mode: 'once', rep: 0, hol: true };
+  const maV = () => +((window.__hjApp || {}).v) || 0;
+  const maTmOf = at => { const d = new Date(at); return d.getHours() * 60 + d.getMinutes(); };
+  const maHmTxt = tm => { const h = Math.floor(tm / 60); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(tm % 60).padStart(2, '0')}`; };
+  function maNext(rep, tm, hol, from) {
+    if (!(rep & 127)) return 0;
+    const d = new Date(from);
+    for (let i = 0; i < 800; i++) {
+      d.setHours(Math.floor(tm / 60), tm % 60, 0, 0);
+      if (d.getTime() > from + 1000 && (rep >> d.getDay() & 1) && !(hol && holIs(d))) return d.getTime();
+      d.setDate(d.getDate() + 1);
+    }
+    return 0;
+  }
+  function maRepTxt(rep) { rep &= 127; return rep === 127 ? '매일' : rep === 62 ? '평일' : rep === 65 ? '주말' : '매주 ' + [1, 2, 3, 4, 5, 6, 0].filter(i => rep >> i & 1).map(i => MA_DN[i]).join('·'); }
+  function maLeft(at) {
+    const mm = Math.max(0, Math.round((at - Date.now()) / 60000)), dd = Math.floor(mm / 1440), hh = Math.floor(mm % 1440 / 60), m2 = mm % 60;
+    return [dd ? dd + '일' : '', hh ? hh + '시간' : '', m2 || (!dd && !hh) ? m2 + '분' : ''].filter(Boolean).join(' ') + ' 뒤';
+  }
+  // 짧은 글: 목록 · 알람 단추 · 저장 알림
+  function maShort(a) {
+    if (!a) return '';
+    const s = a.rep ? `${maRepTxt(a.rep)} ${maHmTxt(a.tm)}${a.hol ? ' · 공휴일 빼고' : ''}` : maLabel(a.at);
+    return a.on === false ? `꺼짐 · ${s}` : a.n ? `다시 울림 ${maLabel(a.at)}${a.rep ? ` · ${maRepTxt(a.rep)}` : ''}` : s;
+  }
+  // 고르기 창에서 지금 고른 것 → {at, rep, tm, hol}
+  function maPickRead() {
+    const tv = $('#maT').value, tm = tv ? (+tv.split(':')[0]) * 60 + (+tv.split(':')[1]) : 0;
+    if (maP.mode === 'rep') return { rep: maP.rep, tm, hol: maP.hol, at: tv ? maNext(maP.rep, tm, maP.hol, Date.now()) : 0 };
+    const at = maPickAt(); return { rep: 0, tm: at ? maTmOf(at) : tm, hol: false, at };
+  }
+  function maModePaint() {
+    const rep = maP.mode === 'rep';
+    document.querySelectorAll('#maMode [data-mm]').forEach(b => b.classList.toggle('on', b.dataset.mm === maP.mode));
+    $('#maQ').hidden = rep; $('#maD').hidden = rep; $('#maRep').hidden = !rep;
+    document.querySelectorAll('#maDays [data-md]').forEach(b => b.classList.toggle('on', !!(maP.rep >> +b.dataset.md & 1)));
+    document.querySelectorAll('#maRep [data-mdq]').forEach(b => b.classList.toggle('on', (maP.rep & 127) === +b.dataset.mdq));
+    $('#maHolC').checked = maP.hol;
+  }
+  // 공휴일 날짜(올해 · 내년)를 앱에 넘김: 특일 정보(공공데이터포털)를 받고, 못 받으면 앱에 넣어 둔 날짜
+  var maHolAt = 0, maHolBusy = false;
+  async function maHolSync() {
+    if (maHolBusy) return; maHolBusy = true;
+    try {
+      const y = new Date().getFullYear();
+      await Promise.allSettled([holYear(y), holYear(y + 1)]);
+      const days = [y, y + 1].flatMap(yr => { const g = holGot.get(yr); return g ? [...g] : [...HOL_BUILTIN].filter(s => s.startsWith(String(yr))); });
+      const A = window.__hjApp;
+      if (A && typeof A.maHol === 'function') { try { A.maHol(days); } catch {} }
+      maHolAt = Date.now();
+    } finally { maHolBusy = false; }
+    if (!$('#maPick').hidden) maWhenPaint();
+    if (state.mode === 'etc' && etcView === 'memo' && memo.tab === 'al') maListPaint();
+  }
+  // 알림 목록: 알람 걸린 메모만 · 켠 것 먼저(다음 울림 빠른 순) · 시계 앱처럼 시각 크게 + 요일 + 다음 알람 · 남은 시간 + 켬/끔
+  function maListPaint() {
+    const now = Date.now(), list = memoAll().map(m => ({ m, a: maOf(m.id) })).filter(x => x.a)
+      .sort((p, q) => ((p.a.on === false) - (q.a.on === false)) || p.a.at - q.a.at);
+    if (!list.length) { $('#memoList').innerHTML = `<div class="memo-empty">알람이 걸린 메모가 없어요.<br>메모를 열고 <b>알람 맞추기</b>를 눌러 보세요.${maApp() ? '' : '<br>(메모 알람은 빙구네비 앱에서만 돼요)'}</div>`; return; }
+    $('#memoList').innerHTML = list.map(({ m, a }) => {
+      const off = a.on === false, first = String(m.b || '').split('\n').map(s => s.trim()).find(Boolean) || '';
+      const tm = a.rep ? a.tm : maTmOf(a.at);
+      const kind = a.rep ? `<span class="ma-dl">${[0, 1, 2, 3, 4, 5, 6].map(i => `<i class="${a.rep >> i & 1 ? 'on' : ''}${i === 0 ? ' su' : i === 6 ? ' sa' : ''}">${MA_DN[i]}</i>`).join('')}</span><span class="ma-kd">${maRepTxt(a.rep)}</span>`
+        : `<span class="ma-kd">한 번만 · ${esc(maLabel(a.at).replace(/ 오[전후] .*$/, ''))}</span>`;
+      const nx = off ? '꺼져 있어요 · 오른쪽 스위치로 켜요' : a.at > now ? `${a.n ? '다시 울림' : '다음 알람'} ${maLabel(a.at)} · ${maLeft(a.at)}` : '지난 알람이에요';
+      const tags = [a.rep && a.hol ? '공휴일엔 안 울림' : '', a.n ? `확인 안 함 · ${a.n}번 울림 · 10분마다 다시` : ''].filter(Boolean);
+      return `<div class="ma-card${off ? ' off' : ''}"><button class="ma-cd" data-mid="${esc(m.id)}">`
+        + `<span class="ma-ctop"><b class="ma-hm">${maHmTxt(tm)}</b>${kind}</span>`
+        + `<b class="ma-tt">${esc(m.t || first || '제목 없음')}</b>${first && m.t ? `<span class="ma-bd">${esc(first)}</span>` : ''}`
+        + `<span class="ma-nx">${MA_BELL}${esc(nx)}</span>${tags.length ? `<span class="ma-tags">${tags.map(x => `<i>${esc(x)}</i>`).join('')}</span>` : ''}</button>`
+        + `<button class="ma-sw${off ? '' : ' on'}" data-maon="${esc(m.id)}" role="switch" aria-checked="${!off}" aria-label="${esc(m.t || '메모')} 알람 ${off ? '켜기' : '끄기'}"><i></i></button></div>`;
+    }).join('');
+  }
+  function maToggle(id) {
+    const a = ma.m.get(id), m = memoAll().find(x => x.id === id); if (!a || !m || !maApp()) return;
+    if (maV() < 17) { memoMsg('알람 켜고 끄기는 빙구네비 앱 4.8부터 돼요'); return; }
+    const on = a.on === false, at = a.rep ? maNext(a.rep, a.tm, a.hol, Date.now()) : a.at;
+    if (on && !a.rep && !(at > Date.now() + 30000)) { memoMsg('지난 알람이에요. 메모를 열어 시각을 다시 맞춰 주세요'); return; }
+    try { window.__hjApp.maSet({ id, at, t: m.t || '', b: m.b || '', rep: a.rep || 0, tm: a.tm || 0, hol: !!a.hol, on }); } catch { return; }
+    Object.assign(a, { on, at, n: 0 }); memoPaint();
+    memoMsg(on ? `알람을 켰어요 · ${maLabel(at)}` : '알람을 껐어요 (설정은 남아 있어요)');
+  }
   function maPickAt() { const d = $('#maD').value, t = $('#maT').value; if (!d || !t) return 0; const [y, mo, da] = d.split('-').map(Number), [h, mi] = t.split(':').map(Number); return new Date(y, mo - 1, da, h, mi, 0, 0).getTime(); }
   function maWhenPaint() {
-    const at = maPickAt(), w = $('#maWhen');
+    const p = maPickRead(), at = p.at, w = $('#maWhen');
+    if (maP.mode === 'rep') { // (1210-337) 반복
+      w.classList.toggle('bad', !p.rep);
+      w.textContent = !p.rep ? '울릴 요일을 골라 주세요' : !at ? '시각을 골라 주세요' : `다음 알람 ${maLabel(at)} · ${maLeft(at)}`;
+      return;
+    }
     if (!at) { w.textContent = '날짜와 시각을 골라 주세요'; w.classList.remove('bad'); return; }
     const left = at - Date.now(), bad = left < 30000;
     w.classList.toggle('bad', bad);
@@ -21535,19 +21735,25 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (a && a.at > Date.now()) d = new Date(a.at);
     else { d = new Date(Date.now() + 3600000); d.setMinutes(0, 0, 0); } // 기본: 다음 정각 (지금부터 1시간 안쪽)
     $('#maD').value = maYmd(d); $('#maT').value = maHm(d);
+    // (1210-337) 반복 알람이면 그 요일 · 시각 · 공휴일
+    if (a && a.rep) { maP.mode = 'rep'; maP.rep = a.rep; maP.hol = !!a.hol; $('#maT').value = `${String(Math.floor(a.tm / 60)).padStart(2, '0')}:${String(a.tm % 60).padStart(2, '0')}`; $('#maD').value = maYmd(new Date()); }
+    else { maP.mode = 'once'; maP.rep = 0; maP.hol = true; }
+    maModePaint(); if (Date.now() - maHolAt > 6 * 3600e3) maHolSync();
     $('#maOff').hidden = !a;
     maWhenPaint();
     $('#maPick').hidden = false;
     setTimeout(() => { try { $('#maPick').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch {} }, 30);
   }
-  async function maSetAt(at) {
+  async function maSetAt(at, o) {
     if (!memo.id || !maApp()) return;
+    const rep = (o && o.rep) & 127, tm = o && o.tm != null ? o.tm : maTmOf(at), hol = !!(o && o.hol && rep);
+    if (rep && maV() < 17) { $('#memoAt').textContent = '요일 반복 알람은 빙구네비 앱 4.8부터 돼요. 새 앱을 설치해 주세요'; return; } // (1210-337)
     if (!(at > Date.now() + 30000)) { maWhenPaint(); return; }
     const t = $('#memoT').value.trim(), b = $('#memoB').value.replace(/\s+$/, '');
-    try { window.__hjApp.maSet({ id: memo.id, at, t, b }); } catch { return; }
-    ma.m.set(memo.id, { id: memo.id, at, n: 0 });
+    try { window.__hjApp.maSet({ id: memo.id, at, t, b, rep, tm, hol, on: true }); } catch { return; }
+    ma.m.set(memo.id, { id: memo.id, at, n: 0, rep, tm, hol, on: true });
     $('#maPick').hidden = true; maPaint();
-    $('#memoAt').textContent = `알람: ${maLabel(at)}`;
+    $('#memoAt').textContent = (+window.__hjApp.v || 0) < 16 ? '이 앱은 메모 알람이 안 걸려요. 빙구네비 앱 4.7을 설치해 주세요' : `알람: ${rep ? `${maShort({ rep, tm, hol })} · 다음 ${maLabel(at)}` : maLabel(at)}`; // (1210-336) 앱 4.6까지는 제목이 메시지 종류를 덮어써 알람이 안 걸렸음
     if (!ma.notif && await appAsk({ title: '알림이 꺼져 있어요', text: '빙구네비 알림이 꺼져 있으면 알람이 울리지 않아요. 알림 설정을 열까요?', yes: '설정 열기', no: '나중에' })) { try { window.__hjApp.notifPerm(); } catch {} }
   }
   function maOff(id) {
@@ -21556,8 +21762,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     try { window.__hjApp.maDel(id); } catch {}
   }
   // 메모를 고쳐 저장하면 알림 글자도 새로 (시각은 그대로)
-  function maRetext(id, t, b) { const a = maOf(id); if (!a || !maApp() || a.at <= Date.now()) return; try { window.__hjApp.maSet({ id, at: a.at, t, b }); a.n = 0; } catch {} }
+  function maRetext(id, t, b) { const a = maOf(id); if (!a || !maApp() || (!a.rep && a.at <= Date.now())) return; try { window.__hjApp.maSet({ id, at: a.at, t, b, rep: a.rep || 0, tm: a.tm || 0, hol: !!a.hol, on: a.on !== false }); a.n = 0; } catch {} }
   $('#maPick').addEventListener('input', maWhenPaint);
+  $('#maHolC').addEventListener('change', () => { maP.hol = $('#maHolC').checked; maWhenPaint(); });
   $('#maPick').addEventListener('click', e => {
     const q = e.target.closest('[data-maq]');
     if (q) {
@@ -21566,9 +21773,12 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       else { at = Date.now() + +v * 60000; at = Math.ceil(at / 60000) * 60000; }
       maSetAt(at); return;
     }
+    const mm = e.target.closest('[data-mm]'); if (mm) { maP.mode = mm.dataset.mm; if (maP.mode === 'rep' && !maP.rep) maP.rep = 62; maModePaint(); maWhenPaint(); return; } // (1210-337)
+    const md = e.target.closest('[data-md]'); if (md) { maP.rep ^= 1 << +md.dataset.md; maModePaint(); maWhenPaint(); return; }
+    const mq = e.target.closest('[data-mdq]'); if (mq) { maP.rep = +mq.dataset.mdq; maModePaint(); maWhenPaint(); return; }
     const b = e.target.closest('[data-ma]'); if (!b) return;
     if (b.dataset.ma === 'x') $('#maPick').hidden = true;
-    else if (b.dataset.ma === 'ok') maSetAt(maPickAt());
+    else if (b.dataset.ma === 'ok') { const p = maPickRead(); if (maP.mode === 'rep' && !p.rep) { maWhenPaint(); return; } maSetAt(p.at, p); }
     else if (b.dataset.ma === 'off') { maOff(memo.id); $('#maPick').hidden = true; maPaint(); $('#memoAt').textContent = '알람을 껐어요'; }
   });
 
