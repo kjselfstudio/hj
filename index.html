@@ -1299,6 +1299,14 @@
   .oa-ring { display: flex; align-items: center; gap: 10px; }
   .oa-ring > span { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .oa-ring .ma-sw.on { background: #e5383b; }
+  /* (1210-342) 오더알림 5단계 소리 설정 (메모 알람과 따로) */
+  .oa-sndb { margin-top: 8px; }
+  .oa-sndb .btn { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; min-height: 0; text-align: left; }
+  .oa-sndb .btn span { font-weight: 800; }
+  .oa-sndb .btn small { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+  .oa-cfg { margin-top: 8px; }
+  .oa-cfh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .oa-cfh small { color: var(--muted); font-size: 12.5px; }
   .oa-ch { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 14px; color: var(--muted); }
   .oa-ch span { flex: 1; }
   .oa-ch button { flex: none; width: 38px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; font-weight: 800; cursor: pointer; }
@@ -3317,6 +3325,19 @@
           <div class="ms-act"><button class="btn" data-oa="copy" id="oaCopy">복사</button><button class="btn" data-oa="share" id="oaShare">공유</button></div>
         </div>
         <div class="oa-ring"><span><b>5단계(배정)는 알람처럼 크게</b><small>메모 알람 소리 설정으로 울려요. 알림을 누르거나 [소리 끄기]로 멈춰요</small></span><button class="ma-sw" data-oa="ring" id="oaRing" role="switch" aria-checked="false" aria-label="5단계 크게 울리기"><i></i></button></div>
+        <!-- (1210-342 · 앱 5.2) 5단계 크게 울리기 소리: 메모 알람과 따로 -->
+        <div class="oa-sndb" id="oaSndB" hidden><button type="button" class="btn" data-oa="snd"><span>5단계 소리 설정</span><small id="oaSndSum"></small></button></div>
+        <div class="ma-pick ma-cfg oa-cfg" id="oaCfg" hidden>
+          <div class="oa-cfh"><b>오더알림 5단계 소리</b><small>메모 알람과 따로예요</small></div>
+          <div class="ma-row"><span>알람음</span><b id="ocSndN">휴대폰 기본 알람음</b><button type="button" class="btn" data-oc="snd">바꾸기</button></div>
+          <div class="ma-row"><span>소리 크기</span><input type="range" id="ocVol" min="0" max="100" step="5" aria-label="소리 크기"><b id="ocVolV" class="ma-vv">80%</b></div>
+          <div class="ma-lab">점점 크게</div><div class="ma-seg" data-mk="ramp"><button type="button" data-v="0">끔</button><button type="button" data-v="1">켬 (20초에 걸쳐)</button></div>
+          <div class="ma-lab">진동</div><div class="ma-seg" data-mk="vib"><button type="button" data-v="off">끔</button><button type="button" data-v="short">짧게</button><button type="button" data-v="long">길게</button><button type="button" data-v="cont">계속</button></div>
+          <div class="ma-lab">울리는 시간</div><div class="ma-seg" data-mk="dur"><button type="button" data-v="30">30초</button><button type="button" data-v="60">1분</button><button type="button" data-v="120">2분</button><button type="button" data-v="300">5분</button></div>
+          <div class="ma-lab">매너모드(진동 · 무음)일 때</div><div class="ma-seg" data-mk="manner"><button type="button" data-v="sound">소리도 냄</button><button type="button" data-v="vib">진동만</button></div>
+          <div class="ma-b"><button type="button" class="btn" data-oc="try" id="ocTryB">미리 듣기 5초</button><button type="button" class="btn primary" data-oc="close">닫기</button></div>
+          <p class="ma-note">5단계(배정)를 '알람처럼 크게'로 받을 때만 이 소리로 울려요. 알림을 누르거나 [소리 끄기]를 누르면 멈춰요.</p>
+        </div>
         <div class="oa-ch"><span>단계별 소리·진동 설정</span><button data-och="1">1</button><button data-och="2">2</button><button data-och="3">3</button><button data-och="4">4</button><button data-och="5">5</button></div>
         <div class="ms-act"><button class="btn" data-oa="test">시험 알림 (5단계)</button></div>
         </div>
@@ -3887,6 +3908,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-341" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-342" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

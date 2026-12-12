@@ -18367,7 +18367,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-341'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-342'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -20733,6 +20733,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     $('#oaTok').textContent = d.tok || (d.err ? '토큰 없음' : '받는 중…');
     $('#oaCopy').disabled = $('#oaShare').disabled = !d.tok;
     const sw = $('#oaRing'); sw.classList.toggle('on', !!d.ring5); sw.setAttribute('aria-checked', d.ring5 ? 'true' : 'false');
+    oaCfgPaint();
     // 최신이 맨 위 (받은 시각 순 · 앱도 최신을 앞에 넣지만 한 번 더 맞춤)
     const h = (Array.isArray(d.hist) ? d.hist : []).filter(x => x && x.k != null).slice().sort((a, b) => (+b.rcv || 0) - (+a.rcv || 0));
     if (oa.sel) { const ks = new Set(h.map(x => String(x.k))); for (const k of [...oa.sel]) if (!ks.has(k)) oa.sel.delete(k); if (!h.length) oa.sel = null; }
@@ -20747,15 +20748,52 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     }
     $('#oaList').innerHTML = h.length ? h.map(oaItem).join('') : '<div class="oa-empty">아직 받은 오더가 없어요.<br>[설정]에서 토큰을 복사해 PC 매크로에 넣고 <b>시험 보내기</b>를 눌러 보세요.</div>';
   }
-  function oaOpen() { oa.set = false; oa.sel = null; oaPaint(); if (oaApp()) try { window.__hjApp.oaGet(); } catch {} }
+  // ---------- (1210-342 · 앱 5.2) 5단계 크게 울리기 소리: 메모 알람과 따로 (앱 cfg: snd · sndName · vol · ramp · vib · dur · manner) ----------
+  //   '알람처럼 크게'를 켰을 때만 [5단계 소리 설정] 버튼이 보임 → 메모 알람 설정과 같은 모양의 창
+  const oaCfgApp = () => !!(window.__hjApp && typeof window.__hjApp.oaCfg === 'function');
+  var ocTryT = 0;
+  function oaCfgPaint() {
+    const d = oa.d, c = d && d.cfg, can = oaCfgApp() && !!c && !!(d && d.ring5);
+    $('#oaSndB').hidden = !can;
+    if (!can) { if (!$('#oaCfg').hidden) oaCfgClose(); return; }
+    const vib = { off: '진동 끔', short: '진동 짧게', long: '진동 길게', cont: '진동 계속' }[c.vib] || '';
+    const dur = c.dur >= 60 ? `${Math.round(c.dur / 60)}분` : `${c.dur}초`;
+    $('#oaSndSum').textContent = `${c.sndName || '휴대폰 기본 알람음'} · ${c.vol ? c.vol + '%' : '소리 끔'} · ${vib} · ${dur}`;
+    $('#ocSndN').textContent = c.sndName || '휴대폰 기본 알람음';
+    if (document.activeElement !== $('#ocVol')) $('#ocVol').value = c.vol;
+    $('#ocVolV').textContent = c.vol ? c.vol + '%' : '끔';
+    const val = { ramp: c.ramp ? '1' : '0', vib: c.vib, dur: String(c.dur), manner: c.manner };
+    $$('#oaCfg .ma-seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === val[sg.dataset.mk])));
+  }
+  function ocTryStop() { clearTimeout(ocTryT); ocTryT = 0; $('#ocTryB').textContent = '미리 듣기 5초'; }
+  function oaCfgClose() { if (ocTryT) { try { window.__hjApp.oaTry(false); } catch {} ocTryStop(); } $('#oaCfg').hidden = true; $('#oaSndB').classList.remove('open'); }
+  function oaCfgPut(o) { if (!oaCfgApp() || !oa.d || !oa.d.cfg) return; oa.d = { ...oa.d, cfg: { ...oa.d.cfg, ...o } }; oaCfgPaint(); try { window.__hjApp.oaCfg(o); } catch {} }
+  $('#ocVol').addEventListener('input', () => { const v = +$('#ocVol').value; $('#ocVolV').textContent = v ? v + '%' : '끔'; });
+  $('#ocVol').addEventListener('change', () => oaCfgPut({ vol: +$('#ocVol').value }));
+  $('#oaCfg').addEventListener('click', e => {
+    e.stopPropagation();
+    const sb = e.target.closest('.ma-seg button');
+    if (sb) { const k = sb.parentElement.dataset.mk, v = sb.dataset.v; oaCfgPut({ [k]: k === 'ramp' ? v === '1' : k === 'dur' ? +v : v }); return; }
+    const b = e.target.closest('[data-oc]'); if (!b) return;
+    if (b.dataset.oc === 'close') oaCfgClose();
+    else if (b.dataset.oc === 'snd') { try { window.__hjApp.oaSnd(); } catch {} }
+    else if (b.dataset.oc === 'try') {
+      if (ocTryT) { try { window.__hjApp.oaTry(false); } catch {} ocTryStop(); return; }
+      try { window.__hjApp.oaTry(true); } catch { return; }
+      $('#ocTryB').textContent = '멈춤'; ocTryT = setTimeout(ocTryStop, 5000);
+    }
+  });
+  function oaOpen() { oa.set = false; oa.sel = null; oaCfgClose(); oaPaint(); if (oaApp()) try { window.__hjApp.oaGet(); } catch {} }
   // 휴대폰 뒤로 가기: 설정 창·고르기 먼저 닫음 (닫은 것이 있으면 true)
   function oaBack() {
     if (oa.sel) { oa.sel = null; oaPaint(); return true; }
+    if (!$('#oaCfg').hidden) { oaCfgClose(); return true; } // (1210-342) 5단계 소리 설정 창 먼저
     if (oa.set) { oa.set = false; oaPaint(); window.scrollTo(0, 0); return true; }
     return false;
   }
   function oaTake(d) {
     if (!d) return;
+    if (d.sndFail) { oaMsg('알람음 고르기 화면을 열지 못했어요'); return; } // (1210-342)
     oa.d = d;
     if (d.open) { // 알림을 눌러 앱을 열었음 → 오더알림 화면에서 그 오더를 보여 줌
       oa.hi = String(d.open);
@@ -20781,7 +20819,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const A = window.__hjApp, a = b.dataset.oa;
     if (!oaApp()) return;
     if (a === 'set') { oa.set = !oa.set; oa.sel = null; oaPaint(); window.scrollTo(0, 0); return; }
-    if (a === 'setx') { oa.set = false; oaPaint(); window.scrollTo(0, 0); return; }
+    if (a === 'setx') { oa.set = false; oaCfgClose(); oaPaint(); window.scrollTo(0, 0); return; }
+    if (a === 'snd') { if ($('#oaCfg').hidden) { oaCfgPaint(); $('#oaCfg').hidden = false; $('#oaSndB').classList.add('open'); $('#oaCfg').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } else oaCfgClose(); return; } // (1210-342)
     if (a === 'sel') { oa.sel = new Set(); oaPaint(); return; }
     if (a === 'selx') { oa.sel = null; oaPaint(); return; }
     if (a === 'selall') {
