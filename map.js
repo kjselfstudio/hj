@@ -3396,6 +3396,14 @@
   // (부동산·학원은 빽빽해서 빼고, 역·관광지·문화시설·관공서·병원·마트·학교는 조금 더 먼 것도 먼저 고름)
   const KK_CATS = ['SW8', 'FD6', 'CE7', 'CS2', 'MT1', 'HP8', 'PM9', 'BK9', 'OL7', 'PK6', 'AT4', 'CT1', 'PO3', 'SC4', 'AD5', 'PS3', 'CS1'];
   const KK_BIG = { SW8: 1, AT4: 1, CT1: 1, PO3: 1, HP8: 1, MT1: 1, SC4: 1 };
+  // (1210-341) coord2Address 결과 → 키워드 검색어 ('장덕로95번길 46' · 도로명이 없으면 '장덕동 1102'). 시·도 이름은 뺌 (행정구역 이름이 바뀌어도 맞게)
+  function kkAdrQ(a) {
+    if (!a) return '';
+    const r = a.road_address, j = a.address;
+    if (r && r.road_name && r.main_building_no) return `${r.region_2depth_name || ''} ${r.road_name} ${r.main_building_no}${r.sub_building_no && r.sub_building_no !== '0' ? '-' + r.sub_building_no : ''}`.trim();
+    if (j && j.region_3depth_name && j.main_address_no) return `${j.region_2depth_name || ''} ${j.region_3depth_name} ${j.main_address_no}${j.sub_address_no && j.sub_address_no !== '0' ? '-' + j.sub_address_no : ''}`.trim();
+    return '';
+  }
   async function kkPick(ll) {
     const K = window.kakao.maps, S = K.services;
     const at = { lat: ll.getLat(), lng: ll.getLng() };
@@ -3406,10 +3414,12 @@
     const ps = new S.Places(), gc = new S.Geocoder();
     const cat = c => new Promise(ok => ps.categorySearch(c, (d, st) => ok(st === S.Status.OK ? d : []), { location: ll, radius: rad, sort: S.SortBy.DISTANCE, size: 1 }));
     const adr = new Promise(ok => gc.coord2Address(at.lng, at.lat, (d, st) => ok(st === S.Status.OK && d[0] ? d[0] : null)));
-    const [lists, a] = await Promise.all([Promise.all(KK_CATS.map(cat)), adr]);
+    // (1210-341) 누른 자리 주소로 키워드 검색도: 카카오 분류 코드가 없는 가게(정육점 등 · 예: 광산구 장덕로95번길 46 육류천왕)는 분류 검색으로 못 찾았음
+    const kw = adr.then(a => { const q = kkAdrQ(a); return !q ? [] : new Promise(ok => ps.keywordSearch(q, (d, st) => ok(st === S.Status.OK ? d.filter(p => +p.distance <= rad) : []), { location: ll, radius: rad, sort: S.SortBy.DISTANCE, size: 15 })); });
+    const [lists, a, kl] = await Promise.all([Promise.all(KK_CATS.map(cat)), adr, kw.catch(() => [])]);
     if (n !== kkC.n || !kk.on) return;
     const sc = p => +p.distance - (KK_BIG[p.category_group_code] ? Math.max(15, rad * 0.4) : 0);
-    let best = null; for (const l of lists) for (const p of l) if (!best || sc(p) < sc(best)) best = p;
+    let best = null; for (const l of [...lists, kl]) for (const p of l) if (!best || sc(p) < sc(best)) best = p;
     let pl = { lat: at.lat, lng: at.lng, q: '누른 곳' };
     if (best) pl = { lat: +best.y, lng: +best.x, q: best.place_name, ad: best.road_address_name || best.address_name || '', cat: (best.category_name || '').split('>').pop().trim(),
       tel: best.phone || '', url: best.place_url || '', kid: best.id || '', cats: best.category_name || '', road: best.road_address_name || '', jib: best.address_name || '' };

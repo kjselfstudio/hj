@@ -13704,6 +13704,14 @@
   const HJ_PL_CATS = ['SW8', 'FD6', 'CE7', 'CS2', 'MT1', 'HP8', 'PM9', 'BK9', 'OL7', 'PK6', 'AT4', 'CT1', 'PO3', 'SC4', 'AD5', 'PS3', 'CS1'];
   const HJ_PL_BIG = { SW8: 1, AT4: 1, CT1: 1, PO3: 1, HP8: 1, MT1: 1, SC4: 1 };
   const hjPlOf = d => ({ q: d.place_name, lat: +d.y, lng: +d.x, cat: (d.category_name || '').split('>').pop().trim(), cats: d.category_name || '', tel: d.phone || '', url: d.place_url || '', kid: d.id || '', road: d.road_address_name || '', jib: d.address_name || '' });
+  // (1210-341) coord2Address 결과 → 키워드 검색어 ('광산구 장덕로95번길 46' · 도로명이 없으면 '광산구 장덕동 1102'). 시·도 이름은 뺌 (행정구역 이름이 바뀌어도 맞게)
+  function hjAdrQ(a) {
+    if (!a) return '';
+    const r = a.road_address, j = a.address;
+    if (r && r.road_name && r.main_building_no) return `${r.region_2depth_name || ''} ${r.road_name} ${r.main_building_no}${r.sub_building_no && r.sub_building_no !== '0' ? '-' + r.sub_building_no : ''}`.trim();
+    if (j && j.region_3depth_name && j.main_address_no) return `${j.region_2depth_name || ''} ${j.region_3depth_name} ${j.main_address_no}${j.sub_address_no && j.sub_address_no !== '0' ? '-' + j.sub_address_no : ''}`.trim();
+    return '';
+  }
   // (lat, lng)에서 rad m 안의 가장 가까운 상호. 큰 시설(역·병원·마트·학교…)은 조금 멀어도 먼저. 없으면 건물 이름 → 주소
   async function hjPlFind(lat, lng, rad) {
     await window.kkSdk();
@@ -13712,9 +13720,11 @@
     const late = (p, v) => Promise.race([p, new Promise(ok => setTimeout(() => ok(v), 6000))]);
     const cat = c => late(new Promise(ok => ps.categorySearch(c, (d, st) => ok(st === S.Status.OK ? d : []), { location: ll, radius: rad, sort: S.SortBy.DISTANCE, size: 1 })), []);
     const adr = late(new Promise(ok => gc.coord2Address(lng, lat, (d, st) => ok(st === S.Status.OK && d[0] ? d[0] : null))), null);
-    const [lists, a] = await Promise.all([Promise.all(HJ_PL_CATS.map(cat)), adr]);
+    // (1210-341) 누른 자리 주소로 키워드 검색도: 카카오 분류 코드가 없는 가게(정육점 등 · 예: 광산구 장덕로95번길 46 육류천왕)는 분류 검색으로 못 찾았음
+    const kw = adr.then(a => { const q = hjAdrQ(a); return !q ? [] : late(new Promise(ok => ps.keywordSearch(q, (d, st) => ok(st === S.Status.OK ? d.filter(p => +p.distance <= rad) : []), { location: ll, radius: rad, sort: S.SortBy.DISTANCE, size: 15 })), []); });
+    const [lists, a, kl] = await Promise.all([Promise.all(HJ_PL_CATS.map(cat)), adr, kw.catch(() => [])]);
     const sc = p => +p.distance - (HJ_PL_BIG[p.category_group_code] ? Math.max(15, rad * 0.4) : 0);
-    let best = null; for (const l of lists) for (const p of l) if (!best || sc(p) < sc(best)) best = p;
+    let best = null; for (const l of [...lists, kl]) for (const p of l) if (!best || sc(p) < sc(best)) best = p;
     if (best) return hjPlOf(best);
     if (!a) return null;
     const r = a.road_address, b = r && r.building_name, jib = a.address ? a.address.address_name : '';
@@ -15016,7 +15026,7 @@
     const x = pk.list[pk.sel];
     hj.opt = x.opt; store.set('hj.opt', hjOptId(x)); hj.prev = null;
     hj.sfOn = false; // 길안내 시작: 카카오 안전운전은 앱이 끄고 길안내로 바꿈
-    hj.picking = false; hjPickClear(); hj.el.classList.remove('pick');
+    hj.picking = false; hjPickClear(); hj.el.classList.remove('pick'); hjQkPins(); // (1210-341) 내 주변 핀 다시
     hj.follow = true; hj.lvl = 0;
     hjUse(x.R, 'start', 0).then(() => { hjCam(true); hjPaint(); });
   }
@@ -15027,7 +15037,7 @@
     // (1210-273) 안전운전에서 왔으면 안전운전으로 (카카오 안전운전 그대로) · 아니면 검색 창 (카카오 안전운전은 안 켬)
     if (p && p.safe && p.kn) { hjSafe(true, true); hj.dest = null; hj.menuOpen = false; hjMsg('안전운전으로 돌아왔어요', 2500); return; }
     if (!p || p.safe) { hjSafe(true, false); hj.dest = null; hj.menuOpen = true; try { speechSynthesis.cancel(); } catch {} hjFindOpen(); return; }
-    hj.run++; hj.busy = false; hj.picking = false; hj.pk = null; hjPickClear(); hj.el.classList.remove('pick');
+    hj.run++; hj.busy = false; hj.picking = false; hj.pk = null; hjPickClear(); hj.el.classList.remove('pick'); hjQkPins(); // (1210-341) 내 주변 핀 다시
     Object.assign(hj, { dest: p.dest, vias: (p.vias || []).slice(), vEdit: false, opt: p.opt, follow: true, lvl: 0 }); hjViaSync();
     hjUse(p.r, 'resume', 0).then(() => { hjCam(true); hjPaint(); });
   }
@@ -15039,7 +15049,7 @@
     hjRouteClear(); hjPbClose(); hjFastClose(); hjJvHide();
     Object.assign(hj, { dest: p, via: null, vias: [], vEdit: false, r: null, s: 0, arrived: false, safe: false, sf: null, ending: false, sec: null, over: false, limNow: 0, camNow: null, off: 0, dr: null, follow: true, incInit: false, incT0: 0, incQ: null, incSaid: new Map() });
     hj.said.clear(); hj.lastM.clear(); hj.poiKey = null; hj.lmSaid = null;
-    hj.picking = true; hj.pk = { list: [], sel: 0, busy: false, err: '', key: '' }; hj.el.classList.add('pick'); hjIntro();
+    hj.picking = true; hj.pk = { list: [], sel: 0, busy: false, err: '', key: '' }; hj.el.classList.add('pick'); hjIntro(); hjQkPins(); // (1210-341) 경로 고르기: 내 주변 핀(🚻 등)은 숨김
     hjPaint();
     if (hj.fix) hjPickLoad();
   }
@@ -15599,7 +15609,7 @@
     hj.run++; Object.assign(hj, { on: true, dest, r: null, fix: null, pos: null, s: 0, spd: [], dr: null, off: 0, busy: false, upAt: Date.now(), arrived: false, follow: true, lvl: 0, gpsAt: 0, calm: 0, side: null, wrongN: 0, wrongAt: 0, wwP: null, incInit: false, incT0: 0, incQ: null, incSaid: new Map(), incAhead: null });
     hj.said.clear(); hj.lastM.clear(); hj.poiKey = null; hj.lmSaid = null;
     Object.assign(hj, { sec: null, secDone: new Set(), spdSaid: new Set(), overSaid: new Set(), tunSaid: new Set(), over: false, limNow: 0, camNow: null });
-    hj.picking = true; hj.pk = { list: [], sel: 0, busy: false, err: '', key: '' }; hj.opt = null; hj.el.classList.add('pick'); // 경로부터 고름
+    hj.picking = true; hj.pk = { list: [], sel: 0, busy: false, err: '', key: '' }; hj.opt = null; hj.el.classList.add('pick'); hjQkPins(); // 경로부터 고름 · (1210-341) 내 주변 핀 숨김
     Object.assign(hj, { safe: false, sf: null, ending: false, via: null, vias: [], vEdit: false, prev: null, find: null }); hj.el.classList.remove('safe', 'ending', 'finding');
     if (hjSpdMode !== '0') { camLoad().catch(() => {}); try { hjAc = hjAc || new (window.AudioContext || window.webkitAudioContext)(); hjAc.resume(); } catch {} } // 누른 순간에 소리 준비 (나중 삑 소리용)
     hj.el.hidden = false; hj.kkRz = false; hj.kkRzAt = 0; hj.mbC = null; hjLtSync(); document.documentElement.classList.add('hjOn'); hjIntro();
@@ -17600,6 +17610,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   //   맨 위 📍 내 위치(주소를 찾아 바로 검색) · ⭐ 즐겨찾기(🏠 집 + 5개) · 🕘 최근 검색 5개 (✕로 하나씩 지움)
   //   글자를 치거나 🎤로 말하면 카카오 후보. 고르면 그 칸에 넣고 닫힘. 즐겨찾기·최근은 이 휴대폰에만 저장
   const OSH_FAV = 'ord.favPlaces', OSH_RECENT = 'ord.recentPlaces', OSH_MAX = 5;
+  const OSH_GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.5h14M5 12h14M5 16.5h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'; // (1210-341) 즐겨찾기 끌기 손잡이
   const placeList = k => store.get(k, [], v => Array.isArray(v)).filter(p => p && p.q && finite(+p.lat) && finite(+p.lng));
   const placeKey = p => `${p.q}|${(+p.lat).toFixed(4)}|${(+p.lng).toFixed(4)}`;
   // (지도 🔍 검색 카드용 상세가 있으면 그것도 같이 저장: 최근·즐겨찾기에서 다시 골라도 전화·상세가 바로)
@@ -17856,10 +17867,11 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (osh.me && q === osh.me.q) { const k = add(osh.me, 'me'); h += row(k, '📍', `지금 위치 · ${esc(osh.me.q)}`, esc(osh.me.addr), star(k, osh.me), 'me'); }
     else h += row('me', '📍', '내 위치', osh.meSt === 'load' ? '위치 찾는 중…' : osh.meSt ? esc(osh.meSt) : '지금 있는 곳의 주소로 찾기', '', 'me');
     if (q.length < 2) {
-      h += `<div class="osh-h">⭐ 즐겨찾기 ${favs.length}/${favMax()}</div>`;
+      h += `<div class="osh-h">⭐ 즐겨찾기 ${favs.length}/${favMax()}${favs.length >= 2 ? '<span class="osh-hh"> · 왼쪽 손잡이를 끌어 순서 바꾸기</span>' : ''}</div>`;
       if (usrOk(HOME)) h += row(add(HOME, 'home'), '🏠', '집', esc(HOME.addr));
       if (finite(CARLOT.lat) && finite(CARLOT.lng)) h += row(add(CARLOT, 'home'), '🚗', esc(CARLOT.q), (CARLOT.lot ? '자동차매매단지 · ' : '광주 · ') + esc(CARLOT.addr));
-      favs.forEach(f => { const k = add(f, 'fav'); h += row(k, '★', nm(f), esc(f.addr), `<button data-odel="${k}" title="즐겨찾기에서 빼기">✕</button>`); });
+      // (1210-341) 🏠 집 · 🚗 광주는 맨 위 고정, 그 아래 즐겨찾기는 왼쪽 손잡이를 끌어 순서 바꾸기 (네비·지도 검색이 같은 목록)
+      favs.forEach((f, i) => { const k = add(f, 'fav'); h += row(k, favs.length >= 2 ? `<i class="osh-grip" data-grip="${i}" title="끌어서 순서 바꾸기">${OSH_GRIP}</i>` : '★', nm(f), esc(f.addr), `<button data-odel="${k}" title="즐겨찾기에서 빼기">✕</button>`, favs.length >= 2 ? 'favd' : ''); });
       if (!favs.length) h += `<div class="osh-none">검색한 후보 오른쪽 ☆를 누르면 여기에 넣어져요 (${favMax()}개까지 · 설정에서 바꿔요). 지도 카드의 ⭐나 빙구네비 화면 길게 누르기로도 넣을 수 있어요.</div>`;
       if (recent.length) {
         h += '<div class="osh-h">🕘 최근 검색</div>';
@@ -17939,7 +17951,55 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       osh.vq = { text, qs }; oshSearch(true);
     }, voiceAddrClean));
   }
+  // ---------- (1210-341) 즐겨찾기 끌어서 순서 바꾸기: 손잡이를 누른 채 위아래로 → 놓은 자리에 저장 ----------
+  //   끄는 줄은 손가락을 따라가고, 지나친 줄들은 한 칸씩 비켜 줌. 목록 위·아래 끝 가까이에선 목록이 저절로 내려감/올라감
+  let oshDrag = null;
+  $('#oshList').addEventListener('pointerdown', e => {
+    const g = e.target.closest('[data-grip]'); if (!g || (e.button || 0) > 0) return;
+    const row = g.closest('.osh-row'), list = $('#oshList'), rows = [...list.querySelectorAll('.osh-row.favd')];
+    const from = rows.indexOf(row); if (from < 0) return;
+    e.preventDefault();
+    try { g.setPointerCapture(e.pointerId); } catch {}
+    const tops = rows.map(r => r.offsetTop), hgt = row.offsetHeight;
+    oshDrag = { id: e.pointerId, g, row, rows, from, to: from, y0: e.clientY, sc0: list.scrollTop, tops, hgt, y: e.clientY, raf: 0, moved: false };
+    row.classList.add('drag'); list.classList.add('dragging');
+    const step = () => { // 위·아래 끝 가까이: 저절로 굴림
+      const D = oshDrag; if (!D) return;
+      const b = list.getBoundingClientRect(), edge = 56;
+      const v = D.y < b.top + edge ? -Math.ceil((b.top + edge - D.y) / 6) : D.y > b.bottom - edge ? Math.ceil((D.y - (b.bottom - edge)) / 6) : 0;
+      if (v) { list.scrollTop += v; oshDragMove(); }
+      D.raf = requestAnimationFrame(step);
+    };
+    oshDrag.raf = requestAnimationFrame(step);
+  });
+  function oshDragMove() {
+    const D = oshDrag; if (!D) return;
+    const list = $('#oshList'), dy = D.y - D.y0 + (list.scrollTop - D.sc0);
+    const lo = D.tops[0] - D.tops[D.from], hi = D.tops[D.tops.length - 1] - D.tops[D.from]; // 즐겨찾기 줄 안에서만 (집·광주 위로는 못 감)
+    const d = Math.max(lo, Math.min(hi, dy));
+    if (Math.abs(dy) > 4) D.moved = true;
+    D.row.style.transform = `translateY(${d}px)`;
+    const to = Math.max(0, Math.min(D.rows.length - 1, D.from + Math.round(d / D.hgt))); // 반 칸 넘게 끌면 다음 자리
+    D.to = to;
+    D.rows.forEach((r, i) => { if (r === D.row) return; const s = D.from < to && i > D.from && i <= to ? -D.hgt : D.from > to && i < D.from && i >= to ? D.hgt : 0; r.style.transform = s ? `translateY(${s}px)` : ''; });
+  }
+  $('#oshList').addEventListener('pointermove', e => { const D = oshDrag; if (!D || e.pointerId !== D.id) return; e.preventDefault(); D.y = e.clientY; oshDragMove(); });
+  function oshDragEnd(e) {
+    const D = oshDrag; if (!D || (e && e.pointerId !== D.id)) return;
+    oshDrag = null; cancelAnimationFrame(D.raf);
+    $('#oshList').classList.remove('dragging');
+    D.rows.forEach(r => { r.style.transform = ''; r.classList.remove('drag'); });
+    if (D.moved) osh.dragT = Date.now(); // 끌기 끝에 오는 누르기는 무시 (길찾기로 넘어가지 않게)
+    if (D.to !== D.from) {
+      const L = placeList(OSH_FAV); const [x] = L.splice(D.from, 1); L.splice(D.to, 0, x);
+      store.set(OSH_FAV, L);
+    }
+    oshPaint();
+  }
+  $('#oshList').addEventListener('pointerup', oshDragEnd);
+  $('#oshList').addEventListener('pointercancel', oshDragEnd);
   $('#oshList').addEventListener('click', e => {
+    if (e.target.closest('[data-grip]') || Date.now() - (osh.dragT || 0) < 500) return; // 손잡이는 누르기만 해도 길찾기로 안 감
     const fb = e.target.closest('[data-ofav]');
     if (fb) {
       const it = osh.items[+fb.dataset.ofav]; if (!it) return;
@@ -18307,7 +18367,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-340'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-341'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -22317,7 +22377,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const START_SET = ['home', 'wx', 'ord', 'map', 'nav'], st0 = (v => START_SET.includes(v) ? v : 'home')(store.str('ui.start', 'home'));
     let st = st0;
     hjSetSeg('#startSeg', 'data-start', () => st, v => { if (START_SET.includes(v)) { st = v; store.set('ui.start', v); } });
-    if (st0 !== 'home') setTimeout(() => {
+    // (1210-341) 오더알림을 눌러 앱을 켰음(APK 5.1이 주소에 &oa=1): 메인을 거치지 않고 바로 편의 › 오더알림 (시작 화면 설정보다 먼저)
+    const oaBoot = /[?&]oa=1\b/.test(location.search);
+    if (oaBoot) { try { setMode('etc'); etcShow('oa'); } catch {} }
+    else if (st0 !== 'home') setTimeout(() => {
       if (!isHome() || state.mode !== 'cctv' || hj.on || navNear || (hj.el && !hj.el.hidden)) return;
       try {
         if (st0 === 'wx') { if (!mapPendingRegion) mapPendingRegion = 'korea'; setMode('wx'); } // 위 메뉴 [날씨]처럼 전국 지도부터

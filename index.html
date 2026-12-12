@@ -428,6 +428,15 @@
   .osh-row button { flex: none; border: 0; background: none; font-size: 19px; color: var(--muted2); width: 40px; height: 40px; padding: 0; }
   .osh-row button.on { color: var(--accent); }
   .osh-row.me .t b { color: var(--accent); }
+  /* (1210-341) 즐겨찾기 끌어서 순서 바꾸기: 왼쪽 손잡이 */
+  .osh-hh { font-weight: 500; }
+  .osh-row.favd .ic { width: auto; }
+  .osh-grip { display: flex; align-items: center; justify-content: center; width: 40px; height: 46px; margin: -11px -8px -11px -12px; color: var(--muted); touch-action: none; cursor: grab; }
+  .osh-grip svg { width: 22px; height: 22px; display: block; }
+  .osh-row.drag { position: relative; z-index: 2; background: var(--panel2); box-shadow: 0 6px 18px rgba(0,0,0,.35); cursor: grabbing; }
+  .osh-row.drag .osh-grip { color: var(--accent); }
+  #oshList.dragging { user-select: none; -webkit-user-select: none; }
+  #oshList.dragging .osh-row.favd:not(.drag) { transition: transform .15s ease; }
   .osh-mpi { display: block; width: 24px; height: 24px; } .osh-mpi svg { width: 100%; height: 100%; display: block; } .osh-row.mpick .t b { color: var(--accent); } /* 🧭 지도에서 찾기 */
   /* 지도 🔍: 내 주변 🚻 화장실 · 🏪 편의점 · 💊 약국 */
   .osh-near { display: flex; align-items: center; gap: 6px; padding: 8px 14px 10px; border-bottom: 1px solid var(--line); }
@@ -3878,6 +3887,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-340" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-341" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
