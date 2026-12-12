@@ -18367,7 +18367,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-342'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-343'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -20753,7 +20753,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const oaCfgApp = () => !!(window.__hjApp && typeof window.__hjApp.oaCfg === 'function');
   var ocTryT = 0;
   function oaCfgPaint() {
-    const d = oa.d, c = d && d.cfg, can = oaCfgApp() && !!c && !!(d && d.ring5);
+    const d = oa.d, c = d && d.cfg && maNorm(d.cfg), can = oaCfgApp() && !!c && !!(d && d.ring5);
     $('#oaSndB').hidden = !can;
     if (!can) { if (!$('#oaCfg').hidden) oaCfgClose(); return; }
     const vib = { off: '진동 끔', short: '진동 짧게', long: '진동 길게', cont: '진동 계속' }[c.vib] || '';
@@ -22029,19 +22029,23 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const MA_VIB = { off: '진동 끔', short: '진동 짧게', long: '진동 길게', cont: '진동 계속' };
   const maDurTxt = s => s >= 60 ? `${Math.round(s / 60)}분` : `${s}초`;
   var maTryT = 0;
+  // (1210-343 · 앱 5.3) 울리는 시간 5·10·20·30초(기본 10초) · 매너모드 both 소리+진동(기본)/snd 소리만/vib 진동만 (예전 sound → both) · 다시 알림 rings 1·2·3·0 계속(기본 2)
+  const MA_DEF = { snd: '', sndName: '', vol: 100, ramp: false, vib: 'long', dur: 10, manner: 'both', rings: 2 };
+  const maNorm = c => { const o = { ...MA_DEF, ...(c || {}) }; if (![5, 10, 20, 30].includes(+o.dur)) o.dur = 10; if (!['both', 'snd', 'vib'].includes(o.manner)) o.manner = 'both'; if (![0, 1, 2, 3].includes(+o.rings)) o.rings = 2; return o; };
+  const MA_RINGS = { 1: '한 번만', 2: '2번', 3: '3번', 0: '계속' };
   function maCfgPaint() {
-    const c = ma && ma.cfg; if (!c || !$('#maCfg')) return;
+    if (!ma || !ma.cfg || !$('#maCfg')) return; const c = ma.cfg = maNorm(ma.cfg);
     $('#maSndN').textContent = c.sndName || '휴대폰 기본 알람음';
     $('#maVol').value = c.vol; $('#maVolV').textContent = c.vol ? c.vol + '%' : '끔';
-    const val = { ramp: c.ramp ? '1' : '0', vib: c.vib, dur: String(c.dur), manner: c.manner };
+    const val = { ramp: c.ramp ? '1' : '0', vib: c.vib, dur: String(c.dur), manner: c.manner, rings: String(c.rings) };
     document.querySelectorAll('#maCfg .ma-seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === val[sg.dataset.mk])));
     maDiagPaint();
-    $('#maCfgSum').textContent = `알람 설정 · ${c.vol ? c.vol + '%' : '소리 끔'} · ${MA_VIB[c.vib] || ''} · ${maDurTxt(c.dur)}`;
+    $('#maCfgSum').textContent = `알람 설정 · ${c.vol ? c.vol + '%' : '소리 끔'} · ${MA_VIB[c.vib] || ''} · ${maDurTxt(c.dur)} · 다시 ${MA_RINGS[c.rings] || ''}`;
   }
   function maCfgOpen() {
     if (!maCfgApp()) { maSay(knAp() ? '알람 설정은 빙구네비 앱 4.2부터 돼요' : '알람 설정은 빙구네비 앱에서만 돼요'); return; }
     if (!$('#maCfg').hidden) { maCfgClose(); return; }
-    if (!ma.cfg) ma.cfg = { snd: '', sndName: '', vol: 80, ramp: false, vib: 'long', dur: 60, manner: 'sound' };
+    ma.cfg = maNorm(ma.cfg);
     maCfgPaint(); $('#maCfg').hidden = false;
   }
   // (1210-334 · 앱 4.6) 알람이 안 울릴 때: 정확한 알람·배터리·알림 상태 + [허용하기] 등 설정 열기 + 휴대폰의 다음 알람 + 알람 기록(맞춤·울림·실패)
@@ -22066,7 +22070,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   $('#maVol').addEventListener('change', () => maCfgPut({ vol: +$('#maVol').value }));
   $('#maCfg').addEventListener('click', e => {
     const sb = e.target.closest('.ma-seg button');
-    if (sb) { const k = sb.parentElement.dataset.mk, v = sb.dataset.v; maCfgPut({ [k]: k === 'ramp' ? v === '1' : k === 'dur' ? +v : v }); return; }
+    if (sb) { const k = sb.parentElement.dataset.mk, v = sb.dataset.v; maCfgPut({ [k]: k === 'ramp' ? v === '1' : k === 'dur' || k === 'rings' ? +v : v }); return; }
     const fx = e.target.closest('[data-mfix]'); if (fx) { try { window.__hjApp.maFix(fx.dataset.mfix); } catch {} return; }
     const b = e.target.closest('[data-mc]'); if (!b) return;
     if (b.dataset.mc === 'close') maCfgClose();
