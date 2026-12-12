@@ -82,7 +82,7 @@
         ${o.text ? `<div class="ask-tx">${esc(o.text).replace(/\n/g, '<br>')}</div>` : ''}
         ${o.steps ? `<ol class="ask-st">${o.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
         ${inp ? `<input class="ask-in" value="${esc(o.input)}" placeholder="${esc(o.placeholder || '')}" maxlength="30">` : ''}
-        <div class="ask-bt"><button class="no">${esc(o.no || (inp ? '취소' : '아니오'))}</button><button class="yes${o.danger ? ' red' : ''}">${esc(o.yes || (inp ? '확인' : '네'))}</button></div>
+        <div class="ask-bt">${o.btns ? o.btns.map(([v, t, red]) => `<button class="${red ? 'yes red' : v === 'no' ? 'no' : 'yes'}" data-v="${esc(v)}">${esc(t)}</button>`).join('') : `<button class="no">${esc(o.no || (inp ? '취소' : '아니오'))}</button><button class="yes${o.danger ? ' red' : ''}">${esc(o.yes || (inp ? '확인' : '네'))}</button>`}</div>
       </div>`;
       // 전체 화면(블박)이나 설정 창 같은 맨 위 창이 열려 있으면 그 안에 띄움 (그 밖에 붙이면 그 창 뒤에 가려 안 보임)
       const top = document.fullscreenElement || [...document.querySelectorAll('dialog[open]')].find(d => { try { return d.matches(':modal'); } catch { return false; } });
@@ -103,6 +103,7 @@
       const key = e => { if (e.key === 'Escape') { e.preventDefault(); out(); } else if (e.key === 'Enter' && inp) { e.preventDefault(); ok(); } };
       document.addEventListener('keydown', key, true);
       wrap.addEventListener('click', e => { if (e.target === wrap) out(); });
+      if (o.btns) { wrap.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => close(b.dataset.v))); return; } // btns: [[값, 글자, 빨강]] → 누른 값 (1210-349)
       wrap.querySelector('.no').addEventListener('click', no);
       wrap.querySelector('.yes').addEventListener('click', ok);
     });
@@ -6032,11 +6033,11 @@
     if (/adb|에이디비|에이디피|무선디버깅|디버깅|7777|칠칠칠칠/.test(T)) return { label: 'adb 7777을 열게요', run: () => { vcClean(); adbOpen(); return 'adb 열었어요'; } };
     // (1210-314) 📝 메모 · [기타]: "메모" → 메모 목록, "새 메모"·"메모 써" → 새 메모 쓰기, "기타" → 기타 목록
     if (/메모/.test(T)) { const nw = /새메모|메모(써|쓰|적|남|추가|만들)/.test(T); return { label: nw ? '새 메모를 열게요' : '메모를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); if (nw) memoEdit(null); else etcShow('memo'); return nw ? '새 메모예요' : '메모 열었어요'; } }; }
-    if (/^(OTT|오티티|ott)\s*(순위|랭킹)?$|^(넷플릭스|드라마|예능)\s*(순위|랭킹)$/i.test(T)) return { label: 'OTT 순위를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('ott'); return 'OTT 순위 열었어요'; } }; // (1210-324)
-    if (/^(영화(흥행)?(순위|랭킹)|박스오피스(순위)?)$/i.test(T)) return { label: '영화 순위를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('mv'); return '영화 순위 열었어요'; } }; // (1210-325)
-    if (/^(로또|연금복권|복권)(당첨)?(번호|결과|조회|당첨|확인)?$/.test(T)) return { label: '로또를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); if (/연금/.test(T)) { lo.k = 'p'; store.set('lo.k', 'p'); } etcShow('lo'); return '로또 열었어요'; } }; // (1210-326)
+    if (/^(OTT|오티티|ott)\s*(순위|랭킹)?$|^(넷플릭스|드라마|예능)\s*(순위|랭킹)$/i.test(T)) return { label: 'OTT 순위를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); return etcShow('ott') === false ? '앱에서만 이용 가능합니다' : 'OTT 순위 열었어요'; } }; // (1210-324)
+    if (/^(영화(흥행)?(순위|랭킹)|박스오피스(순위)?)$/i.test(T)) return { label: '영화 순위를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); return etcShow('mv') === false ? '앱에서만 이용 가능합니다' : '영화 순위 열었어요'; } }; // (1210-325)
+    if (/^(로또|연금복권|복권)(당첨)?(번호|결과|조회|당첨|확인)?$/.test(T)) return { label: '로또를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); if (/연금/.test(T)) { lo.k = 'p'; store.set('lo.k', 'p'); } return etcShow('lo') === false ? '앱에서만 이용 가능합니다' : '로또 열었어요'; } }; // (1210-326)
     if (/^(전국)?축제(지도|정보|일정)?$/.test(T)) return { label: '축제를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('fe'); return '축제 열었어요'; } }; // (1210-326)
-    if (/^(밝기|조도|룩스)(측정|재기|계)?$/.test(T)) return { label: '밝기 측정을 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('lux'); return '밝기 측정 열었어요'; } }; // (1210-317)
+    if (/^(밝기|조도|룩스)(측정|재기|계)?$/.test(T)) return { label: '밝기 측정을 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); return etcShow('lux') === false ? '앱에서만 이용 가능합니다' : '밝기 측정 열었어요'; } }; // (1210-317)
     if (/^(각도계|각도측정|각도재기|수평계|기울기측정)$/.test(T)) return { label: '각도계를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('tilt'); return '각도계 열었어요'; } }; // (1210-317)
     if (/^(편의|기타)(메뉴|화면)?$/.test(T)) return { label: '편의 메뉴를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('list'); return '편의 메뉴 열었어요'; } }; // 위 메뉴 이름은 [편의] (사용자가 '기타'에서 바꿈)
     // 블박 녹화 중지 · 녹화 목록 · 화면 보호 ('녹화'가 든 말이라 아래 블박 녹화 시작보다 먼저)
@@ -7844,8 +7845,8 @@
   //   같은 주소(github.io)를 쓰는 다른 페이지 자료가 섞이지 않게 이 앱이 쓰는 이름만
   //   (1210-344) 메모·전광판(etc) · 로또·연금 내 번호(lo) · 축제(fe) · OTT(ot) · 카카오 안내(kn) · 지도 길찾기(mv) · 즐겨찾기 개수(fav) 등 추가. OCR 비밀번호(ocr.pass)는 일부러 안 넣음
   const BK_OK = /^(bb|brf|bus|cctv|etc|ev|fav|fe|food|hj|jam|kb|kn|lo|mag|map|mv|ord|order|ot|st|ta|ui|usr|wx)(\.|$)/;
-  const BK_NO = /^(cctv\.index\.|ev\.region\.|ev\.hit1\.|hj\.zp\.|hj\.zpIdx$|hj\.zpG$|food\.fac\.|food\.rests$|food\.menus$|hol\.|its\.k$|ta\.node$|ta\.stn$|st\.ri$|jam\.par$|bb\.(kept|sent|lock)$|order\.odsayN$|order\.bus$|hj\.(resume|err|frz)$|lo\.(ds|ll|pl)$|fe\.c$|kb\.c$|ot\.(c|wks)$)|\.broken$/;
-  const BK_LB = [['ord.favPlaces', '⭐ 네비 즐겨찾기'], ['ord.recentPlaces', '🕘 최근 검색'], ['cctv.stars', '📹 CCTV 즐겨찾기'], ['map.places', '📍 지도 내 장소'], ['wx.favs.v2', '🌤 날씨 즐겨찾기'], ['ev.favs', '⚡ 충전소 즐겨찾기'], ['food.favs', '🍜 휴게소 즐겨찾기'], ['order.list', '📦 오더'], ['etc.memo', '📝 메모'], ['lo.myl', '🎱 로또 내 번호'], ['lo.myp', '🎟 연금복권 내 번호'], ['etc.ledSets', '💡 전광판 저장']];
+  const BK_NO = /^(cctv\.index\.|ev\.region\.|ev\.hit1\.|hj\.zp\.|hj\.zpIdx$|hj\.zpG$|food\.fac\.|food\.rests$|food\.menus$|hol\.|its\.k$|ta\.node$|ta\.stn$|st\.ri$|jam\.par$|bb\.(kept|sent|lock)$|order\.odsayN$|order\.bus$|hj\.(resume|err|frz)$|lo\.(ds|ll|pl)$|fe\.c$|kb\.(c|po)$|ot\.(c|wks)$)|\.broken$/;
+  const BK_LB = [['ord.favPlaces', '⭐ 네비 즐겨찾기'], ['ord.recentPlaces', '🕘 최근 검색'], ['cctv.stars', '📹 CCTV 즐겨찾기'], ['map.places', '📍 지도 내 장소'], ['wx.favs.v2', '🌤 날씨 즐겨찾기'], ['ev.favs', '⚡ 충전소 즐겨찾기'], ['food.favs', '🍜 휴게소 즐겨찾기'], ['order.list', '📦 오더'], ['etc.memo', '📝 메모'], ['lo.myl', '🎱 로또 내 번호'], ['lo.myp', '🎟 연금복권 내 번호'], ['etc.ledSets', '💡 전광판 저장'], ['etc.rgSlots', '오더순위 저장']];
   const bkKeys = () => { let ks = []; try { ks = Object.keys(localStorage); } catch {} return ks.filter(k => BK_OK.test(k) && !BK_NO.test(k)).sort(); };
   // (1210-344 · 앱 5.4) 앱 쪽 설정: 메모 알람 · 알람 소리 · 오더알림 (웹 저장소에 없어서 앱에 물어봄)
   const bkApp = () => !!(window.__hjApp && window.__hjApp.bkGet && window.__hjApp.bkPut);
@@ -18456,7 +18457,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-348'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-349'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -20647,8 +20648,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     led: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><circle cx="7" cy="10" r=".9"/><circle cx="10" cy="10" r=".9"/><circle cx="13" cy="10" r=".9"/><circle cx="7" cy="14" r=".9"/><circle cx="10" cy="14" r=".9"/><circle cx="13" cy="14" r=".9"/><circle cx="17" cy="12" r=".9"/>'
   };
   ETC_IC.oa = '<path d="M12 4a5 5 0 0 0-5 5v3.5L5.3 16h13.4L17 12.5V9a5 5 0 0 0-5-5z"/><path d="M10 18.8a2.1 2.1 0 0 0 4 0"/><path d="M19.6 4.6a6.5 6.5 0 0 1 1.9 4.6M4.4 4.6a6.5 6.5 0 0 0-1.9 4.6"/>'; // (1210-339) 오더알림
+  ETC_IC.rg = '<path d="M11 6h9.5M11 12h9.5M11 18h9.5"/><path d="M4.2 5.2L6 4v4.5M4 10.8a1.3 1.3 0 0 1 2.5.4c0 1-2.5 2.3-2.5 2.3h2.7M4 16.5h2.6L5.2 18a1.3 1.3 0 1 1-1.3 1.8"/>'; // (1210-349) 오더순위
   const ETC_ITEMS = [
     ['oa', '오더알림', '오픈마일 배정·오더 알림 받기 (Firebase) · 받은 목록', '#d6453d'],
+    ['rg', '오더순위 정하기', '지역을 1~5순위로 나누기 · 복사 · 저장 1~5', '#2f9e8f'],
     ['adb', 'adb', '다른 폰 무선 디버깅 · 7777 명령어', '#6b8fd6'],
     ['ocr', 'OCR', '사진 속 글자 읽기 · 복사 · 메모로 저장', '#1f9d55'],
     ['ott', 'OTT 순위', '넷플릭스·티빙·쿠팡플레이·디즈니+·웨이브 오늘 순위', '#e5383b'],
@@ -20672,11 +20675,19 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   // 기타 화면 안: 'list' 목록 · 'memo' 메모 목록 · 'ed' 메모 쓰기
   let etcView = 'list';
+  // (1210-349) 크롬에서 안 되는 것은 열지 않고 팝업만 (빙구네비 앱에서는 뜨지 않음)
+  const ETC_APP = { oa: '오더알림', ott: 'OTT 순위', mv: '영화 순위', lo: '로또/연금복권', lux: '밝기 측정' };
+  function appOnly(name) {
+    if (window.__hjApp) return false;
+    if (!document.querySelector('.ask-bg')) appAsk({ title: name, text: '앱에서만 이용 가능합니다', btns: [['ok', '확인']] });
+    return true;
+  }
   function etcShow(v) {
+    if (ETC_APP[v] && !(v === 'lux' && 'AmbientLightSensor' in window) && appOnly(ETC_APP[v])) return false;
     etcView = v;
-    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#oaBox').hidden = v !== 'oa';
+    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg';
     try { if (v !== 'lux') luxStop(); else luxStart(); if (v !== 'tilt') tiltStop(); else tiltStart(); } catch {} // (1210-317) 센서는 그 화면에서만
-    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen(); else if (v === 'lo') loOpen(); else if (v === 'fe') feOpen(); else if (v === 'oa') oaOpen();
+    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen(); else if (v === 'lo') loOpen(); else if (v === 'fe') feOpen(); else if (v === 'oa') oaOpen(); else if (v === 'rg') rgOpen();
     window.scrollTo(0, 0);
   }
   function etcOpen() { etcShow(etcView); }
@@ -20733,7 +20744,122 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (k === 'lo') etcShow('lo');
     else if (k === 'fe') etcShow('fe');
     else if (k === 'oa') etcShow('oa');
+    else if (k === 'rg') etcShow('rg');
     else if (k === 'bb') { setMode('bb'); window.scrollTo(0, 0); } // (1210-325) 블박: 위 메뉴 대신 편의에서 (블박 화면에선 위 메뉴 [편의]가 켜져 있고, 누르면 편의로)
+  });
+
+  // ---------- (1210-349) 오더순위 정하기: 지역을 1~5순위 칸에 나눠 담고 글로 복사 (앱 · 크롬 모두) ----------
+  //   끌어서 옮기기 · 또는 여러 곳을 눌러 고른 뒤 순위 칸을 누르면 한꺼번에. 마지막 상태는 저절로 저장(etc.rg), 저장 1~5는 etc.rgSlots → 설정 백업에도 들어감
+  const RG_N = ['인천', '수원', '시흥', '용인', '부천', '서울', '김포', '성남', '고양', '안산', '과천', '광명', '안양', '의왕', '화성', '군포', '오산', '평택', '경기광주', '하남', '안성', '의정부', '파주', '구리', '양주', '남양주', '이천', '천안', '아산'];
+  const RG_C = ['#e5383b', '#e8870e', '#b98a00', '#18a058', '#2f7bff'];
+  const rgNorm = v => { const seen = new Set(); return Array.from({ length: 5 }, (_, i) => (isArr(v) && isArr(v[i]) ? v[i] : []).filter(n => RG_N.includes(n) && !seen.has(n) && seen.add(n))); };
+  const rg = { r: rgNorm(store.get('etc.rg', [], isArr)), s: store.get('etc.rgSlots', {}, isObj), sel: new Set(), d: null, skip: 0 };
+  const rgText = r => r.filter(z => z.length).map(z => z.join(',')).join('\n');
+  const rgSave = () => store.set('etc.rg', rg.r);
+  function rgPaint() {
+    const card = n => `<button class="rg-c${rg.sel.has(n) ? ' on' : ''}" data-n="${n}">${n}</button>`, used = new Set(rg.r.flat());
+    $('#rgRows').innerHTML = rg.r.map((z, i) => `<div class="rg-z" data-z="${i}" style="--c:${RG_C[i]}"><b>${i + 1}순위</b><div class="rg-g">${z.map(card).join('')}</div></div>`).join('');
+    const free = RG_N.filter(n => !used.has(n));
+    $('#rgPool').innerHTML = `<div class="rg-g">${free.map(card).join('')}</div>`;
+    $('#rgFree').textContent = free.length ? `순위 없는 지역 ${free.length}` : '순위 없는 지역 없음';
+    $('#rgTip').innerHTML = rg.sel.size ? `<b>${rg.sel.size}곳 고름</b> · 넣을 순위 칸을 누르세요` : '끌어서 옮기거나, 여러 곳을 누른 뒤 순위 칸을 누르세요';
+    $('#rgBox').classList.toggle('picking', rg.sel.size > 0);
+    $('#rgSlots').innerHTML = [1, 2, 3, 4, 5].map(k => `<button class="btn${rg.s[k] ? ' on' : ''}" data-rs="${k}">저장${k}</button>`).join('');
+    rgFit();
+  }
+  // 한 화면에 다 보이게: 화면 높이에 맞춰 카드 높이를 줄이거나 키움 (44 → 20px)
+  function rgFit() {
+    const b = $('#rgBox'); if (b.hidden || rg.d) return;
+    const room = window.innerHeight - (b.getBoundingClientRect().top + window.scrollY) - 20;
+    let h = 44; b.style.setProperty('--rh', h + 'px');
+    while (h > 20 && b.offsetHeight > room) b.style.setProperty('--rh', --h + 'px');
+  }
+  function rgOpen() { rg.sel.clear(); rgPaint(); }
+  window.addEventListener('resize', () => { if (state.mode === 'etc' && etcView === 'rg') rgFit(); });
+  function rgPut(names, z, at) { // names를 z 칸(5 = 순위 없음)의 at 자리(없으면 맨 뒤)로
+    rg.r = rg.r.map(x => x.filter(n => !names.includes(n)));
+    if (z < 5) rg.r[z].splice(at == null ? rg.r[z].length : at, 0, ...names);
+    rgSave();
+  }
+  function rgAt(x, y) { // 끄는 카드를 손가락 자리로 미리 옮겨 봄 (화면에서만)
+    const c = rg.d.el, t = document.elementFromPoint(x, y); if (!t || !t.closest) return;
+    const hit = t.closest('#rgBox .rg-c'), z = t.closest('#rgBox .rg-z'); if (!z) return;
+    const g = z.querySelector('.rg-g');
+    if (hit === c) return;
+    if (hit) {
+      const ks = [...g.children], i = ks.indexOf(c), j = ks.indexOf(hit);
+      if (i >= 0 && i < j) hit.after(c); else hit.before(c);
+    } else {
+      const l = g.lastElementChild, r = l && l.getBoundingClientRect();
+      if (c.parentElement !== g || (l !== c && (y > r.bottom || (y > r.top && x > r.right)))) g.append(c);
+    }
+    $$('#rgBox .rg-z').forEach(q => q.classList.toggle('over', q === z));
+  }
+  function rgTick() { // 위·아래 끝에 대면 저절로 스크롤
+    const d = rg.d; if (!d || !d.on) return;
+    const s = d.y < 70 ? -7 : d.y > window.innerHeight - 40 ? 7 : 0, y0 = window.scrollY;
+    if (s) { window.scrollBy(0, s); if (window.scrollY !== y0) rgAt(d.x, d.y); }
+    d.raf = requestAnimationFrame(rgTick);
+  }
+  function rgMove(e) {
+    const d = rg.d; if (!d || e.pointerId !== d.id) return;
+    d.x = e.clientX; d.y = e.clientY;
+    if (!d.on) {
+      if (Math.hypot(d.x - d.x0, d.y - d.y0) < 8) return;
+      d.on = true;
+      d.names = rg.sel.has(d.n) ? [d.n, ...[...rg.sel].filter(n => n !== d.n)] : [d.n]; // 고른 것을 끌면 고른 것 모두
+      try { $('#rgBox').setPointerCapture(d.id); } catch {}
+      d.g = document.createElement('div'); d.g.className = 'rg-ghost'; d.g.textContent = d.names.length > 1 ? `${d.n} 외 ${d.names.length - 1}` : d.n; document.body.append(d.g);
+      d.el.classList.add('drag'); d.raf = requestAnimationFrame(rgTick);
+    }
+    e.preventDefault();
+    d.g.style.transform = `translate(${d.x}px, ${d.y}px) translate(-50%, -115%)`;
+    rgAt(d.x, d.y);
+  }
+  function rgEnd(ok) {
+    const d = rg.d; if (!d) return; rg.d = null;
+    window.removeEventListener('pointermove', rgMove); window.removeEventListener('pointerup', rgUp); window.removeEventListener('pointercancel', rgUp); window.removeEventListener('blur', rgBlur);
+    if (!d.on) return; // 그냥 누름 → click에서
+    cancelAnimationFrame(d.raf); d.g.remove(); rg.skip = Date.now() + 350;
+    if (ok) {
+      const z = +d.el.closest('.rg-z').dataset.z, ks = [...d.el.parentElement.children].map(x => x.dataset.n), at = ks.slice(0, ks.indexOf(d.n)).filter(n => !d.names.includes(n)).length;
+      rgPut(d.names, z, at); rg.sel.clear();
+    }
+    rgPaint();
+  }
+  const rgUp = e => { if (rg.d && e.pointerId === rg.d.id) rgEnd(e.type === 'pointerup'); }, rgBlur = () => rgEnd(false);
+  $('#rgBox').addEventListener('pointerdown', e => {
+    const c = e.target.closest('.rg-c'); if (!c || rg.d || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    rg.d = { el: c, n: c.dataset.n, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false };
+    window.addEventListener('pointermove', rgMove, { passive: false }); window.addEventListener('pointerup', rgUp); window.addEventListener('pointercancel', rgUp); window.addEventListener('blur', rgBlur);
+  });
+  $('#rgBox').addEventListener('contextmenu', e => { if (e.target.closest('.rg-c')) e.preventDefault(); });
+  async function rgCopy() {
+    const t = rgText(rg.r); if (!t) { vcToast('순위 칸에 지역을 먼저 넣어 주세요'); return; }
+    try { await navigator.clipboard.writeText(t); }
+    catch { const x = document.createElement('textarea'); x.value = t; x.style.cssText = 'position:fixed;opacity:0'; document.body.append(x); x.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} x.remove(); if (!ok) { vcToast('복사하지 못했어요'); return; } }
+    vcToast('오더순위를 복사했어요');
+  }
+  async function rgSlot(k) {
+    const put = () => { rg.s[k] = { r: rg.r.map(z => [...z]), t: Date.now() }; store.set('etc.rgSlots', rg.s); rgPaint(); vcToast(`저장${k}에 저장했어요`); };
+    if (!rg.s[k]) { if (!rgText(rg.r)) vcToast('순위 칸에 지역을 먼저 넣어 주세요'); else put(); return; }
+    const r = rgNorm(rg.s[k].r), v = await appAsk({ title: `저장${k}`, text: r.map((z, i) => z.length ? `${i + 1}순위 ${z.join(', ')}` : '').filter(Boolean).join('\n') || '비어 있어요', outside: null, btns: [['load', '불러오기'], ['over', '덮어쓰기'], ['del', '지우기', 1]] });
+    if (v === 'load') { rg.r = r; rg.sel.clear(); rgSave(); rgPaint(); vcToast(`저장${k}을 불러왔어요`); }
+    else if (v === 'over') { if (!rgText(rg.r)) vcToast('순위 칸에 지역을 먼저 넣어 주세요'); else put(); }
+    else if (v === 'del') { delete rg.s[k]; store.set('etc.rgSlots', rg.s); rgPaint(); vcToast(`저장${k}을 지웠어요`); }
+  }
+  $('#rgBox').addEventListener('click', async e => {
+    if (Date.now() < rg.skip) return;
+    const c = e.target.closest('.rg-c'); if (c) { const n = c.dataset.n; if (!rg.sel.delete(n)) rg.sel.add(n); rgPaint(); return; }
+    const b = e.target.closest('[data-rg],[data-rs]');
+    if (b && b.dataset.rs) { rgSlot(b.dataset.rs); return; }
+    if (b) {
+      if (b.dataset.rg === 'back') etcShow('list');
+      else if (b.dataset.rg === 'copy') rgCopy();
+      else if (b.dataset.rg === 'clear' && rgText(rg.r) && await appAsk({ title: '모두 풀까요?', text: '1~5순위에 넣은 지역을 모두 빼요.\n저장 1~5는 그대로 있어요.', yes: '모두 풀기', no: '취소', danger: true })) { rg.r = rgNorm([]); rg.sel.clear(); rgSave(); rgPaint(); }
+      return;
+    }
+    const z = e.target.closest('.rg-z'); if (z && rg.sel.size) { rgPut([...rg.sel], +z.dataset.z); rg.sel.clear(); rgPaint(); }
   });
 
   // ---------- 💡 밝기 측정 (1210-317): 휴대폰 조도 센서 룩스. 앱 4.0(__hjApp.lux · 'hjlux' 이벤트) · 크롬은 AmbientLightSensor가 있을 때만 ----------
@@ -21977,6 +22103,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (etcView === 'ed' && !$('#maCfg').hidden) { maCfgClose(); return true; } // (1210-338) 알람 설정 먼저
     if (etcView === 'ed' && !$('#maPick').hidden) { maPickHide(); return true; } // (1210-318) 알람 고르기 먼저 닫음
     if (etcView === 'dt') { dtBackGo(); return true; } // (1210-326) 작품·영화·축제·판매점 자세히 → 그 목록으로 한 단계만
+    if (etcView === 'rg' && rg.sel.size) { rg.sel.clear(); rgPaint(); return true; } // (1210-349) 고른 지역부터 풀기
     if (etcView === 'oa' && oaBack()) return true; // (1210-340) 오더알림 설정 창·고르기 먼저 닫음
     if (etcView === 'ed') memoClose(); else etcShow('list');
     return true;
@@ -22132,6 +22259,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     w.textContent = `${maLabel(at)} · ${[dd ? dd + '일' : '', hh ? hh + '시간' : '', m2 || (!dd && !hh) ? m2 + '분' : ''].filter(Boolean).join(' ')} 뒤`;
   }
   function maOpen() {
+    if (!maApp() && appOnly('메모 알람')) return;
     if (!maApp()) { $('#memoAt').textContent = knAp() ? '메모 알람은 빙구네비 앱 4.1부터 돼요. 새 앱을 설치해 주세요.' : '메모 알람은 빙구네비 앱에서만 돼요'; return; }
     if (!$('#maPick').hidden) { maPickHide(); return; }
     if (!memo.id || memoDirty()) { if (!memoStore()) return; $('#memoEdT').textContent = '메모 고치기'; $('#memoDel').hidden = false; $('#memoAt').textContent = '저장했어요'; }
@@ -22226,6 +22354,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     $('#maCfgSum').textContent = ma.diag && ma.diag.exact === false ? '알람 설정 · 제시간에 울리게 켜 주세요' : `알람 설정 · ${c.vol ? c.vol + '%' : '소리 끔'} · ${MA_VIB[c.vib] || ''} · ${maDurTxt(c.dur)} · 다시 ${MA_RINGS[c.rings] || ''}`;
   }
   function maCfgOpen() {
+    if (!maCfgApp() && appOnly('알람 설정')) return;
     if (!maCfgApp()) { maSay(knAp() ? '알람 설정은 빙구네비 앱 4.2부터 돼요' : '알람 설정은 빙구네비 앱에서만 돼요'); return; }
     if (!$('#maCfg').hidden) { maCfgClose(); return; }
     ma.cfg = maNorm(ma.cfg);

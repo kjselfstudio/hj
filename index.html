@@ -1340,6 +1340,24 @@
   .oa-it.pick.on::before { border-color: #e5383b; background: #e5383b; }
   .oa-it.pick.on::after { content: ''; position: absolute; left: 20.5px; top: 50%; width: 6px; height: 11px; margin-top: -8px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
   .oa-empty { padding: 22px 12px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.6; border: 1px dashed var(--line); border-radius: 14px; }
+  /* (1210-349) 오더순위 정하기 */
+  #rgBox .memo-hd { margin-bottom: 6px; } #rgBox .memo-hd .btn { padding: 8px 12px; font-size: 14px; }
+  .rg-tip { margin: 0 2px 6px; font-size: 12.5px; line-height: 1.4; color: var(--muted); } .rg-tip b { color: #2f7bff; }
+  .rg-z { display: flex; min-height: calc(var(--rh, 34px) + 10px); margin-bottom: 5px; border-radius: 11px; border: 1px solid var(--line); background: var(--panel); overflow: hidden; }
+  .rg-z > b { flex: none; width: 46px; display: flex; align-items: center; justify-content: center; background: var(--c); color: #fff; font-size: 13px; font-weight: 800; }
+  .rg-g { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px; align-content: center; }
+  .rg-c { height: var(--rh, 34px); min-width: 0; padding: 0; border-radius: 8px; border: 1px solid color-mix(in srgb, #2f7bff 35%, var(--line)); background: color-mix(in srgb, #2f7bff 12%, var(--panel)); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 700; letter-spacing: -.3px; white-space: nowrap; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .rg-c.on { background: #2f7bff; border-color: #2f7bff; color: #fff; }
+  .rg-c.drag { opacity: .35; }
+  .rg-z.over { border-color: #2f7bff; box-shadow: 0 0 0 1px #2f7bff; }
+  #rgBox.picking .rg-z { cursor: pointer; border-style: dashed; border-color: #2f7bff; }
+  .rg-h { margin: 7px 2px 4px; font-size: 13px; font-weight: 800; }
+  .rg-pool { border-style: dashed; } .rg-pool .rg-g { align-content: start; }
+  .rg-copy { width: 100%; padding: 10px 0; margin-top: 3px; background: #2f7bff; border-color: #2f7bff; color: #fff; font-size: 16px; font-weight: 800; }
+  .rg-s { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin-top: 6px; }
+  .rg-s .btn { padding: 9px 0; font-size: 13.5px; font-weight: 700; } .rg-s .btn.on { background: #18a058; border-color: #18a058; color: #fff; }
+  .rg-ghost { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; padding: 9px 14px; border-radius: 10px; background: #2f7bff; color: #fff; font-size: 15px; font-weight: 800; white-space: nowrap; box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+  @media (orientation: landscape) and (max-height: 560px) { #rgBox:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; align-items: start; } #rgBox .memo-hd, .rg-tip { grid-column: 1 / -1; } .rg-h { margin-top: 0; } #rgBox .memo-hd .btn { padding: 5px 12px; } #rgBox .rg-z { margin-bottom: 4px; min-height: calc(var(--rh, 34px) + 8px); } #rgBox .rg-g { gap: 3px; padding: 3px; } }
   /* (1210-324) OTT 순위 */
   .ot-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
   .ot-tabs::-webkit-scrollbar { display: none; }
@@ -3252,7 +3270,7 @@
       <button class="mode" data-mode="road" title="도로 (교통 지도 · 정체 · 사고 · 도구)"><span class="full">도로</span></button>
       <button class="mode" data-mode="ord" title="오더 (오더 길찾기)"><span class="full">오더</span></button>
       <!-- (1210-325) [블박]은 [편의] 안으로 (블랙박스 줄) -->
-      <button class="mode" data-mode="etc" title="편의 (오더알림 · adb · OCR · OTT 순위 · 영화 순위 · 로또/연금복권 · 축제 · 맛집 · 메모/알람 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 각도계 · 블랙박스)"><span class="full">편의</span></button>
+      <button class="mode" data-mode="etc" title="편의 (오더알림 · 오더순위 정하기 · adb · OCR · OTT 순위 · 영화 순위 · 로또/연금복권 · 축제 · 맛집 · 메모/알람 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 각도계 · 블랙박스)"><span class="full">편의</span></button>
       <button class="mode" data-kkmap title="지도 (카카오 지도: 내 위치)"><span class="full">지도</span></button>
       <button class="mode" data-hjnav title="네비 (빙구네비: 검색해서 바로 길안내)"><span class="full">네비</span></button>
     </div>
@@ -3394,6 +3412,15 @@
         </div>
       </div>
       <div class="ms-msg" id="oaMsg" hidden></div>
+    </div>
+    <!-- (1210-349) 오더순위 정하기: 지역을 1~5순위로 나눠 글로 복사 (앱 · 크롬) -->
+    <div class="memo" id="rgBox" hidden>
+      <div class="memo-hd"><button class="btn" data-rg="back">← 편의</button><b>오더순위 정하기</b><button class="btn" data-rg="clear">모두 풀기</button></div>
+      <div class="rg-tip" id="rgTip"></div>
+      <div class="rg-l"><div id="rgRows"></div></div>
+      <div class="rg-r"><div class="rg-h" id="rgFree"></div><div class="rg-z rg-pool" data-z="5" id="rgPool"></div>
+        <button class="btn rg-copy" data-rg="copy">복사하기</button>
+        <div class="rg-s" id="rgSlots"></div></div>
     </div>
     <!-- (1210-317) 밝기 측정: 휴대폰 조도 센서 룩스 (앱 4.0) -->
     <div class="memo" id="luxBox" hidden>
@@ -3959,6 +3986,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-348" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-349" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
