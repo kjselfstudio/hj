@@ -18457,7 +18457,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-349'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-350'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -18733,7 +18733,31 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
         <div class="snd-note">카카오톡이 열리면 받을 친구나 채팅방을 고르세요. 위치는 앱에 저장하지 않아요.</div>
       </div>`;
   }
-  function sendPaint() { if (snd.etc ? state.mode === 'etc' && etcView === 'send' && snd.el : mapSheet.snd && mapSheet.el) snd.el.innerHTML = sendHtml(); }
+  function sendPaint() { if (snd.etc) { if (state.mode === 'etc' && etcView === 'send' && snd.el) sendEtcPaint(); } else if (mapSheet.snd && mapSheet.el) snd.el.innerHTML = sendHtml(); }
+  // (1210-350) 편의 위치 보내기: 진짜 지도 + 고속도로 표지판 (지도 화면의 보내기 창은 예전 모양 그대로)
+  const SE_HEAD = '<div class="memo-hd"><button class="btn" data-sback>← 편의</button><b>위치 보내기</b><span class="led-hdsp"></span></div>';
+  const ROAD_NO = { 경부: 1, 남해: 10, 광주대구: 12, 무안광주: 12, 서해안: 15, 호남: 25, 천안논산: 25, 논산천안: 25, 순천완주: 27, 당진영덕: 30, 중부: 35, 통영대전: 35, 제2중부: 37, 평택제천: 40, 중부내륙: 45, 영동: 50, 중앙: 55, 서울양양: 60, 동해: 65, 수도권제1순환: 100, 호남지선: 251 };
+  function sendEtcPaint() {
+    const box = snd.el, p = snd.p; if (!p) return;
+    if (box._seRun !== snd.run || !$('#seIn')) { box._seRun = snd.run; box.innerHTML = SE_HEAD + '<div class="se-mw"><div class="se-map" id="seMap"><div class="pm-msg">지도 불러오는 중…</div></div><span class="se-ac" id="seAc"></span></div><div id="seIn"></div>'; sendEtcMap(snd.run); }
+    const ready = snd.addr !== undefined, ps = snd.road && snd.road.line ? snd.road.line.split(' · ') : [], nx = ps.slice(1).find(s => s.startsWith('다음 ')) || '', big = ps.slice(1).filter(s => s !== nx).join(' · ') || nx || ps[0], no = snd.road && ROAD_NO[snd.road.road];
+    const ac = p.acc < 1000 ? Math.round(p.acc) + 'm' : (p.acc / 1000).toFixed(1) + 'km', A = $('#seAc');
+    A.textContent = `정확도 ${ac}`; A.className = 'se-ac' + (p.acc > 200 ? ' bad' : p.acc > 50 ? ' mid' : '');
+    $('#seIn').innerHTML = (ps.length ? `<div class="se-sg"><small>${no ? `<i>${no}</i>` : ''}${esc(ps[0])}</small><b>${esc(big)}</b></div>` : '')
+      + `<div class="se-ad${ps.length ? '' : ' up'}"><b>${!ready ? '주소 찾는 중…' : snd.addr ? esc(snd.addr.main) : `주소를 찾지 못했어요${snd.err ? ` (${esc(snd.err)})` : ''} · 좌표로 보내요`}</b><small>${hhmm(p.t)} 위치${nx && nx !== big ? ' · ' + esc(nx) : ''}</small>${p.acc > 200 ? '<small class="bad">오차가 커요. 하늘이 트인 곳에서 [위치 다시 찾기]를 눌러 보세요</small>' : ''}</div>`
+      + `<button class="se-go" data-sgo ${ready ? '' : 'disabled'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4C6.8 4 2.6 7.3 2.6 11.3c0 2.6 1.8 4.9 4.4 6.2l-.9 3.3 3.8-2.5c.7.1 1.4.2 2.1.2 5.2 0 9.4-3.3 9.4-7.3S17.2 4 12 4z" fill="currentColor"/></svg>카카오톡으로 보내기</button>`
+      + `<div class="se-tw"><button data-scopy ${ready ? '' : 'disabled'}>글로 복사</button><button data-sretry>위치 다시 찾기</button></div><div class="se-nt">받을 사람은 카카오톡에서 골라요 · 위치는 저장하지 않아요</div>`;
+  }
+  async function sendEtcMap(run) {
+    const p = snd.p; try { await window.kkSdk(); } catch { if (run === snd.run && $('#seMap')) $('#seMap').innerHTML = '<div class="pm-msg">카카오 지도를 불러오지 못했어요</div>'; return; }
+    const el = $('#seMap'); if (run !== snd.run || !el) return;
+    const K = window.kakao.maps, pos = new K.LatLng(p.lat, p.lng); el.innerHTML = '';
+    const m = new K.Map(el, { center: pos, level: p.acc > 1000 ? 8 : p.acc > 200 ? 6 : 4 });
+    if (p.acc > 15) new K.Circle({ map: m, center: pos, radius: Math.min(p.acc, 5000), strokeWeight: 1, strokeColor: '#2f7bff', strokeOpacity: .5, fillColor: '#2f7bff', fillOpacity: .12 });
+    const d = document.createElement('div'); d.className = 'se-pin'; d.innerHTML = '<i></i><svg viewBox="0 0 44 56" aria-hidden="true"><path d="M22 54S42 35 42 21a20 20 0 0 0-40 0c0 14 20 33 20 33z" fill="#e5383b" stroke="#fff" stroke-width="3"/><circle cx="22" cy="21" r="7.5" fill="#fff"/></svg>';
+    new K.CustomOverlay({ map: m, position: pos, content: d, yAnchor: 1, zIndex: 3 });
+    m.panBy(0, 22); // 아래쪽을 표지판이 덮으니 핀을 조금 위로
+  }
   const sndToast = m => snd.etc ? vcToast(m) : mapToast(m); // (1210-315) 편의 화면에는 지도가 없어 지도 알림 대신
   // 보내기 창 눌림 처리 (창마다 한 번만 붙임)
   function sndBind(el) {
@@ -18741,7 +18765,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     el.addEventListener('click', e => {
       if (e.target.closest('.ms-x')) { if (snd.etc) etcShow('list'); else mapSheetClose(); return; }
       if (e.target.closest('[data-sgo]')) { sendKakao(); return; }
-      if (e.target.closest('[data-sretry]')) { etcSend(); return; }
+      if (e.target.closest('[data-sback]')) { etcShow('list'); return; }
+      if (e.target.closest('[data-sretry]')) { etcSend(true); return; }
       if (e.target.closest('[data-scopy]')) {
         const t = sendText();
         (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => sndToast('복사했어요. 문자나 카톡에 붙여 넣으세요'), () => sndToast('복사하지 못했어요'));
@@ -20685,6 +20710,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   function etcShow(v) {
     if (ETC_APP[v] && !(v === 'lux' && 'AmbientLightSensor' in window) && appOnly(ETC_APP[v])) return false;
     etcView = v;
+    try { if (v !== 'memo' && $('#maCfgSlot').firstChild && !$('#maCfg').hidden) maCfgClose(); } catch {} // (1210-350) 목록에서 연 알람 설정은 떠날 때 닫음
     $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg';
     try { if (v !== 'lux') luxStop(); else luxStart(); if (v !== 'tilt') tiltStop(); else tiltStart(); } catch {} // (1210-317) 센서는 그 화면에서만
     if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen(); else if (v === 'lo') loOpen(); else if (v === 'fe') feOpen(); else if (v === 'oa') oaOpen(); else if (v === 'rg') rgOpen();
@@ -20709,22 +20735,21 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     finally { mag.busy = false; magPaint(); }
   }
   // 📤 위치 보내기 (1210-315): 지도로 가지 않고 편의 화면 안에서 지금 위치를 새로 받아(30초 안 것은 그대로) 보내기 창을 그림
-  function etcSend() {
+  function etcSend(again) { // again: [위치 다시 찾기] → 저장된 위치 말고 새로
     if (state.mode !== 'etc') setMode('etc');
     etcShow('send');
     const box = $('#sendEtc'), run = ++snd.run;
-    const head = '<div class="ms-head"><b>📤 내 위치 보내기</b><button class="ms-x" title="닫기">✕</button></div>';
+    const head = SE_HEAD;
     snd.etc = true; snd.el = box; sndBind(box);
-    if (!navigator.geolocation) { box.innerHTML = head + '<div class="snd-body"><div class="snd-addr">⚠ 이 기기에서는 위치를 쓸 수 없어요</div></div>'; return; }
-    box.innerHTML = head + '<div class="snd-body"><div class="snd-addr">내 위치 찾는 중…</div></div>';
+    if (!navigator.geolocation) { box.innerHTML = head + '<div class="se-wait">이 기기에서는 위치를 쓸 수 없어요</div>'; return; }
+    box.innerHTML = head + '<div class="se-wait"><i></i>내 위치 찾는 중…</div>';
     navigator.geolocation.getCurrentPosition(p => {
       if (run !== snd.run || state.mode !== 'etc' || etcView !== 'send') return;
       const c = p.coords;
       sendMeOpen({ lat: c.latitude, lng: c.longitude, acc: c.accuracy || 0, speed: c.speed, heading: c.heading, t: p.timestamp || Date.now() }, box);
     }, e => {
       if (run !== snd.run || state.mode !== 'etc' || etcView !== 'send') return;
-      box.innerHTML = head + `<div class="snd-body"><div class="snd-addr">⚠ ${e.code === 1 ? '위치 권한이 꺼져 있어요' : '위치를 찾지 못했어요'}</div><button class="snd-go" data-sretry>다시 찾기</button></div>`;
-    }, { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
+      box.innerHTML = head + `<div class="se-wait">${e.code === 1 ? '위치 권한이 꺼져 있어요' : '위치를 찾지 못했어요'}</div><button class="se-go" data-sretry>다시 찾기</button>`;    }, { enableHighAccuracy: true, maximumAge: again ? 0 : 30000, timeout: 20000 });
   }
   $('#etcList').addEventListener('click', e => {
     const b = e.target.closest('[data-etc]'); if (!b) return;
@@ -20751,26 +20776,25 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // ---------- (1210-349) 오더순위 정하기: 지역을 1~5순위 칸에 나눠 담고 글로 복사 (앱 · 크롬 모두) ----------
   //   끌어서 옮기기 · 또는 여러 곳을 눌러 고른 뒤 순위 칸을 누르면 한꺼번에. 마지막 상태는 저절로 저장(etc.rg), 저장 1~5는 etc.rgSlots → 설정 백업에도 들어감
   const RG_N = ['인천', '수원', '시흥', '용인', '부천', '서울', '김포', '성남', '고양', '안산', '과천', '광명', '안양', '의왕', '화성', '군포', '오산', '평택', '경기광주', '하남', '안성', '의정부', '파주', '구리', '양주', '남양주', '이천', '천안', '아산'];
-  const RG_C = ['#e5383b', '#e8870e', '#b98a00', '#18a058', '#2f7bff'];
   const rgNorm = v => { const seen = new Set(); return Array.from({ length: 5 }, (_, i) => (isArr(v) && isArr(v[i]) ? v[i] : []).filter(n => RG_N.includes(n) && !seen.has(n) && seen.add(n))); };
   const rg = { r: rgNorm(store.get('etc.rg', [], isArr)), s: store.get('etc.rgSlots', {}, isObj), sel: new Set(), d: null, skip: 0 };
   const rgText = r => r.filter(z => z.length).map(z => z.join(',')).join('\n');
   const rgSave = () => store.set('etc.rg', rg.r);
   function rgPaint() {
     const card = n => `<button class="rg-c${rg.sel.has(n) ? ' on' : ''}" data-n="${n}">${n}</button>`, used = new Set(rg.r.flat());
-    $('#rgRows').innerHTML = rg.r.map((z, i) => `<div class="rg-z" data-z="${i}" style="--c:${RG_C[i]}"><b>${i + 1}순위</b><div class="rg-g">${z.map(card).join('')}</div></div>`).join('');
+    $('#rgRows').innerHTML = rg.r.map((z, i) => `<div class="rg-z" data-z="${i}" data-m="${i + 1}"><b aria-label="${i + 1}순위">${i + 1}</b><div class="rg-g">${z.map(card).join('')}</div></div>`).join('');
     const free = RG_N.filter(n => !used.has(n));
     $('#rgPool').innerHTML = `<div class="rg-g">${free.map(card).join('')}</div>`;
-    $('#rgFree').textContent = free.length ? `순위 없는 지역 ${free.length}` : '순위 없는 지역 없음';
-    $('#rgTip').innerHTML = rg.sel.size ? `<b>${rg.sel.size}곳 고름</b> · 넣을 순위 칸을 누르세요` : '끌어서 옮기거나, 여러 곳을 누른 뒤 순위 칸을 누르세요';
+    $('#rgFree').textContent = free.length ? `순위 없는 지역 ${free.length}` : '모두 넣었어요';
+    $('#rgTip').innerHTML = rg.sel.size ? `<b>${rg.sel.size}곳 고름</b> · 넣을 순위를 누르세요` : '끌거나 눌러서 고르세요';
     $('#rgBox').classList.toggle('picking', rg.sel.size > 0);
-    $('#rgSlots').innerHTML = [1, 2, 3, 4, 5].map(k => `<button class="btn${rg.s[k] ? ' on' : ''}" data-rs="${k}">저장${k}</button>`).join('');
+    $('#rgSlots').innerHTML = [1, 2, 3, 4, 5].map(k => `<button class="btn${rg.s[k] ? ' on' : ''}" data-rs="${k}">저장${k}${rg.s[k] ? `<small>${rgNorm(rg.s[k].r).flat().length}곳</small>` : ''}</button>`).join('');
     rgFit();
   }
   // 한 화면에 다 보이게: 화면 높이에 맞춰 카드 높이를 줄이거나 키움 (44 → 20px)
   function rgFit() {
     const b = $('#rgBox'); if (b.hidden || rg.d) return;
-    const room = window.innerHeight - (b.getBoundingClientRect().top + window.scrollY) - 20;
+    const room = window.innerHeight - (b.getBoundingClientRect().top + window.scrollY) - 24;
     let h = 44; b.style.setProperty('--rh', h + 'px');
     while (h > 20 && b.offsetHeight > room) b.style.setProperty('--rh', --h + 'px');
   }
@@ -20923,20 +20947,21 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     return `${same ? '오늘' : `${d.getMonth() + 1}/${d.getDate()} (${'일월화수목금토'[d.getDay()]})`} ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
   }
   const oaSec = ms => ms < 10000 ? (ms / 1000).toFixed(1) + '초' : ms < 60000 ? Math.round(ms / 1000) + '초' : Math.round(ms / 60000) + '분';
-  function oaItem(x) {
+  // (1210-350) 최신 오더는 단계 색 큰 칸(top), 지난 오더는 아래 시간선 · 지울 것을 고르는 중에는 모두 목록으로
+  function oaItem(x, top) {
     const p = Math.min(5, Math.max(1, +x.p || 5)), dl = x.sent > 0 ? x.rcv - x.sent : x.made > 0 ? x.rcv - x.made : -1, tg = [];
     if (x.test) tg.push('<em>휴대폰 안 시험</em>');
     else if (dl >= 0) tg.push(`<em class="${dl > 60000 ? 'slow' : ''}">전달 ${oaSec(dl)}</em>`);
     if (x.dlv === 2 && x.org === 1) tg.push('<em class="slow">우선순위 낮춰짐</em>'); // 높음으로 보냈는데 구글이 보통으로 낮춤 (배터리 최적화 등)
     if (x.shown === false) tg.push('<em class="slow">알림 못 띄움</em>');
     const pk = oa.sel ? ` pick${oa.sel.has(String(x.k)) ? ' on' : ''}` : '';
-    return `<div class="oa-it${x.k === oa.hi ? ' hi' : ''}${pk}" data-k="${esc(x.k)}" style="--c:${OA_C[p - 1]}"><div class="oa-ih"><span class="oa-p">${p}단계</span><b>${esc(x.title || '알림')}</b></div>${x.body ? `<div class="oa-ib">${esc(x.body)}</div>` : ''}<div class="oa-im"><span>${oaWhen(x.rcv)}</span>${tg.join('')}</div></div>`;
-  }
-  function oaPaint() {
+    if (top) return `<div class="oa-top" data-k="${esc(x.k)}" data-p="${p}"><div class="oa-th"><em>${p}단계</em><span>${oaWhen(x.rcv)}</span></div><h3>${esc(x.title || '알림')}</h3>${x.body ? `<p>${esc(x.body)}</p>` : ''}<div class="oa-tb">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= p ? 'on' : ''}"></i>`).join('')}</div>${tg.length ? `<div class="oa-im">${tg.join('')}</div>` : ''}</div>`;
+    return `<div class="oa-it${x.k === oa.hi ? ' hi' : ''}${pk}" data-k="${esc(x.k)}" style="--c:${OA_C[p - 1]}"><div class="oa-ih"><span class="oa-p">${p}<i>단계</i></span><b>${esc(x.title || '알림')}</b></div>${x.body ? `<div class="oa-ib">${esc(x.body)}</div>` : ''}<div class="oa-im"><span>${oaWhen(x.rcv)}</span>${tg.join('')}</div></div>`;
+  }  function oaPaint() {
     const app = oaApp(), d = oa.d;
     $('#oaNeed').hidden = app; $('#oaMain').hidden = !app; $('#oaSetB').hidden = !app;
     $('#oaSetV').hidden = !oa.set; $('#oaListV').hidden = oa.set;
-    if (!app || !d) { $('#oaTok').textContent = '받는 중…'; $('#oaDot').hidden = true; if (!d) $('#oaList').innerHTML = '<div class="oa-empty">받은 오더를 불러오는 중…</div>'; return; }
+    if (!app || !d) { $('#oaTok').textContent = '받는 중…'; $('#oaDot').hidden = true; $('#oaTop').innerHTML = ''; if (!d) $('#oaList').innerHTML = '<div class="oa-empty">받은 오더를 불러오는 중…</div>'; return; }
     const rows = [
       [d.notif !== false, '알림 허용', d.notif !== false ? '켜짐' : '꺼짐', 'notif'],
       [d.chan5 !== 'off', '5단계(배정) 알림', d.chan5 === 'off' ? '꺼짐' : '켜짐', 'ch5'],
@@ -20954,14 +20979,17 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (oa.sel) { const ks = new Set(h.map(x => String(x.k))); for (const k of [...oa.sel]) if (!ks.has(k)) oa.sel.delete(k); if (!h.length) oa.sel = null; }
     const sel = oa.sel, canDel = typeof (window.__hjApp || {}).oaDel === 'function';
     $('#oaLh').hidden = !!sel; $('#oaSelH').hidden = !sel;
-    $('#oaN').textContent = h.length ? `${h.length}개` : '';
+    $('#oaLhT').textContent = h.length > 1 ? '지난 오더' : '받은 오더';
+    $('#oaN').textContent = h.length ? `${h.length > 1 ? h.length - 1 : 1}개` : '';
     $('#oaClr').hidden = !h.length; $('#oaSel').hidden = !h.length || !canDel;
     if (sel) {
       $('#oaSelN').textContent = sel.size ? `${sel.size}개 고름` : '지울 오더를 누르세요';
       $('#oaSelDel').disabled = !sel.size; $('#oaSelDel').textContent = sel.size ? `지우기 (${sel.size})` : '지우기';
       $('#oaSelAll').textContent = sel.size === h.length ? '모두 풀기' : '모두';
     }
-    $('#oaList').innerHTML = h.length ? h.map(oaItem).join('') : '<div class="oa-empty">아직 받은 오더가 없어요.<br>[설정]에서 토큰을 복사해 PC 매크로에 넣고 <b>시험 보내기</b>를 눌러 보세요.</div>';
+    $('#oaTop').innerHTML = h.length && !sel ? oaItem(h[0], true) : '';
+    $('#oaList').classList.toggle('oa-tl', !sel && h.length > 1);
+    $('#oaList').innerHTML = h.length ? (sel ? h : h.slice(1)).map(x => oaItem(x)).join('') : '<div class="oa-empty">아직 받은 오더가 없어요.<br>[설정]에서 토큰을 복사해 PC 매크로에 넣고 <b>시험 보내기</b>를 눌러 보세요.</div>';
   }
   // ---------- (1210-342 · 앱 5.2) 5단계 크게 울리기 소리: 메모 알람과 따로 (앱 cfg: snd · sndName · vol · ramp · vib · dur · manner) ----------
   //   '알람처럼 크게'를 켰을 때만 [5단계 소리 설정] 버튼이 보임 → 메모 알람 설정과 같은 모양의 창
@@ -21015,7 +21043,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       try { window.__hjApp.oaSeen(); } catch {}
       if (state.mode !== 'etc') setMode('etc');
       etcShow('oa');
-      const el = [...$$('#oaList [data-k]')].find(x => x.dataset.k === oa.hi);
+      const el = [...$$('#oaListV [data-k]')].find(x => x.dataset.k === oa.hi);
       if (el) el.scrollIntoView({ block: 'center' });
       return;
     }
@@ -21057,7 +21085,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       else if (a === 'share') navigator.share({ text: oa.d.tok }).catch(() => {});
       else if (a === 'ring') A.oaRing(!(oa.d && oa.d.ring5));
       else if (a === 'test') { A.oaTest(); oaMsg('시험 알림을 띄웠어요 (휴대폰 안에서만)'); }
-      else if (a === 'clr') { if (confirm('받은 오더 기록을 모두 지울까요?')) { A.oaClear(); if (oa.d) oa.d = { ...oa.d, hist: [] }; oa.sel = null; oaPaint(); oaMsg('모두 지웠어요'); } }
+      else if (a === 'clr') { if (confirm(`받은 오더 ${((oa.d && oa.d.hist) || []).length}개를 모두 지울까요? (맨 위 최신 오더도 지워요)`)) { A.oaClear(); if (oa.d) oa.d = { ...oa.d, hist: [] }; oa.sel = null; oaPaint(); oaMsg('모두 지웠어요'); } }
     } catch {}
   });
 
@@ -21575,7 +21603,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const loEp = k => lo.ep[k] || loLatest(k);
   const LO_PT_PRIZE = ['', '월 700만원 × 20년', '월 100만원 × 10년', '100만원', '10만원', '5만원', '5천원', '1천원', '월 100만원 × 10년'];
   const LO_PT_RULE = ['', '1등 (조 + 6자리)', '2등 (6자리)', '3등 (끝 5자리)', '4등 (끝 4자리)', '5등 (끝 3자리)', '6등 (끝 2자리)', '7등 (끝 1자리)', '보너스 (6자리)'];
-  const loWon = n => { n = +n || 0; if (n >= 1e8) { const e = Math.floor(n / 1e8), m = Math.round((n % 1e8) / 1e4); return `${e}억${m ? ` ${m.toLocaleString('ko-KR')}만` : ''}원`; } return n >= 1e4 ? `${Math.round(n / 1e4).toLocaleString('ko-KR')}만원` : `${n.toLocaleString('ko-KR')}원`; };
+  const loWon = n => { n = +n || 0; if (n >= 1e8) { const e = Math.floor(n / 1e8), m = Math.round((n % 1e8) / 1e4); return `${e.toLocaleString('ko-KR')}억${m ? ` ${m.toLocaleString('ko-KR')}만` : ''}원`; } return n >= 1e4 ? `${Math.round(n / 1e4).toLocaleString('ko-KR')}만원` : `${n.toLocaleString('ko-KR')}원`; };
   const loBall = (n, cls = '') => `<span class="lo-ball b${n <= 10 ? 1 : n <= 20 ? 2 : n <= 30 ? 3 : n <= 40 ? 4 : 5}${cls}">${n}</span>`;
   async function loLoadList(k, force) {
     if (!force && !loStale(lo.list[k], k)) return;
@@ -21608,7 +21636,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     lo.busy.add(key); delete lo.err[key]; loPaint();
     try {
       const l = dtArr((await loJ(`/wnprchsplcsrch/${k === 'l' ? 'selectLtWnShp' : 'selectPtWnShp'}.do?srchWnShpRnk=all&srchLtEpsd=${e}&srchShpLctn=`)).list);
-      lo.shop[key] = l.map(x => ({ n: String(x.shpNm || x.tradNm || ''), a: String(x.shpAddr || ''), lat: +x.shpLat, lng: +x.shpLot, r: String(x.wnShpRnk || ''), am: String(x.atmtPsvYnTxt || ''), web: /인터넷|동행복권/.test(String(x.shpNm || '') + String(x.tradNm || '')) })).sort((a, b) => (+a.r === 21 ? 3 : +a.r) - (+b.r === 21 ? 3 : +b.r)); // 1등 먼저
+      lo.shop[key] = l.map(x => ({ n: String(x.shpNm || x.tradNm || ''), a: String(x.shpAddr || ''), lat: +x.shpLat, lng: +x.shpLot, r: String(x.wnShpRnk || ''), am: String(x.atmtPsvYnTxt || ''), web: /인터넷|동행복권/.test(String(x.shpNm || '') + String(x.tradNm || '')) })).filter(x => x.r === '1' || x.r === '2').sort((a, b) => (+a.r === 21 ? 3 : +a.r) - (+b.r === 21 ? 3 : +b.r)); // 1등 먼저
     } catch (er) { lo.err[key] = errTxt(er); }
     finally { lo.busy.delete(key); loPaint(); if (lo.map) loMapPaint(); }
   }
@@ -21631,20 +21659,23 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     $('#loWhen').innerHTML = e ? `제${e}회 <small>${it ? ymdDot(it.d) + ' 추첨' : ''}</small>` : '회차 받는 중…';
     $('#loPrev').disabled = !e || e <= 1; $('#loNext').disabled = !e || e >= latest;
     const key = k + ':' + e, d = lo.d[key], err = lo.err[k] || lo.err[key], busy = lo.busy.has('list:' + k) || lo.busy.has(key);
-    let h = '';
+    // (1210-350) 추첨 무대: 1등 크게 · 2등 한 줄 (3등 아래는 안 보임. 내 번호·QR은 모든 등수 그대로) · 1등 자동/수동/반자동 막대
+    let h = '', way = '';
+    const lo2 = (v, c) => `<div class="lo-r2"><i>2등</i><b>${v}</b><small>${c}</small></div>`, nf = n => (+n || 0).toLocaleString('ko-KR');
+    $('#loHero').classList.toggle('p', k === 'p');
     if (k === 'l' && d) {
-      const ns = [1, 2, 3, 4, 5, 6].map(i => +d['tm' + i + 'WnNo']);
-      h = `<div class="lo-balls">${ns.map(n => loBall(n)).join('')}<span class="lo-plus">+</span>${loBall(+d.bnsWnNo, ' bn')}</div>`
-        + `<table class="lo-tb"><tr><th>등수</th><th>당첨자</th><th>1명당</th></tr>${[1, 2, 3, 4, 5].map(r => `<tr><td>${r}등</td><td>${(+d['rnk' + r + 'WnNope'] || 0).toLocaleString('ko-KR')}명</td><td>${loWon(d['rnk' + r + 'WnAmt'])}</td></tr>`).join('')}</table>`
-        + `<div class="lo-sub">1등 자동 ${+d.winType1 || 0} · 수동 ${+d.winType2 || 0} · 반자동 ${+d.winType3 || 0}${d.rlvtEpsdSumNtslAmt ? ` · 판매 ${loWon(d.rlvtEpsdSumNtslAmt)}` : ''}</div>`;
+      const ns = [1, 2, 3, 4, 5, 6].map(i => +d['tm' + i + 'WnNo']), n1 = +d.rnk1WnNope || 0, w1 = [+d.winType1 || 0, +d.winType2 || 0, +d.winType3 || 0], ws = w1[0] + w1[1] + w1[2], nm = ['자동', '수동', '반자동'];
+      h = `<div class="lo-balls">${ns.map(n => loBall(n)).join('')}<span class="lo-plus">+</span>${loBall(+d.bnsWnNo)}</div><span class="lo-cap">1등 당첨금</span>`
+        + (n1 ? `<div class="lo-amt">${loWon(d.rnk1WnAmt)}</div><p>1명이 받는 돈 · ${nf(n1)}명</p>` : `<div class="lo-amt sm">${d._part ? '집계 중' : '당첨자 없음'}</div><p>${d._part ? '당첨금은 조금 뒤에 나와요' : '다음 회차로 넘어가요'}</p>`)
+        + (d._part && !+d.rnk2WnNope ? '' : lo2(loWon(d.rnk2WnAmt), nf(d.rnk2WnNope) + '명'));
+      if (ws) way = `<div class="lo-wh"><b>1등 ${nf(n1 || ws)}명</b><small>${d.rlvtEpsdSumNtslAmt ? `판매 ${loWon(d.rlvtEpsdSumNtslAmt)}` : ''}</small></div><div class="lo-wb">${w1.map((n, i) => n ? `<i class="w${i}" style="flex:${n}"></i>` : '').join('')}</div><div class="lo-wl">${w1.map((n, i) => `<span><i class="w${i}"></i>${nm[i]} <b>${n}</b></span>`).join('')}</div>`;
     } else if (k === 'p' && it) {
-      const cnt = r => { const x = isArr(d) ? d.find(y => +y.wnRnk === r) : null; return x ? `${(+x.wnTotalCnt || 0).toLocaleString('ko-KR')}장` : busy ? '…' : '—'; };
-      h = `<div class="lo-pt"><div><small>1등</small><b>${esc(it.b)}조</b>${[...it.n].map(c => `<span class="lo-dg">${esc(c)}</span>`).join('')}</div><div><small>보너스</small><b>각 조</b>${[...it.bn].map(c => `<span class="lo-dg bn">${esc(c)}</span>`).join('')}</div></div>`
-        + `<table class="lo-tb"><tr><th>등수</th><th>당첨금</th><th>당첨</th></tr>${[1, 2, 3, 4, 5, 6, 7, 8].map(r => `<tr><td>${LO_PT_RULE[r]}</td><td>${LO_PT_PRIZE[r]}</td><td>${cnt(r)}</td></tr>`).join('')}</table>`;
-    } else if (busy) h = '<div class="ot-none">받는 중…</div>';
-    $('#loBody').innerHTML = h;
-    const sk = 's' + k + ':' + e, sl = lo.shop[sk];
-    $('#loShopBtn').textContent = lo.map ? '판매점 지도 닫기' : '당첨 판매점 지도';
+      const cnt = r => { const x = isArr(d) ? d.find(y => +y.wnRnk === r) : null; return x ? `${nf(x.wnTotalCnt)}장` : busy ? '…' : ''; };
+      h = `<div class="lo-wheel"><span class="jo">${esc(it.b)}조</span>${[...it.n].map(c => `<span>${esc(c)}</span>`).join('')}</div><span class="lo-cap">1등 당첨금</span><div class="lo-amt"><small>월</small> 700만원 <small>× 20년</small></div>${cnt(1) ? `<p>1등 당첨 ${cnt(1)}</p>` : ''}`
+        + lo2('월 100만원 × 10년', cnt(2)) + `<div class="lo-bo">보너스 · 각 조 <b>${esc(it.bn)}</b></div>`;
+    } else if (busy) h = '<div class="lo-wait">당첨 번호 받는 중…</div>';
+    $('#loBody').innerHTML = h; $('#loWay').innerHTML = way; $('#loWay').hidden = !way;    const sk = 's' + k + ':' + e, sl = lo.shop[sk];
+    $('#loShopBtn').textContent = lo.map ? '지도 닫기' : '당첨 판매점';
     $('#loShops').innerHTML = lo.map ? (sl ? (sl.length ? sl.map((x, i) => `<li><button class="lo-shop" data-loshop="${i}"><b>${esc(loRankName(k, x.r))}</b><span><b>${esc(x.n)}</b><small>${esc(x.web ? '인터넷 구매' : x.a)}${x.am ? ' · ' + esc(x.am) : ''}</small></span></button></li>`).join('') : '<li class="ot-none">당첨 판매점이 없어요</li>') : lo.busy.has(sk) ? '<li class="ot-none">판매점 받는 중…</li>' : '') : '';
     const q = lo.qr; $('#loQr').hidden = !q; if (q) $('#loQr').innerHTML = loQrHtml(q);
     loMyPaint(); loDosaPaint();
@@ -21847,7 +21878,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const feQ = (p, q) => `${FE_API}${p}?serviceKey=hjk_dgk&MobileOS=AND&MobileApp=HJNavi&_type=json&${q}`;
   const feItems = j => { const b = j && j.response && j.response.body; if (!b) throw new Error((j && j.response && j.response.header && j.response.header.resultMsg) || '자료가 이상해요'); return dtArr(b.items && b.items.item); };
   const FE_REG = [['서울', '서울'], ['부산', '부산'], ['대구', '대구'], ['인천', '인천'], ['광주', '광주'], ['대전', '대전'], ['울산', '울산'], ['세종', '세종'], ['경기', '경기'], ['강원', '강원'], ['충청북', '충북'], ['충북', '충북'], ['충청남', '충남'], ['충남', '충남'], ['전라북', '전북'], ['전북', '전북'], ['전라남', '전남'], ['전남', '전남'], ['경상북', '경북'], ['경북', '경북'], ['경상남', '경남'], ['경남', '경남'], ['제주', '제주']];
-  const feReg = a => { a = String(a || ''); const r = FE_REG.find(x => a.startsWith(x[0])); return r ? r[1] : ''; };
+  const feReg = a => { a = String(a || ''); if (/^전남광주\S* (동|서|남|북|광산)구/.test(a)) return '광주'; const r = FE_REG.find(x => a.startsWith(x[0])); return r ? r[1] : ''; };
   const feTxt = s => String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   const feHref = s => (/href=["']([^"']+)["']/i.exec(String(s || '')) || /(https?:\/\/[^\s"'<]+)/.exec(String(s || '')) || [])[1] || '';
   async function feLoad(force) {
@@ -21870,20 +21901,35 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (fe.r && !regs.has(fe.r)) fe.r = '';
     if (fe.r) s = s.filter(x => feReg(x.a) === fe.r);
     const me2 = fe.me;
-    if (fe.s === 'near' && me2) s = s.map(x => ({ ...x, km: isFinite(x.lat) ? Math.hypot((x.lat - me2.lat) * 111, (x.lng - me2.lng) * 111 * Math.cos(me2.lat * Math.PI / 180)) : 1e9 })).sort((a, b) => a.km - b.km);
+    if (me2) s = s.map(x => ({ ...x, km: isFinite(x.lat) ? Math.hypot((x.lat - me2.lat) * 111, (x.lng - me2.lng) * 111 * Math.cos(me2.lat * Math.PI / 180)) : 1e9 }));
+    if (fe.s === 'near' && me2) s.sort((a, b) => a.km - b.km);
     else s = s.slice().sort((a, b) => a.s.localeCompare(b.s) || a.e.localeCompare(b.e));
     return { s, regs };
   }
-  const feWhen = x => { const td = kstYmd(), md = s => `${+s.slice(4, 6)}.${+s.slice(6, 8)}`; const dd = Math.round((Date.UTC(+x.s.slice(0, 4), +x.s.slice(4, 6) - 1, +x.s.slice(6, 8)) - Date.UTC(+td.slice(0, 4), +td.slice(4, 6) - 1, +td.slice(6, 8))) / 864e5); return { t: `${md(x.s)} ~ ${md(x.e)}`, b: x.s <= td ? '진행 중' : dd <= 7 ? `${dd}일 뒤` : '' }; };
-  function fePaint() {
+  const feDay = s => Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8)) / 864e5;
+  const feOld = x => feDay(x.e) - feDay(x.s) > 92; // (1210-350) 석 달 넘게 하는 상설 행사 → 목록 맨 아래에 따로
+  const feWhen = x => {
+    const td = kstYmd(), md = s => `${+s.slice(4, 6)}.${+s.slice(6, 8)}`, dd = feDay(x.s) - feDay(td), left = feDay(x.e) - feDay(td);
+    return { t: x.s === x.e ? md(x.s) : `${md(x.s)} ~ ${md(x.e)}`, on: dd <= 0, b: dd <= 0 ? (left <= 0 ? '오늘까지' : left <= 7 ? `${left}일 남음` : '진행 중') : dd === 1 ? '내일' : dd <= 60 ? `${dd}일 뒤` : '' };
+  };
+  // (1210-350) 사진 잡지: 첫 축제는 큰 사진, 나머지는 두 칸 카드
+  function feCard(x, hero, sm) {
+    const w = feWhen(x), im = sm ? x.th : x.img || x.th, km = x.km != null && x.km < 1e8 ? `${x.km < 10 ? x.km.toFixed(1) : Math.round(x.km)}km` : '';
+    const pl = esc([feReg(x.a), x.a.split(' ')[1] || ''].filter(Boolean).join(' ')), bd = w.b ? `<i class="fe-dd${w.on ? ' on' : ''}">${w.b}</i>` : '';
+    const pic = `<span class="fe-im">${im ? `<img src="${esc(im)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}${bd}</span>`;
+    return hero ? `<li class="fe-he"><button data-feid="${esc(x.id)}">${pic}<span class="fe-tx"><b>${esc(x.n)}</b><small><span>${w.t}</span><span>${pl}${km ? ' · ' + km : ''}</span></small></span></button></li>`
+      : `<li class="fe-gc"><button data-feid="${esc(x.id)}">${pic}<span class="fe-tx"><b>${esc(x.n)}</b><small>${w.t}</small><small><span>${pl}</span>${km ? `<em>${km}</em>` : ''}</small></span></button></li>`;
+  }  function fePaint() {
     if (etcView !== 'fe') return;
     $('#feWhenTabs').innerHTML = [['now', '진행 중'], ['week', '이번 주'], ['month', '이번 달'], ['all', '전체']].map(([k, nm]) => `<button data-few="${k}" class="${k === fe.w ? 'on' : ''}">${nm}</button>`).join('');
     const { s, regs } = feShown();
-    $('#feReg').innerHTML = regs.size > 1 ? ['', ...[...regs.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0])].map(r => `<button data-fer="${esc(r)}" class="${r === fe.r ? 'on' : ''}">${r ? `${esc(r)} ${regs.get(r)}` : '전국'}</button>`).join('') : '';
-    $('#feSort').innerHTML = [['date', '날짜순'], ['near', '가까운 순']].map(([k, nm]) => `<button data-fes="${k}" class="${k === fe.s ? 'on' : ''}">${nm}</button>`).join('') + `<button data-fe="map" class="${fe.map ? 'on' : ''}">${fe.map ? '지도 닫기' : '지도로 보기'}</button>`;
-    $('#feSub').textContent = fe.busy ? (s.length ? '새로 받는 중…' : '축제 받는 중…') : fe.c ? `${s.length}개${fe.s === 'near' && !fe.me ? ' · 내 위치 찾는 중…' : ''}` : '';
-    $('#feList').innerHTML = s.length ? s.map(x => { const w = feWhen(x); return `<li><button class="ot-row fe-row" data-feid="${esc(x.id)}">${x.th ? `<img class="ot-po fe-po" src="${esc(x.th)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="ot-po fe-po"></span>'}<span class="ot-tx"><b>${esc(x.n)}</b><small class="fe-d">${w.t}${w.b ? ` <span class="fe-b${w.b === '진행 중' ? ' on' : ''}">${w.b}</span>` : ''}</small><small>${esc([feReg(x.a), x.a.split(' ').slice(1, 3).join(' ')].filter(Boolean).join(' · '))}${x.km != null && x.km < 1e8 ? ` · ${x.km < 10 ? x.km.toFixed(1) : Math.round(x.km)}km` : ''}</small></span></button></li>`; }).join('') : fe.busy ? '' : `<li class="ot-none">${fe.c ? '고른 기간에 축제가 없어요' : '축제가 아직 없어요'}</li>`;
-    const m = $('#feMsg'); m.hidden = !fe.err; m.textContent = fe.err ? `⚠ 축제를 받지 못했어요 (${fe.err})${fe.c ? ' · 저장해 둔 목록을 보여 드려요' : ''}` : '';
+    const rx = $('#feReg').scrollLeft;
+    $('#feReg').innerHTML = regs.size > 1 ? ['', ...[...regs.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0])].map(r => `<button data-fer="${esc(r)}" class="${r === fe.r ? 'on' : ''}">${r ? `${esc(r)} <i>${regs.get(r)}</i>` : '전국'}</button>`).join('') : '';
+    $('#feReg').scrollLeft = rx; // 눌러 다시 그려도 밀어 둔 자리 그대로
+    $('#feSort').innerHTML = [['date', '날짜순'], ['near', '가까운 순']].map(([k, nm]) => `<button data-fes="${k}" class="${k === fe.s ? 'on' : ''}">${nm}</button>`).join('') + `<button data-fe="map" class="fe-mb">${LO_PIN}${fe.map ? '닫기' : '지도'}</button>`;
+    $('#feSub').textContent = fe.busy ? (s.length ? '새로 받는 중…' : '축제 받는 중…') : fe.s === 'near' && !fe.me ? '내 위치 찾는 중…' : fe.c ? `${{ now: '진행 중', week: '이번 주', month: '이번 달', all: '전체' }[fe.w] || ''} ${s.length}개` : '';
+    const nw = s.filter(x => !feOld(x)), od = s.filter(feOld);
+    $('#feList').innerHTML = s.length ? nw.map((x, i) => feCard(x, !i)).join('') + (od.length ? `<li class="fe-sec"><b>오래 하는 행사</b><small>${od.length}개 · 석 달 넘게 해요</small></li>` + od.map(x => feCard(x, false, true)).join('') : '') : fe.busy ? '' : `<li class="ot-none">${fe.c ? '고른 기간에 축제가 없어요' : '축제가 아직 없어요'}</li>`;    const m = $('#feMsg'); m.hidden = !fe.err; m.textContent = fe.err ? `⚠ 축제를 받지 못했어요 (${fe.err})${fe.c ? ' · 저장해 둔 목록을 보여 드려요' : ''}` : '';
   }
   function feMapPaint() { if (!fe.map) { $('#feMap').hidden = true; return; } const { s } = feShown(); pinMap($('#feMap'), s.map(x => ({ lat: x.lat, lng: x.lng, label: x.n.length > 12 ? x.n.slice(0, 11) + '…' : x.n, cls: x.s <= kstYmd() ? 'r1' : '', x })), p => feDetOpen(p.x)); }
   function feMe() {
@@ -21891,7 +21937,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(p => { fe.me = { lat: p.coords.latitude, lng: p.coords.longitude }; fePaint(); }, () => {}, { enableHighAccuracy: false, maximumAge: 300000, timeout: 15000 });
   }
-  function feOpen() { if (fe.s === 'near') feMe(); fePaint(); feLoad(); if (fe.map) feMapPaint(); }
+  var LO_PIN = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 21s7-6.3 7-11.5a7 7 0 0 0-14 0C5 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+  function feOpen() { if (fe.s === 'near' || window.__hjApp) feMe(); fePaint(); feLoad(); if (fe.map) feMapPaint(); }
   async function feDetOpen(x) {
     const run = dtShow('fe', x.n), w = feWhen(x), b = { q: x.n, lat: x.lat, lng: x.lng };
     const paint = () => {
@@ -22024,16 +22071,29 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   function maPickHide() { $('#maPick').hidden = true; if (!$('#maCfg').hidden) maCfgClose(); } // (1210-338) 알람 설정이 고르기 창 안으로 옮김 → 같이 닫음 (미리 듣기도 멈춤)
   function maSay(t) { if (etcView === 'ed') $('#memoAt').textContent = t; else memoMsg(t); }
   function memoMsg(t) { const m = $('#memoMsg'); m.textContent = t || ''; m.hidden = !t; clearTimeout(memo.msgT); if (t) memo.msgT = setTimeout(() => { m.hidden = true; }, 3000); }
+  // (1210-350) 맨 위 다음 알람: 켜져 있는 알람 중 가장 먼저 울릴 것 (앱에서만)
+  function memoNxPaint() {
+    const el = $('#memoNx'), now = Date.now();
+    const x = maApp() ? memoAll().map(m => ({ m, a: maOf(m.id) })).filter(y => y.a && y.a.on !== false && y.a.at > now).sort((p, q) => p.a.at - q.a.at)[0] : null;
+    el.hidden = !x; if (!x) { el.innerHTML = ''; return; }
+    const { m, a } = x, d = new Date(a.at), d0 = new Date(), df = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d0.getFullYear(), d0.getMonth(), d0.getDate())) / 864e5), hm = maHmTxt(maTmOf(a.at)).split(' ');
+    const day = df === 0 ? '오늘' : df === 1 ? '내일' : `${d.getMonth() + 1}/${d.getDate()} (${'일월화수목금토'[d.getDay()]})`, first = String(m.b || '').split('\n').map(s => s.trim()).find(Boolean) || '';
+    el.innerHTML = `<button class="mn-b" data-mid="${esc(m.id)}"><small>${a.n ? '다시 울림' : '다음 알람'} · ${esc(m.t || first || '제목 없음')}</small><b><i>${hm[0]}</i>${hm[1]}</b><em>${day} · ${maLeft(a.at)}</em></button><button class="ma-sw on" data-maon="${esc(m.id)}" role="switch" aria-checked="true" aria-label="알람 끄기"><i></i></button>`;
+  }
+  setInterval(() => { if (state.mode === 'etc' && etcView === 'memo' && !document.hidden) memoNxPaint(); }, 30000);
+  const MEMO_C = ['#f2a100', '#3b82f6', '#e0457b', '#18a058', '#7a5af8'], memoClr = id => MEMO_C[[...String(id)].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % 5];
+  const MEMO_IC = '<i class="memo-ic"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h9l3.5 3.5v13.5H6zM9 11h6M9 15h6"/></svg></i>';
   function memoPaint() {
-    document.querySelectorAll('#memoTabs [data-mt]').forEach(b => b.classList.toggle('on', b.dataset.mt === memo.tab));
+    memoNxPaint();
+    const nA = memoAll(), nAl = nA.filter(m => maOf(m.id)).length;
+    document.querySelectorAll('#memoTabs [data-mt]').forEach(b => { b.classList.toggle('on', b.dataset.mt === memo.tab); b.textContent = b.dataset.mt === 'al' ? `알람 목록 ${nAl}` : `전체 메모 ${nA.length}`; });
     if (memo.tab === 'al') { maListPaint(); return; }
     const list = memoAll().sort((a, b) => (b.at || 0) - (a.at || 0));
     $('#memoList').innerHTML = list.length ? list.map(m => {
       const first = String(m.b || '').split('\n').map(s => s.trim()).find(Boolean) || '';
       const al = maOf(m.id); // (1210-318) 알람 걸린 메모: 노란 종 + 시각
       const sw = al && maApp() ? `<button class="ma-sw${al.on === false ? '' : ' on'}" data-maon="${esc(m.id)}" role="switch" aria-checked="${al.on !== false}" aria-label="알람 ${al.on === false ? '켜기' : '끄기'}"><i></i></button>` : ''; // (1210-338) 전체 메모에서도 켬/끔
-      return (sw ? '<div class="memo-wrap">' : '') + `<button class="memo-it" data-mid="${esc(m.id)}"><b>${esc(m.t || first || '제목 없음')}</b>${first && m.t ? `<span>${esc(first)}</span>` : ''}${al ? `<em class="memo-alx${al.on === false ? ' off' : ''}">${MA_BELL}${esc(maShort(al))}</em>` : ''}<small>${memoWhen(m.at || 0)}</small></button>` + (sw ? sw + '</div>' : '');
-    }).join('') : '<div class="memo-empty">아직 메모가 없어요.<br>위 <b>＋ 새 메모</b>를 눌러 써 보세요.</div>';
+      return (sw ? '<div class="memo-wrap">' : '') + `<button class="memo-it" data-mid="${esc(m.id)}" style="--c:${memoClr(m.id)}">${MEMO_IC}<span class="memo-tx"><b>${esc(m.t || first || '제목 없음')}</b>${first && m.t ? `<span>${esc(first)}</span>` : ''}<small>${al ? `<em class="memo-alx${al.on === false ? ' off' : ''}">${MA_BELL}${esc(maShort(al))}</em>` : ''}${memoWhen(m.at || 0)}</small></span></button>` + (sw ? sw + '</div>' : '');    }).join('') : '<div class="memo-empty">아직 메모가 없어요.<br>아래 <b>새 메모</b>를 눌러 써 보세요.</div>';
   }
   // 메모 쓰기 열기: id가 있으면 그 메모, 없으면 새 메모 (pre: OCR에서 넘긴 제목·내용 · 저장은 사용자가 누를 때)
   function memoEdit(id, pre) {
@@ -22357,6 +22417,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (!maCfgApp() && appOnly('알람 설정')) return;
     if (!maCfgApp()) { maSay(knAp() ? '알람 설정은 빙구네비 앱 4.2부터 돼요' : '알람 설정은 빙구네비 앱에서만 돼요'); return; }
     if (!$('#maCfg').hidden) { maCfgClose(); return; }
+    if (etcView === 'memo') $('#maCfgSlot').append($('#maCfg')); else $('#maCfgB').after($('#maCfg')); // (1210-350) 메모 목록의 [알람 설정]에서도 같은 창
     ma.cfg = maNorm(ma.cfg);
     maCfgPaint(); $('#maCfg').hidden = false;
   }
