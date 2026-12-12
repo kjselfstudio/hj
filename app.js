@@ -18456,7 +18456,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-347'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-348'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -21018,9 +21018,11 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // 장르는 사이트 글자 그대로라 갈래가 많음 → 예능 · 드라마로 묶고, 2편 넘는 장르만 따로, 나머지는 '그 밖'
   const otGen0 = o => (o.meta.split('·')[1] || '').trim();
   const otGenOf = o => { const g = otGen0(o); return /예능|리얼리티|토크|관찰|버라이어티|서바이벌|쇼$/.test(g) ? '예능' : /드라마|사극|막장|로맨|멜로|시트콤/.test(g) ? '드라마' : g; };
+  const rkCh = ch => ch === 'new' ? '<span class="rk-ch new">NEW</span>' : ch ? `<span class="rk-ch ${ch[0] === '+' ? 'up' : 'dn'}">${ch[0] === '+' ? '▲' : '▼'}${ch.slice(1)}</span>` : '<span class="rk-ch">—</span>'; // 순위 변동 (OTT · 영화)
+  function otTabSee() { const w = $('#otTabs'), b = $('#otTabs .on'); if (b) { const r = b.getBoundingClientRect(), q = w.getBoundingClientRect(); w.scrollLeft += r.left - q.left - (q.width - r.width) / 2; } } // 고른 탭이 보이게
   function otPaint() {
     if (etcView !== 'ott') return;
-    $('#otTabs').innerHTML = OT_P.map(([k, nm]) => `<button data-otp="${k}" class="${k === ot.p ? 'on' : ''}">${nm}</button>`).join('');
+    $('#otTabs').innerHTML = OT_P.map(([k, nm]) => `<button data-otp="${k}" class="${k === ot.p ? 'on' : ''}" style="--c:${otClr(nm)}">${k === 'all' || k === 'weekly' ? '' : '<i></i>'}${nm}</button>`).join('');
     const key = otKey(ot.p), e = ot.c[key], l = e && isArr(e.l) ? e.l : [], busy = ot.busy.has(key), err = ot.err[key];
     const nav = $('#otWkNav'), wi = ot.weeks.findIndex(x => x.k === ot.wk);
     nav.hidden = ot.p !== 'weekly' || ot.weeks.length < 2;
@@ -21033,21 +21035,24 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const day = e && e.day ? (/^\d{4}-\d{2}-\d{2}$/.test(e.day) ? `${+e.day.slice(5, 7)}월 ${+e.day.slice(8)}일` : e.day) : '';
     $('#otWhen').textContent = busy ? (l.length ? `${day} 기준 · 새로 받는 중…` : '순위 받는 중…') : l.length ? (ot.p === 'weekly' && !nav.hidden ? `7일 합산 · ${l.length}편${ot.wk ? ' · 지난 주' : e && otStale(e) ? ' · 오늘 것을 아직 못 받았어요' : ''}` : `${day} 기준${ot.p === 'weekly' ? ' (7일 합산)' : ''} · ${l.length}편${e && otStale(e) ? ' · 오늘 것을 아직 못 받았어요' : ''}`) : '';
     const show = ot.g ? l.filter(o => gk(o) === ot.g) : l;
-    $('#otList').innerHTML = show.length ? show.map(o => {
-      const ch = o.ch === 'new' ? '<span class="ot-ch new">NEW</span>' : o.ch ? `<span class="ot-ch ${o.ch[0] === '+' ? 'up' : 'dn'}">${o.ch[0] === '+' ? '▲' : '▼'}${o.ch.slice(1)}</span>` : '<span class="ot-ch">—</span>';
-      const sub = [o.meta, o.sc].filter(Boolean).map(esc).join(' · ');
-      return `<li><button class="ot-row ${o.r <= 3 ? 'top' : ''}" data-oid="${esc(o.id)}"><span class="ot-r">${o.r}</span>${o.img ? `<img class="ot-po" src="${esc(o.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="ot-po"></span>'}<span class="ot-tx"><b>${esc(o.n)}</b>${sub ? `<small>${sub}</small>` : ''}${o.pf ? `<small class="ot-pf">${esc(o.pf)}</small>` : ''}</span>${ch}</button></li>`;
+    // (1210-348) 1~3위는 시상대(큰 포스터), 그 아래는 포스터에 큰 숫자 · 주간은 점수 막대. 장르를 고르면 시상대 없이 줄로만
+    const img = o => o.img ? `<img src="${esc(o.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '';
+    const pod = !ot.g && show.length >= 3 && show.slice(0, 3).every((o, i) => o.r === i + 1) ? show.slice(0, 3) : [];
+    const mx = Math.max(1, ...l.map(o => parseInt(o.sc, 10) || 0));
+    $('#otList').innerHTML = show.length ? (pod.length ? `<li class="ot-pod">${pod.map(o => `<button class="p${o.r}" data-oid="${esc(o.id)}"><span class="ot-pim"><em>${o.r}</em>${img(o)}</span><b>${esc(o.n)}</b><small>${esc(o.sc || otGen0(o) || '')}</small>${o.pf ? `<small>${esc(o.pf)}</small>` : ''}${rkCh(o.ch)}</button>`).join('')}</li>` : '') + show.slice(pod.length).map(o => {
+      const sub = [o.meta, o.sc].filter(Boolean).map(esc).join(' · '), sc = parseInt(o.sc, 10) || 0;
+      return `<li><button class="ot-card" data-oid="${esc(o.id)}"><span class="ot-cim">${img(o)}<u>${o.r}</u></span><span class="ot-tx"><b>${esc(o.n)}</b>${sc ? `<span class="ot-bar"><i style="width:${Math.round(sc / mx * 100)}%"></i></span>` : ''}${sub ? `<small>${sub}</small>` : ''}${o.pf ? `<small class="ot-pf">${esc(o.pf)}</small>` : ''}</span>${rkCh(o.ch)}</button></li>`;
     }).join('') : busy ? '' : `<li class="ot-none">${l.length ? '이 장르는 없어요' : '순위가 아직 없어요'}</li>`;
     const m = $('#otMsg');
     m.hidden = !err; m.textContent = err ? `⚠ 순위를 받지 못했어요 (${err})${l.length ? ' · 저장해 둔 순위를 보여 드려요' : ''}${window.__hjApp ? ' · 앱 4.3부터 돼요' : ' · 빙구네비 앱 4.3에서 돼요'}` : '';
   }
-  function otOpen() { otPaint(); otLoad(ot.p); }
+  function otOpen() { otPaint(); otTabSee(); otLoad(ot.p); }
   $('#ottBox').addEventListener('click', e => {
     const b = e.target.closest('[data-ot],[data-otp],[data-otg],[data-oid]'); if (!b) return;
     if (b.dataset.ot === 'back') etcShow('list');
     else if (b.dataset.ot === 're') otLoad(ot.p, true);
     else if (b.dataset.ot === 'wprev' || b.dataset.ot === 'wnext') { const i = ot.weeks.findIndex(x => x.k === ot.wk) + (b.dataset.ot === 'wprev' ? 1 : -1), w = ot.weeks[i]; if (!w) return; ot.wk = w.k; ot.g = ''; otPaint(); otLoad('weekly'); }
-    else if (b.dataset.otp) { ot.p = b.dataset.otp; ot.g = ''; store.set('ot.p', ot.p); otPaint(); otLoad(ot.p); b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }
+    else if (b.dataset.otp) { ot.p = b.dataset.otp; ot.g = ''; store.set('ot.p', ot.p); otPaint(); otTabSee(); otLoad(ot.p); }
     else if (b.dataset.otg != null) { ot.g = b.dataset.otg; otPaint(); }
     else if (b.dataset.oid) { const e = ot.c[otKey(ot.p)], o = (e && isArr(e.l) ? e.l : []).find(x => x.id === b.dataset.oid) || { id: b.dataset.oid, n: '' }; otDetOpen(o); } // (1210-325) 사이트 대신 빙구네비 창
   });
@@ -21267,6 +21272,34 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     } catch (er) { kb.err[k] = er && er.name === 'AbortError' ? '응답이 없어요' : er && er.name === 'TypeError' ? '연결 안 됨' : (er && er.message) || '받지 못했어요'; }
     finally { clearTimeout(tm); kb.busy.delete(k); kbPaint(); }
   }
+  // (1210-348) 목록 포스터: 순위 자료에는 포스터가 없어 영화마다 KOBIS 영화 상세를 한 번 읽음 (앱에서만). 화면에 보이는 줄부터 3편씩, 주소는 저장 (kb.po: 영화코드 → 그림 주소)
+  kb.po = store.get('kb.po', {}, isObj); kb.poQ = []; kb.poIn = new Set(); kb.poBad = new Set(); kb.poOb = null;
+  const kbPoImg = cd => cd && kb.po[cd] ? `<img src="${esc(kb.po[cd])}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+  function kbPoPut(cd, u) {
+    if (!cd || !u || kb.po[cd] === u) return;
+    delete kb.po[cd]; kb.po[cd] = u;
+    const ks = Object.keys(kb.po); if (ks.length > 400) ks.slice(0, ks.length - 400).forEach(k => delete kb.po[k]);
+    store.set('kb.po', kb.po);
+    $$('#mvList [data-po]').forEach(s => { if (s.dataset.po === cd) s.innerHTML = kbPoImg(cd); });
+  }
+  function kbPoRun() {
+    if (etcView !== 'mv') { kb.poQ = []; return; }
+    while (kb.poIn.size < 3 && kb.poQ.length) {
+      const cd = kb.poQ.shift(); if (kb.po[cd] || kb.poIn.has(cd) || kb.poBad.has(cd)) continue;
+      kb.poIn.add(cd);
+      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 20000);
+      kbGetPage(`${KB_WEB}/mast/mvie/searchMovieDtl.do?code=${encodeURIComponent(cd)}`, ac.signal)
+        .then(h => { const x = kbDtlParse(h); (kb.d[cd] || (kb.d[cd] = {})).ex = x; if (x.img) kbPoPut(cd, x.img); else kb.poBad.add(cd); })
+        .catch(() => { kb.poBad.add(cd); })
+        .finally(() => { clearTimeout(tm); kb.poIn.delete(cd); kbPoRun(); });
+    }
+  }
+  function kbPoWatch() {
+    if (kb.poOb) kb.poOb.disconnect(); kb.poQ = [];
+    if (!window.__hjApp) return;
+    kb.poOb = new IntersectionObserver(es => { es.forEach(x => { if (!x.isIntersecting) return; kb.poOb.unobserve(x.target); const cd = x.target.dataset.po; if (cd && !kb.po[cd]) kb.poQ.push(cd); }); kbPoRun(); }, { rootMargin: '250px 0px' });
+    $$('#mvList [data-po]').forEach(s => { if (!s.firstChild) kb.poOb.observe(s); });
+  }
   function kbPaint() {
     if (etcView !== 'mv') return;
     const p = kb.p, a = kbAt(p), k = p + ':' + a, e = kb.c[k], l = e && isArr(e.l) ? e.l : [], busy = kb.busy.has(k), err = kb.err[k];
@@ -21275,18 +21308,18 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     $('#mvPrev').disabled = a <= KB_MIN[p]; $('#mvNext').disabled = a >= kbMax(p);
     const aw = { d: '관객', w: '주간 관객', we: '주말 관객', m: '월간 관객', y: '연간 관객' }[p];
     $('#mvSub').textContent = busy ? (l.length ? '새로 받는 중…' : '순위 받는 중…') : l.length ? `${l.length}편 · 관객 수 많은 순` : '';
+    // (1210-348) 영화표 모양: 순위 띠(1~3위 금·은·동) · 포스터 · 제목 · 절취선 오른쪽에 관객 수와 변동
     $('#mvList').innerHTML = l.length ? l.map(o => {
-      const ch = o.ch === 'new' ? '<span class="ot-ch new">NEW</span>' : o.ch ? `<span class="ot-ch ${o.ch[0] === '+' ? 'up' : 'dn'}">${o.ch[0] === '+' ? '▲' : '▼'}${o.ch.slice(1)}</span>` : (p === 'm' || p === 'y') ? '' : '<span class="ot-ch">—</span>';
-      const s1 = [`${aw} <span class="kb-n">${kbN(o.a)}</span>`, o.ac ? `누적 ${kbN(o.ac)}` : ''].filter(Boolean).join(' · ');
-      const s2 = [o.od ? `개봉 ${esc(o.od)}` : '', o.sh ? `점유율 ${esc(o.sh)}` : ''].filter(Boolean).join(' · ');
-      return `<li><button class="ot-row kb-row ${o.r <= 3 ? 'top' : ''}" data-kcd="${esc(o.cd)}" data-kr="${o.r}"><span class="ot-r">${o.r}</span><span class="ot-tx"><b>${esc(o.n)}</b><small class="kb-a">${s1}</small>${s2 ? `<small>${s2}</small>` : ''}</span>${ch}</button></li>`;
+      const s1 = [o.ac ? `누적 ${kbN(o.ac)}` : '', o.sh ? `점유율 ${esc(o.sh)}` : ''].filter(Boolean).join(' · ');
+      return `<li><button class="kb-tk r${Math.min(4, o.r)}" data-kcd="${esc(o.cd)}" data-kr="${o.r}"><span class="kb-rn">${o.r}</span><span class="kb-po" data-po="${esc(o.cd)}">${kbPoImg(o.cd)}</span><span class="ot-tx"><b>${esc(o.n)}</b>${s1 ? `<small>${s1}</small>` : ''}${o.od ? `<small>개봉 ${esc(o.od)}</small>` : ''}</span><span class="kb-st"><small>${aw}</small><strong>${kbN(o.a)}</strong>${p === 'm' || p === 'y' ? '' : rkCh(o.ch)}</span></button></li>`;
     }).join('') : busy ? '' : err ? '' : `<li class="ot-none">${e ? '이 기간 자료가 없어요' : '순위가 아직 없어요'}</li>`;
+    kbPoWatch();
     const m = $('#mvMsg');
     m.hidden = !err;
     m.textContent = err === 'app' ? '월별·연도별은 빙구네비 앱 4.4에서 볼 수 있어요 (영화진흥위원회 페이지를 앱이 직접 받아요)'
       : err ? `⚠ 순위를 받지 못했어요 (${err})${l.length ? ' · 저장해 둔 순위를 보여 드려요' : ''}${(p === 'm' || p === 'y') ? ' · 앱 4.4부터 돼요' : ''}` : '';
   }
-  function kbOpen() { kbPaint(); kbLoad(kb.p, kbAt(kb.p)); }
+  function kbOpen() { kb.poBad.clear(); kbPaint(); kbLoad(kb.p, kbAt(kb.p)); }
   $('#mvBox').addEventListener('click', e => {
     const b = e.target.closest('[data-kb],[data-kbp],[data-kcd]'); if (!b || b.disabled) return;
     const p = kb.p, a = kbAt(p), q = b.dataset.kb;
@@ -21345,7 +21378,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       .catch(er => { if (live()) dtMsg(`⚠ 영화 정보를 받지 못했어요 (${er && er.name === 'TypeError' ? '연결 안 됨' : er && er.name === 'AbortError' ? '응답이 없어요' : (er && er.message) || '오류'})`); }));
     if (!c.ex) {
       if (!window.__hjApp) { c.exErr = '포스터·줄거리는 빙구네비 앱 4.4에서 볼 수 있어요'; re(); }
-      else jobs.push(kbGetPage(`${KB_WEB}/mast/mvie/searchMovieDtl.do?code=${encodeURIComponent(o.cd)}`, tmo(25000)).then(h => { c.ex = kbDtlParse(h); delete c.exErr; re(); })
+      else jobs.push(kbGetPage(`${KB_WEB}/mast/mvie/searchMovieDtl.do?code=${encodeURIComponent(o.cd)}`, tmo(25000)).then(h => { c.ex = kbDtlParse(h); kbPoPut(o.cd, c.ex.img); delete c.exErr; re(); })
         .catch(() => { c.exErr = '포스터·줄거리를 받지 못했어요 (앱 4.4부터 돼요)'; re(); delete c.exErr; }));
     }
     await Promise.all(jobs);
@@ -21785,10 +21818,25 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const x = tilt.ax, y = tilt.ay; if (x == null || y == null) return null;
     return Math.abs(x) >= Math.abs(y) ? Math.atan2(y, Math.abs(x)) * 180 / Math.PI : Math.atan2(x, Math.abs(y)) * 180 / Math.PI;
   }
+  // (1210-348) 설명: 그림 세 칸 + 한 줄
+  const howSv = p => `<svg viewBox="0 0 54 50" aria-hidden="true">${p}</svg>`, howCell = (p, t, b) => `<div>${howSv(p)}<small>${t}</small><b>${b}</b></div>`;
+  const howTip = t => `<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>${t}</span></li>`;
+  const TILT_HOW = {
+    flat: '<h4 class="how-h">보는 법</h4><div class="how-g">'
+      + howCell('<path d="M6 40h42" opacity=".35"/><rect x="12" y="32" width="30" height="6" rx="2.5" class="o"/><path d="M27 9v14M21.5 18l5.5 5.5 5.5-5.5"/>', '화면을 위로', '눕혀 놓기')
+      + howCell('<path d="M7 41L47 27" opacity=".35"/><circle cx="27" cy="19" r="13"/><circle cx="33" cy="15.5" r="4.5" class="o"/>', '물방울 쪽이', '높은 쪽')
+      + howCell('<path d="M7 41h40" opacity=".35"/><circle cx="27" cy="20" r="13"/><circle cx="27" cy="20" r="5" class="g"/>', '가운데 초록', '수평')
+      + '</div><ul class="how-t">' + howTip('뒷면 카메라가 튀어나왔으면 <b>0 맞추기</b>로 보정') + '</ul>',
+    edge: '<h4 class="how-h">보는 법</h4><div class="how-g">'
+      + howCell('<path d="M6 42h42" opacity=".35"/><rect x="19" y="8" width="16" height="31" rx="3" class="f"/><path d="M25 12.5h4"/>', '휴대폰을 세워', '옆면 대기')
+      + howCell('<path d="M7 41h40" opacity=".35"/><path d="M7 41L45 22"/><path d="M27 41a20 20 0 0 0-2-9" class="l"/>', '각도 °', '면의 기울기')
+      + howCell('<path d="M7 41h40V22z" class="f"/><path d="M47 41V22" class="l"/>', '경사 10 %', '100m에 10m')
+      + '</div><ul class="how-t">' + howTip('긴 쪽이나 짧은 쪽, 아무 옆면이나 대도 돼요') + '</ul>'
+  };
   function tiltPaintMode() {
     $$('#tiltSeg [data-tm]').forEach(b => b.classList.toggle('on', b.dataset.tm === tilt.mode));
     $('#tiltFlat').hidden = tilt.mode !== 'flat'; $('#tiltEdge').hidden = tilt.mode !== 'edge';
-    $('#tiltNote').textContent = tilt.mode === 'flat' ? '휴대폰을 재려는 면에 화면이 위로 오게 눕혀 놓으세요. 물방울은 높은 쪽으로 가고, 가운데 원에 들어가면 초록색(수평)이에요. 휴대폰 뒷면 카메라가 튀어나와 있으면 0 맞추기로 보정하세요.' : '휴대폰을 세워서 옆면(긴 쪽이나 짧은 쪽)을 재려는 면에 대세요. 바닥에 닿은 모서리가 얼마나 기울었는지 보여 줘요. 경사 %는 100m 갈 때 몇 m 오르는지예요.';
+    $('#tiltNote').innerHTML = TILT_HOW[tilt.mode];
     $('#tiltZero').textContent = tilt.z && tilt.z.mode === tilt.mode ? '0 풀기' : '0 맞추기'; $('#tiltZero').classList.toggle('on', !!(tilt.z && tilt.z.mode === tilt.mode));
     $('#tiltHold').textContent = tilt.hold ? '잠금 풀기' : '잠금'; $('#tiltHold').classList.toggle('on', tilt.hold);
   }
