@@ -7402,9 +7402,10 @@
   function magCapPaint() {
     const c = magCaps(), s = magSet(), ok = b => b ? '○' : '×', fm = c.focusMode || [];
     const zm = c.zoom && c.zoom.max > 1 ? `카메라 확대 ○ (최대 ${Math.round(c.zoom.max * 10) / 10}배)` : '카메라 확대 ×';
+    const di = magDevIdx(), dn = di >= 0 ? magDevName(mag.devs[di]) : '', dd = magDefDev(), lens = dn ? `렌즈 ${di + 1}${dd && dd === mag.devs[di] ? ' (기본)' : ''} · ${dn} · ` : '';
     const af = `자동 초점 ${ok(fm.includes('continuous') || fm.includes('single-shot'))}`;
     $('#magCap').textContent = !mag.track ? '' : mag.mode === 'mir' ? `🪞 앞 카메라 · ${s.width || '?'}×${s.height || '?'} · ${af}`
-      : `${s.width || '?'}×${s.height || '?'} · ${zm} · ${af} · 손전등 ${ok(c.torch)} · 고화질 사진 ${ok(mag.ic)}`;
+      : `${lens}${s.width || '?'}×${s.height || '?'} · ${zm} · ${af} · 손전등 ${ok(c.torch)} · 고화질 사진 ${ok(mag.ic)}`;
   }
   // 화면에 보이는 크기: 영상은 화면을 꽉 채우고(cover) → css배 → 멈춘 화면이면 손가락 배율·이동
   function magXf() {
@@ -7455,6 +7456,14 @@
         if (!devId || (e2 && e2.name === 'NotAllowedError')) throw e2;
         if (mag.dev) { mag.dev = ''; store.set('mag.dev', ''); }
         mag.devFail = devId; s = await gum(dflt);
+      }
+    }
+    // (1210-346) 앱을 켜고 처음 열면 카메라를 켜기 전엔 렌즈 이름이 비어 있어 camera 0을 못 찾고 폰이 준 렌즈(초광각일 수 있음)로 열렸음 → 켠 뒤 이름을 다시 보고 기본 렌즈로 바꿈
+    if (!mir && !mag.dev && mag.on) {
+      await magDevs(); const d = magDefDev(); let cur = ''; try { cur = s.getVideoTracks()[0].getSettings().deviceId || ''; } catch {}
+      if (d && cur && d.deviceId !== cur && d.deviceId !== mag.devFail) {
+        s.getTracks().forEach(t => t.stop()); const w = { ...size, deviceId: { exact: d.deviceId } };
+        try { s = await gum({ ...w, zoom: true }); } catch { try { s = await gum(w); } catch { mag.devFail = d.deviceId; s = await gum(dflt); } }
       }
     }
     if (!mag.on) { s.getTracks().forEach(t => t.stop()); return false; } // 기다리는 사이 닫음
@@ -7562,7 +7571,7 @@
     $('#magLens').hidden = true;
     if (mag.busy || id === magSet().deviceId) { magPaint(); return; }
     if (mag.frozen) magUnfreeze();
-    mag.dev = id; store.set('mag.dev', id);
+    const dd = magDefDev(); mag.dev = dd && dd.deviceId === id ? '' : id; store.set('mag.dev', mag.dev); // 기본 렌즈를 고르면 '기본 따라가기'로
     mag.busy = true; magMsg('🔄 렌즈를 바꾸는 중…');
     try {
       if (await magStart()) {
@@ -18384,7 +18393,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-345'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-346'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -21315,7 +21324,31 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const LO_HOST = 'https://www.dhlottery.co.kr';
   const lo = { k: store.str('lo.k', 'l') === 'p' ? 'p' : 'l', ep: { l: 0, p: 0 }, list: { l: store.get('lo.ll', null, isObj), p: store.get('lo.pl', null, isObj) }, d: {}, shop: {}, busy: new Set(), err: {}, map: false, qr: null, run: 0 };
   const loJ = async p => { const j = JSON.parse(await appGet(LO_HOST + p)); if (!j || !j.data) throw new Error('자료가 비어 있어요'); return j.data; };
-  const loStale = e => !e || !isArr(e.l) || !e.l.length || Date.now() - e.t > 3 * 3600e3;
+  // (1210-346) 추첨이 끝났는데 받아 둔 목록에 그 회차가 없으면(loDue) 3시간을 기다리지 않고 다시 확인. 로또 토 20:35 · 연금복권 목 19:05 (한국 시각)
+  const LO_DRAW = { l: [6, 20 * 60 + 35], p: [4, 19 * 60 + 5] };
+  function loDrawYmd(k, now = Date.now()) { // 가장 최근에 끝난 추첨 날짜 (YYYYMMDD)
+    const d = new Date(now + 9 * 3600e3), [wd, hm] = LO_DRAW[k]; let back = (d.getUTCDay() - wd + 7) % 7;
+    if (!back && d.getUTCHours() * 60 + d.getUTCMinutes() < hm) back = 7;
+    d.setUTCDate(d.getUTCDate() - back); return d.toISOString().slice(0, 10).replace(/-/g, '');
+  }
+  const loDue = k => { const e = lo.list[k]; return !!(e && isArr(e.l) && e.l.length && String(e.l[0].d) < loDrawYmd(k)); };
+  const loStale = (e, k) => !e || !isArr(e.l) || !e.l.length || Date.now() - e.t > (loDue(k) ? 45e3 : 3 * 3600e3);
+  // 로또 화면이 열려 있는 동안: 못 받았으면 20초 → 40초 → 1분마다, 새 회차가 아직 안 올라왔거나 당첨자 수가 비었으면 1분마다 다시 (추첨 3시간 뒤부터는 10분마다)
+  const loSee = () => etcView === 'lo' && state.mode === 'etc' && !document.hidden;
+  let loTm = 0, loFail = 0;
+  function loAuto() {
+    clearTimeout(loTm); loTm = 0; if (!window.__hjApp || !loSee()) return;
+    const k = lo.k, key = k + ':' + loEp(k), bad = !!(lo.err[k] || lo.err[key]), wait = loDue(k) || (lo.d[key] && lo.d[key]._part);
+    if (!bad) loFail = 0; if (!bad && !wait) return;
+    const late = !bad && loDrawAgo(k) > 3 * 3600e3;
+    loTm = setTimeout(loCheck, bad ? Math.min(60, 20 * ++loFail) * 1000 : late ? 600e3 : 60e3);
+  }
+  function loDrawAgo(k) { const y = loDrawYmd(k), hm = LO_DRAW[k][1]; return Date.now() - (Date.UTC(+y.slice(0, 4), +y.slice(4, 6) - 1, +y.slice(6, 8)) + hm * 60e3 - 9 * 3600e3); }
+  async function loCheck() {
+    if (!loSee()) return;
+    const k = lo.k; await loLoadList(k); if (lo.k === k && loSee()) loGo(k);
+  }
+  document.addEventListener('visibilitychange', () => { if (loSee()) loCheck(); }); // 다른 앱에 갔다 돌아오면 바로 다시 확인
   const loLatest = k => { const e = lo.list[k]; return e && isArr(e.l) && e.l.length ? e.l[0].e : 0; };
   const loEp = k => lo.ep[k] || loLatest(k);
   const LO_PT_PRIZE = ['', '월 700만원 × 20년', '월 100만원 × 10년', '100만원', '10만원', '5만원', '5천원', '1천원', '월 100만원 × 10년'];
@@ -21323,10 +21356,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const loWon = n => { n = +n || 0; if (n >= 1e8) { const e = Math.floor(n / 1e8), m = Math.round((n % 1e8) / 1e4); return `${e}억${m ? ` ${m.toLocaleString('ko-KR')}만` : ''}원`; } return n >= 1e4 ? `${Math.round(n / 1e4).toLocaleString('ko-KR')}만원` : `${n.toLocaleString('ko-KR')}원`; };
   const loBall = (n, cls = '') => `<span class="lo-ball b${n <= 10 ? 1 : n <= 20 ? 2 : n <= 30 ? 3 : n <= 40 ? 4 : 5}${cls}">${n}</span>`;
   async function loLoadList(k, force) {
-    if (!force && !loStale(lo.list[k])) return;
+    if (!force && !loStale(lo.list[k], k)) return;
     const key = 'list:' + k; if (lo.busy.has(key)) return;
     if (!window.__hjApp) { lo.err[k] = 'app'; loPaint(); return; }
-    lo.busy.add(key); delete lo.err[k]; loPaint();
+    const was = loLatest(k); lo.busy.add(key); delete lo.err[k]; loPaint();
     try {
       let l;
       if (k === 'l') l = dtArr((await loJ('/lt645/selectLtEpsdInfo.do')).list).map(x => ({ e: +x.ltEpsd, d: String(x.ltRflYmd || '') })).filter(x => x.e);
@@ -21334,15 +21367,16 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       l.sort((a, b) => b.e - a.e);
       if (!l.length) throw new Error('회차가 비어 있어요');
       lo.list[k] = { t: Date.now(), l }; store.set(k === 'l' ? 'lo.ll' : 'lo.pl', lo.list[k]);
+      if (was && l[0].e > was && lo.ep[k] === was) lo.ep[k] = 0; // 최신 회차를 보던 중이면 새 회차로
     } catch (er) { lo.err[k] = errTxt(er); }
     finally { lo.busy.delete(key); loPaint(); }
   }
   async function loLoadInfo(k, e) {
-    const key = k + ':' + e; if (lo.d[key] || lo.busy.has(key) || !e || !window.__hjApp) return lo.d[key];
+    const key = k + ':' + e; if ((lo.d[key] && !lo.d[key]._part) || lo.busy.has(key) || !e || !window.__hjApp) return lo.d[key];
     lo.busy.add(key); delete lo.err[key]; loPaint();
     try {
-      if (k === 'l') { const x = dtArr((await loJ('/lt645/selectPstLt645Info.do?srchLtEpsd=' + e)).list)[0]; if (!x) throw new Error('그 회차 결과가 없어요'); lo.d[key] = x; }
-      else lo.d[key] = dtArr((await loJ('/pt720/selectPstPt720WnInfo.do?srchPsltEpsd=' + e)).result);
+      if (k === 'l') { const x = dtArr((await loJ('/lt645/selectPstLt645Info.do?srchLtEpsd=' + e)).list)[0]; if (!x || !+x.tm1WnNo) throw new Error('그 회차 번호가 아직 없어요'); if (e === loLatest(k) && !+x.rnk5WnNope) x._part = true; lo.d[key] = x; } // _part: 번호만 먼저 올라옴 → 당첨자 수는 다시 받음
+      else { const r = dtArr((await loJ('/pt720/selectPstPt720WnInfo.do?srchPsltEpsd=' + e)).result); if (e === loLatest(k) && !r.some(y => +y.wnTotalCnt)) r._part = true; lo.d[key] = r; }
     } catch (er) { lo.err[key] = errTxt(er); }
     finally { lo.busy.delete(key); loPaint(); }
     return lo.d[key];
@@ -21392,12 +21426,13 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     $('#loShops').innerHTML = lo.map ? (sl ? (sl.length ? sl.map((x, i) => `<li><button class="lo-shop" data-loshop="${i}"><b>${esc(loRankName(k, x.r))}</b><span><b>${esc(x.n)}</b><small>${esc(x.web ? '인터넷 구매' : x.a)}${x.am ? ' · ' + esc(x.am) : ''}</small></span></button></li>`).join('') : '<li class="ot-none">당첨 판매점이 없어요</li>') : lo.busy.has(sk) ? '<li class="ot-none">판매점 받는 중…</li>' : '') : '';
     const q = lo.qr; $('#loQr').hidden = !q; if (q) $('#loQr').innerHTML = loQrHtml(q);
     loMyPaint(); loDosaPaint();
-    const m = $('#loMsg'), er2 = lo.err[sk];
-    m.hidden = !(err || er2);
-    m.textContent = err === 'app' ? '로또는 빙구네비 앱 4.5에서 볼 수 있어요 (동행복권 자료를 앱이 직접 받아요)' : (err || er2) ? `⚠ 받지 못했어요 (${err || er2})${window.__hjApp ? ' · 앱 4.5부터 돼요' : ''}` : '';
+    const m = $('#loMsg'), er2 = lo.err[sk], due = loDue(k) && !!window.__hjApp;
+    m.hidden = !(err || er2 || due);
+    m.textContent = err === 'app' ? '로또는 빙구네비 앱 4.5에서 볼 수 있어요 (동행복권 자료를 앱이 직접 받아요)' : (err || er2) ? `⚠ 받지 못했어요 (${err || er2})${err ? ' · 잠시 뒤 저절로 다시 받아요' : ''}` : due ? `제${latest + 1}회 번호가 아직 안 올라왔어요 · 올라올 때까지 저절로 다시 확인해요` : '';
+    if (!busy) loAuto();
   }
   function loGo(k, e) { lo.k = k; store.set('lo.k', k); if (e) lo.ep[k] = e; const ee = loEp(k); loPaint(); if (ee) { loLoadInfo(k, ee); if (lo.map) loLoadShop(k, ee); } }
-  async function loOpen() { loPaint(); await loLoadList(lo.k); loGo(lo.k); }
+  async function loOpen() { loFail = 0; loPaint(); await loLoadList(lo.k); loGo(lo.k); }
   // (1210-328) 빙구도사 추천 번호: 누르면 추첨기가 돌고 공이 하나씩 나옴 (crypto 난수 · 1~45 중 6개). 다음 회차용으로 저장 → 추첨 뒤 그 회차를 보면 몇 개 맞았는지
   const loDs = { s: store.get('lo.ds', null, isObj), busy: false, shown: [] };
   const DOSA_SAY = ['허허, 이 번호에 기운이 모였느니라', '오늘은 바람이 이 숫자들 쪽으로 부는구나', '믿거나 말거나, 빙구도사가 점지한 번호니라', '욕심을 비우면 숫자가 따라오느니라', '이번 주엔 이 공들이 웃고 있구나', '길 위에서 번 복은 길 위에서 오느니라', '꿈자리가 좋았다면 이 번호를 믿어 보거라'];
@@ -21434,7 +21469,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       await W(i < 5 ? 650 : 400);
     }
     await W(500);
-    loDs.s = { e: loLatest('l') + 1, n: n.slice().sort((a, b) => a - b), say: DOSA_SAY[dsRand(DOSA_SAY.length)], t: Date.now() };
+    loDs.s = { e: loLatest('l') + (loDue('l') ? 2 : 1), n: n.slice().sort((a, b) => a - b), say: DOSA_SAY[dsRand(DOSA_SAY.length)], t: Date.now() };
     store.set('lo.ds', loDs.s); loDs.busy = false; loDosaPaint();
   }
   // (1210-335) 내 번호: 로또 6개(1~45) · 연금복권 조+6자리를 직접 눌러 저장 (최대 5줄씩 A~E, 휴대폰 안 localStorage) → 보고 있는 회차와 맞춰 등수

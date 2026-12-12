@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빙구네비 개인정보처리방침</title>
+<style>
+  body { margin: 0; background: #fff; color: #1c1f24; font: 16px/1.7 system-ui, "Noto Sans KR", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; line-height: 1.35; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 36px 0 8px; }
+  p, ul { margin: 8px 0; } ul { padding-left: 20px; }
+  .tb { overflow-x: auto; } table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 15px; margin: 10px 0; }
+  th, td { border: 1px solid #cfd4dc; padding: 8px 10px; text-align: left; vertical-align: top; } th { background: #f1f4f8; }
+  .sm { color: #5a6270; font-size: 14px; }
+  @media (prefers-color-scheme: dark) { body { background: #0f1216; color: #e7eaef; } th, td { border-color: #363d48; } th { background: #1b2027; } .sm { color: #a3abb8; } a { color: #8ab8ff; } }
+</style>
+</head>
+<body>
+<main>
+<h1>빙구네비 개인정보처리방침</h1>
+<p class="sm">시행일: 2026년 12월 12일 · 안드로이드 앱 빙구네비(io.github.kjselfstudio.hj)에 적용합니다.</p>
+
+<p>빙구네비는 회원가입과 로그인이 없고, 광고가 없으며, 개인정보를 팔지 않습니다. 개발자는 이용자의 위치, 영상, 음성, 메모를 모아 두는 서버를 운영하지 않습니다. 길안내와 장소 찾기처럼 인터넷이 필요한 기능을 쓸 때만, 그 기능에 필요한 정보를 아래 서비스로 보냅니다.</p>
+
+<h2>1. 쓰는 정보와 이유</h2>
+<div class="tb"><table>
+<tr><th>정보</th><th>쓰는 이유</th><th>처리하는 곳</th></tr>
+<tr><td>위치 (정확한 위치, 속도, 방향)</td><td>길안내, 안전운전 안내, 내 주변 장소·날씨·버스·주유소·충전소 찾기, 위치 보내기</td><td>휴대폰. 필요한 만큼 3번의 서비스로 보냄</td></tr>
+<tr><td>검색한 장소와 주소, 출발지와 목적지</td><td>장소 찾기와 경로 찾기</td><td>휴대폰. 필요한 만큼 3번의 서비스로 보냄</td></tr>
+<tr><td>카메라</td><td>블랙박스 녹화, 돋보기, 거울, 글자 읽기, 복권 용지 QR</td><td>영상과 사진은 휴대폰에만 저장. 글자 읽기(네이버)를 쓸 때만 그 사진을 보냄</td></tr>
+<tr><td>마이크</td><td>음성 명령, 블랙박스 소리</td><td>블랙박스 소리는 휴대폰에만 저장. 음성 명령은 휴대폰에 설치된 음성 인식 서비스(예: Google)가 처리</td></tr>
+<tr><td>알림 토큰 (Firebase 설치 번호)</td><td>오더알림 받기</td><td>Google Firebase</td></tr>
+<tr><td>오더알림의 제목과 내용</td><td>알림 표시와 받은 기록 보기</td><td>Google Firebase를 거쳐 휴대폰에 최근 100개까지 저장</td></tr>
+<tr><td>즐겨찾기, 최근 검색, 집 주소, 차 정보, 오더, 메모와 알람, 복권 내 번호, 앱 설정</td><td>이용자가 저장한 내용을 다시 보여 주기</td><td>휴대폰에만 저장</td></tr>
+<tr><td>오류와 멈춤 기록, 안내 기록</td><td>문제를 찾기 위해 이용자가 직접 볼 수 있게 함</td><td>휴대폰에만 저장. 저절로 보내지 않음</td></tr>
+</table></div>
+
+<h2>2. 앱을 보고 있지 않을 때의 위치</h2>
+<p>이용자가 길안내나 안전운전을 켜면, 다른 앱을 열거나 화면을 꺼도 안내가 이어지도록 위치를 계속 씁니다. 이때는 알림창에 빙구네비가 실행 중이라고 표시됩니다. 안내를 끝내거나 앱을 닫으면 멈춥니다. 안내를 켜지 않았을 때 앱을 닫은 채로 위치를 쓰지 않습니다.</p>
+
+<h2>3. 정보를 받는 외부 서비스</h2>
+<p>아래 서비스는 이용자가 해당 기능을 쓸 때 요청을 받습니다. 인터넷 통신의 특성상 IP 주소와 기기 종류 같은 접속 정보도 함께 전달될 수 있습니다.</p>
+<div class="tb"><table>
+<tr><th>받는 곳</th><th>보내는 정보</th><th>기능</th></tr>
+<tr><td>카카오, 카카오모빌리티</td><td>위치, 검색어, 출발지와 목적지, 주행 중 위치, SDK가 쓰는 기기 정보</td><td>지도, 장소 찾기, 길안내, 안전운전</td></tr>
+<tr><td>SK오픈API(TMAP), 네이버클라우드, ODsay</td><td>출발지와 목적지 좌표</td><td>자동차, 도보, 대중교통 경로</td></tr>
+<tr><td>네이버클라우드 CLOVA OCR</td><td>이용자가 글자 읽기를 위해 고른 사진</td><td>사진 속 글자 읽기</td></tr>
+<tr><td>Google (Firebase, Play 서비스, 글꼴)</td><td>알림 토큰, 설치 번호, 접속 정보</td><td>오더알림, QR 읽기, 글꼴 표시</td></tr>
+<tr><td>공공데이터포털, 국가교통정보센터, 한국도로공사, 서울시, 광주 교통정보센터, 오피넷, Open-Meteo</td><td>찾는 곳의 좌표나 지역, 정류장·역·노선</td><td>교통, CCTV, 버스, 지하철, 주유소, 충전소, 날씨</td></tr>
+<tr><td>OpenFreeMap, jsDelivr, GitHub, Hugging Face</td><td>보고 있는 지도 구역, 접속 정보</td><td>지도 그림, 앱 화면 파일과 글자 읽기 자료 받기</td></tr>
+<tr><td>동행복권, KOBIS, 영화·OTT 순위 사이트, YouTube</td><td>접속 정보, 찾는 회차나 작품</td><td>복권 번호, 영화·OTT 정보</td></tr>
+<tr><td>Cloudflare (개발자의 중계 프로그램)</td><td>위 요청 가운데 일부</td><td>앱 대신 요청을 전달. 중계 프로그램은 내용을 저장하지 않음</td></tr>
+</table></div>
+<p>Google, Cloudflare, GitHub, jsDelivr, Hugging Face, OpenFreeMap, Open-Meteo, YouTube는 나라 밖 서버에서 정보를 처리할 수 있습니다. 요청은 기능을 쓰는 때 인터넷으로 전달됩니다. 각 서비스가 받은 정보를 얼마나 보관하는지는 그 서비스의 개인정보처리방침을 따릅니다.</p>
+<p>이용자가 보내기 버튼으로 위치, 사진, 영상, 설정 파일을 다른 앱에 보낼 때는 이용자가 고른 앱과 받는 사람에게 전달됩니다.</p>
+
+<h2>4. 보관과 삭제</h2>
+<ul>
+<li>휴대폰에 저장된 내용은 이용자가 앱에서 지우거나, 휴대폰 설정에서 앱 저장공간을 비우거나, 앱을 지우면 삭제됩니다.</li>
+<li>다운로드 폴더에 저장한 영상, 사진, 설정 파일은 앱을 지워도 남으므로 이용자가 직접 지워야 합니다.</li>
+<li>블랙박스 영상은 이용자가 정한 개수를 넘거나 저장공간이 모자라면 오래된 것부터 지워집니다.</li>
+<li>개발자가 따로 보관하는 이용자 정보는 없습니다. 삭제나 확인이 필요하면 아래 연락처로 요청할 수 있습니다.</li>
+</ul>
+
+<h2>5. 권한 끄기</h2>
+<p>위치, 카메라, 마이크, 알림 권한은 휴대폰 설정의 애플리케이션 메뉴에서 언제든지 끌 수 있습니다. 끄면 그 권한이 필요한 기능만 쓸 수 없습니다.</p>
+
+<h2>6. 안전하게 지키는 방법</h2>
+<p>대부분의 정보는 암호화된 통신(HTTPS 등)으로 보냅니다. 다만 서울시 버스와 지하철 정보는 암호화되지 않은 통신(HTTP)으로 요청합니다. 이때 정류장, 노선, 역 이름이 전달되고, 서울 주변에서 가까운 정류장을 찾을 때는 찾는 곳의 좌표(현재 위치일 수 있음)도 함께 전달됩니다.</p>
+
+<h2>7. 어린이</h2>
+<p>빙구네비는 운전하는 성인을 위한 앱이며 어린이를 대상으로 하지 않습니다.</p>
+
+<h2>8. 이용자의 권리와 문의</h2>
+<p>이용자는 개인정보의 열람, 정정, 삭제, 처리 정지를 요청할 수 있습니다.</p>
+<ul>
+<li>개인정보 보호 담당: 김대인 (빙구네비 개발자)</li>
+<li>메일: <a href="mailto:kjselfstudio@naver.com">kjselfstudio@naver.com</a></li>
+</ul>
+
+<h2>9. 바뀔 때</h2>
+<p>내용이 바뀌면 이 페이지에 새 내용과 시행일을 올립니다.</p>
+</main>
+</body>
+</html>
