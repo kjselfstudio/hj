@@ -1273,6 +1273,41 @@
   .ms-act { display: flex; gap: 8px; margin-top: 14px; }
   .ms-act .btn { flex: 1; min-height: 46px; font-size: 16px; font-weight: 800; }
   .ms-act .btn.on { background: #2f7bff; border-color: #2f7bff; color: #fff; }
+  /* (1210-339) 오더알림 */
+  .oa-st { display: grid; gap: 6px; }
+  .oa-r { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); font-size: 14px; }
+  .oa-r i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #1f9d55; }
+  .oa-r.bad i { background: #e5383b; }
+  .oa-r span { flex: none; color: var(--muted); }
+  .oa-r b { flex: 1; min-width: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+  .oa-r.bad b { color: #e5383b; }
+  .oa-r .btn { flex: none; min-height: 34px; padding: 0 12px; font-size: 14px; }
+  .oa-tk, .oa-ring { margin-top: 12px; padding: 12px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); }
+  .oa-tkh { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+  .oa-tkh small, .oa-ring small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+  #oaTok { display: block; max-height: 4.8em; overflow: auto; padding: 8px 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); font-size: 12px; line-height: 1.5; word-break: break-all; user-select: all; }
+  .oa-tk .ms-act { margin-top: 10px; }
+  .oa-ring { display: flex; align-items: center; gap: 10px; }
+  .oa-ring > span { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .oa-ring .ma-sw.on { background: #e5383b; }
+  .oa-ch { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 14px; color: var(--muted); }
+  .oa-ch span { flex: 1; }
+  .oa-ch button { flex: none; width: 38px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; font-weight: 800; cursor: pointer; }
+  .oa-lh { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; }
+  .oa-lh b { font-size: 16px; }
+  .oa-lh span { flex: 1; color: var(--muted); font-size: 13px; }
+  .oa-lh .btn { min-height: 34px; padding: 0 12px; font-size: 13.5px; }
+  #oaList { display: grid; gap: 8px; }
+  .oa-it { padding: 11px 12px 10px 13px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); border-left: 5px solid var(--c); }
+  .oa-it.hi { box-shadow: 0 0 0 2px var(--c); }
+  .oa-ih { display: flex; align-items: baseline; gap: 8px; }
+  .oa-p { flex: none; font-size: 12px; font-weight: 800; color: var(--c); }
+  .oa-ih b { flex: 1; min-width: 0; font-size: 15.5px; overflow-wrap: anywhere; }
+  .oa-ib { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; }
+  .oa-im { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .oa-im em { font-style: normal; }
+  .oa-im em.slow { color: #e5383b; font-weight: 700; }
+  .oa-empty { padding: 22px 12px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.6; border: 1px dashed var(--line); border-radius: 14px; }
   /* (1210-324) OTT 순위 */
   .ot-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
   .ot-tabs::-webkit-scrollbar { display: none; }
@@ -3141,7 +3176,7 @@
       <button class="mode" data-mode="road" title="도로 (교통 지도 · 정체 · 사고 · 도구)"><span class="full">도로</span></button>
       <button class="mode" data-mode="ord" title="오더 (오더 길찾기)"><span class="full">오더</span></button>
       <!-- (1210-325) [블박]은 [편의] 안으로 (블랙박스 줄) -->
-      <button class="mode" data-mode="etc" title="편의 (adb · OCR · OTT 순위 · 영화 순위 · 로또/연금복권 · 축제 · 맛집 · 메모/알람 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 각도계 · 블랙박스)"><span class="full">편의</span></button>
+      <button class="mode" data-mode="etc" title="편의 (오더알림 · adb · OCR · OTT 순위 · 영화 순위 · 로또/연금복권 · 축제 · 맛집 · 메모/알람 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 각도계 · 블랙박스)"><span class="full">편의</span></button>
       <button class="mode" data-kkmap title="지도 (카카오 지도: 내 위치)"><span class="full">지도</span></button>
       <button class="mode" data-hjnav title="네비 (빙구네비: 검색해서 바로 길안내)"><span class="full">네비</span></button>
     </div>
@@ -3243,6 +3278,25 @@
         <p class="ma-note">그 시각에 알람 소리와 함께 메모 제목이 떠요. 알림을 누르거나 [확인]을 누르지 않으면 10분 뒤 다시 울려요(1시간까지). 요일마다 반복은 확인하면 다음 요일로 넘어가요.</p>
       </div>
       <div class="memo-act"><button class="btn danger" data-memo="del" id="memoDel">삭제</button><span class="memo-at" id="memoAt"></span></div>
+    </div>
+    <!-- (1210-339 · 앱 4.9) 오더알림: 오픈마일 매크로(PC 크롬 확장)가 Firebase로 보내는 알림 받기 -->
+    <div class="memo" id="oaBox" hidden>
+      <div class="memo-hd"><button class="btn" data-ms="back">← 편의</button><b>오더알림</b><span class="led-hdsp"></span></div>
+      <div class="led-note" id="oaNeed" hidden>오더알림은 <b>빙구네비 앱 4.9</b>부터 쓸 수 있어요. 새 앱을 설치해 주세요.</div>
+      <div id="oaMain">
+        <div class="oa-st" id="oaSt"></div>
+        <div class="oa-tk">
+          <div class="oa-tkh"><b>이 휴대폰 토큰</b><small>PC 오픈마일 매크로 › 알림 설정 › ② 휴대폰 토큰 칸에 붙여 넣기 (다른 토큰과 줄을 바꿔 같이 넣어도 돼요)</small></div>
+          <code id="oaTok">받는 중…</code>
+          <div class="ms-act"><button class="btn" data-oa="copy" id="oaCopy">복사</button><button class="btn" data-oa="share" id="oaShare">공유</button></div>
+        </div>
+        <div class="oa-ring"><span><b>5단계(배정)는 알람처럼 크게</b><small>메모 알람 소리 설정으로 울려요. 알림을 누르거나 [소리 끄기]로 멈춰요</small></span><button class="ma-sw" data-oa="ring" id="oaRing" role="switch" aria-checked="false" aria-label="5단계 크게 울리기"><i></i></button></div>
+        <div class="oa-ch"><span>단계별 소리·진동 설정</span><button data-och="1">1</button><button data-och="2">2</button><button data-och="3">3</button><button data-och="4">4</button><button data-och="5">5</button></div>
+        <div class="ms-act"><button class="btn" data-oa="test">시험 알림 (5단계)</button></div>
+        <div class="oa-lh"><b>받은 오더</b><span id="oaN"></span><button class="btn" data-oa="clr" id="oaClr" hidden>기록 지우기</button></div>
+        <div id="oaList"></div>
+      </div>
+      <div class="ms-msg" id="oaMsg" hidden></div>
     </div>
     <!-- (1210-317) 밝기 측정: 휴대폰 조도 센서 룩스 (앱 4.0) -->
     <div class="memo" id="luxBox" hidden>
@@ -3803,6 +3857,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-338" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-339" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

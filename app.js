@@ -18284,7 +18284,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-338'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-339'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -20474,7 +20474,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     tilt: '<path d="M3 19.5h18"/><path d="M3 19.5L17 7"/><path d="M10.5 19.5a7.5 7.5 0 0 0-2.2-5.3"/>',
     led: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><circle cx="7" cy="10" r=".9"/><circle cx="10" cy="10" r=".9"/><circle cx="13" cy="10" r=".9"/><circle cx="7" cy="14" r=".9"/><circle cx="10" cy="14" r=".9"/><circle cx="13" cy="14" r=".9"/><circle cx="17" cy="12" r=".9"/>'
   };
+  ETC_IC.oa = '<path d="M12 4a5 5 0 0 0-5 5v3.5L5.3 16h13.4L17 12.5V9a5 5 0 0 0-5-5z"/><path d="M10 18.8a2.1 2.1 0 0 0 4 0"/><path d="M19.6 4.6a6.5 6.5 0 0 1 1.9 4.6M4.4 4.6a6.5 6.5 0 0 0-1.9 4.6"/>'; // (1210-339) 오더알림
   const ETC_ITEMS = [
+    ['oa', '오더알림', '오픈마일 배정·오더 알림 받기 (Firebase) · 받은 목록', '#d6453d'],
     ['adb', 'adb', '다른 폰 무선 디버깅 · 7777 명령어', '#6b8fd6'],
     ['ocr', 'OCR', '사진 속 글자 읽기 · 복사 · 메모로 저장', '#1f9d55'],
     ['ott', 'OTT 순위', '넷플릭스·티빙·쿠팡플레이·디즈니+·웨이브 오늘 순위', '#e5383b'],
@@ -20500,9 +20502,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   let etcView = 'list';
   function etcShow(v) {
     etcView = v;
-    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe';
+    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#oaBox').hidden = v !== 'oa';
     try { if (v !== 'lux') luxStop(); else luxStart(); if (v !== 'tilt') tiltStop(); else tiltStart(); } catch {} // (1210-317) 센서는 그 화면에서만
-    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen(); else if (v === 'lo') loOpen(); else if (v === 'fe') feOpen();
+    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen(); else if (v === 'lo') loOpen(); else if (v === 'fe') feOpen(); else if (v === 'oa') oaOpen();
     window.scrollTo(0, 0);
   }
   function etcOpen() { etcShow(etcView); }
@@ -20558,6 +20560,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (k === 'mv') etcShow('mv');
     else if (k === 'lo') etcShow('lo');
     else if (k === 'fe') etcShow('fe');
+    else if (k === 'oa') etcShow('oa');
     else if (k === 'bb') { setMode('bb'); window.scrollTo(0, 0); } // (1210-325) 블박: 위 메뉴 대신 편의에서 (블박 화면에선 위 메뉴 [편의]가 켜져 있고, 누르면 편의로)
   });
 
@@ -20607,6 +20610,77 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (a === 'back') etcShow('list');
     else if (a === 'hold') { lux.hold = !lux.hold; luxPaint(); }
     else if (a === 'reset') luxReset();
+  });
+
+  // ---------- (1210-339 · 앱 4.9) 오더알림: 오픈마일 매크로(PC 크롬 확장)가 Firebase(FCM)로 보내는 알림을 앱이 받음 ----------
+  //   __hjApp.oaGet · oaTest · oaClear · oaRing(on) · oaChan(p) · oaSeen → 'hjoa' {tok, err, hist:[{k,title,body,p,rcv,sent,made,dlv,org,shown,test}], notif, batt, ring5, chan5, open?}
+  var oa = { d: null, hi: '' };
+  const oaApp = () => !!(window.__hjApp && typeof window.__hjApp.oaGet === 'function');
+  const OA_C = ['#8a93a3', '#8a93a3', '#2f7bff', '#e8870e', '#e5383b'];
+  function oaMsg(t) { const m = $('#oaMsg'); m.textContent = t; m.hidden = false; clearTimeout(oa.mt); oa.mt = setTimeout(() => { m.hidden = true; }, 3500); }
+  function oaWhen(t) {
+    const d = new Date(t), h = d.getHours(), same = d.toDateString() === new Date().toDateString();
+    return `${same ? '오늘' : `${d.getMonth() + 1}/${d.getDate()} (${'일월화수목금토'[d.getDay()]})`} ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+  }
+  const oaSec = ms => ms < 10000 ? (ms / 1000).toFixed(1) + '초' : ms < 60000 ? Math.round(ms / 1000) + '초' : Math.round(ms / 60000) + '분';
+  function oaItem(x) {
+    const p = Math.min(5, Math.max(1, +x.p || 5)), dl = x.sent > 0 ? x.rcv - x.sent : x.made > 0 ? x.rcv - x.made : -1, tg = [];
+    if (x.test) tg.push('<em>휴대폰 안 시험</em>');
+    else if (dl >= 0) tg.push(`<em class="${dl > 60000 ? 'slow' : ''}">전달 ${oaSec(dl)}</em>`);
+    if (x.dlv === 2 && x.org === 1) tg.push('<em class="slow">우선순위 낮춰짐</em>'); // 높음으로 보냈는데 구글이 보통으로 낮춤 (배터리 최적화 등)
+    if (x.shown === false) tg.push('<em class="slow">알림 못 띄움</em>');
+    return `<div class="oa-it${x.k === oa.hi ? ' hi' : ''}" data-k="${esc(x.k)}" style="--c:${OA_C[p - 1]}"><div class="oa-ih"><span class="oa-p">${p}단계</span><b>${esc(x.title || '알림')}</b></div>${x.body ? `<div class="oa-ib">${esc(x.body)}</div>` : ''}<div class="oa-im"><span>${oaWhen(x.rcv)}</span>${tg.join('')}</div></div>`;
+  }
+  function oaPaint() {
+    const app = oaApp(), d = oa.d;
+    $('#oaNeed').hidden = app; $('#oaMain').hidden = !app;
+    if (!app || !d) { $('#oaTok').textContent = '받는 중…'; return; }
+    const rows = [
+      [d.notif !== false, '알림 허용', d.notif !== false ? '켜짐' : '꺼짐', 'notif'],
+      [d.chan5 !== 'off', '5단계(배정) 알림', d.chan5 === 'off' ? '꺼짐' : '켜짐', 'ch5'],
+      [!!d.batt, '배터리 최적화 제외', d.batt ? '됨' : '안 됨', 'batt'],
+      [!!d.tok, 'Firebase 연결', d.tok ? '됨' : (d.err || '연결하는 중…'), 'tok']
+    ];
+    $('#oaSt').innerHTML = rows.map(([ok, k, v, f]) => `<div class="oa-r${ok ? '' : ' bad'}"><i></i><span>${k}</span><b>${esc(v)}</b>${ok ? '' : `<button class="btn" data-oa="fix" data-f="${f}">${f === 'tok' ? '다시' : '고치기'}</button>`}</div>`).join('');
+    $('#oaTok').textContent = d.tok || (d.err ? '토큰 없음' : '받는 중…');
+    $('#oaCopy').disabled = $('#oaShare').disabled = !d.tok;
+    const sw = $('#oaRing'); sw.classList.toggle('on', !!d.ring5); sw.setAttribute('aria-checked', d.ring5 ? 'true' : 'false');
+    const h = Array.isArray(d.hist) ? d.hist : [];
+    $('#oaN').textContent = h.length ? `${h.length}개` : '';
+    $('#oaClr').hidden = !h.length;
+    $('#oaList').innerHTML = h.length ? h.map(oaItem).join('') : '<div class="oa-empty">아직 받은 오더가 없어요.<br>위 토큰을 PC 매크로에 넣고 <b>시험 보내기</b>를 눌러 보세요.</div>';
+  }
+  function oaOpen() { oaPaint(); if (oaApp()) try { window.__hjApp.oaGet(); } catch {} }
+  function oaTake(d) {
+    if (!d) return;
+    oa.d = d;
+    if (d.open) { // 알림을 눌러 앱을 열었음 → 오더알림 화면에서 그 오더를 보여 줌
+      oa.hi = String(d.open);
+      try { window.__hjApp.oaSeen(); } catch {}
+      if (state.mode !== 'etc') setMode('etc');
+      etcShow('oa');
+      const el = [...$$('#oaList [data-k]')].find(x => x.dataset.k === oa.hi);
+      if (el) el.scrollIntoView({ block: 'center' });
+      return;
+    }
+    if (state.mode === 'etc' && etcView === 'oa') oaPaint();
+  }
+  window.addEventListener('hjoa', e => { try { oaTake(e.detail); } catch {} });
+  setTimeout(() => { try { if (window.__hjApp && window.__hjApp.oa) oaTake(window.__hjApp.oa); } catch {} }, 700);
+  $('#oaBox').addEventListener('click', e => {
+    const b = e.target.closest('[data-ms],[data-oa],[data-och]'); if (!b) return;
+    if (b.dataset.ms === 'back') { etcShow('list'); return; }
+    const A = window.__hjApp, a = b.dataset.oa;
+    if (!oaApp()) return;
+    try {
+      if (b.dataset.och) A.oaChan(+b.dataset.och);
+      else if (a === 'fix') { const f = b.dataset.f; if (f === 'ch5') A.oaChan(5); else if (f === 'tok') { A.oaGet(); oaMsg('Firebase에 다시 연결하는 중…'); } else A.maFix(f); }
+      else if (a === 'copy') navigator.clipboard.writeText(oa.d.tok).then(() => oaMsg('복사했어요. PC 매크로 알림 설정에 붙여 넣으세요'), () => oaMsg('복사하지 못했어요'));
+      else if (a === 'share') navigator.share({ text: oa.d.tok }).catch(() => {});
+      else if (a === 'ring') A.oaRing(!(oa.d && oa.d.ring5));
+      else if (a === 'test') { A.oaTest(); oaMsg('시험 알림을 띄웠어요 (휴대폰 안에서만)'); }
+      else if (a === 'clr') { if (confirm('받은 오더 기록을 모두 지울까요?')) A.oaClear(); }
+    } catch {}
   });
 
   // ---------- (1210-324) OTT 순위: ott raon(ott.raondr.com)의 순위 페이지를 앱이 직접 받아 그림 ----------
