@@ -590,6 +590,18 @@
   .pz-x { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; width: 48px; height: 48px; padding: 11px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.14); color: #fff; cursor: pointer; }
   .pz-x svg { width: 100%; height: 100%; display: block; }
   #dtBody img.dt-po { cursor: zoom-in; }
+  /* (1210-334) 메모 알람 진단 */
+  .ma-dg { display: flex; flex-direction: column; gap: 6px; }
+  .ma-dr { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--panel2); font-size: 14px; }
+  .ma-dr i { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #18a058; }
+  .ma-dr.no i { background: #e5484d; }
+  .ma-dr span { flex: 1; }
+  .ma-dr b { font-size: 12.5px; color: #18a058; }
+  .ma-dr .btn { height: 34px; padding: 0 12px; font-weight: 800; }
+  .ma-dn { font-size: 13px; color: var(--muted); padding: 2px 2px 0; }
+  .ma-dn b { color: var(--text); }
+  .ma-dlog { margin-top: 4px; padding: 8px 10px; border-radius: 10px; background: var(--panel3); font: 12px/1.55 ui-monospace, monospace; color: var(--muted); max-height: 220px; overflow-y: auto; }
+  .ma-dlog b { display: block; font: 700 12.5px sans-serif; color: var(--text); margin-bottom: 4px; }
   html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; }
   dialog h3 { margin: 16px 0 8px; font-size: 16px; }
   dialog h3:first-child { margin-top: 0; }
@@ -3111,6 +3123,9 @@
         <div class="ma-lab">울리는 시간</div><div class="ma-seg" data-mk="dur"><button type="button" data-v="30">30초</button><button type="button" data-v="60">1분</button><button type="button" data-v="120">2분</button><button type="button" data-v="300">5분</button></div>
         <div class="ma-lab">매너모드(진동 · 무음)일 때</div><div class="ma-seg" data-mk="manner"><button type="button" data-v="sound">소리도 냄</button><button type="button" data-v="vib">진동만</button></div>
         <div class="ma-b"><button type="button" class="btn" data-mc="try" id="maTryB">미리 듣기 5초</button><button type="button" class="btn primary" data-mc="close">닫기</button></div>
+        <div class="ma-lab">알람이 안 울릴 때</div>
+        <div class="ma-dg" id="maDiag"></div>
+        <div class="ma-b"><button type="button" class="btn" data-mc="test" id="maTestB" hidden>1분 뒤 시험 알람</button></div>
         <p class="ma-note" id="maCfgNote">모든 메모 알람에 똑같이 써요. 소리 크기는 휴대폰 알람 볼륨을 울리는 동안만 이 크기로 바꿨다가 원래대로 돌려놔요. 울리는 시간이 지나면 멈추고, 확인하지 않았으면 10분 뒤 다시 울려요.</p>
       </div>
       <div class="memo-list" id="memoList"></div>
@@ -3688,6 +3703,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-332" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-334" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

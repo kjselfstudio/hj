@@ -18282,7 +18282,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-332'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-334'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -21441,7 +21441,16 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (a === 'close') memoClose();
     else if (a === 'alarm') maOpen(); // (1210-318)
     else if (a === 'cfg') maCfgOpen(); // (1210-319)
-    else if (a === 'save') { if (memoStore()) { etcShow('memo'); memoMsg('저장했어요'); } }
+    else if (a === 'save') {
+      // (1210-333) 알람 고르기 창을 열어 둔 채 [저장]을 누르면 그 시각으로 알람도 맞춤 (전엔 [맞추기]를 안 누르면 알람이 안 걸려 울리지 않았음)
+      const pick = !$('#maPick').hidden && maApp(), at = pick ? maPickAt() : 0;
+      if (!memoStore()) return;
+      let say = '저장했어요';
+      if (pick && at > Date.now() + 30000) { maSetAt(at); say = `저장했어요 · 알람 ${maLabel(at)}`; }
+      else if (pick && at) say = '저장했어요 · 알람은 이미 지난 시각이라 맞추지 않았어요';
+      $('#maPick').hidden = true;
+      etcShow('memo'); memoMsg(say);
+    }
     else if (a === 'del' && memo.id) {
       if (!(await appAsk({ title: '이 메모를 지울까요?', text: '지운 메모는 되살릴 수 없어요.', yes: '지우기', no: '그대로 두기', danger: true }))) return;
       maOff(memo.id); // (1210-318) 지운 메모의 알람도 끔
@@ -21490,6 +21499,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ma.m = new Map((Array.isArray(d.list) ? d.list : []).filter(x => x && x.id).map(x => [String(x.id), x]));
     ma.notif = d.notif !== false;
     if (d.cfg && typeof d.cfg === 'object') { ma.cfg = d.cfg; maCfgPaint(); } // (1210-319) 알람 소리 설정
+    if (d.diag && typeof d.diag === 'object') { ma.diag = d.diag; maDiagPaint(); } // (1210-334 · 앱 4.6) 알람 진단
     if (d.sndFail) memoMsg('알람음 고르기 화면을 열 수 없어요');
     if (state.mode === 'etc' && etcView === 'memo') memoPaint();
     if (state.mode === 'etc' && etcView === 'ed') maPaint();
@@ -21573,6 +21583,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     $('#maVol').value = c.vol; $('#maVolV').textContent = c.vol ? c.vol + '%' : '끔';
     const val = { ramp: c.ramp ? '1' : '0', vib: c.vib, dur: String(c.dur), manner: c.manner };
     document.querySelectorAll('#maCfg .ma-seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === val[sg.dataset.mk])));
+    maDiagPaint();
     $('#maCfgSum').textContent = `알람 설정 · ${c.vol ? c.vol + '%' : '소리 끔'} · ${MA_VIB[c.vib] || ''} · ${maDurTxt(c.dur)}`;
   }
   function maCfgOpen() {
@@ -21580,6 +21591,21 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (!$('#maCfg').hidden) { maCfgClose(); return; }
     if (!ma.cfg) ma.cfg = { snd: '', sndName: '', vol: 80, ramp: false, vib: 'long', dur: 60, manner: 'sound' };
     maCfgPaint(); $('#maCfg').hidden = false;
+  }
+  // (1210-334 · 앱 4.6) 알람이 안 울릴 때: 정확한 알람·배터리·알림 상태 + [허용하기] 등 설정 열기 + 휴대폰의 다음 알람 + 알람 기록(맞춤·울림·실패)
+  function maDiagPaint() {
+    const el = $('#maDiag'), tb = $('#maTestB'); if (!el || !tb) return;
+    const g = ma && ma.diag, A = window.__hjApp;
+    if (!g || !A || typeof A.maTest !== 'function') { el.innerHTML = '<p class="ma-note">원인 찾기·시험 알람은 빙구네비 앱 4.6부터 돼요</p>'; tb.hidden = true; return; }
+    tb.hidden = false;
+    const row = (ok, nm, k, fx) => `<div class="ma-dr ${ok ? 'ok' : 'no'}"><i></i><span>${nm}</span>${ok ? '<b>괜찮아요</b>' : `<button type="button" class="btn" data-mfix="${k}">${fx}</button>`}</div>`;
+    const logs = isArr(g.log) ? g.log.slice(-12).reverse() : [];
+    el.innerHTML = row(g.exact !== false, '정확한 시각 알람 허용', 'exact', '허용하기')
+      + row(!!g.batt, '배터리 최적화에서 빠짐', 'batt', '빼기')
+      + row(g.notif !== false, '빙구네비 알림 허용', 'notif', '켜기')
+      + row(g.chan !== 'off', "'메모 알람' 알림 켜짐", 'chan', '켜기')
+      + `<div class="ma-dn">휴대폰의 다음 알람 (시계 알람 포함): <b>${g.next ? esc(maLabel(g.next)) : '없음'}</b></div>`
+      + `<div class="ma-dlog"><b>알람 기록 (최근 것 위)</b>${logs.length ? logs.map(s => `<div>${esc(s)}</div>`).join('') : '<div>아직 없어요</div>'}</div>`;
   }
   function maTryStop() { clearTimeout(maTryT); maTryT = 0; $('#maTryB').textContent = '미리 듣기 5초'; }
   function maCfgClose() { if (maTryT) { try { window.__hjApp.maTry(false); } catch {} maTryStop(); } $('#maCfg').hidden = true; }
@@ -21589,8 +21615,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   $('#maCfg').addEventListener('click', e => {
     const sb = e.target.closest('.ma-seg button');
     if (sb) { const k = sb.parentElement.dataset.mk, v = sb.dataset.v; maCfgPut({ [k]: k === 'ramp' ? v === '1' : k === 'dur' ? +v : v }); return; }
+    const fx = e.target.closest('[data-mfix]'); if (fx) { try { window.__hjApp.maFix(fx.dataset.mfix); } catch {} return; }
     const b = e.target.closest('[data-mc]'); if (!b) return;
     if (b.dataset.mc === 'close') maCfgClose();
+    else if (b.dataset.mc === 'test') { try { window.__hjApp.maTest(); } catch { return; } vcToast('1분 뒤 시험 알람이 울려요. 화면을 끄고 기다려 보세요'); }
     else if (b.dataset.mc === 'snd') { try { window.__hjApp.maSnd(); } catch {} }
     else if (b.dataset.mc === 'try') {
       if (maTryT) { try { window.__hjApp.maTry(false); } catch {} maTryStop(); return; }
