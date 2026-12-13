@@ -7852,7 +7852,7 @@
   //   같은 주소(github.io)를 쓰는 다른 페이지 자료가 섞이지 않게 이 앱이 쓰는 이름만
   //   (1210-344) 메모·전광판(etc) · 로또·연금 내 번호(lo) · 축제(fe) · OTT(ot) · 카카오 안내(kn) · 지도 길찾기(mv) · 즐겨찾기 개수(fav) 등 추가. OCR 비밀번호(ocr.pass)는 일부러 안 넣음
   const BK_OK = /^(bb|brf|bus|cctv|etc|ev|fav|fe|food|hj|jam|kb|kn|lo|mag|map|mj|mv|ord|order|ot|st|ta|ui|usr|wx)(\.|$)/;
-  const BK_NO = /^(cctv\.index\.|ev\.region\.|ev\.hit1\.|hj\.zp\.|hj\.zpIdx$|hj\.zpG$|food\.fac\.|food\.rests$|food\.menus$|hol\.|its\.k$|ta\.node$|ta\.stn$|st\.ri$|jam\.par$|bb\.(kept|sent|lock)$|etc\.kcFx$|order\.odsayN$|order\.bus$|hj\.(resume|err|frz)$|lo\.(ds|ll|pl|sx)$|fe\.c$|mj\.(c|kk|im)$|kb\.(c|po)$|ot\.(c|wks)$)|\.broken$/;
+  const BK_NO = /^(cctv\.index\.|ev\.region\.|ev\.hit1\.|hj\.zp\.|hj\.zpIdx$|hj\.zpG$|food\.fac\.|food\.rests$|food\.menus$|hol\.|its\.k$|ta\.node$|ta\.stn$|st\.ri$|jam\.par$|bb\.(kept|sent|lock)$|etc\.kcFx$|order\.odsayN$|order\.bus$|hj\.(resume|err|frz)$|lo\.(ds|ll|pl|sx)$|fe\.c$|mj\.(c|kk|im|hr|fx)$|kb\.(c|po)$|ot\.(c|wks)$)|\.broken$/;
   const BK_LB = [['ord.favPlaces', '⭐ 네비 즐겨찾기'], ['ord.recentPlaces', '🕘 최근 검색'], ['cctv.stars', '📹 CCTV 즐겨찾기'], ['map.places', '📍 지도 내 장소'], ['wx.favs.v2', '🌤 날씨 즐겨찾기'], ['ev.favs', '⚡ 충전소 즐겨찾기'], ['food.favs', '🍜 휴게소 즐겨찾기'], ['order.list', '📦 오더'], ['etc.memo', '📝 메모'], ['lo.myl', '🎱 로또 내 번호'], ['lo.myp', '🎟 연금복권 내 번호'], ['etc.ledSets', '💡 전광판 저장'], ['etc.rgSlots', '오더순위 저장']];
   const bkKeys = () => { let ks = []; try { ks = Object.keys(localStorage); } catch {} return ks.filter(k => BK_OK.test(k) && !BK_NO.test(k)).sort(); };
   // (1210-344 · 앱 5.4) 앱 쪽 설정: 메모 알람 · 알람 소리 · 오더알림 (웹 저장소에 없어서 앱에 물어봄)
@@ -18854,7 +18854,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-371'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-373'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -21118,7 +21118,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ['mv', '영화 순위', '박스오피스 일별·주간·월별·연도별 (영화진흥위원회)', '#7a5af8'],
     ['lo', '로또/연금복권', '당첨번호 · 빙구도사 추천 번호 · 1등 판매점 · 용지 QR 확인', '#e8a300'],
     ['fe', '축제', '전국 축제 · 진행 중 · 이번 주 · 지도 (한국관광공사)', '#e0457b'],
-    ['mj', '맛집', '내가 저장한 맛집 · 사진 · 가까운 순 · 지도 · 길안내', '#e5484d'],
+    ['mj', '맛집', '내가 저장한 맛집 · 영업시간 · 가까운 순 · 지도 · 길안내', '#e5484d'],
     ['memo', '메모/알람', '메모 · 알람 (요일 반복 · 공휴일 끄기) · 알람 목록', '#e0a526'],
     ['send', '위치 보내기', '카카오톡으로 내 위치 보내기', '#2f7bff'],
     ['mag', '돋보기', '작은 글씨 크게 보기 (뒤 카메라)', '#8e6bd6'],
@@ -21166,7 +21166,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // 🍽 맛집: 네이버 지도 즐겨찾기 공유 폴더 (map.js mjOpen과 같은 주소 · 폰은 네이버 지도 앱으로 바로, 앱이 없으면 웹 목록, 장소명순)
   const ETC_MJ_ID = '8486d909a303456c82f5b713f0c738d7', ETC_MJ_SORT = 'sortOrder=name';
   function etcMj() { // (1210-371) 앱 6.3부터 우리 화면, 그 전이나 크롬이면 예전처럼 네이버 지도
-    if (mzOk()) { mz.v = 'list'; mz.y = 0; mz.k = mz.q = ''; mz.find = false; $('#mzIn').value = ''; etcShow('mj'); return; }
+    if (mzOk()) { mz.v = 'list'; mz.y = 0; mz.k = mz.q = ''; mz.find = mz.o = false; $('#mzIn').value = ''; etcShow('mj'); return; }
     etcMjNv();
   }
   function etcMjNv() {
@@ -23006,11 +23006,13 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
 
   // ---------- (1210-371) 맛집: 내가 네이버 지도에 저장한 공개 폴더를 우리 화면으로 (앱 6.3부터) ----------
   //   목록(이름·주소·좌표·메모) = 네이버 공개 폴더 주소를 앱이 직접 받음 · 전화·종류 = 카카오 장소 검색 · 사진 = 카카오 이미지 검색(블로그 사진)
-  //   네이버 가게 정보(별점·영업시간)는 앱이 받지 못하게 막아 두어서 [네이버에서 보기]로 엶
+  //   (1210-372) 영업시간 = 티맵 장소 자료(mj.hr, 3일마다 새로)
+  //   (1210-373) 틀리거나 없는 곳은 사용자가 GitHub의 matjip.txt에 한 줄씩 적음 (가게 이름 = 매일 11:00~20:30) → 티맵보다 우선, 모든 휴대폰에 같이 나옴
+  //   네이버 가게 정보(별점)는 앱이 받지 못하게 막아 두어서 [네이버에서 보기]로 엶
   //   저장: mj.c 목록 · mj.kk 전화·종류 · mj.im 사진 주소 · mj.pk 내가 고른 대표 사진 (mj.pk만 설정 백업에 들어감)
   const MZ_URL = `https://pages.map.naver.com/save-pages/api/maps-bookmark/v3/shares/${ETC_MJ_ID}/bookmarks?start=0&limit=5000&sort=lastUseTime`;
   const MZ_DAY = 864e5;
-  const mz = { c: store.get('mj.c', null, isObj), kk: store.get('mj.kk', {}, isObj), im: store.get('mj.im', {}, isObj), pk: store.get('mj.pk', {}, isObj), v: 'list', from: 'list', k: '', s: store.str('mj.s', 'near'), q: '', find: false, me: null, busy: false, err: '', d: '', y: 0, sel: '', m: null, ov: new Map(), bad: new Set(), bg: false, pt: 0 };
+  const mz = { c: store.get('mj.c', null, isObj), kk: store.get('mj.kk', {}, isObj), im: store.get('mj.im', {}, isObj), pk: store.get('mj.pk', {}, isObj), hr: store.get('mj.hr', {}, isObj), fx: store.str('mj.fx', ''), o: false, v: 'list', from: 'list', k: '', s: store.str('mj.s', 'near'), q: '', find: false, me: null, busy: false, err: '', d: '', y: 0, sel: '', m: null, ov: new Map(), bad: new Set(), bg: false, pt: 0 };
   const mzOk = () => !!(window.__hjApp && +window.__hjApp.v >= 27);
   const mzSv = (p, w) => `<svg viewBox="0 0 24 24" width="${w || 22}" height="${w || 22}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const MZ_I = {
@@ -23048,15 +23050,120 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     return p.length ? p[p.length - 1].replace(/,/g, '·') : k;
   }
   const mzKm = v => v == null ? '' : v < .995 ? Math.max(10, Math.round(v * 100) * 10) + 'm' : v < 10 ? v.toFixed(1) + 'km' : Math.round(v) + 'km';
+  // ----- 영업시간 -----
+  //   티맵 글 모양: [영업시간]매일 09:30~21:30;매일 브레이크타임 15:00~16:00;매일 라스트오더 21:00;  (요일: 매일 · 평일 · 주말 · 월~토 · 월)
+  //   적혀 있지 않은 요일은 쉬는 날. 요일마다 {g: [[여는 분, 닫는 분]], b: [[쉬는 시간]], l: 마지막 주문} · 자정을 넘기면 1440보다 큼
+  const MZ_D = '월화수목금토일', mzHc = new Map();
+  function mzDays(s) {
+    const o = new Set();
+    for (const p of s.split(/[,·/]/).map(t => t.trim().replace(/요일/g, ''))) {
+      if (/^(매일|연중무휴)$/.test(p)) return [0, 1, 2, 3, 4, 5, 6];
+      if (p === '평일') [0, 1, 2, 3, 4].forEach(d => o.add(d)); else if (p === '주말') { o.add(5); o.add(6); }
+      else { const m = /^([월화수목금토일])(?:\s*[~-]\s*([월화수목금토일]))?$/.exec(p); if (m) { const a = MZ_D.indexOf(m[1]), b = m[2] ? MZ_D.indexOf(m[2]) : a; for (let d = a; ; d = (d + 1) % 7) { o.add(d); if (d === b) break; } } }
+    }
+    return [...o];
+  }
+  function mzHrParse(raw) {
+    const t = /\[영업시간\]([^\[]*)/.exec(raw || ''); if (!t) return null;
+    const D = Array.from({ length: 7 }, () => ({ g: [], b: [], l: null, n: 9 })), mn = s => { const [x, y] = s.split(':').map(Number); return x * 60 + y; }, rest = [];
+    for (const it of t[1].split(';')) {
+      const m = /^\s*(.+?)\s*(브레이크타임|라스트오더)?\s*(\d{1,2}:\d{2})(?:\s*~\s*(\d{1,2}:\d{2}))?\s*$/.exec(it); if (!m) continue;
+      const ds = mzDays(m[1]), s = mn(m[3]); let e = m[4] ? mn(m[4]) : null; if (!ds.length) continue;
+      if (m[2]) { rest.push([m[2], ds, s, e]); continue; }
+      if (e == null) continue; if (e % 60 === 59) e++; if (e <= s) e += 1440;
+      for (const d of ds) { if (ds.length < D[d].n) { D[d].g = []; D[d].n = ds.length; } if (ds.length === D[d].n) D[d].g.push([s, e]); } // 좁게 적은 요일이 우선
+    }
+    if (!D.some(d => d.g.length)) return null;
+    for (const [k, ds, s, e] of rest) for (const d of ds) { const q = D[d]; if (!q.g.length) continue; const up = v => v < q.g[0][0] ? v + 1440 : v; if (k === '라스트오더') q.l = up(s); else if (e != null && !q.b.some(b => b[0] === up(s))) q.b.push([up(s), up(e)]); }
+    return D;
+  }
+  // matjip.txt 한 줄의 시간 글 → 위와 같은 모양. 사람이 적는 여러 말투를 받음
+  //   매일 11:00~20:30 · 11시~20시30분 · 오후 5시~새벽 2시 · 라스트오더 21:00 / 21:00 라스트오더 · 브레이크타임 15:00~16:00 · 일 휴무 · 24시간
+  function mzFxParse(s) {
+    const T = '\\d{1,2}:\\d{2}', all = [0, 1, 2, 3, 4, 5, 6];
+    s = ' ' + s.replace(/매주\s*/g, '').replace(/[～∼〜–—]/g, '~').replace(/\s*~\s*/g, '~').replace(/([월화수목금토일])요일/g, '$1').replace(/24\s*시간(\s*영업)?/g, ' 00:00~24:00 ')
+      .replace(/(\d{1,2})\s*시\s*(\d{1,2})\s*분/g, (_, x, y) => `${x}:${y.padStart(2, '0')}`).replace(/(\d{1,2})\s*시\s*반/g, '$1:30').replace(/(\d{1,2})\s*시(?!간)/g, '$1:00')
+      .replace(/(오후|저녁|밤|낮)\s*(\d{1,2}):/g, (_, w, x) => `${+x < 12 && !(w === '낮' && +x > 9) ? +x + 12 : x}:`).replace(/(오전|아침|새벽)\s*(\d{1,2}):/g, (_, w, x) => `${+x === 12 ? 0 : x}:`)
+      .replace(/(\d{1,2}:\d{2})\s*(?:-|부터)\s*(\d{1,2}:\d{2})/g, '$1~$2').replace(/(\d{1,2}:\d{2})\s*까지/g, '$1')
+      .replace(/브레이크\s*타임|휴식\s*시간|쉬는\s*시간|준비\s*시간/g, '브레이크타임').replace(/라스트\s*오더|마지막\s*주문|주문\s*마감/g, '라스트오더').replace(/정기\s*휴무|쉬는\s*날|쉽니다|쉼/g, '휴무') + ' ';
+    s = s.replace(new RegExp(`브레이크타임\\s*:?\\s*(${T}~${T})`, 'g'), ' <B$1> ').replace(new RegExp(`(${T}~${T})\\s*브레이크타임`, 'g'), ' <B$1> ')
+      .replace(new RegExp(`라스트오더\\s*:?\\s*(${T})(?!~)`, 'g'), ' <L$1> ').replace(new RegExp(`(?<![~\\d])(${T})\\s*라스트오더`, 'g'), ' <L$1> ');
+    const D = all.map(() => ({ g: [], b: [], l: null, n: 9 })), mn = t => { const [x, y] = t.split(':').map(Number); return x > 24 || y > 59 ? NaN : x * 60 + y; }, off = new Set(), rest = []; let cur = all, bad = false, day = false;
+    const left = s.replace(new RegExp(`<([BL])([^>]+)>|(${T})~(${T})|휴무|(?<![가-힣])(연중무휴|매일|평일|주말|[월화수목금토일](?:\\s*[~,·/]?\\s*[월화수목금토일](?=[^가-힣]|[월화수목금토일]|휴무))*)(?=[^가-힣]|휴무)`, 'g'), (m, k, v, t1, t2, dd) => {
+      if (k) rest.push([k, cur, ...v.split('~').map(mn)]);
+      else if (t1) { const x = mn(t1); let y = mn(t2); if (isNaN(x) || isNaN(y)) { bad = true; return ''; } if (y <= x) y += 1440; for (const d of cur) { if (cur.length < D[d].n) { D[d].g = []; D[d].n = cur.length; } if (cur.length === D[d].n) D[d].g.push([x, y]); } }
+      else if (dd) { if (dd !== '연중무휴') { const e = /[~]/.test(dd) || /^(매일|평일|주말)$/.test(dd) ? dd : dd.replace(/[\s,·/]/g, '').split('').join(','); cur = mzDays(e); day = true; if (!cur.length) bad = true; } }
+      else { if (day) cur.forEach(d => off.add(d)); else bad = true; cur = all; day = false; }
+      return '';
+    });
+    if (bad || /[^\s,.·/()|]/.test(left)) return null; // 모르는 글이 남으면 잘못 알아듣지 않게 안 씀
+    off.forEach(d => { D[d].g = []; });
+    if (!D.some(d => d.g.length)) return null;
+    for (const [k, ds, x, y] of rest) { if (isNaN(x) || k === 'B' && isNaN(y)) return null; for (const d of ds) { const q = D[d]; if (!q.g.length) continue; const up = v => v < q.g[0][0] ? v + 1440 : v, e = Math.max(...q.g.map(g => g[1])); if (up(x) >= e) continue; if (k === 'L') q.l = up(x); else q.b.push([up(x), up(y)]); } }
+    return D;
+  }
+  // matjip.txt 전체 → {m: 가게 번호 → 시간, bad: [못 읽은 줄]}. 이름은 똑같은 것 → 앞부분이 같은 것 → 하나뿐인 들어 있는 것 순으로 맞춤
+  let mzFxC = { k: null };
+  function mzFx() {
+    const l = mz.c && isArr(mz.c.l) ? mz.c.l : []; if (mzFxC.k === mz.fx && mzFxC.l === l) return mzFxC;
+    const m = new Map(), bad = [], N = l.map(x => [x.id, mzNorm(x.n)]);
+    String(mz.fx || '').split(/\r?\n/).forEach((s, i) => {
+      s = s.replace(/^﻿/, '').trim(); if (!s || s[0] === '#') return; s = s.replace(/\s+#.*$/, '').replace(/\((?!주)[^)]*\)\s*$/, '');
+      const e = /^([^=]+?)\s*=\s*(.+)$/.exec(s) || /^(.+?)\s+((?:연중무휴|매일|평일|주말|24\s*시간(?:\s|$)|[월화수목금토일](?:요일)?(?=[\s,~·/])|\d{1,2}\s*[:시]).*)$/.exec(s);
+      if (!e) { bad.push(`${i + 1}째 줄 "${s.slice(0, 24)}" 글을 못 읽었어요`); return; }
+      const q = mzNorm(e[1]), a = N.filter(n => n[1] === q), b = a.length ? a : N.filter(n => n[1].startsWith(q)), c = b.length ? b : N.filter(n => n[1].includes(q)), D = mzFxParse(e[2]);
+      if (!l.length) return;
+      if (c.length !== 1) bad.push(`${i + 1}째 줄 "${e[1].slice(0, 20)}" ${c.length ? '이름이 맞는 가게가 여러 곳이에요' : '가게가 맛집 목록에 없어요'}`);
+      else if (!D) bad.push(`${i + 1}째 줄 "${e[1].slice(0, 20)}" 시간을 못 읽었어요`); else m.set(c[0][0], D);
+    });
+    return mzFxC = { k: mz.fx, l, m, bad };
+  }
+  async function mzFxLoad() { // 맛집을 열 때마다 새로 받음 (주소에 시각을 붙여 GitHub에 올린 것이 바로 나오게) · 못 받으면 저장해 둔 것
+    try { const r = await fetch('matjip.txt?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const s = await r.text(); if (/^\s*</.test(s) || s.length > 60000 || s === mz.fx) return; mz.fx = s; store.set('mj.fx', s); mzPaint(); } catch {}
+  }
+  const mzRaw = id => (mz.hr[id] || {}).r || '';
+  const mzHrOf = id => { const f = mzFx().m.get(id); if (f) return f; const r = mzRaw(id); if (!r) return null; if (!mzHc.has(r)) mzHc.set(r, mzHrParse(r)); return mzHc.get(r); };
+  const mzT = v => { const x = v > 1440 ? v - 1440 : v; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
+  const mzNow = () => { const t = new Date(Date.now() + 9 * 3600e3); return [(t.getUTCDay() + 6) % 7, t.getUTCHours() * 60 + t.getUTCMinutes()]; };
+  // 지금 상태: {k: 'on' 영업 중 | 'sn' 곧 닫음·주문 끝 | 'br' 쉬는 시간 | 'cl' 닫힘, t: 앞말, s: 뒷말}
+  function mzSt(D, now) {
+    if (!D) return null;
+    const [dw, t] = now || mzNow(), G = [];
+    for (let k = -1; k <= 8; k++) { const d = D[(dw + k + 7) % 7]; for (const g of d.g) { const o = k * 1440, s = g[0] + o, e = g[1] + o, p = G[G.length - 1], x = { s, e, k, b: d.b.map(b => [b[0] + o, b[1] + o]), l: d.l == null ? null : d.l + o }; if (p && s - p.e <= 1) { p.e = Math.max(p.e, e); p.b.push(...x.b); p.l = x.l; } else G.push(x); } }
+    const c = G.find(g => g.s <= t && t < g.e);
+    const hm = v => mzT(((v % 1440) + 1440) % 1440 || 1440);
+    if (c) {
+      const b = c.b.find(b => b[0] <= t && t < b[1]); if (b) return { k: 'br', t: '쉬는 시간', s: `${hm(b[1])}에 다시 열어요` };
+      if (c.e - t > 1440) return { k: 'on', t: '영업 중', s: '24시간' };
+      if (c.l != null && t >= c.l) return { k: 'sn', t: '주문 끝', s: `${hm(c.e)}에 닫아요` };
+      if (c.e - t <= 60) return { k: 'sn', t: '곧 닫아요', s: `${hm(c.e)}까지` };
+      const nb = c.b.find(b => b[0] > t && b[0] - t <= 60); if (nb) return { k: 'sn', t: '곧 쉬는 시간', s: `${hm(nb[0])}부터` };
+      return { k: 'on', t: '영업 중', s: `${hm(c.e)}까지` };
+    }
+    const n = G.find(g => g.s > t); if (!n) return null;
+    if (n.k === 0) return { k: 'cl', t: '영업 전', s: `${hm(n.s)}에 열어요` };
+    return { k: 'cl', t: D[dw].g.length ? '영업 끝' : '오늘 쉬는 날', s: `${n.k === 1 ? '내일' : MZ_D[(dw + n.k) % 7] + '요일'} ${hm(n.s)}에 열어요` };
+  }
+  const mzOpenK = s => !!s && (s.k === 'on' || s.k === 'sn');
+  const mzStH = x => x.st ? `<span class="mz-hs ${x.st.k}"><b>${x.st.t}</b>${x.st.s}</span>` : '<span class="mz-hs">영업시간 모름</span>';
+  const mzDayT = d => d.g.length ? d.g.map(g => g[1] - g[0] >= 1440 ? '24시간' : mzT(g[0]) + '~' + mzT(g[1])).join(', ') + (d.b.length || d.l != null ? `<small>${[...d.b.map(b => `쉬는 시간 ${mzT(b[0])}~${mzT(b[1])}`), d.l != null ? `마지막 주문 ${mzT(d.l)}` : ''].filter(Boolean).join(' · ')}</small>` : '') : '쉬는 날';
+  function mzWeek(D) { // 같은 시간이 이어지는 요일은 한 줄로 · 오늘이 든 줄은 굵게
+    const [dw] = mzNow(), R = []; D.forEach((d, i) => { const t = mzDayT(d), p = R[R.length - 1]; if (p && p.t === t) p.b = i; else R.push({ a: i, b: i, t }); });
+    return R.map(r => `<div class="${r.a <= dw && dw <= r.b ? 'on' : ''}${r.t === '쉬는 날' ? ' of' : ''}"><i>${r.b - r.a === 6 ? '매일' : r.a === r.b ? MZ_D[r.a] : MZ_D[r.a] + (r.b - r.a === 1 ? '·' : '~') + MZ_D[r.b]}</i><span>${r.t}</span></div>`).join('');
+  }
+  function mzHrCard(x) {
+    const D = mzHrOf(x.id);
+    return `<div class="mz-hb"><div class="mz-hh">${mzSv('<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5.200l3.300 2"/>', 22)}${D ? mzStH(x) : `<span class="mz-hs">${mz.hr[x.id] || !tmOk('poi') ? '영업시간을 찾지 못했어요' : '영업시간 찾는 중…'}</span>`}${x.sid ? '<button data-mz="nv">네이버</button>' : ''}</div>${D ? `<div class="mz-wk">${mzWeek(D)}</div>` : ''}<div class="mz-hn">${D ? (mzFx().m.has(x.id) ? '직접 적은 시간이에요' : '티맵 자료라 다를 수 있어요') + ' · 명절과 공휴일은 네이버에서 확인해 주세요' : '네이버를 누르면 바로 볼 수 있어요'}</div></div>`;
+  }
   function mzAll() {
-    const l = mz.c && isArr(mz.c.l) ? mz.c.l : [], me = mz.me;
-    return l.map(x => { const c = mz.kk[x.id] || {}, k = mzKind(x, c.cat); return { ...x, k, kn: mzKn(x, c.cat, k), tel: c.tel || '', km: me ? kmBetween(me.lat, me.lng, x.lat, x.lng) : null }; });
+    const l = mz.c && isArr(mz.c.l) ? mz.c.l : [], me = mz.me, nw = mzNow();
+    return l.map(x => { const c = mz.kk[x.id] || {}, k = mzKind(x, c.cat); return { ...x, k, st: mzSt(mzHrOf(x.id), nw), kn: mzKn(x, c.cat, k), tel: c.tel || (mz.hr[x.id] || {}).tel || '', km: me ? kmBetween(me.lat, me.lng, x.lat, x.lng) : null }; });
   }
   const mzGet = id => mzAll().find(x => x.id === id);
   const MZ_S = { near: ['가까운 순', (a, b) => (a.km == null ? 0 : a.km - b.km) || a.i - b.i], name: ['이름 순', (a, b) => a.n.localeCompare(b.n, 'ko')], new: ['최근 저장', (a, b) => b.t - a.t] };
   function mzCur(A) {
     const q = mz.q.replace(/\s/g, '').toLowerCase();
-    return A.filter(x => (!mz.k || x.k === mz.k) && (!q || (x.n + x.m + x.a + x.k + x.kn).replace(/\s/g, '').toLowerCase().includes(q))).sort((MZ_S[mz.s] || MZ_S.near)[1]);
+    return A.filter(x => (!mz.o || mzOpenK(x.st)) && (!mz.k || x.k === mz.k) && (!q || (x.n + x.m + x.a + x.k + x.kn).replace(/\s/g, '').toLowerCase().includes(q))).sort((MZ_S[mz.s] || MZ_S.near)[1]);
   }
   // 사진: [큰 사진, 작은 사진] 목록. 내가 고른 것이 맨 앞 · 열리지 않은 것(mz.bad)은 뺌
   function mzPics(id) {
@@ -23067,14 +23174,15 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const mzPh = (x, cls, w) => { const p = mzPics(x.id)[0]; return p ? `<span class="${cls}">${mzImg(p)}</span>` : `<span class="${cls} no">${mzArt(x.k, w || 48)}</span>`; };
   const mzAd = x => { const p = x.a.split(' '); return [p[1], p[2]].filter(Boolean).join(' '); };
   const mzGo = (x, cls, w, t) => `<button class="${cls}" data-mzgo="${esc(x.id)}" aria-label="${esc(x.n)} 길안내">${mzNav(w)}<span>${t || mzKm(x.km) || '안내'}</span></button>`;
-  const mzRow = x => `<div class="mz-li" data-mzd="${esc(x.id)}" role="button" tabindex="0">${mzPh(x, 'mz-ph')}<div class="mz-tx"><b>${esc(x.n)}</b><small><i>${esc(x.kn)}</i>${esc(mzAd(x))}</small>${x.off ? '<small class="mz-off">네이버 지도에서 없어진 곳이에요</small>' : ''}${x.m ? `<span class="mz-me">${mzSv(MZ_I.pen, 13)}<em>${esc(x.m)}</em></span>` : ''}</div>${mzGo(x, 'mz-gb', 22)}</div>`;
+  const mzRow = x => `<div class="mz-li" data-mzd="${esc(x.id)}" role="button" tabindex="0">${mzPh(x, 'mz-ph')}<div class="mz-tx"><b>${esc(x.n)}</b><small><i>${esc(x.kn)}</i>${esc(mzAd(x))}</small>${x.off ? '' : mzStH(x)}${x.off ? '<small class="mz-off">네이버 지도에서 없어진 곳이에요</small>' : ''}${x.m ? `<span class="mz-me">${mzSv(MZ_I.pen, 13)}<em>${esc(x.m)}</em></span>` : ''}</div>${mzGo(x, 'mz-gb', 22)}</div>`;
   function mzChips(A) {
     const n = {}; A.forEach(x => { n[x.k] = (n[x.k] || 0) + 1; });
     if (mz.k && !n[mz.k]) mz.k = '';
-    return ['', ...MZ_K.filter(k => n[k])].map(k => `<button data-mzk="${k}" class="${k === mz.k ? 'on' : ''}">${k || '전체'}<i>${k ? n[k] : A.length}</i></button>`).join('');
+    const op = A.filter(x => mzOpenK(x.st)).length;
+    return (A.some(x => x.st) ? `<button data-mzop class="op${mz.o ? ' on' : ''}">지금 문 연 곳<i>${op}</i></button>` : '') + ['', ...MZ_K.filter(k => n[k])].map(k => `<button data-mzk="${k}" class="${k === mz.k ? 'on' : ''}">${k || '전체'}<i>${k ? n[k] : A.length}</i></button>`).join('');
   }
   function mzPaint() {
-    if (etcView !== 'mj') return;
+    if (etcView !== 'mj') return; mz.sg = mzStSig();
     $('#mzL').hidden = mz.v !== 'list'; $('#mzM').hidden = mz.v !== 'map'; $('#mzD').hidden = mz.v !== 'det';
     if (mz.v === 'map') return mzMapPaint();
     if (mz.v === 'det') return mzDetPaint();
@@ -23082,12 +23190,13 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     $('#mzN').textContent = A.length || '';
     $('#mzFind').classList.toggle('on', mz.find); $('#mzQ').hidden = !mz.find;
     const m = $('#mzMsg'); m.hidden = !mz.err; m.innerHTML = mz.err ? `<span>${A.length ? '새로 받지 못해 저장해 둔 목록이에요' : '맛집을 받지 못했어요'} (${esc(mz.err)})</span><button class="btn" data-mz="re">다시 받기</button>` : '';
+    const fb = mzFx().bad, fm = $('#mzFx'); fm.hidden = !fb.length; fm.innerHTML = fb.length ? '<b>영업시간 파일(matjip.txt)</b>' + fb.map(t => `<br>${esc(t)}`).join('') : '';
     // 맨 위 큰 사진: 가장 가까운 곳 (위치를 모르면 최근에 저장한 곳)
-    const h = q || !L.length ? null : mz.me ? L.reduce((a, b) => b.km < a.km ? b : a) : L.reduce((a, b) => b.t > a.t ? b : a), hp = h && mzPics(h.id)[0];
-    $('#mzHero').innerHTML = h ? `<div class="mz-he${hp ? '' : ' no'}" data-mzd="${esc(h.id)}" role="button" tabindex="0">${hp ? mzImg(hp) : `<span class="mz-ha">${mzArt(h.k, 110)}</span>`}<span class="mz-tg">${mzSv(MZ_I.pin, 17)}${mz.me ? '여기서 가장 가까운 맛집이에요' : '최근에 저장한 맛집이에요'}</span><div class="mz-ht"><b>${esc(h.n)}</b><small>${esc(h.kn)} · ${esc(mzAd(h))}</small>${h.m ? `<small class="mz-hm">${mzSv(MZ_I.pen, 13)}${esc(h.m)}</small>` : ''}</div>${mzGo(h, 'mz-hg', 19)}</div>` : '';
+    const O = L.filter(x => mzOpenK(x.st)), H = O.length ? O : L, h = q || !L.length ? null : mz.me ? H.reduce((a, b) => b.km < a.km ? b : a) : H.reduce((a, b) => b.t > a.t ? b : a), hp = h && mzPics(h.id)[0];
+    $('#mzHero').innerHTML = h ? `<div class="mz-he${hp ? '' : ' no'}" data-mzd="${esc(h.id)}" role="button" tabindex="0">${hp ? mzImg(hp) : `<span class="mz-ha">${mzArt(h.k, 110)}</span>`}<span class="mz-tg">${mzSv(MZ_I.pin, 17)}${mz.me ? O.length ? '지금 문 연 곳 중 가장 가까워요' : '여기서 가장 가까운 맛집이에요' : O.length ? '지금 문 연 맛집이에요' : '최근에 저장한 맛집이에요'}</span><div class="mz-ht"><b>${esc(h.n)}</b>${h.st ? mzStH(h) : ''}<small>${esc(h.kn)} · ${esc(mzAd(h))}</small>${h.m ? `<small class="mz-hm">${mzSv(MZ_I.pen, 13)}${esc(h.m)}</small>` : ''}</div>${mzGo(h, 'mz-hg', 19)}</div>` : '';
     $('#mzChips').innerHTML = A.length ? ch : ''; $('#mzChips').scrollLeft = cx;
     $('#mzSort').innerHTML = A.length ? Object.entries(MZ_S).map(([k, v]) => `<button data-mzs="${k}" class="${k === mz.s ? 'on' : ''}">${v[0]}</button>`).join('') : '';
-    $('#mzList').innerHTML = L.filter(x => x !== h).map(mzRow).join('') || (h ? '' : `<div class="mz-no">${mz.busy && !A.length ? '맛집 받는 중…' : q ? `"${esc(q)}" 맛집이 없어요` : mz.err ? '' : '저장한 맛집이 아직 없어요'}</div>`);
+    $('#mzList').innerHTML = L.filter(x => x !== h).map(mzRow).join('') || (h ? '' : `<div class="mz-no">${mz.busy && !A.length ? '맛집 받는 중…' : q ? `"${esc(q)}" 맛집이 없어요` : mz.o ? '지금 문 연 곳이 없어요' : mz.err ? '' : '저장한 맛집이 아직 없어요'}</div>`);
   }
   const mzPaintSoon = () => { clearTimeout(mz.pt); mz.pt = setTimeout(mzPaint, 350); };
   async function mzLoad(force) {
@@ -23099,7 +23208,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       const l = j.bookmarkList.map((b, i) => ({ i, id: String(b.sid || 'b' + b.bookmarkId), sid: String(b.sid || ''), n: String(b.displayName || b.name || '').trim(), a: String(b.address || ''), m: String(b.memo || '').trim(), mc: String(b.mcid || ''), lat: +b.py, lng: +b.px, t: +b.creationTime || 0, off: b.available === false })).filter(x => x.n && isFinite(x.lat) && x.lat > 30);
       mz.c = { t: Date.now(), l }; store.set('mj.c', mz.c);
       const ids = new Set(l.map(x => x.id)); // 지운 가게 자료는 같이 지움
-      for (const [k, o] of [['kk', mz.kk], ['im', mz.im], ['pk', mz.pk]]) { let n = 0; for (const id of Object.keys(o)) if (!ids.has(id) && l.length) { delete o[id]; n++; } if (n) store.set('mj.' + k, o); }
+      for (const [k, o] of [['kk', mz.kk], ['im', mz.im], ['pk', mz.pk], ['hr', mz.hr]]) { let n = 0; for (const id of Object.keys(o)) if (!ids.has(id) && l.length) { delete o[id]; n++; } if (n) store.set('mj.' + k, o); }
     } catch (er) { mz.err = errTxt(er); }
     finally { mz.busy = false; mzPaint(); }
     mzMore();
@@ -23115,6 +23224,23 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       const o = L.find(o => o.n === a) || L[0]; if (o) return { t: Date.now(), cat: o.d.category_name || '', tel: o.d.phone || '' };
     }
     return { t: Date.now(), cat: '', tel: '' };
+  }
+  // 영업시간(티맵): 1km 안에서 이름으로 찾아 150m 안의 같은 이름만 (지점 이름이 있고 없고만 다른 것은 같은 곳 · 다른 상호가 덧붙은 것은 안 씀)
+  const mzBr = s => mzNorm(String(s).replace(/\[[^\]]*\]/g, '').replace(/주차장$/, '').replace(/^\s*24시/, ''));
+  async function mzHrGet(x) {
+    const H = { headers: { appKey: DEFAULT_TMAP_KEY, Accept: 'application/json' } }, B = 'https://apis.openapi.sk.com/tmap/pois', me = mzBr(x.n), w = x.n.split(' ');
+    const ask = async u => { const { r, j } = await fetchJson(u, H, 9000); if (r.status === 429) { store.set('tm.full.poi', tmDay()); throw new Error('한도'); } if (!r.ok && r.status !== 400) throw new Error('HTTP ' + r.status); return j; };
+    let any = null;
+    for (const q of [...new Set([x.n, w.length > 1 ? w.slice(0, -1).join(' ') : x.n.replace(/^\d+시/, '')])]) {
+      const j = await ask(`${B}?version=1&page=1&count=10&searchKeyword=${encodeURIComponent(q)}&centerLon=${x.lng.toFixed(6)}&centerLat=${x.lat.toFixed(6)}&searchtypCd=R&radius=1&resCoordType=WGS84GEO&reqCoordType=WGS84GEO&multiPoint=N`);
+      const L = ((((j || {}).searchPoiInfo || {}).pois || {}).poi || []).filter(p => { const n = mzBr(p.name), a = n.length < me.length ? n : me, b = a === n ? me : n; return n.length > 1 && +p.radius < .15 && (n === me || b.startsWith(a) && /점$/.test(b)); }).sort((a, b) => /주차장$/.test(a.name) - /주차장$/.test(b.name) || a.radius - b.radius);
+      for (const p of L.slice(0, 2)) {
+        const d = ((await ask(`${B}/${encodeURIComponent(p.id)}?version=1&resCoordType=WGS84GEO`)) || {}).poiDetailInfo || {}, r = String(d.additionalInfo || ''), o = { t: Date.now(), r: mzHrParse(r) ? r : '', tel: String(d.tel || '') };
+        if (o.r) return o; any = any || o;
+      }
+      if (any) return any;
+    }
+    return { t: Date.now(), r: '', tel: '' };
   }
   // 스티커 · 약도 · 링크 그림 · 너무 작거나 길쭉한 것은 뺌
   const MZ_BADIMG = /storep-phinf|simg\.pstatic|dthumb-phinf|cloudfront\.net|pinimg\.com|staticmap|\.gif(\?|$)/i;
@@ -23134,8 +23260,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     try {
       const old = (o, d) => !o || Date.now() - o.t > d * MZ_DAY, jobs = [];
       const A = mzAll().sort(MZ_S.near[1]);
-      for (const x of A) { const i = mz.im[x.id]; if (old(i, i && !i.l.length ? 3 : 30)) jobs.push(async () => { mz.im[x.id] = await mzImGet(x); store.set('mj.im', mz.im); }); const c = mz.kk[x.id]; if (old(c, c && !c.cat ? 3 : 30)) jobs.push(async () => { mz.kk[x.id] = await mzKkGet(x); store.set('mj.kk', mz.kk); }); }
-      let bad = 0; const run = async () => { while (jobs.length && bad < 4) { try { await jobs.shift()(); mzPaintSoon(); } catch { bad++; } } }; // 잇달아 안 되면(인터넷 끊김) 그만 · 다음에 열 때 다시
+      if (tmOk('poi')) for (const x of A) if (old(mz.hr[x.id], 3)) jobs.push(['hr', async () => { mz.hr[x.id] = await mzHrGet(x); store.set('mj.hr', mz.hr); }]); // 영업시간부터
+      for (const x of A) { const i = mz.im[x.id]; if (old(i, i && !i.l.length ? 3 : 30)) jobs.push(['im', async () => { mz.im[x.id] = await mzImGet(x); store.set('mj.im', mz.im); }]); const c = mz.kk[x.id]; if (old(c, c && !c.cat ? 3 : 30)) jobs.push(['kk', async () => { mz.kk[x.id] = await mzKkGet(x); store.set('mj.kk', mz.kk); }]); }
+      const bad = { hr: 0, im: 0, kk: 0 }, run = async () => { while (jobs.length) { const [k, f] = jobs.shift(); if (bad[k] > 2) continue; try { await f(); mzPaintSoon(); } catch { bad[k]++; } } }; // 잇달아 안 되면(인터넷 끊김) 그만 · 다음에 열 때 다시
       if (jobs.length) await Promise.all([run(), run(), run()]);
     } finally { mz.bg = false; }
   }
@@ -23144,7 +23271,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const m = rtMyPos(); if (m) { mz.me = { lat: m.lat, lng: m.lng }; return; }
     if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => set({ lat: p.coords.latitude, lng: p.coords.longitude }), () => {}, { enableHighAccuracy: true, maximumAge: 60000, timeout: 15000 });
   }
-  function mzOpen() { mzMe(); mzPaint(); mzLoad(); }
+  // 시간이 지나 상태가 바뀌면(영업 중 → 곧 닫아요 …) 다시 그림
+  const mzStSig = () => mzAll().map(x => x.st ? x.st.t + x.st.s : '').join('|');
+  setInterval(() => { if (state.mode === 'etc' && etcView === 'mj' && !document.hidden && mz.sg !== undefined && mz.sg !== mzStSig()) mzPaint(); }, 30000);
+  function mzOpen() { mzMe(); mzPaint(); mzLoad(); mzFxLoad(); }
   // 화면 바꾸기: 목록에서 떠날 때 밀어 둔 자리를 기억했다가 돌아오면 그대로
   function mzShow(v, id) {
     if (mz.v === 'list') mz.y = window.scrollY;
@@ -23159,11 +23289,11 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // ----- 자세히 -----
   function mzDetPaint() {
     const x = mzGet(mz.d); if (!x) { mz.v = 'list'; mzPaint(); return; }
-    const P = mzPics(x.id), d = x.t ? new Date(x.t + 9 * 3600e3).toISOString().slice(0, 10).replace(/-0?/g, '.') : '', st = $('#mzD .mz-st'), sx = st && mz.dp === x.id ? st.scrollLeft : 0; mz.dp = x.id;
+    const P = mzPics(x.id), st = $('#mzD .mz-st'), sx = st && mz.dp === x.id ? st.scrollLeft : 0; mz.dp = x.id;
     $('#mzD').innerHTML = `<div class="mz-ga${P.length < 4 ? ' one' : ''}${P.length ? '' : ' no'}">${P.length ? `<span data-mzp="${esc(P[0][0])}">${mzImg(P[0])}</span>${P.length > 3 ? `<div>${P.slice(1, 4).map(p => `<span data-mzp="${esc(p[0])}">${mzImg(p)}</span>`).join('')}</div>` : ''}` : mzArt(x.k, 96)}<button class="mz-ic mz-bk" data-mz="back" aria-label="뒤로">${mzSv(MZ_I.back, 25)}</button></div>`
       + `<div class="mz-sh"><span class="mz-kd">${esc(x.kn)}</span><h2>${esc(x.n)}</h2><p>${x.km != null ? `내 위치에서 ${mzKm(x.km)}` : esc(mzAd(x))}</p>`
-      + (x.m ? `<div class="mz-qt">${mzSv(MZ_I.pen, 22)}<div><small>내가 적은 메모</small><b>${esc(x.m)}</b></div></div>` : '')
-      + `<div class="mz-in"><div>${mzSv(MZ_I.pin, 21)}<span>${esc(x.a)}</span></div>${x.tel ? `<div>${mzSv(MZ_I.tel, 21)}<span>${esc(x.tel)}</span></div>` : ''}${d ? `<div>${mzSv(MZ_I.cal, 21)}<span>${esc(d)} 저장</span></div>` : ''}${x.sid ? `<button data-mz="nv">${mzSv(MZ_I.rev, 21)}<span>네이버에서 보기<small>영업시간 · 별점 · 리뷰 · 메뉴</small></span>${mzSv(MZ_I.next, 19)}</button>` : ''}</div>`
+      + mzHrCard(x) + (x.m ? `<div class="mz-qt">${mzSv(MZ_I.pen, 22)}<div><small>내가 적은 메모</small><b>${esc(x.m)}</b></div></div>` : '')
+      + `<div class="mz-in"><div>${mzSv(MZ_I.pin, 21)}<span>${esc(x.a)}</span></div>${x.tel ? `<div>${mzSv(MZ_I.tel, 21)}<span>${esc(x.tel)}</span></div>` : ''}${x.sid ? `<button data-mz="nv">${mzSv(MZ_I.rev, 21)}<span>네이버에서 보기<small>별점 · 리뷰 · 메뉴 · 영업시간</small></span>${mzSv(MZ_I.next, 19)}</button>` : ''}</div>`
       + (P.length > 1 ? `<div class="mz-sth">사진을 누르면 대표 사진이 돼요</div><div class="mz-st">${((mz.im[x.id] || {}).l || []).filter(p => P.includes(p)).map(p => `<button data-mzr="${esc(p[0])}" class="${p === P[0] ? 'on' : ''}" aria-label="대표 사진으로">${mzImg(p, true)}</button>`).join('')}</div><div class="mz-nt">사진은 블로그에서 찾은 것이라 다른 가게 사진이 섞일 수 있어요</div>` : '')
       + `</div><div class="mz-bar">${x.tel ? `<button class="s" data-mz="tel">${mzSv(MZ_I.tel, 22)}전화</button>` : ''}<button class="s" data-mz="send">${mzSv(MZ_I.send, 22)}보내기</button>${mzGo(x, 'm', 21, '길안내' + (x.km != null ? ' ' + mzKm(x.km) : ''))}</div>`;
     const t = $('#mzD .mz-st'); if (t) t.scrollLeft = sx;
@@ -23212,9 +23342,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     }
     for (const g of G) {
       const x = g.l.find(y => mzPics(y.id)[0]) || g.l[0], n = g.l.length, pic = mzPics(x.id)[0];
-      const lb = n === 1 && !G.some(h => h !== g && Math.abs(h.p.x - g.p.x) < 72 && h.p.y - g.p.y > 0 && h.p.y - g.p.y < 92), key = [x.id, g.l.map(y => y.id).join('.'), g.sel, lb, pic ? pic[1] : ''].join('|');
+      const lb = n === 1 && !G.some(h => h !== g && Math.abs(h.p.x - g.p.x) < 72 && h.p.y - g.p.y > 0 && h.p.y - g.p.y < 92), key = [x.id, g.l.map(y => y.id).join('.'), g.sel, lb, g.l.some(y => !y.st || y.st.k !== 'cl'), pic ? pic[1] : ''].join('|');
       on.add(key); if (mz.ov.has(key)) continue;
-      const el = document.createElement('button'); el.type = 'button'; el.className = 'mz-pin' + (g.sel ? ' on' : ''); el.setAttribute('aria-label', n > 1 ? `맛집 ${n}곳` : x.n);
+      const el = document.createElement('button'); el.type = 'button'; el.className = 'mz-pin' + (g.sel ? ' on' : '') + (g.l.every(y => y.st && y.st.k === 'cl') ? ' cl' : ''); el.setAttribute('aria-label', n > 1 ? `맛집 ${n}곳` : x.n);
       el.innerHTML = `<span class="pp">${pic ? mzImg(pic, true) : `<span class="no">${mzArt(x.k, 26)}</span>`}${n > 1 ? `<b>${n}</b>` : ''}</span>${lb ? `<em>${esc(x.n)}</em>` : ''}`;
       const l = g.l; el.addEventListener('click', ev => { ev.stopPropagation(); mzPinTap(l); });
       const o = new K.CustomOverlay({ map: mz.m, position: new K.LatLng(x.lat, x.lng), content: el, yAnchor: 1, zIndex: g.sel ? 9 : 3, clickable: true }); mz.ov.set(key, o);
@@ -23250,9 +23380,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   $('#mzIn').addEventListener('input', e => { mz.q = e.target.value; mzPaint(); });
   $('#mzBox').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'mzIn') e.target.blur(); });
   $('#mzBox').addEventListener('click', e => {
-    const b = e.target.closest('[data-mzgo],[data-mz],[data-mzk],[data-mzs],[data-mzr],[data-mzp],[data-mzd]'); if (!b) return;
+    const b = e.target.closest('[data-mzgo],[data-mz],[data-mzk],[data-mzs],[data-mzr],[data-mzp],[data-mzop],[data-mzd]'); if (!b) return;
     const d = b.dataset, x = mz.v === 'det' ? mzGet(mz.d) : null;
     if (d.mzgo) { const g = mzGet(d.mzgo); if (g) hjStart({ q: g.n, lat: g.lat, lng: g.lng }); }
+    else if (d.mzop != null) { mz.o = !mz.o; mzPaint(); }
     else if (d.mzk != null) { mz.k = d.mzk; mzPaint(); }
     else if (d.mzs) { mz.s = d.mzs; store.set('mj.s', mz.s); if (mz.s === 'near' && !mz.me) mzMe(); mzPaint(); }
     else if (d.mzr) { if (x) { mz.pk[x.id] = d.mzr; store.set('mj.pk', mz.pk); mzPaint(); vcToast('대표 사진으로 바꿨어요'); } }
