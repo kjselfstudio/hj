@@ -8330,7 +8330,7 @@
     ord.list = ord.list.map((o, i) => [o, i]).sort((a, b) => key(a[0]).localeCompare(key(b[0])) || a[1] - b[1]).map(x => x[0]);
   };
 
-  // ---------- 📷 캡처 글자 읽기: 휴대폰 안에서 (Tesseract 한글). 고객 주소가 외부 AI 서버로 가지 않음 ----------
+  // ---------- 📷 캡처 글자 읽기: 네이버 CLOVA OCR 먼저(ordCvShots, 1210-368 · 사용자가 바꿔 달라고 함) → 안 되면 휴대폰 안에서 PaddleOCR → Tesseract ----------
   // 스크립트 받기: 30초 안에 안 오면 그 받기를 정리하고 오류 (다음 업로드 때 멈춘 받기를 또 기다리지 않고 새로 받게)
   // 정리한 뒤에 늦게 도착해도 window에 남으므로 다음에 바로 씀
   function scriptLoad(src, name, msgLoad, msgNet) {
@@ -8735,37 +8735,76 @@
     finally { P.det.release().catch(() => {}); P.rec.release().catch(() => {}); }
   }
 
+  // (1210-368) 오더 캡처를 네이버 CLOVA OCR로 먼저 읽기 (🔤 OCR 비밀번호를 넣어 둔 휴대폰만 · 사진 1장 = 1건)
+  //   돌려줌: { found: 오더들, rest: 휴대폰 안에서 읽어야 할 사진 번호(0부터), n: 네이버로 오더를 찾은 장 수, note: 알릴 말 }
+  //   출발·도착이 다 있는 오더를 하나도 못 찾은 사진은 rest로 (네이버가 줄을 다르게 나눴을 때를 대비)
+  // 네이버는 [출]·[도] 표시를 괄호 없이 '출 서울 …'처럼 주거나 표시만 한 줄로 줄 수 있어서 괄호를 채움
+  const ordCvFix = t => String(t || '').split(/\r?\n/).map(l => {
+    const m = l.trim().match(/^([출도])(?:\s+(.+))?$/);
+    return m && (!m[2] || ordIsAddr(m[2])) ? `[${m[1]}]${m[2] ? ' ' + m[2] : ''}` : l;
+  }).join('\n')
+    // 날짜와 시각이 두 줄로 나뉜 것은 한 줄로 ('… 2026-12-14 (내일)' + '09:00', '12.15 (화)' + '오전 10:00')
+    .replace(/(^|\n)([^\n]*\d{1,4}\s*[-.\/]\s*\d{1,2}\s*(?:\([^)\n]{1,3}\))?)[ \t]*\n[ \t]*((?:오전|오후)?\s*\d{1,2}\s*[:;：]\s*\d{2})(?=[ \t]*(?:\n|$))/g, '$1$2 $3');
+  async function ordCvShots(files) {
+    const R = { found: [], rest: files.map((_, i) => i), n: 0, note: '' };
+    if (!ocrPass() || cvCnt() >= CV_MAX || navigator.onLine === false) return R;
+    R.rest = [];
+    for (let i = 0; i < files.length; i++) {
+      ordProg('캡처 읽는 중 (네이버)' + shotNo(i, files.length), null);
+      try {
+        if (cvCnt() >= CV_MAX) { R.rest.push(i); continue; }
+        // 아주 긴 스크롤 캡처는 줄이면 글자가 뭉개져서 휴대폰 안에서 읽음 (cvRead가 긴 쪽을 2400으로 줄임)
+        const b = await createImageBitmap(files[i]).catch(() => null), big = b ? Math.max(b.width, b.height) : 0; if (b) b.close();
+        if (!b || 2400 / big < 0.55) { R.rest.push(i); continue; }
+        const r = ordParse(ordCvFix(await cvRead(files[i])));
+        if (r.some(o => o.from && o.to)) { R.found.push(...r); R.n++; } else R.rest.push(i);
+      } catch (e) {
+        console.warn('CLOVA 오더', e);
+        if (e.pass) { store.del('ocr.pass'); R.note = '네이버 글자 읽기 비밀번호가 바뀌어서 휴대폰 안에서 읽었어요. 편의 › OCR에서 새 비밀번호를 넣어 주세요.'; }
+        else R.note = '네이버가 대답하지 않아서 휴대폰 안에서 읽었어요.';
+        // 한 번 안 되면 나머지 사진도 기다리지 않고 휴대폰 안에서
+        for (; i < files.length; i++) R.rest.push(i);
+      }
+    }
+    return R;
+  }
+
   async function ordReadShots(files) {
     if (!files.length || ocrBusy) return;
     ocrBusySet(true);
     ordProg('📂 읽을 준비 중', null);
     try {
+      // (1210-368) 네이버 먼저 → 남은 사진만 아래 휴대폰 안에서 읽기로 (nos: 남은 사진이 처음 올린 것 중 몇 번째였는지)
+      const cv = await ordCvShots(files), nos = cv.rest.map(i => i + 1);
+      files = cv.rest.map(i => files[i]);
       // PaddleOCR → 안 되면(자료를 못 받음·시간 초과 등) 예전 방식 Tesseract
       // 중간 사진에서 안 되면 앞 사진 결과는 그대로 두고, 남은 사진만 Tesseract로 (done = PaddleOCR이 다 읽은 장 수)
       let found = [], done = 0, why = '', failed = [];
-      try { found = await padReadShots(files); done = files.length; }
+      try { if (files.length) { ordProg('📂 읽을 준비 중', null); found = await padReadShots(files); } done = files.length; }
       catch (e) { console.warn('PaddleOCR', e); why = e.message || '새 글자 읽기를 못 씀'; found = e.found || []; done = e.done || 0; }
       if (done < files.length) {
         const rest = files.slice(done);
         try { const t = await tessReadShots(rest, '📂 예전 방식으로 읽는 중', esc(why), done, files.length); found = [...found, ...t.found]; failed = t.failed; }
         catch (e) {
           // 앞 사진을 읽어 둔 게 있으면 그건 살리고, 남은 사진은 못 읽었다고만 알림
-          if (!done) throw e;
+          if (!done && !cv.n) throw e;
           console.warn('Tesseract', e); failed = rest.map((_, i) => done + i + 1);
         }
       }
       // PaddleOCR이 읽은 사진에서 오더를 하나도 못 찾았으면 그 사진들을 Tesseract로 한 번 더 (이때 Tesseract 오류는 '못 찾음'으로)
-      if (!found.length && done) {
+      if (!cv.n && !found.length && done) {
         const t = await tessReadShots(files.slice(0, done), '📂 다른 방식으로 한 번 더 읽는 중', '오더를 못 찾아서 다시 읽어 봐요', 0, files.length)
           .catch(e => { console.warn('Tesseract', e); return { found: [] }; });
         found = t.found;
       }
-      const miss = failed.length ? `<br>⚠ ${failed.join('·')}번째 사진은 읽지 못했어요. 그 사진만 다시 올려 주세요.` : '';
+      const dev = found.length; found = [...cv.found, ...found];
+      const miss = (failed.length ? `<br>⚠ ${failed.map(k => nos[k - 1]).join('·')}번째 사진은 읽지 못했어요. 그 사진만 다시 올려 주세요.` : '') + (cv.note ? '<br>' + cv.note : '');
+      const how = cv.n ? (dev ? ' (네이버 + 휴대폰)' : ' (네이버)') : ' (휴대폰 안에서)'; // 무엇으로 읽었는지
       if (!found.length) { ordMsg('⚠ 캡처에서 출발·도착 주소를 찾지 못했어요. 오더 목록이나 탁송 예약 확정 화면을 캡처했는지 확인하거나 📋 붙여넣기를 써 주세요.' + miss, true); return; }
       // 업로드 버튼을 누를 때 '아니오'(바꾸기)를 골랐으면 지금 오더를 지우고 새로 읽은 것으로 (파일을 읽은 뒤에만 바꿈)
       if (ord.upMode === 'replace') { ord.list = []; ord.more.clear(); ord.busAsk.clear(); ord.slot = -1; ordUiSave(); slotPaint(); }
       const n = ordImport(found);
-      ordMsg((n ? `✅ 오더 ${n}개를 읽었어요. 주소가 틀리게 읽혔으면 칸을 눌러 고쳐 주세요.` : '이미 들어 있는 오더예요.') + miss);
+      ordMsg((n ? `✅ 오더 ${n}개를 읽었어요${how}. 주소가 틀리게 읽혔으면 칸을 눌러 고쳐 주세요.` : '이미 들어 있는 오더예요.') + miss);
     } catch (e) { ordMsg('⚠ ' + esc(e.message || '캡처를 읽지 못했어요'), true); }
     finally { ocrBusySet(false); }
   }
@@ -11478,7 +11517,8 @@
   const hjDarkNow = () => hj.darkSet === 'dark' || hj.darkSet === 'auto' && (() => { const p = hj.fix || hj.pos || hjLastPos(); return !hjSunUp(p.lat, p.lng); })();
   const HJ_DK = { bg: '#121922', water: '#0f2536', land: '#16201b', bld: '#222b36', cas: '#0d1218', mw: '#7a6530', major: '#5a6474', minor: '#3a4350', rail: '#3b3f46', text: '#d3dae4', halo: '#0b1016', bnd: '#4b5563' };
   function hjDarkApply(m, force) {
-    if (!m || !m.getStyle || (m === hj.ml && hj.vs)) return; // 위성사진은 밤에도 그대로
+    if (m && m === hj.ml && hj.vs) { hjVsFx(m); return; } // 위성사진은 '밤에 어둡게'를 켰을 때만 (1210-367)
+    if (!m || !m.getStyle) return;
     // (1210-313) 오픈지도 그림 정보가 아직 없음(불러오는 중) → 이번엔 넘어감. 전에는 오류가 나고 '바꿨음'으로 적혀 밤에도 밝게 남았음
     let st = null; try { st = m.getStyle(); } catch {}
     if (!st || !Array.isArray(st.layers)) return;
@@ -11736,7 +11776,7 @@
   //   (1210-294) 맨 위에 목소리 (기본(카카오) + 휴대폰 목소리들)
   const HJ_QS = [['#hjVoSeg', '목소리 (고르면 바로 들려줘요)', 'wr'], ['', '빙구네비 · 카카오내비 공통'], ['#knSfN', '카메라·주의 구간 안내 횟수 · 일반 도로'], ['#knSfH', '카메라·주의 구간 안내 횟수 · 고속도로'], ['#knDfN', '길안내 말 횟수 · 일반 도로'], ['#knDfH', '길안내 말 횟수 · 고속도로'],
     ['#knExSeg', '알려 줄 것 (누를 때마다 켜고 꺼짐)', 'wr'], ['#hjTollSeg', '통행료 차종 (다음 경로 찾기부터)'],
-    ['', '빙구네비 전용'], ['#hjSrcSeg', '스카이뷰 사진'], ['#hjVsqSeg', '사진 선명도 (브이월드)'], ['#hjSkySeg', '스카이뷰 위 이름 (누를 때마다 켜고 꺼짐)', 'wr'], ['#hjDarkSeg', '🌙 밝기'], ['#hjVolSeg', '🔊 크기'], ['#hjDetSeg', '💬 안내 말'],
+    ['', '빙구네비 전용'], ['#hjSrcSeg', '스카이뷰 사진'], ['#hjVsqSeg', '사진 선명도 (브이월드)'], ['#hjVsFxSeg', '사진 효과 (브이월드 · 누를 때마다 켜고 꺼짐)'], ['#hjSkySeg', '스카이뷰 위 이름 (누를 때마다 켜고 꺼짐)', 'wr'], ['#hjDarkSeg', '🌙 밝기'], ['#hjVolSeg', '🔊 크기'], ['#hjDetSeg', '💬 안내 말'],
     ['#hjSpdSeg', '🚨 단속'], ['#hjCamAtSeg', '📏 안내 시점'], ['#hjOverSeg', '🔴 과속 경고'], ['#hjMobSeg', '📸 이동식'], ['#hjZoneSeg', '⚠ 주의 구간'], ['#hjTrfSeg', '교통상황 (경로선 막힘 색)'], ['#hjFpsSeg', '지도 프레임 (낮을수록 덜 뜨거움)'], ['#hjFastSeg', '🔀 빠른 길']];
   function hjQsHtml() {
     const rows = HJ_QS.map(([id, lab, wr]) => {
@@ -12076,12 +12116,31 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       w.postMessage({ id, u, k: k / 100 });
     });
   }
+  // (1210-367) 사진 효과 (hj.vsFx: 'n' 밤에 어둡게 · 'c' 또렷한 대비, 처음엔 둘 다 끔). 그림판(GPU)이 그릴 때 색만 바꿔서 사진을 다시 받지 않음 · 경로선·이름표는 그대로
+  //   밤에 어둡게는 '밝기' 설정(자동 = 해가 지면 · 늘 밝게 · 늘 어둡게)을 따름. 1분마다 다시 봄 (hjDarkAll)
+  const hjVsFxOn = k => store.str('hj.vsFx', '').includes(k);
+  function hjVsFx(m) {
+    const dk = hjVsFxOn('n') && hjDarkNow(), c = hjVsFxOn('c'), P = { 'raster-brightness-max': !dk ? 1 : c ? 0.64 : 0.55, 'raster-contrast': !c ? 0 : dk ? 0.15 : 0.25 }; // 둘 다면 그늘이 새까매지지 않게 조금 약하게
+    for (const id of ['vwb', 'vw']) { try { if (m.getLayer(id)) for (const k in P) if ((m.getPaintProperty(id, k) ?? (k === 'raster-contrast' ? 0 : 1)) !== P[k]) m.setPaintProperty(id, k, P[k]); } catch {} }
+  }
+  if ($('#hjVsFxSeg')) {
+    const el = $('#hjVsFxSeg'), lp = () => el.querySelectorAll('[data-hjfx]').forEach(b => b.classList.toggle('on', hjVsFxOn(b.dataset.hjfx)));
+    lp();
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-hjfx]'); if (!b) return; const k = b.dataset.hjfx, on = !hjVsFxOn(k);
+      store.set('hj.vsFx', ['n', 'c'].filter(x => x === k ? on : hjVsFxOn(x)).join('')); lp();
+      if (hj.vs && hj.eng === 'ml' && hj.ml) hjVsFx(hj.ml);
+      if (hjSkySrc() === 'kk') vcToast('스카이뷰 사진이 브이월드일 때 바뀌어요');
+      else if (k === 'n' && on && !hjDarkNow()) vcToast(hj.darkSet === 'light' ? "'밝기'가 '늘 밝게'라서 어두워지지 않아요" : "해가 지면 어두워져요. 지금 보려면 '밝기'를 '늘 어둡게'로 바꿔 보세요");
+    });
+  }
   function hjVsPut(m) { // 사진 층을 (다시) 놓음. 밑에 깔린 넓은 사진(vwb)은 그대로라 바꾸는 동안에도 비지 않음
     const [ts, k, z0] = HJ_VSQ[hjVsqE()];
     if (k && !window.maplibregl._hjVw) { window.maplibregl._hjVw = 1; window.maplibregl.addProtocol('hjvw', hjVsTile); }
     if (m.getLayer('vw')) m.removeLayer('vw'); if (m.getSource('vw')) m.removeSource('vw');
     m.addSource('vw', { type: 'raster', tiles: [k ? `hjvw://${Math.round(k * 100)}-${z0}/{z}/{x}/{y}` : HJ_VW], tileSize: ts, minzoom: 6, maxzoom: 19 });
     m.addLayer({ id: 'vw', type: 'raster', source: 'vw', paint: { 'raster-fade-duration': 0 } }, m.getLayer('hjp-case') ? 'hjp-case' : undefined);
+    hjVsFx(m);
   }
   // (1210-366) 휴대폰 메모리가 모자랄 때: 지나간 사진 조각을 모두 비움 (지금 보이는 사진은 그대로). 가장 심한 단계(15)면 이번 안내 동안 사진도 가볍게
   function hjVsTrim() {
@@ -18761,7 +18820,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-366'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-368'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
