@@ -18854,7 +18854,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-373'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-378'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -23009,10 +23009,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   //   (1210-372) 영업시간 = 티맵 장소 자료(mj.hr, 3일마다 새로)
   //   (1210-373) 틀리거나 없는 곳은 사용자가 GitHub의 matjip.txt에 한 줄씩 적음 (가게 이름 = 매일 11:00~20:30) → 티맵보다 우선, 모든 휴대폰에 같이 나옴
   //   네이버 가게 정보(별점)는 앱이 받지 못하게 막아 두어서 [네이버에서 보기]로 엶
-  //   저장: mj.c 목록 · mj.kk 전화·종류 · mj.im 사진 주소 · mj.pk 내가 고른 대표 사진 (mj.pk만 설정 백업에 들어감)
+  //   저장: mj.c 목록 · mj.kk 전화·종류 · mj.im 사진 주소 · mj.pk 내가 고른 대표 사진 · mj.lc GitHub에 올린 상호명 사진 (mj.pk만 설정 백업에 들어감)
   const MZ_URL = `https://pages.map.naver.com/save-pages/api/maps-bookmark/v3/shares/${ETC_MJ_ID}/bookmarks?start=0&limit=5000&sort=lastUseTime`;
   const MZ_DAY = 864e5;
-  const mz = { c: store.get('mj.c', null, isObj), kk: store.get('mj.kk', {}, isObj), im: store.get('mj.im', {}, isObj), pk: store.get('mj.pk', {}, isObj), hr: store.get('mj.hr', {}, isObj), fx: store.str('mj.fx', ''), o: false, v: 'list', from: 'list', k: '', s: store.str('mj.s', 'near'), q: '', find: false, me: null, busy: false, err: '', d: '', y: 0, sel: '', m: null, ov: new Map(), bad: new Set(), bg: false, pt: 0 };
+  const mz = { c: store.get('mj.c', null, isObj), kk: store.get('mj.kk', {}, isObj), im: store.get('mj.im', {}, isObj), pk: store.get('mj.pk', {}, isObj), hr: store.get('mj.hr', {}, isObj), fx: store.str('mj.fx', ''), lc: (o => ({ l: isArr(o.l) ? o.l : [], s: isObj(o.s) ? o.s : {} }))(store.get('mj.lc', {}, isObj)), o: false, v: 'list', from: 'list', k: '', s: store.str('mj.s', 'near'), q: '', find: false, me: null, busy: false, err: '', d: '', y: 0, sel: '', m: null, ov: new Map(), bad: new Set(), bg: false, pt: 0 };
   const mzOk = () => !!(window.__hjApp && +window.__hjApp.v >= 27);
   const mzSv = (p, w) => `<svg viewBox="0 0 24 24" width="${w || 22}" height="${w || 22}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const MZ_I = {
@@ -23153,7 +23153,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   function mzHrCard(x) {
     const D = mzHrOf(x.id);
-    return `<div class="mz-hb"><div class="mz-hh">${mzSv('<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5.200l3.300 2"/>', 22)}${D ? mzStH(x) : `<span class="mz-hs">${mz.hr[x.id] || !tmOk('poi') ? '영업시간을 찾지 못했어요' : '영업시간 찾는 중…'}</span>`}${x.sid ? '<button data-mz="nv">네이버</button>' : ''}</div>${D ? `<div class="mz-wk">${mzWeek(D)}</div>` : ''}<div class="mz-hn">${D ? (mzFx().m.has(x.id) ? '직접 적은 시간이에요' : '티맵 자료라 다를 수 있어요') + ' · 명절과 공휴일은 네이버에서 확인해 주세요' : '네이버를 누르면 바로 볼 수 있어요'}</div></div>`;
+    return `<div class="mz-hb"><div class="mz-hh">${mzSv('<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5.200l3.300 2"/>', 22)}${D ? mzStH(x) : `<span class="mz-hs">${mz.hr[x.id] || !tmOk('poi') ? '영업시간을 찾지 못했어요' : '영업시간 찾는 중…'}</span>`}${x.sid ? '<button data-mz="nv">네이버</button>' : ''}</div>${D ? `<div class="mz-wk">${mzWeek(D)}</div>` : ''}</div>`;
   }
   function mzAll() {
     const l = mz.c && isArr(mz.c.l) ? mz.c.l : [], me = mz.me, nw = mzNow();
@@ -23166,8 +23166,70 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     return A.filter(x => (!mz.o || mzOpenK(x.st)) && (!mz.k || x.k === mz.k) && (!q || (x.n + x.m + x.a + x.k + x.kn).replace(/\s/g, '').toLowerCase().includes(q))).sort((MZ_S[mz.s] || MZ_S.near)[1]);
   }
   // 사진: [큰 사진, 작은 사진] 목록. 내가 고른 것이 맨 앞 · 열리지 않은 것(mz.bad)은 뺌
+  // 메인 사진 차례: GitHub에 올린 상호명 사진 → MZ_PIC(사용자가 골라 준 것) → 검색에서 받은 첫 사진. 휴대폰에서 직접 고른 것(mz.pk)이 있으면 그것이 먼저, 단 그 뒤에 새 상호명 사진이 올라오면 지움
+  // (1210-378) 가게 번호: [큰 사진, 작은 사진, 같이 올린 파일의 지문] · 지문이 같으면 올린 사진과 같은 사진이라 한 번만 보임
+  const MZ_PIC = {
+    1435014302: ['https://blog.kakaocdn.net/dn/qNh4L/dJMcadhSBxw/mpnp9diL89z9XXPEP5icKK/img.jpg', 'https://search3.kakaocdn.net/argon/130x130_85_c/8ADjH4Gwga5', 'c1627530c5'], // 대박돼지: 불판 고기
+    1126997526: ['https://postfiles.pstatic.net/MjAyMTEyMDFfMjQ3/MDAxNjM4MzI2ODUwNTkz.70IB802UQ-tW3MY8U4Veogb0QmXCs5juwuNkWsN3gwEg.jUskOGsu4BIGvMah6HAtd4TGOjcQIDzYpMZVOQHjhI0g.JPEG.medaci/SE-4c6f6068-34d4-4391-8f1d-013c6ee8096b.jpg?type=w966', 'https://search1.kakaocdn.net/argon/130x130_85_c/C89jfb0Hrv', '3744aede1c'], // 철판닭갈비산꼼장어: 밤 간판
+    15960770: ['https://postfiles.pstatic.net/MjAyNDAyMjZfMTk4/MDAxNzA4OTM1MjYyNzA2.wC8ficxz33VhgVpXpw1vbfUmhnzZS6q9ulO1e6gzCLwg.lDXUGaB7cnS_gRP7y8Md5LSpcj0KX7MhC5vOw8knvogg.JPEG/1708935146038.jpg?type=w580', 'https://search3.kakaocdn.net/argon/130x130_85_c/Dv9C9MW8hSK', '9b108658b1'], // 한우원: 생고기
+    1651405306: ['https://postfiles.pstatic.net/MjAyNjEyMDJfMTI3/MDAxNzk2MTg3MTIwMzE0.3v5REQePS7l7Rm-RgDgsuSGhas3luVnB-VzW5GjVAuAg.P3BKhoBIV8-Bnl_CJMOdHDE-KChLXnyjxyfq6p2vKqYg.JPEG/SE-a3a88027-ed33-11f1-961e-c39244683734.jpg?type=w773', 'https://search4.kakaocdn.net/argon/130x130_85_c/Bp92lOi0JNz', 'a9391f7225'], // 신가수산회포차: 방어회
+    1335870024: ['https://postfiles.pstatic.net/MjAyNTA2MDlfMjU5/MDAxNzQ5NDQ2MjY1Mjg4.ej-VuhCv_WsXqJGZ5hzcnPhdJx_Ku-b9zY8Y9mBrVZAg._pFmiIUHMN2dtl5L8PE-USGGAXsp-8lCYwspdtXvGf8g.JPEG/SE-129D0FB2-943D-4DE0-9187-D702CF7BC598.jpg?type=w966', 'https://search1.kakaocdn.net/argon/130x130_85_c/JxMvHUNQc8I', '57db3654e3'], // 24시 서울김밥: 김밥
+    21387703: ['https://img.siksinhot.com/place/1464239756052956.png?c=Y', 'https://search3.kakaocdn.net/argon/130x130_85_c/D1DxlJ6nsAX', '571dbe6fdd'], // 도깨비마을: 김치조림
+    13337955: ['https://blog.kakaocdn.net/dn/bYiHQ3/btrtWusagHO/Wq7sMVuSweOd0BcVuWFqB0/img.jpg', 'https://search1.kakaocdn.net/argon/130x130_85_c/8AnIGQz7CZv', 'a0f73dc25d'], // 화탄매운탕: 매운탕
+    488404039: ['https://postfiles.pstatic.net/MjAyNTA4MTBfMTIg/MDAxNzU0ODMzNjIxNzYx.K-LqB8s7vO3SmdNQZWPb_NB9xxu_zAsf0TJkNOOgtosg.HjpOOB5UJiubw9WAUNoDpiQhljn6WwgkVRgZgYgMuHAg.JPEG/output%EF%BC%BF2905121177.jpg?type=w773', 'https://search2.kakaocdn.net/argon/130x130_85_c/CrG2zbO85w2', '192e45c498'], // 신가소문난연탄구이: 숯불 고기
+    1066011161: ['https://postfiles.pstatic.net/MjAyNjAxMTJfMjk3/MDAxNzY4MjExMDMyOTM4.LGjqnD7XFfmX9oPoZw75Gag_WJb7u8kbss7YkSJb3JAg.mvhI3TXwcDMiNnowWXoXA6bLAQdtirmTppD_RDVvGtIg.JPEG/SE-a9d954a1-7cce-4c70-a4b7-bd476e237756.jpg?type=w580', 'https://search2.kakaocdn.net/argon/130x130_85_c/Hp40UUW7Obs', 'efdb46116f'], // 호프데이: 치킨 샐러드
+    2059234589: ['https://postfiles.pstatic.net/MjAyNjAyMjZfMjc3/MDAxNzcyMDczNjQ2NjE1.VT4XgJjC7SSPEWfA_dQNeeZO7Ohnbln-HjhZr4QFXqYg.MtUC5PUQu5IfZaWbaSR6T2T6FPGsZLxjfElVOVIbW8Yg.JPEG/900%EF%BC%BF20260226%EF%BC%BF112419%EF%BC%BF181.jpg?type=w773', 'https://search4.kakaocdn.net/argon/130x130_85_c/5Hf4ggLqQh6', '304bea6972'], // 낭만포차 오신가: 곱창구이
+    1340555691: ['https://postfiles.pstatic.net/MjAyNDEwMjVfMTg2/MDAxNzI5ODI0NjYxMjQw.qZ6Lvc6vKHC2RGmnwWlkLxNYBiw_Td4Ak_P8d9TG03Ag.tCfaWrI7NgszvurestevQ69z6sL7D9H4foQLZVeQx6og.JPEG/KakaoTalk_20241025_114956508.jpg?type=w580', 'https://search3.kakaocdn.net/argon/130x130_85_c/CSpzVSIH6kE', '3f9c363e61'], // 오늘묵은지생삼겹살: 삼겹살·묵은지 불판
+    30923565: ['https://postfiles.pstatic.net/MjAyNDExMjhfNzQg/MDAxNzMyNzY4MjAwMDgw.6E9Ig_Sn0jzBKNOr9ir8DlrJibvSREwZxGapO9xWHPcg.FhRgcFAib1v3WkSGCNtScEIydbAoexQo75uK6uN7cDMg.JPEG/KakaoTalk_20240919_142831704_07.jpg?type=w580', 'https://search2.kakaocdn.net/argon/130x130_85_c/IilLkOV0CWc', '6115ce32a8'], // 수리비어 신가점: 가게 안
+    11761971: ['https://postfiles.pstatic.net/MjAyMzAzMTNfMjc5/MDAxNjc4NjczMTM2OTA5._I6U6yi-_0TBLTcOeMGaFr3x-TGxTtATARL3OJ-BhaMg.FY-gd5I5K14a8_pOGQa0TjOe34pWJQlU1XCVu8chUEgg.JPEG.we_so/SE-e6b7f6a7-f1f4-4694-82f8-042f0b638228.jpg?type=w580', 'https://search2.kakaocdn.net/argon/130x130_85_c/IeEVm9JGDDc', '02e7a4f447'], // 조마루감자탕 신가점: 뼈해장국
+    1434062284: ['https://postfiles.pstatic.net/MjAyNDExMDNfNjMg/MDAxNzMwNjM1MzAxNDc2.Qm45UydQmPZA3cwG1kNBXe2dV0VanRUYgZM3cTWL1jIg.XWivCacOTNfG78hZDNxs22w4CYKb_fopmf7nTsRHChwg.JPEG/IMG_9486.JPG?type=w580', 'https://search2.kakaocdn.net/argon/130x130_85_c/GYJnQgKlXFx', '8da3338dc1'], // 이화수전통육개장 광주장덕점: 육개장 상차림
+    36029425: ['https://blog.kakaocdn.net/dn/cdI5IY/btrCBpJ1rHW/RSHb6z9ckbgXkoUfGo0Y8k/img.jpg', 'https://search3.kakaocdn.net/argon/130x130_85_c/Ap5RTi9GIBb', 'de704e53a1'], // 해남식당
+    1121061423: ['https://postfiles.pstatic.net/MjAyNDExMDhfOTUg/MDAxNzMxMDI2NTgyODA0.ZHzE6tb8-Km4dq6vpYhZpZqv-aP1iw9r055GWNcThqIg.7eLB465VjXlTaOTsLvMAQV1SWiECSNrgGDKcfLsVUcsg.JPEG/KakaoTalk_20241025_085152253.jpg?type=w580', 'https://search3.kakaocdn.net/argon/130x130_85_c/41jW6UnmKK', 'eb112412ba'], // 월간맥주 신가은총점
+    33472579: ['https://postfiles.pstatic.net/20150826_74/man0472_1440560056939y37YH_JPEG/1.JPG?type=w1', 'https://search3.kakaocdn.net/argon/130x130_85_c/DGDSHvKF6EP', '3a74380ff6'], // 향가산장
+    1042990179: ['https://postfiles.pstatic.net/MjAyNjAyMDNfMTc5/MDAxNzcwMTE2MjI3MTQ3.Pr1Qaj2emwGxaIjX1ZOMQQ7cxSbrFwNv8jsAl2yJ9Ogg.qNeQKhEKKKTSn1fl83YnVAjeJK0uIoUpFazBOmg8bc4g.JPEG/IMG%EF%BC%BF3892.jpg?type=w773', 'https://search2.kakaocdn.net/argon/130x130_85_c/9UlG5sQUmCY', '00620999b4'], // 24시전주명가콩나물국밥 수완점
+    32273777: ['https://blog.kakaocdn.net/dn/bXdHWZ/btsQ3C1qsAV/cHIakrxga3jkkUbVsCrhyk/img.jpg', 'https://search1.kakaocdn.net/argon/130x130_85_c/Lht4Eylu4W8', 'f83f2b2e4e'], // 가마솥토종순대국
+    1342009061: ['https://postfiles.pstatic.net/MjAyNjAyMDFfNTAg/MDAxNzY5OTE3NDIxNDg5.sSSubr3X7IU44XLRCQom279AvGL1snNimn_UgHKXGbwg.k7YSooZBmfdtJOFRfyWWRNykuQjttHuJxHBuOb2hgeAg.JPEG/output%EF%BC%BF3114176854.jpg?type=w386', 'https://search2.kakaocdn.net/argon/130x130_85_c/Ba3h34Uw6PW', '819d4da164'], // 평화숯불쭈꾸미 본점
+    38654331: ['https://postfiles.pstatic.net/MjAyNTA2MDVfMTk0/MDAxNzQ5MTA5MDY2Njg5.CU_zSbhJAzqRGpnHFnU5P4wr4NdR041pPsg1dUYnBz4g.xyZ4dn5Hk3XiSZBufKFzzgygsUJ5ECAh3V6_lCgrmlIg.JPEG/IMG%EF%BC%BF1284.JPG?type=w773', 'https://search3.kakaocdn.net/argon/130x130_85_c/32LIWMWtPUk', '8eabc09d3e'], // 회빈
+    1277985159: ['https://postfiles.pstatic.net/MjAyNjA5MTdfMTg4/MDAxNzg5NTcxODQ2MzI0.Wx2ViM0tR2hC5ifpQxWuIs4aW1PkKzrZBJBhVFgOdoIg.yXFf1LV4u19eOXwD39lXvZ4wo7tTLJrd-_hWc5OwlFYg.JPEG/20260914_194305.jpg?type=w466', 'https://search3.kakaocdn.net/argon/130x130_85_c/KwkGmR5UYRz', '2b06574896'], // 화목쪽갈비
+    35228033: ['https://postfiles.pstatic.net/MjAyNDEyMTNfMjg0/MDAxNzM0MDc0MTc3OTky.TImlrRibPVGJfYoak-sJpkAhiW8Z9NHOwg-3ABM5HDQg.Uj1WH4fRoAf-SxxdNvoHNHxjAy6k4gcSNhKG0b8LMvUg.JPEG/IMG_0455.jpg?type=w773', 'https://search4.kakaocdn.net/argon/130x130_85_c/FbUBEujhh9C', '7bc2710dd9'], // 4번길닭갈비 수완점
+    1027531238: ['https://postfiles.pstatic.net/MjAyNDExMTBfMjEz/MDAxNzMxMjM0NDgxNjQ4.SoQ5yauM126z5lS5TrljJSixFtnEoFF7YMHsBMa7vEEg.mwmrBmsYZvV9o87Sg_WXtM35dP5LLKByifvnRzfcUYsg.JPEG/SE-3B12C418-3B47-4EC4-AD32-9C50BD0F29BF.jpg?type=w966', 'https://search4.kakaocdn.net/argon/130x130_85_c/5VDUC3eziCz', '4dc9647890'], // 송진범항아리보쌈 광주신가점
+  };
+  // 상호명 사진: 저장소의 사진 파일 중 이름이 가게 이름인 것 (예: 맛집사진/대박돼지.jpg · 폴더는 어디든 됨). mz.lc = {l: [[파일 자리, 지문]], s: {가게 번호: 마지막으로 본 지문}}
+  const MZ_TREE = 'https://api.github.com/repos/kjselfstudio/hj/git/trees/HEAD?recursive=1', MZ_NOL = [];
+  let mzLcC = { k: null };
+  function mzLc() { // {m: 가게 번호 → {e: [주소, 주소], s: 지문}, bad: [못 쓴 파일]}
+    const l = mz.c && isArr(mz.c.l) ? mz.c.l : MZ_NOL, k = mz.lc.l; if (mzLcC.k === k && mzLcC.l === l) return mzLcC;
+    const m = new Map(), bad = [], N = l.map(x => [x.id, mzNorm(x.n)]);
+    if (l.length) for (const [p, s] of k) {
+      const w = p.split('/'), f = w.pop().normalize('NFC'), my = w.some(d => d.normalize('NFC').includes('맛집')), b = f.replace(/\.[^.]+$/, ''), q = mzNorm(b.replace(/\s*\(\d+\)\s*$/, '').replace(/_/g, ' ')), no = t => { if (my) bad.push(`${f.slice(0, 30)} ${t}`); };
+      if (q.length < 2) { no('이름이 너무 짧아요'); continue; }
+      const T = [n => n[1] === q, n => n[1].startsWith(q), n => n[1].includes(q)]; let r = 0, c = []; for (; r < 3 && !c.length; r++) c = N.filter(T[r]);
+      if (c.length !== 1) { no(c.length ? '이름이 맞는 가게가 여러 곳이에요' : '가게가 맛집 목록에 없어요'); continue; }
+      if (/\.hei[cf]$/i.test(f)) { no('HEIC 사진은 못 열어요. jpg로 올려 주세요'); continue; }
+      const o = m.get(c[0][0]), g = r + (/\(\d+\)\s*$/.test(b) ? .5 : 0); if (o && o.g <= g) continue;
+      const a = p.split('/').map(encodeURIComponent).join('/') + '?v=' + s; m.set(c[0][0], { e: [a, a], s, g });
+    }
+    return mzLcC = { k, l, m, bad };
+  }
+  function mzLcSync() { // 새로 올린(바뀐) 사진이 있는 가게는 휴대폰에서 골라 둔 것을 지움
+    let n = 0; for (const [id, f] of mzLc().m) if (mz.lc.s[id] !== f.s) { mz.lc.s[id] = f.s; delete mz.pk[id]; n++; }
+    if (n) { store.set('mj.pk', mz.pk); store.set('mj.lc', mz.lc); } return n;
+  }
+  async function mzLcLoad() { // 맛집을 열 때 GitHub 파일 목록을 받음 (1분에 한 번까지) · 못 받으면 저장해 둔 목록
+    if (Date.now() - (mz.lcT || 0) < 60e3) return; mz.lcT = Date.now();
+    try {
+      const { r, j } = await fetchJson(MZ_TREE, {}, 9000); if (!r.ok || !j || !isArr(j.tree)) return;
+      const l = j.tree.filter(f => f && f.type === 'blob' && /\.(jpe?g|png|webp|gif|bmp|avif|hei[cf])$/i.test(f.path)).map(f => [String(f.path), String(f.sha).slice(0, 10)]);
+      let ch = JSON.stringify(l) !== JSON.stringify(mz.lc.l); if (ch) { mz.lc.l = l; store.set('mj.lc', mz.lc); }
+      for (const f of mzLc().m.values()) if (mz.bad.delete(f.e[0])) ch = true; // 아까 안 열린 것도 다시 해 봄
+      if (mzLcSync() || ch) mzPaint();
+    } catch {}
+  }
+  const mzLf = id => { const f = mzLc().m.get(id); return f && !mz.bad.has(f.e[0]) ? f : null; };
+  // 그 가게 사진 전부 (올린 사진 → 받은 순서. 골라 준 사진이 검색에서 빠졌으면 맨 앞에 더함)
+  const mzPl = id => { const l = (mz.im[id] || {}).l || MZ_NOL, f = MZ_PIC[id], g = mzLf(id), a = f && !l.some(p => p[0] === f[0]) ? [f, ...l] : l; return g ? [g.e, ...a.filter(p => !(f && f[2] === g.s && p[0] === f[0]))] : a; };
   function mzPics(id) {
-    const l = ((mz.im[id] || {}).l || []).filter(p => !mz.bad.has(p[0]) || !mz.bad.has(p[1])), k = mz.pk[id], i = l.findIndex(p => p[0] === k);
+    const g = mzLf(id), l = mzPl(id).filter(p => !mz.bad.has(p[0]) || !mz.bad.has(p[1])), k = l.some(p => p[0] === mz.pk[id]) ? mz.pk[id] : g ? g.e[0] : (MZ_PIC[id] || [])[0], i = l.findIndex(p => p[0] === k);
     return i > 0 ? [l[i], ...l.slice(0, i), ...l.slice(i + 1)] : l;
   }
   const mzImg = (p, small) => { const big = !small && !mz.bad.has(p[0]), s = big ? p[0] : p[1]; return `<img src="${esc(s)}" data-mzi="${esc(p[0])}" data-mzt="${esc(p[1])}" alt="" loading="lazy" referrerpolicy="no-referrer">`; };
@@ -23190,13 +23252,13 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     $('#mzN').textContent = A.length || '';
     $('#mzFind').classList.toggle('on', mz.find); $('#mzQ').hidden = !mz.find;
     const m = $('#mzMsg'); m.hidden = !mz.err; m.innerHTML = mz.err ? `<span>${A.length ? '새로 받지 못해 저장해 둔 목록이에요' : '맛집을 받지 못했어요'} (${esc(mz.err)})</span><button class="btn" data-mz="re">다시 받기</button>` : '';
-    const fb = mzFx().bad, fm = $('#mzFx'); fm.hidden = !fb.length; fm.innerHTML = fb.length ? '<b>영업시간 파일(matjip.txt)</b>' + fb.map(t => `<br>${esc(t)}`).join('') : '';
+    const fb = mzFx().bad, pb = mzLc().bad, fm = $('#mzFx'); fm.hidden = !fb.length && !pb.length; fm.innerHTML = [['영업시간 파일(matjip.txt)', fb], ['상호명 사진', pb]].filter(g => g[1].length).map(g => `<b>${g[0]}</b>` + g[1].map(t => `<br>${esc(t)}`).join('')).join('<br>');
     // 맨 위 큰 사진: 가장 가까운 곳 (위치를 모르면 최근에 저장한 곳)
     const O = L.filter(x => mzOpenK(x.st)), H = O.length ? O : L, h = q || !L.length ? null : mz.me ? H.reduce((a, b) => b.km < a.km ? b : a) : H.reduce((a, b) => b.t > a.t ? b : a), hp = h && mzPics(h.id)[0];
     $('#mzHero').innerHTML = h ? `<div class="mz-he${hp ? '' : ' no'}" data-mzd="${esc(h.id)}" role="button" tabindex="0">${hp ? mzImg(hp) : `<span class="mz-ha">${mzArt(h.k, 110)}</span>`}<span class="mz-tg">${mzSv(MZ_I.pin, 17)}${mz.me ? O.length ? '지금 문 연 곳 중 가장 가까워요' : '여기서 가장 가까운 맛집이에요' : O.length ? '지금 문 연 맛집이에요' : '최근에 저장한 맛집이에요'}</span><div class="mz-ht"><b>${esc(h.n)}</b>${h.st ? mzStH(h) : ''}<small>${esc(h.kn)} · ${esc(mzAd(h))}</small>${h.m ? `<small class="mz-hm">${mzSv(MZ_I.pen, 13)}${esc(h.m)}</small>` : ''}</div>${mzGo(h, 'mz-hg', 19)}</div>` : '';
     $('#mzChips').innerHTML = A.length ? ch : ''; $('#mzChips').scrollLeft = cx;
     $('#mzSort').innerHTML = A.length ? Object.entries(MZ_S).map(([k, v]) => `<button data-mzs="${k}" class="${k === mz.s ? 'on' : ''}">${v[0]}</button>`).join('') : '';
-    $('#mzList').innerHTML = L.filter(x => x !== h).map(mzRow).join('') || (h ? '' : `<div class="mz-no">${mz.busy && !A.length ? '맛집 받는 중…' : q ? `"${esc(q)}" 맛집이 없어요` : mz.o ? '지금 문 연 곳이 없어요' : mz.err ? '' : '저장한 맛집이 아직 없어요'}</div>`);
+    $('#mzList').innerHTML = L.map(mzRow).join('') || (h ? '' : `<div class="mz-no">${mz.busy && !A.length ? '맛집 받는 중…' : q ? `"${esc(q)}" 맛집이 없어요` : mz.o ? '지금 문 연 곳이 없어요' : mz.err ? '' : '저장한 맛집이 아직 없어요'}</div>`);
   }
   const mzPaintSoon = () => { clearTimeout(mz.pt); mz.pt = setTimeout(mzPaint, 350); };
   async function mzLoad(force) {
@@ -23206,7 +23268,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       const j = JSON.parse(await appGet(MZ_URL, 20000));
       if (!j || !isArr(j.bookmarkList)) throw new Error('자료가 이상해요');
       const l = j.bookmarkList.map((b, i) => ({ i, id: String(b.sid || 'b' + b.bookmarkId), sid: String(b.sid || ''), n: String(b.displayName || b.name || '').trim(), a: String(b.address || ''), m: String(b.memo || '').trim(), mc: String(b.mcid || ''), lat: +b.py, lng: +b.px, t: +b.creationTime || 0, off: b.available === false })).filter(x => x.n && isFinite(x.lat) && x.lat > 30);
-      mz.c = { t: Date.now(), l }; store.set('mj.c', mz.c);
+      mz.c = { t: Date.now(), l }; store.set('mj.c', mz.c); mzLcSync();
       const ids = new Set(l.map(x => x.id)); // 지운 가게 자료는 같이 지움
       for (const [k, o] of [['kk', mz.kk], ['im', mz.im], ['pk', mz.pk], ['hr', mz.hr]]) { let n = 0; for (const id of Object.keys(o)) if (!ids.has(id) && l.length) { delete o[id]; n++; } if (n) store.set('mj.' + k, o); }
     } catch (er) { mz.err = errTxt(er); }
@@ -23274,7 +23336,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // 시간이 지나 상태가 바뀌면(영업 중 → 곧 닫아요 …) 다시 그림
   const mzStSig = () => mzAll().map(x => x.st ? x.st.t + x.st.s : '').join('|');
   setInterval(() => { if (state.mode === 'etc' && etcView === 'mj' && !document.hidden && mz.sg !== undefined && mz.sg !== mzStSig()) mzPaint(); }, 30000);
-  function mzOpen() { mzMe(); mzPaint(); mzLoad(); mzFxLoad(); }
+  function mzOpen() { mzMe(); mzPaint(); mzLoad(); mzFxLoad(); mzLcLoad(); }
   // 화면 바꾸기: 목록에서 떠날 때 밀어 둔 자리를 기억했다가 돌아오면 그대로
   function mzShow(v, id) {
     if (mz.v === 'list') mz.y = window.scrollY;
@@ -23294,7 +23356,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       + `<div class="mz-sh"><span class="mz-kd">${esc(x.kn)}</span><h2>${esc(x.n)}</h2><p>${x.km != null ? `내 위치에서 ${mzKm(x.km)}` : esc(mzAd(x))}</p>`
       + mzHrCard(x) + (x.m ? `<div class="mz-qt">${mzSv(MZ_I.pen, 22)}<div><small>내가 적은 메모</small><b>${esc(x.m)}</b></div></div>` : '')
       + `<div class="mz-in"><div>${mzSv(MZ_I.pin, 21)}<span>${esc(x.a)}</span></div>${x.tel ? `<div>${mzSv(MZ_I.tel, 21)}<span>${esc(x.tel)}</span></div>` : ''}${x.sid ? `<button data-mz="nv">${mzSv(MZ_I.rev, 21)}<span>네이버에서 보기<small>별점 · 리뷰 · 메뉴 · 영업시간</small></span>${mzSv(MZ_I.next, 19)}</button>` : ''}</div>`
-      + (P.length > 1 ? `<div class="mz-sth">사진을 누르면 대표 사진이 돼요</div><div class="mz-st">${((mz.im[x.id] || {}).l || []).filter(p => P.includes(p)).map(p => `<button data-mzr="${esc(p[0])}" class="${p === P[0] ? 'on' : ''}" aria-label="대표 사진으로">${mzImg(p, true)}</button>`).join('')}</div><div class="mz-nt">사진은 블로그에서 찾은 것이라 다른 가게 사진이 섞일 수 있어요</div>` : '')
+      + (P.length > 1 ? `<div class="mz-sth">사진을 누르면 대표 사진이 돼요</div><div class="mz-st">${mzPl(x.id).filter(p => P.includes(p)).map(p => `<button data-mzr="${esc(p[0])}" class="${p === P[0] ? 'on' : ''}" aria-label="대표 사진으로">${mzImg(p, true)}</button>`).join('')}</div><div class="mz-nt">사진은 블로그에서 찾은 것이라 다른 가게 사진이 섞일 수 있어요</div>` : '')
       + `</div><div class="mz-bar">${x.tel ? `<button class="s" data-mz="tel">${mzSv(MZ_I.tel, 22)}전화</button>` : ''}<button class="s" data-mz="send">${mzSv(MZ_I.send, 22)}보내기</button>${mzGo(x, 'm', 21, '길안내' + (x.km != null ? ' ' + mzKm(x.km) : ''))}</div>`;
     const t = $('#mzD .mz-st'); if (t) t.scrollLeft = sx;
   }
@@ -23394,7 +23456,6 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (d.mz === 'list') mzShow('list');
     else if (d.mz === 're') mzLoad(true);
     else if (d.mz === 'find') { mz.find = !mz.find; if (!mz.find) { mz.q = ''; $('#mzIn').value = ''; } mzPaint(); if (mz.find) $('#mzIn').focus(); }
-    else if (d.mz === 'nmap') etcMjNv();
     else if (d.mz === 'nv' && x) dtLink(`https://m.place.naver.com/place/${encodeURIComponent(x.sid)}/home`);
     else if (d.mz === 'tel' && x) dtLink('tel:' + x.tel.replace(/[^\d+]/g, ''));
     else if (d.mz === 'send' && x) mzSend(x);
