@@ -18854,7 +18854,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-378'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-379'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -23169,8 +23169,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // 메인 사진 차례: GitHub에 올린 상호명 사진 → MZ_PIC(사용자가 골라 준 것) → 검색에서 받은 첫 사진. 휴대폰에서 직접 고른 것(mz.pk)이 있으면 그것이 먼저, 단 그 뒤에 새 상호명 사진이 올라오면 지움
   // (1210-378) 가게 번호: [큰 사진, 작은 사진, 같이 올린 파일의 지문] · 지문이 같으면 올린 사진과 같은 사진이라 한 번만 보임
   const MZ_PIC = {
-    1435014302: ['https://blog.kakaocdn.net/dn/qNh4L/dJMcadhSBxw/mpnp9diL89z9XXPEP5icKK/img.jpg', 'https://search3.kakaocdn.net/argon/130x130_85_c/8ADjH4Gwga5', 'c1627530c5'], // 대박돼지: 불판 고기
-    1126997526: ['https://postfiles.pstatic.net/MjAyMTEyMDFfMjQ3/MDAxNjM4MzI2ODUwNTkz.70IB802UQ-tW3MY8U4Veogb0QmXCs5juwuNkWsN3gwEg.jUskOGsu4BIGvMah6HAtd4TGOjcQIDzYpMZVOQHjhI0g.JPEG.medaci/SE-4c6f6068-34d4-4391-8f1d-013c6ee8096b.jpg?type=w966', 'https://search1.kakaocdn.net/argon/130x130_85_c/C89jfb0Hrv', '3744aede1c'], // 철판닭갈비산꼼장어: 밤 간판
+    1435014302: ['https://mblogthumb-phinf.pstatic.net/MjAyNjA0MjhfMjUx/MDAxNzc3Mzc5Nzk2MjU3.RiViQQhZWT8yFKGjWibmz1FtpkryZRuaxWmx2Ajj4sIg.zMInLXkyu_LY_sIlrUhbYYLhmB4Lj3CrVZVi7J-b5a0g.JPEG/KakaoTalk_20260428_202204375_04.jpg?type=w800', 'https://mblogthumb-phinf.pstatic.net/MjAyNjA0MjhfMjUx/MDAxNzc3Mzc5Nzk2MjU3.RiViQQhZWT8yFKGjWibmz1FtpkryZRuaxWmx2Ajj4sIg.zMInLXkyu_LY_sIlrUhbYYLhmB4Lj3CrVZVi7J-b5a0g.JPEG/KakaoTalk_20260428_202204375_04.jpg?type=w800', 'e3f53636a0'], // 대박돼지: 불판 고기 (신창로 8-6)
+    1126997526: ['https://postfiles.pstatic.net/MjAyMjAzMDNfNiAg/MDAxNjQ2MjgyNDQ1MDIw.Bv6CpPI6-KYXPG06-a7pbjQC-nydt2mYWuphyDF19CUg._ziAXf4ypFtooZo_ivad457HngwG1shmXPSEviwBs7Eg.JPEG.leeheuijin/20220226%EF%BC%BF190614.jpg?type=w580', 'https://search4.kakaocdn.net/argon/130x130_85_c/Hec0WFBpqzP', 'dfca157154'], // 철판닭갈비산꼼장어: 밤 간판 (신창로 8-6)
     15960770: ['https://postfiles.pstatic.net/MjAyNDAyMjZfMTk4/MDAxNzA4OTM1MjYyNzA2.wC8ficxz33VhgVpXpw1vbfUmhnzZS6q9ulO1e6gzCLwg.lDXUGaB7cnS_gRP7y8Md5LSpcj0KX7MhC5vOw8knvogg.JPEG/1708935146038.jpg?type=w580', 'https://search3.kakaocdn.net/argon/130x130_85_c/Dv9C9MW8hSK', '9b108658b1'], // 한우원: 생고기
     1651405306: ['https://postfiles.pstatic.net/MjAyNjEyMDJfMTI3/MDAxNzk2MTg3MTIwMzE0.3v5REQePS7l7Rm-RgDgsuSGhas3luVnB-VzW5GjVAuAg.P3BKhoBIV8-Bnl_CJMOdHDE-KChLXnyjxyfq6p2vKqYg.JPEG/SE-a3a88027-ed33-11f1-961e-c39244683734.jpg?type=w773', 'https://search4.kakaocdn.net/argon/130x130_85_c/Bp92lOi0JNz', 'a9391f7225'], // 신가수산회포차: 방어회
     1335870024: ['https://postfiles.pstatic.net/MjAyNTA2MDlfMjU5/MDAxNzQ5NDQ2MjY1Mjg4.ej-VuhCv_WsXqJGZ5hzcnPhdJx_Ku-b9zY8Y9mBrVZAg._pFmiIUHMN2dtl5L8PE-USGGAXsp-8lCYwspdtXvGf8g.JPEG/SE-129D0FB2-943D-4DE0-9187-D702CF7BC598.jpg?type=w966', 'https://search1.kakaocdn.net/argon/130x130_85_c/JxMvHUNQc8I', '57db3654e3'], // 24시 서울김밥: 김밥
@@ -23183,9 +23183,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     30923565: ['https://postfiles.pstatic.net/MjAyNDExMjhfNzQg/MDAxNzMyNzY4MjAwMDgw.6E9Ig_Sn0jzBKNOr9ir8DlrJibvSREwZxGapO9xWHPcg.FhRgcFAib1v3WkSGCNtScEIydbAoexQo75uK6uN7cDMg.JPEG/KakaoTalk_20240919_142831704_07.jpg?type=w580', 'https://search2.kakaocdn.net/argon/130x130_85_c/IilLkOV0CWc', '6115ce32a8'], // 수리비어 신가점: 가게 안
     11761971: ['https://postfiles.pstatic.net/MjAyMzAzMTNfMjc5/MDAxNjc4NjczMTM2OTA5._I6U6yi-_0TBLTcOeMGaFr3x-TGxTtATARL3OJ-BhaMg.FY-gd5I5K14a8_pOGQa0TjOe34pWJQlU1XCVu8chUEgg.JPEG.we_so/SE-e6b7f6a7-f1f4-4694-82f8-042f0b638228.jpg?type=w580', 'https://search2.kakaocdn.net/argon/130x130_85_c/IeEVm9JGDDc', '02e7a4f447'], // 조마루감자탕 신가점: 뼈해장국
     1434062284: ['https://postfiles.pstatic.net/MjAyNDExMDNfNjMg/MDAxNzMwNjM1MzAxNDc2.Qm45UydQmPZA3cwG1kNBXe2dV0VanRUYgZM3cTWL1jIg.XWivCacOTNfG78hZDNxs22w4CYKb_fopmf7nTsRHChwg.JPEG/IMG_9486.JPG?type=w580', 'https://search2.kakaocdn.net/argon/130x130_85_c/GYJnQgKlXFx', '8da3338dc1'], // 이화수전통육개장 광주장덕점: 육개장 상차림
-    36029425: ['https://blog.kakaocdn.net/dn/cdI5IY/btrCBpJ1rHW/RSHb6z9ckbgXkoUfGo0Y8k/img.jpg', 'https://search3.kakaocdn.net/argon/130x130_85_c/Ap5RTi9GIBb', 'de704e53a1'], // 해남식당
+    36029425: ['https://postfiles.pstatic.net/MjAyNjA5MjZfNDUg/MDAxNzkwNDAzMDUwMzgz.519kJtM8W3kngd4Zdk5pjxVXT5gsG7wDclrPG3zc6iUg.Zk3Z2Q8dnM3wZyjvq7Sg0-Gf9IbN-aXnWKQJkjY5T5gg.JPEG/%ED%95%B4%EB%82%A8%EC%8B%9D%EB%8B%B9.jpeg?type=w773', 'https://search1.kakaocdn.net/argon/130x130_85_c/FZjVUZHqLze', 'e8e8b23ccd'], // 해남식당: 조개해장국
     1121061423: ['https://postfiles.pstatic.net/MjAyNDExMDhfOTUg/MDAxNzMxMDI2NTgyODA0.ZHzE6tb8-Km4dq6vpYhZpZqv-aP1iw9r055GWNcThqIg.7eLB465VjXlTaOTsLvMAQV1SWiECSNrgGDKcfLsVUcsg.JPEG/KakaoTalk_20241025_085152253.jpg?type=w580', 'https://search3.kakaocdn.net/argon/130x130_85_c/41jW6UnmKK', 'eb112412ba'], // 월간맥주 신가은총점
-    33472579: ['https://postfiles.pstatic.net/20150826_74/man0472_1440560056939y37YH_JPEG/1.JPG?type=w1', 'https://search3.kakaocdn.net/argon/130x130_85_c/DGDSHvKF6EP', '3a74380ff6'], // 향가산장
+    33472579: ['https://postfiles.pstatic.net/MjAyNDA2MTNfMTc1/MDAxNzE4MjU1MTcwNTIw.-xml-Y21Z00C-9hn42W-sHt2JnkM1emFrqw0NcUagXkg.1-YZcpIrW9ZuycZ_GeJpG1moZ-mzYban6F_Q3eSkLwUg.JPEG/output_595700466.jpg?type=w773', 'https://search2.kakaocdn.net/argon/130x130_85_c/8IB32QQBtF0', 'bb9f570901'], // 향가산장: 메기찜
     1042990179: ['https://postfiles.pstatic.net/MjAyNjAyMDNfMTc5/MDAxNzcwMTE2MjI3MTQ3.Pr1Qaj2emwGxaIjX1ZOMQQ7cxSbrFwNv8jsAl2yJ9Ogg.qNeQKhEKKKTSn1fl83YnVAjeJK0uIoUpFazBOmg8bc4g.JPEG/IMG%EF%BC%BF3892.jpg?type=w773', 'https://search2.kakaocdn.net/argon/130x130_85_c/9UlG5sQUmCY', '00620999b4'], // 24시전주명가콩나물국밥 수완점
     32273777: ['https://blog.kakaocdn.net/dn/bXdHWZ/btsQ3C1qsAV/cHIakrxga3jkkUbVsCrhyk/img.jpg', 'https://search1.kakaocdn.net/argon/130x130_85_c/Lht4Eylu4W8', 'f83f2b2e4e'], // 가마솥토종순대국
     1342009061: ['https://postfiles.pstatic.net/MjAyNjAyMDFfNTAg/MDAxNzY5OTE3NDIxNDg5.sSSubr3X7IU44XLRCQom279AvGL1snNimn_UgHKXGbwg.k7YSooZBmfdtJOFRfyWWRNykuQjttHuJxHBuOb2hgeAg.JPEG/output%EF%BC%BF3114176854.jpg?type=w386', 'https://search2.kakaocdn.net/argon/130x130_85_c/Ba3h34Uw6PW', '819d4da164'], // 평화숯불쭈꾸미 본점
@@ -23306,26 +23306,36 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   // 스티커 · 약도 · 링크 그림 · 너무 작거나 길쭉한 것은 뺌
   const MZ_BADIMG = /storep-phinf|simg\.pstatic|dthumb-phinf|cloudfront\.net|pinimg\.com|staticmap|\.gif(\?|$)/i;
+  // (1210-379) 이름만 같은 다른 가게 사진이 섞이지 않게: 전화번호(없으면 도로 주소)를 같이 넣어 찾은 글 = 진짜 이 가게 글. 그 글의 사진을 앞에 두고, 다섯 장이 안 될 때만 이름으로 찾은 나머지로 채움
   async function mzImGet(x) {
+    const tel = (mz.kk[x.id] || {}).tel || (mz.hr[x.id] || {}).tel || x.tel || (x.a.match(/[가-힣0-9]+(?:로|길)\s+\d+(?:-\d+)?/) || [''])[0], dk = u => String(u || '').replace(/^https?:\/\/(m\.)?/, '').replace(/[?#].*$/, ''), nm = mzNorm(x.n.replace(/^24시\s*/, '').split(' ')[0]);
     const ct = /순창|전주|목포|여수|순천|나주|담양|화순|장성|함평|영광|서울|인천|수원|대전|부산|대구|울산|제주/.exec(x.a), q = `${x.n} ${ct ? ct[0] : /광주/.test(x.a) ? '광주' : x.a.split(' ')[1] || ''} 맛집`;
     const get = async q => {
       const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/search/image?query=${encodeURIComponent(q)}&size=24`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 10000);
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return ((j && j.documents) || []).filter(d => /^https?:/.test(d.image_url || '') && d.thumbnail_url && !MZ_BADIMG.test(d.image_url) && d.width >= 380 && d.height >= 280 && d.width / d.height < 2.3 && d.height / d.width < 2.3);
     };
-    const l = await get(q); // 적으면 가게 이름만으로 한 번 더
+    const b = await get(q); let l = b;
+    if (tel) {
+      const T = await get(`${x.n} ${tel}`), { r, j } = await fetchJson(`https://dapi.kakao.com/v2/search/blog?query=${encodeURIComponent(`${x.n} ${tel}`)}&size=30`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 10000);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const V = new Set(T.map(d => dk(d.doc_url))); for (const d of (j && j.documents) || []) { const s = mzNorm(String(d.title + d.contents).replace(/<[^>]+>/g, '')); if (s.includes(nm) || s.includes(mzNorm(tel))) V.add(dk(d.url)); }
+      const A = b.filter(d => V.has(dk(d.doc_url))), B = T.filter(d => !A.some(o => o.image_url === d.image_url)), C = [...A, ...B];
+      l = C.length < 5 ? [...C, ...b.filter(d => !C.some(o => o.image_url === d.image_url))] : C;
+    }
     if (l.length < 5) for (const d of await get(x.n)) if (!l.some(o => o.image_url === d.image_url)) l.push(d);
-    return { t: Date.now(), l: l.slice(0, 10).map(d => [d.image_url.replace(/^http:/, 'https:'), d.thumbnail_url.replace(/^http:/, 'https:')]) };
+    return { t: Date.now(), v: 2, l: l.slice(0, 10).map(d => [d.image_url.replace(/^http:/, 'https:'), d.thumbnail_url.replace(/^http:/, 'https:')]) };
   }
   async function mzMore() {
     if (mz.bg || !mz.c) return; mz.bg = true;
     try {
-      const old = (o, d) => !o || Date.now() - o.t > d * MZ_DAY, jobs = [];
+      const old = (o, d) => !o || Date.now() - o.t > d * MZ_DAY, jobs = [], imj = [];
       const A = mzAll().sort(MZ_S.near[1]);
       if (tmOk('poi')) for (const x of A) if (old(mz.hr[x.id], 3)) jobs.push(['hr', async () => { mz.hr[x.id] = await mzHrGet(x); store.set('mj.hr', mz.hr); }]); // 영업시간부터
-      for (const x of A) { const i = mz.im[x.id]; if (old(i, i && !i.l.length ? 3 : 30)) jobs.push(['im', async () => { mz.im[x.id] = await mzImGet(x); store.set('mj.im', mz.im); }]); const c = mz.kk[x.id]; if (old(c, c && !c.cat ? 3 : 30)) jobs.push(['kk', async () => { mz.kk[x.id] = await mzKkGet(x); store.set('mj.kk', mz.kk); }]); }
+      for (const x of A) { const i = mz.im[x.id]; if (old(i, i && !i.l.length ? 3 : 30) || i.v !== 2) imj.push(['im', async () => { mz.im[x.id] = await mzImGet(x); store.set('mj.im', mz.im); }]); const c = mz.kk[x.id]; if (old(c, c && !c.cat ? 3 : 30)) jobs.push(['kk', async () => { mz.kk[x.id] = await mzKkGet(x); store.set('mj.kk', mz.kk); }]); }
       const bad = { hr: 0, im: 0, kk: 0 }, run = async () => { while (jobs.length) { const [k, f] = jobs.shift(); if (bad[k] > 2) continue; try { await f(); mzPaintSoon(); } catch { bad[k]++; } } }; // 잇달아 안 되면(인터넷 끊김) 그만 · 다음에 열 때 다시
       if (jobs.length) await Promise.all([run(), run(), run()]);
+      jobs.push(...imj); if (jobs.length) await Promise.all([run(), run(), run()]); // 사진은 전화번호를 받은 뒤에
     } finally { mz.bg = false; }
   }
   function mzMe() {
