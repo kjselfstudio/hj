@@ -10132,7 +10132,7 @@
       else if (k === 'bb') hjBb();
       else if (k === 'up') { hj.up = !hj.up; store.set('hj.up', hj.up ? '1' : '0'); hjMsg(hj.up ? '⬆ 진행 방향이 위로' : 'N 북쪽이 위로', 1500); hj.follow = true; hjCam(); hjPaint(); }
       else if (k === 'cat') { hj.cat = HJ_CATS[(HJ_CATS.indexOf(hj.cat) + 1) % HJ_CATS.length]; store.set('hj.cat', hj.cat); hj.poiKey = null; if (hj.cat === 'ev') hj.evPollT = 0; if (hj.cat === 'cctv') hjCamsLoad(); hjPaint(); } // ⚡: hjEvAuto가 바로 받음
-      else if (k === 'mapsw') hjMapSwap(hj.sky ? 'ml' : 'sky');
+      else if (k === 'mapsw') hjMapSwap(hjSk() ? 'ml' : 'sky');
       else if (k === 'rvzi' || k === 'rvzo' || k === 'rvn') { // 🧪 확대 화면 로드뷰: 가로 버튼 (－ 넓게 · ↺ 처음 화면(가는 방향 정면)으로 · ＋ 가깝게)
         const bx = hj.el.querySelector('.hj-jvr'), rv = bx && bx._rv; if (!rv) return;
         // ＋/－는 사진 아래쪽(내 앞 도로)을 기준으로: 카카오는 가운데 기준이라, 한 단계마다 사진을 아래로(－는 위로) 기울여 아래쪽이 제자리에 남게.
@@ -11478,7 +11478,7 @@
   const hjDarkNow = () => hj.darkSet === 'dark' || hj.darkSet === 'auto' && (() => { const p = hj.fix || hj.pos || hjLastPos(); return !hjSunUp(p.lat, p.lng); })();
   const HJ_DK = { bg: '#121922', water: '#0f2536', land: '#16201b', bld: '#222b36', cas: '#0d1218', mw: '#7a6530', major: '#5a6474', minor: '#3a4350', rail: '#3b3f46', text: '#d3dae4', halo: '#0b1016', bnd: '#4b5563' };
   function hjDarkApply(m, force) {
-    if (!m || !m.getStyle) return;
+    if (!m || !m.getStyle || (m === hj.ml && hj.vs)) return; // 위성사진은 밤에도 그대로
     // (1210-313) 오픈지도 그림 정보가 아직 없음(불러오는 중) → 이번엔 넘어감. 전에는 오류가 나고 '바꿨음'으로 적혀 밤에도 밝게 남았음
     let st = null; try { st = m.getStyle(); } catch {}
     if (!st || !Array.isArray(st.layers)) return;
@@ -11736,7 +11736,7 @@
   //   (1210-294) 맨 위에 목소리 (기본(카카오) + 휴대폰 목소리들)
   const HJ_QS = [['#hjVoSeg', '목소리 (고르면 바로 들려줘요)', 'wr'], ['', '빙구네비 · 카카오내비 공통'], ['#knSfN', '카메라·주의 구간 안내 횟수 · 일반 도로'], ['#knSfH', '카메라·주의 구간 안내 횟수 · 고속도로'], ['#knDfN', '길안내 말 횟수 · 일반 도로'], ['#knDfH', '길안내 말 횟수 · 고속도로'],
     ['#knExSeg', '알려 줄 것 (누를 때마다 켜고 꺼짐)', 'wr'], ['#hjTollSeg', '통행료 차종 (다음 경로 찾기부터)'],
-    ['', '빙구네비 전용'], ['#hjSkySeg', '스카이뷰 위 이름 (누를 때마다 켜고 꺼짐)', 'wr'], ['#hjDarkSeg', '🌙 밝기'], ['#hjVolSeg', '🔊 크기'], ['#hjDetSeg', '💬 안내 말'],
+    ['', '빙구네비 전용'], ['#hjSrcSeg', '스카이뷰 사진'], ['#hjSkySeg', '스카이뷰 위 이름 (누를 때마다 켜고 꺼짐)', 'wr'], ['#hjDarkSeg', '🌙 밝기'], ['#hjVolSeg', '🔊 크기'], ['#hjDetSeg', '💬 안내 말'],
     ['#hjSpdSeg', '🚨 단속'], ['#hjCamAtSeg', '📏 안내 시점'], ['#hjOverSeg', '🔴 과속 경고'], ['#hjMobSeg', '📸 이동식'], ['#hjZoneSeg', '⚠ 주의 구간'], ['#hjTrfSeg', '교통상황 (경로선 막힘 색)'], ['#hjFpsSeg', '지도 프레임 (낮을수록 덜 뜨거움)'], ['#hjFastSeg', '🔀 빠른 길']];
   function hjQsHtml() {
     const rows = HJ_QS.map(([id, lab, wr]) => {
@@ -11793,10 +11793,10 @@
         m.addImage('lm-' + k, x.getImageData(0, 0, 48, 48), { pixelRatio: 2 });
       }
       const nm = ['coalesce', ['get', 'name:ko'], ['get', 'name']];
-      const lay = (icon, text) => ({ 'icon-image': icon, 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.85, 16, 1.1], 'text-field': text, 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 11, 16, 13.5], 'text-anchor': 'top', 'text-offset': [0, 1.05], 'text-optional': true, 'text-max-width': 8 });
-      const paint = { 'text-color': '#24303d', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 };
-      const before = m.getLayer('hjp-case') ? 'hjp-case' : undefined;
-      m.addLayer({ id: 'lm-sub', type: 'symbol', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 13.5, filter: ['all', ['==', ['get', 'class'], 'railway'], ['==', ['get', 'subclass'], 'subway']],
+      const lay = (icon, text) => ({ 'icon-image': icon, 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.85, 16, 1.1], 'text-field': text, 'text-font': [m === hj.ml && hj.vs ? 'Noto Sans Bold' : 'Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 11, 16, 13.5], 'text-anchor': 'top', 'text-offset': [0, 1.05], 'text-optional': true, 'text-max-width': 8 });
+      const vs = m === hj.ml && hj.vs, paint = vs ? { 'text-color': '#ffffff', 'text-halo-color': '#000000', 'text-halo-width': 1.4 } : { 'text-color': '#24303d', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 };
+      const before = vs ? 'skx-rd' : m.getLayer('hjp-case') ? 'hjp-case' : undefined; // 스카이뷰는 이름표가 경로선 위 (카카오 스카이뷰처럼)
+      if (!vs) m.addLayer({ id: 'lm-sub', type: 'symbol', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 13.5, filter: ['all', ['==', ['get', 'class'], 'railway'], ['==', ['get', 'subclass'], 'subway']],
         layout: lay('lm-sub', ['case', ['in', '역', nm], nm, ['concat', nm, '역']]), paint }, before);
       m.addSource('lm', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       for (const [id, z, ks] of LM_LAY)
@@ -11807,11 +11807,11 @@
         const src = m.getSource('lm'); if (src) src.setData({ type: 'FeatureCollection', features: fs });
       }, () => {});
       // 🏷 카카오 분류 이름표 (가까이 볼 때만 · 주요시설보다 작게)
-      for (const k in LMK) {
+      for (const k in SKY_LMK) {
         if (m.hasImage('lk-' + k)) continue;
         const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d');
-        x.beginPath(); x.arc(20, 20, 17, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 3; x.strokeStyle = LMK[k][1]; x.stroke();
-        x.font = '19px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(LMK[k][0], 20, 22);
+        x.beginPath(); x.arc(20, 20, 17, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 3; x.strokeStyle = SKY_LMK[k][1]; x.stroke();
+        x.font = '19px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(SKY_LMK[k][0], 20, 22);
         m.addImage('lk-' + k, x.getImageData(0, 0, 40, 40), { pixelRatio: 2 });
       }
       for (const co in HJ_OIL) { // ⛽ 주유소는 휴게소 목록처럼 가로로 긴 흰 상자에 로고를 크게 (원 안에 넣으면 작아서 안 보임 · 알뜰은 글자)
@@ -11831,7 +11831,7 @@
       }
       m.addSource('lmk', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       m.addLayer({ id: 'lmk', type: 'symbol', source: 'lmk', minzoom: LMK_Z,
-        layout: { ...lay(['get', 'ic'], ['get', 'n']), 'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.8, 18, 1], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 10.5, 18, 12.5], 'symbol-sort-key': ['get', 'o'] }, paint }, before);
+        layout: { ...lay(['get', 'ic'], ['get', 'n']), 'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.8, 18, 1], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 10.5, 18, 12.5], 'symbol-sort-key': ['get', 'o'] }, paint }, vs ? 'lm-3' : before);
       lmkPaint(); hjLmApply(); hjLmZoom();
     } catch {}
   }
@@ -11846,6 +11846,7 @@
     try {
       for (const [id, , ks] of LM_LAY) if (m.getLayer(id)) m.setFilter(id, ['in', ['get', 'k'], ['literal', ks.filter(k => !offK.includes(k))]]);
       if (m.getLayer('lm-sub')) m.setLayoutProperty('lm-sub', 'visibility', hjLmOff.has('sub') ? 'none' : 'visible');
+      for (const id of hj.vs ? ['lmk', ...LM_LAY.map(x => x[0])] : []) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', hjSkyOff.has('lm') ? 'none' : 'visible'); // 스카이뷰 위 이름표 끔
       if (m.getLayer('lmk')) m.setFilter('lmk', ['!', ['in', ['get', 'c'], ['literal', offK]]]);
     } catch {}
   }
@@ -11871,7 +11872,7 @@
     const m = hj.ml, src = m && m.getSource && m.getSource('lmk'); if (!src) return;
     const fs = [], seen = new Set(), L = window.LM_DATA ? (window.LM_DATA.rows || '').split(';').map(r => r.split('|')).filter(a => a.length >= 4).map(a => [a[2] / 1e5, a[3] / 1e5]) : [];
     for (const c of lmk.cells.values()) for (const f of c.fs || []) {
-      if (seen.has(f.id)) continue; seen.add(f.id);
+      if (seen.has(f.id) || (f.c === 'SW8' && !hj.vs)) continue; seen.add(f.id); // 지하철역: 오픈지도는 지도 자료에 있음
       if (L.some(p => Math.abs(p[0] - f.lat) < 0.0012 && Math.abs(p[1] - f.lng) < 0.0015 && kmBetween(p[0], p[1], f.lat, f.lng) < 0.12)) continue; // 주요시설과 겹침
       fs.push({ type: 'Feature', properties: { ic: f.ic, n: f.n, o: f.o, c: f.c || '' }, geometry: { type: 'Point', coordinates: [f.lng, f.lat] } });
     }
@@ -11881,7 +11882,7 @@
     const m = hj.ml, sk = hj.on && hj.eng === 'kk' && hj.sky && hj.map; // 🛰 스카이뷰도 같은 칸 자료를 씀 (카카오 지도 단계 5 = 줌 15쯤)
     if (!sk && (!hj.on || hj.eng !== 'ml' || !m || !m.getSource || !m.getSource('lmk'))) return;
     if ((sk ? hj.map.getLevel() - hjKkE() > 5 : m.getZoom() < LMK_Z - 0.3) || hjNowV() > 80) return;
-    if (sk && hjSkyOff.has('lm')) return;
+    if (hjSk() && hjSkyOff.has('lm')) return;
     const c = sk ? (q => ({ lat: q.getLat(), lng: q.getLng() }))(hj.map.getCenter()) : m.getCenter(), cy = Math.floor(c.lat / LMK_C), cx = Math.floor(c.lng / LMK_C), now = Date.now();
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { // 가운데 칸 + 둘레 8칸 (가까운 칸부터)
       const k = (cy + i) + ',' + (cx + j), o = lmk.cells.get(k);
@@ -11894,7 +11895,7 @@
   async function lmkCell(k, y, x) {
     const H = { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, rect = `${(x * LMK_C).toFixed(4)},${(y * LMK_C).toFixed(4)},${((x + 1) * LMK_C).toFixed(4)},${((y + 1) * LMK_C).toFixed(4)}`, fs = [];
     let bad = false;
-    for (const code of hj.sky ? [...Object.keys(LMK), 'SW8'] : Object.keys(LMK)) { // 🚇 지하철역: 새 지도는 지도 자료에 있어서 스카이뷰만 카카오에 물음
+    for (const code of hjSk() ? [...Object.keys(LMK), 'SW8'] : Object.keys(LMK)) { // 🚇 지하철역: 새 지도는 지도 자료에 있어서 스카이뷰만 카카오에 물음
       try {
         const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/local/search/category.json?category_group_code=${code}&rect=${rect}&size=15`, H, 8000);
         if (!r.ok) { bad = true; continue; }
@@ -11912,7 +11913,7 @@
       } catch { bad = true; }
     }
     lmk.cells.set(k, { t: bad && !fs.length ? Date.now() - 864e5 + 300000 : Date.now(), busy: false, fs }); // 못 받았으면 5분 뒤 다시
-    if (hj.on) { lmkPaint(); if (hj.sky) hjSkyLbl(true); }
+    if (hj.on) { lmkPaint(); if (hjSk()) hjSkyLbl(true); }
   }
   // ---------- 🛰 스카이뷰 위 이름표 (위성사진엔 이름이 없으니 빙구네비가 고른 것만 얹음) ----------
   //   🏷 주요시설·카카오 분류 이름표(설정 '🏷 지도 이름표'에서 켠 종류만 · 🚇 지하철역 포함) · ⭐ 즐겨찾기 · 🛣 경로 앞쪽 도로 이름 + 지금 달리는 도로 이름(차 아래)
@@ -11924,7 +11925,7 @@
     el.addEventListener('click', e => {
       const b = e.target.closest('[data-hjsky]'); if (!b) return;
       const k = b.dataset.hjsky; if (hjSkyOff.has(k)) hjSkyOff.delete(k); else hjSkyOff.add(k);
-      store.set('hj.skyOff', [...hjSkyOff].join(',')); lp(); if (hj.sky) hjSkyLbl(true);
+      store.set('hj.skyOff', [...hjSkyOff].join(',')); lp(); hjLmApply(); if (hjSk()) hjSkyLbl(true);
     });
   }
   const SKY_LMK = { ...LMK, SW8: ['🚇', '#3c4043', 0] };
@@ -11948,7 +11949,30 @@
     }
     return out;
   }
+  // 지금 달리는 도로 이름 (차 아래): 카카오가 지금 자리라고 주는 이름(rn)을 먼저, 비었거나 예전 앱이면 경로 자료에서 (1210-309 · 설정 '차 아래 도로 이름')
+  function hjRdNow(r) {
+    const knp = hj.knNav ? hjKnP() : null, krn = knp && typeof knp.rn === 'string' ? knp.rn : '';
+    return r && !hj.picking && !(hj.pos && hj.pos.off) && !hjSkyOff.has('now') ? krn || hjRdName(r, hjSv()) : '';
+  }
+  // 경로 앞쪽 도로 이름: 이름이 바뀌는 곳마다 (200m 넘는 도로만)
+  function hjRdItems(r, nm) {
+    const out = []; let prev = '';
+    for (const g of r.rdn) {
+      const gn = g.name; if (!gn || gn === prev) { prev = gn || prev; continue; } prev = gn;
+      let e = g.b; for (const h of r.rdn) if (h.a >= g.b && h.name === gn && h.a === e) e = h.b; // 같은 이름 이어지면 붙여서
+      const s0 = r.cum[g.a], L = r.cum[e] - s0; if (L < 200 || s0 + L < hj.s || (gn === nm && s0 <= hj.s + 30)) continue;
+      const s = Math.max(s0 + Math.min(60, L / 2), Math.min(s0 + L - 30, hj.s + 120)), p = hjAtSm(r, s);
+      out.push({ id: 'r:' + gn + ':' + g.a, n: gn, lat: p.lat, lng: p.lng, s, pr: 0.5, cls: 'rd' });
+    }
+    return out;
+  }
+  function hjRdNowPaint(b, nm, y) { // 차 아래 · 화면에 고정
+    let rn = b.querySelector('.hj-rdnow'); if (!rn) { rn = document.createElement('div'); rn.className = 'hj-rdnow'; b.appendChild(rn); }
+    rn.hidden = !nm || !hj.follow; if (rn.textContent !== nm) rn.textContent = nm || '';
+    const t = (y + 26) + 'px'; if (rn.style.top !== t) rn.style.top = t;
+  }
   function hjSkyLbl(now) {
+    if (hj.vs) return hjVsLbl(now);
     if (!hj.on || !hj.sky || hj.eng !== 'kk' || !hj.map || !hj.kkr || !window.kakao) return;
     if (!now && Date.now() - (hj.slT || 0) < 900) return; hj.slT = Date.now();
     const K = window.kakao.maps, lv = hj.map.getLevel() - hjKkE(), A = hjKkAnc(), D = hj.kkr.clientWidth, cur = hj.sl || (hj.sl = new Map()); // lv: 보이는 넓이 기준 단계 (가벼운 판은 카카오 단계가 하나 넓음)
@@ -11957,19 +11981,8 @@
     const items = hj.picking && lv > 5 ? [] : hjSkyItems(lv); // 경로 고르기: 출발·목적지·경로만 (가까이 확대했을 때만 이름표)
     // 🛣 경로 앞쪽 도로 이름: 이름이 바뀌는 곳마다 (200m 넘는 도로만) 시작에서 60m 들어간 자리
     const r = hj.r;
-    // (1210-309 · 앱 3.4) 카카오가 지금 자리라고 주는 도로 이름(rn)을 먼저, 비었거나 예전 앱이면 경로 자료에서 찾은 이름
-    const knp = hj.knNav ? hjKnP() : null, krn = knp && typeof knp.rn === 'string' ? knp.rn : '';
-    const nm = r && !hj.picking && !(hj.pos && hj.pos.off) && !hjSkyOff.has('now') ? krn || hjRdName(r, hjSv()) : ''; // (1210-309) 차 아래 이름은 따로 켜고 끔 ('now') // 지금 달리는 도로 (차 아래에 따로 · 경로 위에는 안 씀)
-    if (r && r.rdn && !hjSkyOff.has('road') && !hj.picking && lv <= 7) {
-      let prev = '';
-      for (const g of r.rdn) {
-        const gn = g.name; if (!gn || gn === prev) { prev = gn || prev; continue; } prev = gn;
-        let e = g.b; for (const h of r.rdn) if (h.a >= g.b && h.name === gn && h.a === e) e = h.b; // 같은 이름 이어지면 붙여서
-        const s0 = r.cum[g.a], L = r.cum[e] - s0; if (L < 200 || s0 + L < hj.s || (gn === nm && s0 <= hj.s + 30)) continue;
-        const s = Math.max(s0 + Math.min(60, L / 2), Math.min(s0 + L - 30, hj.s + 120)), p = hjAtSm(r, s);
-        items.push({ id: 'r:' + gn + ':' + g.a, n: gn, lat: p.lat, lng: p.lng, pr: 0.5, cls: 'rd' });
-      }
-    }
+    const nm = hjRdNow(r);
+    if (r && r.rdn && !hjSkyOff.has('road') && !hj.picking && lv <= 7) items.push(...hjRdItems(r, nm));
     // 화면 안 + 겹침 빼기 (중요한 것부터, 내 차 둘레 비움)
     const cp = hj.dp || hj.pos, S = hj.follow && !hj.picking ? { x: W / 2, y: H / 2 + (hj.up ? H * hjCarK() : 0) } : cp ? scr(cp.lat, cp.lng) : { x: -999, y: -999 }; // 내 차가 실제로 있는 자리
     const taken = [{ x0: S.x - 30, x1: S.x + 30, y0: S.y - 30, y1: S.y + 46 }], keep = new Map();
@@ -11992,11 +12005,9 @@
       cur.set(id, new K.CustomOverlay({ map: hj.map, position: new K.LatLng(it.lat, it.lng), content: e, xAnchor: 0.5, yAnchor: 0.5, zIndex: it.cls === 'fav' ? 5 : 2, clickable: false }));
     }
     // 지금 달리는 도로 이름 (차 아래 · 화면에 고정)
-    let rn = b.querySelector('.hj-rdnow'); if (!rn) { rn = document.createElement('div'); rn.className = 'hj-rdnow'; b.appendChild(rn); }
-    rn.hidden = !nm || !hj.follow; if (rn.textContent !== nm) rn.textContent = nm || '';
-    rn.style.top = (S.y + 26) + 'px';
+    hjRdNowPaint(b, nm, S.y);
   }
-  function hjSkyLblClear() { if (hj.sl) { for (const ov of hj.sl.values()) ov.setMap(null); hj.sl.clear(); } const rn = hj.el && hj.el.querySelector('.hj-rdnow'); if (rn) rn.hidden = true; }
+  function hjSkyLblClear() { try { for (const id of ['skx', 'skw']) { const s = hj.vs && hj.ml && hj.ml.getSource(id); if (s) s.setData({ type: 'FeatureCollection', features: [] }); } } catch {} hj.vsK = hj.vsAk = ''; hj.vsRd = null; if (hj.sl) { for (const ov of hj.sl.values()) ov.setMap(null); hj.sl.clear(); } const rn = hj.el && hj.el.querySelector('.hj-rdnow'); if (rn) rn.hidden = true; }
   // 경로 고르기 화면: 주요시설·지하철역 이름표는 가까이(줌 15 넘게) 확대했을 때만 (출발·목적지·경로만 보이게)
   function hjLmZoom() {
     const m = hj.ml; if (!m || !m.getLayer) return;
@@ -12010,14 +12021,90 @@
     if (Date.now() - (hj.attTap || 0) < 5000) return;
     a.classList.remove('maplibregl-compact-show'); a.removeAttribute('open');
   }
+  // ---------- (1210-363) 🛰 스카이뷰 = 오픈지도 엔진 + 브이월드 위성사진 (hj.vs) ----------
+  //   카카오 스카이뷰(hj.sky)는 큰 판을 CSS로 돌리고 키워서 폰이 가끔 화면 전체를 깜빡임 → 화면 크기 한 장(WebGL)에 사진·경로·이름표를 같이 그림
+  //   사진: 국토지리정보원 (카카오와 같은 원본) · 19단계까지 · 20은 없음. 축척·차 자리·모양은 카카오 스카이뷰와 같게
+  //   밑에 두 단계 넓은 사진을 한 겹 깔아서, 가장자리 새 사진이 오기 전에도 어두운 바탕 대신 흐린 사진이 보임
+  const HJ_VW = 'https://xdworld.vworld.kr/2d/Satellite/service/{z}/{x}/{y}.jpeg';
+  const hjSk = () => !!(hj.sky || hj.vs); // 지금 지도가 스카이뷰인지 (카카오 판이든 브이월드든)
+  const hjVsStyle = () => ({ version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#2b332b' } }] });
+  // 카카오 단계(소수) → 지도 줌: 1단계 = 화면 1px에 0.25m
+  const hjVsZ = (lv, lat) => Math.log2(78271.517 * Math.cos(lat * Math.PI / 180) * 8) - lv;
+  async function hjVsProbe(c) { // 사진 서버가 되는지 한 장 받아 봄 (안 되면 카카오 스카이뷰로)
+    const n = 2 ** 14, r = c.lat * Math.PI / 180, x = Math.floor((c.lng + 180) / 360 * n), y = Math.floor((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n);
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 7000);
+    try { const q = await fetch(HJ_VW.replace('{z}', 14).replace('{x}', x).replace('{y}', y), { signal: ac.signal }); if (!q.ok || !/image/.test(q.headers.get('content-type') || '')) throw new Error('vworld ' + q.status); }
+    finally { clearTimeout(t); }
+  }
+  function hjVsSrc(m) {
+    m.addSource('vwb', { type: 'raster', tiles: [HJ_VW], tileSize: 1024, minzoom: 6, maxzoom: 17 });
+    m.addSource('vw', { type: 'raster', tiles: [HJ_VW], tileSize: 256, minzoom: 6, maxzoom: 19 });
+    for (const id of ['vwb', 'vw']) m.addLayer({ id, type: 'raster', source: id, paint: { 'raster-fade-duration': 0 } });
+    // 사진이 미세하게 떨리던 것: 엔진은 '멈춘 지도'의 사진을 화면 점에 맞춰 반올림하는데, 우리는 화면마다 옮겨서 매번 다르게 반올림됨(경로선은 그대로라 사진만 최대 0.9px씩 흔들림) → 늘 움직이는 중으로 그려 반올림을 끔
+    const still = () => { const P = m.painter; if (!P || P._hjMv) return; const R = P.render; P._hjMv = 1; P.render = function (s, o) { return R.call(this, s, { ...o, moving: true }); }; };
+    still(); m.on('webglcontextrestored', still);
+    hj.vsOk = Date.now(); hj.vsEr = [];
+    m.on('data', e => { if (e.sourceId === 'vw' && e.tile && e.tile.state === 'loaded') { hj.vsOk = Date.now(); hj.vsEr = []; } });
+    m.on('error', e => { // 안내 중 사진 서버가 막히면(거절·고장 답이 1분에 12번 넘고 그동안 한 장도 못 받음) 카카오 스카이뷰로. 404(그 단계 사진 없음)·인터넷 끊김은 넓은 사진이 대신 보여서 그대로 둠
+      const st = e && e.error && e.error.status; if (!st || st === 404 || hj.ml !== m) return;
+      const now = Date.now(); hj.vsEr = (hj.vsEr || []).filter(t => now - t < 60000); hj.vsEr.push(now);
+      if (hj.vsEr.length < 12 || now - hj.vsOk < 10000 || hj.swapping || !hj.on || hj.mp) return;
+      frzLog(`브이월드 사진 거절 (${st}) → 카카오 스카이뷰로`); hj.vsFail = hj.vsKeep = true; hjMapSwap('sky');
+    });
+  }
+  // 경로선 굵기·이름(⭐ 즐겨찾기 · 도로 이름)을 카카오 스카이뷰와 같게
+  function hjVsLays(m) {
+    const g1 = (a, b) => ['case', ['==', ['get', 'g'], 1], a, b];
+    m.setPaintProperty('hjr-case', 'line-width', g1(17, 11)); m.setPaintProperty('hjr-line', 'line-width', g1(13.5, 7)); m.setPaintProperty('hjr-q', 'line-width', 3);
+    m.setPaintProperty('hjp-case', 'line-width', 11); m.setPaintProperty('hjp-line', 'line-width', 7);
+    m.setLayoutProperty('hjr-arw', 'visibility', 'none'); // 선을 따라 저절로 놓는 화살표는 간격이 들쭉날쭉해서, 간격을 재어 직접 놓음 (hjVsArw)
+    m.addSource('skw', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    m.addLayer({ id: 'skw', type: 'symbol', source: 'skw', minzoom: 13.5, layout: { 'icon-image': 'hj-arw', 'icon-size': 0.55, 'icon-rotate': ['get', 'b'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-padding': 0 } });
+    const cv = (w, f) => { const c = document.createElement('canvas'); c.width = c.height = w; const x = c.getContext('2d'); f(x); return x.getImageData(0, 0, w, w); };
+    if (!m.hasImage('sk-fav')) m.addImage('sk-fav', cv(52, x => { x.beginPath(); x.arc(26, 26, 23, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 5; x.strokeStyle = '#f5b400'; x.stroke(); x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? 6 : 14; x.lineTo(26 + q * Math.cos(a), 27 + q * Math.sin(a)); } x.closePath(); x.fillStyle = '#f5b400'; x.fill(); }), { pixelRatio: 2 });
+    if (!m.hasImage('sk-rd')) m.addImage('sk-rd', cv(44, x => { x.beginPath(); if (x.roundRect) x.roundRect(1, 1, 42, 42, 21); else x.arc(22, 22, 21, 0, Math.PI * 2); x.fillStyle = 'rgba(16,24,34,.72)'; x.fill(); x.lineWidth = 2; x.strokeStyle = 'rgba(255,255,255,.35)'; x.stroke(); }), { pixelRatio: 2, stretchX: [[21, 23]], stretchY: [[21, 23]], content: [16, 6, 28, 38] });
+    m.addSource('skx', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    m.addLayer({ id: 'skx-rd', type: 'symbol', source: 'skx', minzoom: 11.5, filter: ['==', ['get', 'k'], 'rd'], layout: { 'text-field': ['get', 'n'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-max-width': 40, 'icon-image': 'sk-rd', 'icon-text-fit': 'both', 'text-padding': 4, 'icon-padding': 4 }, paint: { 'text-color': '#ffffff' } });
+    m.addLayer({ id: 'skx-fav', type: 'symbol', source: 'skx', filter: ['==', ['get', 'k'], 'fav'], layout: { 'icon-image': 'sk-fav', 'icon-allow-overlap': true, 'text-field': ['get', 'n'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 1.15], 'text-optional': true, 'text-max-width': 12 }, paint: { 'text-color': '#ffe08a', 'text-halo-color': '#000000', 'text-halo-width': 1.4 } });
+    hj.vsK = hj.vsAk = ''; hj.vsRd = null;
+  }
+  // 색깔 유도선 위 흰 > 화살표: 화면에서 24px 간격 (줌 반 단계마다 다시) · 앞 3km 안만
+  function hjVsArw(m) {
+    const src = m.getSource('skw'); if (!src) return;
+    const r = hj.r, zq = Math.round(m.getZoom() * 2) / 2, L = r && !hj.picking && zq >= 13.5 && hj.cgs && hj.cgs.r === r ? hj.cgs.l.filter(x => x.b > hj.s - 200 && x.a < hj.s + 3000) : [];
+    const key = L.length ? zq + '|' + r.t + '|' + L.map(x => Math.round(x.a)).join() : ''; if (key === hj.vsAk) return; hj.vsAk = key;
+    const fs = []; if (L.length) {
+      const gap = 24 * 78271.517 * Math.cos(r.ll[0][1] * Math.PI / 180) / 2 ** zq;
+      for (const x of L) for (let s = x.a + gap / 2; s < x.b - gap / 4; s += gap) {
+        const p = hjAtSm(r, s), p0 = hjAtSm(r, Math.max(0, s - 2)), p1 = hjAtSm(r, Math.min(r.len, s + 2));
+        fs.push({ type: 'Feature', properties: { b: Math.atan2((p1.lng - p0.lng) * r.kx, (p1.lat - p0.lat) * 110540) * 180 / Math.PI - 90 }, geometry: { type: 'Point', coordinates: [p.lng, p.lat] } });
+      }
+    }
+    src.setData({ type: 'FeatureCollection', features: fs });
+  }
+  // 1초마다: ⭐ 즐겨찾기 · 앞쪽 도로 이름 · 차 아래 도로 이름 (주요시설·분류 이름표는 오픈지도와 같은 층을 씀)
+  function hjVsLbl(now) {
+    const m = hj.ml; let src = null; try { src = m && m.getSource('skx'); } catch {} if (!hj.on || !src) return;
+    if (!now && Date.now() - (hj.slT || 0) < 900) return; hj.slT = Date.now();
+    hjVsArw(m);
+    const fs = [], add = (k, n, lat, lng) => fs.push({ type: 'Feature', properties: { k, n }, geometry: { type: 'Point', coordinates: [lng, lat] } });
+    if (!hjSkyOff.has('fav')) for (const f of placeList(OSH_FAV)) if (finite(+f.lat) && finite(+f.lng)) add('fav', f.q || '', +f.lat, +f.lng);
+    const r = hj.r, nm = hjRdNow(r), old = hj.vsRd && hj.vsRd.r === r ? hj.vsRd.m : new Map(), keep = new Map();
+    if (r && r.rdn && !hjSkyOff.has('road') && !hj.picking) for (const it of hjRdItems(r, nm)) { const o = old.get(it.id), q = o && o.s > hj.s - 40 ? o : it; keep.set(it.id, q); add('rd', q.n, q.lat, q.lng); } // 한번 놓은 이름은 지나갈 때까지 그 자리
+    hj.vsRd = { r, m: keep };
+    const key = JSON.stringify(fs); if (key !== hj.vsK) { hj.vsK = key; src.setData({ type: 'FeatureCollection', features: fs }); }
+    const b = hj.el.querySelector('.hj-map'), H = b.clientHeight; hjRdNowPaint(b, nm, H / 2 + (hj.up ? H * hjCarK() : 0));
+  }
   async function hjMlInit() {
     const ML = await hjMlLoad();
-    const c = hj.fix || hj.dest || hjLastPos(), box = hj.el.querySelector('.hj-map');
-    const m = new ML.Map({ container: box, style: HJ_STYLE, center: [c.lng, c.lat], zoom: 16, pitch: hj.up ? hj.tilt : 0, bearing: 0, maxPitch: 75,
+    const c = hj.fix || hj.dest || hjLastPos(), box = hj.el.querySelector('.hj-map'), vs = !!hj.vs;
+    if (vs) await hjVsProbe(c);
+    const m = new ML.Map({ container: box, style: vs ? hjVsStyle() : HJ_STYLE, center: [c.lng, c.lat], zoom: 16, pitch: hj.up && !vs ? hj.tilt : 0, bearing: 0, maxPitch: 75, maxZoom: vs ? 20 : 22,
       attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, localIdeographFontFamily: 'sans-serif', fadeDuration: 0 });
     hj.ml = m;
     m.touchZoomRotate.disableRotation();
-    m.addControl(new ML.AttributionControl({ compact: true }), 'bottom-right');
+    if (!vs) m.addControl(new ML.AttributionControl({ compact: true }), 'bottom-right');
+    m.on('webglcontextlost', () => { try { frzLog('지도 그림판(GPU)이 끊겼다가 다시 그림'); } catch {} }); // (1210-363) 깜빡임을 찾기 위한 기록
     box.addEventListener('click', e => { if (e.target.closest('.maplibregl-ctrl-attrib-button')) hj.attTap = Date.now(); }, true); // ⓘ를 손으로 누름 → 5초 뒤에 접음
     await new Promise((ok, no) => {
       const t = setTimeout(() => no(new Error('timeout')), 15000);
@@ -12025,6 +12112,7 @@
       m.once('error', bad);
       m.once('load', () => { clearTimeout(t); m.off('error', bad); ok(); });
     });
+    if (vs) hjVsSrc(m);
     let first = hjMlTidy(m);
     hjDarkApply(m); hjBldApply(m);
     // 경로: 반투명 테두리 + 막힘 색. 모든 도로 선(고가·다리 포함) 위, 그 위의 첫 글자 층 밑에
@@ -12047,6 +12135,7 @@
     m.addLayer({ id: 'hjs-line', type: 'line', source: 'hjs', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#2f7bff', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2.5, 17, 5], 'line-dasharray': [1.2, 1.6] } }, first || undefined);
     m.addLayer({ id: 'hjp-hit', type: 'line', source: 'hjp', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 30 } }, first || undefined);
     m.addLayer({ id: 'hjr-hit', type: 'line', source: 'hjr', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 30 } }, first || undefined);
+    if (vs) hjVsLays(m);
     hjLmLayers(m);
     let pkHit = 0; // 한 번 누름에 두 층이 같이 잡히지 않게
     m.on('click', 'hjp-hit', e => { const ft = e.features && e.features[0]; if (ft && hj.picking) { pkHit = Date.now(); hjPickTap(+ft.properties.i); } });
@@ -12103,6 +12192,14 @@
   if (!store.str('hj.def167', '')) { store.set('hj.mapk', 'sky'); store.set('hj.rv', ''); store.set('hj.def167', '1'); }
   if (!store.str('hj.def185', '')) { if (!store.str('hj.rv', '')) store.set('hj.rv', 'xou'); store.set('hj.def185', '1'); } // 🧪 확대 화면 로드뷰: 기본으로 켬 (교차로·고가차도·지하차도 · 한 번만, 일부만 켜 둔 건 그대로)
   if (!store.str('hj.def193', '')) { const v = store.str('hj.rv', ''); if (v && !v.includes('h')) store.set('hj.rv', v + 'h'); store.set('hj.def193', '1'); } // 🧪 고속도로 갈림 로드뷰: 로드뷰를 쓰고 있으면 같이 켬 (한 번만)
+  // (1210-363) 스카이뷰 사진: vw 브이월드(기본 · 오픈지도 엔진) · kk 카카오(예전 방식)
+  const hjSkySrc = () => store.str('hj.skySrc', 'vw') === 'kk' ? 'kk' : 'vw';
+  hjSetSeg('#hjSrcSeg', 'data-hjsrc', hjSkySrc, v => {
+    if (v === hjSkySrc()) return;
+    store.set('hj.skySrc', v);
+    if (hjMapK() !== 'sky' || !hj.mapP) return;
+    if (hj.on && !hj.mp && !hj.swapping) hjMapSwap('sky'); else vcToast('다음에 앱을 열 때부터 바뀌어요');
+  });
   const hjMapK = () => { const v = hj.mapTmp || store.str('hj.mapk', 'sky'); /* mapTmp: 지도에서 찾기 동안만 카카오 지도 (설정은 그대로) */ return v === 'kk' || v === 'ml' ? v : 'sky'; };
   hjSetSeg('#hjMapSeg', 'data-hjmapk', hjMapK, v => {
     if (v === hjMapK()) return;
@@ -12396,7 +12493,7 @@
       hj.mapTmp = null; store.set('hj.mapk', mk);
       $$('#hjMapSeg [data-hjmapk]').forEach(b => b.classList.toggle('on', b.dataset.hjmapk === mk)); // 설정 화면 고르기도 같이
     }
-    hj.mlFail = false;
+    hj.mlFail = false; if (!hj.vsKeep) hj.vsFail = false; hj.vsKeep = false; // 브이월드를 못 받아 카카오로 바꾸는 중이면 그대로
     try {
       if (hj.mapP) await hj.mapP.catch(() => {});
       // 1) 얹은 것 치우기 (경로·깃발·핀·이름표·차)
@@ -12412,8 +12509,8 @@
       if (hj.ml) { try { hj.ml.remove(); } catch {} hj.ml = null; }
       hjKkOldOff();
       const box = hj.el.querySelector('.hj-map'); box.innerHTML = ''; box.className = 'hj-map'; box.removeAttribute('style');
-      Object.assign(hj, { map: null, kkr: null, kkA: null, kkD: '', kkT: null, kkS: 1, kkSA: null, kkRot: 0, kkLock: false, lvl: 0, zd: null, mapP: null, sky: false, eng: '', dp: null, mbT: null, kkF: 1, kkRz: false, kkRzAt: 0, kkUr: null, mbC: null, zg: null, zgW: null, zgOn: false, zoA: null, kkPs: null });
-      hj.el.classList.remove('sky');
+      Object.assign(hj, { map: null, kkr: null, kkA: null, kkD: '', kkT: null, kkS: 1, kkSA: null, kkRot: 0, kkLock: false, lvl: 0, zd: null, mapP: null, sky: false, vs: false, eng: '', dp: null, mbT: null, kkF: 1, kkRz: false, kkRzAt: 0, kkUr: null, mbC: null, zg: null, zgW: null, zgOn: false, zoA: null, kkPs: null });
+      hj.el.classList.remove('sky', 'vs');
       // 3) 새 지도
       await hjMapReady();
       // 4) 다시 그리기
@@ -12423,9 +12520,9 @@
       if (hj.find) hjFindPins();
       hjQkPins(); hjParkPins(); // 🚻 주변 · 🅿 목적지 근처 핀도 새 지도에 바로 (전에는 1분 뒤에야 다시 나옴)
       hjCam(true);
-      if (!tmp) hjMsg(hj.sky ? '🛰 스카이뷰로 바꿨어요' : '🗺 오픈지도로 바꿨어요', 1500);
+      if (!tmp && !hj.vsFail) hjMsg(hjSk() ? '🛰 스카이뷰로 바꿨어요' : '🗺 오픈지도로 바꿨어요', 1500);
     } catch (e) { hjMsg('지도를 바꾸지 못했어요', 2500); }
-    hj.swapping = false; hjPaint(); if (hj.sky) hjSkyLbl(true);
+    hj.swapping = false; hjPaint(); if (hjSk()) hjSkyLbl(true);
     return true;
   }
   function hjMapReady() {
@@ -12433,6 +12530,16 @@
     hj.mapP = (async () => {
       const mk = hjMapK();
       hj.el.classList.toggle('skybg', mk === 'sky'); // (1210-289) 스카이뷰면 만드는 동안에도 어두운 바탕 (밝은 바탕이 번개처럼 번쩍이지 않게)
+      if (mk === 'sky' && hjSkySrc() === 'vw' && !hj.vsFail) {
+        hj.vs = true;
+        try { await hjMlInit(); hj.eng = 'ml'; hj.el.classList.add('sky', 'vs'); hjPaint(); return 'ml'; }
+        catch (e) {
+          hj.vs = false; hj.vsFail = true; try { frzLog('브이월드 스카이뷰 못 엶: ' + (e && e.message || e)); } catch {}
+          if (hj.ml) { try { hj.ml.remove(); } catch {} hj.ml = null; }
+          const bx = hj.el.querySelector('.hj-map'); bx.innerHTML = ''; bx.className = 'hj-map'; bx.removeAttribute('style');
+        }
+      }
+      if (mk === 'sky' && hj.vsFail) hjMsg('브이월드 사진을 받지 못해 카카오 스카이뷰로 보여 드려요', 4000);
       if (mk !== 'ml') { hj.sky = mk === 'sky'; await hjKkInit(); hj.eng = 'kk'; hj.el.classList.toggle('sky', hj.sky); hjPaint(); return 'kk'; }
       if (!hj.mlFail) {
         try { await hjMlInit(); hj.eng = 'ml'; hjPaint(); return 'ml'; }
@@ -12794,9 +12901,10 @@
     if (hj.follow && !hj.hand && !hj.picking && !(hj.find && hj.find.list.length)) {
       const m = hj.ml;
       // (1210-290) 스카이뷰와 같이 단계 없이: 속도를 천천히 따라가는 소수 단계 그대로 (＋/－ 버튼은 0.3초)
-      hj.zd = Math.max(11, Math.min(19.5, 20 - hjLvGlide() + hjZoEff())); hj.zA = null; hj.zAniMs = 0;
+      const zo = hjZoEff();
+      hj.zd = hj.vs ? hjVsZ(Math.max(1 - Math.max(0, Math.min(1, zo)), Math.min(12, hjLvGlide() - zo)), lat) : Math.max(11, Math.min(19.5, 20 - hjLvGlide() + zo)); hj.zA = null; hj.zAniMs = 0;
       const H = m.getContainer().clientHeight || 600;
-      try { m.easeTo({ center: [lng, lat], bearing: hj.up ? mb : 0, pitch: hj.up ? hj.tilt : 0, zoom: hj.zd, offset: [0, hj.up ? Math.round(H * (hjCarK() - 0.02)) : 0], duration: 0 }); } catch {}
+      try { m.easeTo({ center: [lng, lat], bearing: hj.up ? mb : 0, pitch: hj.up && !hj.vs ? hj.tilt : 0, zoom: hj.zd, offset: [0, hj.up ? Math.round(H * (hjCarK() - (hj.vs ? 0 : 0.02))) : 0], duration: 0 }); } catch {}
     }
     hjJvCar();
     if (!document.hidden) hj.raf = requestAnimationFrame(hjFrame);
@@ -12814,7 +12922,7 @@
     const q = QC ? s => { let n = QC.get(s); if (!n || !n.isConnected) { n = el.querySelector(s); if (n) QC.set(s, n); } return n; } : s => el.querySelector(s);
     const r = hj.r;
     if (hj.lmPk !== !!hj.picking) {
-      hj.lmPk = !!hj.picking; hjLmZoom(); if (hj.sky) setTimeout(() => hjSkyLbl(true), 0);
+      hj.lmPk = !!hj.picking; hjLmZoom(); if (hjSk()) setTimeout(() => hjSkyLbl(true), 0);
       if (!hj.picking && hj.sky && Math.abs((hj.kkS || 1) - 1) > 0.01) hj.kkSA = { a: hj.kkS, b: 1, t0: performance.now(), d: 450 }; // 경로 고르기에서 키운 판 → 안내는 원래 배율로 부드럽게
     } // 경로 고르기 들어가고 나올 때 이름표 다시
     const ic = q('.hj-ic'), dt = q('.hj-dt'), tx = q('.hj-tx');
@@ -12937,7 +13045,7 @@
     { const mb = q('[data-hjb="mute"]'), mh = hj.mute ? HJ_SI.mute : HJ_SI.vol; if (mb.innerHTML !== mh) mb.innerHTML = mh; mb.classList.toggle('off', !!hj.mute); }
     { const kb = q('.hj-kkb'); kb.hidden = !hjKkCan(); const kh = hj.kk ? HJ_KKIC.k : HJ_KKIC.b, kt = hj.kk ? '지금 카카오 실시간 경로 · 누르면 빙구' : '지금 빙구 경로 · 누르면 카카오 실시간'; if (kb.title !== kt) { kb.innerHTML = kh; kb.title = kt; kb.setAttribute('aria-label', kt); } }
     q('.hj-me').hidden = hj.follow;
-    { const sw = q('.hj-msw'), sh = hj.sky ? `${HJ_SI.sat}<small>스카이뷰</small>` : `${HJ_SI.omap}<small>오픈지도</small>`; if (sw.innerHTML !== sh) sw.innerHTML = sh; sw.disabled = !!hj.swapping; } // (1210-298) 지금 보고 있는 지도 이름 (누르면 다른 지도로)
+    { const sw = q('.hj-msw'), sh = hjSk() ? `${HJ_SI.sat}<small>스카이뷰</small>` : `${HJ_SI.omap}<small>오픈지도</small>`; if (sw.innerHTML !== sh) sw.innerHTML = sh; sw.disabled = !!hj.swapping; } // (1210-298) 지금 보고 있는 지도 이름 (누르면 다른 지도로)
     const up = q('.hj-up'); up.hidden = hj.eng !== 'ml' && !hj.sky; { const uh = hj.up ? HJ_SI.up : HJ_SI.n; if (up.innerHTML !== uh) up.innerHTML = uh; } up.classList.toggle('n', !hj.up);
     // ＋/－ 단계 · 🚻 내 주변 버튼 · ⚠ 주의 구간 칩
     const zo = hjZo(), zl = q('.hj-zlv'), zt = zo ? (zo > 0 ? '+' : '') + zo : '자동'; if (zl.textContent !== zt) zl.textContent = zt; zl.classList.toggle('on', !!zo);
@@ -13083,7 +13191,7 @@
   }
   function hjJvWant(g, m) {
     if (!g || hj.safe || hj.picking) return false;
-    if (hj.eng !== 'ml' || !window.maplibregl) return hjRvWant(g) ? m <= (hjRvKind(g) === 'h' ? 400 : 300) && m >= -20 : false; // 카카오 지도: 🧪 로드뷰 사진만 (고속도로 갈림은 400m 앞부터)
+    if (hj.eng !== 'ml' || hj.vs || !window.maplibregl) return hjRvWant(g) ? m <= (hjRvKind(g) === 'h' ? 400 : 300) && m >= -20 : false; // 카카오 지도: 🧪 로드뷰 사진만 (고속도로 갈림은 400m 앞부터)
     const k = hjIc(g.type); if (!/^(l|r|u|sl|sr|hl|hr)$/.test(k)) return hjRvWant(g) ? m <= 300 && m >= -20 : false; // 🧪 고가차도·지하차도는 로드뷰를 켰을 때만
     const hw = HJ_BR.has(g.type) && (HJ_HW.has(g.type) || hjOnHw());
     return m <= (hw ? 1000 : 300) && m >= -20;
@@ -13132,7 +13240,7 @@
     if (!hjJvWant(g, m)) return hjJvHide();
     const key = r.t + ':' + gi; hj.jvKey = key;
     if (hj.jvNo === key) return hjJvHide();
-    if (hj.eng !== 'ml') { // 카카오 지도·스카이뷰: 확대 화면은 🧪 로드뷰 사진을 찾았을 때만
+    if (hj.eng !== 'ml' || hj.vs) { // 카카오 지도·스카이뷰: 확대 화면은 🧪 로드뷰 사진을 찾았을 때만
       if (hj.rvKey !== key) { hj.rvKey = key; hj.rvOk = false; hjJvRvLoad(r, g, key, hjRvWant(g)); }
       if (!hj.rvOk || hj.jvRvOff === key) return hjJvHide();
       if (el.hidden) { el.hidden = false; hj.el.classList.add('jv'); }
@@ -14213,7 +14321,16 @@
   //   → 모서리만 비면 사진 조각이 늦게 오는 것(판을 키우면 됨), 화면 전체 번쩍은 여기 안 잡히고 메모리 부족·그리기 멈춤 기록과 시각을 맞춰 봄
   const HJ_BLK_PTS = [['왼쪽 위', 0.03, 0.03], ['오른쪽 위', 0.97, 0.03], ['왼쪽 아래', 0.03, 0.97], ['오른쪽 아래', 0.97, 0.97], ['가운데', 0.5, 0.5]];
   let hjBlk = null, hjBlkAt = 0, hjBlkSkip = 0;
+  function hjVsBlank() { // (1210-363) 브이월드: 지금 화면에 그릴 사진이 한 장도 없는지
+    try { const S = hj.ml.style.sourceCaches; return !['vw', 'vwb'].some(id => S[id] && S[id].getVisibleCoordinates().length); } catch { return false; }
+  }
   function hjBlankChk(now) {
+    if (hj.vs) {
+      const ok = hj.on && !hj.away && hj.eng === 'ml' && hj.ml && !hj.el.hidden && !document.hidden && now - (hj.vsT0 || (hj.vsT0 = now)) > 8000;
+      if (!ok || !hjVsBlank()) return hjBlkEnd(now);
+      if (!hjBlk) hjBlk = { t0: now, n: 0, w: new Set(HJ_BLK_PTS.map(p => p[0])), deg: Math.round((hj.ml.getBearing() + 360) % 360), v: hjNowV(), lv: hj.ml.getZoom().toFixed(1) };
+      hjBlk.n++; return;
+    }
     const ok0 = hj.on && !hj.away && hj.sky && hj.kkr && hj.map && hj.el && !hj.el.hidden && !document.hidden && !hj.el.classList.contains('hji-on') && hj.gpsAt && now - (hj.skyAt || 0) > 5000;
     if (!ok0) { hjBlkEnd(now); return; }
     const mb = hj.el.querySelector('.hj-map'); if (!mb) return;
@@ -15473,7 +15590,7 @@
   // 지금 화면: 빙구네비(꺼짐·고르기·안내·안전운전) · 지도 종류 · 가로/세로 · 메모리
   function frzWhere() {
     const st = !hj.on ? '꺼짐' : hj.picking ? '고르기' : hj.r && !hj.arrived ? '안내' : hj.safe ? '안전운전' : '켜짐';
-    const mp = { sky: '스카이뷰', ml: '오픈지도', kk: '카카오맵' }[hjMapK()] || '';
+    const mp = { sky: hj.vs ? '스카이뷰(브이월드)' : hj.sky ? '스카이뷰(카카오)' : '스카이뷰', ml: '오픈지도', kk: '카카오맵' }[hjMapK()] || '';
     const mem = performance.memory ? ` · ${Math.round(performance.memory.usedJSHeapSize / 1048576)}MB` : '';
     return `${st} · ${mp} · ${innerWidth > innerHeight ? '가로' : '세로'}${mem}`;
   }
@@ -18554,7 +18671,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-362'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-363'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
