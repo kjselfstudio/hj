@@ -9374,7 +9374,7 @@
       const ss = window.speechSynthesis; if (!ss || !window.SpeechSynthesisUtterance) return;
       try {
         ss.cancel(); if (stop || !text) return;
-        const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = hj.vRate || 1.05; u.volume = hj.vVol == null ? 1 : hj.vVol; ttsVoice(u);
+        const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = hj.vRate || 1.05; u.volume = hjVolG(); ttsVoice(u);
         ss.speak(u);
       } catch {}
     },
@@ -9857,6 +9857,11 @@
     omap: hjSi('<path d="M3.5 6.4 8.8 4.2l6.4 2.2 5.3-2.2V18l-5.3 2.2L8.8 18l-5.3 2.2Z" fill="currentColor" fill-opacity=".1"/><path d="M8.8 4.2V18M15.2 6.4v13.8"/>'), // 🗺 접힌 지도
     gear: hjSi('<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/><circle cx="12" cy="12" r="6.6"/>'),
   };
+  // (1210-354) 카카오 ↔ 빙구 버튼 그림 (지금 쓰는 쪽): 카카오내비 화살표 · 빙구네비 앱 아이콘(민트 바탕 웃는 자동차)
+  const HJ_KKIC = {
+    k: '<svg class="hj-kkc" viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="36" fill="#fee500"/><path d="M36 14 54.5 54 36 45 17.5 54Z" fill="#1b1b1b" stroke="#1b1b1b" stroke-width="3.6" stroke-linejoin="round"/></svg>',
+    b: '<svg class="hj-kkc" viewBox="18 18 72 72" aria-hidden="true"><circle cx="54" cy="54" r="36" fill="#2FD4A3"/><g transform="translate(54 54) scale(.86) translate(-54 -54.5)"><circle cx="80" cy="26" r="3" fill="#fff"/><circle cx="26" cy="32" r="2" fill="#fff"/><path d="M80 18v4M80 30v4M72 26h4M84 26h4" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><rect x="33" y="74" width="11" height="10" rx="3.5" fill="#1f3b4d"/><rect x="64" y="74" width="11" height="10" rx="3.5" fill="#1f3b4d"/><path d="M38 50 44 35Q46 31 51 31H57Q62 31 64 35L70 50Z" fill="#ff6b5b"/><path d="M42 49 46.5 37.5Q47.5 35 50.5 35H57.5Q60.5 35 61.5 37.5L66 49Z" fill="#dffdf3"/><rect x="28" y="47" width="52" height="30" rx="13" fill="#ff6b5b"/><circle cx="40" cy="60" r="6.5" fill="#fff"/><circle cx="68" cy="60" r="6.5" fill="#fff"/><circle cx="41" cy="61" r="3" fill="#1f3b4d"/><circle cx="67" cy="61" r="3" fill="#1f3b4d"/><circle cx="33.5" cy="69" r="3" fill="#ffb3a8"/><circle cx="74.5" cy="69" r="3" fill="#ffb3a8"/><path d="M48 67Q54 73 60 67" fill="none" stroke="#1f3b4d" stroke-width="2.8" stroke-linecap="round"/></g></svg>',
+  };
   // 경로 고르기 화면 그림 (이모티콘 대신): 왼쪽 큰 칸 = 출발 점 … 점선 길 … 목적지 핀 · 도착지 수정 = 연필 · 경유지 = 작은 핀
   const HJ_PICKIC = '<svg class="hj-arw" viewBox="0 0 24 24"><path d="M6 18.2 C6 13.2 17.6 17.4 17.6 12.6" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="0.01 3.4"/><circle cx="6" cy="18.2" r="2.7" fill="#fff"/><circle cx="6" cy="18.2" r="1.15" fill="#1f6feb"/><path d="M17.6 2.6 a3.7 3.7 0 0 1 3.7 3.7 c0 2.7-3.7 6.5-3.7 6.5 s-3.7-3.8-3.7-6.5 a3.7 3.7 0 0 1 3.7-3.7z" fill="#fff"/><circle cx="17.6" cy="6.3" r="1.35" fill="#1f6feb"/></svg>';
   const HJ_PEN = '<svg viewBox="0 0 24 24"><path d="M4.2 19.8 L5.3 15.4 L15.5 5.2 a2.1 2.1 0 0 1 3 0 l.3.3 a2.1 2.1 0 0 1 0 3 L8.6 18.7 Z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path d="M13.6 7.1 L16.9 10.4" stroke="currentColor" stroke-width="2.1"/></svg>';
@@ -10055,7 +10060,7 @@
       if (!ss.speaking && !ss.pending) hjTalk = 0; // 다른 곳에서 cancel 했으면 세던 것도 0
       if (brfSpeaking || (!hjTalk && ss.speaking)) vcHush();
       else if (hjTalk >= 3) { ss.cancel(); hjTalk = 0; }
-      const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = hj.vRate || 1.05; u.volume = hj.vVol == null ? 1 : hj.vVol; ttsVoice(u);
+      const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = hj.vRate || 1.05; u.volume = hjVolG(); ttsVoice(u);
       let done = false; u.onend = u.onerror = () => { if (!done) { done = true; hjTalk = Math.max(0, hjTalk - 1); } };
       hjTalk++; ss.speak(u);
     } catch {}
@@ -10072,7 +10077,7 @@
       <div class="hj-top"><div class="hj-ic">🧭</div><div class="hj-dt"></div><div class="hj-tx">내 위치 찾는 중…</div><button type="button" class="hj-pkdest" data-hjb="pkdest" hidden><i>${HJ_PEN}</i><span>도착지<br>수정</span></button></div>
       <div class="hj-chips"><span class="hj-chip inc" hidden></span><span class="hj-chip bus" hidden></span><span class="hj-chip mr" hidden></span><span class="hj-chip cam" hidden></span><span class="hj-chip sec" hidden></span><span class="hj-chip via" hidden></span><span class="hj-chip zone" hidden></span><span class="hj-chip dr" hidden></span><span class="hj-chip rec" hidden></span></div>
       <div class="hj-msg" hidden></div>
-      <div class="hj-side"><button type="button" data-hjb="me" class="hj-me" hidden title="내 위치로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19.5 20.5 12 16.2 4.5 20.5Z"/></svg><small>현위치</small></button><button type="button" data-hjb="up" class="hj-up hj-si" hidden title="진행 방향 위 / 북쪽 위">${HJ_SI.up}</button><button type="button" data-hjb="bb" class="hj-si hj-bbb" title="블박 녹화">${HJ_SI.bb}<i class="hj-recdot"></i></button><button type="button" data-hjb="mute" class="hj-si" title="음성 안내 끄기·켜기">${HJ_SI.vol}</button><button type="button" data-hjb="find" class="hj-findb hj-si" title="장소 검색">${HJ_SI.find}</button></div>
+      <div class="hj-side"><button type="button" data-hjb="me" class="hj-me" hidden title="내 위치로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19.5 20.5 12 16.2 4.5 20.5Z"/></svg><small>현위치</small></button><button type="button" data-hjb="kk" class="hj-kkb" hidden></button><button type="button" data-hjb="up" class="hj-up hj-si" hidden title="진행 방향 위 / 북쪽 위">${HJ_SI.up}</button><button type="button" data-hjb="bb" class="hj-si hj-bbb" title="블박 녹화">${HJ_SI.bb}<i class="hj-recdot"></i></button><button type="button" data-hjb="mute" class="hj-si" title="안내 음량 · 음소거" aria-label="안내 음량 · 음소거">${HJ_SI.vol}</button><button type="button" data-hjb="find" class="hj-findb hj-si" title="장소 검색">${HJ_SI.find}</button></div><div class="hj-volp" hidden><b class="vv"></b><div class="vb" role="slider" aria-label="안내 음량" aria-valuemin="0" aria-valuemax="100"><i></i><u></u></div><button type="button" data-hjb="volm"></button></div>
       <div class="hj-find" hidden><div class="hj-fq"><button type="button" class="hj-fqt" data-hjb="fre" title="다시 찾기">🔍 <span></span></button><button type="button" class="hj-fx" data-hjb="fx" aria-label="검색 닫기">✕</button></div><div class="hj-fl"></div></div>
       <div class="hj-endp" hidden><div class="hj-ept"></div><div class="hj-epb"><button type="button" class="hj-eps" data-hjb="safe"><i>${HJ_SHIELD}</i><b>안전운전</b><small>경로 없이 단속카메라만</small></button><button type="button" class="hj-epx" data-hjb="exit"><i>${HJ_EXITI}</i><b>나가기</b><small>다른 곳 검색</small></button></div><button type="button" class="hj-epr" data-hjb="resume">↩ 계속 안내</button></div>
       <div class="hj-poi"></div><div class="hj-poiw"><button type="button" class="hj-cat" data-hjb="cat" title="경로 앞쪽에 보일 것 (누를 때마다 바뀜)"></button></div>
@@ -10113,7 +10118,9 @@
       else if (k === 'pkre') { if (hj.pk) { hj.pk.err = ''; hjPickLoad(); } }
       else if (k === 'pkkv') hjKakaoView();
       else if (k === 'pkmore') { if (hj.pk && hj.pk.more === 'err') hj.pk.more = ''; hjPickMore(); }
-      else if (k === 'mute') { hj.mute = !hj.mute; if (hj.mute) { try { speechSynthesis.cancel(); } catch {} } if (knAp() && window.__hjApp.knMute) window.__hjApp.knMute(hj.mute); hjMsg(hj.mute ? '🔇 음성 안내 끔' : '🔊 음성 안내 켬', 1500); hjPaint(); }
+      else if (k === 'mute') hjVolOpen(); // (1210-354) 누르면 음량 막대 + [음소거] 칸
+      else if (k === 'volm') { hjMuteSet(!hj.mute); hjVolKeep(); }
+      else if (k === 'kk') hjKkSet(!hj.kk); // (1210-354) 카카오 ↔ 빙구
       else if (k === 'me') { hj.follow = true; clearTimeout(hj.followT); hj.lvl = 0; hjCam(true); hjPaint(); }
       else if (k === 'bb') hjBb();
       else if (k === 'up') { hj.up = !hj.up; store.set('hj.up', hj.up ? '1' : '0'); hjMsg(hj.up ? '⬆ 진행 방향이 위로' : 'N 북쪽이 위로', 1500); hj.follow = true; hjCam(); hjPaint(); }
@@ -10204,7 +10211,7 @@
   hj.zoff = Math.max(-4, Math.min(3, Math.round(+store.str('hj.zoff', '0')) || 0)); // ＋/－ 단계 (오픈지도)
   hj.zoffK = Math.max(-4, Math.min(3, Math.round(+store.str('hj.zoffK', '0')) || 0)); // ＋/－ 단계 (오픈지도·스카이뷰 같이, 2026-12-10부터 · 예전 +2가 새 기본이라 0부터. 예전 hj.zoff는 안 씀)
   // 음성 설정 (설정 '🔊 빙구네비 안내 음성'): 크기 · 빠르기 · 자세히/간단히 · 빠른 길 물어보기
-  hj.vVol = ['0.5', '0.8', '1'].includes(store.str('hj.vvol', '1')) ? +store.str('hj.vvol', '1') : 1;
+  hj.vVol = (v => v >= 0.05 && v <= 1 ? v : 1)(+store.str('hj.vvol', '1')); // (1210-354) 5~100%: 안내 중 스피커 버튼의 음량 막대와 같은 값
   // 보통 1.05 · 약간 빠르게 1.085 · 빠르게 1.12 (2026-12-10: 예전 '약간 빠르게' 1.12가 '빠르게', 그 사이에 새 단계 · 예전 '빠르게' 1.2 이상은 1.12로)
   hj.vRate = 1.05; // (1210-292) 설정에서 뺌: 늘 보통
   hj.vShort = store.str('hj.vdet', 'full') === 'short';
@@ -10976,6 +10983,7 @@
     const kn = R.kn || {}, o = hj.opt || {}, f = hj.fix || hj.pos;
     if (!f) return;
     hj.knViaW = R.viaW || null; hj.kg = null; hj.kgImg = null; hj.knNav = true; hj.knPosAt = 0; hj.knSrc = ''; hj.knHold = false; hj.knGpsAt = 0; knSetSend(); // (1210-340) 새 안내: 카카오 위치가 처음 올 때까지는 휴대폰 GPS
+    hj.knP = { p: kn.p || KN_P[o.p] || 'rec', a: kn.a != null ? kn.a : o.avoid || '' }; hj.knGoN = (hj.knGoN || 0) + 1; // (1210-354) 카카오에 어떤 방식으로 안내를 시작했나
     const v = R.viaW ? R.viaW.map(w => Object.assign(knPt(w, '경유'), w.h ? { h: true } : {})) : (hj.vias || []).map(x => knPt(x, x.q || '경유지'));
     window.__hjApp.knGo({ id: kn.id && Date.now() - R.t < 180000 ? kn.id : '', p: kn.p || KN_P[o.p] || 'rec', a: kn.a != null ? kn.a : o.avoid || '', s: knPt(f, '현재 위치'), g: knPt(hj.dest, hj.dest.q || '목적지'), v, hv: !!(R.viaW && R.viaW.some(w => w.h)), night: hjDarkNow(), mute: !!hj.mute });
   }
@@ -11093,7 +11101,7 @@
     R.kgen = m.gen; // (1210-302 · 앱 3.3) 카카오 경로 번호: 막힘 소식(knTrf)이 이 경로 것인지 가림
     if (hj.knViaW) { R.viaW = hj.knViaW; hjViaHide(R); }
     R.src = hj.knViaW || !hj.r.viaW ? hj.r.src : 'kakao'; R.kn = hj.r.kn; // 숨은 경유지를 뺐으면 카카오 길
-    hj.knMsg = m.why === 'OutOfRoute' ? '✓ 새 경로로 안내해요' : m.why === 'DynamicChanged' ? '✓ 카카오가 더 빠른 길로 바꿨어요' : '';
+    hj.knMsg = m.why === 'OutOfRoute' ? '✓ 새 경로로 안내해요' : m.why === 'DynamicChanged' ? '✓ 카카오가 더 빠른 길로 바꿨어요' : m.why === 'start' && Date.now() - (hj.kkAt || 0) < 15000 ? (hj.kk ? '카카오 실시간 경로로 안내해요' : '빙구 방식으로 안내해요') : '';
     hj.run++; hj.busy = false;
     hjUse(R, 'kn', 0).then(() => { hjCam(true); hjPaint(); });
   });
@@ -11738,7 +11746,61 @@
     hjLiteSet(on); hjPlSet(on, true); hjLtSync();
     hjMsg(on ? '가볍게 켬 (그리기 · 스카이뷰 판)' : '가볍게 끔 (예전 방식)', 1500);
   }
-  hjSetSeg('#hjVolSeg', 'data-hjvol', () => String(hj.vVol), v => { hj.vVol = +v; store.set('hj.vvol', v); hjVoSend(); });
+  // ---------- (1210-354 · 앱 5.9) 안내 음량 + 음소거 (안내 화면 오른쪽 스피커 버튼) ----------
+  //   버튼을 누르면 세로 음량 막대와 [음소거]가 같이 나옴 · 4초 동안 안 만지거나 바깥을 누르면 닫힘
+  //   막대를 끝까지 내려도 음소거 · 풀면 쓰던 음량으로 · 안내 목소리만 (휴대폰 전체 볼륨·음악은 그대로)
+  //   카카오 목소리 크기는 앱 5.9부터 (hjVol) · 그 전 앱은 휴대폰 목소리만
+  function hjVolG() { return Math.pow(hj.vVol == null ? 1 : hj.vVol, 1.5); } // 막대 % → 소리 세기 (귀에는 50%가 절반쯤으로 들리게)
+  function hjVolSend() { const A = window.__hjApp; if (A && typeof A.hjVol === 'function') A.hjVol(hjVolG()); else hjVoSend(); }
+  function hjVolSegSync() { const el = $('#hjVolSeg'); if (el) el.querySelectorAll('[data-hjvol]').forEach(b => b.classList.toggle('on', +b.dataset.hjvol === hj.vVol)); const n = $('#hjVolNow'); if (n) n.textContent = Math.round(hj.vVol * 100) + '%'; }
+  function hjVolSet(v, save) { // v 0.05~1
+    hj.vVol = Math.max(0.05, Math.min(1, Math.round(v * 20) / 20));
+    if (save) store.set('hj.vvol', String(hj.vVol));
+    hjVolSend(); hjVolSegSync();
+  }
+  function hjMuteSet(on) {
+    hj.mute = !!on;
+    if (hj.mute) { try { speechSynthesis.cancel(); } catch {} }
+    if (knAp() && window.__hjApp.knMute) window.__hjApp.knMute(hj.mute);
+    hjVolPaint(); hjPaint();
+  }
+  function hjVolPaint() {
+    const p = hj.el && hj.el.querySelector('.hj-volp'); if (!p || p.hidden) return;
+    const n = hj.mute ? 0 : Math.round(hj.vVol * 100), b = p.querySelector('.vb'), m = p.querySelector('[data-hjb="volm"]');
+    p.classList.toggle('off', !!hj.mute); p.style.setProperty('--v', n + '%');
+    p.querySelector('.vv').textContent = hj.mute ? '꺼짐' : n + '%'; b.setAttribute('aria-valuenow', n);
+    m.textContent = hj.mute ? '소리 켜기' : '음소거'; m.classList.toggle('on', !!hj.mute);
+  }
+  function hjVolClose() { clearTimeout(hj.volT); const p = hj.el && hj.el.querySelector('.hj-volp'); if (p) p.hidden = true; }
+  function hjVolKeep() { clearTimeout(hj.volT); hj.volT = setTimeout(hjVolClose, 4000); }
+  function hjVolOpen() {
+    const p = hj.el && hj.el.querySelector('.hj-volp'), mb = hj.el && hj.el.querySelector('[data-hjb="mute"]'); if (!p || !mb) return;
+    if (!p.hidden) { hjVolClose(); return; }
+    p.hidden = false; hjVolPaint();
+    // 자리: 스피커 버튼 왼쪽 · 버튼 높이 가운데에 맞추되 아래 줄(속도·안내 종료)을 안 덮게
+    const E = hj.el.getBoundingClientRect(), B = mb.getBoundingClientRect(), h = p.offsetHeight, bt = hj.el.querySelector('.hj-bot').getBoundingClientRect().top - E.top;
+    p.style.right = Math.round(E.right - B.left + 10) + 'px';
+    p.style.top = Math.round(Math.max(10, Math.min(bt - h - 8, (B.top + B.bottom) / 2 - E.top - h / 2))) + 'px';
+    hjVolKeep();
+    if (p._vo) return;
+    p._vo = true;
+    const bar = p.querySelector('.vb');
+    let on = false, from = 1;
+    const at = e => { const r = bar.getBoundingClientRect(); return Math.max(0, Math.min(1, (r.bottom - e.clientY) / r.height)); };
+    const mv = e => {
+      const v = Math.round(at(e) * 20) / 20;
+      if (v <= 0) { if (!hj.mute) { hj.vVol = from; hjVolSegSync(); hjMuteSet(true); } } // 끝까지 내림 = 음소거 (풀면 내리기 전 음량)
+      else if (v !== hj.vVol || hj.mute) { hjVolSet(v); if (hj.mute) hjMuteSet(false); else hjVolPaint(); }
+    };
+    bar.addEventListener('pointerdown', e => { e.preventDefault(); on = true; from = hj.vVol; clearTimeout(hj.volT); try { bar.setPointerCapture(e.pointerId); } catch {} mv(e); });
+    bar.addEventListener('pointermove', e => { if (on) { e.preventDefault(); mv(e); } });
+    const end = () => { if (!on) return; on = false; hjVolSet(hj.vVol, true); hjVolKeep(); };
+    bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end); bar.addEventListener('lostpointercapture', end);
+    hj.el.addEventListener('pointerdown', e => { if (!p.hidden && !e.target.closest('.hj-volp, [data-hjb="mute"]')) hjVolClose(); }, true); // 바깥을 누르면 닫힘
+  }
+  addEventListener('resize', hjVolClose); // 화면을 돌리면 자리가 달라지므로 닫음
+  hjSetSeg('#hjVolSeg', 'data-hjvol', () => String(hj.vVol), v => hjVolSet(+v, true));
+  hjVolSegSync();
   // ---------- (1210-294 · 앱 3.1) 목소리 고르기: 기본(카카오) + 휴대폰에 깔린 한국어 목소리 ----------
   //   기본(카카오): 길안내는 카카오내비 목소리 · 빙구네비 말(날씨 브리핑 등)은 휴대폰 기본 목소리 (지금까지와 같음)
   //   폰 목소리: 길안내 · 단속 · 빙구네비 말을 모두 그 목소리로. 길안내 문장은 앱(APK)이 카카오가 말하려는 때에 만들어 읽음
@@ -11746,7 +11808,7 @@
   //   목록은 앱이 줌: [{id:'엔진|이름', eng:'삼성'|'구글', n}] · 저장은 hj.vo ('' = 기본)
   hj.vo = store.str('hj.vo', ''); hj.voL = []; hj.voSt = '';
   function hjVoOk() { const A = window.__hjApp; return !!(A && typeof A.ttsVoices === 'function' && typeof A.ttsVoice === 'function'); }
-  function hjVoSend() { if (hjVoOk()) window.__hjApp.ttsVoice({ v: hj.vo, vol: hj.vVol == null ? 1 : hj.vVol, rate: hj.vRate || 1.05 }); }
+  function hjVoSend() { if (hjVoOk()) window.__hjApp.ttsVoice({ v: hj.vo, vol: hjVolG(), rate: hj.vRate || 1.05 }); }
   function hjVoPaint() {
     const el = $('#hjVoSeg'); if (!el) return;
     el.innerHTML = `<button type="button" data-hjvo=""${hj.vo ? '' : ' class="on"'}>기본 (카카오)</button>`
@@ -11762,11 +11824,12 @@
     hjVoSend(); hjVoPaint();
     if (!v) { vcToast('길안내를 카카오내비 목소리로 해요'); return; }
     try { // 고른 목소리로 바로 들려줌
-      const u = new SpeechSynthesisUtterance('300미터 앞 수원역 방면으로 우회전입니다'); u.lang = 'ko-KR'; u.rate = hj.vRate || 1.05; u.volume = hj.vVol == null ? 1 : hj.vVol;
+      const u = new SpeechSynthesisUtterance('300미터 앞 수원역 방면으로 우회전입니다'); u.lang = 'ko-KR'; u.rate = hj.vRate || 1.05; u.volume = hjVolG();
       speechSynthesis.speak(u);
     } catch {}
   }
   hjVoPaint();
+  if (window.__hjApp && typeof window.__hjApp.hjVol === 'function') hjVolSend(); // (앱 5.9) 카카오 목소리 크기
   if ($('#hjVoSeg')) $('#hjVoSeg').addEventListener('click', e => { const b = e.target.closest('[data-hjvo]'); if (b) hjVoSet(b.getAttribute('data-hjvo')); });
   if (hjVoOk()) {
     hjVoSend(); hj.voSt = 'load'; hjVoPaint();
@@ -13057,6 +13120,7 @@
     rec.hidden = !on || now > (hj.recUntil || 0); if (on && !rec.hidden) setTimeout(() => { if (hj.el && !hj.el.hidden) hjPaint(); }, 3100); if (on) rec.textContent = `● REC ${bbClock(now - bb.t0)}`;
     const bbb = q('[data-hjb="bb"]'); bbb.classList.toggle('on', on); bbb.disabled = hj.bbBusy; bbb.title = on ? '블박 녹화 멈추기' : '블박 녹화 시작';
     { const mb = q('[data-hjb="mute"]'), mh = hj.mute ? HJ_SI.mute : HJ_SI.vol; if (mb.innerHTML !== mh) mb.innerHTML = mh; mb.classList.toggle('off', !!hj.mute); }
+    { const kb = q('.hj-kkb'); kb.hidden = !hjKkCan(); const kh = hj.kk ? HJ_KKIC.k : HJ_KKIC.b, kt = hj.kk ? '지금 카카오 실시간 경로 · 누르면 빙구' : '지금 빙구 경로 · 누르면 카카오 실시간'; if (kb.title !== kt) { kb.innerHTML = kh; kb.title = kt; kb.setAttribute('aria-label', kt); } }
     q('.hj-me').hidden = hj.follow;
     { const sw = q('.hj-msw'), sh = hj.sky ? `${HJ_SI.sat}<small>스카이뷰</small>` : `${HJ_SI.omap}<small>오픈지도</small>`; if (sw.innerHTML !== sh) sw.innerHTML = sh; sw.disabled = !!hj.swapping; } // (1210-298) 지금 보고 있는 지도 이름 (누르면 다른 지도로)
     const up = q('.hj-up'); up.hidden = hj.eng !== 'ml' && !hj.sky; { const uh = hj.up ? HJ_SI.up : HJ_SI.n; if (up.innerHTML !== uh) up.innerHTML = uh; } up.classList.toggle('n', !hj.up);
@@ -14141,7 +14205,7 @@
   //   5분 이상 · 남은 시간의 5% 이상 빠를 때만. 도착 10분 전이나 안내 지점 1km 안·말하는 중이면 미뤘다가. 15분 안에는 5분 더 빨라져야 다시
   function hjFastAsk(c) {
     const now = Date.now();
-    if (!hj.r || hj.arrived || hj.safe || hj.picking || hjLeftSec() < 600) return;
+    if (!hj.r || hj.kk || hj.arrived || hj.safe || hj.picking || hjLeftSec() < 600) return; // (1210-354) 카카오로 가는 중이면 안 물어봄
     if (hj.fastAt && now - hj.fastAt < 15 * 60000 && c.gain < hj.fastGain + 300) return;
     const g = hj.r.gs.find(x => x.s > hj.s + 3);
     let busy = false; try { busy = speechSynthesis.speaking; } catch {}
@@ -14175,7 +14239,7 @@
     const ss = window.speechSynthesis; if (!ss || !window.SpeechSynthesisUtterance) return false;
     try {
       vcHush(); ss.cancel(); hjTalk = 0;
-      const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = hj.vRate || 1.05; u.volume = hj.vVol == null ? 1 : hj.vVol; ttsVoice(u);
+      const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = hj.vRate || 1.05; u.volume = hjVolG(); ttsVoice(u);
       const end = () => { if (hj.soloU === u) { hj.soloU = null; hj.soloUntil = 0; hj.qUntil = Date.now() + 1500; if (onEnd) onEnd(); } };
       u.onend = u.onerror = end;
       hj.soloU = u; hj.soloUntil = Date.now() + 20000; hj.qUntil = hj.soloUntil;
@@ -14452,12 +14516,70 @@
   // 🚗 안내를 처음 시작할 때(경로 고르기 · 처음 경로): 달리는 중일 때만 GPS 방향. 서 있으면 주차된 차로 보고 방향을 안 넣음 (2026-12-10)
   //   (예전엔 15분 안에 달려온 방향을 넣어서, 다른 차로 단지에 들어와 주차된 차에 타면 단지 안쪽으로 보내 유턴시켰음)
   const hjGoHd = f => f && f.hd != null && isFinite(f.hd) && (f.spd || 0) > 10 ? f.hd : null;
+  // ---------- (1210-354) 카카오 ↔ 빙구: 안내 화면은 그대로, 길만 ----------
+  //   카카오: 지금 자리에서 카카오 추천 길로 (숨은 경유지·무료 도로 등 없이 = '카카오 실시간'과 같은 조건). 5분마다 TMAP·네이버와 비교하는 것(5분·5%)은 쉼
+  //     → 길을 바꾸는 것은 카카오내비가 스스로. 직접 넣은 경유지는 그대로
+  //   빙구: 처음 고른 방식(무료 도로·최단 거리·TMAP·네이버 등)으로 돌아가고, 더 빠른 길이 있는지 바로 한 번 확인
+  //   이미 그 방식의 길이면 안내를 다시 시작하지 않음. 새로 안내를 시작하면 늘 빙구
+  const hjKkCan = () => !!(hj.r && hj.knNav && !hj.safe && !hj.picking && !hj.arrived && !hj.ending);
+  function hjKkSet(on) {
+    if (!hjKkCan() || !!hj.kk === on) return;
+    if (!hj.fix) { hjMsg('내 위치를 아직 못 받았어요', 3000); return; }
+    hj.run++; hj.busy = false; hjFastClose(); hjSoloStop();
+    const P = hj.knP || {}, is = (p, a) => P.p === p && (P.a || '') === (a || '');
+    let need;
+    if (on) {
+      hj.kkO = hj.opt || { p: 'RECOMMEND', avoid: '', alt: 0 }; hj.kkN = hj.knGoN || 0;
+      hj.opt = { p: 'RECOMMEND', avoid: '', alt: 0, kk: 1 };
+      need = !is('rec', '') || !!hj.knViaW;
+    } else {
+      hj.opt = hj.kkO || hj.opt || { p: 'RECOMMEND', avoid: '', alt: 0 }; hj.kkO = null; hj.fastAt = 0;
+      const o = hj.opt;
+      need = (hj.knGoN || 0) !== hj.kkN && (o.tm || o.nv ? true : !is(KN_P[o.p] || 'rec', o.avoid));
+    }
+    hj.kk = on; hj.resAt = 0; hjPaint();
+    hjKkGo(on, need);
+  }
+  async function hjKkGo(on, need) {
+    const run = hj.run, f = hj.fix, d = hj.dest, o = hj.opt, x0 = !on && (o.tm || o.nv);
+    if (!need) hjMsg(on ? '카카오 실시간 경로로 안내해요' : '빙구 방식으로 안내해요', 3000);
+    else {
+      hjMsg(on ? '카카오 실시간 경로를 찾는 중…' : '빙구 방식 경로를 찾는 중…', 15000);
+      hj.busy = true; hj.reAt = Date.now();
+      try {
+        let R = null, same = false;
+        if (x0) { // 처음에 TMAP·네이버 길을 골랐던 때: 그 회사 길을 다시 받아 카카오로 따라감 (경유지가 있거나 같은 지역이면 안 씀)
+          if (!(hj.vias && hj.vias.length) && !(hj.local && hj.localD === d)) {
+            const ah = hjStartHd(f), rt = await (o.tm ? tmCarRt(f, d, ah, o.tmo) : nvCarRt(f, d, o.nvo)).catch(() => null);
+            if (run !== hj.run) return;
+            let X = null; try { X = rt && hjParse(null, d, rt); } catch {}
+            if (X && o.nv && hjBackStart(X, ah)) X = null;
+            if (X) { X.src = o.tm ? 'tmap' : 'naver'; same = hjSim(X, hj.r) >= 0.9; if (!same) R = await knFollow(X, hj.r, f, d).catch(() => null); }
+            if (run !== hj.run) return;
+          }
+          if (!R) same = true; // 못 받았으면 지금 길 그대로
+        } else {
+          const [x] = await knRoutes(f, d, [o]); if (run !== hj.run) return;
+          const rt = x && x.j.routes[0]; if (!rt) throw new Error('경로를 찾지 못했어요');
+          R = hjParse(null, d, rt); R.src = 'kakao';
+        }
+        if (!same) { hj.kkAt = Date.now(); await hjUse(R, on ? 'kk' : 'bg', 0); }
+        else hjMsg('빙구 방식으로 안내해요', 3000);
+      } catch (e) {
+        if (run !== hj.run) return;
+        if (on) { hj.kk = false; hj.opt = hj.kkO; hj.kkO = null; }
+        hjMsg((on ? '카카오 실시간 경로를 받지 못했어요' : '빙구 방식 경로를 받지 못했어요') + ' · 지금 경로로 계속 안내해요', 5000); hjPaint();
+      } finally { if (run === hj.run) hj.busy = false; }
+    }
+    if (run !== hj.run || on) return;
+    clearTimeout(hj.kkT); hj.kkT = setTimeout(() => { if (hjKkCan() && !hj.kk && !hj.busy) hjFastChk(); }, need ? 15000 : 500); // (다시 시작했으면 카카오가 새 경로를 보내 준 뒤에)
+  }
   // 🔀 더 빠른 길 (5분마다 · 2026-12-10 앱 1.3): TMAP·네이버 길을 받아, 지금 길과 다르면 카카오로 그 길을 따라가는 경로(경유지 방식)를 받아
   //   카카오 시간으로 비교. 지금 길의 남은 시간(카카오내비가 알려 준 것)보다 5분 넘게 · 5% 넘게 빠르면 물어봄.
   //   (카카오 자기 길의 더 빠른 길은 카카오내비가 알아서 바꿈)
   async function hjFastChk() {
     hj.upAt = Date.now();
-    if (hj.fastMode === 'off' || hj.via || (hj.vias && hj.vias.length) || !hj.r || hj.busy || !hj.fix || !hj.dest) return;
+    if (hj.kk || hj.fastMode === 'off' || hj.via || (hj.vias && hj.vias.length) || !hj.r || hj.busy || !hj.fix || !hj.dest) return;
     // (1210-270) 같은 지역 안: TMAP·네이버로 빠른 길을 찾지 않음 → 카카오내비가 스스로 더 빠른 길로 바꾸는 것만 (시간 간격 없이)
     if (hj.localD !== hj.dest) { hj.local = await hjLocal(hj.fix, hj.dest).catch(() => false); hj.localD = hj.dest; }
     if (hj.local) return;
@@ -14524,7 +14646,7 @@
     hjJvHide(); hjZoneReset(true); hjFastClose();
     await hjMapReady(); if (run !== hj.run) return;
     hjDraw();
-    const M = { start: '', fast: '✓ 🔀 빠른 길로 바꿨어요', undo: '✓ 원래 길로 안내해요', park: `✓ 🅿 ${hj.dest.q}(으)로 안내해요`, via: `✓ 📍 ${hj.via ? hj.via.q : '경유지'} 들렀다 가는 경로예요`, kn: hj.knMsg || '' };
+    const M = { start: '', fast: '✓ 🔀 빠른 길로 바꿨어요', undo: '✓ 원래 길로 안내해요', kk: '카카오 실시간 경로로 안내해요', bg: '빙구 방식으로 안내해요', park: `✓ 🅿 ${hj.dest.q}(으)로 안내해요`, via: `✓ 📍 ${hj.via ? hj.via.q : '경유지'} 들렀다 가는 경로예요`, kn: hj.knMsg || '' };
     if (M[why] != null) hjMsg(M[why], M[why] ? 3000 : 0);
     hj.knMsg = '';
     if (hj.fix || f) hjLocate(hj.fix || f);
@@ -15207,7 +15329,7 @@
   function hjPickGo() {
     const pk = hj.pk; if (!pk || !pk.list.length || pk.busy) return;
     const x = pk.list[pk.sel];
-    hj.opt = x.opt; store.set('hj.opt', hjOptId(x)); hj.prev = null;
+    hj.opt = x.opt; store.set('hj.opt', hjOptId(x)); hj.prev = null; hj.kk = false; hj.kkO = null; // 새 안내는 늘 빙구 방식으로
     hj.sfOn = false; // 길안내 시작: 카카오 안전운전은 앱이 끄고 길안내로 바꿈
     hj.picking = false; hjPickClear(); hj.el.classList.remove('pick'); hjQkPins(); // (1210-341) 내 주변 핀 다시
     hj.follow = true; hj.lvl = 0;
@@ -15658,7 +15780,7 @@
   //   앱이 통째로 꺼졌다가 10분 안에 다시 켜면 같은 목적지로 경로 고르기까지. 안내를 끝내거나 도착하면 지움
   function hjResSave(now) {
     if (hj.r && hj.dest && !hj.arrived && !hj.safe && !hj.picking) {
-      if (now - (hj.resAt || 0) > 15000) { hj.resAt = now; store.set(HJ_RES, { d: hj.dest, v: hj.vias || [], t: now }); }
+      if (now - (hj.resAt || 0) > 15000) { hj.resAt = now; store.set(HJ_RES, { d: hj.dest, v: hj.vias || [], t: now, ...(hj.kk ? { k: 1 } : {}) }); }
     } else if (hj.resAt && !hj.picking) { hj.resAt = 0; store.del(HJ_RES); }
   }
   function hjResume() {
@@ -15674,7 +15796,7 @@
     const t0 = Date.now(), d = hj.dest;
     const wait = () => {
       if (!hj.on || hj.dest !== d || !hj.picking || Date.now() - t0 > 90000) return; // 그새 직접 바꿨으면 그대로 둠
-      const pk = hj.pk; if (pk && pk.list.length && !pk.busy) { hjPickGo(); return; }
+      const pk = hj.pk; if (pk && pk.list.length && !pk.busy) { hjPickGo(); if (R.k) setTimeout(() => { if (hj.on && hj.dest === d) hjKkSet(true); }, 4000); return; }
       setTimeout(wait, 500);
     };
     setTimeout(wait, 500);
@@ -15827,7 +15949,7 @@
   // 끝: 경로·GPS·녹화 모두 멈춤
   function hjEnd(quiet) {
     if (!hj.on) return;
-    knStop(); hj.on = false; hj.run++; hjIntroEnd(); hjLpClose(); hjMcClose(); hjRvClose(); hjKmClose(); hjPlcClose(); hjMpClose();
+    knStop(); hj.on = false; hj.run++; hj.kk = false; hj.kkO = null; hjVolClose(); hjIntroEnd(); hjLpClose(); hjMcClose(); hjRvClose(); hjKmClose(); hjPlcClose(); hjMpClose();
     store.del(HJ_RES); hj.resAt = 0; hj.gpsGap = 0; // 직접 끝냄: 다음에 열 때 이어 가지 않음
     if (hj.watch != null) { navigator.geolocation.clearWatch(hj.watch); hj.watch = null; }
     clearInterval(hj.tick); hj.tick = null; clearTimeout(hj.followT);
@@ -18549,7 +18671,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-353'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-354'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

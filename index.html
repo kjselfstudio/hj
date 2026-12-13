@@ -2280,6 +2280,17 @@
   .hj-side button.hj-si .hj-sv { width: 26px; height: 26px; display: block; }
   .hj-side button.hj-si.off { color: #8a94a3; }
   .hj-side button.hj-bbb.on { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.3); color: #e5484d; }
+  /* (1210-354) 카카오 ↔ 빙구 (지금 쓰는 쪽 그림) */
+  .hj .hj-side button.hj-kkb, .hj .hj-side button.hj-kkb:active { padding: 0; background: #fff; border: 2.5px solid #fff; overflow: hidden; } .hj-kkb .hj-kkc { width: 100%; height: 100%; display: block; }
+  /* (1210-354) 안내 음량 칸: 세로 막대 + [음소거] */
+  .hj-volp { position: absolute; z-index: 11; width: 78px; box-sizing: border-box; padding: 9px 8px 8px; border-radius: 18px; background: rgba(16,38,63,.95); box-shadow: 0 4px 16px rgba(0,0,0,.4); display: flex; flex-direction: column; align-items: center; gap: 8px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .hj-volp[hidden], #hjNav.pick .hj-volp, #hjNav.ending .hj-volp, #hjNav.finding .hj-volp { display: none; }
+  .hj-volp .vv { color: #fff; font-size: 15px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  .hj-volp .vb { position: relative; width: 46px; height: 156px; border-radius: 14px; background: rgba(255,255,255,.17); overflow: hidden; cursor: pointer; touch-action: none; }
+  .hj-volp .vb i { position: absolute; left: 0; right: 0; bottom: 0; height: var(--v, 100%); background: #3d8bff; }
+  .hj-volp .vb u { position: absolute; left: 11px; right: 11px; bottom: clamp(5px, calc(var(--v, 100%) - 9px), calc(100% - 9px)); height: 4px; border-radius: 2px; background: #fff; }
+  .hj-volp button { width: 100%; height: 42px; padding: 0; border: 0; border-radius: 12px; background: #fff; color: #10263f; font-family: inherit; font-size: 14px; font-weight: 900; letter-spacing: -.4px; cursor: pointer; }
+  .hj-volp button.on { background: #e5484d; color: #fff; }
   .hj-recdot { display: none; position: absolute; top: 7px; right: 7px; width: 11px; height: 11px; border-radius: 50%; background: #e5484d; border: 2px solid #fff; animation: hjRecDot 1.6s ease-in-out infinite; }
   .hj-bbb.on .hj-recdot { display: block; }
   @keyframes hjRecDot { 50% { opacity: .35; } }
@@ -2961,6 +2972,7 @@
     .hj-poi { top: calc(10px + env(safe-area-inset-top)); right: 66px; width: min(30%, 170px); }
     .hj-side { bottom: calc(80px + env(safe-area-inset-bottom)); gap: 6px; }
     .hj-side button { width: 44px; height: 44px; font-size: 20px; } .hj-side button.hj-si .hj-sv { width: 22px; height: 22px; } .hj-recdot { top: 4px; right: 4px; }
+    .hj-volp .vb { height: 118px; }
     .hj-find { right: auto; width: min(460px, 60%); max-height: calc(100% - 20px); }
     .hj-endp { left: auto; width: min(460px, 60%); border-radius: 18px 0 0 0; }
     /* (1210-291) 가로: 안내 칸 높이 고정 54px · ＋/자동/－ 더 작게 */
@@ -2984,6 +2996,8 @@
     .hj .map-sheet > .ms-list button { flex: 1 1 0; min-height: 40px; max-width: none; justify-content: center; }
     .hj .map-sheet > .ms-list button span, .hj .map-sheet > .ms-list button small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
+  @media (orientation: portrait) and (max-height: 760px) { .hj-side { gap: 7px; } .hj-side button { width: 48px; height: 48px; } .hj-side button.hj-me { height: 52px; } } /* (1210-354) 버튼이 하나 늘어 작은 화면은 조금 작게 */
+  @media (orientation: landscape) and (max-height: 400px) { .hj-side { gap: 4px; } .hj-side button { width: 40px; height: 40px; } .hj-side button.hj-me { height: 44px; } }
   @media (orientation: landscape) and (max-height: 385px) { /* 키가 아주 낮은 화면: 위 안내 칸에 닿으니 예전 자리 그대로 */
     .hj-lft { top: 56%; bottom: auto; transform: translateY(-50%); }
     .hj-poiw { left: 66px; }
@@ -3798,13 +3812,13 @@
   </div>  <h3>🔊 빙구네비 목소리</h3>
   <div class="navrow" style="align-items:flex-start"><span style="white-space:nowrap;padding-top:8px">목소리</span><div class="seg hj-vo" id="hjVoSeg"><button data-hjvo="" class="on">기본 (카카오)</button></div></div>
   <p id="hjVoNote" style="margin:4px 0 0 64px;font-size:12px"></p>
-  <div class="navrow"><span style="white-space:nowrap">크기</span><div class="seg" id="hjVolSeg"><button data-hjvol="0.5">작게</button><button data-hjvol="0.8">보통</button><button data-hjvol="1">크게</button></div></div>
+  <div class="navrow"><span style="white-space:nowrap">크기 <b id="hjVolNow"></b></span><div class="seg" id="hjVolSeg"><button data-hjvol="0.5">작게</button><button data-hjvol="0.8">보통</button><button data-hjvol="1">크게</button></div></div>
   <div class="navrow"><span style="white-space:nowrap">빠른 길</span><div class="seg" id="hjFastSeg"><button data-hjfast="off">끔</button><button data-hjfast="ask">물어보기</button><button data-hjfast="auto">자동</button><button data-hjfast="cheap" style="line-height:1.2">요금 안 늘면<br>자동</button></div></div>
   <div class="navrow"><span style="white-space:nowrap">교통상황</span><div class="seg" id="hjTrfSeg"><button data-hjtrf="1">켬</button><button data-hjtrf="0">끔</button></div></div>
   <p style="margin:4px 0 0 64px;font-size:12px">켬: 안내 중 경로선의 막히는 구간을 카카오내비 막힘 색(서행 노랑 · 지체 주황 · 정체 빨강)으로 칠해요 · 끔: 파란색 한 가지</p>
   <div class="navrow"><span style="white-space:nowrap">지도 프레임</span><div class="seg" id="hjFpsSeg"><button data-hjfps="auto">자동</button><button data-hjfps="30">30</button><button data-hjfps="20">20</button><button data-hjfps="max" style="line-height:1.2">제한<br>없음</button></div></div>
   <p style="margin:4px 0 0 64px;font-size:12px">안내 중 지도를 1초에 몇 번 그릴지. 적게 그릴수록 휴대폰이 덜 뜨겁고 배터리가 오래 가요 · 자동: 달릴 땐 부드럽게, 멈추면 줄이고, 휴대폰이 뜨거워지면 30 → 20 (뜨거움 알림은 앱 3.2부터) · 20은 지도가 돌 때 조금 끊겨 보여요</p>
-  <p style="margin-top:8px;font-size:12px">목소리: <b>기본 (카카오)</b>는 길안내를 카카오내비 목소리로 해요. 휴대폰에 깔린 목소리(삼성 · 구글 등)를 고르면 길안내 · 단속카메라 · 주의 구간 말과 빙구네비 말을 모두 그 목소리로 읽고, 고를 때 바로 들려줘요. 말하는 때와 횟수는 카카오내비 그대로이고, 하이패스 차로 안내나 알림음처럼 문장으로 만들 수 없는 안내는 카카오 목소리로 나와요(빙구네비 앱 3.1부터). 길안내 · 단속카메라 · 어린이 보호구역 같은 주의 구간 · 갈림길 확대 그림 · 통행료 · 경로 다시 찾기는 모두 <b>카카오내비</b>가 해요(빙구네비 앱에서만, 크롬에서는 길안내가 안 돼요). 여기 크기는 날씨 브리핑, 🎤 대답, "빠른 길로 바꿀까요?" 같은 빙구네비 말과 폰 목소리로 읽는 길안내에 쓰여요. 빠른 길: 5분마다 티맵·네이버 길을 보고, 카카오내비로 그 길을 따라갈 때 5분 넘게 · 남은 시간의 5% 넘게 빠르면 알려요(카카오 자기 길의 더 빠른 길은 카카오내비가 알아서 바꿔요). 물어보기는 [바꾸기] [그대로]로 묻고, 자동은 바로 바꾸고 10초 동안 [되돌리기]를 보여 줘요. 요금 안 늘면 자동은 통행료가 같거나 줄 때만 자동, 늘면 물어봐요.</p>
+  <p style="margin-top:8px;font-size:12px">목소리: <b>기본 (카카오)</b>는 길안내를 카카오내비 목소리로 해요. 휴대폰에 깔린 목소리(삼성 · 구글 등)를 고르면 길안내 · 단속카메라 · 주의 구간 말과 빙구네비 말을 모두 그 목소리로 읽고, 고를 때 바로 들려줘요. 말하는 때와 횟수는 카카오내비 그대로이고, 하이패스 차로 안내나 알림음처럼 문장으로 만들 수 없는 안내는 카카오 목소리로 나와요(빙구네비 앱 3.1부터). 길안내 · 단속카메라 · 어린이 보호구역 같은 주의 구간 · 갈림길 확대 그림 · 통행료 · 경로 다시 찾기는 모두 <b>카카오내비</b>가 해요(빙구네비 앱에서만, 크롬에서는 길안내가 안 돼요). 크기는 길안내(카카오 목소리는 빙구네비 앱 5.9부터)와 날씨 브리핑, 🎤 대답, "빠른 길로 바꿀까요?" 같은 말에 모두 쓰이고, 안내 화면 오른쪽 스피커 버튼의 음량 막대와 같은 값이에요. 휴대폰 전체 볼륨은 바뀌지 않아요. 빠른 길: 5분마다 티맵·네이버 길을 보고, 카카오내비로 그 길을 따라갈 때 5분 넘게 · 남은 시간의 5% 넘게 빠르면 알려요(카카오 자기 길의 더 빠른 길은 카카오내비가 알아서 바꿔요). 물어보기는 [바꾸기] [그대로]로 묻고, 자동은 바로 바꾸고 10초 동안 [되돌리기]를 보여 줘요. 요금 안 늘면 자동은 통행료가 같거나 줄 때만 자동, 늘면 물어봐요.</p>
   </div>
   <h3>🎥 블박</h3>
   <div class="navrow"><span style="white-space:nowrap">화질</span><div class="seg" id="bbResSeg"><button data-bbres="1080">1080p</button><button data-bbres="720">720p</button></div></div>
@@ -4000,7 +4014,7 @@
       <li>구간마다 <b>🚗 자동차</b> · <b>🚌 대중교통</b> 걸리는 시간을 계산해 줘요. 오더 여러 개도 한 번에 돼요.</li>
       <li>주소 칸을 누르면 주소 검색 창이 열려요(내 위치 · 즐겨찾기 · 최근 검색).</li>
       <li>길찾기 버튼을 누르면 카카오·네이버·티맵으로 바로 안내해요. 보일 앱은 설정 <b>🧭 길찾기 버튼</b>에서 골라요.</li>
-      <li><b>빙구네비</b>(파란 버튼, 늘 맨 앞): 다른 앱으로 넘어가지 않고 이 앱 안에서 지금 위치부터 바로 길안내해요. 다음 안내(방향·남은 거리)는 위에, 도착 시각·남은 시간·속도는 아래에 보이고 음성으로도 미리 알려 줘요. 경로를 벗어나면 다시 찾고, 5분마다 막힘 정보를 새로 받아요. 터널에서 GPS가 끊기면 들어가기 전 평균 속도로 위치를 계산해요(🚇 표시). 오른쪽 <b>블박(카메라)</b> 버튼을 누르면 지도는 그대로 두고 블박 녹화가 돼요(● REC는 처음 3초만 보이고, 그 뒤엔 버튼의 빨간 점이 깜박여요). 스피커 버튼으로 음성을 끄고, 왼쪽 <b>⚙</b>로 안내 횟수·알려 줄 것·통행료 차종·밝기·목소리 크기·빠른 길을 안내를 멈추지 않고 바로 바꿔요. 가로 화면에서는 아래 바 가운데에 <b>현재 위치(구) · 목적지 · 도착할 무렵 도착지 날씨</b>가 나와요. <b>안내 종료</b>나 뒤로 가기로 끝내요. 안내 중에는 앱을 앞에 띄워 두세요.</li>
+      <li><b>빙구네비</b>(파란 버튼, 늘 맨 앞): 다른 앱으로 넘어가지 않고 이 앱 안에서 지금 위치부터 바로 길안내해요. 다음 안내(방향·남은 거리)는 위에, 도착 시각·남은 시간·속도는 아래에 보이고 음성으로도 미리 알려 줘요. 경로를 벗어나면 다시 찾고, 5분마다 막힘 정보를 새로 받아요. 터널에서 GPS가 끊기면 들어가기 전 평균 속도로 위치를 계산해요(🚇 표시). 오른쪽 <b>블박(카메라)</b> 버튼을 누르면 지도는 그대로 두고 블박 녹화가 돼요(● REC는 처음 3초만 보이고, 그 뒤엔 버튼의 빨간 점이 깜박여요). 스피커 버튼을 누르면 <b>음량 막대와 [음소거]</b>가 같이 나와요(끝까지 내려도 음소거 · 4초 뒤 저절로 닫혀요). 방향 버튼 위 동그란 버튼은 <b>카카오 ↔ 빙구</b> 전환이에요: 카카오 그림이면 카카오내비의 실시간 추천 길로만 가고(5분마다 티맵·네이버와 비교하는 것은 쉬어요), 빙구 그림이면 처음 고른 방식과 빠른 길 설정대로 가요. 왼쪽 <b>⚙</b>로 안내 횟수·알려 줄 것·통행료 차종·밝기·목소리 크기·빠른 길을 안내를 멈추지 않고 바로 바꿔요. 가로 화면에서는 아래 바 가운데에 <b>현재 위치(구) · 목적지 · 도착할 무렵 도착지 날씨</b>가 나와요. <b>안내 종료</b>나 뒤로 가기로 끝내요. 안내 중에는 앱을 앞에 띄워 두세요.</li>
       <li>빙구네비 지도는 <b>진행 방향이 위</b>로 돌아가고 글자는 똑바로 서 있어요(OpenFreeMap). 오른쪽 맨 위 화살표 버튼을 누르면 북쪽 위(나침반)로 바뀌어요. 속도에 따라 저절로 넓게·가깝게 보여요. 왼쪽 아래 버튼을 누를 때마다 <b>📷 CCTV → 🍴 휴게소 → ⚡ 충전소 → 🚨 단속카메라 → 표시 끔</b>(거의 투명)으로 바뀌고, 휴게소에는 주유소 정유사 로고와 LPG가 붙고, 이 경로 위·내 차 앞쪽에 있는 것만 <b>오른쪽 위</b>에 거리·도착 예상 시각과 함께 보여요(휴게소는 내 방향 쪽만). 🚨 단속 · ⏱ 구간단속 · 🚇 터널 알림은 왼쪽 위에 떠요. 경로선 색은 교통 상황(초록 원활 · 노랑 서행 · 주황 지체 · 빨강 정체 · 검붉은 사고 · 파랑 정보 없음)이에요. 누르면 CCTV 영상·휴게소 정보·충전기 상태가 열려요. 고속도로를 달릴 때는 🚪 IC 출구·🎫 톨게이트도 같이 나와요.</li>
       <li><b>🏟 주요시설 이름표</b>: 🚄 기차역 · 🚌 터미널 · 🏟 경기장·야구장 · ✈️ 공항 · 🏥 큰 병원 · 🎓 대학 · 🏛 시청·구청이 아이콘과 이름으로 보이고, 가까이 보면 🚇 지하철역도 나와요(공항은 넓게 볼 때부터). 빠진 곳은 update.ps1 [9] 목록에 한 줄 넣고 업데이트.bat을 돌리면 돼요.</li>
       <li><b>🅿 주차장·아파트 단지에서 출발</b>: 경로는 가까운 큰 도로에서 시작해요. 경로에 올라설 때까지 차는 실제 자리에 보이고, 경로 시작점까지 파란 점선으로 이어져요. 그동안은 경로를 벗어났다고 보지 않고, 길 안내 음성은 경로에 올라선 뒤부터 나와요.</li>
@@ -4071,6 +4085,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-353" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-354" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
