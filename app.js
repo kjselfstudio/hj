@@ -13796,7 +13796,8 @@
     return '';
   }
   // (lat, lng)에서 rad m 안의 가장 가까운 상호. 큰 시설(역·병원·마트·학교…)은 조금 멀어도 먼저. 없으면 건물 이름 → 주소
-  async function hjPlFind(lat, lng, rad) {
+  //   okf: (1210-364) 이 조건에 맞는 곳만 (위치 보내기 = 주소가 같은 곳만)
+  async function hjPlFind(lat, lng, rad, okf) {
     await window.kkSdk();
     const K = window.kakao && window.kakao.maps, S = K && K.services; if (!S) return null;
     const ll = new K.LatLng(lat, lng), ps = new S.Places(), gc = new S.Geocoder();
@@ -13807,7 +13808,7 @@
     const kw = adr.then(a => { const q = hjAdrQ(a); return !q ? [] : late(new Promise(ok => ps.keywordSearch(q, (d, st) => ok(st === S.Status.OK ? d.filter(p => +p.distance <= rad) : []), { location: ll, radius: rad, sort: S.SortBy.DISTANCE, size: 15 })), []); });
     const [lists, a, kl] = await Promise.all([Promise.all(HJ_PL_CATS.map(cat)), adr, kw.catch(() => [])]);
     const sc = p => +p.distance - (HJ_PL_BIG[p.category_group_code] ? Math.max(15, rad * 0.4) : 0);
-    let best = null; for (const l of [...lists, kl]) for (const p of l) if (!best || sc(p) < sc(best)) best = p;
+    let best = null; for (const l of [...lists, kl]) for (const p of l) if ((!okf || okf(p)) && (!best || sc(p) < sc(best))) best = p;
     if (best) return hjPlOf(best);
     if (!a) return null;
     const r = a.road_address, b = r && r.building_name, jib = a.address ? a.address.address_name : '';
@@ -18671,7 +18672,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-363'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-364'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -18860,7 +18861,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (!r.ok) throw new Error(r.status === 401 ? '카카오 REST API 키가 맞지 않아요' : `카카오 주소 오류 ${r.status}`);
     const d = j && j.documents && j.documents[0]; if (!d) return null;
     const road = d.road_address && d.road_address.address_name, jib = d.address && d.address.address_name;
-    return { road: road || '', jib: jib || '', main: road || jib || '' };
+    return { road: road || '', jib: jib || '', main: road || jib || '', bld: d.road_address && d.road_address.building_name || '' };
   }
   // 고속도로 위인지: 노선 모양(ROAD_LINES)에서 350m 안이면 그 노선. 달리는 중(초속 5m 넘게)이면 진행 방향으로 하행·상행
   //   하행 = 서울에서 멀어지는 쪽 (영동·서해안 등 모든 노선에 같은 규칙). IC·JC·휴게소(TR_MARKS)로 '○○IC 지나 3.2km · 다음 ○○IC 4.1km'
@@ -18925,11 +18926,23 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const SND_BTN = '정확 위치', SND_TIP = '※ 고속도로는 정확 위치가 더 정확해요.';
   // ?pin= 주소 (카톡 카드 '정확 위치'). 맨 위 스크립트가 카카오맵 앱으로 엶 (안 열리면 웹 지도)
   const pinUrl = (lat, lng) => `${location.origin}${location.pathname}?pin=${lat.toFixed(5)},${lng.toFixed(5)}`;
-  const snd = { p: null, addr: null, road: null, err: '', run: 0 };
+  // (1210-364) 가게·건물 이름: 카카오 지도에서 누른 자리 이름을 찾던 것(hjPlFind)을 같이 씀. 건물 이름이 있으면 그것, 없으면 30m 안에서 주소가 같은 곳
+  //   달리는 중(시속 18km 넘음)이거나 위치 오차가 60m 넘으면 엉뚱한 가게가 나올 수 있어 안 찾음 (지도를 밀어 맞춘 자리는 늘 찾음)
+  async function sendName(p, a) {
+    if (!a || (!p.moved && (p.speed >= 5 || p.acc > 60))) return '';
+    if (a.bld) return a.bld; // 아파트·건물 이름이 있으면 그것 (아파트 자리에서 단지 안 어린이집 이름이 나오지 않게)
+    const rd = bldKey(a.road), jb = bldKey(a.jib), same = d => !!(rd && bldKey(d.road_address_name) === rd || jb && bldKey(d.address_name) === jb);
+    const r = await hjPlFind(p.lat, p.lng, 30, same).catch(() => null);
+    return r && !r.addrOnly && r.q || '';
+  }
+  const sndNm = () => snd.nm && !snd.nmOff ? snd.nm : '';
+  const sndAd = () => [sndNm(), snd.addr && snd.addr.main].filter(Boolean).join(' · '); // '육류천왕 · 광주 광산구 장덕로95번길 46'
+  const sndNmBtn = () => snd.nm ? `<button type="button" class="se-nm" data-snm>${snd.nmOff ? '이름 넣기' : '이름 빼기'}</button>` : '';
+  const snd = { nm: '', nmOff: false, p: null, addr: null, road: null, err: '', run: 0 };
   const sndTitle = p => p.moved ? '📍 여기 위치예요' : `📍 지금 제 위치 (${hhmm(p.t)})`; // (1210-351) 지도를 밀어 옮긴 자리면 '지금 제 위치'가 아님
   function sendText() {
     const p = snd.p; if (!p) return '';
-    return [sndTitle(p), snd.road && snd.road.line, snd.addr && snd.addr.main, `지도: https://map.kakao.com/link/map/${encodeURIComponent('보낸 위치')},${p.lat.toFixed(5)},${p.lng.toFixed(5)}`].filter(Boolean).join('\n');
+    return [sndTitle(p), snd.road && snd.road.line, sndAd(), `지도: https://map.kakao.com/link/map/${encodeURIComponent('보낸 위치')},${p.lat.toFixed(5)},${p.lng.toFixed(5)}`].filter(Boolean).join('\n');
   }
   function sendHtml() {
     const p = snd.p, ready = snd.addr !== undefined;
@@ -18939,7 +18952,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
           <div class="snd-img"><img src="share-pin.png" alt="카톡 카드 그림" onerror="this.parentNode.classList.add('miss')"><span class="snd-imgmiss">⚠ 카드 그림(share-pin.png)을 찾지 못했어요. GitHub에 index.html과 같은 폴더로 올렸는지 확인해 주세요. 그림 없이도 보낼 수는 있어요.</span></div>
           <div class="snd-t">📍 지금 제 위치 (${hhmm(p.t)})</div>
           ${snd.road ? `<div class="snd-road">🛣 ${esc(snd.road.line)}</div>` : ''}
-          <div class="snd-addr">${!ready ? '주소 찾는 중…' : snd.addr ? esc(snd.addr.main) : `⚠ 주소를 찾지 못했어요${snd.err ? ` (${esc(snd.err)})` : ''} · 좌표로 보내요`}</div>
+          <div class="snd-addr">${!ready ? '주소 찾는 중…' : snd.addr ? (sndNm() ? `<b>${esc(sndNm())}</b><br>` : '') + esc(snd.addr.main) + sndNmBtn() : `⚠ 주소를 찾지 못했어요${snd.err ? ` (${esc(snd.err)})` : ''} · 좌표로 보내요`}</div>
           <div class="snd-tip">${esc(SND_TIP)}</div>
           <div class="snd-btns"><span>${esc(SND_BTN)}</span>${snd.addr && snd.addr.main ? '<span>위치 보기</span>' : ''}</div></div>
         <div class="snd-acc">↑ 카톡으로 가는 카드 모양 · GPS 정확도 약 ${p.acc < 1000 ? Math.round(p.acc) + 'm' : (p.acc / 1000).toFixed(1) + 'km'}${p.acc > 200 ? ' · ⚠ 오차가 커요. 하늘이 트인 곳에서 다시 눌러 보세요' : ''}</div>
@@ -18961,7 +18974,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     A.textContent = mv ? `내 위치에서 ${far < 1000 ? Math.round(far) + 'm' : (far / 1000).toFixed(1) + 'km'}` : `정확도 ${ac}`; A.className = 'se-ac' + (mv ? ' far' : p.acc > 200 ? ' bad' : p.acc > 50 ? ' mid' : '');
     M.textContent = mv ? '내 위치로' : '지도를 밀어 자리 맞추기'; M.className = 'se-me' + (mv ? ' on' : ''); M.disabled = !mv;
     $('#seIn').innerHTML = (ps.length ? `<div class="se-sg"><small>${no ? `<i>${no}</i>` : ''}${esc(ps[0])}</small><b>${esc(big)}</b></div>` : '')
-      + `<div class="se-ad${ps.length ? '' : ' up'}"><b>${!ready ? '주소 찾는 중…' : snd.addr ? esc(snd.addr.main) : `주소를 찾지 못했어요${snd.err ? ` (${esc(snd.err)})` : ''} · 좌표로 보내요`}</b><small>${mv ? '지도에서 맞춘 자리' : hhmm(p.t) + ' 위치'}${nx && nx !== big ? ' · ' + esc(nx) : ''}</small>${p.acc > 200 && !mv ? '<small class="bad">오차가 커요. [위치 다시 찾기]를 누르거나 지도를 밀어 자리를 맞추세요</small>' : ''}</div>`
+      + `<div class="se-ad${ps.length ? '' : ' up'}">${sndNmBtn()}<b>${!ready ? '주소 찾는 중…' : snd.addr ? esc(sndNm() || snd.addr.main) : `주소를 찾지 못했어요${snd.err ? ` (${esc(snd.err)})` : ''} · 좌표로 보내요`}</b>${snd.addr && sndNm() ? `<span class="se-a2">${esc(snd.addr.main)}</span>` : ''}<small>${mv ? '지도에서 맞춘 자리' : hhmm(p.t) + ' 위치'}${nx && nx !== big ? ' · ' + esc(nx) : ''}</small>${p.acc > 200 && !mv ? '<small class="bad">오차가 커요. [위치 다시 찾기]를 누르거나 지도를 밀어 자리를 맞추세요</small>' : ''}</div>`
       + `<button class="se-go" data-sgo ${ready ? '' : 'disabled'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4C6.8 4 2.6 7.3 2.6 11.3c0 2.6 1.8 4.9 4.4 6.2l-.9 3.3 3.8-2.5c.7.1 1.4.2 2.1.2 5.2 0 9.4-3.3 9.4-7.3S17.2 4 12 4z" fill="currentColor"/></svg>카카오톡으로 보내기</button>`
       + `<div class="se-tw"><button data-scopy ${ready ? '' : 'disabled'}>글로 복사</button><button data-sretry>위치 다시 찾기</button></div><div class="se-nt">받을 사람은 카카오톡에서 골라요 · 위치는 저장하지 않아요</div>`;
   }
@@ -18995,8 +19008,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   function sendAddrGo() {
     const run = snd.run, q = snd.aq = (snd.aq || 0) + 1, p = snd.p, ok = () => run === snd.run && q === snd.aq;
-    snd.addr = undefined; snd.err = ''; sendPaint();
-    sendAddr(p.lat, p.lng).then(a => { if (ok()) { snd.addr = a; sendPaint(); } }, e => { if (ok()) { snd.addr = null; snd.err = e.message; sendPaint(); } });
+    snd.addr = undefined; snd.err = ''; snd.nm = ''; snd.nmOff = false; sendPaint();
+    sendAddr(p.lat, p.lng).then(a => { if (!ok()) return; snd.addr = a; sendPaint(); sendName(p, a).then(n => { if (n && ok() && n !== a.main) { snd.nm = n; sendPaint(); } }, () => {}); }, e => { if (ok()) { snd.addr = null; snd.err = e.message; sendPaint(); } });
   }  const sndToast = m => snd.etc ? vcToast(m) : mapToast(m); // (1210-315) 편의 화면에는 지도가 없어 지도 알림 대신
   // 보내기 창 눌림 처리 (창마다 한 번만 붙임)
   function sndBind(el) {
@@ -19006,6 +19019,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       if (e.target.closest('[data-sgo]')) { sendKakao(); return; }
       if (e.target.closest('[data-sback]')) { etcShow('list'); return; }
       if (e.target.closest('[data-sretry]')) { etcSend(true); return; }
+      if (e.target.closest('[data-snm]')) { snd.nmOff = !snd.nmOff; sendPaint(); return; }
       if (e.target.closest('[data-sme]')) { if (snd.p && snd.p.moved) { sendMove(null); try { snd.map.setCenter(new window.kakao.maps.LatLng(snd.p.lat, snd.p.lng)); } catch {} } return; }
       if (e.target.closest('[data-scopy]')) {
         const t = sendText();
@@ -19031,7 +19045,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (!K || !K.Share) { sndToast('카카오톡 공유를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요'); kShareSdk().catch(e => sndToast('⚠ ' + e.message)); return; }
     const url = pinUrl(p.lat, p.lng), link = { mobileWebUrl: url, webUrl: url };
     const title = sndTitle(p);
-    const desc = [snd.road && snd.road.line, (snd.addr && snd.addr.main) || `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`, SND_TIP].filter(Boolean).join('\n');
+    const desc = [snd.road && snd.road.line, sndAd() || `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`, SND_TIP].filter(Boolean).join('\n');
     const imageUrl = new URL('share-pin.png', location.href).href;
     try {
       if (snd.addr && snd.addr.main) {
