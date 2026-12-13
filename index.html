@@ -1706,6 +1706,14 @@
   .lo-shop > b { flex: none; min-width: 44px; color: #e8a300; font-weight: 900; }
   .lo-shop span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .lo-shop small { color: var(--muted); font-size: 12.5px; }
+  /* (1210-359) 1등 판매점: 이 회차 · 내 주변 · 역대 최다 */
+  .lo-vt { display: flex; gap: 4px; margin-top: 12px; padding: 4px; border-radius: 16px; background: var(--panel2); } .lo-vt[hidden] { display: none; }
+  .lo-vt button { flex: 1; min-height: 42px; padding: 0 4px; border: 0; border-radius: 12px; background: transparent; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; } .lo-vt button.on { background: #d23a41; color: #fff; }
+  .lo-shop { min-height: 58px; } .lo-shop > span { flex: 1; } .lo-shop > b { min-width: 48px; text-align: center; font-size: 16.5px; line-height: 1.2; color: color-mix(in srgb, #e8a300 72%, var(--text)); } .lo-shop > b i { display: block; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+  .lo-shop em { flex: none; margin-left: auto; font-style: normal; font-size: 14.5px; font-weight: 800; white-space: nowrap; } .lo-shop:disabled { cursor: default; opacity: 1; }
+  .pm-pin.nm { min-width: 22px; height: 22px; padding: 0 5px; border-width: 1.5px; border-radius: 11px; font-size: 11.5px; line-height: 19px; text-align: center; } .pm-pin.nm.hot { min-width: 28px; height: 28px; border-radius: 14px; font-size: 13.5px; line-height: 25px; background: #c81e2b; }
+  .lo-shop u { align-self: flex-start; margin-top: 2px; padding: 2px 8px; border-radius: 9px; text-decoration: none; font-size: 12.5px; font-weight: 700; background: color-mix(in srgb, #e8a300 18%, transparent); } .lo-shop u.hot { background: #c81e2b; color: #fff; }
+  .lo-nt { padding: 2px 4px; font-size: 13px; color: var(--muted); } .lo-more { width: 100%; min-height: 46px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
   .pm-map { height: 330px; margin-top: 12px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: rgba(127,127,127,.12); }
   .pm-msg { padding: 40px 12px; text-align: center; color: var(--muted); font-size: 14px; }
   .pm-pin { max-width: 150px; padding: 4px 8px; border-radius: 12px; border: 2px solid #fff; background: #556070; color: #fff; font: 700 12px/1.25 sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 4px rgba(0,0,0,.4); cursor: pointer; }
@@ -3691,7 +3699,9 @@
       <div class="lo-qr" id="loQr" hidden></div>
       <div class="lo-my" id="loMy"></div>
       <div class="lo-dosa" id="loDosa" hidden></div>
-      <div class="lo-ab"><button data-lo="qr"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#7a5af8"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5H14zM18 18h2v2h-2zM18.5 14H20M14 19.5h1.5"/></svg>QR로 확인</button><button data-lo="map"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#e5484d"><path d="M12 21s7-6.3 7-11.5a7 7 0 0 0-14 0C5 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="loShopBtn">당첨 판매점</span></button></div>      <div class="pm-map" id="loMap" hidden></div>
+      <div class="lo-ab"><button data-lo="qr"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#7a5af8"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5H14zM18 18h2v2h-2zM18.5 14H20M14 19.5h1.5"/></svg>QR로 확인</button><button data-lo="map"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#e5484d"><path d="M12 21s7-6.3 7-11.5a7 7 0 0 0-14 0C5 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="loShopBtn">1등 판매점</span></button></div>
+      <div class="lo-vt" id="loVt" hidden></div>
+      <div class="pm-map" id="loMap" hidden></div>
       <ol class="ot-list lo-shops" id="loShops"></ol>
       <div class="ms-msg" id="loMsg" hidden></div>
       <div class="led-note">출처: 동행복권 · 회차를 누르면 번호로 고를 수 있어요 · 용지 QR을 찍으면 게임마다 맞은 개수와 등수를 보여 드려요 · 내 번호는 이 휴대폰에만 저장돼요</div>
@@ -4192,6 +4202,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-358" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-360" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>

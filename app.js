@@ -7850,7 +7850,7 @@
   //   같은 주소(github.io)를 쓰는 다른 페이지 자료가 섞이지 않게 이 앱이 쓰는 이름만
   //   (1210-344) 메모·전광판(etc) · 로또·연금 내 번호(lo) · 축제(fe) · OTT(ot) · 카카오 안내(kn) · 지도 길찾기(mv) · 즐겨찾기 개수(fav) 등 추가. OCR 비밀번호(ocr.pass)는 일부러 안 넣음
   const BK_OK = /^(bb|brf|bus|cctv|etc|ev|fav|fe|food|hj|jam|kb|kn|lo|mag|map|mv|ord|order|ot|st|ta|ui|usr|wx)(\.|$)/;
-  const BK_NO = /^(cctv\.index\.|ev\.region\.|ev\.hit1\.|hj\.zp\.|hj\.zpIdx$|hj\.zpG$|food\.fac\.|food\.rests$|food\.menus$|hol\.|its\.k$|ta\.node$|ta\.stn$|st\.ri$|jam\.par$|bb\.(kept|sent|lock)$|etc\.kcFx$|order\.odsayN$|order\.bus$|hj\.(resume|err|frz)$|lo\.(ds|ll|pl)$|fe\.c$|kb\.(c|po)$|ot\.(c|wks)$)|\.broken$/;
+  const BK_NO = /^(cctv\.index\.|ev\.region\.|ev\.hit1\.|hj\.zp\.|hj\.zpIdx$|hj\.zpG$|food\.fac\.|food\.rests$|food\.menus$|hol\.|its\.k$|ta\.node$|ta\.stn$|st\.ri$|jam\.par$|bb\.(kept|sent|lock)$|etc\.kcFx$|order\.odsayN$|order\.bus$|hj\.(resume|err|frz)$|lo\.(ds|ll|pl|sx)$|fe\.c$|kb\.(c|po)$|ot\.(c|wks)$)|\.broken$/;
   const BK_LB = [['ord.favPlaces', '⭐ 네비 즐겨찾기'], ['ord.recentPlaces', '🕘 최근 검색'], ['cctv.stars', '📹 CCTV 즐겨찾기'], ['map.places', '📍 지도 내 장소'], ['wx.favs.v2', '🌤 날씨 즐겨찾기'], ['ev.favs', '⚡ 충전소 즐겨찾기'], ['food.favs', '🍜 휴게소 즐겨찾기'], ['order.list', '📦 오더'], ['etc.memo', '📝 메모'], ['lo.myl', '🎱 로또 내 번호'], ['lo.myp', '🎟 연금복권 내 번호'], ['etc.ledSets', '💡 전광판 저장'], ['etc.rgSlots', '오더순위 저장']];
   const bkKeys = () => { let ks = []; try { ks = Object.keys(localStorage); } catch {} return ks.filter(k => BK_OK.test(k) && !BK_NO.test(k)).sort(); };
   // (1210-344 · 앱 5.4) 앱 쪽 설정: 메모 알람 · 알람 소리 · 오더알림 (웹 저장소에 없어서 앱에 물어봄)
@@ -18554,7 +18554,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-358'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-360'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -20803,7 +20803,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ['ocr', 'OCR', '사진 속 글자 읽기 · 복사 · 메모로 저장', '#1f9d55'],
     ['ott', 'OTT 순위', '넷플릭스·티빙·쿠팡플레이·디즈니+·웨이브 오늘 순위', '#e5383b'],
     ['mv', '영화 순위', '박스오피스 일별·주간·월별·연도별 (영화진흥위원회)', '#7a5af8'],
-    ['lo', '로또/연금복권', '당첨번호 · 빙구도사 추천 번호 · 당첨 판매점 지도 · 용지 QR 확인', '#e8a300'],
+    ['lo', '로또/연금복권', '당첨번호 · 빙구도사 추천 번호 · 1등 판매점 · 용지 QR 확인', '#e8a300'],
     ['fe', '축제', '전국 축제 · 진행 중 · 이번 주 · 지도 (한국관광공사)', '#e0457b'],
     ['mj', '맛집', '네이버 지도 맛집 폴더', '#e5484d'],
     ['memo', '메모/알람', '메모 · 알람 (요일 반복 · 공휴일 끄기) · 알람 목록', '#e0a526'],
@@ -21859,7 +21859,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   $('#pzDlg').addEventListener('click', () => { const d = $('#pzDlg'); try { d.close(); } catch { d.removeAttribute('open'); } histOverlayClosed(); });
   $('#dtBody').addEventListener('click', e => { const im = e.target.closest('img.dt-po'); if (im && im.style.visibility !== 'hidden') pzOpen(im.currentSrc || im.src); });
-  function dtBackGo() { const y = dt.y; etcShow(dt.from); window.scrollTo(0, y); }
+  function dtBackGo() { const y = dt.y, f = dt.from, go = () => { if (etcView === f) window.scrollTo(0, y); }; etcShow(f); go(); requestAnimationFrame(go); setTimeout(go, 60); } // (1210-359) 뒤로 가기 키는 브라우저가 조금 뒤 맨 위로 돌려서 다시 맞춤
   $('#dtBox').addEventListener('click', e => {
     const b = e.target.closest('[data-dt],[data-dtu]'); if (!b) return;
     if (b.dataset.dt === 'back') dtBackGo();
@@ -22151,7 +22151,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
 
   // ---------- (1210-326) 지도에 핀 찍기 (로또 당첨 판매점 · 축제): 카카오 지도 SDK(window.kkSdk)를 그 칸 안에 ----------
-  async function pinMap(el, pts, onTap) {
+  //   opt { me, level }: 내 위치를 가운데, 그 축척으로 (레벨 9 = 4km). 그 안에 한 곳도 없으면 가장 가까운 곳이 보일 때까지만 넓힘
+  async function pinMap(el, pts, onTap, opt) {
     el.hidden = false;
     const ok = pts.filter(p => isFinite(p.lat) && isFinite(p.lng) && p.lat > 30 && p.lng > 120);
     if (!ok.length) { el.innerHTML = '<div class="pm-msg">지도에 찍을 곳이 없어요</div>'; return; }
@@ -22164,10 +22165,14 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       const pos = new K.LatLng(p.lat, p.lng); bd.extend(pos);
       const d = document.createElement('button'); d.type = 'button'; d.className = 'pm-pin' + (p.cls ? ' ' + p.cls : ''); d.textContent = p.label;
       d.addEventListener('click', ev => { ev.stopPropagation(); onTap(p); });
-      new K.CustomOverlay({ map: m, position: pos, content: d, yAnchor: 1.15, clickable: true });
+      new K.CustomOverlay({ map: m, position: pos, content: d, yAnchor: 1.15, clickable: true, ...(p.z ? { zIndex: p.z } : {}) });
     });
-    try { const me = rtMyPos(); if (me) { const c = document.createElement('div'); c.className = 'pm-me'; new K.CustomOverlay({ map: m, position: new K.LatLng(me.lat, me.lng), content: c, yAnchor: .5, zIndex: 3 }); } } catch {}
-    if (ok.length === 1) { m.setCenter(new K.LatLng(ok[0].lat, ok[0].lng)); m.setLevel(5); } else m.setBounds(bd, 30, 30, 30, 30);
+    try { const me = (opt && opt.me) || rtMyPos(); if (me) { const c = document.createElement('div'); c.className = 'pm-me'; new K.CustomOverlay({ map: m, position: new K.LatLng(me.lat, me.lng), content: c, yAnchor: .5, zIndex: 3 }); } } catch {}
+    if (opt && opt.me) {
+      const me = opt.me, d = p => kmBetween(me.lat, me.lng, p.lat, p.lng), nr = ok.reduce((a, b) => d(b) < d(a) ? b : a), np = new K.LatLng(nr.lat, nr.lng), c = new K.LatLng(me.lat, me.lng);
+      let L = opt.level || 9; m.setLevel(L); m.setCenter(c);
+      while (L < 13 && !m.getBounds().contain(np)) { m.setLevel(++L); m.setCenter(c); }
+    } else if (ok.length === 1) { m.setCenter(new K.LatLng(ok[0].lat, ok[0].lng)); m.setLevel(5); } else m.setBounds(bd, 30, 30, 30, 30);
     return m;
   }
   // 앱만 직접 받는 사이트 (그 사이트는 다른 사이트에서 부르는 것을 막음): 중계 주소(/k)로 보내면 앱이 가로채 직접 받음
@@ -22184,7 +22189,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   //   로또 회차 목록 /lt645/selectLtEpsdInfo.do · 회차 결과 /lt645/selectPstLt645Info.do · 연금 전 회차 /pt720/selectPstPt720WnList.do · 연금 등수 /pt720/selectPstPt720WnInfo.do
   //   당첨 판매점 /wnprchsplcsrch/selectLtWnShp.do · selectPtWnShp.do (좌표 있음) · 용지 QR = m.dhlottery.co.kr/?v=회차+게임(m 수동·q 자동·s 반자동 + 12자리)
   const LO_HOST = 'https://www.dhlottery.co.kr';
-  const lo = { k: store.str('lo.k', 'l') === 'p' ? 'p' : 'l', ep: { l: 0, p: 0 }, list: { l: store.get('lo.ll', null, isObj), p: store.get('lo.pl', null, isObj) }, d: {}, shop: {}, busy: new Set(), err: {}, map: false, qr: null, run: 0 };
+  const lo = { k: store.str('lo.k', 'l') === 'p' ? 'p' : 'l', ep: { l: 0, p: 0 }, list: { l: store.get('lo.ll', null, isObj), p: store.get('lo.pl', null, isObj) }, d: {}, shop: {}, busy: new Set(), err: {}, map: false, qr: null, run: 0, vt: 'now', more: 20, me: null, meB: false, meE: '', all: {}, allC: {}, allE: {}, sx: store.get('lo.sx', {}, isObj), rows: [], sig: '' };
   const loJ = async p => { const j = JSON.parse(await appGet(LO_HOST + p)); if (!j || !j.data) throw new Error('자료가 비어 있어요'); return j.data; };
   // (1210-346) 추첨이 끝났는데 받아 둔 목록에 그 회차가 없으면(loDue) 3시간을 기다리지 않고 다시 확인. 로또 토 20:35 · 연금복권 목 19:05 (한국 시각)
   const LO_DRAW = { l: [6, 20 * 60 + 35], p: [4, 19 * 60 + 5] };
@@ -22243,25 +22248,111 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     finally { lo.busy.delete(key); loPaint(); }
     return lo.d[key];
   }
+  // ---------- (1210-359) 1등 판매점만: [이 회차 1등 | 내 주변 | 역대 최다] · 가까운 순 · 지도는 내 위치 가운데 4km ----------
+  //   지난 기록 = lotto-data.js (PC에서 모은 것: 로또 262회부터 · 연금복권 1회부터, 문 닫은 곳·인터넷 판매 뺌). 그 뒤 회차는 앱이 하나씩 받아 더하고 저장(lo.sx)
+  const LO_VT = [['now', '이 회차 1등'], ['near', '내 주변'], ['top', '역대 최다']];
+  const loFresh = (k, e) => e === loLatest(k) && loDrawAgo(k) < 2 * 86400e3; // 추첨한 지 이틀 안: 판매점이 아직 안 올라왔을 수 있음
+  async function loShopGet(k, e) {
+    const l = dtArr((await loJ(`/wnprchsplcsrch/${k === 'l' ? 'selectLtWnShp' : 'selectPtWnShp'}.do?srchWnShpRnk=${k === 'l' ? 1 : 'all'}&srchLtEpsd=${e}&srchShpLctn=`)).list);
+    const r = l.filter(x => String(x.wnShpRnk) === '1').map(x => ({ id: String(x.ltShpId || ''), n: String(x.shpNm || x.tradNm || ''), a: String(x.shpAddr || ''), lat: +x.shpLat, lng: +x.shpLot, am: String(x.atmtPsvYnTxt || ''), shut: x.status === '폐점', web: /인터넷|동행복권/.test(String(x.shpNm || '') + String(x.tradNm || '')) }));
+    r._raw = l.length; return r;
+  }
   async function loLoadShop(k, e) {
-    const key = 's' + k + ':' + e; if (lo.shop[key] || lo.busy.has(key)) return;
+    const key = 's' + k + ':' + e, c = lo.shop[key]; if ((c && (c._raw || !loFresh(k, e))) || lo.busy.has(key) || !e || !window.__hjApp) return;
     lo.busy.add(key); delete lo.err[key]; loPaint();
+    try { lo.shop[key] = await loShopGet(k, e); }
+    catch (er) { lo.err[key] = errTxt(er); }
+    finally { lo.busy.delete(key); loPaint(); loMapPaint(); }
+  }
+  // 지난 1등 판매점 모두 (한 곳에 한 줄: c = 1등 횟수, e = 마지막 1등 회차)
+  function loAllMake(k) {
+    const D = window.LOTTO_DATA[k], m = new Map(D.s.map(([id, n, a, lat, lng, c, e]) => [id, { id, n, a, lat, lng, c, e }]));
+    for (const [e, L] of Object.entries(lo.sx[k] || {})) if (+e > D.to) for (const [id, n, a, lat, lng] of L) { const o = m.get(id) || { id, c: 0, e: 0 }; m.set(id, { id, n, a, lat, lng, c: o.c + 1, e: Math.max(o.e, +e) }); }
+    lo.all[k] = [...m.values()]; lo.allC[k] = new Map([...Object.entries(D.x || {}), ...lo.all[k].map(x => [x.id, x.c])]); // 판매점 번호 → 역대 1등 횟수 (문 닫은 곳도)
+  }
+  async function loAllLoad(k) {
+    const key = 'all:' + k; if (lo.busy.has(key)) return;
+    lo.busy.add(key); lo.allE[k] = '';
     try {
-      const l = dtArr((await loJ(`/wnprchsplcsrch/${k === 'l' ? 'selectLtWnShp' : 'selectPtWnShp'}.do?srchWnShpRnk=all&srchLtEpsd=${e}&srchShpLctn=`)).list);
-      lo.shop[key] = l.map(x => ({ n: String(x.shpNm || x.tradNm || ''), a: String(x.shpAddr || ''), lat: +x.shpLat, lng: +x.shpLot, r: String(x.wnShpRnk || ''), am: String(x.atmtPsvYnTxt || ''), web: /인터넷|동행복권/.test(String(x.shpNm || '') + String(x.tradNm || '')) })).filter(x => x.r === '1' || x.r === '2').sort((a, b) => (+a.r === 21 ? 3 : +a.r) - (+b.r === 21 ? 3 : +b.r)); // 1등 먼저
-    } catch (er) { lo.err[key] = errTxt(er); }
-    finally { lo.busy.delete(key); loPaint(); if (lo.map) loMapPaint(); }
+      if (!window.LOTTO_DATA) await loadFileOnce('lotto-data', 'lotto-data.js?v=' + encodeURIComponent(MAP_VER), false, 25000, () => { if (!window.LOTTO_DATA) throw new Error('자료가 이상해요'); });
+      if (!lo.all[k]) { loAllMake(k); loShopPaint(); loMapPaint(); }
+      const to = window.LOTTO_DATA[k].to, last = loLatest(k), X = lo.sx[k] = isObj(lo.sx[k]) ? lo.sx[k] : {}; let got = 0;
+      for (const e of Object.keys(X)) if (+e <= to) delete X[e];
+      for (let e = to + 1; e <= last && window.__hjApp; e++) {
+        if (X[e]) continue; const l = await loShopGet(k, e); if (!l._raw && loFresh(k, e)) continue;
+        X[e] = l.filter(x => !x.web && !x.shut && x.lat > 30).map(x => [x.id, x.n, x.a, x.lat, x.lng]); got++;
+      }
+      if (got) { store.set('lo.sx', lo.sx); loAllMake(k); }
+    } catch (er) { lo.allE[k] = errTxt(er); }
+    finally { lo.busy.delete(key); loShopPaint(); loMapPaint(); }
   }
-  const loRankName = (k, r) => k === 'p' && r === '21' ? '보너스' : r + '등';
+  function loPos() {
+    const m = rtMyPos(); if (m && isFinite(m.lat)) { lo.me = { lat: m.lat, lng: m.lng }; lo.meE = ''; return; }
+    if (!navigator.geolocation || lo.meB) return; lo.meB = true;
+    const fin = () => { lo.meB = false; loShopPaint(); loMapPaint(); };
+    navigator.geolocation.getCurrentPosition(p => { lo.me = { lat: p.coords.latitude, lng: p.coords.longitude }; lo.meE = ''; fin(); }, er => { if (!lo.me) lo.meE = er.code === 1 ? '위치 권한이 꺼져 있어서 가까운 순으로 볼 수 없어요' : '내 위치를 찾지 못해서 가까운 순으로 볼 수 없어요'; fin(); }, { enableHighAccuracy: false, maximumAge: 60000, timeout: 15000 });
+  }
+  // 지금 칸에 보일 줄 (아직이면 null)
+  function loRows() {
+    const k = lo.k, me = lo.me, km = x => me && x.lat > 30 ? kmBetween(me.lat, me.lng, x.lat, x.lng) : null, by = (a, b) => (a.km == null ? 1e9 : a.km) - (b.km == null ? 1e9 : b.km);
+    if (lo.vt === 'now') {
+      const sl = lo.shop['s' + k + ':' + loEp(k)]; if (!sl) return null;
+      const m = new Map(); for (const x of sl) { const id = x.web ? 'web' : x.id || x.n + x.a, o = m.get(id) || { ...x, q: 0, ams: {}, km: x.web ? null : km(x) }; o.q++; if (x.am) o.ams[x.am] = (o.ams[x.am] || 0) + 1; m.set(id, o); }
+      const C = lo.allC[k]; if (C) for (const o of m.values()) if (!o.web) o.tot = Math.max(C.get(o.id) || 0, o.q);
+      return [...m.values()].sort((a, b) => !!a.web - !!b.web || by(a, b)); // 인터넷 판매는 맨 끝
+    }
+    const L = lo.all[k]; if (!L) return null;
+    if (lo.vt === 'near') return me ? L.map(x => ({ ...x, km: km(x) })).sort(by).slice(0, 100) : null;
+    const T = L.filter(x => x.c > 1).sort((a, b) => b.c - a.c || b.e - a.e).slice(0, 50);
+    return T.map(x => ({ ...x, km: km(x), rk: T.findIndex(y => y.c === x.c) + 1 })); // 횟수가 같으면 같은 순위
+  }
+  // 1등 판매점이 없는 회차인지, 아직 안 올라온 것인지
+  function loNone(k, e) {
+    const d = lo.d[k + ':' + e], no = k === 'l' && d && !d._part && +d.rnk1WnNope === 0, sl = lo.shop['s' + k + ':' + e];
+    if (no) return `제${e}회는 1등 당첨자가 없어요`;
+    if (k === 'l' && e < 262) return '로또 판매점 자료는 262회부터 있어요';
+    if (sl && !sl._raw && loFresh(k, e)) return `제${e}회 당첨 판매점이 아직 안 올라왔어요`;
+    return `제${e}회는 1등 당첨 판매점이 없어요`;
+  }
+  const loKm = v => v == null ? '' : `<em>${v < 1 ? Math.max(10, Math.round(v * 100) * 10) + 'm' : v < 10 ? v.toFixed(1) + 'km' : Math.round(v).toLocaleString('ko-KR') + 'km'}</em>`;
+  function loShopPaint() {
+    if (etcView !== 'lo') return;
+    const k = lo.k, e = loEp(k), vt = lo.vt, ul = $('#loShops'), tb = $('#loVt');
+    $('#loShopBtn').textContent = lo.map ? '판매점 닫기' : '1등 판매점'; tb.hidden = ul.hidden = !lo.map;
+    if (!lo.map) { ul.innerHTML = ''; return; }
+    tb.innerHTML = LO_VT.map(([v, t]) => `<button type="button" data-lovt="${v}" class="${v === vt ? 'on' : ''}">${t}</button>`).join('');
+    const R = loRows(), none = t => `<li class="ot-none">${t}</li>`; lo.rows = R || [];
+    const bad = vt === 'now' ? lo.err['s' + k + ':' + e] : lo.allE[k], busy = lo.busy.has(vt === 'now' ? 's' + k + ':' + e : 'all:' + k);
+    let h = '';
+    if (!R) h = vt === 'near' && lo.all[k] && lo.meE ? none(esc(lo.meE)) : bad ? none(vt === 'now' ? '판매점을 받지 못했어요' : `지난 기록을 받지 못했어요 (${esc(bad)}) · 위 칸을 다시 눌러 보세요`) : vt === 'near' && lo.all[k] && lo.meB ? none('내 위치 찾는 중…') : busy ? none('판매점 받는 중…') : '';
+    else if (!R.length) h = none(vt === 'now' ? loNone(k, e) : '아직 기록이 없어요');
+    else {
+      const nt = vt === 'now' ? (lo.me ? '가까운 순' : lo.meE || '') : vt === 'near' ? `지난 회차에서 1등이 나온 곳 · 지도의 숫자 = 1등 횟수` : `${k === 'l' ? '로또 262회' : '연금복권 1회'}부터 · 1등이 많이 나온 순`;
+      if (nt) h += `<li class="lo-nt">${esc(nt)}</li>`;
+      h += R.slice(0, vt === 'near' ? lo.more : 50).map((x, i) => {
+        const l = vt === 'now' ? `1등${x.q > 1 ? `<i>${x.q}장</i>` : ''}` : vt === 'top' ? `${x.rk}위<i>${x.c}번</i>` : `${x.c}번<i>1등</i>`;
+        const s = vt === 'now' ? [x.web ? '인터넷 구매' : x.a, Object.entries(x.ams).map(([t, n]) => t + (x.q > 1 ? ' ' + n : '')).join(' · '), x.shut ? '지금은 문 닫음' : ''] : [x.a, `최근 제${x.e}회`];
+        return `<li><button class="lo-shop" data-loshop="${i}"${x.web ? ' disabled' : ''}><b>${l}</b><span><b>${esc(x.web ? '인터넷 판매' : x.n)}</b><small>${esc(s.filter(Boolean).join(' · '))}</small>${x.tot ? `<u${x.tot > 4 ? ' class="hot"' : ''}>역대 1등 ${x.tot}번</u>` : ''}</span>${loKm(x.km)}</button></li>`;
+      }).join('');
+      if (vt === 'near' && R.length > lo.more) h += '<li><button type="button" class="lo-more" data-lo="more">더 보기</button></li>';
+    }
+    ul.innerHTML = h;
+  }
   function loMapPaint() {
-    const k = lo.k, e = loEp(k), l = lo.shop['s' + k + ':' + e];
-    if (!l) { $('#loMap').hidden = true; return; }
-    pinMap($('#loMap'), l.filter(x => !x.web).map(x => ({ lat: x.lat, lng: x.lng, label: `${loRankName(k, x.r)} ${x.n}`, cls: x.r === '1' ? 'r1' : '', x })), p => loShopOpen(p.x));
+    const el = $('#loMap'); if (!lo.map) { el.hidden = true; lo.sig = ''; return; }
+    if (etcView !== 'lo') return;
+    if (lo.meB && !lo.me) { el.hidden = false; lo.sig = ''; el.innerHTML = '<div class="pm-msg">내 위치 찾는 중…</div>'; return; }
+    const R = (loRows() || []).filter(x => !x.web && x.lat > 30); if (!R.length) { el.hidden = true; lo.sig = ''; return; }
+    const me = lo.me, vt = lo.vt, sig = [lo.k, vt, vt === 'now' ? loEp(lo.k) : R.length, me && me.lat.toFixed(3), me && me.lng.toFixed(3), R[0].id].join(); if (sig === lo.sig && !el.hidden) return; // 같은 그림이면 보던 지도 그대로
+    lo.sig = sig;
+    pinMap(el, R.map((x, i) => ({ lat: x.lat, lng: x.lng, label: vt === 'near' ? String(x.c) : vt === 'top' ? `${x.rk}위 ${x.n}` : x.n, cls: vt !== 'near' ? 'r1' : x.c < 2 ? 'nm' : x.c < 5 ? 'nm r1' : 'nm r1 hot', z: vt === 'near' ? 10 + Math.min(80, x.c) : 200 - i, x })), p => loShopOpen(p.x), me ? { me, level: 9 } : null);
   }
+  function loShopGo() { if (!lo.map) return; if (lo.vt === 'now') loLoadShop(lo.k, loEp(lo.k)); loAllLoad(lo.k); loShopPaint(); loMapPaint(); }
   function loShopOpen(x) {
+    const nm = lo.k === 'l' ? '로또' : '연금복권', e = loEp(lo.k), now = x.q != null;
     dtShow('lo', x.n);
     const b = { q: x.n, lat: x.lat, lng: x.lng };
-    $('#dtBody').innerHTML = dtTop('', x.n, [`<span class="dt-rk">${esc(lo.k === 'l' ? '로또' : '연금복권')} 제${loEp(lo.k)}회 ${esc(loRankName(lo.k, x.r))} 판매점</span>`, x.am ? esc(x.am) : ''])
+    $('#dtBody').innerHTML = dtTop('', x.n, [`<span class="dt-rk">${esc(nm)} ${now ? `제${e}회 1등 판매점` : `1등 ${x.c}번`}</span>`, now ? esc([Object.entries(x.ams).map(([t, n]) => t + (x.q > 1 ? ' ' + n : '')).join(' · '), x.shut ? '지금은 문 닫음' : ''].filter(Boolean).join(' · ')) : `최근 제${x.e}회`, now && x.tot ? `역대 1등 ${x.tot}번` : '', x.km != null ? `내 위치에서 ${loKm(x.km).replace(/<\/?em>/g, '')}` : ''])
       + dtSec('주소', esc(x.a)) + (isFinite(x.lat) && x.lat > 30 ? destLinksHtml(b) : '');
   }
   function loPaint() {
@@ -22287,8 +22378,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
         + lo2('월 100만원 × 10년', cnt(2)) + `<div class="lo-bo">보너스 · 각 조 <b>${esc(it.bn)}</b></div>`;
     } else if (busy) h = '<div class="lo-wait">당첨 번호 받는 중…</div>';
     $('#loBody').innerHTML = h; $('#loWay').innerHTML = way; $('#loWay').hidden = !way;    const sk = 's' + k + ':' + e, sl = lo.shop[sk];
-    $('#loShopBtn').textContent = lo.map ? '지도 닫기' : '당첨 판매점';
-    $('#loShops').innerHTML = lo.map ? (sl ? (sl.length ? sl.map((x, i) => `<li><button class="lo-shop" data-loshop="${i}"><b>${esc(loRankName(k, x.r))}</b><span><b>${esc(x.n)}</b><small>${esc(x.web ? '인터넷 구매' : x.a)}${x.am ? ' · ' + esc(x.am) : ''}</small></span></button></li>`).join('') : '<li class="ot-none">당첨 판매점이 없어요</li>') : lo.busy.has(sk) ? '<li class="ot-none">판매점 받는 중…</li>' : '') : '';
+    loShopPaint();
     const q = lo.qr; $('#loQr').hidden = !q; if (q) $('#loQr').innerHTML = loQrHtml(q);
     loMyPaint(); loDosaPaint();
     const m = $('#loMsg'), er2 = lo.err[sk], due = loDue(k) && !!window.__hjApp;
@@ -22296,7 +22386,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     m.textContent = err === 'app' ? '로또는 빙구네비 앱 4.5에서 볼 수 있어요 (동행복권 자료를 앱이 직접 받아요)' : (err || er2) ? `⚠ 받지 못했어요 (${err || er2})${err ? ' · 잠시 뒤 저절로 다시 받아요' : ''}` : due ? `제${latest + 1}회 번호가 아직 안 올라왔어요 · 올라올 때까지 저절로 다시 확인해요` : '';
     if (!busy) loAuto();
   }
-  function loGo(k, e) { lo.k = k; store.set('lo.k', k); if (e) lo.ep[k] = e; const ee = loEp(k); loPaint(); if (ee) { loLoadInfo(k, ee); if (lo.map) loLoadShop(k, ee); } }
+  function loGo(k, e) { lo.k = k; store.set('lo.k', k); if (e) lo.ep[k] = e; const ee = loEp(k); loPaint(); if (ee) { loLoadInfo(k, ee); loShopGo(); } }
   async function loOpen() { loFail = 0; loPaint(); await loLoadList(lo.k); loGo(lo.k); }
   // (1210-328) 빙구도사 추천 번호: 누르면 추첨기가 돌고 공이 하나씩 나옴 (crypto 난수 · 1~45 중 6개). 다음 회차용으로 저장 → 추첨 뒤 그 회차를 보면 몇 개 맞았는지
   const loDs = { s: store.get('lo.ds', null, isObj), busy: false, shown: [] };
@@ -22466,13 +22556,15 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   window.addEventListener('hjqr', e => { const d = e.detail || {}; if (etcView !== 'lo') return; if (d.v) loQrGot(String(d.v)); else if (d.err) { lo.qr = { err: 'QR을 읽지 못했어요 (' + d.err + ')' }; loPaint(); } });
   $('#loBox').addEventListener('click', e => {
-    const b = e.target.closest('[data-lo],[data-lok],[data-loshop]'); if (!b || b.disabled) return;
+    const b = e.target.closest('[data-lo],[data-lok],[data-loshop],[data-lovt]'); if (!b || b.disabled) return;
     const k = lo.k, ep = loEp(k), a = b.dataset.lo;
     if (a === 'back') etcShow('list');
-    else if (a === 're') { lo.d = {}; lo.shop = {}; loLoadList(k, true).then(() => loGo(k)); }
+    else if (a === 're') { lo.d = {}; lo.shop = {}; lo.sig = ''; if (lo.map) loPos(); loLoadList(k, true).then(() => loGo(k)); }
     else if (a === 'prev' || a === 'next') { const n = ep + (a === 'prev' ? -1 : 1); if (n < 1 || n > loLatest(k)) return; loGo(k, n); }
     else if (a === 'pick') { const s = prompt(`몇 회를 볼까요? (1 ~ ${loLatest(k)})`, String(ep)); const n = parseInt(s, 10); if (n >= 1 && n <= loLatest(k)) loGo(k, n); }
-    else if (a === 'map') { lo.map = !lo.map; if (lo.map) { loLoadShop(k, ep); loMapPaint(); } else $('#loMap').hidden = true; loPaint(); }
+    else if (a === 'map') { lo.map = !lo.map; lo.more = 20; if (lo.map) loPos(); loPaint(); loShopGo(); loMapPaint(); }
+    else if (a === 'more') { lo.more += 20; loShopPaint(); }
+    else if (b.dataset.lovt) { lo.vt = b.dataset.lovt; lo.more = 20; if (!lo.me) loPos(); loShopGo(); }
     else if (a === 'qr') { const A = window.__hjApp; if (A && typeof A.qr === 'function') A.qr(); else { lo.qr = { err: A ? '용지 QR은 앱 4.5부터 돼요. 새 앱을 설치해 주세요.' : '용지 QR은 빙구네비 앱에서 돼요' }; loPaint(); } }
     else if (a === 'qrx') { lo.qr = null; loPaint(); }
     else if (a === 'dosa') loDosaRun();
@@ -22480,7 +22572,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (a === 'dssave') loDosaSave();
     else if (a && a.startsWith('my')) loMyAct(a, b);
     else if (b.dataset.lok) { loMy.ed = null; loMy.msg = ''; lo.map = false; $('#loMap').hidden = true; loGo(b.dataset.lok); loLoadList(b.dataset.lok).then(() => loGo(lo.k)); }
-    else if (b.dataset.loshop != null) { const x = (lo.shop['s' + k + ':' + ep] || [])[+b.dataset.loshop]; if (x) loShopOpen(x); }
+    else if (b.dataset.loshop != null) { const x = lo.rows[+b.dataset.loshop]; if (x) loShopOpen(x); }
   });
 
   // ---------- (1210-326) 축제: 한국관광공사 TourAPI (공공데이터포털 키 hjk_dgk · 앱·크롬 모두) ----------
