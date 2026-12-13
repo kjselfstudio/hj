@@ -14572,7 +14572,7 @@
       } finally { if (run === hj.run) hj.busy = false; }
     }
     if (run !== hj.run || on) return;
-    clearTimeout(hj.kkT); hj.kkT = setTimeout(() => { if (hjKkCan() && !hj.kk && !hj.busy) hjFastChk(); }, need ? 15000 : 500); // (다시 시작했으면 카카오가 새 경로를 보내 준 뒤에)
+    clearTimeout(hj.chgT); hj.chgT = setTimeout(() => { if (hjKkCan() && !hj.kk && !hj.busy) hjFastChk(); }, need ? 15000 : 500); // (다시 시작했으면 카카오가 새 경로를 보내 준 뒤에)
   }
   // 🔀 더 빠른 길 (5분마다 · 2026-12-10 앱 1.3): TMAP·네이버 길을 받아, 지금 길과 다르면 카카오로 그 길을 따라가는 경로(경유지 방식)를 받아
   //   카카오 시간으로 비교. 지금 길의 남은 시간(카카오내비가 알려 준 것)보다 5분 넘게 · 5% 넘게 빠르면 물어봄.
@@ -18671,7 +18671,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-354'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-355'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
