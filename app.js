@@ -10871,7 +10871,7 @@
     if (!knAp() || !R || !hj.dest) return;
     const kn = R.kn || {}, o = hj.opt || {}, f = hj.fix || hj.pos;
     if (!f) return;
-    hj.knViaW = R.viaW || null; hj.kg = null; hj.kgImg = null; hj.knNav = true; hj.knPosAt = 0; hj.knSrc = ''; hj.knHold = false; hj.knGpsAt = 0; knSetSend(); // (1210-340) 새 안내: 카카오 위치가 처음 올 때까지는 휴대폰 GPS
+    hj.knViaW = R.viaW || null; hj.kg = null; hj.kgImg = null; hj.knNav = true; hj.knPosAt = 0; hj.knSrc = ''; hj.knHold = false; hj.knGpsAt = 0; hj.knOk = false; hj.knW = 0; knSetSend(); // (1210-340) 새 안내: 카카오 위치가 처음 올 때까지는 휴대폰 GPS
     hj.knP = { p: kn.p || KN_P[o.p] || 'rec', a: kn.a != null ? kn.a : o.avoid || '' }; hj.knGoN = (hj.knGoN || 0) + 1; // (1210-354) 카카오에 어떤 방식으로 안내를 시작했나
     const v = R.viaW ? R.viaW.map(w => Object.assign(knPt(w, '경유'), w.h ? { h: true } : {})) : (hj.vias || []).map(x => knPt(x, x.q || '경유지'));
     window.__hjApp.knGo({ id: kn.id && Date.now() - R.t < 180000 ? kn.id : '', p: kn.p || KN_P[o.p] || 'rec', a: kn.a != null ? kn.a : o.avoid || '', s: knPt(f, '현재 위치'), g: knPt(hj.dest, hj.dest.q || '목적지'), v, hv: !!(R.viaW && R.viaW.some(w => w.h)), night: hjDarkNow(), mute: !!hj.mute });
@@ -12037,16 +12037,18 @@
     finally { clearTimeout(t); }
   }
   // (1210-365) 사진 선명도: 폰 화면은 2.6배 촘촘해서 256px 사진 조각이 늘어나 흐림
-  //   0 보통 · 1 선명(같은 사진 + 선명 효과) · 2 더 선명(한 단계 자세한 사진 + 효과) · 3 아주 선명(효과를 더 세게) / [조각을 놓는 크기, 선명 효과 세기]
-  const HJ_VSQ = { 0: [256, 0], 1: [256, 0.35], 2: [128, 0.35], 3: [128, 0.8] };
-  const hjVsq = () => { const v = store.str('hj.vsq', '2'); return HJ_VSQ[v] ? v : '2'; };
+  //   0 보통 · 1 가까이만(1210-366 처음 값: 보통 사진 그대로, 천천히 가거나 서 있을 때의 18·19단계 조각에만 선명 효과) · 2 더 선명(한 단계 자세한 사진 + 효과) · 3 아주 선명(효과를 더 세게)
+  //   [조각을 놓는 크기, 선명 효과 세기, 효과를 넣을 가장 넓은 단계]
+  const HJ_VSQ = { 0: [256, 0, 0], 1: [256, 0.8, 18], 2: [128, 0.35, 0], 3: [128, 0.8, 0] };
+  const hjVsq = () => { const v = store.str('hj.vsq2', '1'); return HJ_VSQ[v] ? v : '1'; };
+  const hjVsqE = () => { const v = hjVsq(); return hj.vsLow && v > '1' ? '1' : v; }; // 휴대폰 메모리가 모자라면 이번 안내 동안만 가볍게
   // 선명 효과는 조각을 받을 때 한 번만, 뒤에서 따로 도는 일꾼(Worker)이 함 → 화면 그리기가 끊기지 않음. 일꾼이 안 되면 받은 사진 그대로
   let hjShpW = null, hjShpN = 0; const hjShpQ = new Map();
-  const HJ_SHP = `const A = new Map();
+  const HJ_SHP = `const A = new Map(); let c = null, x = null;
 onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c = A.get(id); if (c) c.abort(); return; }
   const ac = new AbortController(); A.set(id, ac);
   try { const r = await fetch(u, { signal: ac.signal }); if (!r.ok) { postMessage({ id, st: r.status }); return; }
-    const b = await createImageBitmap(await r.blob()), w = b.width, h = b.height, c = new OffscreenCanvas(w, h), x = c.getContext('2d', { willReadFrequently: true });
+    const b = await createImageBitmap(await r.blob()), w = b.width, h = b.height; if (!c || c.width !== w || c.height !== h) { c = new OffscreenCanvas(w, h); x = c.getContext('2d', { willReadFrequently: true }); }
     x.drawImage(b, 0, 0); b.close(); const im = x.getImageData(0, 0, w, h), d = im.data, s = new Uint8ClampedArray(d), q = w * 4, f = 1 + 4 * k;
     for (let y = 0; y < h; y++) for (let X = 0; X < w; X++) { const i = (y * w + X) * 4, l = X ? i - 4 : i, g = X < w - 1 ? i + 4 : i, t = y ? i - q : i, v = y < h - 1 ? i + q : i;
       for (let n = 0; n < 3; n++) d[i + n] = s[i + n] * f - k * (s[l + n] + s[g + n] + s[t + n] + s[v + n]); }
@@ -12057,14 +12059,15 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     try {
       if (typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined') throw 0;
       const u = URL.createObjectURL(new Blob([HJ_SHP], { type: 'text/javascript' })), w = new Worker(u);
-      w.onmessage = e => { const d = e.data, q = hjShpQ.get(d.id); if (!q) return; hjShpQ.delete(d.id); if (d.o) q.ok({ data: d.o }); else q.no(Object.assign(new Error('vworld ' + (d.st || d.er)), { status: d.st || 0 })); };
+      w.onmessage = e => { const d = e.data, q = hjShpQ.get(d.id); if (!q) return; hjShpQ.delete(d.id); if (d.o) { q.ok({ data: d.o }); setTimeout(() => { try { d.o.close(); } catch {} }, 8000); } // 그림판(GPU)에 올린 뒤에는 원본을 바로 놓아 줌
+        else q.no(Object.assign(new Error('vworld ' + (d.st || d.er)), { status: d.st || 0 })); };
       w.onerror = () => { hjShpW = false; for (const q of hjShpQ.values()) q.no(new Error('worker')); hjShpQ.clear(); };
       hjShpW = w;
     } catch { hjShpW = false; }
     return hjShpW;
   }
-  async function hjVsTile(p, ac) { // 주소: hjvw://선명효과(%)/z/x/y
-    const [, k, z, x, y] = /^hjvw:\/\/(\d+)\/(\d+)\/(\d+)\/(\d+)/.exec(p.url), u = HJ_VW.replace('{z}', z).replace('{x}', x).replace('{y}', y), w = hjShpGet();
+  async function hjVsTile(p, ac) { // 주소: hjvw://선명효과(%)-효과 시작 단계/z/x/y
+    const [, k, z0, z, x, y] = /^hjvw:\/\/(\d+)-(\d+)\/(\d+)\/(\d+)\/(\d+)/.exec(p.url), u = HJ_VW.replace('{z}', z).replace('{x}', x).replace('{y}', y), w = +z >= +z0 && hjShpGet();
     if (!w) { const r = await fetch(u, { signal: ac.signal }); if (!r.ok) throw Object.assign(new Error('vworld ' + r.status), { status: r.status }); return { data: await r.arrayBuffer() }; }
     const id = ++hjShpN;
     return new Promise((ok, no) => {
@@ -12074,14 +12077,38 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     });
   }
   function hjVsPut(m) { // 사진 층을 (다시) 놓음. 밑에 깔린 넓은 사진(vwb)은 그대로라 바꾸는 동안에도 비지 않음
-    const [ts, k] = HJ_VSQ[hjVsq()];
+    const [ts, k, z0] = HJ_VSQ[hjVsqE()];
     if (k && !window.maplibregl._hjVw) { window.maplibregl._hjVw = 1; window.maplibregl.addProtocol('hjvw', hjVsTile); }
     if (m.getLayer('vw')) m.removeLayer('vw'); if (m.getSource('vw')) m.removeSource('vw');
-    m.addSource('vw', { type: 'raster', tiles: [k ? `hjvw://${Math.round(k * 100)}/{z}/{x}/{y}` : HJ_VW], tileSize: ts, minzoom: 6, maxzoom: 19 });
+    m.addSource('vw', { type: 'raster', tiles: [k ? `hjvw://${Math.round(k * 100)}-${z0}/{z}/{x}/{y}` : HJ_VW], tileSize: ts, minzoom: 6, maxzoom: 19 });
     m.addLayer({ id: 'vw', type: 'raster', source: 'vw', paint: { 'raster-fade-duration': 0 } }, m.getLayer('hjp-case') ? 'hjp-case' : undefined);
   }
+  // (1210-366) 휴대폰 메모리가 모자랄 때: 지나간 사진 조각을 모두 비움 (지금 보이는 사진은 그대로). 가장 심한 단계(15)면 이번 안내 동안 사진도 가볍게
+  function hjVsTrim() {
+    const m = hj.vs && hj.eng === 'ml' && hj.ml; if (!m) return 0;
+    let n = 0;
+    try {
+      for (const id of ['vw', 'vwb']) { const S = m.style.sourceCaches[id]; if (S && S._cache) { n += S._cache.order.length; S._cache.reset(); } }
+      const T = m.painter._tileTextures; for (const z in T) { for (const t of T[z]) t.destroy(); delete T[z]; } // 다시 쓰려고 모아 둔 그림판(GPU) 조각까지
+    } catch {}
+    return n;
+  }
+  function hjVsLow(on, noPut) {
+    hj.vsLow = on; const m = hj.vs && hj.eng === 'ml' && hj.ml; if (!m) return;
+    try {
+      m._maxTileCacheSize = on ? 12 : 48; for (const id of ['vw', 'vwb']) { const S = m.style.sourceCaches[id]; if (S) S._maxTileCacheSize = m._maxTileCacheSize; }
+      if (!noPut && hjVsq() > '1') hjVsPut(m);
+    } catch {}
+  }
+  function hjVsMem(lv) { // 돌려주는 말은 멈춤 기록에 붙임
+    if (!hj.on || !hj.vs || hj.swapping) return '';
+    const now = Date.now(); let low = false;
+    if (lv >= 15 && !hj.vsLow) { low = true; hjVsLow(true); }
+    if (!low && now - (hj.vsTrT || 0) < 10000) return ''; hj.vsTrT = now;
+    return ` · 지나간 사진 ${hjVsTrim()}장 비움${low ? ' · 이번 안내 동안 사진 가볍게' : ''}`;
+  }
   hjSetSeg('#hjVsqSeg', 'data-hjvsq', hjVsq, v => {
-    if (v === hjVsq()) return; store.set('hj.vsq', v);
+    if (v === hjVsq() && !hj.vsLow) return; store.set('hj.vsq2', v); if (hj.vsLow) hjVsLow(false, true);
     if (hj.vs && hj.eng === 'ml' && hj.ml) { try { hjVsPut(hj.ml); } catch {} }
     else if (hjSkySrc() === 'kk') vcToast('스카이뷰 사진이 브이월드일 때 바뀌어요');
   });
@@ -12148,11 +12175,11 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const ML = await hjMlLoad();
     const c = hj.fix || hj.dest || hjLastPos(), box = hj.el.querySelector('.hj-map'), vs = !!hj.vs;
     if (vs) await hjVsProbe(c);
-    const m = new ML.Map({ container: box, style: vs ? hjVsStyle() : HJ_STYLE, center: [c.lng, c.lat], zoom: 16, pitch: hj.up && !vs ? hj.tilt : 0, bearing: 0, maxPitch: 75, maxZoom: vs ? 20 : 22, ...(vs ? { maxTileCacheSize: 48 } : {}), // 지나간 사진 조각은 48장까지만 (폰 메모리)
-     
+    const m = new ML.Map({ container: box, style: vs ? hjVsStyle() : HJ_STYLE, center: [c.lng, c.lat], zoom: 16, pitch: hj.up && !vs ? hj.tilt : 0, bearing: 0, maxPitch: 75, maxZoom: vs ? 20 : 22, ...(vs ? { maxTileCacheSize: hj.vsLow ? 12 : 48 } : {}), // 지나간 사진 조각은 48장까지만 (폰 메모리)
       attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, localIdeographFontFamily: 'sans-serif', fadeDuration: 0 });
     hj.ml = m;
     m.touchZoomRotate.disableRotation();
+    m.on('resize', () => { if (hj.ml !== m) return; hj.mbC = null; clearTimeout(hj.mlRz); hj.mlRz = setTimeout(() => { if (hj.ml === m && hj.on) { hj.mbC = null; hjPaint(); if (hj.picking) { if (hj.pk && hj.pk.list.length) { hj.pk.fit = true; hjPickDraw(); } } else if (hj.follow) hjCam(true); } }, 120); });
     if (!vs) m.addControl(new ML.AttributionControl({ compact: true }), 'bottom-right');
     m.on('webglcontextlost', () => { try { frzLog('지도 그림판(GPU)이 끊겼다가 다시 그림'); } catch {} }); // (1210-363) 깜빡임을 찾기 위한 기록
     box.addEventListener('click', e => { if (e.target.closest('.maplibregl-ctrl-attrib-button')) hj.attTap = Date.now(); }, true); // ⓘ를 손으로 누름 → 5초 뒤에 접음
@@ -13252,7 +13279,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // (1210-307) 그림·차로가 위 칸과 같은 교차로면(카카오 거리로 위 칸 회전 200m 앞 ~ 30m 뒤) 위 칸 숫자를 그대로 · 아니면 null
   function hjBnSame(d) { const b = hj.bnD; return b && d != null && Date.now() - b.at < 3000 && d >= b.cd - 200 && d <= b.cd + 30 ? b.m : null; }
   // (1210-347) 확대 그림 · 차로 그림을 열고 닫는 거리 (m): [열기, 닫기]. 닫기는 도로를 가리지 않게 지나기 전에
-  const HJ_WIN = { jv: { hw: [700, 200], rd: [300, 20] }, ln: { hw: [300, 0], rd: [100, 0] } };
+  //   (1210-366) 확대 그림은 카카오가 보내는 즉시 열고(거리 제한 없음), 시내 차로 그림도 카카오 화면처럼 줄 때마다 보임. 닫는 거리와 고속도로 차로는 그대로
+  const HJ_WIN = { jv: { hw: [Infinity, 200], rd: [Infinity, 20] }, ln: { hw: [300, 0], rd: [Infinity, 0] } };
   // 그 갈림길이 고속도로(자동차전용·순환도로 포함)인가: 100m 앞 도로 이름으로, 이름을 모르면 지금 도로 이름 → 달리는 속도로
   function hjHwy(d) {
     const r = hj.r, p = hjKnP(), nm = (r && hjRdName(r, Math.min(r.len, hj.s + Math.max(0, d - 100)))) || (p && p.rn) || '';
@@ -13282,7 +13310,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       el.querySelector('.hj-sign').innerHTML = g ? hjSignHtml(r, g) : '';
     }
     el.classList.add('kn'); el.classList.remove('rv', 'ld', 'jvhw', 'ill', 'full');
-    if (el.hidden) { el.hidden = false; hj.el.classList.add('jv'); }
+    if (el.hidden) { el.hidden = false; hj.el.classList.add('jv'); if (k.cur && k.cur.type >= 14 && k.cur.type <= 17) hjMvLog('jvu', `확대 화면 열림 · ${Math.round(k.imgD || 0)}m 앞 · ${k.cur.txt || ''}`); } // 지하차도·고가 그림이 정말 떴는지 기록
     const t = el.querySelector('.hj-jvt'), tt = hjDistTxt(hjBnSame(k.imgD) ?? Math.max(0, k.imgD != null ? k.imgD - (Date.now() - k.at) / 1000 * (hjNowV() || 0) / 3.6 : 0)); if (t.textContent !== tt) t.textContent = tt;
   }
   function hjJvShow(g, gi, m) {
@@ -14234,6 +14262,15 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const m = e.detail; if (!m || !m.nav || !hj.on || !hj.knNav || !hj.r || hj.safe || hj.picking || hj.arrived) return;
     if (!isFinite(m.lat) || !isFinite(m.lng)) return;
     const now = Date.now();
+    if (!hj.knOk) { // (1210-366) 안내를 막 시작했을 때 카카오가 옛 위치를 먼저 보내 차가 뒤로 갔다 오던 것(2026-12-13 131m): 정확한 휴대폰 위치와 멀면 10초까지는 휴대폰 위치로 그림
+      const P = hj.phF, d = P && now - P.t < 3000 && P.acc <= 25 ? kmBetween(P.lat, P.lng, m.lat, m.lng) * 1000 : 0;
+      if (d > Math.max(50, P ? P.acc * 2 : 0, P ? P.v / 3.6 * 2.5 : 0) && now - (hj.knW || now) < 10000) {
+        if (!hj.knW) { hj.knW = now; hjMvLog('old', `출발 · 카카오가 ${Math.round(d)}m 떨어진 옛 위치를 보냄 → 휴대폰 위치로 그림`); }
+        return;
+      }
+      if (hj.knW) hjMvLog('oldend', `출발 · 카카오 위치를 쓰기 시작 (${((now - hj.knW) / 1000).toFixed(1)}초 뒤 · 휴대폰과 ${Math.round(d)}m)`);
+      hj.knOk = true;
+    }
     const gp = hj.knPosAt ? now - hj.knPosAt : 0; // (1210-313) 카카오 위치가 늦게 옴 (화면이 켜져 있을 때만)
     // (1210-340) 서 있는 동안(휴대폰 속도 8km/h 아래) 쉰 것은 따로: 카카오는 서 있으면 위치를 안 보냄 (2026-12-12 기록: 신호 대기마다 27~56초)
     if (gp > 1800 && gp < 60000 && !document.hidden) {
@@ -14253,6 +14290,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   });
   function hjFix(p) {
     if (!hj.on) return;
+    { const c = p.coords; hj.phF = { lat: c.latitude, lng: c.longitude, acc: c.accuracy || 99, v: c.speed > 0 ? c.speed * 3.6 : 0, t: Date.now() }; } // 휴대폰 위치 (카카오 첫 위치가 맞는지 견줄 때)
     if (hj.r && !hj.safe && !hj.picking && hjKnOn()) return; // 카카오 위치가 오는 동안은 안 씀
     const c = p.coords, now = Date.now();
     // (1210-340) 카카오 안내 중 카카오 위치가 멈춤(보통 신호 대기 · 카카오는 서 있으면 안 보냄): 휴대폰 GPS로 넘기지 않고 차·방향을 그 자리에 둠
@@ -14784,7 +14822,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       any = true;
     }
     se.hidden = !sg;
-    // 차로: 카카오가 차로 정보를 줄 때 (1210-347: 고속도로 300m · 일반 도로 100m 앞부터 지나는 순간까지)
+    // 차로: 카카오가 차로 정보를 줄 때 (고속도로는 300m 앞부터 · 1210-366: 일반 도로는 주는 동안 늘) 지나는 순간까지
     const k = hj.knNav && !hj.safe ? hjKg() : null, lw = el.querySelector('.hj-lnw'), L = hj.kgLn;
     const ld = k && L && k.lnK && L.k === k.lnK ? hjKgD(k, k.lnD) : null, lok = ld != null && hjWinOn('ln', L.k, ld, hjBnSame(k.lnD));
     if (lok) {
@@ -15679,7 +15717,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     }, 1000);
     try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.duration >= 1000) frzLog(`오래 걸린 일 ${(e.duration / 1000).toFixed(1)}초`); }).observe({ type: 'longtask' }); } catch {}
     // (1210-281) 오류는 '기타 기록'으로 옮김 (맨 위 hjErrLog)
-    addEventListener('hjmem', e => frzLog(`휴대폰 메모리 부족 (${e.detail && e.detail.lv})`));
+    addEventListener('hjmem', e => { const lv = +(e.detail && e.detail.lv) || 0; frzLog(`휴대폰 메모리 부족 (${lv})${hjVsMem(lv)}`); });
     if (window.__hjRec) frzLog(`앱이 화면을 다시 불러옴 (${({ memory: '메모리 부족', crash: '화면 오류', hang: '응답 없음' })[window.__hjRec.why] || window.__hjRec.why})`);
   }
   function frzGps(now) { // hjTick: GPS가 10초 넘게 안 옴 / 다시 옴
@@ -15925,6 +15963,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     hjAwOff(); clearTimeout(hj.reT); hj.reT = 0;
     knStop(); hj.on = false; hj.run++; hj.kk = false; hj.kkO = null; hjCpTick(); hjVolClose(); hjIntroEnd(); hjLpClose(); hjRvClose(); hjKmClose(); hjPlcClose(); hjMpClose();
     store.del(HJ_RES); hj.resAt = 0; hj.gpsGap = 0; // 직접 끝냄: 다음에 열 때 이어 가지 않음
+    if (hj.vsLow) hjVsLow(false);
     if (hj.watch != null) { navigator.geolocation.clearWatch(hj.watch); hj.watch = null; }
     clearInterval(hj.tick); hj.tick = null; clearTimeout(hj.followT);
     if (!quiet) { try { speechSynthesis.cancel(); } catch {} hjTalk = 0; }
@@ -18722,7 +18761,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-365'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-366'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
