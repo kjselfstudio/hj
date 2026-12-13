@@ -6175,7 +6175,9 @@
   // 지도 🍽 맛집 버튼을 대신 누름. 말한 뒤 시간이 지나 크롬이 네이버 지도 앱 열기를 막으면 버튼이 반짝 → 손으로 한 번
   //   (1210-314) 맛집 버튼이 [기타]로 옮김: [기타] 화면을 열고 맛집 줄이 반짝 + 바로 엶 (안 열리면 그 줄을 손으로 한 번)
   async function vcMj() {
-    vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('list');
+    vcClean(); if (state.mode !== 'etc') setMode('etc');
+    if (mzOk()) { etcMj(); return '맛집 열었어요'; } // (1210-371)
+    etcShow('list');
     const b = $('#etcList [data-etc="mj"]');
     if (b) { b.classList.remove('vc-flash'); void b.offsetWidth; b.classList.add('vc-flash'); }
     etcMj();
@@ -7849,8 +7851,8 @@
   //   다시 받으면 되는 임시 자료(CCTV·충전소 목록, 교통·보호구역 자료, 공휴일, 블박 영상 기록 등)는 빼고.
   //   같은 주소(github.io)를 쓰는 다른 페이지 자료가 섞이지 않게 이 앱이 쓰는 이름만
   //   (1210-344) 메모·전광판(etc) · 로또·연금 내 번호(lo) · 축제(fe) · OTT(ot) · 카카오 안내(kn) · 지도 길찾기(mv) · 즐겨찾기 개수(fav) 등 추가. OCR 비밀번호(ocr.pass)는 일부러 안 넣음
-  const BK_OK = /^(bb|brf|bus|cctv|etc|ev|fav|fe|food|hj|jam|kb|kn|lo|mag|map|mv|ord|order|ot|st|ta|ui|usr|wx)(\.|$)/;
-  const BK_NO = /^(cctv\.index\.|ev\.region\.|ev\.hit1\.|hj\.zp\.|hj\.zpIdx$|hj\.zpG$|food\.fac\.|food\.rests$|food\.menus$|hol\.|its\.k$|ta\.node$|ta\.stn$|st\.ri$|jam\.par$|bb\.(kept|sent|lock)$|etc\.kcFx$|order\.odsayN$|order\.bus$|hj\.(resume|err|frz)$|lo\.(ds|ll|pl|sx)$|fe\.c$|kb\.(c|po)$|ot\.(c|wks)$)|\.broken$/;
+  const BK_OK = /^(bb|brf|bus|cctv|etc|ev|fav|fe|food|hj|jam|kb|kn|lo|mag|map|mj|mv|ord|order|ot|st|ta|ui|usr|wx)(\.|$)/;
+  const BK_NO = /^(cctv\.index\.|ev\.region\.|ev\.hit1\.|hj\.zp\.|hj\.zpIdx$|hj\.zpG$|food\.fac\.|food\.rests$|food\.menus$|hol\.|its\.k$|ta\.node$|ta\.stn$|st\.ri$|jam\.par$|bb\.(kept|sent|lock)$|etc\.kcFx$|order\.odsayN$|order\.bus$|hj\.(resume|err|frz)$|lo\.(ds|ll|pl|sx)$|fe\.c$|mj\.(c|kk|im)$|kb\.(c|po)$|ot\.(c|wks)$)|\.broken$/;
   const BK_LB = [['ord.favPlaces', '⭐ 네비 즐겨찾기'], ['ord.recentPlaces', '🕘 최근 검색'], ['cctv.stars', '📹 CCTV 즐겨찾기'], ['map.places', '📍 지도 내 장소'], ['wx.favs.v2', '🌤 날씨 즐겨찾기'], ['ev.favs', '⚡ 충전소 즐겨찾기'], ['food.favs', '🍜 휴게소 즐겨찾기'], ['order.list', '📦 오더'], ['etc.memo', '📝 메모'], ['lo.myl', '🎱 로또 내 번호'], ['lo.myp', '🎟 연금복권 내 번호'], ['etc.ledSets', '💡 전광판 저장'], ['etc.rgSlots', '오더순위 저장']];
   const bkKeys = () => { let ks = []; try { ks = Object.keys(localStorage); } catch {} return ks.filter(k => BK_OK.test(k) && !BK_NO.test(k)).sort(); };
   // (1210-344 · 앱 5.4) 앱 쪽 설정: 메모 알람 · 알람 소리 · 오더알림 (웹 저장소에 없어서 앱에 물어봄)
@@ -18852,7 +18854,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-370'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-371'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -21116,7 +21118,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ['mv', '영화 순위', '박스오피스 일별·주간·월별·연도별 (영화진흥위원회)', '#7a5af8'],
     ['lo', '로또/연금복권', '당첨번호 · 빙구도사 추천 번호 · 1등 판매점 · 용지 QR 확인', '#e8a300'],
     ['fe', '축제', '전국 축제 · 진행 중 · 이번 주 · 지도 (한국관광공사)', '#e0457b'],
-    ['mj', '맛집', '네이버 지도 맛집 폴더', '#e5484d'],
+    ['mj', '맛집', '내가 저장한 맛집 · 사진 · 가까운 순 · 지도 · 길안내', '#e5484d'],
     ['memo', '메모/알람', '메모 · 알람 (요일 반복 · 공휴일 끄기) · 알람 목록', '#e0a526'],
     ['send', '위치 보내기', '카카오톡으로 내 위치 보내기', '#2f7bff'],
     ['mag', '돋보기', '작은 글씨 크게 보기 (뒤 카메라)', '#8e6bd6'],
@@ -21154,16 +21156,20 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (ETC_APP[v] && !(v === 'lux' && 'AmbientLightSensor' in window) && appOnly(ETC_APP[v])) return false;
     etcView = v; etcDragEnd(null);
     try { if (v !== 'memo' && $('#maCfgSlot').firstChild && !$('#maCfg').hidden) maCfgClose(); } catch {} // (1210-350) 목록에서 연 알람 설정은 떠날 때 닫음
-    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc';
+    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#mzBox').hidden = v !== 'mj'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc';
     try { if (v !== 'lux') luxStop(); else luxStart(); if (v !== 'tilt') tiltStop(); else tiltStart(); } catch {} // (1210-317) 센서는 그 화면에서만
-    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen(); else if (v === 'lo') loOpen(); else if (v === 'fe') feOpen(); else if (v === 'oa') oaOpen(); else if (v === 'rg') rgOpen(); else if (v === 'kc') kcOpen(kc.tab);
+    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen(); else if (v === 'lo') loOpen(); else if (v === 'fe') feOpen(); else if (v === 'mj') mzOpen(); else if (v === 'oa') oaOpen(); else if (v === 'rg') rgOpen(); else if (v === 'kc') kcOpen(kc.tab);
     if (v !== 'kc') kcMicStop();
     window.scrollTo(0, 0);
   }
   function etcOpen() { etcShow(etcView); }
   // 🍽 맛집: 네이버 지도 즐겨찾기 공유 폴더 (map.js mjOpen과 같은 주소 · 폰은 네이버 지도 앱으로 바로, 앱이 없으면 웹 목록, 장소명순)
   const ETC_MJ_ID = '8486d909a303456c82f5b713f0c738d7', ETC_MJ_SORT = 'sortOrder=name';
-  function etcMj() {
+  function etcMj() { // (1210-371) 앱 6.3부터 우리 화면, 그 전이나 크롬이면 예전처럼 네이버 지도
+    if (mzOk()) { mz.v = 'list'; mz.y = 0; mz.k = mz.q = ''; mz.find = false; $('#mzIn').value = ''; etcShow('mj'); return; }
+    etcMjNv();
+  }
+  function etcMjNv() {
     if (window.MapView && MapView.mj) { MapView.mj(); return; }
     const web = `https://pages.map.naver.com/save-pages/web/detail-list/${ETC_MJ_ID}?${ETC_MJ_SORT}`;
     if (/Android/i.test(navigator.userAgent)) { location.href = `intent://bookmark/share?version=2&id=${ETC_MJ_ID}&appSchemeName=nmap&${ETC_MJ_SORT}#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent(web)};end`; return; }
@@ -22998,6 +23004,272 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (b.dataset.feid) { const x = (fe.c && fe.c.l || []).find(y => y.id === b.dataset.feid); if (x) feDetOpen(x); }
   });
 
+  // ---------- (1210-371) 맛집: 내가 네이버 지도에 저장한 공개 폴더를 우리 화면으로 (앱 6.3부터) ----------
+  //   목록(이름·주소·좌표·메모) = 네이버 공개 폴더 주소를 앱이 직접 받음 · 전화·종류 = 카카오 장소 검색 · 사진 = 카카오 이미지 검색(블로그 사진)
+  //   네이버 가게 정보(별점·영업시간)는 앱이 받지 못하게 막아 두어서 [네이버에서 보기]로 엶
+  //   저장: mj.c 목록 · mj.kk 전화·종류 · mj.im 사진 주소 · mj.pk 내가 고른 대표 사진 (mj.pk만 설정 백업에 들어감)
+  const MZ_URL = `https://pages.map.naver.com/save-pages/api/maps-bookmark/v3/shares/${ETC_MJ_ID}/bookmarks?start=0&limit=5000&sort=lastUseTime`;
+  const MZ_DAY = 864e5;
+  const mz = { c: store.get('mj.c', null, isObj), kk: store.get('mj.kk', {}, isObj), im: store.get('mj.im', {}, isObj), pk: store.get('mj.pk', {}, isObj), v: 'list', from: 'list', k: '', s: store.str('mj.s', 'near'), q: '', find: false, me: null, busy: false, err: '', d: '', y: 0, sel: '', m: null, ov: new Map(), bad: new Set(), bg: false, pt: 0 };
+  const mzOk = () => !!(window.__hjApp && +window.__hjApp.v >= 27);
+  const mzSv = (p, w) => `<svg viewBox="0 0 24 24" width="${w || 22}" height="${w || 22}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const MZ_I = {
+    back: '<path d="M15 5l-7 7 7 7"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', next: '<path d="M9 5l7 7-7 7"/>',
+    map: '<path d="M9 4L3.5 6.5v13L9 17l6 3 5.5-2.5v-13L15 7 9 4zM9 4v13M15 7v13"/>', list: '<path d="M4 6h16M4 12h16M4 18h16"/>', pen: '<path d="M4 20l1-4.5L16 4.5a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19 4 20z"/>',
+    tel: '<path d="M6 3.5h3l1.500 4.500-2 1.500a12 12 0 0 0 6 6l1.500-2 4.500 1.500v3a2 2 0 0 1-2 2A15.500 15.500 0 0 1 4 5.500a2 2 0 0 1 2-2z"/>', send: '<path d="M12 15V4M8 7.500L12 3.500l4 4M5 12v6.500A1.500 1.500 0 0 0 6.500 20h11a1.500 1.500 0 0 0 1.500-1.500V12"/>',
+    pin: '<path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>', rev: '<path d="M4 5.500h16v11H10l-4.500 3.500v-3.500H4z"/>', cal: '<path d="M4.500 6h15v14h-15zM4.500 10.500h15M8.500 3.500v4M15.500 3.500v4"/>'
+  };
+  const mzNav = w => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" aria-hidden="true"><path d="M12 2.5l7.5 18-7.5-4-7.5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+  // 사진이 없을 때 그림 (종류별)
+  const MZ_ART = {
+    '술집': '<path d="M9 14h17v21a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3z"/><path d="M26 19h4a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4h-4M14.5 20v11M20.5 20v11"/><path d="M9 14a4.5 4.5 0 0 1 2-8 6 6 0 0 1 10.5 0A4.5 4.5 0 0 1 26 14"/>',
+    '해물': '<path d="M5 22c6-9 17-11 25-3l8-6v18l-8-6c-8 8-19 6-25-3z"/><circle cx="14" cy="20" r="1.2"/><path d="M20 16c2 4 2 8 0 12"/>',
+    '': '<path d="M6 21h32a16 16 0 0 1-10 14.5V38H16v-2.5A16 16 0 0 1 6 21z"/><path d="M15 15c-2-2.5 2-4 0-7M22 15c-2-2.5 2-4 0-7M29 15c-2-2.5 2-4 0-7"/>'
+  };
+  const mzArt = (k, w) => `<svg viewBox="0 0 44 44" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MZ_ART[k] || MZ_ART['']}</svg>`;
+  const MZ_K = ['고기', '국·탕', '해물', '한식', '술집', '중식', '일식', '양식', '분식', '카페'];
+  // 종류: 카카오 분류(음식점 > 한식 > 육류,고기 …)가 있으면 그것, 없으면 가게 이름으로
+  function mzKind(x, c) {
+    const t = c ? c.replace(/^음식점 > /, '') : '', s = !t || t === '한식' ? x.n : t;
+    if (/술집|호프|맥주/.test(t) || x.mc === 'BAR') return '술집';
+    if (/카페|디저트|베이커리|제과/.test(t) || x.mc === 'CAFE') return '카페';
+    if (/중식|중국/.test(t)) return '중식';
+    if (/일식|초밥|돈까스|돈가스/.test(s)) return '일식';
+    if (/양식|피자|파스타|스테이크|햄버거/.test(s)) return '양식';
+    if (/분식|김밥|떡볶이/.test(s)) return '분식';
+    if (/장어|해물|생선|매운탕|조개|횟집|수산|쭈꾸미|낙지|회$/.test(s)) return '해물';
+    if (/국밥|감자탕|해장|순대|찌개|전골|설렁탕|곰탕|육개장|삼계탕|추어탕|[가-힣]탕( |$)/.test(s)) return '국·탕';
+    if (/육류|고기|갈비|삼겹|돼지|한우|곱창|족발|보쌈|닭|오리|구이/.test(s)) return '고기';
+    return '한식';
+  }
+  // 보여 줄 종류 이름: 카카오 분류의 가장 자세한 말 (가맹점 이름이면 그 앞 것)
+  function mzKn(x, c, k) {
+    const p = String(c || '').split(' > ').slice(1).filter(s => !x.n.replace(/\s/g, '').includes(s.replace(/\s/g, '')) || /갈비|탕|국밥|순대|쭈꾸미/.test(s) && s.length < 5);
+    return p.length ? p[p.length - 1].replace(/,/g, '·') : k;
+  }
+  const mzKm = v => v == null ? '' : v < .995 ? Math.max(10, Math.round(v * 100) * 10) + 'm' : v < 10 ? v.toFixed(1) + 'km' : Math.round(v) + 'km';
+  function mzAll() {
+    const l = mz.c && isArr(mz.c.l) ? mz.c.l : [], me = mz.me;
+    return l.map(x => { const c = mz.kk[x.id] || {}, k = mzKind(x, c.cat); return { ...x, k, kn: mzKn(x, c.cat, k), tel: c.tel || '', km: me ? kmBetween(me.lat, me.lng, x.lat, x.lng) : null }; });
+  }
+  const mzGet = id => mzAll().find(x => x.id === id);
+  const MZ_S = { near: ['가까운 순', (a, b) => (a.km == null ? 0 : a.km - b.km) || a.i - b.i], name: ['이름 순', (a, b) => a.n.localeCompare(b.n, 'ko')], new: ['최근 저장', (a, b) => b.t - a.t] };
+  function mzCur(A) {
+    const q = mz.q.replace(/\s/g, '').toLowerCase();
+    return A.filter(x => (!mz.k || x.k === mz.k) && (!q || (x.n + x.m + x.a + x.k + x.kn).replace(/\s/g, '').toLowerCase().includes(q))).sort((MZ_S[mz.s] || MZ_S.near)[1]);
+  }
+  // 사진: [큰 사진, 작은 사진] 목록. 내가 고른 것이 맨 앞 · 열리지 않은 것(mz.bad)은 뺌
+  function mzPics(id) {
+    const l = ((mz.im[id] || {}).l || []).filter(p => !mz.bad.has(p[0]) || !mz.bad.has(p[1])), k = mz.pk[id], i = l.findIndex(p => p[0] === k);
+    return i > 0 ? [l[i], ...l.slice(0, i), ...l.slice(i + 1)] : l;
+  }
+  const mzImg = (p, small) => { const big = !small && !mz.bad.has(p[0]), s = big ? p[0] : p[1]; return `<img src="${esc(s)}" data-mzi="${esc(p[0])}" data-mzt="${esc(p[1])}" alt="" loading="lazy" referrerpolicy="no-referrer">`; };
+  const mzPh = (x, cls, w) => { const p = mzPics(x.id)[0]; return p ? `<span class="${cls}">${mzImg(p)}</span>` : `<span class="${cls} no">${mzArt(x.k, w || 48)}</span>`; };
+  const mzAd = x => { const p = x.a.split(' '); return [p[1], p[2]].filter(Boolean).join(' '); };
+  const mzGo = (x, cls, w, t) => `<button class="${cls}" data-mzgo="${esc(x.id)}" aria-label="${esc(x.n)} 길안내">${mzNav(w)}<span>${t || mzKm(x.km) || '안내'}</span></button>`;
+  const mzRow = x => `<div class="mz-li" data-mzd="${esc(x.id)}" role="button" tabindex="0">${mzPh(x, 'mz-ph')}<div class="mz-tx"><b>${esc(x.n)}</b><small><i>${esc(x.kn)}</i>${esc(mzAd(x))}</small>${x.off ? '<small class="mz-off">네이버 지도에서 없어진 곳이에요</small>' : ''}${x.m ? `<span class="mz-me">${mzSv(MZ_I.pen, 13)}<em>${esc(x.m)}</em></span>` : ''}</div>${mzGo(x, 'mz-gb', 22)}</div>`;
+  function mzChips(A) {
+    const n = {}; A.forEach(x => { n[x.k] = (n[x.k] || 0) + 1; });
+    if (mz.k && !n[mz.k]) mz.k = '';
+    return ['', ...MZ_K.filter(k => n[k])].map(k => `<button data-mzk="${k}" class="${k === mz.k ? 'on' : ''}">${k || '전체'}<i>${k ? n[k] : A.length}</i></button>`).join('');
+  }
+  function mzPaint() {
+    if (etcView !== 'mj') return;
+    $('#mzL').hidden = mz.v !== 'list'; $('#mzM').hidden = mz.v !== 'map'; $('#mzD').hidden = mz.v !== 'det';
+    if (mz.v === 'map') return mzMapPaint();
+    if (mz.v === 'det') return mzDetPaint();
+    const A = mzAll(), ch = mzChips(A), L = mzCur(A), q = mz.q.trim(), cx = $('#mzChips').scrollLeft;
+    $('#mzN').textContent = A.length || '';
+    $('#mzFind').classList.toggle('on', mz.find); $('#mzQ').hidden = !mz.find;
+    const m = $('#mzMsg'); m.hidden = !mz.err; m.innerHTML = mz.err ? `<span>${A.length ? '새로 받지 못해 저장해 둔 목록이에요' : '맛집을 받지 못했어요'} (${esc(mz.err)})</span><button class="btn" data-mz="re">다시 받기</button>` : '';
+    // 맨 위 큰 사진: 가장 가까운 곳 (위치를 모르면 최근에 저장한 곳)
+    const h = q || !L.length ? null : mz.me ? L.reduce((a, b) => b.km < a.km ? b : a) : L.reduce((a, b) => b.t > a.t ? b : a), hp = h && mzPics(h.id)[0];
+    $('#mzHero').innerHTML = h ? `<div class="mz-he${hp ? '' : ' no'}" data-mzd="${esc(h.id)}" role="button" tabindex="0">${hp ? mzImg(hp) : `<span class="mz-ha">${mzArt(h.k, 110)}</span>`}<span class="mz-tg">${mzSv(MZ_I.pin, 17)}${mz.me ? '여기서 가장 가까운 맛집이에요' : '최근에 저장한 맛집이에요'}</span><div class="mz-ht"><b>${esc(h.n)}</b><small>${esc(h.kn)} · ${esc(mzAd(h))}</small>${h.m ? `<small class="mz-hm">${mzSv(MZ_I.pen, 13)}${esc(h.m)}</small>` : ''}</div>${mzGo(h, 'mz-hg', 19)}</div>` : '';
+    $('#mzChips').innerHTML = A.length ? ch : ''; $('#mzChips').scrollLeft = cx;
+    $('#mzSort').innerHTML = A.length ? Object.entries(MZ_S).map(([k, v]) => `<button data-mzs="${k}" class="${k === mz.s ? 'on' : ''}">${v[0]}</button>`).join('') : '';
+    $('#mzList').innerHTML = L.filter(x => x !== h).map(mzRow).join('') || (h ? '' : `<div class="mz-no">${mz.busy && !A.length ? '맛집 받는 중…' : q ? `"${esc(q)}" 맛집이 없어요` : mz.err ? '' : '저장한 맛집이 아직 없어요'}</div>`);
+  }
+  const mzPaintSoon = () => { clearTimeout(mz.pt); mz.pt = setTimeout(mzPaint, 350); };
+  async function mzLoad(force) {
+    if (mz.busy || !force && mz.c && Date.now() - mz.c.t < 10 * 60e3) { mzMore(); return; }
+    mz.busy = true; mz.err = ''; mzPaint();
+    try {
+      const j = JSON.parse(await appGet(MZ_URL, 20000));
+      if (!j || !isArr(j.bookmarkList)) throw new Error('자료가 이상해요');
+      const l = j.bookmarkList.map((b, i) => ({ i, id: String(b.sid || 'b' + b.bookmarkId), sid: String(b.sid || ''), n: String(b.displayName || b.name || '').trim(), a: String(b.address || ''), m: String(b.memo || '').trim(), mc: String(b.mcid || ''), lat: +b.py, lng: +b.px, t: +b.creationTime || 0, off: b.available === false })).filter(x => x.n && isFinite(x.lat) && x.lat > 30);
+      mz.c = { t: Date.now(), l }; store.set('mj.c', mz.c);
+      const ids = new Set(l.map(x => x.id)); // 지운 가게 자료는 같이 지움
+      for (const [k, o] of [['kk', mz.kk], ['im', mz.im], ['pk', mz.pk]]) { let n = 0; for (const id of Object.keys(o)) if (!ids.has(id) && l.length) { delete o[id]; n++; } if (n) store.set('mj.' + k, o); }
+    } catch (er) { mz.err = errTxt(er); }
+    finally { mz.busy = false; mzPaint(); }
+    mzMore();
+  }
+  // 전화·종류(카카오 장소)와 사진(카카오 이미지): 아직 없는 가게만 뒤에서 세 곳씩 · 30일 동안 그대로 씀
+  const mzNorm = s => String(s).replace(/[\s&·.,()\-]/g, '').toLowerCase();
+  async function mzKkGet(x) {
+    const H = { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, w = x.n.split(' ');
+    for (const q of [...new Set([x.n, w.length > 1 ? w.slice(0, -1).join(' ') : x.n.replace(/^\d+시/, '')])]) {
+      const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(q)}&x=${x.lng.toFixed(6)}&y=${x.lat.toFixed(6)}&radius=300&size=5`, H, 8000);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const a = mzNorm(x.n), b = mzNorm(q), L = ((j && j.documents) || []).filter(d => /^(FD6|CE7)$/.test(d.category_group_code) || /음식점|카페/.test(d.category_name || '')).map(d => ({ d, n: mzNorm(d.place_name) })).filter(o => o.n === a || (o.n.startsWith(b) || a.startsWith(o.n)) && +o.d.distance < 120);
+      const o = L.find(o => o.n === a) || L[0]; if (o) return { t: Date.now(), cat: o.d.category_name || '', tel: o.d.phone || '' };
+    }
+    return { t: Date.now(), cat: '', tel: '' };
+  }
+  // 스티커 · 약도 · 링크 그림 · 너무 작거나 길쭉한 것은 뺌
+  const MZ_BADIMG = /storep-phinf|simg\.pstatic|dthumb-phinf|cloudfront\.net|pinimg\.com|staticmap|\.gif(\?|$)/i;
+  async function mzImGet(x) {
+    const ct = /순창|전주|목포|여수|순천|나주|담양|화순|장성|함평|영광|서울|인천|수원|대전|부산|대구|울산|제주/.exec(x.a), q = `${x.n} ${ct ? ct[0] : /광주/.test(x.a) ? '광주' : x.a.split(' ')[1] || ''} 맛집`;
+    const get = async q => {
+      const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/search/image?query=${encodeURIComponent(q)}&size=24`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 10000);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return ((j && j.documents) || []).filter(d => /^https?:/.test(d.image_url || '') && d.thumbnail_url && !MZ_BADIMG.test(d.image_url) && d.width >= 380 && d.height >= 280 && d.width / d.height < 2.3 && d.height / d.width < 2.3);
+    };
+    const l = await get(q); // 적으면 가게 이름만으로 한 번 더
+    if (l.length < 5) for (const d of await get(x.n)) if (!l.some(o => o.image_url === d.image_url)) l.push(d);
+    return { t: Date.now(), l: l.slice(0, 10).map(d => [d.image_url.replace(/^http:/, 'https:'), d.thumbnail_url.replace(/^http:/, 'https:')]) };
+  }
+  async function mzMore() {
+    if (mz.bg || !mz.c) return; mz.bg = true;
+    try {
+      const old = (o, d) => !o || Date.now() - o.t > d * MZ_DAY, jobs = [];
+      const A = mzAll().sort(MZ_S.near[1]);
+      for (const x of A) { const i = mz.im[x.id]; if (old(i, i && !i.l.length ? 3 : 30)) jobs.push(async () => { mz.im[x.id] = await mzImGet(x); store.set('mj.im', mz.im); }); const c = mz.kk[x.id]; if (old(c, c && !c.cat ? 3 : 30)) jobs.push(async () => { mz.kk[x.id] = await mzKkGet(x); store.set('mj.kk', mz.kk); }); }
+      let bad = 0; const run = async () => { while (jobs.length && bad < 4) { try { await jobs.shift()(); mzPaintSoon(); } catch { bad++; } } }; // 잇달아 안 되면(인터넷 끊김) 그만 · 다음에 열 때 다시
+      if (jobs.length) await Promise.all([run(), run(), run()]);
+    } finally { mz.bg = false; }
+  }
+  function mzMe() {
+    const set = p => { const o = mz.me; mz.me = p; if (!o || kmBetween(o.lat, o.lng, p.lat, p.lng) > .03) mzPaintSoon(); };
+    const m = rtMyPos(); if (m) { mz.me = { lat: m.lat, lng: m.lng }; return; }
+    if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => set({ lat: p.coords.latitude, lng: p.coords.longitude }), () => {}, { enableHighAccuracy: true, maximumAge: 60000, timeout: 15000 });
+  }
+  function mzOpen() { mzMe(); mzPaint(); mzLoad(); }
+  // 화면 바꾸기: 목록에서 떠날 때 밀어 둔 자리를 기억했다가 돌아오면 그대로
+  function mzShow(v, id) {
+    if (mz.v === 'list') mz.y = window.scrollY;
+    if (v === 'det') { if (mz.v !== 'det') mz.from = mz.v; mz.d = id; }
+    mz.v = v; mzPaint();
+    const y = v === 'list' ? mz.y : 0, go = () => { if (etcView === 'mj' && mz.v === v) window.scrollTo(0, y); }; go(); requestAnimationFrame(go); setTimeout(go, 60);
+  }
+  function mzBack() { // 자세히 → 지도나 목록 → (찾기 닫기) → 편의 목록
+    if (mz.v === 'det') mzShow(mz.from); else if (mz.v === 'map') mzShow('list'); else if (mz.find) { mz.find = false; mz.q = ''; $('#mzIn').value = ''; mzPaint(); } else return false;
+    return true;
+  }
+  // ----- 자세히 -----
+  function mzDetPaint() {
+    const x = mzGet(mz.d); if (!x) { mz.v = 'list'; mzPaint(); return; }
+    const P = mzPics(x.id), d = x.t ? new Date(x.t + 9 * 3600e3).toISOString().slice(0, 10).replace(/-0?/g, '.') : '', st = $('#mzD .mz-st'), sx = st && mz.dp === x.id ? st.scrollLeft : 0; mz.dp = x.id;
+    $('#mzD').innerHTML = `<div class="mz-ga${P.length < 4 ? ' one' : ''}${P.length ? '' : ' no'}">${P.length ? `<span data-mzp="${esc(P[0][0])}">${mzImg(P[0])}</span>${P.length > 3 ? `<div>${P.slice(1, 4).map(p => `<span data-mzp="${esc(p[0])}">${mzImg(p)}</span>`).join('')}</div>` : ''}` : mzArt(x.k, 96)}<button class="mz-ic mz-bk" data-mz="back" aria-label="뒤로">${mzSv(MZ_I.back, 25)}</button></div>`
+      + `<div class="mz-sh"><span class="mz-kd">${esc(x.kn)}</span><h2>${esc(x.n)}</h2><p>${x.km != null ? `내 위치에서 ${mzKm(x.km)}` : esc(mzAd(x))}</p>`
+      + (x.m ? `<div class="mz-qt">${mzSv(MZ_I.pen, 22)}<div><small>내가 적은 메모</small><b>${esc(x.m)}</b></div></div>` : '')
+      + `<div class="mz-in"><div>${mzSv(MZ_I.pin, 21)}<span>${esc(x.a)}</span></div>${x.tel ? `<div>${mzSv(MZ_I.tel, 21)}<span>${esc(x.tel)}</span></div>` : ''}${d ? `<div>${mzSv(MZ_I.cal, 21)}<span>${esc(d)} 저장</span></div>` : ''}${x.sid ? `<button data-mz="nv">${mzSv(MZ_I.rev, 21)}<span>네이버에서 보기<small>영업시간 · 별점 · 리뷰 · 메뉴</small></span>${mzSv(MZ_I.next, 19)}</button>` : ''}</div>`
+      + (P.length > 1 ? `<div class="mz-sth">사진을 누르면 대표 사진이 돼요</div><div class="mz-st">${((mz.im[x.id] || {}).l || []).filter(p => P.includes(p)).map(p => `<button data-mzr="${esc(p[0])}" class="${p === P[0] ? 'on' : ''}" aria-label="대표 사진으로">${mzImg(p, true)}</button>`).join('')}</div><div class="mz-nt">사진은 블로그에서 찾은 것이라 다른 가게 사진이 섞일 수 있어요</div>` : '')
+      + `</div><div class="mz-bar">${x.tel ? `<button class="s" data-mz="tel">${mzSv(MZ_I.tel, 22)}전화</button>` : ''}<button class="s" data-mz="send">${mzSv(MZ_I.send, 22)}보내기</button>${mzGo(x, 'm', 21, '길안내' + (x.km != null ? ' ' + mzKm(x.km) : ''))}</div>`;
+    const t = $('#mzD .mz-st'); if (t) t.scrollLeft = sx;
+  }
+  // 카톡으로 가게 위치 보내기 (위치 보내기와 같은 카드)
+  function mzSend(x) {
+    const K = window.Kakao; if (!K || !K.Share) { vcToast('카카오톡 공유를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요'); kShareSdk().catch(e => vcToast('⚠ ' + e.message)); return; }
+    const url = pinUrl(x.lat, x.lng), link = { mobileWebUrl: url, webUrl: url };
+    try { K.Share.sendDefault({ objectType: 'location', address: x.a, addressTitle: x.n, content: { title: x.n, description: [x.kn, x.a, x.tel, x.m].filter(Boolean).join('\n'), imageUrl: new URL('share-pin.png', location.href).href, imageWidth: 800, imageHeight: 400, link }, buttons: [{ title: SND_BTN, link }] }); }
+    catch (e) { vcToast('⚠ 카카오톡을 열지 못했어요: ' + (e.message || e)); }
+  }
+  // ----- 지도: 동그란 사진 핀. 겹치면 숫자로 묶고, 누르면 펼쳐짐 (같은 건물이면 한 곳씩 차례로) -----
+  async function mzMapPaint() {
+    const A = mzAll(), ch = mzChips(A), L = mz.mL = mzCur(A), box = $('#mzM'), cx = $('#mzMChips').scrollLeft;
+    box.style.height = Math.max(420, innerHeight - Math.round(box.getBoundingClientRect().top + window.scrollY)) + 'px';
+    $('#mzMN').textContent = L.length; $('#mzMChips').innerHTML = ch; $('#mzMChips').scrollLeft = cx;
+    const sig = L.map(x => x.id).join(), car = $('#mzCar'), cl = car.scrollLeft, same = mz.mSig === sig; mz.mSig = sig;
+    car.innerHTML = L.map(mzRow).join('') || '<div class="mz-no">맛집이 없어요</div>'; car.scrollLeft = same ? cl : 0;
+    if (!L.some(x => x.id === mz.sel)) mz.sel = L[0] ? L[0].id : '';
+    try { await window.kkSdk(); } catch { $('#mzMap').innerHTML = '<div class="pm-msg">카카오 지도를 불러오지 못했어요</div>'; return; }
+    if (etcView !== 'mj' || mz.v !== 'map') return;
+    const K = window.kakao.maps;
+    if (!mz.m) {
+      $('#mzMap').innerHTML = '';
+      mz.m = new K.Map($('#mzMap'), { center: new K.LatLng(L[0] ? L[0].lat : 35.16, L[0] ? L[0].lng : 126.85), level: 6 });
+      K.event.addListener(mz.m, 'idle', mzPins);
+    } else mz.m.relayout();
+    if (mz.me) { if (!mz.mMe) mz.mMe = new K.CustomOverlay({ map: mz.m, position: new K.LatLng(mz.me.lat, mz.me.lng), content: '<div class="pm-me"></div>', yAnchor: .5, zIndex: 2 }); else mz.mMe.setPosition(new K.LatLng(mz.me.lat, mz.me.lng)); }
+    if (!same || !mz.mFit) { mz.mFit = true; mzFit(L); }
+    mzPins();
+  }
+  function mzFit(L) { // 가까운 곳이 있으면 4km 안만, 없으면 모두 보이게
+    if (!L.length) return; const K = window.kakao.maps, bd = new K.LatLngBounds(), nr = mz.me ? L.filter(x => x.km < 4) : [];
+    (nr.length ? nr : L).forEach(x => bd.extend(new K.LatLng(x.lat, x.lng))); if (nr.length) bd.extend(new K.LatLng(mz.me.lat, mz.me.lng));
+    mz.m.setBounds(bd, 130, 36, 170, 36); const lv = mz.m.getLevel(); if (lv < 3) { mz.m.setLevel(3); return; }
+    // 카카오가 넉넉히 잡은 축척: 한 단계 더 가까이 해도 다 들어오면 가까이
+    const pj = mz.m.getProjection(), a = pj.containerPointFromCoords(bd.getSouthWest()), b = pj.containerPointFromCoords(bd.getNorthEast()), box = $('#mzMap');
+    if (lv > 3 && Math.abs(a.x - b.x) * 2 < box.clientWidth - 70 && Math.abs(a.y - b.y) * 2 < box.clientHeight - 340) mz.m.setLevel(lv - 1);
+  }
+  function mzPins() {
+    if (!mz.m || mz.v !== 'map' || etcView !== 'mj') return;
+    const K = window.kakao.maps, pj = mz.m.getProjection(), G = [], on = new Set();
+    for (const x of mz.mL || []) {
+      const p = pj.containerPointFromCoords(new K.LatLng(x.lat, x.lng)), sel = x.id === mz.sel;
+      const g = !sel && G.find(g => !g.sel && Math.hypot(g.p.x - p.x, g.p.y - p.y) < 60); if (g) g.l.push(x); else G.push({ p, l: [x], sel });
+    }
+    for (const g of G) {
+      const x = g.l.find(y => mzPics(y.id)[0]) || g.l[0], n = g.l.length, pic = mzPics(x.id)[0];
+      const lb = n === 1 && !G.some(h => h !== g && Math.abs(h.p.x - g.p.x) < 72 && h.p.y - g.p.y > 0 && h.p.y - g.p.y < 92), key = [x.id, g.l.map(y => y.id).join('.'), g.sel, lb, pic ? pic[1] : ''].join('|');
+      on.add(key); if (mz.ov.has(key)) continue;
+      const el = document.createElement('button'); el.type = 'button'; el.className = 'mz-pin' + (g.sel ? ' on' : ''); el.setAttribute('aria-label', n > 1 ? `맛집 ${n}곳` : x.n);
+      el.innerHTML = `<span class="pp">${pic ? mzImg(pic, true) : `<span class="no">${mzArt(x.k, 26)}</span>`}${n > 1 ? `<b>${n}</b>` : ''}</span>${lb ? `<em>${esc(x.n)}</em>` : ''}`;
+      const l = g.l; el.addEventListener('click', ev => { ev.stopPropagation(); mzPinTap(l); });
+      const o = new K.CustomOverlay({ map: mz.m, position: new K.LatLng(x.lat, x.lng), content: el, yAnchor: 1, zIndex: g.sel ? 9 : 3, clickable: true }); mz.ov.set(key, o);
+    }
+    for (const [k, o] of mz.ov) if (!on.has(k)) { o.setMap(null); mz.ov.delete(k); }
+  }
+  function mzPinTap(l) {
+    if (l.length === 1) { if (l[0].id === mz.sel) mzShow('det', l[0].id); else mzPick(l[0].id, true); return; }
+    const la = l.map(x => x.lat), ln = l.map(x => x.lng), w = kmBetween(Math.min(...la), Math.min(...ln), Math.max(...la), Math.max(...ln));
+    if (w < .04 || mz.m.getLevel() <= 1) { const i = l.findIndex(x => x.id === mz.last); mz.last = l[(i + 1) % l.length].id; mzPick(mz.last, true); return; }
+    const K = window.kakao.maps, bd = new K.LatLngBounds(); l.forEach(x => bd.extend(new K.LatLng(x.lat, x.lng))); mz.m.setBounds(bd, 160, 60, 200, 60);
+  }
+  function mzPick(id, car) {
+    mz.sel = id; const x = (mz.mL || []).find(y => y.id === id); if (!x) return;
+    if (car) { const c = $(`#mzCar [data-mzd="${CSS.escape(id)}"]`); if (c) { mz.carT = Date.now() + 700; $('#mzCar').scrollTo({ left: c.offsetLeft - ($('#mzCar').clientWidth - c.offsetWidth) / 2, behavior: 'smooth' }); } }
+    const K = window.kakao.maps, ll = new K.LatLng(x.lat, x.lng), p = mz.m.getProjection().containerPointFromCoords(ll), b = $('#mzMap');
+    if (p.x < 45 || p.x > b.clientWidth - 45 || p.y < 190 || p.y > b.clientHeight - 185) mz.m.panTo(ll);
+    mzPins();
+  }
+  let mzCarT = 0;
+  $('#mzCar').addEventListener('scroll', () => { clearTimeout(mzCarT); mzCarT = setTimeout(() => { // 카드를 밀면 가운데 온 가게로
+    if (Date.now() < (mz.carT || 0) || mz.v !== 'map' || !mz.m) return;
+    const c = $('#mzCar'), mid = c.scrollLeft + c.clientWidth / 2, n = $$('.mz-li', c).sort((a, b) => Math.abs(a.offsetLeft + a.offsetWidth / 2 - mid) - Math.abs(b.offsetLeft + b.offsetWidth / 2 - mid))[0];
+    if (n && n.dataset.mzd !== mz.sel) mzPick(n.dataset.mzd);
+  }, 140); }, { passive: true });
+  window.addEventListener('resize', () => { if (state.mode === 'etc' && etcView === 'mj' && mz.v === 'map') setTimeout(mzPaint, 150); });
+  // 큰 사진이 안 열리면 작은 사진으로, 그것도 안 되면 그 사진은 빼고 다시 그림
+  $('#mzBox').addEventListener('error', e => {
+    const im = e.target; if (!im || !im.dataset || !im.dataset.mzi) return; const b = im.dataset.mzi, t = im.dataset.mzt, big = im.getAttribute('src') !== t;
+    if (!navigator.onLine) { im.style.visibility = 'hidden'; return; }
+    if (big) { mz.bad.add(b); im.src = t; } else { mz.bad.add(b); mz.bad.add(t); im.style.visibility = 'hidden'; mzPaintSoon(); }
+  }, true);
+  $('#mzIn').addEventListener('input', e => { mz.q = e.target.value; mzPaint(); });
+  $('#mzBox').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'mzIn') e.target.blur(); });
+  $('#mzBox').addEventListener('click', e => {
+    const b = e.target.closest('[data-mzgo],[data-mz],[data-mzk],[data-mzs],[data-mzr],[data-mzp],[data-mzd]'); if (!b) return;
+    const d = b.dataset, x = mz.v === 'det' ? mzGet(mz.d) : null;
+    if (d.mzgo) { const g = mzGet(d.mzgo); if (g) hjStart({ q: g.n, lat: g.lat, lng: g.lng }); }
+    else if (d.mzk != null) { mz.k = d.mzk; mzPaint(); }
+    else if (d.mzs) { mz.s = d.mzs; store.set('mj.s', mz.s); if (mz.s === 'near' && !mz.me) mzMe(); mzPaint(); }
+    else if (d.mzr) { if (x) { mz.pk[x.id] = d.mzr; store.set('mj.pk', mz.pk); mzPaint(); vcToast('대표 사진으로 바꿨어요'); } }
+    else if (d.mzp) { const im = b.querySelector('img'); if (im) pzOpen(im.currentSrc || im.src); }
+    else if (d.mzd) mzShow('det', d.mzd);
+    else if (d.mz === 'back') { if (!mzBack()) etcShow('list'); }
+    else if (d.mz === 'map') mzShow('map');
+    else if (d.mz === 'list') mzShow('list');
+    else if (d.mz === 're') mzLoad(true);
+    else if (d.mz === 'find') { mz.find = !mz.find; if (!mz.find) { mz.q = ''; $('#mzIn').value = ''; } mzPaint(); if (mz.find) $('#mzIn').focus(); }
+    else if (d.mz === 'nmap') etcMjNv();
+    else if (d.mz === 'nv' && x) dtLink(`https://m.place.naver.com/place/${encodeURIComponent(x.sid)}/home`);
+    else if (d.mz === 'tel' && x) dtLink('tel:' + x.tel.replace(/[^\d+]/g, ''));
+    else if (d.mz === 'send' && x) mzSend(x);
+  });
+  $$('#mzBox [data-mzic]').forEach(b => { b.innerHTML = mzSv(MZ_I[b.dataset.mzic], b.dataset.mzic === 'back' ? 25 : 22); });
+
   // ---------- 📐 각도계 (1210-317): 휴대폰 기울기 센서 (deviceorientation · devicemotion, 앱 그대로 됨) ----------
   //   바닥: 눕혀서 앞뒤(beta) · 좌우(gamma) + 수평 물방울 (물방울은 높은 쪽으로) · 옆면: 세워서 바닥에 닿은 모서리의 기울기 ° · 경사 %
   const tilt = { on: false, mode: store.str('etc.tiltMode', 'flat') === 'edge' ? 'edge' : 'flat', hold: false, b: null, g: null, ax: null, ay: null, az: null, z: null, got: 0, t0: 0, raf: 0, shown: null };
@@ -23183,6 +23455,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (etcView === 'ed' && !$('#maCfg').hidden) { maCfgClose(); return true; } // (1210-338) 알람 설정 먼저
     if (etcView === 'ed' && !$('#maPick').hidden) { maPickHide(); return true; } // (1210-318) 알람 고르기 먼저 닫음
     if (etcView === 'dt') { dtBackGo(); return true; } // (1210-326) 작품·영화·축제·판매점 자세히 → 그 목록으로 한 단계만
+    if (etcView === 'mj' && mzBack()) return true; // (1210-371) 맛집: 자세히 → 지도·목록 → 편의
     if (etcView === 'rg' && rg.sel.size) { rg.sel.clear(); rgPaint(); return true; } // (1210-349) 고른 지역부터 풀기
     if (etcView === 'kc' && kcBack()) return true; // (1210-357) 계산 기록 먼저 닫음
     if (etcView === 'oa' && oaBack()) return true; // (1210-340) 오더알림 설정 창·고르기 먼저 닫음
