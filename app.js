@@ -5764,7 +5764,7 @@
   let trapBack = false; // 앱이 덫을 치우려고 스스로 되돌리는 중
   let bigEl = null, bigWatch = null; // ⛶ 크게 보기 중인 영상 칸 (bigOpen·bigClose는 아래 ⛶ 부분)
   const atHome = () => state.mode === 'cctv' && isHome();
-  const overlayOpen = () => !!document.querySelector('dialog[open]') || !!(document.getElementById('ledFull') && !document.getElementById('ledFull').hidden) || !!bigEl || tpShown() || dtpShown() || !!(document.getElementById('bbMag') && !document.getElementById('bbMag').hidden) ||$('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el || !!(window.MapView && MapView.rvOpen && MapView.rvOpen()) || !!(hj && hj.on) || !!navNear;
+  const overlayOpen = () => !!document.querySelector('dialog[open]') || !!(document.getElementById('ledFull') && !document.getElementById('ledFull').hidden) || !!(document.getElementById('dscFull') && !document.getElementById('dscFull').hidden) || !!bigEl || tpShown() || dtpShown() || !!(document.getElementById('bbMag') && !document.getElementById('bbMag').hidden) ||$('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el || !!(window.MapView && MapView.rvOpen && MapView.rvOpen()) || !!(hj && hj.on) || !!navNear;
   // 크롬(안드로이드) 뒤로 가기 건너뛰기: 손으로 누른 적이 없는 기록 칸에서 새 칸을 올리면 그 칸은 휴대폰 뒤로 가기에서 건너뜀.
   //   (한 번에 여러 칸을 올리면 중간 칸들은 눌린 적이 없어서 다 건너뜀 → 뒤로 가기 두 번에 앱이 닫혔음)
   // 그래서 화면을 한 번 누를 때마다(지금 칸이 눌린 상태) 덫을 한 칸씩만 쌓음 (5칸까지). 뒤로 가기 처리 중에는
@@ -5808,6 +5808,7 @@
     }
     // ⛶ 크게 보기 → 🎤 듣는 창 → …
     if (led.full) ledStop(); // (1210-315) LED 전광판 켜진 화면 → 설정 화면
+    else if (dsc.full) dscStop(); // (1210-380) 디스코 라이트 켜진 화면 → 설정 화면
     else if (dtpShown()) dtpClose(true); // 🕒 오더 날짜·시각 고르기 창
     else if (mag.on) magClose(true); // 🔍 돋보기
     else if (bigEl) bigClose(true);
@@ -18854,7 +18855,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-379'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-380'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -21107,6 +21108,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     tilt: '<path d="M3 19.5h18"/><path d="M3 19.5L17 7"/><path d="M10.5 19.5a7.5 7.5 0 0 0-2.2-5.3"/>',
     led: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><circle cx="7" cy="10" r=".9"/><circle cx="10" cy="10" r=".9"/><circle cx="13" cy="10" r=".9"/><circle cx="7" cy="14" r=".9"/><circle cx="10" cy="14" r=".9"/><circle cx="13" cy="14" r=".9"/><circle cx="17" cy="12" r=".9"/>'
   };
+  ETC_IC.dsc = '<path d="M12 2.5v3"/><circle cx="12" cy="12" r="6.5"/><path d="M5.5 12h13M7 8.500h10M7 15.500h10M12 5.500c-3.300 3.700-3.300 9.300 0 13M12 5.500c3.300 3.700 3.300 9.300 0 13"/><path d="M3.500 4.500l1.200 1.200M20.500 4.500l-1.200 1.200M3.500 19.500l1.200-1.200M20.500 19.500l-1.200-1.200"/>'; // (1210-380) 디스코 라이트
   ETC_IC.oa = '<path d="M12 4a5 5 0 0 0-5 5v3.5L5.3 16h13.4L17 12.5V9a5 5 0 0 0-5-5z"/><path d="M10 18.8a2.1 2.1 0 0 0 4 0"/><path d="M19.6 4.6a6.5 6.5 0 0 1 1.9 4.6M4.4 4.6a6.5 6.5 0 0 0-1.9 4.6"/>'; // (1210-339) 오더알림
   ETC_IC.rg = '<path d="M11 6h9.5M11 12h9.5M11 18h9.5"/><path d="M4.2 5.2L6 4v4.5M4 10.8a1.3 1.3 0 0 1 2.5.4c0 1-2.5 2.3-2.5 2.3h2.7M4 16.5h2.6L5.2 18a1.3 1.3 0 1 1-1.3 1.8"/>'; // (1210-349) 오더순위
   const ETC_ITEMS = [
@@ -21124,6 +21126,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ['mag', '돋보기', '작은 글씨 크게 보기 (뒤 카메라)', '#8e6bd6'],
     ['mir', '거울', '앞 카메라로 얼굴 보기', '#20a3a3'],
     ['led', 'LED 전광판', '글자를 크게 띄우기 · 효과 · 묶음 저장', '#f5a300'],
+    ['dsc', '디스코 라이트', '음악에 맞춰 번쩍이는 조명 9가지 · 손전등', '#b03cff'], // (1210-380)
     ['lux', '밝기 측정', '조도 센서로 룩스(lx) 재기 · 최저·평균·최고', '#e0b400'],
     ['kc', '계산기', '기본 · 시간 · 부가세 · % · 평수 · 단위 · 환율 · 더치페이 · 단가 · 말로', '#5563f0'], // (1210-357)
     ['tilt', '각도계', '바닥 수평 · 옆면 각도와 경사 %', '#d6702f'],
@@ -21156,9 +21159,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (ETC_APP[v] && !(v === 'lux' && 'AmbientLightSensor' in window) && appOnly(ETC_APP[v])) return false;
     etcView = v; etcDragEnd(null);
     try { if (v !== 'memo' && $('#maCfgSlot').firstChild && !$('#maCfg').hidden) maCfgClose(); } catch {} // (1210-350) 목록에서 연 알람 설정은 떠날 때 닫음
-    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#mzBox').hidden = v !== 'mj'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc';
+    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#dscBox').hidden = v !== 'dsc'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#mzBox').hidden = v !== 'mj'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc';
     try { if (v !== 'lux') luxStop(); else luxStart(); if (v !== 'tilt') tiltStop(); else tiltStart(); } catch {} // (1210-317) 센서는 그 화면에서만
-    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen(); else if (v === 'lo') loOpen(); else if (v === 'fe') feOpen(); else if (v === 'mj') mzOpen(); else if (v === 'oa') oaOpen(); else if (v === 'rg') rgOpen(); else if (v === 'kc') kcOpen(kc.tab);
+    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'dsc') dscPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen(); else if (v === 'lo') loOpen(); else if (v === 'fe') feOpen(); else if (v === 'mj') mzOpen(); else if (v === 'oa') oaOpen(); else if (v === 'rg') rgOpen(); else if (v === 'kc') kcOpen(kc.tab);
     if (v !== 'kc') kcMicStop();
     window.scrollTo(0, 0);
   }
@@ -21274,6 +21277,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (k === 'mag') etcMag('bb');
     else if (k === 'mir') etcMag('mir');
     else if (k === 'led') etcShow('led');
+    else if (k === 'dsc') etcShow('dsc');
     else if (k === 'lux') etcShow('lux');
     else if (k === 'tilt') etcShow('tilt');
     else if (k === 'kc') { kc.tab = 'b'; etcShow('kc'); }
@@ -24223,6 +24227,353 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   $('#ledBox').addEventListener('change', e => { if (e.target.dataset && e.target.dataset.lkc) ledPanelPaint(); });
   $('#ledBox').addEventListener('focusout', e => { const d = e.target.dataset || {}; if (d.li != null) ledFocus = { i: +d.li, pos: e.target.selectionStart }; });
   $('#ledBox').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.li != null) e.target.blur(); });
+  // =====================================================================
+  // (1210-380) 편의 › 디스코 라이트: 화면 전체 조명 9가지(WebGL) · 색 6가지 · 음악 듣기(마이크) 또는 정한 빠르기 · 손전등
+  //   설정 'etc.dsc'. 그림은 조각 셰이더(DSC_SC) 하나가 화면 하나. 설정 화면의 미리보기·작은 그림도 같은 캔버스(#dscCv)로 그려 옮겨 담음
+  //   박자: 마이크 소리의 갑자기 커지는 순간 → dscBeat. 음악이 안 들리면 정한 빠르기로. 번쩍임은 1초에 3번까지
+  //   소리는 박자만 재고 녹음·저장·전송 안 함. 화면을 끄거나 다른 앱으로 가면 마이크·손전등도 끔
+  // =====================================================================
+  const DSC_LS = 'etc.dsc', DSC_DEF = { sc: 0, th: 'rainbow', src: 'mic', bpm: 120, auto: 0, torch: false, off: 0 }, DSC_GAP = 334;
+  const DSC_TH = [['rainbow', '무지개', ['#ff2d55', '#ffd000', '#19e68c', '#2f7bff']], ['neon', '네온', ['#ff2bd6', '#7a2bff', '#00e5ff', '#2bff9e']], ['fire', '불꽃', ['#ff1e00', '#ff7a00', '#ffd000', '#ff2d55']],
+    ['sea', '바다', ['#0040ff', '#00b7ff', '#00ffd5', '#3a5bff']], ['violet', '보라', ['#8a2bff', '#ff3df2', '#4b1dff', '#c77dff']], ['gold', '황금', ['#ffb300', '#ffe08a', '#ff7b00', '#fff3c9']]];
+  const DSC_HEAD = `precision highp float;
+uniform vec2 R, O; uniform float T, P, B, L, H, W, M; uniform vec3 F, C0, C1, C2, C3; uniform float S[16];
+float h1(float n) { return fract(sin(n * 127.1 + 3.7) * 4375.5453); }
+float h2(vec2 p) { p = fract(p * vec2(.12334, .34545)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }
+float fbm(vec2 p) { float v = 0., a = .5; for (int i = 0; i < 4; i++) { v += a * ns(p); p = p * 2.03 + 17.1; a *= .5; } return v; }
+vec3 pal(float x) {
+  x = fract(x);
+  if (W > .5) return clamp(abs(mod(x * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.) * .94 + .06;
+  x *= 4.;
+  if (x < 1.) return mix(C0, C1, x); if (x < 2.) return mix(C1, C2, x - 1.); if (x < 3.) return mix(C2, C3, x - 2.); return mix(C3, C0, x - 3.);
+}
+`;
+  // 장면마다 scene(p 가운데가 0인 자리, q 0~1 자리, A 세로 반, X 가로 반)
+  const DSC_SC = [
+    ['미러볼', `vec3 scene(vec2 p, vec2 q, float A, float X) {
+  float r = .25; vec2 c = vec2(0., A - .36 - (A - .5) * .28), d = p - c; float l = length(d), a = atan(d.y, d.x);
+  vec3 k = pal(.1 + T * .02) * .035 + vec3(.008, .008, .02);
+  float ry = pow(.5 + .5 * sin(a * 9. + T * .7 + 2. * sin(a * 4. - T * .4)), 6.);
+  k += pal(a / 6.2832 + T * .05) * ry * (.14 + .3 * B) * exp(-l * 1.1);
+  for (int j = 0; j < 2; j++) {
+    float fj = float(j), n = fj < .5 ? 24. : 15.;
+    vec2 u = vec2(a / 6.2832 * n + T * (.4 - fj * .75), log(max(l, .01) / r) * n / 6.2832 - fj * .3);
+    vec2 id = vec2(mod(floor(u.x), n), floor(u.y)); float h = h2(id * 7.3 + fj * 91.7 + 5.);
+    vec2 f = fract(u) - .5 - (vec2(h, fract(h * 7.7)) - .5) * .3;
+    float s = smoothstep(.31, .13, length(f)) * step(.27, h) * (.5 + .5 * sin(T * 1.7 + h * 50.));
+    k += pal(h * 2.3 + H * .07) * max(s, 0.) * (.5 + 1.1 * B) * smoothstep(r, r + .12, l);
+  }
+  k += vec3(.5) * smoothstep(.0045, .002, abs(p.x)) * step(c.y + r, p.y);
+  if (l < r) {
+    vec3 n = vec3(d / r, sqrt(max(0., 1. - l * l / r / r)));
+    float la = asin(clamp(n.y, -1., 1.)) / 3.1416 + .5, rw = floor(la * 17.), lc = ((rw + .5) / 17. - .5) * 3.1416, m = max(5., floor(cos(lc) * 36.));
+    float tn = T * .035, lo = atan(n.x, n.z) / 6.2832 + tn, cx = floor(lo * m); vec2 f = vec2(fract(lo * m), fract(la * 17.));
+    float g = smoothstep(0., .13, f.x) * smoothstep(1., .87, f.x) * smoothstep(0., .13, f.y) * smoothstep(1., .87, f.y);
+    float h = h2(vec2(mod(cx, m), rw) * 3.1 + 2.), lt = ((cx + .5) / m - tn) * 6.2832;
+    vec3 t = normalize(vec3(cos(lc) * sin(lt), sin(lc), cos(lc) * cos(lt)) + (vec3(h, fract(h * 5.3), fract(h * 9.1)) - .5) * .38), rf = reflect(vec3(0., 0., -1.), t), b = vec3(.1, .11, .16) * (.5 + .7 * n.z);
+    for (int i = 0; i < 4; i++) { float fi = float(i); vec3 ld = normalize(vec3(sin(T * .5 + fi * 1.9), .65 * cos(T * .37 + fi * 2.3), .75)); b += (pal(fi * .25 + H * .07) * .8 + .35) * pow(max(dot(rf, ld), 0.), 9.) * (1. + 1.3 * B); }
+    k = mix(vec3(.015), b, g) * (.45 + .75 * n.z);
+  }
+  for (int i = 0; i < 4; i++) { float fi = float(i); vec2 e = abs(d - r * .8 * (vec2(h1(H + fi * 3.1), h1(H * 1.3 + fi * 7.7)) * 2. - 1.) * .7); k += (exp(-e.x * 120. - e.y * 14.) + exp(-e.y * 120. - e.x * 14.)) * (.35 + 1.6 * B) * vec3(1., .97, .9); }
+  return k;
+}`],
+    ['레이저', `vec3 scene(vec2 p, vec2 q, float A, float X) {
+  float hz = .35 + 1.15 * fbm(p * 2.4 + vec2(T * .13, -T * .22)); vec3 k = pal(.6 + T * .02) * .03 * hz;
+  for (int s = 0; s < 3; s++) {
+    float fs = float(s); vec2 o = fs < .5 ? vec2(-X, -A - .02) : fs < 1.5 ? vec2(X, -A - .02) : vec2(0., A + .02);
+    float b0 = fs < .5 ? 1.15 : fs < 1.5 ? 1.99 : -1.5708;
+    for (int i = 0; i < 7; i++) {
+      float fi = float(i) - 3., an = b0 + fi * (.1 + .085 * sin(P * .7 + fs * 2.1)) + .3 * sin(P * .45 + fs * 1.7);
+      vec2 dr = vec2(cos(an), sin(an)), v = p - o; float al = dot(v, dr), ds = abs(v.x * dr.y - v.y * dr.x);
+      float on = mod(fi + 3. + H + fs, 3.) < .5 ? 1. : .28, lt = on * (.45 + .9 * B);
+      vec3 cl = pal((fi + 3.) * .06 + fs * .33 + H * .09);
+      k += step(0., al) * hz * lt * (cl * (.0034 / (ds + .0032) * .85 + .05 * exp(-ds * 26.)) + vec3(.75) * smoothstep(.0034, .0008, ds));
+    }
+    k += pal(fs * .33 + H * .09) * .006 / (dot(p - o, p - o) + .006) * (.5 + B);
+  }
+  return k;
+}`],
+    ['무대 조명', `vec3 scene(vec2 p, vec2 q, float A, float X) {
+  float hz = .45 + .95 * fbm(p * vec2(2., 1.5) + vec2(T * .1, T * .06)), fy = -A + .2; vec3 k = vec3(.008, .008, .018) + pal(.2) * .02 * smoothstep(fy + .4, fy, p.y);
+  for (int i = 0; i < 5; i++) {
+    float fi = float(i) - 2.; vec2 o = vec2(fi * .42 * X, A - .03), v = p - o;
+    float an = -1.5708 + .62 * sin(P * .62 + fi * 1.25) * (mod(floor(H / 8.), 2.) < .5 ? 1. : sign(fi + .1)) - fi * .05; vec2 dr = vec2(cos(an), sin(an));
+    float al = dot(v, dr), ac = v.x * dr.y - v.y * dr.x, w = .014 + al * .115; vec3 cl = pal(fi * .2 + floor(H / 2.) * .13 + .4);
+    float st = .55 + .95 * B * (mod(fi + 2. + H, 2.) < .5 ? 1. : .35);
+    k += step(0., al) * hz * st * (cl * exp(-ac * ac / (w * w) * 1.5) + vec3(.3) * exp(-ac * ac / (w * w) * 9.)) / (1. + al * 1.1) * 1.15 * smoothstep(fy - .12, fy + .05, p.y);
+    vec2 ht = o + dr * ((fy - o.y) / dr.y), e = (p - ht) / vec2(.23, .05); k += (cl * 1.05 + .18) * exp(-dot(e, e) * 1.4) * st;
+    float dd = dot(v, v); k += (cl * .6 + .6) * .0011 / (dd + .0006) * (.5 + B * .7);
+  }
+  return k;
+}`],
+    ['댄스 플로어', `vec3 scene(vec2 p, vec2 q, float A, float X) {
+  float y0 = .08 + (A - .5) * .2; vec3 k = vec3(.008, .006, .02);
+  if (p.y < y0) {
+    float z = .34 / (y0 - p.y); vec2 u = vec2(p.x * z * 9.5 + .5, z * 9.5), id = floor(u), f = abs(fract(u) - .5);
+    float h = h2(id * 3.7 + 1.3), hb = h2(id * 1.9 + floor(H) * 4.7 + 9.), on = step(.45, hb), w = .03 + z * .035, e = smoothstep(.5, .5 - w - .03, max(f.x, f.y));
+    vec3 cl = pal(h * .8 + hb * .5 + H * .05); float gl = 1.15 - dot(f, f) * 2.4;
+    k += (cl * on * (.4 + 1.5 * B) * gl + cl * .07 + on * B * .12) * e * exp(-z * .55);
+    k += pal(p.x * .4 + T * .04) * .35 * exp(-(y0 - p.y) * 16.) * (.6 + B);
+  } else {
+    float y = p.y - y0, bx = p.x * 10. + .5, ix = floor(bx), hh = .05 + .45 * A * (.35 + .65 * h1(ix + floor(H) * 1.7)) * (.3 + .7 * B) * exp(-abs(p.x) * .5), bar = smoothstep(.4, .3, abs(fract(bx) - .5));
+    k += pal(ix * .07 + T * .05) * bar * smoothstep(hh, hh - .03, y) * (.25 + .75 * y / hh) * .8 * step(.25, fract(y * 34.));
+    k += pal(p.x * .4 + T * .04) * .42 * exp(-y * 9.) * (.6 + B);
+    for (int i = 0; i < 4; i++) { float fi = float(i) - 1.5, an = -1.5708 + .55 * sin(P * .6 + fi * 1.7); vec2 v = p - vec2(fi * .55 * X, A + .02), dr = vec2(cos(an), sin(an)); float al = dot(v, dr), ac = v.x * dr.y - v.y * dr.x, w = .01 + al * .09; k += pal(fi * .25 + H * .08) * step(0., al) * exp(-ac * ac / (w * w) * 1.6) * (.28 + .5 * B) * exp(-al * .7); }
+  }
+  return k;
+}`],
+    ['네온 터널', `vec3 scene(vec2 p, vec2 q, float A, float X) {
+  vec2 m = p + .1 * vec2(sin(T * .5), cos(T * .41)); float tw = .5 * sin(T * .17) + .12 / (length(m) + .12); m = mat2(cos(tw), sin(tw), -sin(tw), cos(tw)) * m;
+  vec2 m2 = m * m; float r = pow(m2.x * m2.x + m2.y * m2.y, .25) + .0008, a = atan(m.y, m.x), z = .42 / r + P * 1.5, f = abs(fract(z) - .5), id = floor(z), fd = smoothstep(.015, .34, r), hh = h1(mod(id, 61.));
+  float ww = clamp(.012 / (r * r + .02), .0, .22), on = mod(id + H, 3.) < .5 ? 1. : .4; vec3 cl = pal(id * .11 + T * .03);
+  vec3 k = (cl * (smoothstep(.07 + ww, .03, f) * 1.5 + .55 * exp(-f * 9.)) + vec3(.8) * smoothstep(.03 + ww * .3, .0, f)) * on * (.45 + 1.05 * B) * fd;
+  float la = abs(fract(a / 6.2832 * 12. + .5) - .5) * r * 5.2; k += pal(a / 6.2832 + T * .06) * (.007 / (la + .012)) * fd * (.55 + .55 * F.x);
+  vec2 g = fract(vec2(a / 6.2832 * 36., z * 3.)) - .5; k += cl * .13 * smoothstep(.42, .3, max(abs(g.x), abs(g.y))) * fd * step(.6, h2(vec2(mod(floor(a / 6.2832 * 36.), 36.), mod(floor(z * 3.), 97.)) * 3.3 + floor(H)));
+  return k + (pal(T * .08 + H * .06) * .7 + .3) * .0055 / (r * r + .006) * (.25 + 1.2 * B);
+}`],
+    ['오로라', `vec3 scene(vec2 p, vec2 q, float A, float X) {
+  vec3 k = mix(vec3(.012, .02, .05), vec3(.004, .004, .022), q.y); vec2 sg = floor(p * 52.); k += vec3(.6) * step(.985, h2(sg + 7.)) * smoothstep(.35, .05, length(fract(p * 52.) - .5)) * (.5 + .5 * sin(T * 1.6 + sg.x * 3.));
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i), bs = A * (-.62 + fi * .36) + .5 * (fbm(vec2(p.x * 1.25 + fi * 3.7 + T * .07, T * .05 + fi * 2.1)) - .5) + .05 * sin(p.x * 5. + T * .6 + fi), d = p.y - bs;
+    float ry = .35 + 1.25 * fbm(vec2(p.x * 8. + fi * 9. + T * .22 + d * .5, T * .13 + fi)), I = d > 0. ? exp(-d * 2.5) : exp(d * 26.);
+    k += pal(fi * .16 + d * .42 + p.x * .14 + T * .025) * I * ry * ry * (.42 + .5 * L + .55 * B);
+  }
+  return k;
+}`],
+    ['이퀄라이저', `vec3 scene(vec2 p, vec2 q, float A, float X) {
+  vec2 c = p - vec2(0., A * .12); float l = length(c); vec3 k = vec3(.006, .006, .018) + pal(T * .04) * .16 * exp(-l * 2.4) * (.5 + 1.3 * B);
+  float rg = fract(l * 1.3 - T * .35); k += pal(l * .5 + T * .04) * .07 * smoothstep(.1, 0., abs(rg - .5)) * (.4 + B);
+  float u = (q.x - .03) / .94 * 16., ix = floor(u), s = 0.; for (int i = 0; i < 16; i++) if (abs(ix - float(i)) < .5) s = S[i];
+  float b = smoothstep(.46, .38, abs(fract(u) - .5)) * step(0., ix) * step(ix, 15.), y = (q.y - .34) / .56;
+  if (y > 0.) { float sg = floor(y * 22.), g = smoothstep(.0, .12, fract(y * 22.)) * smoothstep(1., .84, fract(y * 22.)), on = step(sg, s * 21.), tp = step(abs(sg - floor(s * 21.)), .5); vec3 cl = pal(ix * .045 + y * .35 + T * .04); k += b * g * (cl * (on * (.75 + .75 * B) + .045) + tp * .75); k += b * cl * on * .12; }
+  else { float yy = -y * 1.9, on = smoothstep(s, s - .25, yy); k += b * pal(ix * .045 + yy * .35 + T * .04) * on * .34 * exp(-yy * 2.6) * (.7 + .7 * B); }
+  return k + pal(q.x * .7 + T * .04) * .5 * exp(-abs(y) * 60.) * (.5 + B);
+}`],
+    ['불꽃놀이', `vec3 scene(vec2 p, vec2 q, float A, float X) {
+  vec3 k = mix(vec3(.02, .012, .05), vec3(.002, .003, .014), q.y); vec2 sg = floor(p * 46.); k += vec3(.55) * step(.988, h2(sg + 3.)) * smoothstep(.35, .05, length(fract(p * 46.) - .5)) * (.5 + .5 * sin(T * 2. + sg.x));
+  for (int i = 0; i < 5; i++) {
+    float fi = float(i), tt = T * .52 + fi * .2, id = mod(floor(tt), 211.), f = fract(tt), sd = id * 5.3 + fi * 17.; vec2 c = vec2((h1(sd) - .5) * 1.5 * X, A * (.02 + .68 * h1(sd + 2.))); vec3 cl = pal(h1(sd + 4.) + T * .01);
+    if (f < .24) { float u = f / .24; vec2 e = p - vec2(c.x + .02 * sin(u * 9.), mix(-A, c.y, 1. - (1. - u) * (1. - u))); k += vec3(1., .85, .6) * (.00016 / (dot(e, e) + .00009) + .5 * exp(-abs(e.x) * 260.) * exp(min(e.y, 0.) * 14.) * step(e.y, 0.)) * (1. - u * .4); }
+    else {
+      float e = (f - .24) / .76, ex = 1. - exp(-4.5 * e), fa = (1. - e) * (1. - e); vec2 d = p - c + vec2(0., .13 * e * e); float l = length(d), a = atan(d.y, d.x) / 6.2832;
+      for (int j = 0; j < 3; j++) { float fj = float(j), n = 26. - fj * 6., rd = (.4 - fj * .12) * (.75 + .5 * h1(sd + 6.)) * ex, an = (fract(a * n + fj * .37) - .5) / n * 6.2832 * l, hh = h1(floor(fract(a + fj * .37 / n) * n) + sd), dr = l - rd * (.88 + .18 * hh), ln = .07 * (1. - ex) + .02; float g = an * an + pow(max(abs(dr + ln) - ln, 0.), 2.);
+        k += (pal(h1(sd + 4.) + fj * .17) + .15) * .00022 / (g + .00007) * fa * (.55 + .45 * sin(T * 20. + hh * 40.) * e + .5 * B) * smoothstep(0., .04, l); }
+      k += cl * exp(-l * 3.2) * .5 * exp(-e * 9.) + (cl * .5 + .5) * .012 / (l * l + .004) * exp(-e * 16.);
+    }
+  }
+  return k;
+}`],
+    ['컬러 번쩍', `vec3 scene(vec2 p, vec2 q, float A, float X) {
+  float md = mod(floor(H / 4.), 5.), s = 0., l = length(p);
+  if (md > .5 && md < 1.5) s = step(0., p.x); else if (md > 1.5 && md < 2.5) s = abs(step(0., p.x) - step(0., p.y)); else if (md > 2.5 && md < 3.5) s = mod(floor(l * 5. - (1. - B) * 2.), 2.); else if (md > 3.5) s = mod(floor((atan(p.y, p.x) / 6.2832 + T * .04) * 12.), 2.);
+  float on = md < .5 ? 1. : mod(s + H, 2.) < .5 ? 1. : .3;
+  vec3 c = pal(H * .19 + s * .33); return (c * (.22 + 2.1 * B * on) + vec3(.35) * B * B * on) * (1.12 - .35 * l);
+}`]
+  ];
+  const DSC_MAIN = `
+void main() {
+  vec2 g = gl_FragCoord.xy - O, q = g / R; float mn = min(R.x, R.y); vec2 p = (g - .5 * R) / mn;
+  vec3 c = scene(p, q, .5 * R.y / mn, .5 * R.x / mn); c = 1. - exp(-max(c, 0.) * 1.45); c *= (1. - .5 * dot(q - .5, q - .5)) * M;
+  gl_FragColor = vec4(c + (h2(g + fract(T) * 61.) - .5) / 180., 1.);
+}`;
+  const dscNorm = s => {
+    const o = { ...DSC_DEF, ...(s && typeof s === 'object' ? s : {}) };
+    o.sc = Math.min(DSC_SC.length - 1, Math.max(0, o.sc | 0)); if (!DSC_TH.some(t => t[0] === o.th)) o.th = 'rainbow'; if (o.src !== 'bpm') o.src = 'mic';
+    o.bpm = Math.min(180, Math.max(50, Math.round(+o.bpm) || 120)); o.auto = [8, 16, 32].includes(+o.auto) ? +o.auto : 0; o.torch = o.torch === true; o.off = [5, 10, 30, 60].includes(+o.off) ? +o.off : 0; return o;
+  };
+  let dscS = dscNorm(store.get(DSC_LS, null, v => !!v && typeof v === 'object'));
+  const dscSave = () => store.set(DSC_LS, dscS);
+  const dsc = { full: false, run: false, raf: 0, gl: undefined, c2: null, pr: [], q: 1, slow: 0, n: 0, last: 0, T: 0, P: 0, B: 0, L: .4, H: 0, M: 1, F: [.4, .4, .4], S: new Float32Array(16), bt: 0, nb: 0, th: 0, cnt: 0, offT: 0, ctlT: 0, sayT: 0, lp: 0,
+    mic: null, micB: false, ac: null, an: null, fq: null, td: null, e: new Float32Array(16), pe: new Float32Array(16), mf: 0, mx: .4, mn: .1, heard: 0, tk: null, ts: null, tb: false, fb: false, taps: [] };
+  // ---------- 그리기 ----------
+  function dscGl() {
+    if (dsc.gl !== undefined) return dsc.gl;
+    const cv = $('#dscCv'), opt = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' };
+    let gl = null; try { gl = cv.getContext('webgl', opt); } catch {}
+    dsc.gl = gl; if (!gl) { dsc.c2 = cv.getContext('2d'); return null; }
+    const init = () => { dsc.pr = []; const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); };
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); dsc.pr = []; }); cv.addEventListener('webglcontextrestored', init); init(); return gl;
+  }
+  function dscProg(i) {
+    const gl = dsc.gl; if (dsc.pr[i] !== undefined) return dsc.pr[i];
+    const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
+    const v = sh(gl.VERTEX_SHADER, 'attribute vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }'), f = sh(gl.FRAGMENT_SHADER, DSC_HEAD + DSC_SC[i][1] + DSC_MAIN), p = gl.createProgram();
+    gl.attachShader(p, v); gl.attachShader(p, f); gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (!gl.isContextLost()) { dsc.pr[i] = null; dsc.err = DSC_SC[i][0] + ': ' + (gl.getShaderInfoLog(f) || gl.getProgramInfoLog(p)); } return null; }
+    const u = {}; for (const n of ['R', 'O', 'T', 'P', 'B', 'L', 'H', 'W', 'M', 'F', 'C0', 'C1', 'C2', 'C3', 'S']) u[n] = gl.getUniformLocation(p, n);
+    return dsc.pr[i] = { p, u };
+  }
+  const dscRgb = c => ledHex(c).map(v => v / 255);
+  function dscDraw(i, w, h, m = 1) {
+    const th = DSC_TH.find(t => t[0] === dscS.th) || DSC_TH[0], gl = dscGl();
+    const pr = gl && !gl.isContextLost() && dscProg(i);
+    if (!gl) { // WebGL이 없는 폰: 색만 바뀌는 조명
+      const x = dsc.c2, H = dsc.cv2h || x.canvas.height, g = x.createLinearGradient(0, H - h, w, H), c = th[2], k = dsc.H + i; g.addColorStop(0, c[k % 4]); g.addColorStop(1, c[(k + 1) % 4]);
+      x.globalAlpha = 1; x.fillStyle = '#000'; x.fillRect(0, H - h, w, h); x.globalAlpha = (.35 + .65 * dsc.B) * m; x.fillStyle = g; x.fillRect(0, H - h, w, h); return true;
+    }
+    if (!pr) return false;
+    const u = pr.u; gl.useProgram(pr.p); gl.viewport(0, 0, w, h);
+    gl.uniform2f(u.R, w, h); gl.uniform2f(u.O, 0, 0); gl.uniform1f(u.T, dsc.T); gl.uniform1f(u.P, dsc.P); gl.uniform1f(u.B, dsc.B); gl.uniform1f(u.L, dsc.L); gl.uniform1f(u.H, dsc.H); gl.uniform1f(u.W, dscS.th === 'rainbow' ? 1 : 0); gl.uniform1f(u.M, m);
+    gl.uniform3fv(u.F, dsc.F); th[2].forEach((c, j) => gl.uniform3fv(u['C' + j], dscRgb(c))); gl.uniform1fv(u.S, dsc.S);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); return true;
+  }
+  // ---------- 박자 ----------
+  function dscBeat(now, pw) {
+    dsc.bt = now; dsc.B = Math.max(dsc.B, pw); dsc.H = (dsc.H + 1) % 960; dsc.cnt++;
+    if (dsc.full && dscS.auto && dsc.cnt % dscS.auto === 0) dscGo(1, true);
+    if (dsc.full && dscS.torch) dscFlash();
+  }
+  // 마이크: 낮은 소리부터 높은 소리까지 16칸으로 나눠 크기를 재고, 여러 칸이 한꺼번에 커지면 박자
+  const DSC_FQ = [45, 75, 110, 150, 205, 280, 380, 510, 690, 930, 1250, 1700, 2300, 3100, 4600, 7000, 11000];
+  function dscListen(now, dt) {
+    const an = dsc.an, hz = dsc.ac.sampleRate / an.fftSize; an.getByteFrequencyData(dsc.fq); an.getFloatTimeDomainData(dsc.td);
+    let pw = 0; for (const v of dsc.td) pw += v * v; const rms = Math.sqrt(pw / dsc.td.length);
+    let fl = 0, hi = 0, lo = 1;
+    for (let i = 0; i < 16; i++) {
+      const a = Math.max(1, Math.round(DSC_FQ[i] / hz)), b = Math.max(a + 1, Math.round(DSC_FQ[i + 1] / hz)); let s = 0; for (let j = a; j < b; j++) s += dsc.fq[j]; s = s / (b - a) / 255;
+      fl += Math.max(0, s - dsc.pe[i]) * (i < 6 ? 1.6 : .8); dsc.pe[i] += (s - dsc.pe[i]) * Math.min(1, dt * 22); dsc.e[i] = s; hi = Math.max(hi, s); lo = Math.min(lo, s);
+    }
+    fl /= 16;
+    const k = Math.min(1, dt * .5); dsc.mx = hi > dsc.mx ? hi : dsc.mx + (Math.max(hi, .25) - dsc.mx) * k; dsc.mn = lo < dsc.mn ? lo : dsc.mn + (lo - dsc.mn) * k;
+    const loud = rms > .0035 && hi > .22;
+    for (let i = 0; i < 16; i++) { const v = loud ? Math.pow(Math.min(1, Math.max(0, (dsc.e[i] - dsc.mn) / Math.max(.18, dsc.mx - dsc.mn))), 1.4) : 0, j = i % 2 ? 8 + (i >> 1) : 7 - (i >> 1); dsc.S[j] += (v - dsc.S[j]) * Math.min(1, dt * (v > dsc.S[j] ? 30 : 7)); } // 낮은 소리가 가운데
+    const av = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += dsc.e[i]; return Math.min(1, Math.max(0, s / (b - a) / Math.max(.25, dsc.mx))); };
+    dsc.F = [av(0, 5), av(5, 11), av(11, 16)]; dsc.L += ((loud ? Math.min(1, dsc.F[0] * .6 + dsc.F[1] * .5) : .15) - dsc.L) * Math.min(1, dt * 5);
+    if (loud && fl > dsc.mf * 1.7 + .014 && now - dsc.bt > DSC_GAP) { dsc.heard = now; dscBeat(now, Math.min(1, .65 + fl * 4)); }
+    dsc.mf += (fl - dsc.mf) * Math.min(1, dt * 2.2);
+  }
+  function dscStep(now) {
+    const dt = Math.min(.1, Math.max(0, (now - dsc.last) / 1000)); dsc.last = now; dsc.T = (dsc.T + dt) % 3600;
+    const mic = dsc.full && dsc.an; if (mic) dscListen(now, dt);
+    if (!mic || now - dsc.heard > 2600) { // 정한 빠르기 (마이크를 켰어도 음악이 안 들리는 동안은 이것으로)
+      const g = Math.max(DSC_GAP, 60000 / dscS.bpm); if (now - dsc.nb > 1000 || dsc.nb - now > g) dsc.nb = now + (mic ? 60 : 0);
+      if (now >= dsc.nb && now - dsc.bt >= DSC_GAP - 20) { dsc.nb += g; dscBeat(now, mic ? .8 : 1); }
+      if (!mic) { for (let i = 0; i < 16; i++) { const d = Math.abs(i - 7.5) / 8, v = Math.min(1, (.9 - d * .55) * dsc.B * (.55 + .45 * ledRnd(i, dsc.H)) + .16 + .13 * Math.sin(dsc.T * (1.3 + (i % 5) * .6) + i * 1.7)); dsc.S[i] += (v - dsc.S[i]) * Math.min(1, dt * (v > dsc.S[i] ? 26 : 8)); } dsc.F = [.35 + .6 * dsc.B, .5, .4 + .3 * dsc.B]; dsc.L += (.5 + .3 * dsc.B - dsc.L) * Math.min(1, dt * 4); }
+    }
+    dsc.B *= Math.exp(-dt * 5.2); if (dsc.B < .002) dsc.B = 0;
+    dsc.P = (dsc.P + dt * (.45 + .7 * dsc.L + 1.1 * dsc.B)) % 1000; dsc.M = Math.min(1, dsc.M + dt * 3.5);
+    return dt;
+  }
+  function dscFrame(now) {
+    if (!dsc.run) return; dsc.raf = requestAnimationFrame(dscFrame);
+    const cv = $('#dscCv'), pv = $('#dscPv'); if (!dsc.full && !pv.offsetParent) { dscHalt(); return; }
+    const dt = dscStep(now), dpr = window.devicePixelRatio || 1;
+    if (dsc.full) {
+      if (dt > .026 && dt < .1) dsc.slow++; if (++dsc.n >= 45) { if (dsc.slow > 24 && dsc.q > .5) dsc.q = Math.max(.5, dsc.q * .8); dsc.n = dsc.slow = 0; } // 느린 폰은 조금 흐리게 그려서 부드럽게
+      const k = Math.min(1.5, dpr) * dsc.q, w = Math.max(2, Math.round(innerWidth * k)), h = Math.max(2, Math.round(innerHeight * k)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      dscDraw(dscS.sc, w, h, dsc.M); return;
+    }
+    const k = Math.min(1.5, dpr), w = Math.round(pv.clientWidth * k), h = Math.round(pv.clientHeight * k); if (!w || !h) return;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const put = (c, i, cw, ch, m) => { if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; } if (dscDraw(i, cw, ch, m)) c.getContext('2d').drawImage(cv, 0, h - ch, cw, ch, 0, 0, cw, ch); };
+    const ts = $$('#dscGrid canvas'), j = dsc.th++ % ts.length, t = ts[j]; if (t && t.clientWidth) put(t, +t.dataset.i, Math.min(w, Math.round(t.clientWidth * k)), Math.min(h, Math.round(t.clientHeight * k)), 1); // 작은 그림은 한 번에 하나씩 돌아가며
+    put(pv, dscS.sc, w, h, dsc.M);
+  }
+  function dscRun() { if (dsc.run) return; dsc.run = true; dsc.last = performance.now(); dsc.raf = requestAnimationFrame(dscFrame); }
+  function dscHalt() { dsc.run = false; cancelAnimationFrame(dsc.raf); }
+  // ---------- 마이크 · 손전등 ----------
+  const dscMicWant = () => dsc.full && !document.hidden && dscS.src === 'mic';
+  async function dscMicOn() {
+    if (dsc.mic || dsc.micB || !dscMicWant()) return; dsc.micB = true;
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      if (!dscMicWant()) { s.getTracks().forEach(t => t.stop()); return; }
+      const AC = window.AudioContext || window.webkitAudioContext; if (!dsc.ac) dsc.ac = new AC(); if (dsc.ac.state !== 'running') dsc.ac.resume().catch(() => {});
+      const an = dsc.ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0; an.minDecibels = -95; an.maxDecibels = -20; dsc.node = dsc.ac.createMediaStreamSource(s); dsc.node.connect(an);
+      dsc.fq = new Uint8Array(an.frequencyBinCount); dsc.td = new Float32Array(an.fftSize); dsc.mf = .02; dsc.mx = .4; dsc.mn = .1; dsc.heard = 0; dsc.mic = s; dsc.an = an;
+    } catch (e) { if (dsc.full) dscSay(e && e.name === 'NotAllowedError' ? '마이크가 꺼져 있어 정한 빠르기로 움직여요' : '마이크를 쓸 수 없어 정한 빠르기로 움직여요', 3500); }
+    finally { dsc.micB = false; }
+  }
+  function dscMicOff() { if (dsc.mic) dsc.mic.getTracks().forEach(t => t.stop()); try { if (dsc.node) dsc.node.disconnect(); } catch {} dsc.mic = dsc.an = dsc.node = null; if (dsc.ac && dsc.ac.state === 'running') dsc.ac.suspend().catch(() => {}); }
+  const dscTchWant = () => dsc.full && !document.hidden && dscS.torch, dscHasT = s => { try { return !!s.getVideoTracks()[0].getCapabilities().torch; } catch { return false; } };
+  async function dscTchOn() { // 손전등은 뒤 카메라를 켜야 다룰 수 있음 (화면은 안 봄)
+    if (dsc.tk || dsc.tb || !dscTchWant()) return; dsc.tb = true; let s = null;
+    const gum = v => navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 320 }, height: { ideal: 240 }, ...v } }), end = () => { if (s) s.getTracks().forEach(t => t.stop()); s = null; }, wait = ms => new Promise(r => setTimeout(r, ms));
+    try {
+      s = await gum({ facingMode: { ideal: 'environment' } }); for (let i = 0; i < 6 && !dscHasT(s); i++) await wait(120);
+      if (!dscHasT(s)) { // 초광각 등 손전등을 못 켜는 렌즈로 열렸으면 뒤 카메라를 하나씩
+        const ds = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && !/front|앞|전면/i.test(d.label)); ds.sort((a, b) => /\b0\b/.test(b.label) - /\b0\b/.test(a.label));
+        for (const d of ds.slice(0, 4)) { end(); try { s = await gum({ deviceId: { exact: d.deviceId } }); } catch { continue; } for (let i = 0; i < 4 && !dscHasT(s); i++) await wait(120); if (dscHasT(s)) break; }
+      }
+      if (!dscTchWant()) { end(); return; }
+      if (!s || !dscHasT(s)) { end(); dscS.torch = false; dscSave(); dscCtlPaint(); dscSay('이 폰에서는 손전등을 켤 수 없어요', 3000); return; }
+      dsc.ts = s; dsc.tk = s.getVideoTracks()[0];
+    } catch (e) { end(); if (dsc.full) { dscS.torch = false; dscSave(); dscCtlPaint(); dscSay(e && e.name === 'NotAllowedError' ? '카메라를 허용해야 손전등을 쓸 수 있어요' : '손전등을 켜지 못했어요', 3500); } }
+    finally { dsc.tb = false; }
+  }
+  function dscTchOff() { if (dsc.ts) dsc.ts.getTracks().forEach(t => t.stop()); dsc.ts = dsc.tk = null; dsc.fb = false; }
+  async function dscFlash() {
+    const t = dsc.tk; if (!t || dsc.fb) return; dsc.fb = true;
+    try { await t.applyConstraints({ advanced: [{ torch: true }] }); await new Promise(r => setTimeout(r, 70)); if (dsc.tk === t) await t.applyConstraints({ advanced: [{ torch: false }] }); } catch {}
+    if (dsc.tk === t) dsc.fb = false;
+  }
+  // ---------- 켜진 화면 ----------
+  function dscSay(t, ms = 2400) { const h = $('#dscSay'); h.textContent = t; h.classList.add('on'); clearTimeout(dsc.sayT); dsc.sayT = setTimeout(() => h.classList.remove('on'), ms); }
+  function dscGo(d, quiet) { dscS.sc = (dscS.sc + d + DSC_SC.length) % DSC_SC.length; dsc.M = 0; dsc.cnt = 0; dscSave(); dscCtlPaint(); if (!quiet) dscSay(DSC_SC[dscS.sc][0], 1200); }
+  function dscCtlPaint() {
+    const th = DSC_TH.find(t => t[0] === dscS.th); $('#dscNm').textContent = DSC_SC[dscS.sc][0]; $('#dscThI').style.background = `conic-gradient(${[...th[2], th[2][0]].join(',')})`; $('#dscThN').textContent = th[1];
+    $('#dscCtl [data-dc="mic"]').classList.toggle('on', dscS.src === 'mic'); $('#dscCtl [data-dc="torch"]').classList.toggle('on', dscS.torch);
+  }
+  function dscCtl(on) { $('#dscCtl').classList.toggle('on', on); clearTimeout(dsc.ctlT); if (on) { $('#dscSay').classList.remove('on'); dsc.ctlT = setTimeout(() => dscCtl(false), 5000); } }
+  function dscStart() {
+    dsc.full = true; $('#dscFull').hidden = false; document.documentElement.style.overflow = 'hidden'; dsc.n = dsc.slow = dsc.cnt = 0; dsc.M = 0; dscCtlPaint(); dscCtl(false); dscRun();
+    dscSay('누르면 메뉴 · 옆으로 밀면 다음 조명', 3200); dscMicOn(); dscTchOn(); try { wakeOn(); } catch {}
+    clearTimeout(dsc.offT); if (dscS.off) dsc.offT = setTimeout(() => { dscStop(); histSync(); }, dscS.off * 60000);
+    histSync();
+  }
+  function dscStop() {
+    if (!dsc.full) return;
+    dsc.full = false; $('#dscFull').hidden = true; document.documentElement.style.overflow = ''; dscMicOff(); dscTchOff(); [dsc.offT, dsc.ctlT, dsc.lp].forEach(clearTimeout); dsc.lp = 0;
+    if (state.mode === 'etc' && etcView === 'dsc') dscPaint(); else dscHalt();
+  }
+  document.addEventListener('visibilitychange', () => { if (!dsc.full) return; if (document.hidden) { dscMicOff(); dscTchOff(); } else { dscMicOn(); dscTchOn(); } });
+  {
+    const F = $('#dscFull'); let sx = 0, sy = 0, id = null, done = false;
+    F.addEventListener('pointerdown', e => { if (e.target.closest('#dscCtl.on button')) return; id = e.pointerId; sx = e.clientX; sy = e.clientY; done = false; clearTimeout(dsc.lp); dsc.lp = setTimeout(() => { dsc.lp = 0; done = true; dscStop(); histSync(); }, 800); });
+    F.addEventListener('pointermove', e => { if (e.pointerId !== id || done) return; const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.hypot(dx, dy) > 14) { clearTimeout(dsc.lp); dsc.lp = 0; } if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.3) { done = true; dscGo(dx < 0 ? 1 : -1); } });
+    F.addEventListener('pointerup', e => { if (e.pointerId !== id) return; id = null; clearTimeout(dsc.lp); dsc.lp = 0; if (!done && Math.hypot(e.clientX - sx, e.clientY - sy) < 14) dscCtl(!$('#dscCtl').classList.contains('on')); });
+    F.addEventListener('pointercancel', () => { id = null; clearTimeout(dsc.lp); dsc.lp = 0; }); F.addEventListener('contextmenu', e => e.preventDefault());
+    $('#dscCtl').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b || !$('#dscCtl').classList.contains('on')) return; const k = b.dataset.dc; dscCtl(true);
+      if (k === 'prev' || k === 'next') { dscGo(k === 'next' ? 1 : -1, true); return; }
+      if (k === 'off') { dscStop(); histSync(); return; }
+      if (k === 'th') dscS.th = DSC_TH[(DSC_TH.findIndex(t => t[0] === dscS.th) + 1) % DSC_TH.length][0];
+      else if (k === 'mic') { dscS.src = dscS.src === 'mic' ? 'bpm' : 'mic'; if (dscS.src === 'mic') dscMicOn(); else dscMicOff(); }
+      else if (k === 'torch') { dscS.torch = !dscS.torch; if (dscS.torch) dscTchOn(); else dscTchOff(); }
+      dscSave(); dscCtlPaint();
+    });
+  }
+  // ---------- 설정 화면 ----------
+  const dscSeg = (k, o) => `<div class="led-seg">${o.map(([v, l]) => `<button data-dk="${k}" data-dv="${v}" class="${String(dscS[k]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  function dscPanel() {
+    $$('#dscGrid button').forEach(b => b.classList.toggle('on', +b.dataset.ds === dscS.sc)); $('#dscPvN').textContent = DSC_SC[dscS.sc][0];
+    $('#dscPanel').innerHTML = '<div class="led-lb">색</div><div class="dsc-ths">' + DSC_TH.map(([k, n, c]) => `<button data-dk="th" data-dv="${k}" class="${dscS.th === k ? 'on' : ''}"><i style="background:linear-gradient(120deg,${c.join(',')})"></i>${n}</button>`).join('') + '</div>'
+      + '<div class="led-lb">박자</div>' + dscSeg('src', [['mic', '음악 듣기'], ['bpm', '정한 빠르기']])
+      + `<div class="dsc-bpm"><button data-dsc="tap">톡톡 쳐서 맞추기</button><input type="range" min="50" max="180" step="1" value="${dscS.bpm}" id="dscBpm" aria-label="빠르기"><output id="dscBpmO">${dscS.bpm}</output></div>`
+      + `<div class="led-note">${dscS.src === 'mic' ? '마이크로 주변 음악을 듣고 박자에 맞춰 번쩍여요. 소리는 녹음하거나 보내지 않아요. 음악이 안 들릴 때는 위에서 정한 빠르기로 움직여요.' : '1분에 ' + dscS.bpm + '번 번쩍여요. 노래에 맞춰 [톡톡 쳐서 맞추기]를 네 번 넘게 누르면 빠르기를 재요.'}</div>`
+      + `<button class="dsc-sw ${dscS.torch ? 'on' : ''}" data-dsc="torch" role="switch" aria-checked="${dscS.torch}"><span><b>손전등도 번쩍</b><small>박자마다 뒤쪽 불빛이 같이 켜져요</small></span><i></i></button>`
+      + '<div class="led-opt"><span>조명 저절로 바꾸기</span>' + dscSeg('auto', [[0, '안 함'], [8, '8박'], [16, '16박'], [32, '32박']]) + '</div><div class="led-opt"><span>자동 꺼짐</span>' + dscSeg('off', [[0, '안 함'], [5, '5분'], [10, '10분'], [30, '30분'], [60, '1시간']]) + '</div>';
+  }
+  function dscPaint() {
+    const g = $('#dscGrid'); if (!g.innerHTML) g.innerHTML = DSC_SC.map(([n], i) => `<button data-ds="${i}"><canvas data-i="${i}"></canvas><b>${n}</b></button>`).join('');
+    dscPanel(); dscRun();
+  }
+  function dscTap() {
+    const now = performance.now(), t = dsc.taps; if (t.length && now - t[t.length - 1] > 2000) t.length = 0; t.push(now); if (t.length > 9) t.shift(); dscBeat(now, 1);
+    if (t.length < 4) return; dscS.bpm = Math.min(180, Math.max(50, Math.round(60000 * (t.length - 1) / (now - t[0])))); dsc.nb = now + 60000 / dscS.bpm; dscSave(); $('#dscBpm').value = dscS.bpm; $('#dscBpmO').textContent = dscS.bpm;
+  }
+  $('#dscBox').addEventListener('pointerdown', e => { if (e.target.closest('[data-dsc="tap"]')) dscTap(); });
+  $('#dscBox').addEventListener('click', e => {
+    if (e.target.closest('#dscPvW')) { dscStart(); return; }
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.dsc === 'back') etcShow('list'); else if (d.dsc === 'go') dscStart();
+    else if (d.dsc === 'torch') { dscS.torch = !dscS.torch; dscSave(); dscPanel(); }
+    else if (d.ds != null) { dscS.sc = +d.ds; dsc.M = 0; dscSave(); dscPanel(); }
+    else if (d.dk) { dscS[d.dk] = ledVal(d.dv); dscSave(); dscPanel(); }
+  });
+  $('#dscBox').addEventListener('input', e => { if (e.target.id === 'dscBpm') { dscS.bpm = +e.target.value; dscSave(); $('#dscBpmO').textContent = dscS.bpm; } });
+  $('#dscBox').addEventListener('change', e => { if (e.target.id === 'dscBpm') dscPanel(); });
   function render() {
     const evMode = state.mode === 'ev', incMode = state.mode === 'inc', jamMode = state.mode === 'jam', mapMode = mapOn(), foodMode = state.mode === 'food', ordMode = state.mode === 'ord', bbMode = state.mode === 'bb', etcMode = state.mode === 'etc';
     $('#etc').hidden = !etcMode; document.body.classList.toggle('etc-mode', etcMode); // (1210-314) 위 메뉴 [기타]

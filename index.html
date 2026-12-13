@@ -1892,6 +1892,34 @@
   #ledCv { display: block; width: 100%; height: 100%; }
   .led-hint { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 7px 16px; border-radius: 18px; background: rgba(0,0,0,.65); color: #fff; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; }
   .led-hint.on { opacity: 1; }
+  /* (1210-380) 디스코 라이트 */
+  .dsc-pvw { position: relative; display: block; width: 100%; height: min(250px, 34vh); min-height: 170px; padding: 0; border: 0; border-radius: 24px; overflow: hidden; background: #05050c; box-shadow: 0 8px 26px rgba(90,30,180,.35); cursor: pointer; }
+  .dsc-pvw canvas { display: block; width: 100%; height: 100%; }
+  .dsc-pvw b { position: absolute; left: 16px; bottom: 13px; color: #fff; font-size: 21px; font-weight: 900; letter-spacing: -.4px; text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+  .dsc-pvw span { position: absolute; right: 13px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 99px; background: rgba(0,0,0,.5); color: #fff; font-size: 13px; font-weight: 800; }
+  .dsc-pvw span svg { width: 14px; height: 14px; fill: currentColor; }
+  .dsc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 12px; }
+  .dsc-grid button { position: relative; height: 96px; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: #05050c; cursor: pointer; }
+  .dsc-grid canvas { display: block; width: 100%; height: 100%; }
+  .dsc-grid b { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 4px 7px; background: linear-gradient(transparent, rgba(0,0,0,.78)); color: #fff; font-size: 13px; font-weight: 800; text-align: center; }
+  .dsc-grid button.on::after { content: ''; position: absolute; inset: 0; border: 3px solid #fff; border-radius: 16px; box-shadow: inset 0 0 0 2px #b03cff; }
+  .dsc-ths { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .dsc-ths button { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 2px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); font: inherit; font-size: 14.5px; font-weight: 800; cursor: pointer; }
+  .dsc-ths i { flex: 0 0 26px; height: 26px; border-radius: 50%; } .dsc-ths button.on { border-color: #9b3cff; background: color-mix(in srgb, #9b3cff 14%, var(--panel)); }
+  .dsc .led-seg button.on { background: #8b34f0; border-color: #8b34f0; }
+  .dsc-bpm { display: flex; align-items: center; gap: 10px; margin-top: 9px; } .dsc-bpm button { flex: 0 0 auto; padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 800; touch-action: manipulation; } .dsc-bpm button:active { background: #8b34f0; color: #fff; }
+  .dsc-bpm input { flex: 1; min-width: 0; accent-color: #8b34f0; } .dsc-bpm output { min-width: 34px; text-align: right; font-size: 18px; font-weight: 900; }
+  .dsc-sw { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; } .dsc-sw b { display: block; font-size: 15.5px; } .dsc-sw small { color: var(--muted); font-size: 12.5px; }
+  .dsc-sw > i { position: relative; flex: 0 0 50px; height: 30px; border-radius: 99px; background: var(--line); transition: background .15s; } .dsc-sw > i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); transition: transform .15s; } .dsc-sw.on > i { background: #8b34f0; } .dsc-sw.on > i::after { transform: translateX(20px); }
+  .dsc-panel { padding-bottom: 16px; }
+  .dsc .led-go .btn { border: 0; color: #fff; background: linear-gradient(95deg, #ff2d8a, #9b3cff 50%, #2f7bff); box-shadow: 0 6px 18px rgba(140,50,240,.4); }
+  .dsc-full { position: fixed; inset: 0; z-index: 9000; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+  #dscCv { display: block; width: 100%; height: 100%; }
+  .dsc-say { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); max-width: 90vw; padding: 9px 18px; border-radius: 99px; background: rgba(0,0,0,.6); color: #fff; font-size: 15px; font-weight: 700; white-space: nowrap; opacity: 0; transition: opacity .3s; pointer-events: none; } .dsc-say.on { opacity: 1; }
+  .dsc-ctl { position: absolute; left: 50%; bottom: 18px; width: min(420px, calc(100vw - 24px)); transform: translate(-50%, 16px); padding: 12px; border-radius: 26px; background: rgba(12,10,26,.74); color: #fff; box-shadow: 0 10px 34px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.13); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; } .dsc-ctl.on { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+  .dsc-ctl svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .dsc-ctl button { border: 0; color: #fff; font: inherit; cursor: pointer; }
+  .dsc-c1 { display: flex; align-items: center; gap: 10px; } .dsc-c1 b { flex: 1; text-align: center; font-size: 20px; font-weight: 900; } .dsc-c1 button { width: 52px; height: 46px; border-radius: 16px; background: rgba(255,255,255,.14); }
+  .dsc-c2 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; } .dsc-c2 button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 62px; border-radius: 16px; background: rgba(255,255,255,.1); font-size: 12.5px; font-weight: 800; } .dsc-c2 button.on { background: #8b34f0; } .dsc-c2 [data-dc="off"] { background: rgba(255,60,80,.8); } .dsc-c2 i { width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.6); }
   /* 🔤 OCR 창 */
   .ocr-stop { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; font-size: 16px; font-weight: 800; color: #e5484d; border-color: color-mix(in srgb, #e5484d 45%, var(--line)); }
   .ocr-stop[hidden] { display: none; }
@@ -3802,6 +3830,14 @@
       <div class="led-panel" id="ledPanel"></div>
       <div class="led-go"><button class="btn primary" data-led="go">켜기</button></div>
     </div>
+    <!-- (1210-380) 디스코 라이트 설정: 미리보기 · 조명 9가지 · 색 · 박자 · 손전등 · 켜기 -->
+    <div class="led dsc" id="dscBox" hidden>
+      <div class="memo-hd"><button class="btn" data-dsc="back">← 편의</button><b>디스코 라이트</b><span class="led-hdsp"></span></div>
+      <button class="dsc-pvw" id="dscPvW" aria-label="켜기"><canvas id="dscPv"></canvas><b id="dscPvN"></b><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12.500-7.500z"/></svg>크게 켜기</span></button>
+      <div class="dsc-grid" id="dscGrid"></div>
+      <div class="dsc-panel" id="dscPanel"></div>
+      <div class="led-go"><button class="btn primary" data-dsc="go">켜기</button></div>
+    </div>
   </section>
 
   <section id="food" hidden>
@@ -4072,6 +4108,15 @@
 </div>
 <!-- (1210-315) LED 전광판 켜진 화면: 화면 전체 · 길게 누르면 꺼짐 · '항상 가로'면 세로 폰에서 90° 돌려 그림 -->
 <div class="led-full" id="ledFull" hidden><div class="led-rot" id="ledRot"><canvas id="ledCv"></canvas><div class="led-hint" id="ledHint">길게 누르면 꺼져요</div></div></div>
+<!-- (1210-380) 디스코 라이트 켜진 화면: 누르면 메뉴 · 옆으로 밀면 다음 조명 · 길게 누르면 꺼짐 -->
+<div class="dsc-full" id="dscFull" hidden><canvas id="dscCv"></canvas><div class="dsc-say" id="dscSay"></div>
+  <div class="dsc-ctl" id="dscCtl">
+    <div class="dsc-c1"><button data-dc="prev" aria-label="앞 조명"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="dscNm"></b><button data-dc="next" aria-label="다음 조명"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <div class="dsc-c2"><button data-dc="th"><i id="dscThI"></i><span id="dscThN"></span></button>
+      <button data-dc="mic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>음악 듣기</button>
+      <button data-dc="torch"><svg viewBox="0 0 24 24"><path d="M8 3h8v4l-2 3v11h-4V10L8 7z"/><path d="M8 7h8M12 13v2"/></svg>손전등</button>
+      <button data-dc="off"><svg viewBox="0 0 24 24"><path d="M12 3v9M7 6.500a7.500 7.500 0 1 0 10 0"/></svg>끄기</button></div>
+  </div></div>
 
 <!-- (1210-332) 자세히 화면 포스터 크게 보기: 아무 데나 누르거나 뒤로 가기로 닫힘 -->
 <dialog id="pzDlg" class="pz"><img id="pzImg" alt="포스터 크게" referrerpolicy="no-referrer"><button type="button" class="pz-x" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></dialog>
@@ -4228,11 +4273,12 @@
       <li><b>💾 저장</b>으로 오더를 저장칸(5개)에 넣고, 칸을 누르면 다시 불러와요. <b>↻</b>는 시간 다시 계산, <b>전체삭제</b>는 모두 지우기.</li>
     </ul></details>
 
-    <details><summary>🧰 편의 <small>adb · OCR · 메모/알람 · 맛집 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 계산기 · 각도계</small></summary><ul>
+    <details><summary>🧰 편의 <small>adb · OCR · 메모/알람 · 맛집 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 디스코 라이트 · 밝기 측정 · 계산기 · 각도계</small></summary><ul>
       <li>위 메뉴 <b>편의</b>를 누르면 한 줄에 하나씩 그림 · 이름 · 짧은 설명이 나와요. 예전에 오더 저장칸(OCR · adb) · 지도 도구 줄(맛집 · 위치 보내기) · 블박 화면(돋보기 · 거울)에 있던 것을 모았어요. <b>메뉴를 길게 누른 채 끌면 순서를 바꿀 수 있어요</b>(바꾼 뒤에는 맨 아래 <b>처음 순서로</b>로 되돌려요).</li>
       <li><b>메모</b>: 제목과 내용으로 써서 저장해요. 목록은 최근에 고친 것이 위로 오고, 누르면 고치거나 지울 수 있어요. 메모는 <b>이 휴대폰 안에만</b> 저장돼요(앱을 지우거나 앱 데이터를 지우면 사라져요). 🎤 "메모" · "새 메모"도 돼요.</li><li><b>메모 알람</b>: 메모 쓰기 화면의 <b>알람 맞추기</b> → 10분 뒤 · 30분 뒤 · 1시간 뒤 · 내일 아침 7시를 누르거나 날짜와 시각을 골라 <b>맞추기</b>. 그 시각에 알람 소리와 함께 메모 제목과 첫 줄이 떠요. 알림을 누르면 그 메모가 열리고 끝나요. <b>[확인]</b>을 눌러도 끝나고, <b>[10분 뒤]</b>는 10분 뒤 다시. 그냥 두거나 밀어서 지우면 10분 뒤 다시 울려요(1시간까지). 휴대폰을 껐다 켜도 그대로예요. 목록에서 알람 걸린 메모는 노란 종 표시. 빙구네비 앱 4.1부터 돼요. <b>요일마다 반복</b>(앱 4.8부터): 시계 앱처럼 일~토를 골라(매일 · 평일 · 주말 버튼도 있음) 매주 그 요일 그 시각에 울려요. <b>공휴일에는 울리지 않기</b>를 켜 두면 공휴일 · 대체공휴일은 건너뛰어요. <b>알람 목록</b>(메모 목록 위): 알람 걸린 메모만 모아 시각 · 요일 · 다음 알람까지 남은 시간을 보여 주고, 오른쪽 스위치로 켜고 꺼요(꺼도 설정은 남아요). 전체 메모에서도 알람 걸린 메모 오른쪽 스위치로 켜고 꺼요. 반복 글은 "평일 오전 7:00 · 공휴일 제외"처럼 나와요. <b>알람 설정</b>(알람 맞추기 창 맨 위, 앱 4.2부터): 알람음 고르기 · 소리 크기 · 점점 크게 · 진동(끔 · 짧게 · 길게 · 계속) · 울리는 시간(30초 ~ 5분) · 매너모드일 때 소리도 낼지, <b>미리 듣기 5초</b>.</li>
       <li><b>계산기</b>: 위 이름을 눌러 골라요. <b>기본</b>(괄호 · % · 오른쪽 위 시계 그림 = 계산 기록), <b>시간</b>(몇 시간 몇 분끼리 더하고 빼기), <b>부가세</b>(합계 ↔ 공급가액), <b>%</b>(할인 · 인상 · 비율 · 오르내림), <b>평수</b>(평 ↔ ㎡ · 가로 × 세로), <b>단위</b>(길이 · 무게(근 · 돈) · 부피 · 넓이 · 속도 · 온도 · 데이터), <b>환율</b>(하루 한 번 바뀌는 기준 환율, 인터넷이 안 되면 마지막에 받은 환율), <b>더치페이</b>, <b>단가</b>(상품 2~10개 비교, 가장 싼 것은 초록). 넣는 대로 바로 계산되고, 답을 누르면 복사돼요. 빨간 <b>말로</b>는 "2시간 35분 더하기 1시간 48분", "구만 원의 부가세", "100달러 얼마"처럼 말하면 답을 보여 주고 읽어 줘요(안내 중에는 길 안내 말이 끊기지 않게 읽지 않아요).</li>
       <li><b>맛집</b>: 네이버 지도 맛집 폴더에 저장한 가게를 사진과 함께 보여 줘요. <b>지금 문 연 곳</b>만 보기, 가까운 순 · 이름 순 · 최근 저장, 종류별, 찾기, <b>지도</b>(문 닫은 곳은 흐리게)(겹친 곳은 숫자를 누르면 펼쳐져요). 빨간 화살표를 누르면 바로 길안내, 가게를 누르면 영업시간 · 메모 · 전화 · 사진(누르면 대표 사진) · 보내기 · 네이버에서 보기(영업시간 · 별점). 저장하거나 지우는 것은 네이버 지도에서 해요. 앱 6.3부터 돼요(그 전에는 네이버 지도를 열어요). <b>위치 보내기</b>: 지도로 가지 않고 편의 화면 안에서 내 위치를 받아 카톡 보내기 창을 열어요.</li><li><b>LED 전광판</b>: 문구를 크게 띄워요. 위에 미리보기, 그 아래 저장한 묶음(누르면 바로 켜짐) · 문구(여러 개면 차례로, 이모티콘 가능) · [글자 | 움직임 | 효과 | 화면] 탭, 맨 아래 <b>켜기</b>. 움직임: 왼쪽 · 오른쪽 · 위 · 아래 · 멈춤 · 지그재그 · 확대 · 튀어나오기 · 회전 · 나타나기 · 분할. 효과 12가지(번쩍번쩍은 1초에 3번까지) + 테두리 불빛. 켜진 화면은 <b>길게 누르거나 뒤로 가기</b>로 꺼요. 화면 방향 <b>항상 가로</b>면 휴대폰 회전이 잠겨 있어도 가로로 들면 크게 보여요.</li><li><b>밝기 측정</b>: 휴대폰 밝기 센서(앞면 위쪽)로 지금 밝기를 룩스(lx)로 보여 줘요. 최저 · 평균 · 최고, <b>잠금</b>(숫자 멈춤), <b>다시 재기</b>. 빙구네비 앱 4.0부터 돼요.</li><li><b>각도계</b>: <b>바닥</b> = 눕혀 놓고 앞뒤 · 좌우 기울기와 수평 물방울(가운데 원 안이면 초록). <b>옆면</b> = 세워서 옆면을 대면 그 모서리의 각도(°)와 경사 %. <b>0 맞추기</b>로 지금 면을 0°로, <b>잠금</b>으로 숫자를 멈춰요. 말로 "각도계" · "밝기 측정"도 돼요.</li>
+      <li><b>디스코 라이트</b>: 화면 전체가 파티 조명이 돼요. 조명 9가지(미러볼 · 레이저 · 무대 조명 · 댄스 플로어 · 네온 터널 · 오로라 · 이퀄라이저 · 불꽃놀이 · 컬러 번쩍)와 색 6가지를 고르고 <b>켜기</b>를 눌러요. <b>음악 듣기</b>는 마이크로 주변 음악을 듣고 박자에 맞춰 번쩍이고(소리는 녹음하거나 보내지 않아요), <b>정한 빠르기</b>는 정한 속도로 번쩍여요. <b>손전등도 번쩍</b>을 켜면 뒤쪽 불빛도 박자에 맞춰요. 켜진 화면은 누르면 메뉴, 옆으로 밀면 다음 조명, 길게 누르면 꺼져요.</li>
       <li><b>돋보기 · 거울</b>: 블박을 켜지 않고 바로 카메라가 열려요. 닫으면 편의 화면으로 돌아와요.</li>
       <li><b>🔤 OCR</b>(편의 › OCR · 창 안 <b>메모로 저장</b>을 누르면 읽은 글자로 새 메모를 써요): 사진을 찍거나 갤러리에서 고르면 사진 속 글자를 읽어요. <b>📷 사진 찍기</b>는 돋보기 카메라(초광각 아닌 기본 카메라가 기본, 🔄 렌즈 고르기, 1x~10x, 처음엔 2x)로 찍고 <b>✅ 이 사진으로 읽기</b>를 누르면 화면에 보이는 부분을 읽어요. 읽은 글자는 고칠 수 있고, <b>📋 전체 복사</b> 또는 아래 줄을 눌러 그 줄만 복사해요. 종이·간판을 조금 비스듬히 찍어도 줄마다 기울기를 맞춰 읽고, 흐리거나 어두우면 밝게 해서 한 번 더 읽어 더 잘 읽힌 쪽을 보여 줘요.<br>처음 열면 <b>비밀번호</b>를 물어요. 맞게 넣으면 이 휴대폰은 다시 묻지 않고, 창 아래 <b>이 휴대폰에서 비밀번호 지우기</b>로 지울 수 있어요. 사진은 먼저 <b>네이버 CLOVA OCR</b>로 읽어요(한글이 훨씬 정확해요. 사진이 네이버 서버로 가요). 안 되면 휴대폰 안에서 읽어요. 고장 대비로 한 달 1,000장이 되면 그 달은 휴대폰 안에서만 읽어요.</li>
       <li><b>🔧 adb</b>(편의 맨 위): 다른 폰의 무선 디버깅 화면(페어링 팝업을 띄운 채)을 카메라로 찍으면 숫자를 읽어요. 이 휴대폰에서 <b>🔤 OCR</b> 비밀번호를 넣어 두었으면 <b>네이버 CLOVA OCR</b>로 먼저 읽고(더 정확해요), 아니면 휴대폰 안에서 읽어요. <b>📷 사진 찍기</b>는 돋보기 카메라로 찍어요(기본 카메라가 기본, 렌즈 고르기). <b>▶ Termux로 실행</b> → 공유 창에서 Termux를 고르면 페어링·연결·7777이 저절로 돼요(처음 한 번은 창 맨 위 <b>Termux 준비</b>를 해 두세요). 두 폰은 같은 와이파이(또는 핫스팟)여야 해요.</li>
@@ -4267,6 +4313,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-379" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-380" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
