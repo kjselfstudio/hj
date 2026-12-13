@@ -8171,7 +8171,7 @@
     const out = []; let cur = null, buf = [];
     const lines = String(text || '').split(/\r?\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
     // 주소가 아닌 줄 (운행거리·걸리는 시간·안내 글 등)
-    const junk = /운행\s*거리|km|^\d+$|^[약분]$|예\s*약|확\s*정|취\s*소|발주처|요청\s*사항|탁송\s*시작|^[^가-힣]*$/;
+    const junk = /운행\s*거리|km|^약?\s*(?:\d+\s*시간)?\s*\d*\s*분?$|예\s*약|확\s*정|취\s*소|발주처|요청\s*사항|탁송\s*시작|^[^가-힣]*$/;
     // 줄 앞에 붙은 동그라미·네모 아이콘이 글자로 읽힌 것('_ ', '그 ', ': ', '0 ')은 뗌
     const tidy = s => s.replace(/^[0Oo]\s+(?=\S)/, '').replace(/^[^가-힣\d]+/, '').replace(/^[가-힣ㄱ-ㅎ]\s+(?=\S{2,})/, '').replace(/[\s,，.ㅁ]+$/, '').trim();
     for (const l of lines) {
@@ -8296,7 +8296,7 @@
   // 주소 앞에 붙은 아이콘 찌꺼기 글자 한 개('볼 전남…', '그 경기…')도 뺌
   const ocrFix = s => String(s || '').trim()
     .replace(/^[가-힣ㄱ-ㅎ]\s+(?=(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주))/, '')
-    .replace(/번\s*[실긴깋갈]/g, '번길').split(' ')
+    .replace(/번\s*[실긴깋갈]/g, '번길').replace(/번길(?=\d)/g, '번길 ').split(' ')
     .map((t, i) => i < 2 ? t.replace(/([가-힣])(?:ㄴ1|ㄴl|41|시1|ㅅ1|사1)$/, '$1시') : t).join(' ');
   // 세 형식([출]/[도] 오더 목록, 탁송 예약 확정, 처음 보는 업체)으로 다 읽어 보고
   // 출발·도착이 다 찬 오더가 가장 많은 쪽을 씀 (같으면 앞 형식). 다 찬 게 없으면 조금이라도 읽은 쪽
@@ -8735,16 +8735,42 @@
     finally { P.det.release().catch(() => {}); P.rec.release().catch(() => {}); }
   }
 
+  // (1210-370) 고른 사진을 고르자마자 메모리로 읽어 둠. 다른 앱(카톡·구글 포토 등)이 가진 사진은 나중에 열려고 하면 막힐 수 있었음
+  //   못 열면 0.5초 뒤 한 번 더 → 앱 6.2면 휴대폰 쪽이 복사해 둔 것을 직접 받음(pickGet). 돌려줌: { files: 연 사진들, bad: 못 연 번호(1부터) }
+  const PICK_BAD = '고른 사진을 열지 못했어요. <b>갤러리</b>에서 다시 골라 주세요. 카톡이나 다른 앱에 있는 사진이면 먼저 휴대폰에 저장한 뒤 골라 주세요.';
+  async function pickLoad(list) {
+    const files = [], bad = [];
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i]; let b = null, err = null;
+      for (let k = 0; k < 2 && !b; k++) { if (k) await sleep(500); try { b = await f.arrayBuffer(); if (!b.byteLength) { b = null; err = { name: '빈 파일' }; } } catch (e) { err = e; } }
+      if (b) { files.push(new File([b], f.name || 'photo', { type: f.type || '' })); continue; }
+      let why = '';
+      const A = window.__hjApp;
+      if (A && typeof A.pickGet === 'function') {
+        try {
+          const m = await A.pickGet(i);
+          if (m && m.ok && m.b) { const s = atob(m.b), n = new Uint8Array(s.length); for (let j = 0; j < s.length; j++) n[j] = s.charCodeAt(j); files.push(new File([n], f.name || 'photo', { type: m.mime || f.type || '' })); why = '앱이 대신 엶'; }
+          else why = '앱: ' + ((m && m.err) || '대답 없음');
+        } catch (e) { why = '앱: ' + e.message; }
+      }
+      hjErrLog(`고른 사진을 못 엶 · ${(err && err.name) || '?'} · ${Math.round((f.size || 0) / 1024)}KB ${f.type || '종류 모름'}${why ? ' · ' + why : ''}`);
+      if (why !== '앱이 대신 엶') bad.push(i + 1);
+    }
+    return { files, bad };
+  }
+
   // (1210-368) 오더 캡처를 네이버 CLOVA OCR로 먼저 읽기 (🔤 OCR 비밀번호를 넣어 둔 휴대폰만 · 사진 1장 = 1건)
   //   돌려줌: { found: 오더들, rest: 휴대폰 안에서 읽어야 할 사진 번호(0부터), n: 네이버로 오더를 찾은 장 수, note: 알릴 말 }
   //   출발·도착이 다 있는 오더를 하나도 못 찾은 사진은 rest로 (네이버가 줄을 다르게 나눴을 때를 대비)
   // 네이버는 [출]·[도] 표시를 괄호 없이 '출 서울 …'처럼 주거나 표시만 한 줄로 줄 수 있어서 괄호를 채움
+  // (1210-369) 주소 끝에 붙은 '출발지'·'도착지'는 다음 줄로, 날짜와 시각이 나뉜 줄은 한 줄로 ('12.14 (월)' + '오전 10:00 총 운행거리…')
+  //   주소 끝 번지('32-19')를 날짜로 보지 않게: 날짜 앞에는 '예약' 말고 한글이 없고, 연도가 없으면 '.'·'/'·'월 일'만
   const ordCvFix = t => String(t || '').split(/\r?\n/).map(l => {
     const m = l.trim().match(/^([출도])(?:\s+(.+))?$/);
-    return m && (!m[2] || ordIsAddr(m[2])) ? `[${m[1]}]${m[2] ? ' ' + m[2] : ''}` : l;
+    if (m && (!m[2] || ordIsAddr(m[2]))) return `[${m[1]}]${m[2] ? ' ' + m[2] : ''}`;
+    return l.replace(/^(.*[가-힣\d])\s+((?:출발|도착)지)[^가-힣\d]*$/, '$1\n$2');
   }).join('\n')
-    // 날짜와 시각이 두 줄로 나뉜 것은 한 줄로 ('… 2026-12-14 (내일)' + '09:00', '12.15 (화)' + '오전 10:00')
-    .replace(/(^|\n)([^\n]*\d{1,4}\s*[-.\/]\s*\d{1,2}\s*(?:\([^)\n]{1,3}\))?)[ \t]*\n[ \t]*((?:오전|오후)?\s*\d{1,2}\s*[:;：]\s*\d{2})(?=[ \t]*(?:\n|$))/g, '$1$2 $3');
+    .replace(/(^|\n)([^\n가-힣]*(?:예\s*약[^\n가-힣]*)?(?:\d{4}\s*[-.\/]\s*\d{1,2}\s*[-.\/]\s*\d{1,2}|\d{1,2}\s*[.\/]\s*\d{1,2}|\d{1,2}\s*월\s*\d{1,2}\s*일)[ \t]*(?:\([^)\n]{1,3}\))?)\s*(오전|오후)?\s*(\d{1,2}\s*[:;：]\s*\d{2})(?!\d)/g, (_, n, d, ap, tm) => `${n}${d.trim()} ${ap ? ap + ' ' : ''}${tm}`);
   async function ordCvShots(files) {
     const R = { found: [], rest: files.map((_, i) => i), n: 0, note: '' };
     if (!ocrPass() || cvCnt() >= CV_MAX || navigator.onLine === false) return R;
@@ -8769,7 +8795,7 @@
     return R;
   }
 
-  async function ordReadShots(files) {
+  async function ordReadShots(files, pre = '') { // pre: 결과 뒤에 붙일 말 (못 연 사진)
     if (!files.length || ocrBusy) return;
     ocrBusySet(true);
     ordProg('📂 읽을 준비 중', null);
@@ -8798,14 +8824,14 @@
         found = t.found;
       }
       const dev = found.length; found = [...cv.found, ...found];
-      const miss = (failed.length ? `<br>⚠ ${failed.map(k => nos[k - 1]).join('·')}번째 사진은 읽지 못했어요. 그 사진만 다시 올려 주세요.` : '') + (cv.note ? '<br>' + cv.note : '');
+      const miss = (failed.length ? `<br>⚠ ${failed.map(k => nos[k - 1]).join('·')}번째 사진은 읽지 못했어요. 그 사진만 다시 올려 주세요.` : '') + (cv.note ? '<br>' + cv.note : '') + pre;
       const how = cv.n ? (dev ? ' (네이버 + 휴대폰)' : ' (네이버)') : ' (휴대폰 안에서)'; // 무엇으로 읽었는지
       if (!found.length) { ordMsg('⚠ 캡처에서 출발·도착 주소를 찾지 못했어요. 오더 목록이나 탁송 예약 확정 화면을 캡처했는지 확인하거나 📋 붙여넣기를 써 주세요.' + miss, true); return; }
       // 업로드 버튼을 누를 때 '아니오'(바꾸기)를 골랐으면 지금 오더를 지우고 새로 읽은 것으로 (파일을 읽은 뒤에만 바꿈)
       if (ord.upMode === 'replace') { ord.list = []; ord.more.clear(); ord.busAsk.clear(); ord.slot = -1; ordUiSave(); slotPaint(); }
       const n = ordImport(found);
       ordMsg((n ? `✅ 오더 ${n}개를 읽었어요${how}. 주소가 틀리게 읽혔으면 칸을 눌러 고쳐 주세요.` : '이미 들어 있는 오더예요.') + miss);
-    } catch (e) { ordMsg('⚠ ' + esc(e.message || '캡처를 읽지 못했어요'), true); }
+    } catch (e) { const t = String((e && e.message) || ''); ordMsg('⚠ ' + (/[가-힣]/.test(t) ? esc(t) : '캡처를 읽지 못했어요. 다른 사진으로 다시 해 주세요.' + (t ? ' (' + esc(t) + ')' : '')) + pre, true); } // 도구가 준 영어 오류는 우리말 뒤에
     finally { ocrBusySet(false); }
   }
 
@@ -17473,7 +17499,13 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     ord.upMode = y ? 'merge' : 'replace';
     $('#ordShot').click();
   });
-  $('#ordShot').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; ordReadShots(fs); });
+  $('#ordShot').addEventListener('change', async e => {
+    const inp = e.target; if (!inp.files.length || ocrBusy) { inp.value = ''; return; }
+    ordProg('고른 사진을 여는 중', null);
+    const { files, bad } = await pickLoad([...inp.files]); inp.value = '';
+    if (!files.length) { ordMsg('⚠ ' + PICK_BAD, true); return; }
+    ordReadShots(files, bad.length ? `<br>⚠ 고른 사진 중 ${bad.join('·')}번째는 열지 못했어요. 갤러리에서 다시 골라 주세요.` : '');
+  });
   $('#ordPasteBtn').addEventListener('click', () => { const p = $('#ordPaste'); p.hidden = !p.hidden; if (!p.hidden) $('#ordPasteTx').focus(); });
   $('#ordPasteNo').addEventListener('click', () => { $('#ordPaste').hidden = true; });
   $('#ordPasteGo').addEventListener('click', () => {
@@ -17594,7 +17626,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     adbDlg.scrollTop = 0;
   }
   function adbPick(gal) { if (ocrBusy) return; $(gal ? '#adbFileG' : '#adbFile').click(); }
-  ['#adbFile', '#adbFileG'].forEach(s => $(s).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) adbRead(f); }));
+  ['#adbFile', '#adbFileG'].forEach(s => $(s).addEventListener('change', async e => { const inp = e.target, f0 = inp.files[0]; if (!f0) return; const [f] = (await pickLoad([f0])).files; inp.value = ''; if (f) adbRead(f); else vcToast('고른 사진을 열지 못했어요. 갤러리에서 다시 골라 주세요'); }));
   // 📷 사진 찍기(adb·OCR): 돋보기 카메라로 (기본 카메라가 기본, 🔄 렌즈 고르기, 초점 맞춘 고화질 사진)
   //   창을 잠깐 닫고 카메라 화면 → ✅ 이 사진으로 읽기면 그 사진을, 닫기·뒤로 가기면 null. 창은 다시 열림
   //   카메라를 못 켜는 폰이면 폰 카메라 앱으로 (그다음부터는 바로 카메라 앱)
@@ -17936,7 +17968,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   $('#ocrCam').addEventListener('click', async () => { if (ocrBusy) return; const f = await camShoot(ocrDlg, '#ocrFile'); if (f) ocrRead(f); });
   $('#ocrGal').addEventListener('click', () => ocrPick(true));
   $('#ocrX').addEventListener('click', () => ocrDlg.close());
-  ['#ocrFile', '#ocrFileG'].forEach(s => $(s).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) ocrRead(f); }));
+  ['#ocrFile', '#ocrFileG'].forEach(s => $(s).addEventListener('change', async e => { const inp = e.target, f0 = inp.files[0]; if (!f0) return; const [f] = (await pickLoad([f0])).files; inp.value = ''; if (f) ocrRead(f); else ocrMsgSet('⚠ ' + PICK_BAD, true); }));
   // 읽은 글 정리: 줄 끝 빈칸, 빈 줄 여러 개
   const ocrClean = t => String(t || '').split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
   async function ocrText(file) {
@@ -18820,7 +18852,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-368'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-370'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
