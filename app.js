@@ -18554,7 +18554,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-357'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-358'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -20817,9 +20817,18 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ['bb', '블랙박스', '앞·뒤 카메라 녹화 (예전 위 메뉴 [블박])', '#556070'] // (1210-325) 위 메뉴에서 편의 안으로
   ];
   const etcSvg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ETC_IC[k]}</svg>`;
+  // (1210-358) 내가 정한 순서(etc.ord, 설정 백업에 들어감). 나중에 생긴 메뉴는 기본 순서에서 바로 앞에 있던 메뉴 뒤에 끼움
+  function etcItems() {
+    const L = []; for (const k of store.get('etc.ord', [], isArr)) { const x = ETC_ITEMS.find(v => v[0] === k); if (x && !L.includes(x)) L.push(x); }
+    if (!L.length) return ETC_ITEMS;
+    ETC_ITEMS.forEach((x, i) => { if (!L.includes(x)) L.splice(i ? L.indexOf(ETC_ITEMS[i - 1]) + 1 : 0, 0, x); });
+    return L;
+  }
   function etcPaint() {
+    etcDragEnd(null);
     const n = memoAll().length;
-    $('#etcList').innerHTML = ETC_ITEMS.map(([k, nm, d, c]) => `<button class="etc-row" data-etc="${k}" style="--c:${c}"><span class="etc-ic">${etcSvg(k)}</span><span class="etc-tx"><b>${nm}</b><small>${d}</small></span>${k === 'memo' && n ? `<span class="etc-n">${n}개</span>` : ''}</button>`).join('');
+    const L = etcItems();
+    $('#etcList').innerHTML = L.map(([k, nm, d, c]) => `<button class="etc-row" data-etc="${k}" style="--c:${c}"><span class="etc-ic">${etcSvg(k)}</span><span class="etc-tx"><b>${nm}</b><small>${d}</small></span>${k === 'memo' && n ? `<span class="etc-n">${n}개</span>` : ''}</button>`).join('') + (L.some((x, i) => x !== ETC_ITEMS[i]) ? '<button type="button" class="etc-rst" data-etcr>처음 순서로</button>' : '');
   }
   // 기타 화면 안: 'list' 목록 · 'memo' 메모 목록 · 'ed' 메모 쓰기
   let etcView = 'list';
@@ -20832,7 +20841,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   function etcShow(v) {
     if (ETC_APP[v] && !(v === 'lux' && 'AmbientLightSensor' in window) && appOnly(ETC_APP[v])) return false;
-    etcView = v;
+    etcView = v; etcDragEnd(null);
     try { if (v !== 'memo' && $('#maCfgSlot').firstChild && !$('#maCfg').hidden) maCfgClose(); } catch {} // (1210-350) 목록에서 연 알람 설정은 떠날 때 닫음
     $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc';
     try { if (v !== 'lux') luxStop(); else luxStart(); if (v !== 'tilt') tiltStop(); else tiltStart(); } catch {} // (1210-317) 센서는 그 화면에서만
@@ -20875,7 +20884,69 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       if (run !== snd.run || state.mode !== 'etc' || etcView !== 'send') return;
       box.innerHTML = head + `<div class="se-wait">${e.code === 1 ? '위치 권한이 꺼져 있어요' : '위치를 찾지 못했어요'}</div><button class="se-go" data-sretry>다시 찾기</button>`;    }, { enableHighAccuracy: true, maximumAge: again ? 0 : 30000, timeout: 20000 });
   }
+  // ---------- (1210-358) 편의 메뉴 길게 눌러 순서 바꾸기 ----------
+  //   0.45초 누르고 있으면 줄이 떠오름 → 끌면 다른 줄이 비켜 줌(가로 두 줄도) → 놓은 자리에 저장. 그 전에 손가락이 움직이면 그냥 목록 밀기
+  //   떠오른 동안은 touchmove를 막아 화면이 같이 밀리지 않게 하고, 위·아래 끝 가까이에서는 화면을 저절로 굴림
+  let etcDrag = null, etcDragT = 0;
+  const etcDragY = () => window.scrollY;
+  function etcDragMove() {
+    const D = etcDrag; if (!D || !D.on) return; // 목록 안에서만 (밖으로 나가면 화면이 끝없이 길어짐)
+    const p = D.pos, me = p[D.from], ys = p.map(q => q.y), dx = D.x - D.x0;
+    const dy = Math.max(Math.min(...ys) - me.y, Math.min(Math.max(...ys) - me.y, D.y - D.y0 + etcDragY() - D.sc0)), cx = me.x + dx, cy = me.y + dy;
+    D.el.style.transform = `translate(${D.cols ? dx : 0}px, ${dy}px) scale(1.03)`;
+    let to = D.from, best = 1e12; p.forEach((q, i) => { const d = (D.cols ? (q.x - cx) ** 2 : 0) + (q.y - cy) ** 2; if (d < best) { best = d; to = i; } });
+    if (to === D.to) return; D.to = to;
+    D.rows.forEach((r, i) => {
+      if (i === D.from) return;
+      const j = D.from < to && i > D.from && i <= to ? i - 1 : D.from > to && i < D.from && i >= to ? i + 1 : i;
+      r.style.transform = j === i ? '' : `translate(${p[j].x - p[i].x}px, ${p[j].y - p[i].y}px)`;
+    });
+  }
+  function etcDragOn() {
+    const D = etcDrag; if (!D) return;
+    const rows = [...$('#etcList').querySelectorAll('.etc-row')], from = rows.indexOf(D.el); if (from < 0) { etcDrag = null; return; }
+    const pos = rows.map(r => ({ x: r.offsetLeft, y: r.offsetTop }));
+    Object.assign(D, { on: true, rows, from, to: from, pos, cols: pos.some(q => q.x !== pos[0].x), x0: D.x, y0: D.y, sc0: etcDragY() });
+    try { D.el.setPointerCapture(D.id); } catch {}
+    $('#etcList').classList.add('sorting'); D.el.classList.add('drag'); D.el.style.transform = 'scale(1.03)';
+    try { if (navigator.vibrate) navigator.vibrate(25); } catch {}
+    const step = () => {
+      if (etcDrag !== D) return;
+      const hd = $('header'), top = Math.max(0, hd ? hd.getBoundingClientRect().bottom : 0), bar = document.getElementById('hjAwb'), bot = bar && bar.offsetHeight ? bar.getBoundingClientRect().top : innerHeight, edge = 64;
+      const v = D.y < top + edge ? -Math.ceil((top + edge - D.y) / 6) : D.y > bot - edge ? Math.ceil((D.y - bot + edge) / 6) : 0;
+      if (v) { window.scrollBy(0, Math.max(-14, Math.min(14, v))); etcDragMove(); }
+      D.raf = requestAnimationFrame(step);
+    };
+    D.raf = requestAnimationFrame(step);
+  }
+  // save: 놓은 자리로 저장. 아니면(전화·뒤로 가기 등으로 끊김) 원래대로
+  function etcDragEnd(save) {
+    const D = etcDrag; if (!D) return; etcDrag = null; clearTimeout(D.t); cancelAnimationFrame(D.raf || 0);
+    if (!D.on) return;
+    etcDragT = Date.now(); const list = $('#etcList');
+    const done = () => { list.classList.remove('sorting'); D.rows.forEach(r => { r.style.transform = ''; r.classList.remove('drag', 'drop'); }); };
+    if (!save) { done(); return; }
+    const L = etcItems().map(x => x[0]), moved = D.to !== D.from;
+    if (moved) { const [k] = L.splice(D.from, 1); L.splice(D.to, 0, k); store.set('etc.ord', L); }
+    // 제자리로 미끄러져 들어간 다음 다시 그림
+    const a = D.pos[D.from], b = D.pos[D.to]; D.el.classList.add('drop'); D.el.style.transform = `translate(${b.x - a.x}px, ${b.y - a.y}px)`;
+    setTimeout(() => { if (!D.el.isConnected || etcDrag) return; done(); if (moved) { const y = etcDragY(); etcPaint(); window.scrollTo(0, y); } }, 170);
+  }
+  $('#etcList').addEventListener('pointerdown', e => {
+    const el = e.target.closest('.etc-row'); if (!el || e.button || !e.isPrimary || etcDrag || $('#etcList').classList.contains('sorting')) return;
+    etcDrag = { id: e.pointerId, el, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, on: false }; etcDrag.t = setTimeout(etcDragOn, 450);
+  });
+  window.addEventListener('pointermove', e => {
+    const D = etcDrag; if (!D || e.pointerId !== D.id) return; D.x = e.clientX; D.y = e.clientY;
+    if (D.on) etcDragMove(); else if (Math.hypot(D.x - D.sx, D.y - D.sy) > 10) etcDragEnd(null);
+  });
+  window.addEventListener('pointerup', e => { if (etcDrag && e.pointerId === etcDrag.id) etcDragEnd(true); });
+  window.addEventListener('pointercancel', e => { if (etcDrag && e.pointerId === etcDrag.id) etcDragEnd(null); });
+  $('#etcList').addEventListener('touchmove', e => { if (etcDrag && etcDrag.on && e.cancelable) e.preventDefault(); }, { passive: false });
+  $('#etcList').addEventListener('contextmenu', e => e.preventDefault());
   $('#etcList').addEventListener('click', e => {
+    if (Date.now() - etcDragT < 400) return; // 끌고 놓을 때 따라오는 누르기는 무시
+    if (e.target.closest('[data-etcr]')) { appAsk({ title: '처음 순서로 돌릴까요?', text: '편의 메뉴가 처음 순서로 돌아가요.', yes: '처음 순서로', no: '취소' }).then(v => { if (v) { store.set('etc.ord', []); if (etcView === 'list') etcPaint(); } }); return; }
     const b = e.target.closest('[data-etc]'); if (!b) return;
     const k = b.dataset.etc;
     if (k === 'adb') adbOpen();
