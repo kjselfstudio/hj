@@ -12587,14 +12587,17 @@
     if (on && K && hj.map) hj.preLn = new K.Polyline({ map: hj.map, path: [new K.LatLng(p.lat, p.lng), new K.LatLng(st[1], st[0])], strokeWeight: hjSw(4), strokeColor: '#2f7bff', strokeOpacity: 0.9, strokeStyle: 'shortdash', zIndex: 2 });
   }
   // 경로 그리기: 흰 테두리 + 막힘 색 / 도착 깃발
-  // (1210-291) 🎨 색깔 유도선: 색을 아는 갈림길(카카오내비가 준 색 먼저, 없으면 도로공사 자료)의 500m 앞 ~ 200m 뒤 경로선을 그 색으로
+  // (1210-291) 🎨 색깔 유도선: 색을 아는 갈림길(카카오내비가 준 색 먼저, 없으면 도로공사 자료)의 앞뒤 경로선을 그 색으로
   //   실제 도로에 칠해진 구간은 모름 (카카오는 색 이름만 줌) → 갈림길 앞뒤를 우리가 칠함. 달리는 중에만 (경로 고를 땐 막힘 색 그대로)
+  //   (1210-353) 너무 일찍 나타나고 늦게까지 남아서 짧게: 일반 도로 150m 앞 ~ 30m 뒤 · 고속도로 300m 앞 ~ 50m 뒤 (전에는 모두 500m 앞 ~ 200m 뒤)
+  const HJ_CGL_M = { hw: [300, 50], rd: [150, 30] };
+  const hjCgHw = (r, g) => [150, 50, 0].some(d => HJ_BIGRD.test(hjRdName(r, Math.max(0, g.s - d)) || '')); // 갈림길 자리는 이미 빠지는 길 이름일 수 있어 조금 앞도 봄
   function hjCgSegs(r) {
     const out = [];
     for (const g of r.gs) {
       const cg = (g.lc && HJ_LC[g.lc]) || (HJ_BR.has(g.type) && HJ_HW.has(g.type) ? hjCgl(r, g) : '');
       if (!cg || !CGL_CSS[cg]) continue;
-      const a = Math.max(0, g.s - 500), b = Math.min(r.len, g.s + 200); if (b - a < 20) continue;
+      const [f, k] = HJ_CGL_M[hjCgHw(r, g) ? 'hw' : 'rd'], a = Math.max(0, g.s - f), b = Math.min(r.len, g.s + k); if (b - a < 20) continue;
       const L = out[out.length - 1];
       out.push({ a: L && L.b > a ? L.b : a, b, c: CGL_CSS[cg] }); // 앞 갈림길 구간과 겹치면 그 뒤부터
     }
@@ -14302,6 +14305,13 @@
     }
     if (!b) b = hjNear(r, x, y, hjIdx(r, hj.s - 300), hjIdx(r, hj.s + 3000) + 1);
     if (!b || b.d > 40) { const g = hjNear(r, x, y, 0, r.n); if (g && (!b || g.d < b.d)) b = g; }
+    // (1210-353) 카카오가 잰 거리는 줄지 않았는데 선에서 15m 넘게 떨어진 위치가 30m 넘게 뒤쪽에 올라가면 그 자리에 둠 (2026-12-13 10:35 뒤로 39m)
+    //   5번 이어지면 우리 자리가 틀린 것으로 보고 새 자리를 받아들임
+    if (f.kn && b && b.d > 15 && b.d <= 40 && hj.sR === r && hj.sL != null && b.s < hj.sL - 30 && f.s != null && hj.knSL != null && f.s - hj.knSL > -5 && (hj.bkN || 0) < 5) {
+      hj.bkN = (hj.bkN || 0) + 1;
+      hjMvLog('bkhold', `뒤로 ${Math.round(hj.sL - b.s)}m 잘못 올라갈 것을 막음 · 경로선까지 ${Math.round(b.d)}m · ${Math.round(f.spd || 0)}km/h`);
+      b = { ...b, s: Math.min(r.len, hj.sL + Math.min(60, Math.max(0, f.s - hj.knSL))) };
+    } else hj.bkN = 0;
     const lim = f.kn ? 40 : Math.max(30, Math.min(f.acc || 30, 50));
     hj.still = f.spd != null && f.spd < 3; // 서 있음 (그림을 속도로 앞당기지 않게)
     // (1210-313) 카카오 안내 중: 경로선에서 40~80m로 한두 번 벗어난 것은 아직 경로 위로 봄 (경로 위·밖을 오가며 방향 기준이 바뀌어 화면이 흔들리던 것)
@@ -18539,7 +18549,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-352'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-353'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -18826,7 +18836,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const ready = snd.addr !== undefined, ps = snd.road && snd.road.line ? snd.road.line.split(' · ') : [], nx = ps.slice(1).find(s => s.startsWith('다음 ')) || '', big = ps.slice(1).filter(s => s !== nx).join(' · ') || nx || ps[0], no = snd.road && ROAD_NO[snd.road.road];
     const ac = p.acc < 1000 ? Math.round(p.acc) + 'm' : (p.acc / 1000).toFixed(1) + 'km', A = $('#seAc');
     const mv = !!p.moved, far = mv ? kmBetween(p.lat, p.lng, snd.gps.lat, snd.gps.lng) * 1000 : 0, M = $('#seMe');
-    A.textContent = mv ? `내 위치에서 ${far < 1000 ? Math.round(far) + 'm' : (far / 1000).toFixed(1) + 'km'}` : `정확도 ${ac}`; A.className = 'se-ac' + (mv ? ' mv' : p.acc > 200 ? ' bad' : p.acc > 50 ? ' mid' : '');
+    A.textContent = mv ? `내 위치에서 ${far < 1000 ? Math.round(far) + 'm' : (far / 1000).toFixed(1) + 'km'}` : `정확도 ${ac}`; A.className = 'se-ac' + (mv ? ' far' : p.acc > 200 ? ' bad' : p.acc > 50 ? ' mid' : '');
     M.textContent = mv ? '내 위치로' : '지도를 밀어 자리 맞추기'; M.className = 'se-me' + (mv ? ' on' : ''); M.disabled = !mv;
     $('#seIn').innerHTML = (ps.length ? `<div class="se-sg"><small>${no ? `<i>${no}</i>` : ''}${esc(ps[0])}</small><b>${esc(big)}</b></div>` : '')
       + `<div class="se-ad${ps.length ? '' : ' up'}"><b>${!ready ? '주소 찾는 중…' : snd.addr ? esc(snd.addr.main) : `주소를 찾지 못했어요${snd.err ? ` (${esc(snd.err)})` : ''} · 좌표로 보내요`}</b><small>${mv ? '지도에서 맞춘 자리' : hhmm(p.t) + ' 위치'}${nx && nx !== big ? ' · ' + esc(nx) : ''}</small>${p.acc > 200 && !mv ? '<small class="bad">오차가 커요. [위치 다시 찾기]를 누르거나 지도를 밀어 자리를 맞추세요</small>' : ''}</div>`
@@ -20782,7 +20792,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   ETC_IC.oa = '<path d="M12 4a5 5 0 0 0-5 5v3.5L5.3 16h13.4L17 12.5V9a5 5 0 0 0-5-5z"/><path d="M10 18.8a2.1 2.1 0 0 0 4 0"/><path d="M19.6 4.6a6.5 6.5 0 0 1 1.9 4.6M4.4 4.6a6.5 6.5 0 0 0-1.9 4.6"/>'; // (1210-339) 오더알림
   ETC_IC.rg = '<path d="M11 6h9.5M11 12h9.5M11 18h9.5"/><path d="M4.2 5.2L6 4v4.5M4 10.8a1.3 1.3 0 0 1 2.5.4c0 1-2.5 2.3-2.5 2.3h2.7M4 16.5h2.6L5.2 18a1.3 1.3 0 1 1-1.3 1.8"/>'; // (1210-349) 오더순위
   const ETC_ITEMS = [
-    ['oa', '오더알림', '오픈마일 배정·오더 알림 받기 (Firebase) · 받은 목록', '#d6453d'],
+    ['oa', '오더알림', '배정·오더 알림 받기 · 받은 목록', '#d6453d'],
     ['rg', '오더순위 정하기', '지역을 1~5순위로 나누기 · 복사 · 저장 1~5', '#2f9e8f'],
     ['adb', 'adb', '다른 폰 무선 디버깅 · 7777 명령어', '#6b8fd6'],
     ['ocr', 'OCR', '사진 속 글자 읽기 · 복사 · 메모로 저장', '#1f9d55'],
@@ -21041,7 +21051,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (a === 'reset') luxReset();
   });
 
-  // ---------- (1210-339 · 앱 4.9) 오더알림: 오픈마일 매크로(PC 크롬 확장)가 Firebase(FCM)로 보내는 알림을 앱이 받음 ----------
+  // ---------- (1210-339 · 앱 4.9) 오더알림: PC가 Firebase(FCM)로 보내는 알림을 앱이 받음 ----------
   //   __hjApp.oaGet · oaTest · oaClear · oaRing(on) · oaChan(p) · oaSeen → 'hjoa' {tok, err, hist:[{k,title,body,p,rcv,sent,made,dlv,org,shown,test}], notif, batt, ring5, chan5, open?}
   // (1210-340) 들어가면 받은 오더 목록(최신이 위)부터 · [설정] 창에 상태·토큰·소리·시험 (문제 있으면 [설정]에 빨간 점)
   //   지우기: [전체 지우기] · [선택 지우기] → 오더를 눌러 고르고 [지우기] (앱 5.0 oaDel)
@@ -21096,7 +21106,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     }
     $('#oaTop').innerHTML = h.length && !sel ? oaItem(h[0], true) : '';
     $('#oaList').classList.toggle('oa-tl', !sel && h.length > 1);
-    $('#oaList').innerHTML = h.length ? (sel ? h : h.slice(1)).map(x => oaItem(x)).join('') : '<div class="oa-empty">아직 받은 오더가 없어요.<br>[설정]에서 토큰을 복사해 PC 매크로에 넣고 <b>시험 보내기</b>를 눌러 보세요.</div>';
+    $('#oaList').innerHTML = h.length ? (sel ? h : h.slice(1)).map(x => oaItem(x)).join('') : '<div class="oa-empty">아직 받은 오더가 없어요.<br>[설정]에서 토큰을 복사해 PC에 넣고 <b>시험 보내기</b>를 눌러 보세요.</div>';
   }
   // ---------- (1210-342 · 앱 5.2) 5단계 크게 울리기 소리: 메모 알람과 따로 (앱 cfg: snd · sndName · vol · ramp · vib · dur · manner) ----------
   //   '알람처럼 크게'를 켰을 때만 [5단계 소리 설정] 버튼이 보임 → 메모 알람 설정과 같은 모양의 창
@@ -21188,7 +21198,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     try {
       if (b.dataset.och) A.oaChan(+b.dataset.och);
       else if (a === 'fix') { const f = b.dataset.f; if (f === 'ch5') A.oaChan(5); else if (f === 'tok') { A.oaGet(); oaMsg('Firebase에 다시 연결하는 중…'); } else maHow(f); }
-      else if (a === 'copy') navigator.clipboard.writeText(oa.d.tok).then(() => oaMsg('복사했어요. PC 매크로 알림 설정에 붙여 넣으세요'), () => oaMsg('복사하지 못했어요'));
+      else if (a === 'copy') navigator.clipboard.writeText(oa.d.tok).then(() => oaMsg('복사했어요'), () => oaMsg('복사하지 못했어요'));
       else if (a === 'share') navigator.share({ text: oa.d.tok }).catch(() => {});
       else if (a === 'ring') A.oaRing(!(oa.d && oa.d.ring5));
       else if (a === 'test') { A.oaTest(); oaMsg('시험 알림을 띄웠어요 (휴대폰 안에서만)'); }
@@ -21817,7 +21827,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   async function loDosaRun() {
     if (loDs.busy) return; loDs.busy = true;
     const el = $('#loDosa'), n = loDosaPick(), W = ms => new Promise(r => setTimeout(r, ms));
-    const mix = Array.from({ length: 10 }, (_, i) => `<span class="lo-ball b${(i % 5) + 1} ds-m" style="--d:${(i * 0.11).toFixed(2)}s;--x:${dsRand(70) - 35}px"></span>`).join('');
+    const mix = Array.from({ length: 10 }, (_, i) => `<span class="lo-ball b${(i % 5) + 1} ds-m" style="--w:${(i * 0.11).toFixed(2)}s;--x:${dsRand(70) - 35}px"></span>`).join('');
     el.innerHTML = `<div class="ds-hd">${DOSA_SVG.replace('ds-face', 'ds-face spin')}<div><b>빙구도사가 공을 섞는 중…</b><small>잠시만 기다리거라</small></div></div>`
       + `<div class="ds-drum">${mix}</div><div class="lo-balls ds-balls">${n.map((_, i) => `<span class="lo-ball ds-slot" id="dsS${i}">?</span>`).join('')}</div>`;
     try { navigator.vibrate && navigator.vibrate(30); } catch {}

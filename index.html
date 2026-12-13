@@ -1541,7 +1541,7 @@
   .ds-res.win { color: #e5484d; font-size: 16px; }
   .ds-res .btn { height: 36px; }
   .ds-drum { position: relative; height: 92px; margin: 12px auto 0; width: 150px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, rgba(255,255,255,.35), rgba(127,127,127,.12) 70%); border: 2px solid rgba(127,127,127,.35); overflow: hidden; }
-  .ds-m { position: absolute; left: calc(50% - 11px); top: 34px; width: 22px; height: 22px; animation: dsMix .55s ease-in-out var(--d) infinite alternate; }
+  .ds-m { position: absolute; left: calc(50% - 11px); top: 34px; width: 22px; height: 22px; animation: dsMix .55s ease-in-out var(--w) infinite alternate; }
   @keyframes dsMix { 0% { transform: translate(var(--x), 24px) rotate(0); } 50% { transform: translate(calc(var(--x) * -1), -26px) rotate(180deg); } 100% { transform: translate(calc(var(--x) * .5), 18px) rotate(360deg); } }
   .ds-slot { background: transparent; color: var(--muted); text-shadow: none; box-shadow: inset 0 0 0 1.5px var(--line); }
   .ds-pop { animation: dsPop .45s cubic-bezier(.2,1.6,.4,1); }
@@ -1684,7 +1684,7 @@
   .se-mw { position: relative; height: min(318px, 46vh); min-height: 190px; border-radius: 24px; overflow: hidden; background: var(--panel2); box-shadow: 0 1px 5px rgba(20,30,50,.12); } .se-map { position: absolute; inset: -44px 0 0; } /* 가운데가 보이는 칸보다 22px 위 = 핀 끝 (아래는 표지판이 덮음) */
   .se-me { position: absolute; left: 12px; top: 12px; z-index: 5; height: 34px; padding: 0 13px; border: 0; border-radius: 99px; background: rgba(21,24,29,.72); color: #fff; font: inherit; font-size: 12.5px; font-weight: 800; box-shadow: 0 1px 5px rgba(0,0,0,.25); } .se-me:disabled { pointer-events: none; } .se-me.on { background: #2f7bff; cursor: pointer; }
   .se-dot { width: 18px; height: 18px; border: 3px solid #fff; border-radius: 50%; background: #2f7bff; box-shadow: 0 1px 5px rgba(0,0,0,.4); }
-  .se-ac { position: absolute; right: 12px; top: 12px; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; background: #fff; color: #15181d; box-shadow: 0 1px 5px rgba(0,0,0,.25); font-size: 12.5px; font-weight: 800; } .se-ac::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #18a058; } .se-ac.mv::before { background: #2f7bff; } .se-ac.mid::before { background: #f2a100; } .se-ac.bad::before { background: #e5383b; }
+  .se-ac { position: absolute; right: 12px; top: 12px; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; background: #fff; color: #15181d; box-shadow: 0 1px 5px rgba(0,0,0,.25); font-size: 12.5px; font-weight: 800; } .se-ac::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #18a058; } .se-ac.far::before { background: #2f7bff; } .se-ac.mid::before { background: #f2a100; } .se-ac.bad::before { background: #e5383b; }
   .se-pin { position: absolute; left: 50%; top: calc(50% - 22px - 55px); z-index: 4; width: 44px; height: 56px; margin-left: -22px; pointer-events: none; } .se-pin svg { position: relative; display: block; width: 44px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); transition: transform .15s; } .se-pin.up svg { transform: translateY(-12px); } .se-pin i { position: absolute; left: 50%; bottom: -3px; width: 10px; height: 6px; margin-left: -5px; border-radius: 50%; background: rgba(0,0,0,.4); } 
   .se-sg { position: relative; z-index: 6; margin: -56px 12px 0; padding: 12px 16px 13px; border: 3px solid #fff; border-radius: 17px; background: #0b7a4b; color: #fff; box-shadow: 0 6px 18px rgba(0,50,30,.35); } .se-sg small { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 800; } .se-sg small i { padding: 2px 8px; border-radius: 6px; background: #1667c9; font-style: normal; font-weight: 900; } .se-sg b { display: block; margin-top: 4px; font-size: 21px; font-weight: 900; line-height: 1.3; letter-spacing: -.4px; word-break: keep-all; }
   .se-ad { margin-top: 11px; padding: 13px 15px; border-radius: 17px; background: var(--panel); box-shadow: 0 1px 5px rgba(20,30,50,.1); } .se-ad.up { position: relative; z-index: 6; margin: -40px 12px 0; box-shadow: 0 5px 16px rgba(20,30,50,.22); } .se-ad b { display: block; font-size: 16px; font-weight: 800; line-height: 1.4; } .se-ad small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--muted); } .se-ad small.bad { color: #e5383b; font-weight: 700; }
@@ -3457,7 +3457,7 @@
       </div>
       <div class="memo-act"><button class="btn danger" data-memo="del" id="memoDel">삭제</button><span class="memo-at" id="memoAt"></span></div>
     </div>
-    <!-- (1210-339 · 앱 4.9) 오더알림: 오픈마일 매크로(PC 크롬 확장)가 Firebase로 보내는 알림 받기 -->
+    <!-- (1210-339 · 앱 4.9) 오더알림: PC가 Firebase로 보내는 알림 받기 -->
     <div class="memo" id="oaBox" hidden>
       <div class="memo-hd"><button class="btn" data-ms="back">← 편의</button><b>오더알림</b><button class="btn oa-setb" data-oa="set" id="oaSetB">설정<i class="oa-dot" id="oaDot" hidden></i></button></div>
       <div class="led-note" id="oaNeed" hidden>오더알림은 <b>빙구네비 앱 4.9</b>부터 쓸 수 있어요. 새 앱을 설치해 주세요.</div>
@@ -3467,7 +3467,7 @@
         <div class="oa-sh"><button class="btn" data-oa="setx">← 받은 오더</button><b>오더알림 설정</b></div>
         <div class="oa-st" id="oaSt"></div>
         <div class="oa-tk">
-          <div class="oa-tkh"><b>이 휴대폰 토큰</b><small>PC 오픈마일 매크로 › 알림 설정 › ② 휴대폰 토큰 칸에 붙여 넣기 (다른 토큰과 줄을 바꿔 같이 넣어도 돼요)</small></div>
+          <div class="oa-tkh"><b>이 휴대폰 토큰</b></div>
           <code id="oaTok">받는 중…</code>
           <div class="ms-act"><button class="btn" data-oa="copy" id="oaCopy">복사</button><button class="btn" data-oa="share" id="oaShare">공유</button></div>
         </div>
@@ -4071,6 +4071,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-352" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-353" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
