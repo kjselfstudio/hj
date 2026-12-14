@@ -12,17 +12,22 @@
   //   같은 오류는 1시간 안이면 한 줄에 ×횟수로 묶음 · 최대 150줄 · 어느 화면이었는지 [ ]에
   const HJ_ERR = 'hj.err';
   let errCtx = null; // 지금 화면 이름 (아래쪽 코드가 채움)
+  //   (1210-385) 기록은 메모리에 두고, 처음 보는 오류는 바로 저장 · 같은 오류가 되풀이되면 횟수만 올려 3초에 한 번 저장 (예전: 오류마다 전부 읽고 다시 저장)
+  let errMem = null, errT = 0;
+  const errAll = () => { if (!errMem) { try { errMem = JSON.parse(localStorage.getItem(HJ_ERR) || '[]'); } catch {} if (!Array.isArray(errMem)) errMem = []; } return errMem; };
+  const errSave = () => { if (errT) clearTimeout(errT); errT = 0; try { localStorage.setItem(HJ_ERR, JSON.stringify(errAll())); } catch {} };
+  const errFlush = () => { if (errT) errSave(); };
+  const errClear = () => { if (errT) clearTimeout(errT); errT = 0; errMem = []; try { localStorage.removeItem(HJ_ERR); } catch {} };
+  addEventListener('pagehide', errFlush); document.addEventListener('visibilitychange', () => { if (document.hidden) errFlush(); });
   function hjErrLog(s) {
     try {
       s = String(s).replace(/\s+/g, ' ').slice(0, 220);
-      let a; try { a = JSON.parse(localStorage.getItem(HJ_ERR) || '[]'); } catch { a = []; }
-      if (!Array.isArray(a)) a = [];
-      const now = Date.now(); let c = ''; try { c = errCtx ? errCtx() : ''; } catch {}
+      const a = errAll(), now = Date.now(); let c = ''; try { c = errCtx ? errCtx() : ''; } catch {}
       const i = a.findIndex(x => x && x.s === s && now - x.t < 3600000);
-      if (i >= 0) { const x = a.splice(i, 1)[0]; x.n = (x.n || 1) + 1; x.t = now; x.c = c; a.push(x); }
-      else a.push({ t: now, s, n: 1, c });
+      if (i >= 0) { const x = a.splice(i, 1)[0]; x.n = (x.n || 1) + 1; x.t = now; x.c = c; a.push(x); if (!errT) errT = setTimeout(errSave, 3000); return; }
+      a.push({ t: now, s, n: 1, c });
       while (a.length > 150) a.shift();
-      localStorage.setItem(HJ_ERR, JSON.stringify(a));
+      errSave();
     } catch {}
   }
   window.hjErrLog = hjErrLog; // 지도(map.js)도 씀
@@ -1275,7 +1280,30 @@
     feedNavOff = on;
     if (on) { stopFeed(); if (player.handle) { player.handle.destroy('대기 중'); player.handle = null; } }
     else if (state.mode === 'cctv') render();
+    try { navCover(on); } catch (e) { console.warn('navCover', e); }
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  // (1210-385) 빙구네비가 덮는 동안 뒤 화면이 하던 일(자동 갱신 · 센서 · 움직이는 그림)을 쉬고, 걷히면 보던 화면 것만 다시 켬
+  //   네비는 덮개라 state.mode · etcView가 그대로 남음 → 되풀이하는 일에는 조건에 !hjCovers()를 꼭 같이 넣을 것
+  //   그대로 두는 것: 위치 기록(trk · 출발 방향에 씀) · 오더알림 받기 · 메모 알람 · 안내가 따로 받는 앞쪽 충전소와 사고
+  function navCover(on) {
+    const M = window.MapView, etc = state.mode === 'etc' ? etcView : '';
+    if (on) {
+      trafficStop(); evStop(); evBgStop(); incStopPlayer(); jamStop(); clearTimeout(wx.timer);
+      if (mapOn() && M && M.locStop) M.locStop();
+      luxStop(); tiltStop(); kcMicStop(); if (led.P) led.P.stop(); if (!dsc.full) dscHalt();
+      return;
+    }
+    if (document.hidden) return; // 돌아올 때 visibilitychange가 켬
+    if (Date.now() - camWarmAt > 8 * 60000) camWarm();
+    evBgKick(); // 정체·사고는 hjEnd · hjAway가 0.8초 뒤에 깨움
+    if (mapOn() && M && M.locStart) { M.locStart(); mapQuick(); wxSchedule(); }
+    else if (state.mode === 'ev') evOpen();
+    else if (state.mode === 'ord') { ordRun(); ordPaintSoon(); taKick(); }
+    else if (etc === 'lux') luxStart(); else if (etc === 'tilt') tiltStart();
+    else if (etc === 'led') { if (led.P) led.P.start(); } else if (etc === 'dsc') dscRun();
+    else if (etc === 'oa') { oaTick(); oaCfKick(); } else if (etc === 'lo') { if (loSee()) loCheck(); }
+    else if (etc === 'mj') { etcMe(); mzMore(); } else if (etc === 'memo') memoNxPaint();
+  }
   function observeFeed() { if (isMenuView() && state.mode === 'cctv' && !player.handle) $$('.card[data-id]').forEach(el => io.observe(el)); }
   // 영상 주소 미리 받기 (1206-207): 목록을 열면 고속도로 CCTV 주소를 한 번에 (전에는 카드마다 ITS에 따로 물어서 1초 넘게 더 걸리고 호출도 카드 수만큼)
   //   광주 시내(gj)는 목록에 주소가 같이 와서 따로 받을 것 없음. 주소는 10분짜리라 목록을 보는 동안 8분마다 다시
@@ -1301,14 +1329,14 @@
   function feedPrefetch(m) {
     clearTimeout(feedUrlTimer);
     urlPrefetch(m.items);
-    feedUrlTimer = setTimeout(() => { if (isMenuView() && state.mode === 'cctv' && menu() === m && !document.hidden) feedPrefetch(m); }, 8 * 60000);
+    feedUrlTimer = setTimeout(() => { if (isMenuView() && state.mode === 'cctv' && menu() === m && !document.hidden && !hjCovers()) feedPrefetch(m); }, 8 * 60000);
   }
   // (1210-283) 앱을 켜면 바로: 호남고속도로·⭐ 즐겨찾기 CCTV 영상 주소(ITS)와 순환도로 목록(광주교통정보센터, 주소가 같이 옴)을 미리
   //   → 메뉴를 누르면 주소를 묻지 않고 바로 재생 (주소 묻기가 처음 1.4초, 가끔 10초 걸렸음). 화면이 켜져 있는 동안 8분마다 다시
   let camWarmT = 0, camWarmAt = 0;
   function camWarm() {
     clearTimeout(camWarmT); camWarmT = 0;
-    if (document.hidden) return;
+    if (document.hidden || hjCovers()) return; // 네비가 덮는 동안은 쉼 (걷히면 navCover가 다시)
     camWarmAt = Date.now();
     try {
       const hi = honamMenu(), m = hi >= 0 ? state.menus[hi] : null;
@@ -2605,7 +2633,6 @@
   function setRefreshBusy(busy) { const b = $('#evRefresh'); b.disabled = busy; b.textContent = busy ? '↻ 갱신 중…' : '↻ 새로고침'; }
   async function evOpen() {
     const { n, signal } = begin('ev');
-    evUseT = Date.now(); // 충전 화면을 봄: 다른 화면으로 가도 15분 동안은 뒤에서 이어 받음
     clearTimeout(ev.timer);
     setRefreshBusy(false); evRetry = 0;
     if (flwLive()) flwUpdate(); // 🧭 따라가는 중이면 지금 달리는 경로로 먼저
@@ -2646,7 +2673,7 @@
     const unlock = () => { if (manual && current('ev', n)) setRefreshBusy(false); };
     if (evTickRun && evTickRun.n === n) { evTickRun.p.finally(unlock); return evTickRun.p; }
     const p = (async () => {
-      if (!current('ev', n) || state.mode !== 'ev' || document.hidden) return;
+      if (!current('ev', n) || state.mode !== 'ev' || document.hidden || hjCovers()) return;
       clearTimeout(ev.timer);
       const signal = areas.ev.ctl && areas.ev.ctl.signal;
       const zs = evZonesOf([...(shownCards.evAll || shownCards.evList), ...shownCards.evFavs]); // 필터로 숨긴 카드 지역도 갱신
@@ -2664,14 +2691,15 @@
     p.finally(unlock).catch(() => {});
     return p;
   }
-  // ---------- 전기차충전 뒤에서 받기: 충전 정보를 쓸 때만, 다른 화면에서는 3분마다 ----------
-  // 쓸 때 = 충전 화면을 열었을 때, 지도에서 ⚡충전을 켜 둔 동안, 지도에서 충전소가 있는 휴게소 창·⭐ 충전 즐겨찾기를 볼 때.
-  // 마지막으로 쓴 뒤 15분이 지나면 그만 받음 (충전을 안 쓰는 날은 한 번도 받지 않음: 데이터·배터리 아낌)
+  // ---------- 전기차충전 뒤에서 받기: 충전 정보를 보여 주는 화면에 있는 동안만 3분마다 ----------
+  // 쓸 때 = ⚡충전을 켠 지도를 보는 동안, 충전소가 있는 휴게소 창·⭐ 충전 즐겨찾기를 볼 때. (충전 화면은 evTick이 60초마다)
+  // (1210-385) 그 화면을 떠나면 바로 그만 받음 (예전: 떠나도 15분 · 지도에서 ⚡를 켜 두면 끝없이). 네비가 덮는 동안은 안내 중에 연 휴게소·충전소 창이 떠 있을 때만
   // 마지막으로 본 전기차 경로 지역 + 즐겨찾기 지역 먼저, 그다음 나머지 지역. 화면이 꺼지면 멈춤
   const EV_KEEP = 15 * 60 * 1000;
-  let evUseT = 0, evMapOn = false;
-  const evWanted = () => evMapOn || Date.now() - evUseT < EV_KEEP;
-  function evNeed() { evUseT = Date.now(); evBgKick(); }
+  let evUseT = 0, evUseK = '', evMapOn = false;
+  const evScr = () => hjCovers() ? 'nav' : state.mode;
+  const evWanted = () => evUseK === evScr() && Date.now() - evUseT < EV_KEEP && (evUseK !== 'nav' || !!(mapSheet.el && mapSheet.el.isConnected)) || !hjCovers() && mapOn() && evMapOn;
+  function evNeed() { evUseT = Date.now(); evUseK = evScr(); evBgKick(); }
   const evBg = { timer: null, running: false, retry: 0 };
   function evBgZones() {
     let first = [];
@@ -2701,7 +2729,7 @@
       if (mapSheet.rest) mapSheet.rest();
     });
   }
-  const evBgKick = () => { if (!evBg.timer && !evBg.running) evBgTick(); };
+  const evBgKick = () => { if (!evWanted()) { if (evBg.timer || evBg.running) evBgStop(); return; } if (!evBg.timer && !evBg.running) evBgTick(); };
   function evBgStop() { cancel('evbg'); clearTimeout(evBg.timer); evBg.timer = null; evBg.running = false; }
 
   $('#evRefresh').addEventListener('click', () => {
@@ -3936,7 +3964,7 @@
   const EX_TTL = 5 * 60 * 1000; // 5분마다 (지도 탭에서 정체를 켜 둔 동안 · 도로 탭 정체 화면을 보는 동안만)
   function exJamLoad(force) {
     clearTimeout(exJam.timer);
-    if (document.hidden || !((mapOn() && mapTfOn) || state.mode === 'jam')) return;
+    if (document.hidden || hjCovers() || !((mapOn() && mapTfOn) || state.mode === 'jam')) return;
     const wait = EX_TTL - (Date.now() - Math.max(exJam.okAt, exJam.reqAt));
     if (!force && wait > 0) { exJam.timer = setTimeout(exJamLoad, wait + 500); return; }
     exJam.reqAt = Date.now();
@@ -4368,10 +4396,15 @@
     if (r) { const set = new Set(r.segs.map(s => s.road)); return jamOrder([]).filter(rd => set.has(rd)); }
     return [];
   }
+  // (1210-385) 정체·사고를 보여 주는 화면에서만 되풀이해서 받음: 사고 · 정체 · 지도 · CCTV 경로 화면 (예전: 홈 · 오더 · 편의에서도 10분마다 사고를 받음). 앱을 켤 때 한 번은 그대로
+  const trafficSee = () => state.mode === 'inc' || state.mode === 'jam' || mapOn() || state.mode === 'cctv' && !isMenuView() && !isHome() && !!route();
   function trafficTick(force) {
+    if (document.hidden || state.mode === 'bb' || itsRest()) return; // 쉬는 조건을 먼저 봄 (네비가 끝나면 hjEnd가 다시 깨움)
+    if (traffic.boot && !trafficSee()) { if (!traffic.running) clearTimeout(traffic.timer); return; }
     if (state.mode === 'jam') exJamLoad(force); // 🚦 정체 화면: 도로공사 전국 자료(1초)로 먼저 그리고, 노선별 ITS가 오는 대로 바꿈
     if (jamKk()) kkJamLoad(force); // 🚦 카카오맵 자료 (설정 '정체 자료'): 노선별 ITS 대신
-    if (document.hidden || !state.key || state.mode === 'bb' || itsRest()) return; // 블박 중엔 쉼 (나오면 bbClose가 다시 깨움)
+    if (!state.key) return; // 블박 중엔 위에서 쉼 (나오면 bbClose가 다시 깨움)
+    traffic.boot = true;
     if (traffic.running) { trafficRepaint(); return; } // 이미 받는 중이면(↻ 포함) 끝나길 기다림
     clearTimeout(traffic.timer);
     if (jam.quotaUntil > Date.now()) { trafficRepaint(); traffic.timer = setTimeout(() => trafficTick(false), jam.quotaUntil - Date.now()); return; }
@@ -11481,6 +11514,7 @@
       const kids = box.children;
       box.style.maxHeight = kids.length > vis ? (kids[vis - 1].offsetTop + kids[vis - 1].offsetHeight - kids[0].offsetTop + 1) + 'px' : '';
       box.classList.toggle('more', kids.length > vis);
+      hjRlPom();
       if (ak) { const c = [...kids].find(k => k.dataset.hjp === ak); box.scrollTop = c ? c.offsetTop - ay : 0; } else if (!hj.poiAct) box.scrollTop = 0;
     }
     hjPoiPlace(); // (1210-382) 옮겨 둔 자리
@@ -11543,6 +11577,7 @@
   }
   // ---------- 지도: OpenFreeMap(MapLibre) = 진행 방향이 위로 돌아가고 글자는 똑바로. 못 불러오면 카카오 지도(북쪽 위) ----------
   //   OpenFreeMap: 무료·가입 없음·인증키 없음 (지도 자료 © OpenStreetMap, 오른쪽 아래 ⓘ에 출처)
+  // 엔진 버전을 올릴 때 볼 곳 (엔진 안쪽을 직접 만짐): painter.render(사진 떨림) · painter._tileTextures · style.sourceCaches의 _cache · _maxTileCacheSize(지나간 사진 비우기) · 선명도 사진을 바로 놓아 주는 때(hjShpGet)
   const HJ_ML = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl', HJ_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
   // 내 위치: 흰 테두리 파란 화살표 (앞이 위) + 옅은 동그라미. 화살표(path)·동그라미가 상태 색 (파랑 · 터널 추정 회색 · 벗어남 빨강)
   // 설정 '🚗 빙구네비 내 차': 모양(화살표·승용차·SUV·트럭·탁송차) × 색. 위에서 본 모양, 앞이 위
@@ -11896,7 +11931,7 @@
   //   (1210-294) 맨 위에 목소리 (기본(카카오) + 휴대폰 목소리들)
   const HJ_QS = [['#hjVoSeg', '목소리 (고르면 바로 들려줘요)', 'wr'], ['', '빙구네비 · 카카오내비 공통'], ['#knSfN', '카메라·주의 구간 안내 횟수 · 일반 도로'], ['#knSfH', '카메라·주의 구간 안내 횟수 · 고속도로'], ['#knDfN', '길안내 말 횟수 · 일반 도로'], ['#knDfH', '길안내 말 횟수 · 고속도로'],
     ['#knExSeg', '알려 줄 것 (누를 때마다 켜고 꺼짐)', 'wr'], ['#hjTollSeg', '통행료 차종 (다음 경로 찾기부터)'],
-    ['', '빙구네비 전용'], ['#hjSrcSeg', '스카이뷰 사진'], ['#hjVsqSeg', '사진 선명도 (브이월드)'], ['#hjVsFxSeg', '사진 효과 (브이월드 · 누를 때마다 켜고 꺼짐)'], ['#hjSkySeg', '스카이뷰 위 이름 (누를 때마다 켜고 꺼짐)', 'wr'], ['#hjDarkSeg', '🌙 밝기'], ['#hjVolSeg', '🔊 크기'], ['#hjDetSeg', '💬 안내 말'],
+    ['', '빙구네비 전용'], ['#hjSrcSeg', '스카이뷰 사진'], ['#hjVsqSeg', '사진 선명도 (브이월드)'], ['#hjPxSeg', '지도 해상도 (낮을수록 덜 뜨거움)'], ['#hjVsFxSeg', '사진 효과 (브이월드 · 누를 때마다 켜고 꺼짐)'], ['#hjSkySeg', '스카이뷰 위 이름 (누를 때마다 켜고 꺼짐)', 'wr'], ['#hjDarkSeg', '🌙 밝기'], ['#hjVolSeg', '🔊 크기'], ['#hjDetSeg', '💬 안내 말'],
     ['#hjSpdSeg', '🚨 단속'], ['#hjCamAtSeg', '📏 안내 시점'], ['#hjOverSeg', '🔴 과속 경고'], ['#hjMobSeg', '📸 이동식'], ['#hjZoneSeg', '⚠ 주의 구간'], ['#hjTrfSeg', '교통상황 (경로선 막힘 색)'], ['#hjFpsSeg', '지도 프레임 (낮을수록 덜 뜨거움)'], ['#hjFastSeg', '🔀 빠른 길']];
   function hjQsHtml() {
     const rows = HJ_QS.map(([id, lab, wr]) => {
@@ -12219,7 +12254,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     try {
       if (typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined') throw 0;
       const u = URL.createObjectURL(new Blob([HJ_SHP], { type: 'text/javascript' })), w = new Worker(u);
-      w.onmessage = e => { const d = e.data, q = hjShpQ.get(d.id); if (!q) return; hjShpQ.delete(d.id); if (d.o) { q.ok({ data: d.o }); setTimeout(() => { try { d.o.close(); } catch {} }, 8000); } // 그림판(GPU)에 올린 뒤에는 원본을 바로 놓아 줌
+      w.onmessage = e => { const d = e.data, q = hjShpQ.get(d.id); if (!q) { if (d.o) d.o.close(); return; } hjShpQ.delete(d.id); if (d.o) { q.ok({ data: d.o }); setTimeout(() => { try { d.o.close(); } catch {} }, 0); } // (1210-385) 엔진이 이어지는 마이크로태스크에서 그림판(GPU)에 올리므로 바로 다음 차례에 놓아 줌 (예전 8초 뒤 · 취소된 사진은 안 놓아 줬음)
         else q.no(Object.assign(new Error('vworld ' + (d.st || d.er)), { status: d.st || 0 })); };
       w.onerror = () => { hjShpW = false; for (const q of hjShpQ.values()) q.no(new Error('worker')); hjShpQ.clear(); };
       hjShpW = w;
@@ -12286,6 +12321,14 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (!low && now - (hj.vsTrT || 0) < 10000) return ''; hj.vsTrT = now;
     return ` · 지나간 사진 ${hjVsTrim()}장 비움${low ? ' · 이번 안내 동안 사진 가볍게' : ''}`;
   }
+  // (1210-385) 지도 해상도: 오픈지도 엔진이 그리는 촘촘함 (스카이뷰 브이월드 · 오픈지도 · 작은 확대 지도). 'max' = 폰 화면 그대로 · 카카오 지도에는 안 먹음
+  const hjPx = () => { const v = store.str('hj.pxr', 'max'); return v === '1.5' || v === '2' ? v : 'max'; };
+  const hjPxR = () => hjPx() === 'max' ? null : Math.min(window.devicePixelRatio || 1, +hjPx()); // null = 엔진이 화면 값 그대로
+  { const b = document.querySelector('#hjPxSeg [data-hjpx="max"]'); if (b) b.textContent = Math.round((window.devicePixelRatio || 1) * 10) / 10 + '배'; }
+  hjSetSeg('#hjPxSeg', 'data-hjpx', hjPx, v => {
+    if (v === hjPx()) return; store.set('hj.pxr', v);
+    for (const m of [hj.ml, hj.jv && hj.jv.m]) if (m) try { m.setPixelRatio(hjPxR()); } catch {}
+  });
   hjSetSeg('#hjVsqSeg', 'data-hjvsq', hjVsq, v => {
     if (v === hjVsq() && !hj.vsLow) return; store.set('hj.vsq2', v); if (hj.vsLow) hjVsLow(false, true);
     if (hj.vs && hj.eng === 'ml' && hj.ml) { try { hjVsPut(hj.ml); } catch {} }
@@ -12355,7 +12398,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const c = hj.fix || hj.dest || hjLastPos(), box = hj.el.querySelector('.hj-map'), vs = !!hj.vs;
     if (vs) await hjVsProbe(c);
     const m = new ML.Map({ container: box, style: vs ? hjVsStyle() : HJ_STYLE, center: [c.lng, c.lat], zoom: 16, pitch: hj.up && !vs ? hj.tilt : 0, bearing: 0, maxPitch: 75, maxZoom: vs ? 20 : 22, ...(vs ? { maxTileCacheSize: hj.vsLow ? 12 : 48 } : {}), // 지나간 사진 조각은 48장까지만 (폰 메모리)
-      attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, localIdeographFontFamily: 'sans-serif', fadeDuration: 0 });
+      attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, localIdeographFontFamily: 'sans-serif', fadeDuration: 0, pixelRatio: hjPxR() });
     hj.ml = m;
     m.touchZoomRotate.disableRotation();
     m.on('resize', () => { if (hj.ml !== m) return; hj.mbC = null; clearTimeout(hj.mlRz); hj.mlRz = setTimeout(() => { if (hj.ml === m && hj.on) { hj.mbC = null; hjPaint(); if (hj.picking) { if (hj.pk && hj.pk.list.length) { hj.pk.fit = true; hjPickDraw(); } } else if (hj.follow) hjCam(true); } }, 120); });
@@ -13057,7 +13100,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     hj.ani = { r: onR ? r : null, s0, s1, p0: { lat: d.lat, lng: d.lng }, p1: { lat: p.lat, lng: p.lng }, hd1: p.hd || 0, t0: now, dur: force || hj.dr ? (hj.dr ? 1000 : 0) : gap, v: onR ? Math.max(0, vv) : 0 };
   }
   // (1210-301) 지도 프레임 제한: 안내·안전운전 중 지도는 화면이 바뀔 때마다(1초에 60번 이상) 다시 그림 → 덜 그리면 발열·배터리가 줆
-  //   hj.fps 'auto'(기본): 달릴 땐 그대로 · 휴대폰이 따뜻하면 1초에 30번 · 뜨거우면 20번 (발열 단계는 앱 3.2가 알려 줌: __hjApp.therm)
+  //   hj.fps 'auto'(기본): 달릴 땐 1초 60번까지 · 휴대폰이 따뜻하면 1초에 30번 · 뜨거우면 20번 (발열 단계는 앱 3.2가 알려 줌: __hjApp.therm)
   //          '30' · '20': 늘 그만큼만 · 'max': 제한 없음 (1210-300까지와 같음)
   //   'max'가 아니면 3초 넘게 서 있을 때는 1초에 10번만 (신호 대기 · 주차 중)
   //   돌려주는 값: 1초에 그릴 횟수 (0 = 제한 없음)
@@ -13065,10 +13108,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const m = hj.fps;
     if (m === 'max') return 0;
     let cap = m === '30' ? 30 : m === '20' ? 20 : 0;
-    if (!cap) { const th = window.__hjApp && typeof window.__hjApp.therm === 'number' ? window.__hjApp.therm : 0; cap = th >= 3 ? 20 : th >= 2 ? 30 : 0; }
+    if (!cap) { const th = window.__hjApp && typeof window.__hjApp.therm === 'number' ? window.__hjApp.therm : 0; cap = th >= 3 ? 20 : th >= 2 ? 30 : 60; } // (1210-385) 자동은 1초 60번쯤까지
     let v = null; try { v = hjNowV(); } catch {}
     const slow = hj.still || (v != null && v < 1);
-    if (!slow || hj.zoA) hj.fStop = 0; else if (!hj.fStop) hj.fStop = now; // ＋/－로 배율을 바꾸는 0.3초는 서 있어도 다 그림
+    if (!slow || hj.zoA || hj.zg && hj.zgW != null && Math.abs(hj.zg.x - hj.zgW) > 0.01) hj.fStop = 0; /* (1210-385) 서면서 배율이 천천히 바뀌는 동안도 */ else if (!hj.fStop) hj.fStop = now; // ＋/－로 배율을 바꾸는 0.3초는 서 있어도 다 그림
     if (hj.fStop && now - hj.fStop > 3000) cap = cap ? Math.min(cap, 10) : 10;
     return cap;
   }
@@ -13119,12 +13162,12 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const A = hj.ani, now = performance.now(), k = A.dur ? Math.min(1, (now - A.t0) / A.dur) : 1;
     // (1210-301) 프레임 제한: 화면이 부른 것(ts가 숫자)만 거름 · 버튼 등이 바로 부른 것은 늘 그림. 건너뛴 화면은 아무 계산도 안 하고 다음 화면을 기다림
     if (typeof ts === 'number') {
-      const cap = hjFpsCap(now);
-      if (cap) {
-        const gap = 1000 / cap, last = hj.fT || 0;
-        if (now - last < gap - 3) { if (!document.hidden) hj.raf = requestAnimationFrame(hjFrame); return; }
-        hj.fT = now - last > gap * 2 ? now : last + gap; // 고르게: 60번 화면에서 30은 한 장 건너 한 장 · 20은 세 장에 한 장
-      } else hj.fT = now;
+      // (1210-385) 화면 간격의 정수 배로만 거름 (120번 화면 = 두 번에 한 번). 시간으로만 거르면 90 · 144번 화면에서 간격이 2칸 · 3칸으로 섞여 축소될 때 툭툭 끊겨 보임
+      //   rfG: 화면이 부르는 간격(ms). 줄 때는 빨리 · 늘 때는 천천히 따라감 (밀려서 빠진 화면을 느린 화면으로 잘못 보지 않게)
+      if (hj.rfT && ts > hj.rfT && ts - hj.rfT < 60) { const g = hj.rfG || 16.7, d = ts - hj.rfT; hj.rfG = g + (d - g) * (d < g ? 0.2 : 0.01); } hj.rfT = ts;
+      const cap = hjFpsCap(now), rf = hj.rfG || 16.7, n = cap ? Math.floor(1000 / rf / cap + 0.3) : 1;
+      if (n > 1 && ts - (hj.fT || 0) < (n - 0.5) * rf) { if (!document.hidden) hj.raf = requestAnimationFrame(hjFrame); return; }
+      hj.fT = ts;
     } else hj.fT = now;
     let lat, lng, want = A.hd1, s = null, sv = null;
     // (1210-340) 앞당김 없음: 예전엔 경로선 5m 앞 + 달릴 때 0.6초 갈 거리(25m까지) 앞에 그렸음 → 차는 카카오 위치 그대로
@@ -13176,14 +13219,18 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       if (g && g.s - sv < (HJ_HW.has(g.type) || hjAvg() >= 70 ? 1000 : 300)) { hj.fpAt = now; hjPaint(); }
     }
     if (skyF) { hjKkFrame(lat, lng, hd, mb); if (!document.hidden) hj.raf = requestAnimationFrame(hjFrame); return; }
-    hj.mlCar.setLngLat([lng, lat]); hj.mlCar.setRotation(hd);
+    // (1210-385) 눈에 안 보일 만큼(0.1px · 0.05° · 배율 0.002)만 달라졌으면 차도 지도도 건드리지 않음 → 서 있는 동안 지도를 다시 안 그림
+    //   기억해 둔 값이 아니라 지도의 지금 상태와 견줌: 조금씩 쌓인 차이 · 손으로 움직인 뒤에도 제자리로 옴
+    const px = hj.ml.project([lng, lat]), pc = hj.ml.project(hj.mlCar.getLngLat());
+    if (!(Math.abs(px.x - pc.x) < 0.1 && Math.abs(px.y - pc.y) < 0.1 && df(hj.mlCar.getRotation(), hd) < 0.05)) { hj.mlCar.setLngLat([lng, lat]); hj.mlCar.setRotation(hd); }
     if (hj.follow && !hj.hand && !hj.picking && !(hj.find && hj.find.list.length)) {
       const m = hj.ml;
       // (1210-290) 스카이뷰와 같이 단계 없이: 속도를 천천히 따라가는 소수 단계 그대로 (＋/－ 버튼은 0.3초)
       const zo = hjZoEff();
       hj.zd = hj.vs ? hjVsZ(Math.max(1 - Math.max(0, Math.min(1, zo)), Math.min(12, hjLvGlide() - zo)), lat) : Math.max(11, Math.min(19.5, 20 - hjLvGlide() + zo)); hj.zA = null; hj.zAniMs = 0;
-      const H = m.getContainer().clientHeight || 600;
-      try { m.easeTo({ center: [lng, lat], bearing: hj.up ? mb : 0, pitch: hj.up && !hj.vs ? hj.tilt : 0, zoom: hj.zd, offset: [0, hj.up ? Math.round(H * (hjCarK() - (hj.vs ? 0 : 0.02))) : 0], duration: 0 }); } catch {}
+      const bx = m.getContainer(), H = bx.clientHeight || 600, be = hj.up ? mb : 0, pt = hj.up && !hj.vs ? hj.tilt : 0, oy = hj.up ? Math.round(H * (hjCarK() - (hj.vs ? 0 : 0.02))) : 0;
+      if (!(Math.abs(px.x - bx.clientWidth / 2) < 0.1 && Math.abs(px.y - H / 2 - oy) < 0.1 && df(m.getBearing(), be) < 0.05 && Math.abs(m.getZoom() - hj.zd) < 0.002 && Math.abs(m.getPitch() - pt) < 0.05))
+        try { m.easeTo({ center: [lng, lat], bearing: be, pitch: pt, zoom: hj.zd, offset: [0, oy], duration: 0 }); } catch {}
     }
     hjJvCar();
     if (!document.hidden) hj.raf = requestAnimationFrame(hjFrame);
@@ -13754,7 +13801,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (hj.jv) { if (hj.jv.m) { const c = hj.jv.m.getContainer(); if (c.clientWidth && hj.jv.w !== c.clientWidth) { hj.jv.w = c.clientWidth; try { hj.jv.m.resize(); } catch {} } } return hj.jv; }
     const box = hj.el.querySelector('.hj-jvm'), p = hj.pos || hj.fix || hjLastPos();
     let m;
-    try { m = new window.maplibregl.Map({ container: box, style: HJ_STYLE, center: [p.lng, p.lat], zoom: 16, pitch: 45, interactive: false, attributionControl: false, fadeDuration: 0, localIdeographFontFamily: 'sans-serif' }); }
+    try { m = new window.maplibregl.Map({ container: box, style: HJ_STYLE, center: [p.lng, p.lat], zoom: 16, pitch: 45, interactive: false, attributionControl: false, fadeDuration: 0, localIdeographFontFamily: 'sans-serif', pixelRatio: hjPxR() }); }
     catch { hj.jv = { m: null, ready: false }; return hj.jv; }
     hj.jv = { m, ready: false, key: '', car: null, w: box.clientWidth };
     m.once('load', () => {
@@ -15016,7 +15063,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const HJ_RLC = ['#e0257c', '#3f8a14', '#078045', '#0677b8']; // 유도선: 분홍 · 연두 · 초록 · 하늘 (흰 화살표가 보이게 조금 진하게)
   function hjRlOff() {
     const E = hj.el, el = E && E.querySelector('.hj-rl'); if (!el || el.hidden) return;
-    el.hidden = true; E.classList.remove('rl'); for (const p of ['--lnh', '--jvw', '--pomh']) E.style.removeProperty(p);
+    el.hidden = true; hj.rlM = null; E.classList.remove('rl', 'rlp'); for (const p of ['--lnh', '--jvw', '--pomh']) E.style.removeProperty(p);
   }
   // 차로 그림을 차로마다 잘라 둠 → {k, l: [{on, c, im}]} (다 되면 그리기를 다시 부름)
   function hjRlCut(L) {
@@ -15084,10 +15131,16 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const sd = land ? null : box('.hj-side'), jt = y + dn + (E.classList.contains('sky') ? 10 : 0);
     if (land) E.style.removeProperty('--jvw'); else E.style.setProperty('--jvw', Math.round(Math.max(170, Math.min(300, sd ? sd.t - jt - 6 : 300))) + 'px');
     // 앞쪽 목록은 그동안 차로 그림(가로) · 오른쪽 버튼(세로)에 안 닿는 칸까지만 (밀어서 나머지를 봄 · 한 칸은 늘)
-    const po = E.querySelector('.hj-poi'), kd = po ? po.children : [], rm = land ? y - 16 : sd ? sd.t - jt - 4 : 999; let ph = 0;
-    for (const c of kd) { const q = c.offsetTop + c.offsetHeight - kd[0].offsetTop + 1; if (ph && q > rm) break; ph = q; }
-    if (ph) E.style.setProperty('--pomh', Math.min(ph, parseFloat(po.style.maxHeight) || ph) + 'px'); else E.style.removeProperty('--pomh');
+    hj.rlM = land ? y - 16 : sd ? sd.t - jt - 4 : 999; hjRlPom();
     E.classList.add('rl');
+  }
+  // (1210-385) 목록을 새로 그린 바로 뒤에도 셈 (예전: 1초마다만 셈 → 목록을 처음 켜면 잠깐 전부 나왔다가 줄어듦)
+  function hjRlPom() {
+    const E = hj.el; if (!E || hj.rlM == null) return;
+    const po = E.querySelector('.hj-poi'), kd = po ? po.children : []; let ph = 0;
+    for (const c of kd) { const q = c.offsetTop + c.offsetHeight - kd[0].offsetTop + 1; if (ph && q > hj.rlM) break; ph = q; }
+    if (ph) E.style.setProperty('--pomh', Math.min(ph, parseFloat(po.style.maxHeight) || ph) + 'px'); else E.style.removeProperty('--pomh');
+    E.classList.toggle('rlp', !!ph);
   }
   function hjLanePaint() {
     const el = hj.el && hj.el.querySelector('.hj-ln'); if (!el) return;
@@ -16003,7 +16056,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // 휴대폰 쪽 기록(앱 2.8~): '오류 ·'로 시작하는 줄은 기타 기록, 나머지는 멈춤 기록
   const nlogGet = async () => window.__hjApp && typeof window.__hjApp.nlog === 'function' ? await window.__hjApp.nlog() : null;
   const isErrN = s => String(s).slice(15).startsWith('오류 · '); // 'MM-dd HH:mm:ss 오류 · …'
-  const errList = () => { try { const a = JSON.parse(localStorage.getItem(HJ_ERR) || '[]'); return Array.isArray(a) ? a.filter(x => x && x.s) : []; } catch { return []; } };
+  const errList = () => errAll().filter(x => x && x.s);
   const errLine = x => `${logTm(x.t)} ${x.s}${x.n > 1 ? ` ×${x.n}` : ''}${x.c ? ` [${x.c}]` : ''}`;
   function logHead(name) {
     const ua = (navigator.userAgent.match(/Chrome\/[\d.]+/) || [''])[0], av = (navigator.userAgent.match(/HJNaviApp\/[\d.]+/) || [''])[0];
@@ -16037,7 +16090,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   $('#errCopy').addEventListener('click', async () => logCopy(await errText(), '기타 기록'));
   $('#errDel').addEventListener('click', async () => {
     if (!confirm('기타 기록(오류)을 지울까요?')) return;
-    localStorage.removeItem(HJ_ERR); await nlogKeep(s => !isErrN(s));
+    errClear(); await nlogKeep(s => !isErrN(s));
     toolOut('기타 기록을 지웠어요'); logPeek();
   });
   // 휴대폰 쪽 기록은 한 통이라, 한쪽만 지울 때는 남길 줄만 남김 (앱 2.9: nlog(clear, keep))
@@ -16953,7 +17006,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     } finally { ta.busy.delete(k); }
   }
   // 화면에 보이는 경로만: 그린 뒤 · 30초마다 · ↻ · 화면을 내릴 때
-  const taShown = el => { if (!el.isConnected || !el.offsetParent) return false; const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
+  const taShown = el => { if (!el.isConnected || !el.offsetParent || hjCovers() && !hj.el.contains(el)) return false; const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
   function taPaint() {
     $$('.ord-rt[data-rk]').forEach(el => {
       const rk = el.dataset.rk, p = ta.routes.get(rk); if (!p) return;
@@ -18245,7 +18298,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     try { await navigator.share({ text: t }); } catch (er) { if (!er || er.name !== 'AbortError') ocrCopy(t, $('#ocrCp')); }
   });
   // 네비 화면을 보고 있는 동안 1분마다: '5분 전 기준' 글자를 고치고, 20분 지난 자동차 시간은 저절로 새로
-  setInterval(() => { if (state.mode === 'ord' && !document.hidden) { ordRun(); ordPaintSoon(); } }, 60000);
+  setInterval(() => { if (state.mode === 'ord' && !document.hidden && !hjCovers()) { ordRun(); ordPaintSoon(); } }, 60000);
   const ordList = $('#ordList');
   // ---------- 주소 칸에 치면 카카오 후보 목록 (상호·주소) ----------
   let sugT = 0, sugSeq = 0;
@@ -19031,6 +19084,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     trafficTick(false); // 사고·정체: 돌아오면 바로 다시 받기 (3분 지났으면 새로)
     hjShown(); // 🧭 빙구네비: 지도 다시 맞추고 📹 녹화 이어서
     if (state.mode === 'bb') { bbOpen(); return; } // 블박: 카메라 다시 켜고, 녹화 중이었으면 새 파일로 이어서
+    if (hjCovers()) return; // (1210-385) 네비가 덮고 있으면 뒤 화면은 걷힐 때 navCover가 깨움
     if (state.mode === 'ev') { evOpen(); return; }
     evBgKick(); // 전기차충전도 돌아오면 바로
     if (mapOn() && window.MapView && window.MapView.locStart) { window.MapView.locStart(); mapQuick(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); } // 지도로 돌아오면 위치·날씨 다시
@@ -19043,7 +19097,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-384'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-385'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -21138,7 +21192,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     // 메인에 오면 2초 뒤 도드람으로 (그 뒤는 carTrip이 10초마다 다시 예약)
     clearTimeout(carNew.t); carNew.t = setTimeout(carTrip, 2000);
   }
-  const homeShown = () => isHome() && !document.hidden && !$('#homeWx').hidden;
+  const homeShown = () => state.mode === 'cctv' && isHome() && !document.hidden && !hjCovers() && !$('#homeWx').hidden; // (1210-385) 다른 메뉴로 가도 view는 home으로 남으므로 mode도 봄
   // 도드람 돼지가 살아남: 건물이 흔들리고 코가 꿀꿀 들썩, 귀가 쏙, 말풍선 (2.6초). 15초마다, 누를 때, 차가 도착할 때
   // 돼지가 하는 말: 살아날 때마다 무작위 (바로 전과 다른 것)
   const DD_SAY = ['빨리 집에 가서 밥 먹자 🍚', '오늘은 한돈이다! 🐷', '오늘은 술이 땡기네 🍺', '삼겹살에 소주 한잔? 🥓', '광주까지 1시간! 💪',
@@ -22103,7 +22157,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   function oaTick() { // 화면을 보는 동안: 'N분 전' 고치기 · 시간이 지나면 저절로 지난 오더로
     if (state.mode !== 'etc' || etcView !== 'oa') { clearInterval(oa.tk); oa.tk = 0; return; }
-    if (document.hidden || oa.set) return;
+    if (document.hidden || oa.set || hjCovers()) return;
     if (oaSig(Date.now()) !== oa.sig) oaPaint(); else oaAge();
   }
   function oaItem(x, o, top, now) {
@@ -22169,7 +22223,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     }
   }
   function oaCfLoop(t) {
-    const C = oaCf; C.raf = 0; if (!C.K.some(k => k.vis)) { C.last = 0; return; } // 안 보이면 쉼 (다시 보이면 oaCfKick)
+    const C = oaCf; C.raf = 0; if (hjCovers() || !C.K.some(k => k.vis)) { C.last = 0; return; } // 안 보이면 쉼 (다시 보이면 oaCfKick)
     if (C.last && t - C.last < 12) { C.raf = requestAnimationFrame(oaCfLoop); return; } // 1초에 60번쯤까지만
     const dt = C.last ? Math.min(0.05, (t - C.last) / 1000) : 0.016; C.last = t; oaCfStep(dt); oaCfDraw();
     if (C.Q.length || C.K.some(k => k.P.length)) C.raf = requestAnimationFrame(oaCfLoop);
@@ -22824,7 +22878,7 @@ function oaPaint() {
   const loDue = k => { const e = lo.list[k]; return !!(e && isArr(e.l) && e.l.length && String(e.l[0].d) < loDrawYmd(k)); };
   const loStale = (e, k) => !e || !isArr(e.l) || !e.l.length || Date.now() - e.t > (loDue(k) ? 45e3 : 3 * 3600e3);
   // 로또 화면이 열려 있는 동안: 못 받았으면 20초 → 40초 → 1분마다, 새 회차가 아직 안 올라왔거나 당첨자 수가 비었으면 1분마다 다시 (추첨 3시간 뒤부터는 10분마다)
-  const loSee = () => etcView === 'lo' && state.mode === 'etc' && !document.hidden;
+  const loSee = () => etcView === 'lo' && state.mode === 'etc' && !document.hidden && !hjCovers();
   let loTm = 0, loFail = 0;
   function loAuto() {
     clearTimeout(loTm); loTm = 0; if (!window.__hjApp || !loSee()) return;
@@ -23633,28 +23687,33 @@ function oaPaint() {
     if (l.length < 5) for (const d of await get(x.n)) if (!l.some(o => o.image_url === d.image_url)) l.push(d);
     return { t: Date.now(), v: 2, l: l.slice(0, 10).map(d => [d.image_url.replace(/^http:/, 'https:'), d.thumbnail_url.replace(/^http:/, 'https:')]) };
   }
+  // (1210-385) 맛집 화면을 떠나거나 네비가 덮으면 하던 것만 끝내고 멈춤 (다시 열면 빠진 것부터 이어 받음). 저장은 3초에 한 번 모아서
+  const mzSee = () => state.mode === 'etc' && etcView === 'mj' && !hjCovers(), mzSvK = new Set(); let mzSvT = 0;
+  const mzSave = () => { clearTimeout(mzSvT); mzSvT = 0; for (const k of mzSvK) store.set('mj.' + k, mz[k]); mzSvK.clear(); };
+  const mzPut = (k, id, v) => { mz[k][id] = v; mzSvK.add(k); if (!mzSvT) mzSvT = setTimeout(mzSave, 3000); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && mzSvT) mzSave(); });
   async function mzMore() {
     if (mz.bg || !mz.c) return; mz.bg = true;
     try {
       const old = (o, d) => !o || Date.now() - o.t > d * MZ_DAY, jobs = [], imj = [];
       const A = mzAll().sort(MZ_S.near[1]);
-      if (tmOk('poi')) for (const x of A) if (old(mz.hr[x.id], 3)) jobs.push(['hr', async () => { mz.hr[x.id] = await mzHrGet(x); store.set('mj.hr', mz.hr); }]); // 영업시간부터
-      for (const x of A) { const i = mz.im[x.id]; if (old(i, i && !i.l.length ? 3 : 30) || i.v !== 2) imj.push(['im', async () => { mz.im[x.id] = await mzImGet(x); store.set('mj.im', mz.im); }]); const c = mz.kk[x.id]; if (old(c, c && !c.cat ? 3 : 30)) jobs.push(['kk', async () => { mz.kk[x.id] = await mzKkGet(x); store.set('mj.kk', mz.kk); }]); }
-      const bad = { hr: 0, im: 0, kk: 0 }, run = async () => { while (jobs.length) { const [k, f] = jobs.shift(); if (bad[k] > 2) continue; try { await f(); mzPaintSoon(); } catch { bad[k]++; } } }; // 잇달아 안 되면(인터넷 끊김) 그만 · 다음에 열 때 다시
+      if (tmOk('poi')) for (const x of A) if (old(mz.hr[x.id], 3)) jobs.push(['hr', async () => mzPut('hr', x.id, await mzHrGet(x))]); // 영업시간부터
+      for (const x of A) { const i = mz.im[x.id]; if (old(i, i && !i.l.length ? 3 : 30) || i.v !== 2) imj.push(['im', async () => mzPut('im', x.id, await mzImGet(x))]); const c = mz.kk[x.id]; if (old(c, c && !c.cat ? 3 : 30)) jobs.push(['kk', async () => mzPut('kk', x.id, await mzKkGet(x))]); }
+      const bad = { hr: 0, im: 0, kk: 0 }, run = async () => { while (jobs.length && mzSee()) { const [k, f] = jobs.shift(); if (bad[k] > 2) continue; try { await f(); mzPaintSoon(); } catch { bad[k]++; } } }; // 잇달아 안 되면(인터넷 끊김) 그만 · 다음에 열 때 다시
       if (jobs.length) await Promise.all([run(), run(), run()]);
       jobs.push(...imj); if (jobs.length) await Promise.all([run(), run(), run()]); // 사진은 전화번호를 받은 뒤에
-    } finally { mz.bg = false; }
+    } finally { mz.bg = false; if (mzSvT) mzSave(); }
   }
   function mzMe() { // (1210-383) 들어갈 때 · 보는 동안 30초마다 · 다른 앱에서 돌아올 때. 2분 넘은 옛 자리로 잰 거리는 안 보여 줌
     if (mz.me && Date.now() - (mz.meT || 0) > 120000) mz.me = null;
     posNow(p => { const o = mz.me; mz.me = p; mz.meT = Date.now(); if (!o || kmBetween(o.lat, o.lng, p.lat, p.lng) > .03) mzPaintSoon(); }, () => { if (!mz.me) mzPaintSoon(); });
   }
-  const etcMe = () => { if (state.mode !== 'etc' || document.hidden) return; if (etcView === 'mj') mzMe(); else if (etcView === 'fe' && (fe.s === 'near' || fe.me)) feMe(); else if (etcView === 'lo' && lo.map) loPos(); };
+  const etcMe = () => { if (state.mode !== 'etc' || document.hidden || hjCovers()) return; if (etcView === 'mj') mzMe(); else if (etcView === 'fe' && (fe.s === 'near' || fe.me)) feMe(); else if (etcView === 'lo' && lo.map) loPos(); };
   document.addEventListener('visibilitychange', etcMe);
   setInterval(() => { if (etcView === 'mj') etcMe(); }, 30000);
   // 시간이 지나 상태가 바뀌면(영업 중 → 곧 닫아요 …) 다시 그림
   const mzStSig = () => mzAll().map(x => x.st ? x.st.t + x.st.s : '').join('|');
-  setInterval(() => { if (state.mode === 'etc' && etcView === 'mj' && !document.hidden && mz.sg !== undefined && mz.sg !== mzStSig()) mzPaint(); }, 30000);
+  setInterval(() => { if (mzSee() && !document.hidden && mz.sg !== undefined && mz.sg !== mzStSig()) mzPaint(); }, 30000);
   function mzOpen() { mzMe(); mzPaint(); mzLoad(); mzFxLoad(); mzLcLoad(); }
   // 화면 바꾸기: 목록에서 떠날 때 밀어 둔 자리를 기억했다가 돌아오면 그대로
   function mzShow(v, id) {
@@ -23883,7 +23942,7 @@ function oaPaint() {
     const day = df === 0 ? '오늘' : df === 1 ? '내일' : `${d.getMonth() + 1}/${d.getDate()} (${'일월화수목금토'[d.getDay()]})`, first = String(m.b || '').split('\n').map(s => s.trim()).find(Boolean) || '';
     el.innerHTML = `<button class="mn-b" data-mid="${esc(m.id)}"><small>${a.n ? '다시 울림' : '다음 알람'} · ${esc(m.t || first || '제목 없음')}</small><b><i>${hm[0]}</i>${hm[1]}</b><em>${day} · ${maLeft(a.at)}</em></button><button class="ma-sw on" data-maon="${esc(m.id)}" role="switch" aria-checked="true" aria-label="알람 끄기"><i></i></button>`;
   }
-  setInterval(() => { if (state.mode === 'etc' && etcView === 'memo' && !document.hidden) memoNxPaint(); }, 30000);
+  setInterval(() => { if (state.mode === 'etc' && etcView === 'memo' && !document.hidden && !hjCovers()) memoNxPaint(); }, 30000);
   const MEMO_C = ['#f2a100', '#3b82f6', '#e0457b', '#18a058', '#7a5af8'], memoClr = id => MEMO_C[[...String(id)].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % 5];
   const MEMO_IC = '<i class="memo-ic"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h9l3.5 3.5v13.5H6zM9 11h6M9 15h6"/></svg></i>';
   function memoPaint() {
@@ -24890,7 +24949,7 @@ void main() {
   function render() {
     const evMode = state.mode === 'ev', incMode = state.mode === 'inc', jamMode = state.mode === 'jam', mapMode = mapOn(), foodMode = state.mode === 'food', ordMode = state.mode === 'ord', bbMode = state.mode === 'bb', etcMode = state.mode === 'etc';
     $('#etc').hidden = !etcMode; document.body.classList.toggle('etc-mode', etcMode); // (1210-314) 위 메뉴 [기타]
-    if (!etcMode) { try { luxStop(); tiltStop(); } catch {} } // (1210-317) 편의를 떠나면 밝기·기울기 센서 끔 (돌아오면 etcOpen이 다시 켬)
+    if (!etcMode) { try { luxStop(); tiltStop(); kcMicStop(); } catch {} } // (1210-317) 편의를 떠나면 밝기·기울기 센서 끔 (돌아오면 etcOpen이 다시 켬)
     if (!bbMode) bbClose(); // 블박을 떠나면 녹화·카메라·전체 화면 끔
     document.body.classList.toggle('bb-mode', bbMode);
     $('#bb').hidden = !bbMode;
@@ -24927,7 +24986,7 @@ void main() {
       if (evMode) evOpen(); else { evStop(); evBgKick(); if (incMode) incOpen(); else if (jamMode) jamOpen(); else if (foodMode) foodOpen(); else if (ordMode) ordOpen(); else if (bbMode) bbOpen(); else if (etcMode) etcOpen(); else mapOpen(); }
       return;
     }
-    evStop(); evBgKick(); // 전기차충전은 다른 화면에서도 뒤에서 3분마다
+    evStop(); evBgKick(); // (1210-385) 충전 정보를 안 쓰는 화면이면 뒤에서 받던 것을 멈춤
     showBanner('');
     renderMenus();
     const menuMode = isMenuView(), home = isHome();
