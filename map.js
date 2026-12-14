@@ -3792,7 +3792,7 @@
     if (rt[m] && rt[m].st !== 'err') return;
     rt[m] = { st: 'load' }; rtPaint();
     if (m === 'bus') {
-      try { const r = await nk.bus(rt.a, rt.b); if (n !== rt.n) return; rt.bus = r.near ? { st: 'near' } : { st: 'ok', paths: r.paths, so: 'rec', open: false }; }
+      try { const fr = rt.busF; rt.busF = false; const r = await nk.bus(rt.a, rt.b, fr); if (n !== rt.n) return; rt.bus = r.near ? { st: 'near' } : { st: 'ok', paths: r.paths, so: 'rec', open: false, saved: r.saved || 0 }; }
       catch (e) { if (n !== rt.n) return; rt.bus = { st: 'err', err: e.message || '대중교통을 못 받았어요' }; }
       if (rt.mode === 'bus') { rtPaint(); rtDraw(true); } // 결과 칸이 커지니 출발·도착이 그 위에 보이게 다시 맞춤
       return;
@@ -3906,7 +3906,7 @@
       bd = !nk ? '' : !b || b.st === 'load' ? '<div class="ln">대중교통 찾는 중…</div>'
         : b.st === 'near' ? '<div class="ln">걸어갈 만큼 가까워요 · 도보를 눌러 보세요</div>'
         : b.st === 'err' ? `<div class="ln err">${escH(b.err)}</div><button class="bus" data-rt="re">다시 찾기</button>`
-        : `<div class="kb">${nk.busCards(b, { name: rt.b.q, pt: { q: rt.b.q, lat: rt.b.lat, lng: rt.b.lng, st: 'ok' } })}${odc ? `<div class="ln"><small>${escH(odc)}</small></div>` : ''}</div>`
+        : `<div class="kb">${nk.busCards(b, { name: rt.b.q, pt: { q: rt.b.q, lat: rt.b.lat, lng: rt.b.lng, st: 'ok' } })}${b.saved ? `<div class="ln"><small>${new Date(b.saved).getMonth() + 1}월 ${new Date(b.saved).getDate()}일에 찾은 경로예요. 도착 시간은 지금 시간이에요.</small></div><button class="bus" data-rt="rn">새로 찾기</button>` : ''}${odc && !b.saved ? `<div class="ln"><small>${escH(odc)}</small></div>` : ''}</div>`
           + (nk.busLinks ? nk.busLinks(rt.a, rt.b) : ''); // 카카오대중교통 · 네이버대중교통 (⚙ 길찾기 버튼에서 켠 것)
     } else if (!d || d.st === 'load') bd = `<div class="ln">${rt.mode === 'car' ? (rt.dep ? '출발 시각 기준 ' : '') + '자동차' : '도보'} 경로 찾는 중…</div>`;
     else if (d.st === 'err') bd = `<div class="ln err">${escH(d.err)}</div><button class="bus" data-rt="re">다시 찾기</button>`;
@@ -3969,7 +3969,7 @@
     if (k === 'x') rtX();
     else if (k === 'sw') { const a = rt.b, c = rt.a; if (nk && nk.rtSync) nk.rtSync(a, c); rtOpen(a, c); }
     else if (k === 'ed') { if (nk && nk.rtSync) nk.rtSync(rt.a, rt.b); if (nk && nk.rtEdit) nk.rtEdit(); }
-    else if (k === 're') { rt[rt.mode] = null; rtLoad(rt.mode); }
+    else if (k === 're') { rt[rt.mode] = null; rtLoad(rt.mode); } else if (k === 'rn') { rt.busF = true; rt.bus = null; rtLoad('bus'); } // (1210-387) 저장된 경로 → 새로 찾기
     else if (k === 'more') { if (rt.car && rt.car.more === 'err') rt.car.more = ''; rtMore(); }
     else if (k === 'fol') rtFol();
     else if (k === 'mini') rtFull(false);

@@ -7870,6 +7870,7 @@
 
   $('#openSettings').addEventListener('click', openSettings);
   $('#cancelKey').addEventListener('click', () => dlg.close());
+  $('#bnTest').addEventListener('click', () => { dlg.close(); bnTest(); }); // (1210-387) 시험용 광주 경로
   // 📖 앱 설명 · 사용법: 설정 위에 겹쳐 열림 (닫으면 설정으로 돌아감). 열 때마다 모두 접고 맨 위부터
   $('#guideOpen').addEventListener('click', () => {
     const g = $('#guide'); $$('#guide details').forEach(d => { d.open = false; });
@@ -9077,16 +9078,46 @@
 
   // ---------- 🚌 대중교통 경로: ODsay (버스 번호·지하철 호선·타고 내리는 곳·환승·도보·요금, 먼 거리는 KTX·고속버스) ----------
   const ODSAY_ERR = { '-98': '두 곳이 700m 안이에요. 걸어가면 돼요', '-99': '대중교통 경로가 없어요', '3': '출발지 근처에 정류장이 없어요', '4': '도착지 근처에 정류장이 없어요', '5': '출발·도착지 근처에 정류장이 없어요', '6': '출발지와 도착지가 너무 가까워요' };
-  async function ordBus(a, b) {
+  // (1210-387) 한 번 찾은 대중교통 경로는 휴대폰에 저장: 같은 곳(출발 100m · 도착 60m 안)을 다시 찾으면 ODsay를 부르지 않음.
+  //   7일까지는 바로 저장된 것 · 그 뒤에는 새로 찾고, 못 받으면(하루 30번을 다 썼을 때 등) 60일까지는 저장된 것
+  const BM_LS = 'order.busMem', BM_NEW = 7 * 86400000, BM_OLD = 60 * 86400000;
+  const bmNear = (p, q, m) => Math.hypot((p.lat - q[0]) * 111320, (p.lng - q[1]) * 91000) <= m;
+  function bmGet(a, b, ra = 100, rb = 60) { return store.get(BM_LS, [], isArr).filter(x => x && Date.now() - x.t < BM_OLD && bmNear(a, x.a, ra) && bmNear(b, x.b, rb)).sort((x, y) => y.t - x.t)[0] || null; }
+  function bmSet(a, b, paths) {
+    const L = store.get(BM_LS, [], isArr).filter(x => x && Date.now() - x.t < BM_OLD && !(bmNear(a, x.a, 100) && bmNear(b, x.b, 60)));
+    L.unshift({ t: Date.now(), a: [+(+a.lat).toFixed(5), +(+a.lng).toFixed(5)], b: [+(+b.lat).toFixed(5), +(+b.lng).toFixed(5)], paths });
+    let n = 25; while (n > 0 && !store.set(BM_LS, L.slice(0, n))) n = n > 5 ? n - 5 : n - 1; // 자리가 모자라면 오래된 것부터 뺌
+  }
+  async function ordBus(a, b, fresh) { // fresh: [새로 찾기]
+    const h = bmGet(a, b), old = x => ({ paths: x.paths, saved: x.t });
+    if (h && !fresh && Date.now() - h.t < BM_NEW) return old(h);
+    try { const r = await ordBusAsk(a, b); if (r.paths) bmSet(a, b, r.paths); return r; } catch (e) {
+      const g = h || bmGet(a, b, 500, 200); if (g) return old(g); // 못 받아도 전에 찾은 경로가 있으면 에러 없이 그것 (출발 500m · 도착 200m 안까지)
+      if (bmNear(a, [BN_TS.a.lat, BN_TS.a.lng], 300) && bmNear(b, [BN_TS.b.lat, BN_TS.b.lng], 300)) return old({ paths: [JSON.parse(JSON.stringify(BN_TS.p))], t: BN_TS.t }); // 넣어 둔 광주 경로
+      throw e;
+    }
+  }
+  try { // (1210-388) 그전에 오더 화면에서 찾아 둔 경로도 한 번 옮겨 담음
+    if (!store.get('order.busImp', 0)) {
+      const c = store.get(BUS_LS, {}), L = [];
+      for (const k of Object.keys(c)) {
+        const m = k.match(/^bus\|([\d.]+),([\d.]+)\|([\d.]+),([\d.]+)$/), v = c[k]; if (!m || !v || !v.data || !v.data.paths || !v.data.paths.length || v.data.paths.some(p => p.steps.some(s => s.t !== 3 && !s.v2))) continue;
+        L.push({ t: v.t, a: [+m[1], +m[2]], b: [+m[3], +m[4]], paths: v.data.paths });
+      }
+      if (L.length) store.set(BM_LS, [...store.get(BM_LS, [], isArr), ...L].sort((x, y) => y.t - x.t).slice(0, 25));
+      store.set('order.busImp', 1);
+    }
+  } catch {}
+  async function ordBusAsk(a, b) {
     const key = ordKey('odsay');
-    if (key === DEFAULT_ODSAY_KEY && odsayToday() >= ODSAY_DAY) throw new Error(`오늘 대중교통 조회 ${ODSAY_DAY}번을 다 썼어요. 카카오맵 버튼으로 봐 주세요`);
+    if (key === DEFAULT_ODSAY_KEY && odsayToday() >= ODSAY_DAY) throw new Error(`오늘 대중교통 조회 ${ODSAY_DAY}번을 다 썼어요. 전에 찾은 경로는 계속 볼 수 있고, 새 경로는 카카오맵 버튼으로 봐 주세요`);
     if (key === DEFAULT_ODSAY_KEY) odsayCount();
     const { r, j } = await fetchJson(`https://api.odsay.com/v1/api/searchPubTransPathT?lang=0&SX=${a.lng}&SY=${a.lat}&EX=${b.lng}&EY=${b.lat}&apiKey=${encodeURIComponent(key)}`);
     const er = j && j.error && (Array.isArray(j.error) ? j.error[0] : j.error);
     if (er) {
       const code = String(er.code ?? ''), msg = er.msg || er.message || '';
       if (code === '-98') return { near: true };
-      throw new Error(ODSAY_ERR[code] || (/apikey|auth|key/i.test(msg + code) ? 'ODsay 키가 맞지 않거나 이 주소(도메인)가 등록되지 않았어요' : 'ODsay 오류: ' + (msg || code)));
+      throw new Error(ODSAY_ERR[code] || (/exceed|limit|quota|초과/i.test(msg) ? '오늘 대중교통 조회를 다 썼어요. 전에 찾은 경로는 계속 볼 수 있고, 새 경로는 카카오맵 버튼으로 봐 주세요' : /apikey|auth|key/i.test(msg + code) ? 'ODsay 키가 맞지 않거나 이 주소(도메인)가 등록되지 않았어요' : 'ODsay 오류: ' + (msg || code)));
     }
     if (!r.ok || !j || !j.result) throw new Error('ODsay 응답이 이상해요 (' + r.status + ')');
     // 정렬(최소시간·최소환승·최소걷기)로 고를 수 있게 넉넉히 10개까지
@@ -9243,7 +9274,7 @@
             const kept = busCacheGet(k);
             if (kept) { ord.legs.set(k, { st: 'ok', data: kept.data, t: kept.t }); continue; }
             // 저절로 조회는 오늘 25번까지: 남은 5번은 직접 누를 수 있게 버튼으로 남김
-            if (auto && ordKey('odsay') === DEFAULT_ODSAY_KEY && odsayToday() >= BUS_AUTO_MAX) { autoCut = true; continue; }
+            if (auto && ordKey('odsay') === DEFAULT_ODSAY_KEY && odsayToday() >= BUS_AUTO_MAX && !bmGet(L.a, L.b, 500, 200)) { autoCut = true; continue; }
           }
           // 새로 받는 동안 예전 시간은 그대로 보여 줌 (prev)
           const rec = { st: 'load', t: Date.now(), prev: old && old.data && old.st === 'ok' ? { data: old.data, t: old.t } : null }; ord.legs.set(k, rec);
@@ -9492,7 +9523,7 @@
     bld: (p, late) => bldList(p, late), bldHtml: p => bldHtml(p, 'data-pcb'), // (1210-352) 이 건물 가게
     plcApps: p => hjPlcApps(p), // (1210-304) 지도 장소 카드의 [카카오앱][네이버앱] (네비 검색 창 카드와 같은 버튼)
     car: (a, b) => ordCar(a, b),
-    bus: (a, b) => ordBus(a, b),
+    bus: (a, b, fresh) => ordBus(a, b, fresh),
     fmtMin,
     links: (a, b) => mapLinks('car', a, b), // (2026-12-10) 카카오 도보 · 네이버 도보는 뺌 → 우리 [도보 바로안내]
     guiding: () => hjGuidingNow(), // 🧭 빙구네비 안내 중 (카드에 [경로 안내] 대신 [빙구네비])
@@ -12249,7 +12280,7 @@
   //   0 보통 · 1 가까이만(1210-366 처음 값: 보통 사진 그대로, 천천히 가거나 서 있을 때의 18·19단계 조각에만 선명 효과) · 2 더 선명(한 단계 자세한 사진 + 효과) · 3 아주 선명(효과를 더 세게)
   //   [조각을 놓는 크기, 선명 효과 세기, 효과를 넣을 가장 넓은 단계]
   const HJ_VSQ = { 0: [256, 0, 0], 1: [256, 0.8, 18], 2: [128, 0.35, 0], 3: [128, 0.8, 0] };
-  const hjVsq = () => { const v = store.str('hj.vsq2', '1'); return HJ_VSQ[v] ? v : '1'; };
+  const hjVsq = () => { const v = store.str('hj.vsq3', '3'); return HJ_VSQ[v] ? v : '3'; }; // (1210-389) 처음 값 = 아주 선명 (새 이름이라 예전에 고른 값은 안 이어받음)
   const hjVsqE = () => { const v = hjVsq(); return hj.vsLow && v > '1' ? '1' : v; }; // 휴대폰 메모리가 모자라면 이번 안내 동안만 가볍게
   // 선명 효과는 조각을 받을 때 한 번만, 뒤에서 따로 도는 일꾼(Worker)이 함 → 화면 그리기가 끊기지 않음. 일꾼이 안 되면 받은 사진 그대로
   let hjShpW = null, hjShpN = 0; const hjShpQ = new Map();
@@ -12336,15 +12367,15 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     return ` · 지나간 사진 ${hjVsTrim()}장 비움${low ? ' · 이번 안내 동안 사진 가볍게' : ''}`;
   }
   // (1210-385) 지도 해상도: 오픈지도 엔진이 그리는 촘촘함 (스카이뷰 브이월드 · 오픈지도 · 작은 확대 지도). 'max' = 폰 화면 그대로 · 카카오 지도에는 안 먹음
-  const hjPx = () => { const v = store.str('hj.pxr', 'max'); return v === '1.5' || v === '2' ? v : 'max'; };
+  const hjPx = () => { const v = store.str('hj.pxr2', '1.5'); return v === '2' || v === 'max' ? v : '1.5'; }; // (1210-389) 처음 값 = 1.5배
   const hjPxR = () => hjPx() === 'max' ? null : Math.min(window.devicePixelRatio || 1, +hjPx()); // null = 엔진이 화면 값 그대로
   { const b = document.querySelector('#hjPxSeg [data-hjpx="max"]'); if (b) b.textContent = Math.round((window.devicePixelRatio || 1) * 10) / 10 + '배'; }
   hjSetSeg('#hjPxSeg', 'data-hjpx', hjPx, v => {
-    if (v === hjPx()) return; store.set('hj.pxr', v);
+    if (v === hjPx()) return; store.set('hj.pxr2', v);
     for (const m of [hj.ml, hj.jv && hj.jv.m]) if (m) try { m.setPixelRatio(hjPxR()); } catch {}
   });
   hjSetSeg('#hjVsqSeg', 'data-hjvsq', hjVsq, v => {
-    if (v === hjVsq() && !hj.vsLow) return; store.set('hj.vsq2', v); if (hj.vsLow) hjVsLow(false, true);
+    if (v === hjVsq() && !hj.vsLow) return; store.set('hj.vsq3', v); if (hj.vsLow) hjVsLow(false, true);
     if (hj.vs && hj.eng === 'ml' && hj.ml) { try { hjVsPut(hj.ml); } catch {} }
     else if (hjSkySrc() === 'kk') vcToast('스카이뷰 사진이 브이월드일 때 바뀌어요');
   });
@@ -17518,16 +17549,33 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     return O.filter(Boolean);
   }
   // 버스·지하철이 다니는 길 모양: ODsay loadLane (경로마다 한 번 · 하루 조회 수에 셈)
+  // (1210-387) 시험용 광주 경로 (설정 → 버스 · 지하철 안내 시험): 2026-12-14에 받은 경로 그대로. ODsay를 부르지 않음 (g: 탈 것마다 길 모양 · door: 내리는 문)
+  const BN_TS = {
+    a: { q: '광주 상공회의소', lat: 35.1497, lng: 126.901 }, b: { q: '기독병원입구역', lat: 35.1383, lng: 126.9105 }, door: { 50116: 1 }, t: 1797202800000,
+    p: { min: 32, pay: 1250, tr: 1, walk: 20, far: false, mo: 'test-gj', steps: [
+      { t: 3, min: 8, m: 515, from: '', to: '', n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0 },
+      { t: 1, min: 2, m: 900, from: '양동시장', to: '금남로5가', n: 1, way: '금남로5가', x: 126.901318, y: 35.154334, nx: '금남로5가', ars: '', ex: '2', exP: { x: 126.901373, y: 35.15424 }, en: '6', enP: { x: 126.910418, y: 35.153588 }, door: '', lanes: ['광주 1호선'], v2: 1, iv: 9, qx: 126.910019, qy: 35.153727, wc: 1, ps: ['양동시장', '금남로5가'], pl: [[35.15434, 126.90132, ''], [35.15372, 126.91002, '']], eid: 50116 },
+      { t: 3, min: 2, m: 119, from: '', to: '', n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0 },
+      { t: 2, min: 10, m: 1528, from: '금남로5가역1번출구', to: '대성초교', n: 4, way: '', x: 126.910918, y: 35.152951, nx: '금남로4가역2번출구', ars: '1114', lanes: ['07'], v2: 1, iv: 11, qx: 126.907091, qy: 35.143659, sid: 'KJB153', city: 5000, bl: [{ no: '07', id: 'KJB70' }], ps: ['금남로5가역1번출구', '금남로4가역2번출구', '충장동행정복지센터', '향교', '대성초교'], pl: [[35.15295, 126.91092, '1114'], [35.15124, 126.91349, '1111'], [35.14811, 126.9129, '1134'], [35.14529, 126.90923, '3144'], [35.14366, 126.90709, '3145']], qars: '3145', qsid: 'KJB1576', livs: [{ no: '07', iv: 11 }] },
+      { t: 3, min: 10, m: 671, from: '', to: '', n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0 },
+    ] },
+    g: [[], [[35.15306, 126.91103], [35.15287, 126.91131], [35.15235, 126.91209], [35.15193, 126.91272], [35.15135, 126.91359], [35.15103, 126.91406], [35.15016, 126.91538], [35.14948, 126.91452], [35.14899, 126.91393], [35.14892, 126.91385], [35.14851, 126.91347], [35.14832, 126.91333], [35.14825, 126.91326], [35.14803, 126.91297], [35.14793, 126.91284], [35.14772, 126.91257], [35.14721, 126.91188], [35.14719, 126.91186], [35.14685, 126.91145], [35.14681, 126.9114], [35.14655, 126.91106], [35.14639, 126.91086], [35.1458, 126.91006], [35.14564, 126.90985], [35.14559, 126.90978], [35.14522, 126.9093], [35.1452, 126.90928], [35.14504, 126.90905], [35.14445, 126.90828], [35.14435, 126.90815], [35.14403, 126.90773], [35.14367, 126.90726], [35.1436, 126.90715]]],
+  };
+  function bnTest() {
+    if (!window.BusNav) { vcToast('안내 파일(busnav.js)을 불러오지 못했어요'); return; }
+    BusNav.start(JSON.parse(JSON.stringify(BN_TS.p)), { ...BN_TS.a }, { ...BN_TS.b });
+  }
   const bnGeoM = new Map();
   async function bnGeo(mo) {
-    if (bnGeoM.has(mo)) return bnGeoM.get(mo); const sv = store.get('bn.geo', [], isArr), h = sv.find(q => q[0] === mo); if (h) { bnGeoM.set(mo, h[1]); return h[1]; } if (odsayToday() >= ODSAY_DAY - 4) return null; odsayCount(); // 받은 길은 8개까지 계속 기억 · 마지막 몇 번은 길찾기 몫으로 남김
+    if (mo === BN_TS.p.mo) return BN_TS.g; // 시험용 경로는 조회하지 않음
+    if (bnGeoM.has(mo)) return bnGeoM.get(mo); const sv = store.get('bn.geo', [], isArr), h = sv.find(q => q[0] === mo); if (h) { bnGeoM.set(mo, h[1]); return h[1]; } if (odsayToday() >= ODSAY_DAY - 4) return null; odsayCount(); // 받은 길은 25개까지 계속 기억 · 마지막 몇 번은 길찾기 몫으로 남김
     const { j } = await fetchJson(`https://api.odsay.com/v1/api/loadLane?lang=0&mapObject=${encodeURIComponent('0:0@' + mo)}&apiKey=${encodeURIComponent(ordKey('odsay'))}`, {}, 12000);
     const L = j && j.result && j.result.lane; if (!L) return null;
-    const G = L.filter(x => +x.class === 1 || +x.class === 2).map(x => (x.section || []).flatMap(y => (y.graphPos || []).map(p => [+p.y, +p.x])).filter(p => p[0] > 30 && p[1] > 120)); bnGeoM.set(mo, G); store.set('bn.geo', [[mo, G.map(q => q.map(p => [+p[0].toFixed(5), +p[1].toFixed(5)]))], ...sv].slice(0, 8)); return G;
+    const G = L.filter(x => +x.class === 1 || +x.class === 2).map(x => (x.section || []).flatMap(y => (y.graphPos || []).map(p => [+p.y, +p.x])).filter(p => p[0] > 30 && p[1] > 120)); bnGeoM.set(mo, G); store.set('bn.geo', [[mo, G.map(q => q.map(p => [+p[0].toFixed(5), +p[1].toFixed(5)]))], ...sv].slice(0, 25)); return G;
   }
   // 내리는 문: ODsay 역 정보 offDoor (0 왼쪽 · 1 오른쪽 · 2 양쪽). 한 번 받은 역은 계속 기억
   async function bnDoor(id) {
-    const M = store.get('sub.door', {}, v => v && typeof v === 'object'), T = ['왼쪽', '오른쪽', '양쪽']; if (id in M) return T[M[id]] || '';
+    const M = store.get('sub.door', {}, v => v && typeof v === 'object'), T = ['왼쪽', '오른쪽', '양쪽']; if (!(id in M) && id in BN_TS.door) return T[BN_TS.door[id]]; if (id in M) return T[M[id]] || '';
     if (odsayToday() >= ODSAY_DAY - 6) return ''; odsayCount();
     const { j } = await fetchJson(`https://api.odsay.com/v1/api/subwayStationInfo?lang=0&stationID=${id}&apiKey=${encodeURIComponent(ordKey('odsay'))}`, {}, 12000), u = j && j.result && j.result.useInfo; if (!u) return '';
     M[id] = u.offDoor == null || u.offDoor === '' ? -1 : +u.offDoor; store.set('sub.door', M); return T[M[id]] || '';
@@ -19279,7 +19327,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-386'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-389'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
