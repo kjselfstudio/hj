@@ -9090,6 +9090,7 @@
   }
   async function ordBus(a, b, fresh) { // fresh: [새로 찾기]
     const h = bmGet(a, b), old = x => ({ paths: x.paths, saved: x.t });
+    if (bnTsAt && Date.now() - bnTsAt < 60000 && !fresh && a.lat === BN_TS.a.lat && b.lat === BN_TS.b.lat) { bnTsAt = 0; return old({ paths: [JSON.parse(JSON.stringify(BN_TS.p))], t: BN_TS.t }); }
     if (h && !fresh && Date.now() - h.t < BM_NEW) return old(h);
     try { const r = await ordBusAsk(a, b); if (r.paths) bmSet(a, b, r.paths); return r; } catch (e) {
       const g = h || bmGet(a, b, 500, 200); if (g) return old(g); // 못 받아도 전에 찾은 경로가 있으면 에러 없이 그것 (출발 500m · 도착 200m 안까지)
@@ -17561,9 +17562,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     ] },
     g: [[], [[35.15306, 126.91103], [35.15287, 126.91131], [35.15235, 126.91209], [35.15193, 126.91272], [35.15135, 126.91359], [35.15103, 126.91406], [35.15016, 126.91538], [35.14948, 126.91452], [35.14899, 126.91393], [35.14892, 126.91385], [35.14851, 126.91347], [35.14832, 126.91333], [35.14825, 126.91326], [35.14803, 126.91297], [35.14793, 126.91284], [35.14772, 126.91257], [35.14721, 126.91188], [35.14719, 126.91186], [35.14685, 126.91145], [35.14681, 126.9114], [35.14655, 126.91106], [35.14639, 126.91086], [35.1458, 126.91006], [35.14564, 126.90985], [35.14559, 126.90978], [35.14522, 126.9093], [35.1452, 126.90928], [35.14504, 126.90905], [35.14445, 126.90828], [35.14435, 126.90815], [35.14403, 126.90773], [35.14367, 126.90726], [35.1436, 126.90715]]],
   };
+  let bnTsAt = 0; // 시험 버튼을 누른 때: 이때 한 번은 조회하지 않고 넣어 둔 경로를 보여 줌
   function bnTest() {
-    if (!window.BusNav) { vcToast('안내 파일(busnav.js)을 불러오지 못했어요'); return; }
-    BusNav.start(JSON.parse(JSON.stringify(BN_TS.p)), { ...BN_TS.a }, { ...BN_TS.b });
+    bnTsAt = Date.now(); rtGoMap({ ...BN_TS.a }, { ...BN_TS.b }, 'bus'); // (1210-392) 바로 안내하지 않고 지도 길찾기의 경로 카드부터
   }
   const bnGeoM = new Map();
   async function bnGeo(mo) {
@@ -19343,7 +19344,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-391'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-392'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

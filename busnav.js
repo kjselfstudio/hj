@@ -598,7 +598,7 @@
     else if (a === 'rr') { if (g) { k.taFetch(g.s, true).then(paint, paint); if (g === cur()) { U.cd = 30; if (g.t === 2) k.busAt(g.s).then(B => { if (S && cur() === g) { g.buses = B; busDraw(); } }, () => {}); } paint(); } }
     else if (a === 'more') asOpen(g); else if (a === 'asx') asClose(); else if (a === 'no') k.lpBus(g.s, b.dataset.n, S.p, g.j); else if (a === 'srt') k.lpStep(S.p, g.j); else if (a === 'stt') k.subTt(g.s); else if (a === 'smap') k.subMap(S.pos || { lat: g.board.slat, lng: g.board.slng });
     else if (a === 'seg') { const i = +b.dataset.i; if (i < S.i && confirm(`${S.legs[i].k === 'walk' ? S.legs[i].to.q + '까지 걷기' : nmSay(S.legs[i]) + ' 타기'} 단계로 돌아갈까요?`)) { S.fin = false; S.aliT = 0; S.legs.forEach((x, n) => { if (n >= i) x.dn = false; }); go(i, true); } }
-    else if (a === 'chg') asChange(+b.dataset.x); else if (a === 'asno') { const r = U.ad.R[+b.dataset.x]; if (r) k.lpRoute(U.ad.stop, r.r, U.ad.g.s); }
+    else if (a === 'chg') asChange(+b.dataset.x); else if (a === 'asno') { const r = (U.ad.R || U.ad.M || [])[+b.dataset.x]; if (r) k.lpRoute(U.ad.stop, r.r, U.ad.g.s); }
   }
   // ---------- 🚏 버스 도착정보 더보기 ----------
   function asOpen(g) { if (U.as) asClose(); const d = document.createElement('div'); d.className = 'bn-as'; U.ad = { g, stop: null, R: null }; U.as = d; U.ac = 30;
@@ -609,25 +609,23 @@
   function asClose() { if (!U.as) return; clearInterval(U.at); U.as.remove(); U.as = null; U.ad = null; }
   async function asLoad() {
     const d = U.ad, k = kit(); if (!d || d.busy) return; d.busy = true; U.ac = 30; cdPaint(); if (cur() === d.g && S.ph === 'wait') arrivals(true); // 뒤의 안내 화면과 시간이 어긋나지 않게 같이 새로
-    try { if (!d.stop) d.stop = await k.stopOf(d.g.s); const R = await k.stArr(d.stop); if (U.ad !== d) return; d.err = ''; d.all = R; if (!d.R) asPaint(); d.R = await k.sameBus(d.g.s, R); }
+    try { if (!d.stop) d.stop = await k.stopOf(d.g.s); const R = await k.stArr(d.stop); if (U.ad !== d) return; d.err = ''; d.all = R; if (!d.R) { const M = new Set(d.g.s.lanes.map(k.gjNo)); d.M = await k.sameBus(d.g.s, R.filter(r => M.has(k.gjNo(r.no)))); if (U.ad !== d) return; asPaint(); } d.R = await k.sameBus(d.g.s, R); }
     catch (e) { d.err = e.message || '도착 정보를 못 받았어요'; }
     d.busy = false; if (U.ad === d) asPaint();
   }
   function asPaint() {
     const d = U.ad, k = kit(), now = Date.now(); if (!d) return; const L = U.as.querySelector('.bn-al'); if (!d.all) { L.innerHTML = `<div class="sn">${esc(d.err || '도착 정보 받는 중…')}</div>`; return; }
-    const near = d.all.filter(r => r.arr[0] && r.arr[0].k === 'real' && r.arr[0].t - now < 120000).map(r => r.no), c = d.g.color, ink = k.inkOn(c);
-    let h = `<div class="sn"><b>곧 도착</b><span>${near.length ? near.map(esc).join(', ') : '지금은 없어요'}</span></div>`;
-    if (!d.R) h += '<h4>같은 경로로 가는 버스 찾는 중…</h4>';
-    else {
-      const T = d.R.map(x => { const a = k.taShow({ arr: x.r.arr }, now - 20000, x.r.iv || 0).show; x.a = a; x.w = a[0] ? Math.max(0, (a[0].t - now) / 60000) : null; x.e = x.w == null ? 1e9 : x.w + x.min; return x; }), mx = Math.max(1, ...T.filter(x => x.w != null).map(x => x.e)), best = Math.min(...T.map(x => x.e));
-      const row = x => { const i = d.R.indexOf(x), a = x.a[0], ab = a && (a.k === 'est' || a.k === 'pos') ? '약 ' : '', col = k.stColor(x.r.tp), b = x.a[1]; return `<div class="bn-ab" style="--c:${x.mine ? c : col};--ci:${k.inkOn(x.mine ? c : col)}"><div class="t"><button type="button" class="bn-no" data-bn="asno" data-x="${i}" style="background:var(--c);color:var(--ci)!important">${esc(x.r.no)}</button>${a ? `<b>${x.w < 1 ? '곧 도착' : ab + k.taMin(a.t)}</b><span>${a.left ? a.left + '정류장 전' : ''}</span>` : `<span>${x.r.end ? '운행 종료' : '오는 차 정보 없음'}</span>`}${x.e === best && T.length > 1 && best < 1e8 ? '<em>먼저 내려요</em>' : ''}</div>`
+    const c = d.g.color, Q = d.R || d.M || []; let h = ''; // (1210-392) 정류장의 모든 버스를 보여 주던 '곧 도착' 줄은 뺌: 탈 버스와 같은 곳에 내리는 버스만
+    {
+      const T = Q.map(x => { const a = k.taShow({ arr: x.r.arr }, now - 20000, x.r.iv || 0).show; x.a = a; x.w = a[0] ? Math.max(0, (a[0].t - now) / 60000) : null; x.e = x.w == null ? 1e9 : x.w + x.min; return x; }), mx = Math.max(1, ...T.filter(x => x.w != null).map(x => x.e)), best = Math.min(...T.map(x => x.e));
+      const row = x => { const i = Q.indexOf(x), a = x.a[0], ab = a && (a.k === 'est' || a.k === 'pos') ? '약 ' : '', col = k.stColor(x.r.tp), b = x.a[1]; return `<div class="bn-ab" style="--c:${x.mine ? c : col};--ci:${k.inkOn(x.mine ? c : col)}"><div class="t"><button type="button" class="bn-no" data-bn="asno" data-x="${i}" style="background:var(--c);color:var(--ci)!important">${esc(x.r.no)}</button>${a ? `<b>${x.w < 1 ? '곧 도착' : ab + k.taMin(a.t)}</b><span>${a.left ? a.left + '정류장 전' : ''}</span>` : `<span>${x.r.end ? '운행 종료' : '오는 차 정보 없음'}</span>`}${x.e === best && T.length > 1 && best < 1e8 ? '<em>먼저 내려요</em>' : ''}</div>`
         + (a ? `<div class="bn-br"><i style="width:${(x.w / mx * 62).toFixed(1)}%"></i><u style="width:${(x.min / mx * 62).toFixed(1)}%">${minTxt(x.min)}</u><s>${clock(now + x.e * 60000)} 내림</s></div>` : '') + `<div class="ft"><span>${b ? `다음 ${b.k === 'real' ? '' : '약 '}${k.taMin(b.t)}` : ''}</span>${x.mine ? '' : `<button type="button" data-bn="chg" data-x="${i}">이 버스로 바꾸기</button>`}</div></div>`; };
-      const M = T.filter(x => x.mine), O = T.filter(x => !x.mine).sort((x, y) => x.e - y.e); h += M.map(row).join('') || `<div class="sn">${esc(nmSay(d.g))} 도착 정보가 없어요</div>`; h += '<h4>같은 경로로 가는 다른 버스</h4>' + (O.length ? O.map(row).join('') : '<div class="sn" style="border:0;color:var(--muted)">없어요</div>');
+      const M = T.filter(x => x.mine), O = T.filter(x => !x.mine).sort((x, y) => x.e - y.e); h += M.map(row).join('') || `<div class="sn">${esc(nmSay(d.g))} 도착 정보가 없어요</div>`; h += '<h4>같은 곳에 내리는 다른 버스</h4>' + (!d.R ? '<div class="sn" style="border:0;color:var(--muted)">찾는 중…</div>' : O.length ? O.map(row).join('') : '<div class="sn" style="border:0;color:var(--muted)">없어요</div>');
     }
     const y = L.scrollTop; L.innerHTML = h; L.scrollTop = y;
   }
   function asChange(i) { // 이 버스로 바꾸기: 타는 곳·내리는 곳은 그대로, 버스 번호만
-    const x = U.ad.R[i], g = U.ad.g; if (!x) return; asClose(); swap(g, x.r, x.min);
+    const x = (U.ad.R || U.ad.M || [])[i], g = U.ad.g; if (!x) return; asClose(); swap(g, x.r, x.min);
   }
   function swap(g, r, min) {
     const k = kit(), id = /^\d+$/.test(r.rid) && r.src === 'gj' ? 'KJB' + r.rid : r.src === 'gg' ? 'GGB' + r.rid : r.rid;
