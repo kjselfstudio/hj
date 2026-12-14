@@ -2217,8 +2217,8 @@
   .ask-bg.on .ask-card { opacity: 1; transform: none; }
   .ask-ic { width: 54px; height: 54px; margin: 0 auto 12px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 27px; background: rgba(47,123,255,.15); }
   .ask-ic.red { background: rgba(229,72,77,.15); }
-  .ask-tt { font-size: 17px; font-weight: 800; color: var(--text); line-height: 1.4; }
-  .ask-tx { margin-top: 6px; font-size: 14px; color: var(--muted); line-height: 1.55; }
+  .ask-tt { font-size: 17px; font-weight: 800; color: var(--text); line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+  .ask-tx { margin-top: 6px; max-height: 55vh; overflow-y: auto; font-size: 14px; color: var(--muted); line-height: 1.55; }
   .ask-st { margin: 12px 0 0; padding: 12px 12px 12px 34px; border-radius: 14px; background: var(--panel2); color: var(--text); font-size: 15px; font-weight: 700; line-height: 1.5; text-align: left; }
   .ask-st li + li { margin-top: 5px; }
   .ask-in { width: 100%; margin-top: 14px; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 16px; text-align: center; }
@@ -3327,6 +3327,7 @@
   .bl-card .bl-hd { display: block; width: 100%; padding: 13px 14px 11px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; } .bl-hd > span { display: flex; align-items: center; }
   .bl-hd .r1 { gap: 8px; } .bl-hd .r1 .no { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #1b1f24; color: #fff; font-style: normal; font-size: 14px; font-weight: 900; } .bl-hd .r1 b { font-size: 24px; font-weight: 900; letter-spacing: -.5px; } .bl-hd .r1 em { padding: 3px 9px; border-radius: 9px; background: #ff6a00; color: #fff; font-style: normal; font-size: 13px; font-weight: 900; } .bl-hd .r1 em.g { background: #1f6feb; } .bl-hd .cv { width: 24px; height: 24px; margin-left: auto; color: var(--muted); transition: transform .2s; } .bl-card.op .cv { transform: rotate(180deg); }
   .bl-hd .r2 { margin-top: 3px; font-size: 14px; font-weight: 700; color: var(--muted); } .bl-hd .r3 { flex-wrap: wrap; gap: 5px; margin-top: 8px; } .bl-hd .r3 u { padding: 3px 9px; border-radius: 9px; text-decoration: none; font-size: 13.5px; font-weight: 900; } .bl-hd .r3 s { text-decoration: none; color: var(--muted); font-weight: 900; } .bl-hd .r4 { margin-top: 5px; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .bl-card .ord-bar { box-sizing: border-box; height: 38px; margin-top: 8px; padding: 3px 5px; border: 2px solid rgba(120,135,155,.5); border-radius: 19px; background: var(--panel); } .bl-card .ord-bar .r { height: 28px; } .bl-card .ord-bar .w { flex-grow: 0 !important; flex-basis: var(--ww, 38px); } .bl-hd .r3 { margin-top: 9px !important; } /* (1210-394) 막대 전체에 테두리 · 걷는 칸은 시간이 달라도 너비 차이를 작게 */
   .bl-card .ord-bar .r i { color: #1b1f24; } .bl-card .ord-bar i svg { width: 14px; height: 14px; } .bl-card .ord-bar .w b svg { width: 14px; height: 14px; vertical-align: -2.5px; }
   .bl-card .ord-rt { margin: 0; padding: 0 12px 4px; border: 0; border-radius: 0; background: none; } .bl-card .ord-rt li { padding: 9px 0; font-size: 14px; align-items: center; } .bl-card .ord-rt li .si { color: #fff; } .bl-card .ord-rt li.walk .si { color: var(--muted); } .bl-card .ord-rt li .si svg { width: 19px; height: 19px; } .bl-card .ta-eta svg { width: 17px; height: 17px; vertical-align: -3px; } .bl-card .ars svg { width: 14px; height: 14px; vertical-align: -2px; } .bl-card .ta-eta .ta-rf { display: grid; place-items: center; } .bl-card .ord-rt li .tw { max-width: 40%; }
   .bl-rr { flex: none; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 11px; background: var(--panel2); color: var(--text); display: grid; place-items: center; cursor: pointer; } .bl-rr svg { width: 20px; height: 20px; } .bl-rr.spin svg { animation: taSpin .8s linear infinite; }
@@ -4360,8 +4361,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-393" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-394" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-393" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-394" charset="utf-8" defer></script>
 </body>
 </html>

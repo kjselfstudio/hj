@@ -3052,6 +3052,7 @@
   // 어느 노선도: '광주' 탭이면 광주. '전국' 같은 탭이면 지금 보고 있는 화면 가운데가 광주 근처(45km)면 광주,
   //   수도권(80km)이면 수도권, 둘 다 아니면 내 위치가 광주 근처일 때 광주 (2026-12-09)
   let lmAt = null; // (1210-386) 바로안내에서 열 때의 내 자리
+  let lmBn = null; // (1210-394) 바로안내가 알려 준 지금 자리 { lat, lng, est } (있으면 지도의 내 위치보다 먼저)
   function lmIsGj() {
     if (lmAt) return Math.hypot((lmAt.lat - 35.16) * 110.57, (lmAt.lng - 126.85) * 91) < 45;
     if (cur === 'gwangju') return true;
@@ -3070,9 +3071,9 @@
     lm.el.hidden = false;
     if (lm.img.getAttribute('src') !== src) { const m = lm.el.querySelector('.lm-msg'); m.hidden = false; m.textContent = '노선도 받는 중…'; lm.iw = 0; lmMeAt = null; lm.img.style.transform = 'scale(0)'; lm.img.src = src; lmMePlace(); lm.el.querySelector('.lm-mec').hidden = true; }
     else { lmFit(); lmMeUpdate(); }
-    if (!me) locStart(); // 내 위치를 아직 모르면 받기 시작 (오면 setMe가 📍를 그림)
+    if (!me && !lmBn) locStart(); // 내 위치를 아직 모르면 받기 시작 (오면 setMe가 📍를 그림)
   }
-  function lmClose() { if (!lm.el || lm.el.hidden) return false; lm.el.hidden = true; lmAt = null; if (window.navKit && navKit.histSync) setTimeout(navKit.histSync, 0); return true; }
+  function lmClose() { if (!lm.el || lm.el.hidden) return false; lm.el.hidden = true; lmAt = lmBn = null; if (window.navKit && navKit.histSync) setTimeout(navKit.histSync, 0); return true; }
   // ---------- 📍 노선도 위 내 위치 (2026-12-08) ----------
   // 지금 연 노선도의 역 가운데 내 위치에서 가장 가까운 역이 2km 안이면 그 역에 📍 (광주에 있으면 수도권 노선도엔 표시 안 함)
   // 수도권 노선도: 그림(SVG) 속 역 이름 글자의 자리·기울기로 이름표 상자를 계산 · 광주 노선도: 앱이 그린 역 동그라미 자리
@@ -3102,15 +3103,15 @@
   let lmGjPos = null; // 광주 노선도 역 동그라미: 이름 → { x, y, top } (lmGjSrc가 채움)
   // 📍 자리 찾기: 이 노선도에 그 역이 있어야 함 (가까운 역부터 2km 안에서)
   async function lmMeFind() {
-    if (!me) return null;
+    const me0 = lmBn || me; if (!me0) return null;
     const gj = lm.img.getAttribute('src') === lmGj;
     let SD; try { SD = await subLoad(); } catch { return null; }
     const pos = gj ? lmGjPos : await lmLabels().catch(() => null); if (!pos) return null;
     const near = SD.S.filter(s => gj ? s[3].split(',').includes('G1') : !s[3].split(',').includes('G1'))
-      .map(s => ({ n: s[0], km: kmBetween(me.lat, me.lng, s[1] / 1e5, s[2] / 1e5) })).filter(s => s.km <= LM_ME_KM).sort((a, b) => a.km - b.km);
+      .map(s => ({ n: s[0], km: kmBetween(me0.lat, me0.lng, s[1] / 1e5, s[2] / 1e5) })).filter(s => s.km <= LM_ME_KM).sort((a, b) => a.km - b.km);
     for (const s of near) {
       const p = pos.get(lmNm(s.n)); if (!p) continue;
-      if (gj && lmGjGeo) { const g = lmGjGeo(me.lat, me.lng); return { x: g.x, y: g.y, top: g.y - 10, n: s.n, km: s.km }; } // 광주: 선 위 실제 내 자리
+      if (gj && lmGjGeo) { const g = lmGjGeo(me0.lat, me0.lng); return { x: g.x, y: g.y, top: g.y - 10, n: s.n, km: s.km }; } // 광주: 선 위 실제 내 자리
       return { ...p, n: s.n, km: s.km };
     }
     return null;
@@ -3122,7 +3123,7 @@
     lmMeAt = at;
     const chip = lm.el.querySelector('.lm-mec');
     chip.hidden = !at;
-    if (at) chip.innerHTML = `<i></i>내 위치 · <b>${String(at.n).replace(/&/g, '&amp;').replace(/</g, '&lt;')}역</b> ${at.km < 1 ? Math.round(at.km * 100) * 10 + 'm' : at.km.toFixed(1) + 'km'}`;
+    if (at) chip.innerHTML = `<i></i>${lmBn && lmBn.est ? '어림한 위치' : '내 위치'} · <b>${String(at.n).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/역$/, '')}역</b> ${lmBn && lmBn.est ? '근처' : at.km < 1 ? Math.round(at.km * 100) * 10 + 'm' : at.km.toFixed(1) + 'km'}`;
     lmMePlace();
   }
   // 그림이 움직일 때마다 📍 자리를 화면 좌표로 (그림 좌표 × 배율 + 이동)
@@ -5247,7 +5248,9 @@
     // 🚏 정류장 번호 등 지도 밖에서: 그 자리 로드뷰 { q, lat, lng } / rvBack: 휴대폰 뒤로 가기로 로드뷰 닫기
     roadview: p => rvOpen(p),
     // (1210-386) 바로안내: 지하철 노선도를 새 창으로 · 내 자리(p)를 표시 · 열린 뒤 그 역이 가운데로
-    subway(p) { if (p && isFinite(p.lat)) { me = { ...(me || {}), lat: p.lat, lng: p.lng, acc: 20, t: Date.now() }; meAt = Date.now(); lmAt = { lat: p.lat, lng: p.lng }; } lmOpen(); let n = 0; const go = () => { if (!lm.el || lm.el.hidden || ++n > 40) return; if (lmMeAt && lm.iw) { lmMeGo(); return; } setTimeout(go, 200); }; setTimeout(go, 300); },
+    subwayMe(p) { // (1210-394) 노선도를 보는 동안 안내가 알려 주는 내 자리 (est: 땅속이라 시간으로 어림)
+      if (!lmBn || !lm.el || lm.el.hidden || !p || !isFinite(p.lat)) return; const e = !!p.est; if (e === lmBn.est && Math.hypot((p.lat - lmBn.lat) * 110570, (p.lng - lmBn.lng) * 90000) < 30) return; lmBn = { lat: p.lat, lng: p.lng, est: e }; lmMeUpdate(); },
+    async subway(p) { if (p && isFinite(p.lat)) { await subLoad().catch(() => {}); lmBn = { lat: p.lat, lng: p.lng, est: !!p.est }; lmAt = { lat: p.lat, lng: p.lng }; lmMeAt = null; } lmOpen(); let n = 0; const go = () => { if (!lm.el || lm.el.hidden || ++n > 40) return; if (lmMeAt && lm.iw) { lmMeGo(); return; } setTimeout(go, 200); }; setTimeout(go, 300); },
     lmBack: () => lmClose(),
     routePaint() { if (built && rt.on && !rt.fol) rtPaint(); }, // 경로 카드의 안내 상태 글자
     routeMini: () => !!(built && rt.on && !rt.fol && !rt.full), // 지도 보기 중 (뒤로 가기 → 목록)

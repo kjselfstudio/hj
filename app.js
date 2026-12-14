@@ -86,7 +86,7 @@
         ${o.title ? `<div class="ask-tt">${esc(o.title)}</div>` : ''}
         ${o.text ? `<div class="ask-tx">${esc(o.text).replace(/\n/g, '<br>')}</div>` : ''}
         ${o.steps ? `<ol class="ask-st">${o.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
-        ${inp ? `<input class="ask-in" value="${esc(o.input)}" placeholder="${esc(o.placeholder || '')}" maxlength="30">` : ''}
+        ${inp ? `<input class="ask-in" value="${esc(o.input)}" placeholder="${esc(o.placeholder || '')}" maxlength="30"${o.num ? ' inputmode="numeric"' : ''}>` : ''}
         <div class="ask-bt">${o.btns ? o.btns.map(([v, t, red]) => `<button class="${red ? 'yes red' : v === 'no' ? 'no' : 'yes'}" data-v="${esc(v)}">${esc(t)}</button>`).join('') : `<button class="no">${esc(o.no || (inp ? '취소' : '아니오'))}</button><button class="yes${o.danger ? ' red' : ''}">${esc(o.yes || (inp ? '확인' : '네'))}</button>`}</div>
       </div>`;
       // 전체 화면(블박)이나 설정 창 같은 맨 위 창이 열려 있으면 그 안에 띄움 (그 밖에 붙이면 그 창 뒤에 가려 안 보임)
@@ -98,7 +98,7 @@
       let closed = false;
       const close = v => {
         if (closed) return; closed = true;
-        wrap.classList.remove('on'); setTimeout(() => wrap.remove(), 180);
+        wrap.classList.remove('on'); setTimeout(() => { wrap.remove(); histSync(); }, 180);
         document.removeEventListener('keydown', key, true);
         done(v);
       };
@@ -5797,7 +5797,7 @@
   let trapBack = false; // 앱이 덫을 치우려고 스스로 되돌리는 중
   let bigEl = null, bigWatch = null; // ⛶ 크게 보기 중인 영상 칸 (bigOpen·bigClose는 아래 ⛶ 부분)
   const atHome = () => state.mode === 'cctv' && isHome();
-  const overlayOpen = () => !!document.querySelector('dialog[open]') || !!(document.getElementById('ledFull') && !document.getElementById('ledFull').hidden) || !!(document.getElementById('dscFull') && !document.getElementById('dscFull').hidden) || !!bigEl || tpShown() || dtpShown() || !!(document.getElementById('bbMag') && !document.getElementById('bbMag').hidden) ||$('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el || !!(window.MapView && MapView.rvOpen && MapView.rvOpen()) || !!(hj && hj.on) || !!navNear || !!(window.BusNav && BusNav.shown());
+  const overlayOpen = () => !!document.querySelector('dialog[open], .ask-bg') || !!(document.getElementById('ledFull') && !document.getElementById('ledFull').hidden) || !!(document.getElementById('dscFull') && !document.getElementById('dscFull').hidden) || !!bigEl || tpShown() || dtpShown() || !!(document.getElementById('bbMag') && !document.getElementById('bbMag').hidden) ||$('#vcOv').classList.contains('show') || $('#sheet').classList.contains('show') || $('#oshSheet').classList.contains('show') || !!mapSheet.el || !!(window.MapView && MapView.rvOpen && MapView.rvOpen()) || !!(hj && hj.on) || !!navNear || !!(window.BusNav && BusNav.shown());
   // 크롬(안드로이드) 뒤로 가기 건너뛰기: 손으로 누른 적이 없는 기록 칸에서 새 칸을 올리면 그 칸은 휴대폰 뒤로 가기에서 건너뜀.
   //   (한 번에 여러 칸을 올리면 중간 칸들은 눌린 적이 없어서 다 건너뜀 → 뒤로 가기 두 번에 앱이 닫혔음)
   // 그래서 화면을 한 번 누를 때마다(지금 칸이 눌린 상태) 덫을 한 칸씩만 쌓음 (5칸까지). 뒤로 가기 처리 중에는
@@ -5825,6 +5825,7 @@
   window.addEventListener('popstate', () => {
     histTap = false; // 되돌아온 칸은 아직 눌린 적이 없음 (여기서 덫을 쌓으면 크롬이 건너뜀)
     if (trapBack) { trapBack = false; histSync(); return; } // 앱이 스스로 되돌린 것
+    { const q = [...document.querySelectorAll('.ask-bg.on')].pop(); if (q) { q.click(); histTap = false; histSync(); return; } } // (1210-394) 물어보는 창이 떠 있으면 그 창만 닫음 (바깥을 누른 것과 같음)
     // (1210-315) 위에 뜬 창(🔧 adb · 🔤 OCR · 설정 등 <dialog>)이 열려 있으면 그 창만 닫음 (앱 WebView는 뒤로 가기로 창을 안 닫아 뒤 화면이 넘어갔음)
     { const dl = [...document.querySelectorAll('dialog[open]')].pop(); if (dl) { try { dl.close(); } catch {} histSync(); return; } }
     // 🧭 빙구네비 안내 중: 바로 끝내지 않고 물어봄 (👁 로드뷰가 위에 열려 있으면 그것부터)
@@ -7934,7 +7935,7 @@
     const ph = isObj(j.phone) ? { ...j.phone } : null; if (ph && data['etc.memo'] == null) delete ph.ma; // 메모 없이 저장한 파일이면 지금 메모 알람은 그대로
     if (!Object.keys(data).length && !ph) { bkMsg('⚠ 파일 안에 설정이 없어요'); return; }
     const at = finite(j.at) ? new Date(j.at) : null, when = at ? `${at.getMonth() + 1}월 ${at.getDate()}일 ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : '';
-    if (!confirm(`${when ? when + '에 ' : ''}저장한 설정이에요${j.ver ? ` (버전 ${j.ver})` : ''}.\n\n${bkSum(data, ph).replace(/ · /g, '\n')}${ph ? bkOld().replace(' · ', '\n\n') : ''}\n\n지금 폰의 설정·즐겨찾기·최근 검색을 이걸로 바꿀까요?\n(파일에 없는 설정은 그대로 둬요)`)) { bkMsg('불러오기를 그만뒀어요'); return; }
+    if (!(await appAsk({ title: '지금 폰의 설정을 이걸로 바꿀까요?', text: `${when ? when + '에 ' : ''}저장한 설정이에요${j.ver ? ` (버전 ${j.ver})` : ''}.\n\n${bkSum(data, ph).replace(/ · /g, '\n')}${ph ? bkOld().replace(' · ', '\n\n') : ''}\n\n설정·즐겨찾기·최근 검색이 바뀌어요.\n(파일에 없는 설정은 그대로 둬요)`, yes: '바꾸기', no: '그만두기' }))) { bkMsg('불러오기를 그만뒀어요'); return; }
     let n = 0; for (const k in data) { try { localStorage.setItem(k, data[k]); n++; } catch {} }
     let bad = ''; // 앱 쪽: 알람을 다시 맞추고 소리·오더알림 설정을 되돌림
     if (ph && bkApp()) { let r = null; try { r = await window.__hjApp.bkPut(ph); } catch {} if (!r || r.ok === false) bad = '⚠ 메모 알람·오더알림 설정은 못 불러왔어요. 한 번 더 불러와 주세요'; }
@@ -9368,7 +9369,7 @@
   // 지도 탭 카카오 지도에서 a → b 길찾기 화면 열기 (mode: 'walk' 등, 비우면 지난번 탭). 열려 있던 창(정류장 카드·검색 창·휴게소 창)은 닫음
   //   어디서 눌렀든(휴게소·교통·오더·네비 검색) 위 메뉴 [지도]와 같은 화면으로 감
   async function rtGoMap(a, b, mode) {
-    if (hjGuidingNow() && !hj.away && !confirm('빙구네비 안내를 끝내고 길찾기 화면으로 갈까요?')) return;
+    if (hjGuidingNow() && !hj.away && !(await appAsk({ title: '빙구네비 안내를 끝내고 길찾기 화면으로 갈까요?' }))) return;
     if (tpShown()) tpClose(); oshClose(); if (mapSheet.el) mapSheetClose();
     if (state.mode === 'bb' && !(await bbLeaveOk())) return; // 🎥 블박 녹화 중이면 위 [지도] 버튼처럼 먼저 물어봄
     // (2026-12-10) 다른 화면에서 왔으면 'ext': 길찾기 ✕·뒤로 가기 한 번에 그 화면으로 (지도를 보던 중이면 지도로)
@@ -9380,7 +9381,7 @@
   }
   // 🧾 오더 주소 핀 등: 그 자리 장소 카드를 지도 탭에 (✕·뒤로 가기 → 누른 화면으로)
   async function mapPlaceExt(p) {
-    if (hjGuidingNow() && !hj.away && !confirm('빙구네비 안내를 끝내고 지도로 갈까요?')) return;
+    if (hjGuidingNow() && !hj.away && !(await appAsk({ title: '빙구네비 안내를 끝내고 지도로 갈까요?' }))) return;
     if (tpShown()) tpClose(); oshClose(); if (mapSheet.el) mapSheetClose();
     if (state.mode === 'bb' && !(await bbLeaveOk())) return;
     const ext = !navNear;
@@ -12555,8 +12556,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   hjSetSeg('#hjMapSeg', 'data-hjmapk', hjMapK, v => {
     if (v === hjMapK()) return;
     store.set('hj.mapk', v);
-    if (hj.mapP && confirm('빙구네비 지도를 바꾸려면 앱을 다시 불러와야 해요. 지금 다시 불러올까요?')) location.reload();
-    else if (hj.mapP) vcToast('다음에 앱을 열 때부터 바뀐 지도로 안내해요');
+    if (hj.mapP) appAsk({ title: '앱을 지금 다시 불러올까요?', text: '빙구네비 지도를 바꾸려면 앱을 다시 불러와야 해요.', yes: '다시 불러오기', no: '나중에' }).then(y => { if (y) location.reload(); else vcToast('다음에 앱을 열 때부터 바뀐 지도로 안내해요'); });
   });
   // 🛰 돌리는 판: 화면 대각선 + 여유(밀어 맞출 만큼) 크기 정사각형, 화면 가운데에 (돌려도 모서리가 비지 않게)
   //   카카오 지도는 1px 단위로만 옮겨져서 매 화면 setCenter 하면 차가 좌우로 떨림 →
@@ -16130,14 +16130,14 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   $('#frzShow').addEventListener('click', async () => { toolOut(await frzText()); });
   $('#frzCopy').addEventListener('click', async () => logCopy(await frzText(), '멈춤 기록'));
   $('#frzDel').addEventListener('click', async () => {
-    if (!confirm('멈춤 기록을 지울까요?')) return;
+    if (!(await appAsk({ title: '멈춤 기록을 지울까요?', yes: '지우기', danger: true }))) return;
     store.del(HJ_FRZ); await nlogKeep(isErrN);
     toolOut('멈춤 기록을 지웠어요'); logPeek();
   });
   $('#errShow').addEventListener('click', async () => { toolOut(await errText()); });
   $('#errCopy').addEventListener('click', async () => logCopy(await errText(), '기타 기록'));
   $('#errDel').addEventListener('click', async () => {
-    if (!confirm('기타 기록(오류)을 지울까요?')) return;
+    if (!(await appAsk({ title: '기타 기록(오류)을 지울까요?', yes: '지우기', danger: true }))) return;
     errClear(); await nlogKeep(s => !isErrN(s));
     toolOut('기타 기록을 지웠어요'); logPeek();
   });
@@ -16292,8 +16292,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (!dest || !isFinite(dest.lat) || !isFinite(dest.lng)) return;
     if (!knAp()) { vcToast(HJ_APPONLY); return; } // (앱 1.3) 길안내는 카카오내비 SDK로만
     if (!navigator.geolocation) { vcToast('이 기기에서는 위치를 쓸 수 없어요'); return; }
-    if (hj.away && hjGuiding() && !confirm('지금 안내를 끝내고 새 목적지로 갈까요?')) return; // (1210-356)
-    if (window.BusNav && !BusNav.askCar()) return; // (1210-386) 대중교통 안내 중이면 먼저 물어봄
+    if (hj.away && hjGuiding() && !(await appAsk({ title: '지금 안내를 끝내고 새 목적지로 갈까요?' }))) return; // (1210-356)
+    { const q = !window.BusNav || BusNav.askCar(); if (q !== true && !(await q)) return; } // (1210-386) 대중교통 안내 중이면 먼저 물어봄
     navNearEnd(); // 🧭 주변 찾기 중이었으면 카카오 지도를 닫고 그 전 화면으로
     if (tpShown()) tpClose(); // 🚏 정류장 카드·노선 상세에서 [빙구네비]를 눌렀으면 그 창은 닫음 (버튼 클릭은 문서가 먼저 가로채서 창까지 안 감)
     if (hj.on) hjEnd(true);
@@ -16315,11 +16315,11 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const hjLastPos = () => { const P = trk && trk.pts && trk.pts[trk.pts.length - 1]; return P && isFinite(P.lat) && isFinite(P.lng) ? P : { lat: 37.5665, lng: 126.978 }; };
   // 위 [네비] 메뉴 · 🎤 "네비": 목적지 없이 빙구네비를 켜고 🔍 검색 칸부터 (그동안은 🛡 안전운전: 단속카메라 알림)
   //   noFind: 🎤 "안전운전"이면 검색 칸 없이 안전운전만
-  function hjNavOpen(noFind) {
+  async function hjNavOpen(noFind) {
     if (!knAp()) { vcToast(HJ_APPONLY); return; }
     if (!navigator.geolocation) { vcToast('이 기기에서는 위치를 쓸 수 없어요'); return; }
     if (hj.away) { navNearEnd(); hjAwayEnd(); return; } // (1210-356) 안내를 켠 채 홈에 나와 있었으면 보던 안내 화면으로
-    if (window.BusNav && !BusNav.askCar()) return; // (1210-386)
+    { const q = !window.BusNav || BusNav.askCar(); if (q !== true && !(await q)) return; } // (1210-386) 안 물어볼 때는 기다림 없이 바로
     if (noFind && hjKvSafe()) return; // (1210-312) 🎤 "안전운전" · 위 메뉴 안전운전: 설정이 카카오면 카카오 안전운행 화면
     navNearEnd(); // 🧭 주변 찾기 중이었으면 카카오 지도를 닫고 그 전 화면으로
     if (hj.on) { if (!noFind) hjFindOpen(); else if (!hj.r && !(hj.safe && hj.sfOn)) hjSafe(); return; }
@@ -16698,7 +16698,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       if (s.t === 3) {
         const first = !walked;
         walked = true;
-        return `<span class="w${first ? ' f' : ''}" style="flex-grow:${s.min}"><b>${first ? '🚶' : ''}${s.min}분</b></span>`;
+        return `<span class="w${first ? ' f' : ''}" style="flex-grow:${s.min};--ww:${Math.round(34 + Math.min(s.min, 12) * 1.4)}px"><b>${first ? '🚶' : ''}${s.min}분</b></span>`;
       }
       const c = stepColor(s);
       return `<span class="r" style="flex-grow:${s.min};background:${c};color:${inkOn(c)}"><i>${STEP_ICON[s.t] || '🚌'}</i>${s.min}분</span>`;
@@ -17609,7 +17609,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     laneGeo: bnGeo, subDoor: bnDoor, busAt: bnBusAt, sameBus: bnSame, stopOf: bnStop, gjNo: n => gjNo(n), posOf: async (r, s) => { const L = await stRouteStops(r); let nd = null; if (s && !taSeoulBus(s)) try { nd = await taTagoNode(s); } catch {} const i0 = s ? stBoardIdx(L, s, nd) : -1; return ((await stBusPos(r, L)) || []).map(b => ({ di: i0 < 0 ? null : b.i - i0, lat: b.y > 30 ? b.y : +(L[b.i] || {}).y, lng: b.x > 120 ? b.x : +(L[b.i] || {}).x })).filter(p => p.lat > 30 && p.lng > 120); },
     rview: p => bnMv(() => { Promise.resolve(MapView.roadview({ ...p, top: true })).then(histSync); }),
     lpBus: (s, no) => lpRide(s, no), lpRoute: (st, r, s) => lpRide(s, r.no, r), lpStep: (p, j) => lpStep(p, j), subTt: s => lpSubTt(s),
-    subMap: p => bnMv(() => { MapView.subway(p); histSync(); }),
+    subMap: p => bnMv(() => { Promise.resolve(MapView.subway(p)).then(histSync); }), subMe: p => { if (window.MapView && MapView.subwayMe) MapView.subwayMe(p); },
     ordSync: f => blOrdSync(f),
     listClose: () => { if (state.mode === 'ord') return; // 오더에서 시작한 안내는 오더 화면 그대로
        if (window.MapView && MapView.routeOn && MapView.routeOn()) MapView.routeX(); },
@@ -18874,7 +18874,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     osh.items = items; $('#oshList').innerHTML = h;
   }
   // 즐겨찾기 빼기는 한 번 물어봄 (최근 검색 ✕는 그대로 바로 지움 · 2026-12-09)
-  function oshFavDelOk(p) { return confirm(`'${(p && p.q) || '이곳'}'을(를) 즐겨찾기에서 뺄까요?`); }
+  const oshFavDel = p => appAsk({ title: `'${(p && p.q) || '이곳'}'을(를) 즐겨찾기에서 뺄까요?`, yes: '빼기', danger: true }).then(y => { if (y) { store.set(OSH_FAV, placeList(OSH_FAV).filter(f => placeKey(f) !== placeKey(p))); oshPaint(); } });
   function oshMsg(t) { osh.msg = t; oshPaint(); clearTimeout(osh.msgT); osh.msgT = setTimeout(() => { osh.msg = ''; if (oshShown()) oshPaint(); }, 3500); }
   // 고르기: 그 칸에 넣고 닫음. 후보·즐겨찾기·최근에서 고른 곳은 최근 목록 맨 앞으로
   function oshPick(p, kind) {
@@ -18988,13 +18988,13 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (fb) {
       const it = osh.items[+fb.dataset.ofav]; if (!it) return;
       const favs = placeList(OSH_FAV), p = it.p;
-      if (isOshFav(p)) { if (!oshFavDelOk(p)) return; store.set(OSH_FAV, favs.filter(f => placeKey(f) !== placeKey(p))); }
+      if (isOshFav(p)) { oshFavDel(p); return; }
       else if (favs.length >= favMax()) { oshMsg(`⚠ 즐겨찾기는 ${favMax()}개까지예요 · 설정에서 개수를 늘리거나 하나를 빼고 넣어 주세요`); return; }
       else store.set(OSH_FAV, [...favs, slimPlace(p)]);
       oshPaint(); return;
     }
     const db = e.target.closest('[data-odel]');
-    if (db) { const it = osh.items[+db.dataset.odel]; if (it && !oshFavDelOk(it.p)) return; if (it) store.set(OSH_FAV, placeList(OSH_FAV).filter(f => placeKey(f) !== placeKey(it.p))); oshPaint(); return; }
+    if (db) { const it = osh.items[+db.dataset.odel]; if (it) oshFavDel(it.p); return; }
     const rb = e.target.closest('[data-rdel]');
     if (rb) { const it = osh.items[+rb.dataset.rdel]; if (it) store.set(OSH_RECENT, placeList(OSH_RECENT).filter(f => placeKey(f) !== placeKey(it.p))); oshPaint(); return; }
     // 🧭 출발지·도착지 칸: ✕ 지우기 · ⇅ 바꾸기 · [길찾기] · 칸 누르기(그 칸을 고르는 중으로, 다시 누르면 그만)
@@ -19353,7 +19353,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-393'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-394'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -22617,11 +22617,11 @@ function oaPaint() {
     }
     if (a === 'seldel') {
       const ks = oa.sel ? [...oa.sel] : []; if (!ks.length) return;
-      if (!confirm(`고른 오더 ${ks.length}개를 지울까요?`)) return;
+      appAsk({ title: `고른 오더 ${ks.length}개를 지울까요?`, yes: '지우기', danger: true }).then(y => { if (!y) return;
       try { A.oaDel(ks); } catch {}
       // 바로 화면에서 빼 둠 (앱이 새 목록을 보내면 그걸로 다시 그림)
       if (oa.d && Array.isArray(oa.d.hist)) { const rm = new Set(ks); oa.d = { ...oa.d, hist: oa.d.hist.filter(x => !rm.has(String(x.k))) }; }
-      oa.sel = null; oaPaint(); oaMsg(`${ks.length}개 지웠어요`); return;
+      oa.sel = null; oaPaint(); oaMsg(`${ks.length}개 지웠어요`); }); return;
     }
     try {
       if (b.dataset.och) A.oaChan(+b.dataset.och);
@@ -22630,7 +22630,7 @@ function oaPaint() {
       else if (a === 'share') navigator.share({ text: oa.d.tok }).catch(() => {});
       else if (a === 'ring') A.oaRing(!(oa.d && oa.d.ring5));
       else if (a === 'test') { A.oaTest(); oaMsg('시험 알림을 띄웠어요 (휴대폰 안에서만)'); }
-      else if (a === 'clr') { if (confirm(`받은 오더 ${((oa.d && oa.d.hist) || []).length}개를 모두 지울까요? (새 오더도 지워요)`)) { A.oaClear(); if (oa.d) oa.d = { ...oa.d, hist: [] }; oa.sel = null; oaPaint(); oaMsg('모두 지웠어요'); } }
+      else if (a === 'clr') appAsk({ title: `받은 오더 ${((oa.d && oa.d.hist) || []).length}개를 모두 지울까요?`, text: '새 오더도 지워요', yes: '모두 지우기', danger: true }).then(y => { if (!y) return; try { A.oaClear(); } catch { return; } if (oa.d) oa.d = { ...oa.d, hist: [] }; oa.sel = null; oaPaint(); oaMsg('모두 지웠어요'); });
     } catch {}
   });
 
@@ -23437,8 +23437,7 @@ function oaPaint() {
     else if (a === 'myed') loMyEdOpen(lo.k, i);
     else if (a === 'mydel') {
       const k = lo.k, x = loMy[k][i]; if (!x) return;
-      if (!confirm(`${'ABCDE'[i]}줄 (${k === 'l' ? x.n.join(' ') : x.b + '조 ' + x.n}) 을 지울까요?`)) return;
-      loMy[k].splice(i, 1); loMySave(k); loMy.msg = ''; loMyPaint(); loDosaPaint();
+      appAsk({ title: `${'ABCDE'[i]}줄을 지울까요?`, text: k === 'l' ? x.n.join(' ') : x.b + '조 ' + x.n, yes: '지우기', danger: true }).then(y => { const n = loMy[k].indexOf(x); if (!y || n < 0) return; loMy[k].splice(n, 1); loMySave(k); loMy.msg = ''; loMyPaint(); loDosaPaint(); });
     }
     else if (a === 'myx') { loMy.ed = null; loMyPaint(); }
     else if (!d) return;
@@ -23499,7 +23498,7 @@ function oaPaint() {
     if (a === 'back') etcShow('list');
     else if (a === 're') { lo.d = {}; lo.shop = {}; lo.sig = ''; if (lo.map) loPos(); loLoadList(k, true).then(() => loGo(k)); }
     else if (a === 'prev' || a === 'next') { const n = ep + (a === 'prev' ? -1 : 1); if (n < 1 || n > loLatest(k)) return; loGo(k, n); }
-    else if (a === 'pick') { const s = prompt(`몇 회를 볼까요? (1 ~ ${loLatest(k)})`, String(ep)); const n = parseInt(s, 10); if (n >= 1 && n <= loLatest(k)) loGo(k, n); }
+    else if (a === 'pick') loLatest(k) && appAsk({ title: '몇 회를 볼까요?', text: `1 ~ ${loLatest(k)}회`, input: String(ep), num: 1, yes: '보기' }).then(s => { const n = parseInt(s, 10); if (n >= 1 && n <= loLatest(k)) loGo(k, n); });
     else if (a === 'map') { lo.map = !lo.map; lo.more = 20; if (lo.map) loPos(); loPaint(); loShopGo(); loMapPaint(); if (lo.map) $('#loBox .lo-ab').scrollIntoView({ block: 'start', behavior: 'smooth' }); else window.scrollTo({ top: 0, behavior: 'smooth' }); }
     else if (a === 'more') { lo.more += 20; loShopPaint(); }
     else if (b.dataset.loso) { lo.so[lo.vt] = b.dataset.loso; lo.more = 20; loPos(); loShopPaint(); loMapPaint(); }
