@@ -3313,7 +3313,25 @@
   .tp-st li.end small { color: #e5484d; }
   /* 🚌 지금 다니는 버스 (노선 상세 · 1206-119) */
   .tp-st li.bus { background: color-mix(in srgb, var(--c, #16a34a) 9%, transparent); }
-  .tp-st li .tp-b { position: absolute; left: -33px; top: 2px; font-size: 18px; line-height: 1; z-index: 1; filter: drop-shadow(0 0 1.5px var(--panel)); }
+  .tp-st li .tp-b { position: absolute; left: -33px; top: 1px; width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%; z-index: 1; display: grid; place-items: center; background: var(--c, #16a34a); color: #fff; border: 2px solid #fff; box-shadow: 0 1px 5px rgba(0,0,0,.45); } .tp-st li .tp-b svg { width: 19px; height: 19px; display: block; }
+  .tp-st li.b1 .tp-b { width: 40px; height: 40px; left: -38px; top: -3px; z-index: 2; animation: tpBus 1.3s ease-out infinite; } .tp-st li.b1 .tp-b svg { width: 27px; height: 27px; }
+  .tp-st li.b2 .tp-b { opacity: .72; width: 28px; height: 28px; left: -32px; } .tp-st li.bx .tp-b { background: #8b94a3; width: 26px; height: 26px; left: -31px; opacity: .8; } .tp-st li.bx { background: none; }
+  .tp-st li.b1 { background: color-mix(in srgb, var(--c, #16a34a) 20%, transparent); padding-left: 12px; } .tp-st li .tp-bl { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 9px; background: var(--c, #16a34a); color: #fff; font-style: normal; font-size: 12.5px; font-weight: 900; } .tp-st li.b2 .tp-bl { opacity: .75; }
+  .tp-st li.on-st { background: color-mix(in srgb, var(--c, #16a34a) 14%, transparent); border-radius: 8px; } .tp-st li.in { font-weight: 800; } .tp-st li.end { background: rgba(229,72,77,.12); border-radius: 8px; } .tp-st li .tp-no { color: var(--muted); }
+  @keyframes tpBus { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c, #16a34a) 75%, transparent); } 100% { box-shadow: 0 0 0 16px transparent; } }
+  .tp-tt { display: flex; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); } .tp-tt > b { flex: none; width: 40px; font-size: 15px; } .tp-tt span { display: flex; flex-wrap: wrap; gap: 4px 10px; } .tp-tt i { font-style: normal; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 22px; text-align: center; } .tp-tt i.p { opacity: .4; } .tp-tt i.n { background: var(--c); color: #fff; border-radius: 7px; padding: 0 5px; font-weight: 900; } .tp-tt.on-st { background: color-mix(in srgb, var(--c) 12%, transparent); }
+  /* (1210-386) 길찾기 전체 화면: 헤더 위까지 덮음 · 경로 카드 */
+  html.rtFull #main { z-index: 12; } html.rtFull #map { z-index: 12; }
+  .bl-l0 { margin: 8px 2px 0; font-size: 13px; font-weight: 800; color: var(--muted); }
+  .bl-card { margin-top: 12px; border: 2px solid var(--line); border-radius: 18px; background: var(--panel); overflow: hidden; box-shadow: 0 2px 8px rgba(20,40,70,.09); } .bl-card.go { border-color: #1f6feb; box-shadow: 0 0 0 3px rgba(31,111,235,.18); }
+  .bl-card .bl-hd { display: block; width: 100%; padding: 13px 14px 11px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; } .bl-hd > span { display: flex; align-items: center; }
+  .bl-hd .r1 { gap: 8px; } .bl-hd .r1 .no { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #1b1f24; color: #fff; font-style: normal; font-size: 14px; font-weight: 900; } .bl-hd .r1 b { font-size: 24px; font-weight: 900; letter-spacing: -.5px; } .bl-hd .r1 em { padding: 3px 9px; border-radius: 9px; background: #ff6a00; color: #fff; font-style: normal; font-size: 13px; font-weight: 900; } .bl-hd .r1 em.g { background: #1f6feb; } .bl-hd .cv { width: 24px; height: 24px; margin-left: auto; color: var(--muted); transition: transform .2s; } .bl-card.op .cv { transform: rotate(180deg); }
+  .bl-hd .r2 { margin-top: 3px; font-size: 14px; font-weight: 700; color: var(--muted); } .bl-hd .r3 { flex-wrap: wrap; gap: 5px; margin-top: 8px; } .bl-hd .r3 u { padding: 3px 9px; border-radius: 9px; text-decoration: none; font-size: 13.5px; font-weight: 900; } .bl-hd .r3 s { text-decoration: none; color: var(--muted); font-weight: 900; } .bl-hd .r4 { margin-top: 5px; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .bl-card .ord-bar .r i { color: #1b1f24; } .bl-card .ord-bar i svg { width: 14px; height: 14px; } .bl-card .ord-bar .w b svg { width: 14px; height: 14px; vertical-align: -2.5px; }
+  .bl-card .ord-rt { margin: 0; padding: 0 12px 4px; border: 0; border-radius: 0; background: none; } .bl-card .ord-rt li { padding: 9px 0; font-size: 14px; align-items: center; } .bl-card .ord-rt li .si { color: #fff; } .bl-card .ord-rt li.walk .si { color: var(--muted); } .bl-card .ord-rt li .si svg { width: 19px; height: 19px; } .bl-card .ta-eta svg { width: 17px; height: 17px; vertical-align: -3px; } .bl-card .ars svg { width: 14px; height: 14px; vertical-align: -2px; } .bl-card .ta-eta .ta-rf { display: grid; place-items: center; } .bl-card .ord-rt li .tw { max-width: 40%; }
+  .bl-rr { flex: none; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 11px; background: var(--panel2); color: var(--text); display: grid; place-items: center; cursor: pointer; } .bl-rr svg { width: 20px; height: 20px; } .bl-rr.spin svg { animation: taSpin .8s linear infinite; }
+  .bl-go { display: flex; gap: 8px; padding: 4px 12px 13px; } .bl-go button { flex: 1; height: 50px; border: 0; border-radius: 14px; font: inherit; font-size: 17px; font-weight: 900; cursor: pointer; } .bl-go .p { background: #1f6feb; color: #fff; } .bl-go .e { background: var(--panel2); color: #d5303a; border: 1.5px solid var(--line); } .bl-go button:active { filter: brightness(.92); }
+  .bl-st { margin: 2px 12px 9px; padding: 9px 12px; border-radius: 12px; background: #e8f1ff; color: #14406f; line-height: 1.35; } .bl-st b { display: block; font-size: 15.5px; font-weight: 900; } .bl-st small { font-size: 13px; font-weight: 700; }
   .tp-st li.bus::before { opacity: 0; }
   .tp-st li small.tp-bi { color: var(--muted); font-weight: 700; }
   .osh-near.n5 { gap: 4px; padding-left: 10px; padding-right: 10px; }
@@ -4337,6 +4355,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-385" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-386" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<!-- 대중교통 바로안내 (1210-386) -->
+<script src="busnav.js?v=1210-386" charset="utf-8" defer></script>
 </body>
 </html>
