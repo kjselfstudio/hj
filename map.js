@@ -668,6 +668,7 @@
 .mv-kk .kk-rt.full[hidden] { display: none; }
 .kk-rt.full .rt-top { flex: none; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; background: #fff; border-bottom: 1px solid #dde2e8; box-shadow: 0 2px 8px rgba(20,40,70,.07); z-index: 2; }
 .kk-rt .rt-mp { transition: opacity .2s, transform .2s; } .kk-rt.full .rt-mp.dn { opacity: 0; transform: translate(-50%, 70px); pointer-events: none; } .kk-rt.full .rt-sc { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 12px calc(84px + env(safe-area-inset-bottom)); }
+.kk-rt.full.nomp .rt-sc { padding-bottom: calc(20px + env(safe-area-inset-bottom)); } .kk-rt .ln.nr b { font-weight: 900; }
 .kk-rt.full .rt-tp { inset: auto 12px 24px; border: 1px solid #d5d9df; border-radius: 18px; box-shadow: 0 8px 30px rgba(0,0,0,.3); padding: 16px; }
 .kk-rt .rt-mp { display: none; } .kk-rt.full .rt-mp { position: absolute; z-index: 3; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 7px; height: 48px; padding: 0 20px; border: 0; border-radius: 24px; background: #1b1f24; color: #fff; font: inherit; font-size: 15.5px; font-weight: 900; box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: pointer; white-space: nowrap; } .kk-rt.full .rt-mp svg { width: 21px; height: 21px; }
 .kk-rt:not(.full) .rt-md button { font-size: 13.5px; white-space: nowrap; padding: 0 4px; } .kk-rt:not(.full) .rt-md button svg { display: none; } .kk-rt:not(.full) .rt-md button.ls { flex: 1.15; background: #1b1f24; border-color: #1b1f24; color: #fff; }
@@ -3858,6 +3859,7 @@
       add(new K.Polyline({ path, strokeWeight: 11, strokeColor: '#ffffff', strokeOpacity: 0.95, zIndex: 2 }));
       add(new K.Polyline({ path, strokeWeight: 7, strokeColor: RT_COL[rt.mode], strokeOpacity: 1, zIndex: 3 }));
       path.forEach(p => bd.extend(p));
+      if (rt.mode === 'walk') for (const [q, p] of [[rt.a, x.pts[0]], [rt.b, x.pts[x.pts.length - 1]]]) if (rtKm(q, { lat: p[0], lng: p[1] }) > 0.008) add(new K.Polyline({ path: [new K.LatLng(q.lat, q.lng), ll(p)], strokeWeight: 4, strokeColor: RT_COL.walk, strokeOpacity: 0.65, strokeStyle: 'shortdot', zIndex: 2 })); // (1210-396) 길이 없는 곳은 흐린 점선
     }
     if (rt.mode === 'bus' && d && d.st === 'ok' && !rt.fol && window.navKit && navKit.busLines) navKit.busLines(d, [rt.b.lat, rt.b.lng]).forEach(x => { // (1210-386) 고른 대중교통 경로
       const path = x.pts.map((p, i) => ll(p || [rt.a.lat, rt.a.lng])), add = o => { o.setMap(kk.map); rt.ov.push(o); }; path.forEach(p => bd.extend(p));
@@ -3934,6 +3936,7 @@
       else {
         big = true;
         bd = tb + `<div class="ln">${rtFm(x.min)} <small>· ${rtDist(x.m)} · ${rtArr(x.min)}</small></div>`
+          + (x.near ? `<div class="ln nr"><small>걷는 길이 목적지 앞까지만 있어요. <b>인근 주소${x.near.q ? `(${escH(x.near.q)})` : ''}로 안내해요</b> · 목적지에서 약 ${rtDist(x.near.m)}</small></div>` : '')
           + `<button class="rt-fl" data-rt="fol">${RT_IC.walk}<span>바로안내 시작</span></button>`; // (2026-12-10) 단계별 경로 목록은 뺌
       }
     }
@@ -3941,10 +3944,10 @@
     const depOk = rt.mode === 'car' && nk && nk.rtCarAt;
     const full = !!rt.full, o = el.querySelector('.rt-sc'), y = rt.scR ? 0 : (el.classList.contains('full') && o ? o : el).scrollTop; rt.scR = false;
     el.innerHTML = `<div class="rt-top">${hd + md}</div><div class="rt-sc">${depOk ? rtDepRow() : ''}<div class="rt-bd">${bd}</div></div>` + (depOk && rt.tp ? rtTpHtml() : '')
-      + '<button type="button" class="rt-mp" data-rt="mini"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.500 6.500 5.500-2 6 2 5.500-2v13l-5.500 2-6-2-5.500 2zM9 4.500v13M15 6.500v13"/></svg>지도 보기</button>';
-    el.classList.toggle('full', full); document.documentElement.classList.toggle('rtFull', full);
+      + (rt.mode === 'bus' ? '' : '<button type="button" class="rt-mp" data-rt="mini"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.500 6.500 5.500-2 6 2 5.500-2v13l-5.500 2-6-2-5.500 2zM9 4.500v13M15 6.500v13"/></svg>지도 보기</button>'); // (1210-396) 대중교통은 카드만 봄 → 버튼 없앰
+    el.classList.toggle('full', full); el.classList.toggle('nomp', rt.mode === 'bus'); document.documentElement.classList.toggle('rtFull', full);
     (full ? el.querySelector('.rt-sc') : el).scrollTop = y;
-    if (full) { const s = el.querySelector('.rt-sc'), mp = el.querySelector('.rt-mp'); let y0 = s.scrollTop; mp.classList.toggle('dn', !!rt.mpD && y0 > 40); s.addEventListener('scroll', () => { const d = s.scrollTop - y0; if (Math.abs(d) < 8) return; y0 = s.scrollTop; rt.mpD = d > 0 && y0 > 40; mp.classList.toggle('dn', rt.mpD); }, { passive: true }); }
+    if (full && rt.mode !== 'bus') { const s = el.querySelector('.rt-sc'), mp = el.querySelector('.rt-mp'); let y0 = s.scrollTop; mp.classList.toggle('dn', !!rt.mpD && y0 > 40); s.addEventListener('scroll', () => { const d = s.scrollTop - y0; if (Math.abs(d) < 8) return; y0 = s.scrollTop; rt.mpD = d > 0 && y0 > 40; mp.classList.toggle('dn', rt.mpD); }, { passive: true }); }
     el.classList.toggle('tpon', !!(depOk && rt.tp));
     el.classList.toggle('big', big); el.hidden = false;
     if (rt.mode === 'bus' && big && nk.fit) nk.fit(el);
