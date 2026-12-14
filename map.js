@@ -1714,7 +1714,7 @@
   }
   // ---------- 내 위치: 지도를 보는 동안만 GPS를 받고, 지금 보는 지도 지역 안에 있을 때만 파란 점 ----------
   // 위치는 화면에 점을 찍는 데만 쓰고 어디에도 보내거나 저장하지 않음
-  let meG = null, meAcc = null, me = null, watchId = null, toastT = 0;
+  let meG = null, meAcc = null, me = null, watchId = null, toastT = 0, meAt = 0, watchAt = 0;
   const ringsCache = {};
   // 지역 경계(map-data의 'M x y l dx dy … z' 경로)를 점 목록으로
   const parseRings = d => {
@@ -1775,13 +1775,16 @@
     t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600);
   }
   const GEO = { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 };
-  const setMe = p => {
+  // (1210-383) 기억한 내 위치가 지금 것인가: 위치를 받는 중이면 받기 시작한 뒤에 온 것, 아니면 20초 안 것만. 예전: 지도를 떠난 뒤의 옛 자리를 맛집 · 로또 · 길찾기가 그대로 썼음
+  const meOk = () => !!me && (Date.now() - meAt < 20000 || watchId != null && meAt >= watchAt);
+  const setMe = p => { meAt = Date.now();
     me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 0, t: p.timestamp || Date.now() }; drawMe(); kkMe();
     if (lm.el && !lm.el.hidden) lmMeUpdate(); // 노선도를 보고 있으면 📍도
     autoDir(p); if (follow) followGo(false);
   };
   function locStart() {
     if (!navigator.geolocation || watchId != null) return;
+    watchAt = Date.now();
     watchId = navigator.geolocation.watchPosition(setMe, e => { if (e.code === 1) { locStop(); stopFollow(); } }, GEO); // 거절하면 그만 받음
   }
   // ---------- 하행/상행: 손으로 고르거나(manual), 사고·정체 화면에서 고르거나(ext), 달리는 방향으로 자동(auto) ----------
@@ -2622,7 +2625,7 @@
   // 📍 내 위치: 받아 둔 위치가 없으면 한 번 받음
   function dsMe() {
     const s = dsSlot, put = () => { dsSlot = s; dsPick({ name: '내 위치', addr: '지금 있는 곳', lat: me.lat, lng: me.lng }, false); };
-    if (me) return put();
+    if (meOk()) return put();
     if (!navigator.geolocation) return toast('이 기기에서는 위치를 쓸 수 없어요');
     toast('내 위치 찾는 중…');
     navigator.geolocation.getCurrentPosition(p => { setMe(p); locStart(); put(); },
@@ -5283,11 +5286,11 @@
       const start = () => { if (!W) { if (more()) setTimeout(start, 250); return; } goMe(open); };
       start();
     },
-    // 지금 내 위치 (없으면 null): 충전소·휴게소 창의 티맵 길찾기 출발지
-    myPos() { return me ? { lat: me.lat, lng: me.lng } : null; },
+    // 지금 내 위치 (없거나 옛 자리면 null): 충전소·휴게소 창의 길찾기 출발지 · 맛집 · 로또 · 축제 거리
+    myPos() { return meOk() ? { lat: me.lat, lng: me.lng } : null; },
     // 🎤 길 안내: 지도가 아직 내 위치를 못 받았으면 앱이 받은 위치를 넣어 줌 (장소 카드의 🚗 시간·길찾기 버튼이 바로 나오게)
     useMe(lat, lng, acc) {
-      if (me || !isFinite(lat) || !isFinite(lng)) return;
+      if (meOk() || !isFinite(lat) || !isFinite(lng)) return;
       setMe({ coords: { latitude: lat, longitude: lng, accuracy: acc || 0, heading: null, speed: null }, timestamp: Date.now() });
       locStart();
     },

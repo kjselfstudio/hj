@@ -1425,7 +1425,6 @@
   .oa-it { padding: 11px 12px 10px 13px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); border-left: 5px solid var(--c); }
   .oa-it.hi { box-shadow: 0 0 0 2px var(--c); }
   .oa-ih { display: flex; align-items: baseline; gap: 8px; }
-  .oa-p { flex: none; font-size: 12px; font-weight: 800; color: var(--c); }
   .oa-ih b { flex: 1; min-width: 0; font-size: 15.5px; overflow-wrap: anywhere; }
   .oa-ib { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; }
   .oa-im { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 12px; color: var(--muted); }
@@ -1827,15 +1826,24 @@
   #memoList { margin-bottom: 14px; }
   #maCfgSlot .ma-cfg { margin: 0 0 11px; background: var(--panel); border-radius: 17px; } #memoBox:has(#maCfg:not([hidden])) .memo-fab { display: none; }
   /* 오더알림 */
-  .oa-top { padding: 15px 17px 16px; border-radius: 24px; color: #fff; background: linear-gradient(135deg, #5d6878, #343c49); box-shadow: 0 7px 18px rgba(20,30,50,.22); }
+  .oa-top { position: relative; overflow: hidden; margin-bottom: 9px; padding: 11px 14px 12px 16px; border-radius: 20px; border: 2.5px solid #ffd166; color: #fff; background: linear-gradient(135deg, #5d6878, #343c49); box-shadow: 0 6px 16px rgba(20,30,50,.24); cursor: pointer; word-break: keep-all; -webkit-tap-highlight-color: transparent; animation: oaPop .6s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes oaPop { 0% { transform: scale(.93); } 100% { transform: none; } }
+  .oa-top::after { content: ''; position: absolute; top: -30%; bottom: -30%; left: 0; width: 26%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.3), transparent); transform: translateX(-180%) rotate(16deg); animation: oaShine 4s ease-in-out infinite; pointer-events: none; }
+  @keyframes oaShine { 0%, 40% { transform: translateX(-180%) rotate(16deg); } 80%, 100% { transform: translateX(480%) rotate(16deg); } }
+  .oa-top canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
   .oa-top[data-p="5"] { background: radial-gradient(80% 100% at 100% 0, rgba(255,157,92,.53), transparent 60%), linear-gradient(135deg, #d31f3a, #8c1240); } .oa-top[data-p="4"] { background: radial-gradient(80% 100% at 100% 0, rgba(255,214,92,.4), transparent 60%), linear-gradient(135deg, #c96a00, #8a3c00); } .oa-top[data-p="3"] { background: radial-gradient(80% 100% at 100% 0, rgba(92,220,255,.4), transparent 60%), linear-gradient(135deg, #1f63dc, #123a8c); }
-  .oa-th { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 800; } .oa-th em { padding: 4px 12px; border-radius: 99px; background: #fff; color: #2a313c; font-style: normal; } .oa-top[data-p="5"] .oa-th em { color: #c01a38; } .oa-top[data-p="4"] .oa-th em { color: #a24e00; } .oa-top[data-p="3"] .oa-th em { color: #1a54bd; }
-  .oa-top h3 { margin: 10px 0 0; font-size: 23px; font-weight: 900; line-height: 1.3; letter-spacing: -.5px; overflow-wrap: anywhere; } .oa-top p { margin: 5px 0 0; font-size: 16px; font-weight: 600; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .oa-tb { display: flex; gap: 5px; margin-top: 12px; } .oa-tb i { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.25); } .oa-tb i.on { background: #fff; } .oa-top .oa-im { margin-top: 9px; color: rgba(255,255,255,.85); } .oa-top .oa-im em.slow { color: #ffe08a; }
-  .oa-lh { margin-top: 15px; } #oaTop:empty + .oa-lh { margin-top: 4px; } .oa-p i { font-style: normal; }
+  .oa-tr { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; } .oa-top h3 { flex: 1; min-width: 0; margin: 0; font-size: 17px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+  .oa-nw { flex: none; padding: 3px 12px; border-radius: 99px; background: #ffd166; color: #5a3300; font-size: 13px; font-weight: 800; }
+  .oa-tw { position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 8px; } .oa-top p { flex: 1; min-width: 0; margin: 2px 0 0; color: rgba(255,255,255,.92); font-size: 14.5px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; } .oa-top p.raw { font-size: 16px; white-space: pre-wrap; }
+  .oa-top .am { margin-left: 7px; font-size: 22px; font-weight: 900; letter-spacing: -.3px; color: #ffd95e; } .oa-top .fr { margin-left: 5px; font-size: 21px; font-weight: 900; letter-spacing: -.3px; color: #fff; }
+  .oa-wh { flex: none; margin-top: 6px; text-align: right; color: rgba(255,255,255,.92); font-size: 13px; font-weight: 700; line-height: 1.5; } .oa-wh b { display: block; font-size: 15px; font-weight: 900; color: #ffd98a; }
+  .oa-top .oa-im { position: relative; z-index: 1; margin-top: 5px; color: rgba(255,255,255,.85); } .oa-top .oa-im em.slow { color: #ffe08a; }
+  .oa-lh { margin-top: 15px; } #oaTop:empty + .oa-lh { margin-top: 4px; } #oaTop .oa-lh { margin-top: 4px; }
   .oa-it { border-radius: 17px; background: var(--panel); box-shadow: 0 1px 5px rgba(20,30,50,.1); border: 0; } .oa-it:not(.pick) .oa-ih b { font-weight: 900; }
-  .oa-tl { position: relative; padding-left: 33px; } .oa-tl::before { content: ''; position: absolute; left: 12px; top: 16px; bottom: 16px; border-left: 2.5px solid var(--line); }
-  .oa-tl .oa-it { position: relative; } .oa-tl .oa-p { position: absolute; left: -33px; top: 10px; width: 27px; height: 27px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--c); color: #fff; font-size: 14px; font-weight: 900; box-shadow: 0 0 0 4px var(--bg); } .oa-tl .oa-p i { display: none; }
+  .oa-ib.ok { word-break: keep-all; font-size: 14.5px; } .oa-ib .am { margin-left: 6px; font-size: 17px; font-weight: 900; color: #e0314a; } .oa-ib .fr { font-size: 17px; font-weight: 900; }
+  .oa-it.old { background: color-mix(in srgb, var(--panel) 60%, var(--bg)); box-shadow: none; } .oa-it.old > * { opacity: .45; } .oa-it.old .am { color: inherit; }
+  .oa-tl { padding-left: 21px; }
+  .oa-tl .oa-it { position: relative; } .oa-tl .oa-it::before { content: ''; position: absolute; left: -19px; top: 17px; width: 11px; height: 11px; border-radius: 50%; background: var(--c); } .oa-tl .oa-it.old::before { background: var(--muted); opacity: .4; }
   /* 위치 보내기 */
   .se-mw { position: relative; height: min(318px, 46vh); min-height: 190px; border-radius: 24px; overflow: hidden; background: var(--panel2); box-shadow: 0 1px 5px rgba(20,30,50,.12); } .se-map { position: absolute; inset: -44px 0 0; } /* 가운데가 보이는 칸보다 22px 위 = 핀 끝 (아래는 표지판이 덮음) */
   .se-me { position: absolute; left: 12px; top: 12px; z-index: 5; height: 34px; padding: 0 13px; border: 0; border-radius: 99px; background: rgba(21,24,29,.72); color: #fff; font: inherit; font-size: 12.5px; font-weight: 800; box-shadow: 0 1px 5px rgba(0,0,0,.25); } .se-me:disabled { pointer-events: none; } .se-me.on { background: #2f7bff; cursor: pointer; }
@@ -2460,7 +2468,7 @@
   .hj-tx small:has(.hj-then) { white-space: normal; } /* 유도선 띠 + 이어서 띠가 한 줄에 안 들어가면 다음 줄로 (잘리지 않게) */
   .hj-tx small .hj-then { display: inline-block; white-space: nowrap; margin-top: 2px; margin-right: 6px; padding: 1px 8px; border-radius: 6px; font-style: normal; font-weight: 900; color: #10263f; background: #ffd43b; vertical-align: 1px; }
   /* 알림(🚨 단속 · ⏱ 구간단속 · 🚇 터널 · ● REC): 위 안내 상자 아래 왼쪽 / 앞쪽 목록: 오른쪽 (--hjt = 안내 상자 높이) */
-  .hj-chips { position: absolute; left: 10px; top: calc(var(--hjt, 84px) + 18px + env(safe-area-inset-top)); z-index: 5; max-width: calc(54% - 16px); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
+  .hj-chips { position: absolute; left: 10px; top: calc(var(--hjt, 84px) + var(--lnh, 0px) + 18px + env(safe-area-inset-top)); z-index: 5; max-width: calc(54% - 16px); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
   .hj-chip { padding: 6px 11px; border-radius: 14px; background: rgba(16,38,63,.92); font-size: 13.5px; font-weight: 800; line-height: 1.3; word-break: keep-all; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
   .hj-chip[hidden] { display: none; }
   .hj-chip.rec { background: #e5484d; animation: hjRec 1.6s infinite; }
@@ -2539,8 +2547,12 @@
   /* 경로 앞쪽 📷 CCTV · 🍴 휴게소 · ⚡ 충전소: 왼쪽 아래 목록 + 누를 때마다 바뀌는 버튼 */
   .hj-poiw { position: absolute; left: 10px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 5; }
   /* 앞쪽 목록: 오른쪽 위, 좁은 두 줄 칸 (이름 / 거리 · 도착 시각) */
-  .hj-poi { position: absolute; right: 10px; top: calc(var(--hjt, 84px) + 18px + env(safe-area-inset-top)); z-index: 5; width: min(36%, 150px); display: flex; flex-direction: column; gap: 4px; }
+  .hj-poi { position: absolute; right: 10px; top: calc(var(--hjt, 84px) + var(--lnh, 0px) + 18px + env(safe-area-inset-top)); z-index: 5; width: min(36%, 150px); display: flex; flex-direction: column; gap: 4px; }
   .hj-poi:empty { display: none; }
+  /* (1210-382) 길게 눌러 끌어 옮김 */
+  .hj-poi, .hj-poi button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .hj-poi.drag { z-index: 9; transform: scale(1.05); touch-action: none; } .hj-poi.drag button { background: rgba(16,38,63,.88); }
+  #hjNav:has(.hj-poi.mv) .hj-chips { z-index: 6; }
   /* 세 줄 (이름 / 거리 / 도착 시각), 좁고 투명하게 */
   .hj-poi button { display: flex; flex-direction: column; align-items: stretch; gap: 0; width: 100%; padding: 4px 8px 5px; border: 0; border-radius: 11px; background: rgba(16,38,63,.58); color: #fff; font-family: inherit; font-size: 13.5px; line-height: 1.3; text-align: left; text-shadow: 0 1px 2px rgba(0,0,0,.6); cursor: pointer; -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
   .hj-poi button .l1, .hj-poi button .l2 { display: flex; align-items: center; gap: 5px; min-width: 0; }
@@ -2779,7 +2791,7 @@
   .hj-fst small { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; opacity: .85; }
   .hj-fsb button.go { background: #22b35a; }
   /* 🔀 교차로 확대 화면 (오른쪽 위) + 표지판 */
-  .hj-jv { position: absolute; right: 10px; top: calc(var(--hjt, 84px) + 18px + env(safe-area-inset-top)); z-index: 6; width: 48%; max-width: 260px; border-radius: 14px; overflow: hidden; background: #e9eef3; box-shadow: 0 4px 16px rgba(0,0,0,.4); border: 2px solid #fff; cursor: pointer; }
+  .hj-jv { position: absolute; right: 10px; top: calc(var(--hjt, 84px) + var(--lnh, 0px) + 18px + env(safe-area-inset-top)); z-index: 6; width: 48%; max-width: 260px; border-radius: 14px; overflow: hidden; background: #e9eef3; box-shadow: 0 4px 16px rgba(0,0,0,.4); border: 2px solid #fff; cursor: pointer; }
   .hj-jv[hidden] { display: none; }
   .hj-jv { transition: opacity .2s; } .hj-jv.ld { opacity: 0; transition: none; } /* 지도 다 그린 뒤 보임 (번쩍임 없이) */
   #hjNav.jv .hj-poi, #hjNav.finding .hj-jv, #hjNav.pick .hj-jv, #hjNav.ending .hj-jv, #hjNav.safe .hj-jv { display: none; }
@@ -2793,7 +2805,7 @@
   .hj-jvk { display: none; width: 100%; height: auto; background: #1b2633; }
   .hj-jv.kn .hj-jvk { display: block; }
   /* (1210-307) 카카오 그림 창: 방면 표지판은 위 안내 칸에 있으니 빼고, 카카오처럼 정사각형으로 늘려서 · 폭은 카카오(약 66%)와 전(48%)의 중간 */
-  .hj-jv.kn { width: 57%; max-width: 300px; }
+  .hj-jv.kn { width: 57%; max-width: var(--jvw, 300px); }
   .hj-jv.kn .hj-sign { display: none; }
   .hj-jv.kn .hj-jvk { aspect-ratio: 1 / 1; object-fit: fill; }
   /* 갈림길·버스 알림 칸은 그림 창 왼쪽에서 끝나게 (밑으로 들어가 글이 가려지던 것) */
@@ -2833,6 +2845,8 @@
   .hj-kkr svg path[style*="stroke-width: 4px"] { stroke-width: calc(4px * var(--hjks, 1)) !important; }
   .hj-kkr svg path[style*="stroke-width: 5.5px"] { stroke-width: calc(5.5px * var(--hjks, 1)) !important; }
   .hj-kkr svg path[style*="stroke-width: 3.5px"] { stroke-width: calc(3.5px * var(--hjks, 1)) !important; }
+  .hj-kkr svg path[style*="stroke-width: 13.5px"] { stroke-width: calc(13.5px * var(--hjks, 1)) !important; } /* (1210-384) 어린이보호구역 */
+  .hj-kkr svg path[style*="stroke-width: 5.25px"] { stroke-width: calc(5.25px * var(--hjks, 1)) !important; } /* 유도선 색 (흰 테두리가 덮이던 것) */
   .hj-kkr svg path[style*="stroke-width: 2px"] { stroke-width: calc(2px * var(--hjks, 1)) !important; }
   /* 🛰 스카이뷰: 위 안내창이 위성사진 위에 비쳐 겹치면 헷갈려서 → 화면 맨 위에 꽉 붙은 불투명 띠 (사진은 그 아래부터 보임) · 가로는 자리 그대로 투명만 없앰 (아래 가로 화면 칸) */
   #hjNav.sky .hj-top { left: 0; right: 0; top: 0; border-radius: 0; padding-top: calc(10px + env(safe-area-inset-top)); background: #10263f; box-shadow: 0 2px 10px rgba(0,0,0,.45); }
@@ -3118,6 +3132,13 @@
   .hj-ln.dn .hj-hp img, .hj-ln.rt .hj-hp img { height: 46px; max-width: 210px; object-fit: contain; }
   .hj-ln.dn .hj-lnd, .hj-ln.rt .hj-lnd { font-size: 15px; }
   .hj-ln.dn { opacity: .85; } .hj-ln.dn .hj-lni { background: rgba(0,0,0,.4); }
+  /* (1210-384) 도로 모양 차로 그림: 자리와 크기는 app.js hjRlPaint · --lnh = 그 아래 것들을 내리는 높이 · --jvw = 확대 그림 너비 */
+  .hj-rl { position: absolute; z-index: 5; pointer-events: none; }
+  .hj-rl[hidden], #hjNav.pick .hj-rl, #hjNav.finding .hj-rl, #hjNav.ending .hj-rl, #hjNav.safe .hj-rl { display: none; }
+  .hj-rl canvas { display: block; border-radius: 4px; box-shadow: 0 3px 10px rgba(0,0,0,.5); }
+  .hj-rl b { position: absolute; left: 50%; bottom: -11px; transform: translateX(-50%); padding: 1px 10px; border-radius: 10px; background: #fff; color: #10263f; font-size: 14px; font-weight: 900; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+  .hj-rl b[hidden] { display: none; }
+  #hjNav.rl .hj-poi:not(.mv) { max-height: var(--pomh, none) !important; }
   /* 세로: 차로 그림을 차 바로 아래 가운데에 맞춤 → 거리 글자는 그림 왼쪽 바깥에 따로 (글자 너비만큼 그림이 밀리지 않게) */
   .hj-ln.dn .hj-lnw { position: relative; }
   .hj-ln.dn .hj-lnd { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); margin-right: 6px; white-space: nowrap; }
@@ -4035,6 +4056,8 @@
   <p style="margin:4px 0 0 64px;font-size:12px">켬: 안내 중 경로선의 막히는 구간을 카카오내비 막힘 색(서행 노랑 · 지체 주황 · 정체 빨강)으로 칠해요 · 끔: 파란색 한 가지</p>
   <div class="navrow"><span style="white-space:nowrap">지도 프레임</span><div class="seg" id="hjFpsSeg"><button data-hjfps="auto">자동</button><button data-hjfps="30">30</button><button data-hjfps="20">20</button><button data-hjfps="max" style="line-height:1.2">제한<br>없음</button></div></div>
   <p style="margin:4px 0 0 64px;font-size:12px">안내 중 지도를 1초에 몇 번 그릴지. 적게 그릴수록 휴대폰이 덜 뜨겁고 배터리가 오래 가요 · 자동: 달릴 땐 부드럽게, 멈추면 줄이고, 휴대폰이 뜨거워지면 30 → 20 (뜨거움 알림은 앱 3.2부터) · 20은 지도가 돌 때 조금 끊겨 보여요</p>
+  <div class="navrow"><span style="white-space:nowrap">앞쪽 목록</span><div class="seg"><button type="button" id="hjPoiHome">처음 자리로</button></div></div>
+  <p style="margin:4px 0 0 64px;font-size:12px">안내 중 CCTV · 휴게소 · 충전소 목록을 길게 누르면 살짝 커지고, 그대로 끌면 옮겨져요. 세로와 가로 자리를 따로 기억해요.</p>
   <p style="margin-top:8px;font-size:12px">목소리: <b>기본 (카카오)</b>는 길안내를 카카오내비 목소리로 해요. 휴대폰에 깔린 목소리(삼성 · 구글 등)를 고르면 길안내 · 단속카메라 · 주의 구간 말과 빙구네비 말을 모두 그 목소리로 읽고, 고를 때 바로 들려줘요. 말하는 때와 횟수는 카카오내비 그대로이고, 하이패스 차로 안내나 알림음처럼 문장으로 만들 수 없는 안내는 카카오 목소리로 나와요(빙구네비 앱 3.1부터). 길안내 · 단속카메라 · 어린이 보호구역 같은 주의 구간 · 갈림길 확대 그림 · 통행료 · 경로 다시 찾기는 모두 <b>카카오내비</b>가 해요(빙구네비 앱에서만, 크롬에서는 길안내가 안 돼요). 크기는 길안내(카카오 목소리는 빙구네비 앱 5.9부터)와 날씨 브리핑, 🎤 대답, "빠른 길로 바꿀까요?" 같은 말에 모두 쓰이고, 안내 화면 오른쪽 스피커 버튼의 음량 막대와 같은 값이에요. 휴대폰 전체 볼륨은 바뀌지 않아요. 빠른 길: 5분마다 티맵·네이버 길을 보고, 카카오내비로 그 길을 따라갈 때 5분 넘게 · 남은 시간의 5% 넘게 빠르면 알려요(카카오 자기 길의 더 빠른 길은 카카오내비가 알아서 바꿔요). 물어보기는 [바꾸기] [그대로]로 묻고, 자동은 바로 바꾸고 10초 동안 [되돌리기]를 보여 줘요. 요금 안 늘면 자동은 통행료가 같거나 줄 때만 자동, 늘면 물어봐요.</p>
   </div>
   <h3>🎥 블박</h3>
@@ -4313,6 +4336,6 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-381" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-384" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 </body>
 </html>
