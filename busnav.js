@@ -141,7 +141,7 @@
     const g = S.legs[i];
     if (!g) { fin(); return; }
     S.i = i; S.ph = g.k === 'walk' ? 'walk' : 'wait'; S.legT = Date.now(); S.ban = null; S.slow = 0; S.fast = 0; S.miss = false; S.ask = null;
-    Object.assign(g, { sw: null, swH: null, swT: 0, atT: 0, ow: 0, noAsk: false, prog: 0, lo: null, dn: false, near: 1e9, onAt: 0, said: {}, exA: 0, outd: 0 });
+    Object.assign(g, { sw: null, swH: null, swT: 0, atT: 0, ow: 0, noAsk: false, prog: 0, lo: null, dn: false, near: 1e9, onAt: 0, said: {}, exA: 0, outd: 0, nt: 0, ntk: '', skip: 0, wt: Date.now(), auto: 0, nb: 0 });
     U.follow = true;
     if (g.k === 'walk') { g.rt = null; g.arr = false; loadWalk(g); if (S.pos && dist(S.pos, g.to) < 15) { arrive(); return; } }
     else { arrivals(true); if (!first) sayBoard(g); }
@@ -156,8 +156,26 @@
   const ARR = 10; // 도착 몇 m 앞에서 끝낼지
   function sayBoard(g) { S.hold = Date.now() + 6000; alertBig(`${nmSay(g)} 타세요`, `${g.board.q}${g.board.no ? ` (${g.board.no})` : ''} 도착`, `${stnTx(g.board)}에 도착했어요. ${rideTx(g)}`, 1); }
   function arrive() { const g = cur(); if (!g) return; g.dn = true; if (S.i >= S.legs.length - 1) fin(); else go(S.i + 1); }
-  function board() { const g = cur(); if (!g || g.k !== 'ride' || S.ph === 'on') return; S.ph = 'on'; g.onAt = Date.now(); g.lp = g.prog = 0; g.lt = Date.now(); g.leftMin = kit().taRide(g.s); S.slow = 0; S.legT = Date.now(); U.follow = true; swGo(g); const n = g.stops.length - 1;
-    alertBig(`${g.off.q}에서 내려요`, `${n}개 ${unit(g)} · ${minTxt(g.leftMin)}`, `${g.off.q}까지 ${n}${g.t === 1 ? '개 역' : '개 정류장'}이에요`, 0); gpsRate(); save(); drawMap(); paint(); scrollCur(); }
+  function board(at0) { const g = cur(); if (!g || g.k !== 'ride' || S.ph === 'on') return; S.ph = 'on'; g.auto = at0 ? Date.now() : 0; g.nb = 0; g.onAt = g.lt = at0 || Date.now(); g.lp = g.prog = 0; g.leftMin = kit().taRide(g.s); S.slow = 0; S.legT = Date.now(); U.follow = true; swGo(g); const n = g.stops.length - 1;
+    if (at0) alertBig(`${g.off.q}에서 내려요`, '열차 시각이 지나서 탄 것으로 했어요', `열차 시각이 지나서 탄 것으로 안내할게요. ${g.off.q}까지 ${n}개 역이에요. 아직 안 타셨으면 화면에서 눌러 주세요`, 1);
+    else alertBig(`${g.off.q}에서 내려요`, `${n}개 ${unit(g)} · ${minTxt(g.leftMin)}`, `${g.off.q}까지 ${n}${g.t === 1 ? '개 역' : '개 정류장'}이에요`, 0); gpsRate(); save(); drawMap(); paint(); scrollCur(); }
+  // [아직 안 탔어요] · 앞 단계로: 타기 전으로 되돌리고 그다음 열차부터 다시 기다림
+  function unboard(v) { const g = cur(); if (!g || g.k !== 'ride' || S.ph !== 'on') return; S.ph = 'wait'; S.pre = false; S.ban = null; S.slow = S.fast = 0;
+    Object.assign(g, { skip: g.auto ? g.nt + 60000 : Date.now(), nt: 0, ntk: '', auto: 0, nb: 0, prog: 0, lp: 0, onAt: 0, est: false, snap: null, said: {}, near: 1e9, leftN: null, leftMin: null });
+    U.follow = true; arrivals(true); if (v) alertBig(`${nmSay(g)} 타세요`, '다음 열차를 기다릴게요', '다음 열차를 기다릴게요', 0); gpsRate(); save(); drawMap(); paint(); scrollCur(); }
+  // 땅속이라 위치가 없을 때 지하철 타기: 내가 탈 수 있는 첫 열차의 시각(실시간 · 시간표)을 따라가다가 그 시각이 지나면 탄 것으로 봄
+  function trainTk(g) {
+    if (g.t !== 1 || !kit().taOk(g.s)) return false; const now = Date.now(), pv = S.legs[S.i - 1];
+    const need = !pv ? 20000 : pv.xf ? Math.max(45000, (pv.min || 0) * 42000) : pv.k === 'ride' ? 45000 : 90000; // 승강장까지 걷는 시간: 그전에 떠나는 열차는 못 탐
+    const a = shows(g).find(x => x.k !== 'est' && x.t >= Math.max(g.wt + need, g.skip));
+    if (a && (!g.nt || now < g.nt - 120000 || (g.ntk === 'tt' && a.k === 'real' && now < g.nt) || Math.abs(a.t - g.nt) < 90000)) { g.nt = a.t; g.ntk = a.k; }
+    if (!g.nt || now < g.nt + 40000) return false;
+    const d = S.pos ? dist(S.pos, { lat: g.board.slat, lng: g.board.slng }) : 0;
+    const far = S.pos && d > 500 && S.posT > g.wt - 60000, miss = () => { g.skip = g.nt + 60000; g.nt = 0; return false; };
+    if (gpsOk()) return now > g.nt + 70000 && (far || S.v < 2) ? miss() : false; // 위치가 아직 역에 멈춰 있으면 그 열차는 안 탄 것 → 다음 열차
+    if (S.pos && now - S.posT < 30000) return false; if (far || (S.pos && S.posT > g.nt + 60000)) return miss(); // 역에서 멀리 있었거나 열차가 떠난 뒤에도 역에 있었으면 안 탄 것
+    board(g.nt + 30000); return true;
+  }
   // 내리는 곳 10m 앞: 이 구간을 끝내고 바로 다음 안내로
   function alight() {
     const g = cur(); if (!g || g.k !== 'ride') return; g.dn = true; S.aliT = Date.now(); S.aliP = { lat: g.off.slat, lng: g.off.slng };
@@ -176,7 +194,7 @@
     paint(); band(); relist(true); if (U.map && U.shown) drawMap(); else rotSync();
   }
   function back1() { // 앞 단계로 (너무 일찍 넘어갔을 때)
-    if (!S) return; let i = S.i - 1; if (S.ph === 'on') { S.ph = 'wait'; arrivals(true); paint(); return; }
+    if (!S) return; let i = S.i - 1; if (S.ph === 'on') { unboard(); return; }
     while (i > 0 && S.legs[i].xf) i--; if (i < 0) return;
     const on = S.legs[i].k === 'ride'; S.fin = false; S.legs.forEach((g, n) => { if (n >= i) g.dn = false; }); go(i, true); if (on) { S.ph = 'on'; cur().onAt = Date.now(); cur().lt = Date.now(); } paint();
   }
@@ -294,6 +312,7 @@
     g.left = S.pos ? dist(S.pos, { lat: g.board.slat, lng: g.board.slng }) : 0; swLog(g);
     if (fr && g.left < 60) g.atT = Date.now();
     if (fr && fastOn(g)) { board(); cur().prog = S.fq; return; }
+    if (trainTk(g)) return;
     if (fr && g.t === 2 && g.atT && gpsOk()) { if (S.v > 5 && g.left > 250 && proj(g.line, S.pos).off > 120) g.ow = (g.ow || 0) + 1; else if (S.v < 2) g.ow = 0; if (g.ow >= 5) swGo(g, true); } // 기다리다가 다른 쪽으로 차를 타고 감
     swTick(g);
     const a = first(g); if (a && a.k === 'real') { const m = (a.t - Date.now()) / 60000, key = Math.round(a.t / 300000); if (m <= 1.6 && m > -1 && !g.said['c' + key] && !g.said['c' + (key - 1)] && !g.said['c' + (key + 1)]) { g.said['c' + key] = 1; const n = g.t === 2 ? (/\d$/.test(a.no || '') ? a.no + '번' : a.no || nmSay(g)) : '열차'; alertBig(`${n} 곧 도착`, g.t === 2 ? '앞문으로 탈 준비를 하세요' : `${g.board.q} ${nmSay(g)}`, `${josa(n, '이', '가')} 곧 도착해요`, 1); } }
@@ -305,11 +324,15 @@
     if (gps) { g.prog = Math.max(g.prog - 30, q.s); g.lp = g.prog; g.lt = now; g.snap = q.off < 60 ? q : null; g.est = false; }
     else if (g.t !== 2) { g.prog = Math.max(g.prog, Math.min(L.len, (g.lp || 0) + (now - (g.lt || g.onAt)) / 1000 * spd)); g.snap = null; g.est = true; } // 지하(위치 없음): 걸리는 시간으로
     else g.snap = null;
+    if (g.auto && ok && fr) { // 저절로 탄 것으로 한 뒤 위치가 다시 잡힘: 길을 따라 달리면 맞음 · 아직 역에 멈춰 있으면 안 탄 것
+      if (gps && q.s > 300 && S.v > 4) g.auto = 0;
+      else if (dist(p, { lat: g.board.slat, lng: g.board.slng }) < 200 && S.v < 1.5 && now - g.onAt > 60000) { if (++g.nb >= 3) { unboard(true); return; } } else g.nb = 0;
+    }
     const end = { lat: g.off.slat, lng: g.off.slng }, d = ok ? dist(p, end) : 1e9; g.near = Math.min(g.near, d);
     let nx = g.at.findIndex((s, i) => i > 0 && s > g.prog + 25); if (nx < 0) nx = last; g.nxI = nx; g.leftN = last - nx + 1;
     g.leftMin = Math.max(0.3, kit().taRide(g.s) * (1 - g.prog / Math.max(1, L.len)));
     if (g.leftN <= 1 && d > 900 && !gps && g.t === 2) g.leftN = 2;
-    const gap = L.len - g.at[last - 1], V = g.said, u = unit(g), one = last <= 1 ? g.prog > 40 || now - g.onAt > 8000 : g.prog >= g.at[last - 1] - (g.t === 1 ? gap * 0.12 : 5);
+    const gap = L.len - g.at[last - 1], V = g.said, u = unit(g), one = g.auto && now - g.auto < 12000 ? false : last <= 1 ? g.prog > 40 || now - g.onAt > 8000 : g.prog >= g.at[last - 1] - (g.t === 1 ? gap * 0.12 : 5);
     const by = !gps && g.t === 2 && ok; // 노선을 벗어나 달리는 버스: 내릴 곳까지 직선 거리로
     if (!V.a1 && (by ? d < 700 : one)) { V.a1 = now; S.pre = true; alertBig(`다음 ${u}에서 내리세요`, g.off.q, `다음 ${u}에서 내리세요. ${josa(g.off.q, '이에요', '예요')}`, 2); preNext(); }
     else if (V.a1 && !V.a2 && now - V.a1 > 5000 && (by ? d < 200 : g.prog >= L.len - (g.t === 1 ? Math.min(gap * 0.4, 900) : 150))) { V.a2 = now; alertBig(`이번 ${u}에서 내리세요`, g.off.q + (g.door ? ` · 내리는 문 ${g.door}` : ''), `이번 ${u}에서 내리세요. ${g.off.q}${g.door ? `, 내리는 문은 ${g.door}이에요` : ''}`, 2); }
@@ -372,14 +395,14 @@
     return [`${g.off.q}에서 내리기`, g.leftN != null ? `${g.leftN}개 ${unit(g)} 남음 · ${minTxt(g.leftMin || g.min)}` : `${minTxt(g.min)}`];
   }
   // ---------- 저장 · 이어 가기 (앱이 화면을 다시 불러온 경우) ----------
-  function save() { if (!S || S.fin) return; S.savT = Date.now(); const g = cur(); lset('bn.res', JSON.stringify({ at: Date.now(), p: S.p, a: S.a, b: S.b, i: S.i, ph: S.ph, w: S.walk, pr: g.prog || 0, on: g.onAt || 0 })); }
+  function save() { if (!S || S.fin) return; S.savT = Date.now(); const g = cur(); lset('bn.res', JSON.stringify({ at: Date.now(), p: S.p, a: S.a, b: S.b, i: S.i, ph: S.ph, w: S.walk, pr: g.prog || 0, on: g.onAt || 0, au: g.auto || 0, nt: g.nt || 0 })); }
   function resume() {
     if (S || !kit()) return; let o; try { o = JSON.parse(ls('bn.res', 'null')); } catch {} lset('bn.res', null);
     if (!o || !o.b || !(Date.now() - o.at < 600000) || kit().hjOn()) return;
     if (o.w) return;
     S = { p: o.p, a: o.a, b: o.b, legs: [], i: 0, ph: 'walk', walk: false, sig: kit().sig(o.p), pos: null, v: 0, posT: 0, t0: Date.now(), said: {}, op: new Set(), ban: null, fin: false, vo: ls('bn.vo', '1') === '1' };
     try { S.legs = mkLegs(o.p, o.a, o.b); for (let n = 0; n < o.i; n++) S.legs[n].dn = true; go(o.i, true); } catch { S = null; return; }
-    if (o.ph === 'on' && cur().k === 'ride') { S.ph = 'on'; Object.assign(cur(), { onAt: o.on || Date.now(), prog: o.pr, lp: o.pr, lt: o.at }); }
+    if (o.ph === 'on' && cur().k === 'ride') { S.ph = 'on'; Object.assign(cur(), { onAt: o.on || Date.now(), prog: o.pr, lp: o.pr, lt: o.at, auto: o.au || 0, nt: o.nt || 0 }); }
     gpsOn(); lanes(); doors(); band(); kit().histSync();
   }
   // =====================================================================
@@ -510,7 +533,7 @@
     if (S.fin) { h = bn('도착했어요', esc(S.b.q), '<button type="button" data-bn="fin">끝내기</button>', IC.flag); c = 'ok'; }
     else if (S.miss) { h = bn(S.rf ? '다시 찾는 중…' : '내릴 곳을 지났어요', '여기서부터 이어서 안내해요', S.rf ? '' : '<button type="button" data-bn="refind">다시 찾기</button>'); c = 'al'; }
     else if (S.ask && !(al && al.lv > 1)) { const q = S.ask; h = bn(q.off ? '다른 길로 가고 있어요' : `${esc(noSay(q.no))} 타셨나요?`, q.off ? '다른 버스를 타셨나요?' : q.same ? '맞으면 바꿔서 안내해요' : `${esc(g.off.q)}에는 안 가는 버스예요`, `<div class="yn"><button type="button" data-bn="askn">아니요</button><button type="button" class="y" data-bn="asky">${q.same ? '맞아요' : '다시 찾기'}</button></div>`); c = 'ask'; }
-    else if (al) { h = bn(esc(al.t), esc(al.s || '')); c = al.lv > 1 ? 'al' : al.lv ? 'ok' : ''; }
+    else if (al) { h = bn(esc(al.t), esc(al.s || ''), w === 'on' && g.auto && al.lv < 2 ? NOT : ''); c = al.lv > 1 ? 'al' : al.lv ? 'ok' : ''; }
     else if (g.k === 'walk') {
       const r = g.rt, kb = pOut(g) ? ['나가는 곳', exN(g.from.ex) + '번'] : g.to.ex ? ['들어가는 곳', exN(g.to.ex) + '번'] : g.to.no ? ['정류장', g.to.no] : null, pl = kb ? `<em class="bn-kn"><i>${kb[0]}</i>${esc(kb[1])}</em>` : '';
       if (pOut(g) && !g.far) h = bn(`${esc(exN(g.from.ex))}번 출구로 나가세요`, `${g.to.dest ? esc(g.to.q) : esc(stnTx(g.to))}까지 ${mTxt(g.left != null ? g.left : g.m || 0)}`, pl);
@@ -521,11 +544,12 @@
       else if (g.nx && g.nx.g !== '도착') h = bn(`${mTxt(g.nx.m)} 앞 ${esc(g.nx.g)}`, `${esc(g.to.q)}까지 ${mTxt(g.left)} · ${minTxt(g.left / pace(g))} 남음`, pl);
       else h = bn(`${mTxt(g.left || 0)} 앞 ${g.to.dest ? '도착지' : esc(g.to.q)}`, `${minTxt((g.left || 0) / pace(g))} 남음 · 거의 다 왔어요`, pl);
     } else if (w === 'wait') { const a = first(g); h = bn(`${esc(nmSay(g))} 타세요`, a ? `${a.t - Date.now() < 60000 ? '곧 도착' : (a.k === 'est' || a.k === 'pos' ? '약 ' : '') + kit().taMin(a.t) + ' 뒤 도착'}${a.left ? ` · ${a.left}${unit(g)} 전` : ''}` : kit().taOk(g.s) ? '도착 정보 받는 중…' : esc(g.board.q), '<button type="button" data-bn="on">탔어요</button>'); }
-    else h = bn(`${g.leftN || g.stops.length - 1}개 ${unit(g)} 남음 · ${minTxt(g.leftMin || g.min)}`, `${esc(g.off.q)}에서 내려요${g.est ? ' · 시간으로 어림' : ''}`, '<button type="button" data-bn="offb">내렸어요</button>');
+    else h = bn(`${g.leftN || g.stops.length - 1}개 ${unit(g)} 남음 · ${minTxt(g.leftMin || g.min)}`, `${esc(g.off.q)}에서 내려요${g.est ? ' · 시간으로 어림' : ''}`, g.auto && Date.now() - g.auto < 120000 ? NOT : '<button type="button" data-bn="offb">내렸어요</button>');
     B.className = 'bn-ban ' + c; set(B, h);
     rowsPaint(); foot();
     U.q('.bn-rf').hidden = S.fin || !S.legs.some((x, i) => x.k === 'ride' && i >= S.i); cdPaint();
   }
+  const NOT = '<button type="button" data-bn="nob">아직<br>안 탔어요</button>';
   function cdPaint() { const b = U.q('.bn-rf b'); if (b) b.textContent = S && S.ph === 'wait' ? Math.max(0, U.cd) : ''; if (U.as) { const x = U.as.querySelector('.bn-rf b'); if (x) x.textContent = U.ac; } }
   const rvB = (p, q) => p && (p.slat || p.lat) ? `<button type="button" class="bn-rv" data-bn="rv" data-a="${p.slat || p.lat}" data-o="${p.slng || p.lng}" data-q="${esc(q || p.q)}" aria-label="로드뷰">${IC.rv}</button>` : '';
   const kn = (v, i, c) => `<em class="bn-kn${c || ''}">${i ? `<i>${i}</i>` : ''}${esc(v)}</em>`; // 노란 번호판: 정류장 번호 · 출구
@@ -568,7 +592,7 @@
       const key = 'r' + i, op = S.op.has(key), lf = on ? g.leftMin || g.min : k.taRide(s), nx = g.nxI || 1;
       O.push({ key, cur: on, h: `<div class="bn-r rd${on ? ' cur' : ''}${pst}" style="${st}">${on ? `<span class="bn-cp ct">${minTxt(lf)}</span>` : ''}<div class="in">${on ? `<div class="bn-h"><b>${tag}${esc(g.off.q)}까지</b>${rvB(g.off)}</div><div class="bn-lf"><b>${g.leftN || n}개 ${unit(g)}</b> 남음 <span>${minTxt(lf)}</span></div>` : ''}<button type="button" class="bn-mv${op ? ' op' : ''}" data-bn="op" data-k="${key}">${on ? `남은 ${unit(g)} 보기` : `${n}개 ${unit(g)} 이동`} ${IC.dn}</button>`
         + (op ? `<ol class="bn-ls">${g.stops.map((x, m) => m === 0 || m === n || (on && m < nx) ? '' : `<li class="${on && m < nx ? 'p' : on && m === nx ? 'n' : ''}">${esc(sub ? k.stnName(x.n) : x.n)}${x.no && !sub ? ` <small>(${esc(x.no)})</small>` : ''}${on && m === nx ? ' <small>다음</small>' : ''}</li>`).join('')}</ol>` : on && g.stops[nx] ? `<div class="bn-s">다음 ${unit(g)}: <b>${esc(sub ? k.stnName(g.stops[nx].n) : g.stops[nx].n)}</b></div>` : '')
-        + (on ? `<div class="bn-bs">${sub && smOk(b) ? smBtn(i, '노선도') : ''}<button type="button" class="p" data-bn="offb">내렸어요</button></div>` : '') + '</div></div>' });
+        + (on ? `<div class="bn-bs">${sub && smOk(b) ? smBtn(i, '노선도') : ''}${g.auto && (!g.said.a1 || Date.now() - g.auto < 120000) ? '<button type="button" data-bn="nob">아직 안 탔어요</button>' : ''}<button type="button" class="p" data-bn="offb">내렸어요</button></div>` : '') + '</div></div>' });
       pc = g.color; const nl = S.legs[i + 1]; if (!nl) { O.push({ key: 'e' + i, h: `<div class="bn-r st en up" style="${st}--pc:${g.color}"><span class="nd">${IC.walk}</span><div class="in"><div class="bn-h"><b>${esc(g.off.q)}${g.off.no ? ` <small>(${esc(g.off.no)})</small>` : ''} 하차</b>${rvB(g.off)}</div>${g.door ? `<div class="bn-s"><b>내리는 문: ${g.door}</b></div>` : ''}</div></div>` }); pc = ''; }
     });
     O.push({ key: 'z', h: `<div class="bn-r en${S.fin ? ' cur' : ''}" style="--c:#e5484d"><span class="nd c">${IC.flag}</span><div class="in"><div class="bn-h"><b>${esc(S.b.q)} 도착</b>${rvB(S.b)}</div>${S.fin ? '<div class="bn-bs"><button type="button" class="p" data-bn="fin">끝내기</button></div>' : ''}</div></div>` });
@@ -611,7 +635,7 @@
     if (a === 'bk') back(); else if (a === 'end') { const s0 = S; if (S.walk || S.fin) endAll(); else yn('안내를 끝낼까요?', { yes: '끝내기', no: '계속 안내' }).then(y => { if (y && S === s0) endAll(); }); } else if (a === 'fin') endAll();
     else if (a === 'map') { U.cl = !U.cl; mapH(true); } else if (a === 'vo') volOpen(); else if (a === 'volm') { muteSet(S.vo); volKeep(); }
     else if (a === 'up') { U.up = !U.up; lset('bn.up', U.up ? '1' : '0'); U.follow = true; U.cK = ''; nbClear(); nbShow(); rotSync(); cam(); kit().toast(U.up ? '진행 방향이 위로' : '북쪽이 위로'); } else if (a === 'zi' || a === 'zo') { if (U.map) { U.map.setZoom(U.map.getZoom() + (a === 'zi' ? 1 : -1)); U.cK = ''; } } else if (a === 'look') { if (!U.mb) { U.look = U.look === 'map' ? 'vw' : 'map'; lset('bn.look', U.look); nbClear(); mapKill(); rotSync(); mapOn(); } } else if (a === 'nb') nbRun(b.dataset.c); else if (a === 'nbx') { if (U.nb) nbRun(U.nb.c); else { U.nf = !U.nf; lset('bn.nbf', U.nf ? '1' : null); nbShow(); } } else if (a === 'ncx') U.q('.bn-nc').hidden = true;
-    else if (a === 'loc') { U.follow = true; U.fk = U.cK = ''; nbClear(); nbShow(); cam(); } else if (a === 'on') board(); else if (a === 'offb') alight(); else if (a === 'arr') arrive(); else if (a === 'refind') refind(); else if (a === 'asky') askDo(true); else if (a === 'askn') askDo(false);
+    else if (a === 'loc') { U.follow = true; U.fk = U.cK = ''; nbClear(); nbShow(); cam(); } else if (a === 'on') board(); else if (a === 'nob') unboard(true); else if (a === 'offb') alight(); else if (a === 'arr') arrive(); else if (a === 'refind') refind(); else if (a === 'asky') askDo(true); else if (a === 'askn') askDo(false);
     else if (a === 'here') { const c = cur(); c.from = null; loadWalk(c); paint(); }
     else if (a === 'op') { const q = b.dataset.k; if (S.op.has(q)) S.op.delete(q); else S.op.add(q); paint(); }
     else if (a === 'rv') k.rview({ q: b.dataset.q, lat: +b.dataset.a, lng: +b.dataset.o });
