@@ -479,7 +479,7 @@
     const key = h.length + T + Q; if (b.dataset.k === key) return; b.dataset.k = key; b.querySelector('i').innerHTML = h; b.querySelector('b').textContent = T; b.querySelector('small').textContent = Q;
   }
   // 경로 목록의 [계속 안내] 카드 글자를 새로
-  function relist(f) { const [t, s] = status(), k = S ? t : ''; if ((f || U.lk !== k) && window.MapView && MapView.routePaint && !U.shown) { U.lk = k; MapView.routePaint(); } else U.lk = k; }
+  function relist(f) { const [t, s] = status(), k = S ? t : ''; if (kit() && kit().ordSync && !U.shown) kit().ordSync(f); if ((f || U.lk !== k) && window.MapView && MapView.routePaint && !U.shown) { U.lk = k; MapView.routePaint(); } else U.lk = k; }
 
   // ---------- 그리기: 위 · 배너 · 단계 목록 · 아래 막대 ----------
   const set = (n, h) => { if (n && n._h !== h) { n._h = h; n.innerHTML = h; } };

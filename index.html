@@ -3375,6 +3375,8 @@
   .ord-alt .up { color: var(--bad); font-weight: 700; } .ord-alt .dn { color: var(--good, #2fbf71); font-weight: 700; }
   .ord-sort { display: flex; gap: 4px; margin-bottom: 6px; }
   .ord-sort button { flex: 1; padding: 6px 2px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .ord-gap .bl-card { margin-top: 8px; } .ord-gap .bl-hd .r1 b { font-size: 21px; } .ord-gap .bl-card .bl-hd { padding: 11px 12px 10px; } .ord-gap .bl-go { padding: 4px 10px 11px; } .ord-gap .bl-go button { height: 46px; font-size: 16px; } .ord-gap .bl-card .ord-rt { padding: 0 10px 4px; } .ord-gap .ord-links .ord-ask { margin-bottom: 6px; }
+  .bl-sv { display: flex; align-items: center; gap: 8px; margin-top: 8px; } .bl-sv small { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); line-height: 1.35; } .bl-sv .btn { flex: none; }
   .ord-sort button.on { background: var(--text); border-color: var(--text); color: var(--bg); }
   /* 맨 위 메뉴 묶음 안쪽 전환: 휴게소 [휴게소|충전소], 도로 [정체|사고] (맨 위 줄과 함께 내려도 붙어 있음) */
   .subseg { display: flex; gap: 3px; margin: 0 12px 8px; padding: 3px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); }
@@ -4102,7 +4104,7 @@
   <p style="margin-top:4px;font-size:12px">즐겨찾기(네비·CCTV·날씨·충전소·휴게소), 최근 검색, 집·차 정보, 오더, 메모와 메모 알람, 알람 소리, 오더알림 설정, 로또·연금복권 내 번호, 전광판, 네비·음성·지도·블박 설정을 파일 하나(빙구네비-설정-날짜.txt)로 만들어요. <b>보내기</b>는 카톡 '나에게'나 구글 드라이브로, <b>폰에 저장</b>은 다운로드 폴더에 넣어요. 폰을 바꾸거나 크롬 기록을 지웠을 때 <b>불러오기</b>로 그 파일을 고르면, 무엇이 들었는지 먼저 보여 주고 확인하면 그대로 되살린 뒤 앱을 새로 열어요. CCTV·충전소 목록 같은 임시 자료와 블박 영상은 들어가지 않아요. 앱을 지우고 다시 깔았다면 오더알림 토큰은 새로 나오고, OCR 비밀번호는 다시 넣어야 해요.</p>
   <h3>버스 · 지하철 안내 시험</h3>
   <div class="tools"><button type="button" class="btn small" id="bnTest">시험용 광주 경로 시작</button></div>
-  <p style="margin-top:8px;font-size:12px">광주 상공회의소 → 기독병원입구역을 걷기 · 지하철(양동시장역 → 금남로5가역) · 07번 버스 · 걷기로 안내해요. 앱에 넣어 둔 경로라 하루 30번인 대중교통 조회를 쓰지 않아요. 버스 도착 시간은 실제 시간이에요.</p>
+  <p style="margin-top:8px;font-size:12px">더퍼스트데시앙아파트(광주 남구 덕림중앙3길 8) → 광주기독병원(광주 남구 양림로 37)을 걷기 · 지하철(양동시장역 → 금남로5가역) · 07번 버스 · 걷기로 안내해요. 앱에 넣어 둔 경로라 하루 30번인 대중교통 조회를 쓰지 않아요. 버스 도착 시간은 실제 시간이에요.</p>
   <h3>🔧 관리</h3>
   <pre id="logPeek"></pre>
   <div class="tools">
@@ -4358,8 +4360,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-389" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-391" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-389" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-391" charset="utf-8" defer></script>
 </body>
 </html>

@@ -3955,7 +3955,7 @@
     if (s) { const b = rt.bus; if (b && b.st === 'ok') { if (s.dataset.ksort) { b.so = s.dataset.ksort; b.op = null; b.sel = null; } else b.open = !b.open; rtPaint(); if (!rt.full) rtDraw(true); } return true; }
     const bl = e.target.closest('[data-bl]'); // (1210-386) 경로 카드: 펼치기 · 바로안내 시작 · 계속 안내 · 안내 종료
     if (bl) { const b = rt.bus; if (b && b.st === 'ok' && navKit.busAct(bl.dataset.bl, b, +bl.dataset.i, rt.a, rt.b)) { rtPaint(); if (!rt.full) rtDraw(true); } return true; }
-    const kr = e.target.closest('[data-pcb="kre"]'); if (kr) { rt.bus = null; rtLoad('bus'); return true; } // 🚏 운행 종료 → 경로 다시 찾기
+    const kr = e.target.closest('[data-pcb="kre"]'); if (kr) { rt.busF = true; rt.bus = null; rtLoad('bus'); return true; } // 🚏 운행 종료 → 경로 다시 찾기
     const m = e.target.closest('[data-rm]'); if (m) { try { localStorage.setItem('mv.rtMode', m.dataset.rm); } catch {} rt.mode0 = m.dataset.rm; if (m.dataset.rm !== rt.mode) rtMode(m.dataset.rm); return true; }
     const tp = e.target.closest('[data-rtp]'); if (tp) { if (!tp.disabled) rtTpStep(tp.dataset.rtp); return true; }
     if (e.target.closest('.rt-tp')) return true; // 창 빈 곳

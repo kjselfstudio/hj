@@ -9278,7 +9278,7 @@
           }
           // 새로 받는 동안 예전 시간은 그대로 보여 줌 (prev)
           const rec = { st: 'load', t: Date.now(), prev: old && old.data && old.st === 'ok' ? { data: old.data, t: old.t } : null }; ord.legs.set(k, rec);
-          jobs.push((L.kind === 'car' ? ordCarTop(L.a, L.b, L.dep) : ordBus(L.a, L.b))
+          jobs.push((L.kind === 'car' ? ordCarTop(L.a, L.b, L.dep) : ordBus(L.a, L.b, !!(ord.busF && ord.busF.delete(k))))
             .then(d => { rec.st = d.nokey ? 'nokey' : 'ok'; rec.data = d; if (!d.nokey) (L.kind === 'bus' ? busCacheSet : carCacheSet)(k, d); }, e => { rec.st = 'err'; rec.err = e.message; })
             .finally(() => { rec.t = Date.now(); ordPaintSoon(); }));
         }
@@ -17551,13 +17551,13 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // 버스·지하철이 다니는 길 모양: ODsay loadLane (경로마다 한 번 · 하루 조회 수에 셈)
   // (1210-387) 시험용 광주 경로 (설정 → 버스 · 지하철 안내 시험): 2026-12-14에 받은 경로 그대로. ODsay를 부르지 않음 (g: 탈 것마다 길 모양 · door: 내리는 문)
   const BN_TS = {
-    a: { q: '광주 상공회의소', lat: 35.1497, lng: 126.901 }, b: { q: '기독병원입구역', lat: 35.1383, lng: 126.9105 }, door: { 50116: 1 }, t: 1797202800000,
-    p: { min: 32, pay: 1250, tr: 1, walk: 20, far: false, mo: 'test-gj', steps: [
-      { t: 3, min: 8, m: 515, from: '', to: '', n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0 },
+    a: { q: '더퍼스트데시앙아파트', lat: 35.149665, lng: 126.901269 }, b: { q: '광주기독병원', lat: 35.13668, lng: 126.911978 }, door: { 50116: 1 }, t: 1797202800000,
+    p: { min: 44, pay: 1250, tr: 1, walk: 32, far: false, mo: 'test-gj', steps: [
+      { t: 3, min: 13, m: 998, from: '', to: '', n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0 },
       { t: 1, min: 2, m: 900, from: '양동시장', to: '금남로5가', n: 1, way: '금남로5가', x: 126.901318, y: 35.154334, nx: '금남로5가', ars: '', ex: '2', exP: { x: 126.901373, y: 35.15424 }, en: '6', enP: { x: 126.910418, y: 35.153588 }, door: '', lanes: ['광주 1호선'], v2: 1, iv: 9, qx: 126.910019, qy: 35.153727, wc: 1, ps: ['양동시장', '금남로5가'], pl: [[35.15434, 126.90132, ''], [35.15372, 126.91002, '']], eid: 50116 },
       { t: 3, min: 2, m: 119, from: '', to: '', n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0 },
       { t: 2, min: 10, m: 1528, from: '금남로5가역1번출구', to: '대성초교', n: 4, way: '', x: 126.910918, y: 35.152951, nx: '금남로4가역2번출구', ars: '1114', lanes: ['07'], v2: 1, iv: 11, qx: 126.907091, qy: 35.143659, sid: 'KJB153', city: 5000, bl: [{ no: '07', id: 'KJB70' }], ps: ['금남로5가역1번출구', '금남로4가역2번출구', '충장동행정복지센터', '향교', '대성초교'], pl: [[35.15295, 126.91092, '1114'], [35.15124, 126.91349, '1111'], [35.14811, 126.9129, '1134'], [35.14529, 126.90923, '3144'], [35.14366, 126.90709, '3145']], qars: '3145', qsid: 'KJB1576', livs: [{ no: '07', iv: 11 }] },
-      { t: 3, min: 10, m: 671, from: '', to: '', n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0 },
+      { t: 3, min: 17, m: 1307, from: '', to: '', n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0 },
     ] },
     g: [[], [[35.15306, 126.91103], [35.15287, 126.91131], [35.15235, 126.91209], [35.15193, 126.91272], [35.15135, 126.91359], [35.15103, 126.91406], [35.15016, 126.91538], [35.14948, 126.91452], [35.14899, 126.91393], [35.14892, 126.91385], [35.14851, 126.91347], [35.14832, 126.91333], [35.14825, 126.91326], [35.14803, 126.91297], [35.14793, 126.91284], [35.14772, 126.91257], [35.14721, 126.91188], [35.14719, 126.91186], [35.14685, 126.91145], [35.14681, 126.9114], [35.14655, 126.91106], [35.14639, 126.91086], [35.1458, 126.91006], [35.14564, 126.90985], [35.14559, 126.90978], [35.14522, 126.9093], [35.1452, 126.90928], [35.14504, 126.90905], [35.14445, 126.90828], [35.14435, 126.90815], [35.14403, 126.90773], [35.14367, 126.90726], [35.1436, 126.90715]]],
   };
@@ -17600,24 +17600,27 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     rview: p => bnMv(() => { Promise.resolve(MapView.roadview({ ...p, top: true })).then(histSync); }),
     lpBus: (s, no) => lpRide(s, no), lpRoute: (st, r, s) => lpRide(s, r.no, r), lpStep: (p, j) => lpStep(p, j), subTt: s => lpSubTt(s),
     subMap: p => bnMv(() => { MapView.subway(p); histSync(); }),
-    listClose: () => { if (window.MapView && MapView.routeOn && MapView.routeOn()) MapView.routeX(); },
+    ordSync: f => blOrdSync(f),
+    listClose: () => { if (state.mode === 'ord') return; // 오더에서 시작한 안내는 오더 화면 그대로
+       if (window.MapView && MapView.routeOn && MapView.routeOn()) MapView.routeX(); },
   };
   // ---------- 길찾기 전체 화면 [대중교통]: 경로마다 카드 하나 + 맨 아래 [바로안내 시작] (1210-386) ----------
   const BL_E = { '🚶': '<path d="M13.500 2.300a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fill="currentColor" stroke="none"/><path d="M13 8.400 10.400 10l-2 3.500M13 8.400l1.600 3.500 3 1.400M13 8.400l-1.600 6.100L9 21M11.400 14.500l3.300 2.400.8 4.100"/>', '🕐': '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5.300l3.300 2"/>', '👁': '<path d="M2.500 12S6 5.800 12 5.800 21.500 12 21.500 12 18 18.200 12 18.200 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.700"/>', '🔀': '<path d="M4 7h3.500l9 10H20M4 17h3.500l9-10H20M17.500 4.500 20 7l-2.500 2.500M17.500 14.500 20 17l-2.500 2.500"/>', '↻': '<path d="M19.600 14.600A8.200 8.200 0 1 1 20 10"/><path d="m16.700 9.700 3.500.6.6-3.500"/>' };
   const BL_SUB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 3h7A3.500 3.500 0 0 1 19 6.500v7.800a3 3 0 0 1-2.300 2.900l1.900 3.100h-2.200l-1.800-3H9.400l-1.800 3H5.400l1.900-3.100A3 3 0 0 1 5 14.300V6.500A3.500 3.500 0 0 1 8.500 3zM7 7.400v3.800h10V7.400zM8.800 13a1.100 1.100 0 1 0 0 2.200 1.100 1.100 0 0 0 0-2.200zm6.400 0a1.100 1.100 0 1 0 0 2.200 1.100 1.100 0 0 0 0-2.200z" fill="currentColor" fill-rule="evenodd"/></svg>';
   const blI = t => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BL_E[t]}</svg>`;
   const blSvg = h => h.replace(/🚶|🕐|👁|🔀|↻/gu, blI).replace(/🚌|🚍/gu, BUS_SVG).replace(/🚇|🚆/gu, BL_SUB).replace(/<i>🚏<\/i>/gu, '').replace(/✈️/gu, '');
-  function blCards(v, dest) {
+  function blCards(v, dest, o) { // o: 오더 화면 { k 구간, cap 처음 보일 개수(0 = 전부), ra [경로 다시 찾기] 속성 }
     const ps = busSorted(v.paths, v.so), rec = busSorted(v.paths, 'rec')[0], G = window.BusNav && BusNav.stat();
     if (!v.op) v.op = new Set([v.paths.indexOf(ps[0])]);
-    const sort = ps.length > 1 ? `<div class="ord-sort">${BUS_SORTS.map(([s, l]) => `<button class="${v.so === s ? 'on' : ''}" data-ksort="${s}">${l}</button>`).join('')}</div>` : '';
-    return sort + `<div class="bl-l0">경로 ${ps.length}개</div>` + ps.map((p, n) => {
+    const sort = ps.length > 1 ? `<div class="ord-sort">${BUS_SORTS.map(([s, l]) => `<button class="${v.so === s ? 'on' : ''}" data-${o ? `bk="${esc(o.k)}" data-bsort` : 'ksort'}="${s}">${l}</button>`).join('')}</div>` : '', ra = o ? o.ra : 'data-pcb="kre"';
+    const sh = o && o.cap ? ps.filter((p, n) => n < o.cap || G && !G.fin && G.sig === bnSig(p)) : ps; // 안내 중인 경로는 늘 보이게
+    return sort + `<div class="bl-l0">경로 ${ps.length}개</div>` + sh.map(p => { const n = ps.indexOf(p);
       const i = v.paths.indexOf(p), op = v.op.has(i), on = p.steps.some(taOk), rk = on ? taRk(p) : '', e = on ? taEta(p) : null, go = G && !G.fin && G.sig === bnSig(p), st = p.steps.find(s => s.t !== 3);
       if (on && op) taKick();
-      return `<section class="bl-card${op ? ' op' : ''}${go ? ' go' : ''}" data-bi="${i}"><button type="button" class="bl-hd" data-bl="open" data-i="${i}" aria-expanded="${op}"><span class="r1"><i class="no">${n + 1}</i><b>${fmtMin(p.min)}</b>${p === rec ? '<em>추천</em>' : ''}${go ? '<em class="g">안내 중</em>' : ''}<svg class="cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9.500 6 6 6-6"/></svg></span>`
+      return `<section class="bl-card${op ? ' op' : ''}${go ? ' go' : ''}" data-bi="${i}"${o ? ` data-bk="${esc(o.k)}"` : ''}><button type="button" class="bl-hd" data-bl="open" data-i="${i}" aria-expanded="${op}"><span class="r1"><i class="no">${n + 1}</i><b>${fmtMin(p.min)}</b>${p === rec ? '<em>추천</em>' : ''}${go ? '<em class="g">안내 중</em>' : ''}<svg class="cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9.500 6 6 6-6"/></svg></span>`
         + `<span class="r2">${p.tr ? `환승 ${p.tr}번` : '환승 없음'}${p.pay ? ` · ${p.pay.toLocaleString()}원` : ''}${p.walk ? ` · 도보 ${p.walk}분` : ''}${p.far ? ' · 시외' : ''}</span>${blSvg(barHtml(p.steps))}`
         + `<span class="r3">${p.steps.filter(s => s.t !== 3).map(s => { const c = stepColor(s); return `<u style="background:${c};color:${inkOn(c)}">${esc(s.lanes.slice(0, 3).map(lineName).join(' · ') || STEP_KIND[s.t] || '')}${s.lanes.length > 3 ? ' 외' : ''}</u>`; }).join('<s>›</s>')}</span>${op || !st ? '' : `<span class="r4">${esc(st.t === 1 ? stnName(st.from) : st.from)}에서 승차</span>`}</button>`
-        + (op ? `<div class="ord-rt"${on ? ` data-rk="${rk}" data-svg` : ''}>${on ? `<div class="ta-eta" data-re="data-pcb=&quot;kre&quot;">${blSvg(taEtaHtml(p, rk, 'data-pcb="kre"'))}</div>` : ''}<ol>${p.steps.map((s, j) => { const x = blSvg(stepHtml(s, j, p.steps, dest, e && e.at[j])).replace(/<button[^>]*data-wkgo[^>]*>[^]*?<\/button>/g, ''); return taOk(s) ? x.replace(/<\/li>$/, `<button type="button" class="bl-rr${ta.busy.has(taSK(s)) ? ' spin' : ''}" data-tars="${rk}:${j}" aria-label="이 도착정보 새로고침">${blI('↻')}</button></li>`) : x; }).join('')}</ol></div>` : '')
+        + (op ? `<div class="ord-rt"${on ? ` data-rk="${rk}" data-svg` : ''}>${on ? `<div class="ta-eta" data-re="${esc(ra)}">${blSvg(taEtaHtml(p, rk, ra))}</div>` : ''}<ol>${p.steps.map((s, j) => { const x = blSvg(stepHtml(s, j, p.steps, dest, e && e.at[j])).replace(/<button[^>]*data-wkgo[^>]*>[^]*?<\/button>/g, ''); return taOk(s) ? x.replace(/<\/li>$/, `<button type="button" class="bl-rr${ta.busy.has(taSK(s)) ? ' spin' : ''}" data-tars="${rk}:${j}" aria-label="이 도착정보 새로고침">${blI('↻')}</button></li>`) : x; }).join('')}</ol></div>` : '')
         + (go ? `<div class="bl-st"><b>${esc(G.t[0])}</b><small>${esc(G.t[1])}</small></div><div class="bl-go two"><button type="button" class="p" data-bl="show" data-i="${i}">계속 안내</button><button type="button" class="e" data-bl="end" data-i="${i}">안내 종료</button></div>`
           : window.BusNav && p.steps.some(s => s.t !== 3) ? `<div class="bl-go"><button type="button" class="p" data-bl="go" data-i="${i}">바로안내 시작</button></div>` : '') + '</section>';
     }).join('');
@@ -17801,7 +17804,17 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   //   구간마다 따로 기억 (한 구간에서 바꾸면 그 구간만). busSort는 아직 안 고른 구간의 기본값
   let busSort = typeof ordUi0.busSort === 'string' ? ordUi0.busSort : 'time';
   const busSortK = new Map(Object.entries(ordUi0.busSortK && typeof ordUi0.busSortK === 'object' ? ordUi0.busSortK : {}).filter(([, v]) => BUS_SORTS.some(([s]) => s === v)));
-  const busSortOf = k => (k && busSortK.get(k)) || busSort;
+  const busSortOf = k => (k && (busSortK.get(k) || 'rec')) || busSort; // (1210-390) 오더 구간도 처음은 추천이 맨 위
+  const blOrd = new Map(); // 오더 구간마다 펼친 카드 기억: 구간 이름 → { paths, so, op, sel, a, b }
+  function blOrdV(k, paths, so, a, b) {
+    let v = blOrd.get(k); if (!v || v.paths !== paths) { v = { paths, op: null, sel: null }; blOrd.set(k, v); if (blOrd.size > 40) blOrd.delete(blOrd.keys().next().value); }
+    if (v.so !== so) { v.so = so; v.op = null; v.sel = null; } const q = p => ({ q: ordShort(p.q || '') || p.q || '', lat: +p.lat, lng: +p.lng }); v.a = q(a); v.b = q(b); return v;
+  }
+  // 안내 중 글자만 바꿈 (f: 시작·뒤로·종료 때는 오더 화면을 다시 그림)
+  function blOrdSync(f) {
+    if (state.mode !== 'ord') return; const G = window.BusNav && BusNav.stat(), e = document.querySelector('#ordList .bl-card.go .bl-st');
+    if (f || !!e !== !!(G && !G.fin)) { ordPaintSoon(); return; } if (!e) return; const [x, y] = e.children; if (x.textContent !== G.t[0]) x.textContent = G.t[0]; if (y.textContent !== G.t[1]) y.textContent = G.t[1];
+  }
   // 비행기 경로는 공항까지 가는 시간이 빠진 비행 시간만이라 정렬하면 맨 뒤로 (그것만 있으면 그대로)
   const isAir = p => p.steps.some(s => s.t === 7);
   const busSorted0 = (ps, so = busSort) => so === 'rec' ? ps : [...ps].sort((x, y) => isAir(x) - isAir(y) || (
@@ -17840,15 +17853,17 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     else if (s.data.near) body = `<div class="ord-leg"><span>🚶</span><div class="v ord-ask">700m 안이에요. 걸어가면 돼요${ordWkBtn(a, b)}</div>${link}</div>`;
     else {
       const so = busSortOf(k), ps = busSorted(s.data.paths, so), open = ord.more.has(k);
-      const sort = ps.length > 1 ? `<div class="ord-sort">${BUS_SORTS.map(([v, l]) => `<button class="${so === v ? 'on' : ''}" data-bsort="${v}" data-bk="${esc(k)}">${l}</button>`).join('')}</div>` : '';
       const dest = { name: dname, pt: b };
       // 업데이트 전에 저장된 경로(역·정류장 위치, 다음 역이 없음)에만: 그 구간만 새로 조회하는 버튼
       const oldFmt = ps.some(p => p.steps.some(x => x.t !== 3 && !('nx' in x) || (x.t === 1 || x.t === 2) && !x.v2)); // v2: 🚏 도착정보용 값이 있는 경로 (1206-116)
       const re = oldFmt ? `<button class="btn small ord-busre" data-busre="${esc(k)}">↻ 새 정보로 다시 조회${ordKey('odsay') === DEFAULT_ODSAY_KEY ? ` (오늘 ${odsayToday()}/${ODSAY_DAY})` : ''}</button>` : '';
       const ra = `data-busre="${esc(k)}"`; // 🚏 운행 종료일 때 [🔀 경로 다시 찾기] = ↻ 새 정보로 다시 조회와 같음
-      body = re + sort + routeHtml(ps[0], 0, dest, ra) + (open ? ps.slice(1).map((p, i) => routeHtml(p, i + 1, dest, ra)).join('') : '')
-        + (ps.length > 1 ? `<button class="ord-more" data-more="${esc(k)}">${open ? '접기 ▴' : `다른 경로 ${ps.length - 1}개 ▾`}</button>` : '')
-        + `<div class="ord-links">${link}</div>`;
+      // (1210-390) 지도 길찾기와 같은 경로 카드 + [바로안내 시작]: 처음엔 3개, [다른 경로 더 보기]로 전부
+      const v = blOrdV(k, s.data.paths, so, a, b), sv = s.data.saved, near = Math.hypot((a.lat - b.lat) * 111320, (a.lng - b.lng) * 91000) < 3000;
+      body = re + blCards(v, dest, { k, cap: open ? 0 : 3, ra })
+        + (ps.length > 3 ? `<button class="ord-more" data-more="${esc(k)}">${open ? '접기 ▴' : `다른 경로 더 보기 ${ps.length - 3}개 ▾`}</button>` : '')
+        + (sv && !oldFmt ? `<div class="bl-sv"><small>${new Date(sv).getMonth() + 1}월 ${new Date(sv).getDate()}일에 찾은 경로예요. 도착 시간은 지금 시간이에요.</small><button type="button" class="btn small" ${ra}>새로 찾기</button></div>` : '')
+        + `<div class="ord-links">${near ? `<div class="ord-ask">${ordWkBtn(a, b)}</div>` : ''}${link}</div>`;
     }
     return body;
   }
@@ -19084,7 +19099,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     // ↻ 새 정보로 다시 조회: 저장해 둔 경로를 지우고 이 구간만 다시 (하루 30번 중 1번)
     const br = e.target.closest('[data-busre]'); if (br) {
       const k = br.dataset.busre, c = store.get(BUS_LS, {}); delete c[k]; store.set(BUS_LS, c);
-      ord.legs.delete(k); ord.busAsk.add(k); ordPaint(); ordRun(); return;
+      ord.legs.delete(k); ord.busAsk.add(k); (ord.busF = ord.busF || new Set()).add(k); ordPaint(); ordRun(); return;
     }
     const bq = e.target.closest('[data-bus]'); if (bq) { ord.busAsk.add(bq.dataset.bus); ordUiSave(); ordPaint(); ordRun(); return; }
     // ✕: 그 칸 비우고 바로 다시 칠 수 있게
@@ -19119,6 +19134,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       return;
     }
     // 누른 구간만 바꿈 (다른 구간은 그대로)
+    const bl = e.target.closest('[data-bl]'); if (bl) { const c = bl.closest('[data-bk]'), v = c && blOrd.get(c.dataset.bk); if (v && blAct(bl.dataset.bl, v, +bl.dataset.i, v.a, v.b)) ordPaint(); return; } // (1210-390) 경로 카드
     const bs = e.target.closest('[data-bsort]'); if (bs) { const k = bs.dataset.bk; if (k) { busSortK.delete(k); busSortK.set(k, bs.dataset.bsort); } else busSort = bs.dataset.bsort; ordUiSave(); ordPaint(); return; }
     // 다시: 대중교통은 [바로조회]를 누른 것처럼 다시 조회
     const r = e.target.closest('[data-retry]'); if (r) { const k = r.dataset.retry; ord.legs.delete(k); if (k.startsWith('bus|')) ord.busAsk.add(k); ordPaint(); ordRun(); return; }
@@ -19327,7 +19343,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-389'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-391'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
