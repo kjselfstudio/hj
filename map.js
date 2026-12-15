@@ -554,6 +554,8 @@
   .mv-rv[hidden], .mv-rv .rv-tip[hidden] { display: none; }
   .mv-rv .rv-map, .mv-rv .rv-nmap { position: absolute !important; inset: 0; }
   .mv-rv.nv .rv-map, .mv-rv:not(.nv) .rv-nmap { display: none; } /* (1210-418) 네이버 거리뷰 칸 · 카카오 로드뷰 칸 중 하나만 */
+  .mv-rv .rv-nmap { z-index: 0; contain: paint; isolation: isolate; } /* (1210-420) 네이버 거리뷰 3D 그림이 위 막대 위로 그려지지 않게 */
+  .mv-rv .rv-bar { transform: translateZ(0); } .mv-rv .rv-tip { transform: translateX(-50%) translateZ(0); }
   .mv-rv .rv-bar { position: absolute; z-index: 5; top: 10px; left: 10px; right: 10px; display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 14px; border-radius: 14px; background: rgba(255,255,255,.95); color: #1b1f24; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
   .mv-rv .rv-bar b { font-size: 15px; white-space: nowrap; }
   .mv-rv .rv-bar small { flex: 1; min-width: 0; font-size: 12px; color: #6b7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4744,6 +4746,7 @@
       rv.n = new N.Panorama(el, { position: at, pov: { pan: 0, tilt: 0, fov: 100 }, size: sz(), zoomControl: false });
       N.Event.addListener(rv.n, 'pano_status', s => { if (rv.nvOk) { const f = rv.nvOk; rv.nvOk = null; f(s); } });
       N.Event.addListener(rv.n, 'pano_changed', () => setTimeout(rvNvReady, 0));
+      rvNvTouch(rv.el);
     } else { rv.n.setSize(sz()); rv.n.setPosition(at); }
     const s = await st; rv.nvOk = null;
     if (rv.el.hidden || !rv.nvOn || !rv.to || rv.to.lat !== p.lat || rv.to.lng !== p.lng) return true; // 그 사이 닫았거나 다른 곳을 엶
@@ -4752,6 +4755,42 @@
     rv.nvKey = key; rv.nvId = rv.n.getPanoId(); rv.home = { id: rv.nvId, nv: true };
     rvNvReady();
     return true;
+  }
+  // (1210-420) 설치 앱(폰)에서 네이버 거리뷰가 손가락에 안 움직임 → 네이버가 스스로 안 돌리면 우리가 돌림
+  //   한 손가락: 둘러보기 (손가락을 따라 화면 높이만큼 = 보는 각도만큼) · 두 손가락: 확대·축소
+  //   네이버가 스스로 돌리는 기기(PC 등)에서는 처음 한 번 알아채고 손대지 않음 (두 배로 돌지 않게)
+  function rvNvTouch(box) {
+    if (box._nvt) return; box._nvt = 1;
+    let s = null;
+    const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const start = e => {
+      s = null; if (!rv.n || !rv.nvOn || rv.nvSelf || e.target.closest('.rv-bar')) return;
+      const t = e.touches, p = rv.n.getPov(); if (!p || !t.length) return;
+      s = { x: t[0].clientX, y: t[0].clientY, p: { pan: p.pan, tilt: p.tilt, fov: p.fov }, z: rv.n.getZoom(), d: t.length > 1 ? dist(t) : 0, mine: false, t: Date.now(), tg: e.target };
+    };
+    box.addEventListener('touchstart', start, { passive: true });
+    box.addEventListener('touchmove', e => {
+      if (!s || !rv.n) return; const t = e.touches, p = rv.n.getPov(); if (!p) return;
+      if (!s.mine) {
+        if (Math.abs(p.pan - s.p.pan) > 0.3 || Math.abs(p.tilt - s.p.tilt) > 0.3 || rv.n.getZoom() !== s.z) { rv.nvSelf = true; s = null; return; } // 네이버가 스스로 움직임
+        if (t.length < 2 && Math.hypot(t[0].clientX - s.x, t[0].clientY - s.y) < 10) return;
+        s.mine = true;
+      }
+      if (t.length > 1) { if (!s.d) { s.d = dist(t); s.z = rv.n.getZoom(); return; } rv.n.setZoom(Math.max(0, Math.min(4, s.z + Math.log2(dist(t) / s.d) * 1.5))); return; }
+      if (s.d) return; // 두 손가락에서 한 손가락이 남음: 손을 뗄 때까지 그대로
+      const k = s.p.fov / (box.clientHeight || innerHeight) / (1 + s.z * 0.6);
+      rv.n.setPov({ pan: ((s.p.pan - (t[0].clientX - s.x) * k) % 360 + 360) % 360, tilt: Math.max(-85, Math.min(85, s.p.tilt + (t[0].clientY - s.y) * k)), fov: s.p.fov });
+    }, { passive: true });
+    // 살짝 누름: 손가락이 길 위 화살표 자리인데 화살표가 못 받았으면(폰에서 3D 그림이 누름을 못 받음) 그 화살표를 대신 눌러 줌
+    box.addEventListener('touchend', e => {
+      if (s && !s.mine && !s.d && !e.touches.length && Date.now() - s.t < 450 && !(s.tg && s.tg.closest && s.tg.closest('.arrow_image'))) {
+        let a = null, best = 1e9;
+        for (const i of box.querySelectorAll('.rv-nmap img.arrow_image')) { const r = i.getBoundingClientRect(); if (!r.width || s.x < r.left || s.x > r.right || s.y < r.top || s.y > r.bottom) continue; const d = Math.hypot(s.x - (r.left + r.right) / 2, s.y - (r.top + r.bottom) / 2); if (d < best) { best = d; a = i; } }
+        if (a) a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: s.x, clientY: s.y }));
+      }
+      if (!e.touches.length) s = null;
+    }, { passive: true });
+    box.addEventListener('touchcancel', () => { s = null; }, { passive: true });
   }
   // 새 곳을 열었을 때만 그곳을 바라봄 (화살표로 걸어갈 때는 그대로). 길을 눌러 연 것은 처음 방향 그대로 (🎯용으로 기억)
   function rvNvReady() {
