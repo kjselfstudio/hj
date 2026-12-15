@@ -786,34 +786,53 @@
         tx('t-poi', 'poi', 15, ['has', 'name'], 11.5, '#ffffff', { 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99] }),
         tx('t-pl', 'place', 9, ['in', ['get', 'class'], ['literal', ['city', 'town', 'suburb', 'quarter', 'neighbourhood', 'village']]], 13.5, '#ffffff')] };
   };
-  function mapKill() { if (!U.map) return; cancelAnimationFrame(U.rf); U.rf = 0; cpSet(false); U.ov = []; U.bus = []; U.me = null; try { U.map.remove(); } catch {} U.map = null; U.main = null; set(U.q('.bn-map'), ''); }
+  function mapKill() { if (!U.map) return; cancelAnimationFrame(U.rf); U.rf = 0; cpSet(false); U.ov = []; U.bus = []; U.me = null; try { if (U.nv) U.nv.destroy(); else U.map.remove(); } catch {} U.nv = null; U.map = null; U.main = null; set(U.q('.bn-map'), ''); }
   // 걷는 동안은 폰 화면 해상도 그대로(가장 선명), 타고 가는 동안은 네비에서 정한 해상도(덜 뜨거움)
   const pxNow = () => S && cur() && cur().k === 'walk' ? window.devicePixelRatio || 1 : kit().px() || window.devicePixelRatio || 1;
   function pxSync() { const r = pxNow(); if (U.map && U.pr !== r) { U.pr = r; try { U.map.setPixelRatio(r); } catch {} } }
+  // (1210-417) '지도'는 네이버 지도 (네이버 클라우드 Dynamic Map · GL 벡터 지도). 안쪽 지도 엔진(getMapbox)에 우리 선·표시를 그대로 얹음
+  //   네이버가 못 오면(인증 실패 · 12초) 예전 그림 지도(오픈프리맵). 회전·기울이기 손짓은 네이버 기본값(끔) · 방향은 우리가 jumpTo bearing으로
+  const NV_ID = '4uiplnsawv'; let nvP = null;
+  const nvLoad = () => nvP || (nvP = new Promise((ok, no) => {
+    if (window.naver && naver.maps && naver.maps.Map) return ok(); window.navermap_authFailure = () => { U.nvBad = true; };
+    const s = document.createElement('script'); s.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${NV_ID}&submodules=gl`; s.onload = () => ok(); s.onerror = () => { nvP = null; s.remove(); no(new Error('nv')); }; document.head.appendChild(s);
+  }));
+  const nvWait = (f, ms) => new Promise((ok, no) => { const t0 = Date.now(), t = setInterval(() => { if (f()) { clearInterval(t); ok(); } else if (U.nvBad || Date.now() - t0 > ms) { clearInterval(t); no(new Error('nv')); } }, 100); });
+  async function nvMake(box, p) {
+    await nvLoad(); await nvWait(() => naver.maps.VectorMapType, 8000); // GL 부분(maps-gl.js)이 따로 옴
+    const nv = new naver.maps.Map(box, { center: new naver.maps.LatLng(p.lat, p.lng), zoom: zOf(3, p.lat), gl: true, minZoom: 6, maxZoom: 20, scaleControl: false, mapDataControl: false, zoomControl: false });
+    try { await nvWait(() => nv.isGLReady && nv.isGLReady() && nv.getMapbox() && nv.getMapbox().isStyleLoaded(), 12000); } catch (e) { try { nv.destroy(); } catch {} throw e; }
+    const mb = nv.getMapbox(), ui = mb._getUIString; if (ui) mb._getUIString = function (k) { try { return ui.call(this, k); } catch { return ''; } }; // 우리 표지(Marker)가 묻는 글자가 네이버 엔진에 없음
+    try { mb.setMaxPitch(0); } catch {}
+    return nv;
+  }
   async function mapOn() {
     if (U.map || U.mb || !U.el) { if (U.map) { relay(); drawMap(); } return; } U.mb = true;
     const k = kit(), p = (S && S.pos) || (S && S.b) || { lat: 35.16, lng: 126.85 }; let m = null;
     try {
       const ML = await k.ml(); U.ML = ML; let vw = U.look !== 'map'; if (vw) { try { await k.vwOk(p); } catch { vw = false; kit().toast('브이월드 사진이 안 와서 그림 지도로 보여 드려요'); } }
-      const box = document.createElement('div'); box.className = 'bn-ml'; U.q('.bn-map').replaceChildren(box);
-      m = new ML.Map({ container: box, style: vw ? vwStyle(k.vwUrl, k.vwSh()) : k.mlStyle, center: [p.lng, p.lat], zoom: zOf(3, p.lat), maxZoom: 20, minZoom: 6, maxTileCacheSize: 48, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, localIdeographFontFamily: 'sans-serif', fadeDuration: 0, pixelRatio: pxNow() }); U.pr = pxNow();
+      const box = document.createElement('div'); box.className = 'bn-ml'; U.q('.bn-map').replaceChildren(box); U.box = box;
+      if (!vw && !U.nvBad) try { const nv = await nvMake(box, p); U.nvw = nv; m = nv.getMapbox(); } catch { U.nvBad = true; box.replaceChildren(); box.removeAttribute('style'); kit().toast('네이버 지도가 안 와서 예전 지도로 보여 드려요'); }
+      if (!m) { m = new ML.Map({ container: box, style: vw ? vwStyle(k.vwUrl, k.vwSh()) : k.mlStyle, center: [p.lng, p.lat], zoom: zOf(3, p.lat), maxZoom: 20, minZoom: 6, maxTileCacheSize: 48, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, localIdeographFontFamily: 'sans-serif', fadeDuration: 0, pixelRatio: pxNow() }); U.pr = pxNow();
       m.touchZoomRotate.enable({ around: 'center' }); m.touchZoomRotate.disableRotation(); m.scrollZoom.enable({ around: 'center' }); // (1210-409) 두 손가락 확대는 내 점(지도 가운데) 기준 → 따라가기 그대로
-      await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('timeout')), 20000); m.once('load', () => { clearTimeout(t); ok(); }); });
-      layers(m, vw); const pt = m.painter; if (pt && !pt._hjMv) { const r0 = pt.render; pt._hjMv = 1; pt.render = function (s, o) { return r0.call(this, s, { ...o, moving: true }); }; } // 사진 조각을 화소 칸에 맞추느라 흔들리지 않게 (빙구네비와 같음)
-    } catch { if (m) try { m.remove(); } catch {} U.mb = false; kit().toast('지도를 못 불러왔어요 · 안내는 그대로 돼요'); return; }
-    U.mb = false; if (!S || !U.el) { m.remove(); return; } U.map = m;
+      await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('timeout')), 20000); m.once('load', () => { clearTimeout(t); ok(); }); }); }
+      layers(m, vw, !!U.nvw); const pt = U.nvw ? null : m.painter; if (pt && !pt._hjMv) { const r0 = pt.render; pt._hjMv = 1; pt.render = function (s, o) { return r0.call(this, s, { ...o, moving: true }); }; } // 사진 조각을 화소 칸에 맞추느라 흔들리지 않게 (빙구네비와 같음)
+    } catch { const nv = U.nvw; U.nvw = null; try { if (nv) nv.destroy(); else if (m) m.remove(); } catch {} U.mb = false; kit().toast('지도를 못 불러왔어요 · 안내는 그대로 돼요'); return; }
+    const nv = U.nvw; U.nvw = null; U.mb = false; if (!S || !U.el) { try { if (nv) nv.destroy(); else m.remove(); } catch {} return; } U.map = m; U.nv = nv;
     // (1210-409) 한 손가락으로 끌면 따라가기만 멈춤(12초 뒤 돌아옴) · 방향은 계속 돎(U.dg) · 두 손가락(확대)은 따라가기 안 멈춤
-    m.on('dragstart', e => { const t = e.originalEvent && e.originalEvent.touches; if (t && t.length > 1) return; U.follow = false; U.dg = true; U.dgT = Date.now(); U.fT = Date.now(); U.q('[data-bn="loc"]').classList.remove('on'); }); m.on('dragend', () => { U.fT = Date.now(); });
+    const dgS = e => { const t = e && e.originalEvent && e.originalEvent.touches; if (t && t.length > 1 || nv && U.hand > 1) return; U.follow = false; U.dg = true; U.dgT = Date.now(); U.fT = Date.now(); U.q('[data-bn="loc"]').classList.remove('on'); }, dgE = () => { U.fT = Date.now(); };
+    if (nv) { naver.maps.Event.addListener(nv, 'dragstart', dgS); naver.maps.Event.addListener(nv, 'dragend', dgE); } else { m.on('dragstart', dgS); m.on('dragend', dgE); } // 네이버 지도는 손짓을 네이버가 받음
+    const pan = on => { try { if (nv) nv.setOptions({ draggable: on }); else m.dragPan[on ? 'enable' : 'disable'](); } catch {} };
     // 손가락이 닿아 있는 동안은 따라가기를 쉼 (매 화면 다시 맞추면 끌기가 시작도 전에 취소됨)
-    const cv = m.getCanvasContainer(), fin = e => { U.hand = [...e.touches].filter(t => cv.contains(t.target)).length;
-      if (U.hand >= 2) { if (!U.follow && U.dgT && Date.now() - U.dgT < 600) { U.follow = true; U.dg = false; U.q('[data-bn="loc"]').classList.add('on'); } if (U.follow) m.dragPan.disable(); } // 두 번째 손가락이 조금 늦게 닿아 끌기로 잡혔으면 되돌림 · 확대하는 동안 지도가 밀리지 않게
-      else if (!U.hand) m.dragPan.enable(); };
+    const cv = nv ? U.box : m.getCanvasContainer(), fin = e => { U.hand = [...e.touches].filter(t => cv.contains(t.target)).length;
+      if (U.hand >= 2) { if (!U.follow && U.dgT && Date.now() - U.dgT < 600) { U.follow = true; U.dg = false; U.q('[data-bn="loc"]').classList.add('on'); } if (U.follow) pan(false); } // 두 번째 손가락이 조금 늦게 닿아 끌기로 잡혔으면 되돌림 · 확대하는 동안 지도가 밀리지 않게
+      else if (!U.hand) pan(true); };
     ['touchstart', 'touchend', 'touchcancel'].forEach(n => cv.addEventListener(n, fin, { passive: true })); cv.addEventListener('mousedown', () => { U.hand = 1; addEventListener('mouseup', () => { U.hand = 0; }, { once: true }); });
     drawMap();
   }
   // 경로선 · 정류장 점 · 화살표 층 (길 이름표 밑에 선, 그 위에 글자)
-  function layers(m, vw) {
-    const L = m.getStyle().layers;
+  function layers(m, vw, nv) {
+    const L = m.getStyle().layers, FT = nv ? ['NotoSansCJKkr-Bold-Complete'] : ['Noto Sans Bold']; if (nv) vw = true; // 네이버: 글자·길 이름은 네이버 그대로 · 글꼴은 네이버 것
     for (const x of L) if (x.type === 'symbol' && x['source-layer'] === 'transportation_name') { try { m.setLayoutProperty(x.id, 'visibility', 'none'); } catch {} } // (1210-407) 길 이름(광산로 · 어등대로 등)은 안 보임
     if (!vw) for (const x of L) if (x.type === 'symbol' && x.layout && x.layout['text-field'] && x['source-layer'] !== 'housenumber' && !/shield/.test(x.id)) { try { m.setLayoutProperty(x.id, 'text-field', KO); if (x.layout['symbol-placement']) m.setLayoutProperty(x.id, 'text-rotation-alignment', 'viewport'); } catch {} }
     const lastLine = L.reduce((a, x, i) => x.type === 'line' ? i : a, -1), f = (L.find((x, i) => i > lastLine && x.type === 'symbol') || {}).id, rd = { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'z'] };
@@ -828,7 +847,7 @@
     const c = document.createElement('canvas'); c.width = c.height = 28; const x = c.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 5; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(9, 6); x.lineTo(18, 14); x.lineTo(9, 22); x.stroke(); m.addImage('bn-cv', x.getImageData(0, 0, 28, 28), { pixelRatio: 2 });
     m.addLayer({ id: 'bn-cv', type: 'symbol', source: 'bnl', filter: ['==', ['get', 'cur'], 1], layout: { 'symbol-placement': 'line', 'symbol-spacing': 46, 'icon-image': 'bn-cv', 'icon-size': 0.72, 'icon-rotation-alignment': 'map', 'icon-keep-upright': false, 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-padding': 0 } });
     m.addLayer({ id: 'bn-dt', type: 'circle', source: 'bns', minzoom: 12, paint: { 'circle-radius': 4.5, 'circle-color': '#ffffff', 'circle-stroke-width': 2.5, 'circle-stroke-color': ['get', 'c'] } });
-    m.addLayer({ id: 'bn-dl', type: 'symbol', source: 'bns', minzoom: 14, layout: { 'text-field': ['get', 'n'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-anchor': 'left', 'text-offset': [0.8, 0], 'text-max-width': 12, 'text-padding': 3 }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#10202f', 'text-halo-width': 2 } });
+    m.addLayer({ id: 'bn-dl', type: 'symbol', source: 'bns', minzoom: 14, layout: { 'text-field': ['get', 'n'], 'text-font': FT, 'text-size': 13, 'text-anchor': 'left', 'text-offset': [0.8, 0], 'text-max-width': 12, 'text-padding': 3 }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#10202f', 'text-halo-width': 2 } });
   }
   // 글자표·버스·내 자리 (화면에 똑바로 서는 표시). a: 기준 자리('bottom' = 자리 위쪽에)
   const ovl = (la, lo, h, o = {}) => { const d = document.createElement('div'); d.className = 'bn-mk'; d.innerHTML = h; d._h = h; d.style.zIndex = o.z || 3; if (o.c) d.addEventListener('click', e => { e.stopPropagation(); o.c(); }); else d.style.pointerEvents = 'none'; return new U.ML.Marker({ subpixelPositioning: true, element: d, anchor: o.a || 'center', offset: o.a ? [0, -9] : [0, 0] }).setLngLat([lo, la]).addTo(U.map); };
@@ -896,7 +915,7 @@
     if (S.fin) { U.map.jumpTo({ center: [S.b.lng, S.b.lat], zoom: zOf(3, S.b.lat), bearing: 0, padding: p0 }); return; }
     if (S.ph === 'wait') {
       const B = new U.ML.LngLatBounds(), ex = (la, lo) => B.extend([lo, la]); ex(g.board.slat, g.board.slng); const b = (g.buses || []).find(x => isFinite(x.la)); if (b) ex(b.la, b.lo); else g.line.P.forEach(p => ex(p[0], p[1])); if (S.pos && dist(S.pos, { lat: g.board.slat, lng: g.board.slng }) < 400) ex(S.pos.lat, S.pos.lng);
-      U.map.jumpTo({ bearing: 0, padding: p0 }); U.map.fitBounds(B, { padding: { top: 62, bottom: 62, left: 62, right: 62 }, maxZoom: zOf(3, g.board.slat), duration: 0 }); return;
+      U.map.jumpTo({ bearing: 0, padding: p0 }); U.map.fitBounds(B.toArray(), { padding: { top: 62, bottom: 62, left: 62, right: 62 }, maxZoom: zOf(3, g.board.slat), duration: 0 }); return;
     }
     const q = (g.far || (!U.mq && g.k === 'walk' && !(g.from && g.from.me))) && g.rt && g.rt.st === 'ok' ? { lat: g.rt.P[0][0], lng: g.rt.P[0][1] } : U.mq || S.pos || (g.from && g.from.lat != null ? g.from : g.to); if (!q || q.lat == null) { U.fk = ''; return; }
     // 처음 열 때부터 갈 방향을 위로 · 내 점 자리(아래쪽)까지 맞춰 놓음 (예전: 북쪽으로 떴다가 첫 위치가 오면 한 번에 홱 돌았음)
@@ -914,7 +933,7 @@
     try { L = await kit().near(c, p); } catch (e) { if (U.nb === N) { nbClear(); nbShow(); kit().toast(`${josa(nm1, '을', '를')} 못 찾았어요 · ${e.message || '잠시 뒤 다시'}`); } return; }
     if (U.nb !== N || !U.map) return; if (!L.length) { nbClear(); nbShow(); kit().toast(`3km 안에 ${josa(nm1, '이', '가')} 없어요`); return; }
     N.L = L; const B = new U.ML.LngLatBounds(); B.extend([p.lng, p.lat]); L.forEach((x, n) => { if (n < 4) B.extend([x.lng, x.lat]); N.mk.push(ovl(x.lat, x.lng, n < 4 ? `<div class="bn-np"><b>${esc(x.q)}</b>${mTxt(x.m)}</div>` : '<div class="bn-np s"></div>', { a: n < 4 ? 'bottom' : '', z: 22 - Math.min(n, 9), c: () => nbCard(n) })); });
-    U.follow = false; U.dg = false; U.fT = Date.now() + 20000; const H = U.q('.bn-mw').clientHeight; U.map.jumpTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 } }); U.map.fitBounds(B, { padding: { top: Math.min(88, H * 0.36), bottom: 40, left: 64, right: 64 }, maxZoom: zOf(2, p.lat), bearing: U.map.getBearing(), duration: 0 }); U.cK = ''; rotSync(); U.q('[data-bn="loc"]').classList.remove('on');
+    U.follow = false; U.dg = false; U.fT = Date.now() + 20000; const H = U.q('.bn-mw').clientHeight; U.map.jumpTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 } }); U.map.fitBounds(B.toArray(), { padding: { top: Math.min(88, H * 0.36), bottom: 40, left: 64, right: 64 }, maxZoom: zOf(2, p.lat), bearing: U.map.getBearing(), duration: 0 }); U.cK = ''; rotSync(); U.q('[data-bn="loc"]').classList.remove('on');
   }
   function nbCard(n) { const x = U.nb && U.nb.L[n], c = U.q('.bn-nc'); if (!x) return; U.fT = Date.now() + 30000; c.hidden = false; c.innerHTML = `<span><b>${esc(x.q)}</b><small>${[x.cat, mTxt(x.m), `걸어서 ${minTxt(x.m * 1.3 / 67)}`].filter(Boolean).map(esc).join(' · ')}</small><small>${esc(x.sub || '')}</small></span>${rvB({ q: x.q, slat: x.lat, slng: x.lng, lat: x.lat, lng: x.lng })}<button type="button" data-bn="ncx" aria-label="닫기">${IC.x}</button>`; }
   // ---------- 앱(APK 6.8+)이 보내는 소식: 위치 · 심장박동 · 알림창 버튼 ----------

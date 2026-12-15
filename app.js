@@ -10425,8 +10425,9 @@
   //   카카오가 준 이 경로 선 위(가까이)에 있고, 내 차 앞쪽인 것만. 휴게소·휴게소 충전소는 내가 가는 방향 쪽만
   //   고속도로를 달릴 때(평균 60km/h 이상)는 경로 안내의 🚪 IC 출구·🎫 톨게이트도 목록에 같이
   const HJ_PUMP = '<svg viewBox="0 0 24 24" class="pmp"><path fill="currentColor" d="M19.770 7.230 16.060 3.500 15 4.560l2.110 2.110c-.940.360-1.610 1.260-1.610 2.330 0 1.380 1.120 2.500 2.500 2.500.360 0 .690-.080 1-.210v7.210c0 .550-.450 1-1 1s-1-.450-1-1V14c0-1.100-.900-2-2-2h-1V5c0-1.100-.900-2-2-2H6c-1.100 0-2 .900-2 2v16h10v-7.500h1.500v5c0 1.380 1.120 2.500 2.500 2.500s2.500-1.120 2.500-2.500V9c0-.690-.280-1.320-.730-1.770zM12 10H6V5h6zm6 0c-.550 0-1-.450-1-1s.450-1 1-1 1 .450 1 1-.450 1-1 1z"></path></svg>';
-  const HJ_CATS = ['cctv', 'rest', 'ev', 'gas', ''], HJ_CATN = { cctv: ['📷', 'CCTV'], rest: ['🍴', '휴게소'], ev: ['⚡', '충전소'], gas: [HJ_PUMP, '주유소'], '': ['', '표시 끔'] };
-  hj.cat = HJ_CATS.includes(store.str('hj.cat', 'cctv')) ? store.str('hj.cat', 'cctv') : 'cctv';
+  // (1210-417) 휴게소 · 주유소는 한 목록(mix: 고속도로는 휴게소, 그 밖은 시내 주유소) · 충전(ev) = 휴게소 충전소(그대로) + 시내 초급속(200kW 이상 · 경로에서 1km 안)
+  const HJ_CATS = ['cctv', 'mix', 'ev', ''], HJ_CATN = { cctv: ['📷', 'CCTV'], mix: [HJ_PUMP, '휴게·주유'], rest: ['🍴', '휴게소'], ev: ['⚡', '충전'], gas: [HJ_PUMP, '주유소'], '': ['', '표시 끔'] };
+  { const v = store.str('hj.cat', 'cctv'); hj.cat = v === 'rest' || v === 'gas' ? 'mix' : HJ_CATS.includes(v) ? v : 'cctv'; }
   hj.up = store.str('hj.up', '1') !== '0';
   hj.zoff = Math.max(-4, Math.min(3, Math.round(+store.str('hj.zoff', '0')) || 0)); // ＋/－ 단계 (오픈지도)
   hj.zoffK = Math.max(-4, Math.min(3, Math.round(+store.str('hj.zoffK', '0')) || 0)); // ＋/－ 단계 (오픈지도·스카이뷰 같이, 2026-12-10부터 · 예전 +2가 새 기본이라 0부터. 예전 hj.zoff는 안 씀)
@@ -10465,7 +10466,7 @@
   function hjSnap(r, lat, lng, maxM) {
     const g = hjGrid(r), b = r.box;
     if (lng < b[0] || lng > b[2] || lat < b[1] || lat > b[3]) return null;
-    const cx = Math.floor(lng / HJ_G), cy = Math.floor(lat / HJ_G), k = maxM > 300 ? 2 : 1, x = lng * r.kx, y = lat * r.ky, seen = new Set();
+    const cx = Math.floor(lng / HJ_G), cy = Math.floor(lat / HJ_G), k = maxM > 800 ? 3 : maxM > 300 ? 2 : 1, x = lng * r.kx, y = lat * r.ky, seen = new Set();
     let best = null;
     for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) {
       const l = g.get((cx + i) + ',' + (cy + j)); if (!l) continue;
@@ -11512,15 +11513,43 @@
     return r.exits;
   }
   const HJ_PIC = { cctv: '📷', rest: '🍴', ev: '⚡', gas: HJ_PUMP, ic: '🚪', toll: '🎫' };
+  // (1210-417) 시내 초급속 충전소: 도심 충전소 목록(ev-city.js)에서 200kW 이상 · 경로에서 1km 안(왼쪽·오른쪽 다) · 고속도로 구간은 뺌. 목적지 1km 안도 여기로 들어옴
+  function hjEvcAhead(r) {
+    const L = mapEvCity(); if (!L) { if (!hj.evcLd) { hj.evcLd = 1; evcLoad().then(() => { hj.poiKey = null; if (hj.on) hjPaint(); }).catch(() => { hj.evcLd = 0; }); } return []; }
+    if (r.evcL) return r.evcL;
+    const out = [];
+    for (const st of L) {
+      if (!(st.kw >= 200) || st.cau >= 1 && st.cau <= 3) continue; // 택시·버스 차고지·차량기지는 뺌
+      const o = hjSnap(r, st.lat, st.lng, 1000); if (!o || hjHwAt(r, o.s)) continue;
+      out.push({ k: 'ev', city: true, key: 'c:' + st.id, name: st.name, s: o.s, off: o.d, lat: st.lat, lng: st.lng, st });
+    }
+    return r.evcL = out.sort((a, b) => a.s - b.s);
+  }
+  // 휴게·주유: 휴게소(목적지까지) + 시내 주유소(고속도로 밖 · 앞 21km 또는 목적지 앞 5km)
+  function hjMixAhead(r) {
+    const gas = hjPoiList('gas').filter(x => !hjHwAt(r, x.s) && (x.s - hj.s < 21000 || r.len - x.s < 5000));
+    return [...hjRestAhead(), ...gas].sort((a, b) => a.s - b.s);
+  }
+  // 충전: 휴게소 충전소(100kW 넘는 것 그대로) + 시내 초급속(200kW 이상 · 경로에서 1km 안). 예전 시내 충전소(경로 300m · 100kW 넘음)는 뺌
+  const hjEvAhead = r => [...hjPoiList('ev').filter(x => x.hw), ...hjEvcAhead(r)].sort((a, b) => a.s - b.s);
+  // 시내 충전소 상태: 앞쪽 6곳만 (3분에 한 번)
+  function hjEvcLive(rows) {
+    const now = Date.now(); hj.evcAsk = hj.evcAsk || new Map();
+    for (const x of rows.filter(y => y.city).slice(0, 6)) {
+      const v = evc.live.get(x.st.id); if (v && now - v.t < 180000 || now - (hj.evcAsk.get(x.st.id) || 0) < 180000) continue;
+      hj.evcAsk.set(x.st.id, now); evcFetch(x.st).then(() => { if (hj.on) hjPoiPaint(); }).catch(() => {});
+    }
+  }
+  const hjOffTxt = m => m < 1000 ? Math.max(10, Math.round(m / 10) * 10) + 'm' : (m / 1000).toFixed(1) + 'km';
   const hjEtaAt = s => { const r = hj.r, t = new Date(Date.now() + Math.max(0, hjCtAt(r, s) - hjCtAt(r, hj.s)) * r.k * 1000); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
   // (1210-278) 급속(100kW 넘음) 출력별 빈 자리: [350kW 4/5] [200kW 3/3] (큰 출력부터 · 빈 곳 없으면 빨강)
   function hjEvTxt(x) {
     // 목록은 경로가 바뀔 때만 다시 만들어서, 지역 자료를 새로 받으면 충전소 객체가 바뀜 → 지금 자료에서 다시 찾음
-    const now = (x.sts || []).map(st => { const reg = ev.regions[st.z]; return (reg && reg.stations && reg.stations.get(st.statId)) || st; });
-    const s = cardStats({ stations: now }, { noFilter: true });
-    if (!s.hasData || s.stale || !s.all) return '';
-    const ts = s.order.filter(t => parseFloat(t) >= 100); // 고속 충전만 (100kW 아래·출력 모름은 뺌)
-    if (!ts.length) return '';
+    const now = x.city ? evcCard(x.st).stations : (x.sts || []).map(st => { const reg = ev.regions[st.z]; return (reg && reg.stations && reg.stations.get(st.statId)) || st; });
+    const s = cardStats({ stations: now }, { noFilter: true }), mx = x.city ? `<span class="lk"><em>최대 ${Math.round(x.st.kw)}kW</em></span>` : ''; // (1210-417) 시내 충전소: 상태를 받기 전엔 최대 출력
+    if (!s.hasData || s.stale || !s.all) return mx;
+    const ts = s.order.filter(t => parseFloat(t) >= (x.city ? 200 : 100)); // 고속 충전만 (100kW 아래·출력 모름은 뺌) · 시내는 200kW 이상만
+    if (!ts.length) return mx;
     return `<span class="lk">${ts.map(t => { const v = s.tiers.get(t), k = parseFloat(t); return `<em class="${v.free ? '' : 'zero'}">${k > 0 ? Math.round(k) + 'kW' : '?'} ${v.free}/${v.all}</em>`; }).join('')}</span>`;
   }
   // ⛽ 앞쪽 휴게소 목록: 주유소 정유사 로고 (도로공사 주유소 자료 → 없으면 rest-info.js 카카오맵 정보) + LPG
@@ -11663,8 +11692,9 @@
     let rows = [], pins = [], vis = 3, gMin = 0, dMin = 0;
     const cat = r && hj.cat === 'gas' && hjGasHw() ? 'rest' : hj.cat; // (1210-396) 고속도로에서 [주유소]는 휴게소 목록
     if (r && hj.cat && !hj.arrived) {
-      const ahead = (cat === 'rest' ? hjRestAhead() : hjPoiList(cat)).filter(x => x.s > hj.s + 20 && (cat !== 'gas' || x.s - hj.s < 21000));
-      if (cat === 'gas' && ahead.length > 1) { gMin = Math.min(...ahead.filter(x => x.gas).map(x => x.gas)); dMin = Math.min(...ahead.filter(x => x.dsl).map(x => x.dsl)); } // 이 중 가장 싼 값은 초록
+      const ahead = (cat === 'mix' ? hjMixAhead(r) : cat === 'ev' ? hjEvAhead(r) : cat === 'rest' ? hjRestAhead() : hjPoiList(cat)).filter(x => x.s > hj.s + 20 && (cat !== 'gas' || x.s - hj.s < 21000));
+      const ga = ahead.filter(x => x.k === 'gas');
+      if ((cat === 'gas' || cat === 'mix') && ga.length > 1) { gMin = Math.min(...ga.filter(x => x.gas).map(x => x.gas)); dMin = Math.min(...ga.filter(x => x.dsl).map(x => x.dsl)); } // 이 중 가장 싼 값은 초록
       pins = ahead.filter(x => x.s - hj.s < 40000 && isFinite(x.lat) && isFinite(x.lng)).slice(0, 12);
       // 📷 CCTV 목록: 거의 다 온 것은 목록에서 뺌 (고속도로 500m · 일반도로 100m 안). 지도 아이콘은 그대로
       const lst = hj.cat === 'cctv' ? ahead.filter(x => x.s - hj.s > (hjHwAt(r, x.s) ? 500 : 100)) : ahead;
@@ -11673,12 +11703,13 @@
       if (hjOnHw()) { vis = 4; rows = rows.concat(hjExits().filter(x => x.s > hj.s + 20 && x.s - hj.s < 40000).slice(0, 6)).sort((a, b) => a.s - b.s); }
     }
     hj.poiNow = rows.concat(pins.filter(p => !rows.includes(p)));
+    if (hj.cat === 'ev') hjEvcLive(rows);
     // '경로 앞쪽에 ~가 없어요'는 4초만 (계속 떠 있으면 지도 위 🏁 목적지 이름표를 가림)
     const ins = []; // 줄마다 버튼 안쪽 글 (가볍게 그리기: 바뀐 줄만 다시 씀)
-    const wait = cat === 'cctv' ? hjCamWait() : cat === 'gas' && !!hj.gasBusy; // 받는 중
+    const wait = cat === 'cctv' ? hjCamWait() : (cat === 'gas' || cat === 'mix') && !!hj.gasBusy; // 받는 중
     if (rows.length || !hj.cat || !r) hj.noneAt = null; else if (!hj.noneAt || hj.noneAt.c !== cat || wait) hj.noneAt = { c: cat, t: Date.now() };
-    const html = !hj.cat || !r || (hj.noneAt && Date.now() - hj.noneAt.t > 4000) ? '' : rows.length ? rows.map((x, i) => `<button type="button" data-hjp="${esc(x.key)}">${ins[i] = `<span class="l1"><i>${x.k === 'gas' ? hjGasLogo(x) : x.pic || HJ_PIC[x.k]}</i><span class="n">${esc(x.k === 'gas' ? x.name.replace(/\s*주유소$/, '') || x.name : x.name)}</span></span><span class="l2"><b>${hjDistTxt(x.s - hj.s)}</b>${x.k === 'rest' ? (o => o + hjKkFac(x, o))(hjOilHtml(x)) : `<span class="l3 in">${hjEtaAt(x.s)} 도착</span>`}</span>${x.k === 'ev' ? hjEvTxt(x) : x.k === 'gas' ? hjGasPr(x, gMin, dMin) : ''}${x.k === 'rest' ? `<span class="l3">${hjEtaAt(x.s)} 도착</span>` : ''}`}</button>`).join('')
-      : `<div class="hj-none">${wait ? (cat === 'gas' ? '주유소 가격 받는 중…' : 'CCTV 목록 받는 중…') : cat === 'gas' && hj.gasErr ? '주유소 가격을 받지 못했어요' : cat === 'cctv' && !(indexList('ex') && indexList('gj')) ? 'CCTV 목록을 받지 못했어요 · 잠시 뒤 다시 받아요' : `경로 앞쪽에 ${HJ_CATN[cat][1]}가 없어요`}</div>`;
+    const html = !hj.cat || !r || (hj.noneAt && Date.now() - hj.noneAt.t > 4000) ? '' : rows.length ? rows.map((x, i) => `<button type="button" data-hjp="${esc(x.key)}">${ins[i] = `<span class="l1"><i>${x.k === 'gas' ? hjGasLogo(x) : x.pic || HJ_PIC[x.k]}</i><span class="n">${esc(x.k === 'gas' ? x.name.replace(/\s*주유소$/, '') || x.name : x.name)}</span></span><span class="l2"><b>${hjDistTxt(x.s - hj.s)}</b>${x.k === 'rest' ? (o => o + hjKkFac(x, o))(hjOilHtml(x)) : `<span class="l3 in">${hjEtaAt(x.s)} 도착${x.city ? ` · 경로에서 ${hjOffTxt(x.off)}` : ''}</span>`}</span>${x.k === 'ev' ? hjEvTxt(x) : x.k === 'gas' ? hjGasPr(x, gMin, dMin) : ''}${x.k === 'rest' ? `<span class="l3">${hjEtaAt(x.s)} 도착</span>` : ''}`}</button>`).join('')
+      : `<div class="hj-none">${wait ? (cat === 'gas' || cat === 'mix' ? '주유소 가격 받는 중…' : 'CCTV 목록 받는 중…') : cat === 'gas' && hj.gasErr ? '주유소 가격을 받지 못했어요' : cat === 'cctv' && !(indexList('ex') && indexList('gj')) ? 'CCTV 목록을 받지 못했어요 · 잠시 뒤 다시 받아요' : cat === 'mix' ? '경로 앞쪽에 휴게소·주유소가 없어요' : cat === 'ev' ? '경로 앞쪽에 충전소가 없어요' : `경로 앞쪽에 ${HJ_CATN[cat][1]}가 없어요`}</div>`;
     // 끌어서 보는 중(손대고 있거나 방금 움직임)에는 다시 그리지 않음 · 다시 그릴 때는 보던 줄이 같은 자리에 있게
     const busy = hj.poiTouch || hj.poiDg || (hj.poiAct && Date.now() - hj.poiAct < 1200);
     // (1210-287 가볍게 그리기) 목록 글은 기억해 둔 것과 견주고(화면에서 다시 읽지 않음), 같은 줄들이면 글이 바뀐 줄만 다시 씀
@@ -11750,16 +11781,17 @@
     mapSheetClose(true);
     const el = document.createElement('div'); el.className = 'map-sheet';
     const paint = () => {
-      const s = cardStats({ stations: x.sts }, { noFilter: true });
+      const sts = x.city ? evcCard(x.st).stations : x.sts; // (1210-417) 시내 충전소
+      const s = cardStats({ stations: sts }, { noFilter: true });
       const tiers = [...s.tiers].map(([t, c]) => `<span class="hj-evt">${esc(t)} <b>${c.free}</b>/${c.all}</span>`).join('');
-      const biz = [...new Set(x.sts.map(z => z.busiNm).filter(Boolean))].join(', ');
+      const biz = [...new Set(sts.map(z => z.busiNm).filter(Boolean))].join(', ');
       el.innerHTML = `<div class="ms-head"><b>⚡ ${esc(x.name)}</b><button class="ms-x" title="닫기">✕</button></div><div class="rs-body"><div class="rs-sec">${s.hasData
         ? `사용 가능 <b>${s.free}</b> / ${s.all}대${s.broken ? ` · 고장·점검 ${s.broken}` : ''}${tiers ? `<div class="hj-evts">${tiers}</div>` : ''}` : '충전기 상태를 받는 중이에요 (잠시 뒤 다시 눌러 주세요)'}</div>`
-        + `<div class="rs-note">${hjDistTxt(Math.max(0, x.s - hj.s))} 앞 · ${hjEtaAt(x.s)} 도착 예상${biz ? ' · ' + esc(biz) : ''}</div></div>`;
+        + `<div class="rs-note">${hjDistTxt(Math.max(0, x.s - hj.s))} 앞 · ${hjEtaAt(x.s)} 도착 예상${x.city ? ` · 경로에서 ${hjOffTxt(x.off)}` : ''}${biz ? ' · ' + esc(biz) : ''}</div></div>`;
     };
     el.addEventListener('click', e => { if (e.target.closest('.ms-x')) mapSheetClose(); });
     sheetHost().appendChild(el); mapSheet.el = el; mapSheet.list = []; histOverlay();
-    paint(); evNeed();
+    paint(); if (x.city) evcFetch(x.st, { force: true }).then(() => { if (mapSheet.el === el) paint(); }).catch(() => {}); else evNeed();
   }
   // ---------- 지도: OpenFreeMap(MapLibre) = 진행 방향이 위로 돌아가고 글자는 똑바로. 못 불러오면 카카오 지도(북쪽 위) ----------
   //   OpenFreeMap: 무료·가입 없음·인증키 없음 (지도 자료 © OpenStreetMap, 오른쪽 아래 ⓘ에 출처)
@@ -17776,13 +17808,14 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const z = v => String(v || '').replace(/^0+/, ''), ids = [s.sid, nd && nd.n, nd && String(nd.n).replace(/^GGB/, ''), nd && icId(nd.n)].filter(Boolean).map(String);
     let C = L.map((x, i) => i).filter(i => ids.includes(L[i].id) || (s.ars && L[i].ars && z(L[i].ars) === z(s.ars))), how = 'id';
     if (!C.length) { C = L.map((x, i) => i).filter(i => taNm(L[i].n) === taNm(s.from)); how = 'name'; }
-    const nx = (s.ps || [])[1] || s.nx;
-    if (C.length) return { i: (nx && C.find(i => L[i + 1] && taNm(L[i + 1].n) === taNm(nx))) ?? C[0], how };
+    // (1210-417) 이웃 정류장 여러 곳: 경로의 다음 정류장 3곳(ps[1..3])과 노선의 다음 3곳이 몇 개 맞나 (타는 곳 앞 정류장은 ODsay에 없음)
+    const nxs = (s.ps && s.ps.length > 1 ? s.ps.slice(1, 4) : s.nx ? [s.nx] : []).map(taNm), mt = i => nxs.reduce((n, q, k) => n + (L[i + 1 + k] && taNm(L[i + 1 + k].n) === q ? 1 : 0), 0);
+    if (C.length) { let b = C[0], bm = -1; if (C.length > 1) for (const i of C) { const m = mt(i); if (m > bm) { bm = m; b = i; } } return { i: b, how }; } // 그 정류장에 서면 그대로 (두 번 지나는 노선만 이웃으로 고름)
     if (!(+s.y > 30)) return { i: -1, how: '' };
     const to = taNm(s.to), qa = z(String(s.qars || '').replace(/\D/g, ''));
     const K = L.map((x, i) => ({ i, d: +x.y > 30 && +x.y < 40 ? kmBetween(+s.y, +s.x, +x.y, +x.x) : 9 })).filter(c => c.d < 0.35);
     if (!K.length) return { i: -1, how: '' };
-    const sc = c => (nx && L[c.i + 1] && taNm(L[c.i + 1].n) === taNm(nx) ? 0 : 2) + (L.slice(c.i + 1, c.i + 90).some(x => taNm(x.n) === to || (qa && z(x.ars) === qa)) ? 0 : 1) + c.d;
+    const sc = c => { const m = mt(c.i); return (m ? -m * 0.5 : 2) + (L.slice(c.i + 1, c.i + 90).some(x => taNm(x.n) === to || (qa && z(x.ars) === qa)) ? 0 : 1) + c.d; };
     K.sort((a, b) => sc(a) - sc(b)); return { i: K[0].i, how: 'near' };
   }
   // (1210-410) 노선 창: 경로의 정류장과 다른 곳에 서면 알려 줌 (s.fx = 바로안내가 바꾸기 전 경로의 타는 곳)
@@ -17933,10 +17966,14 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   function bnOff(L, s, i0) { return bnOffHow(L, s, i0).i; }
   function bnOffHow(L, s, i0) {
     if (i0 < 0) return { i: -1, how: '' }; const z = v => String(v || '').replace(/\D/g, '').replace(/^0+/, ''), q = z(s.qars), id = String(s.qsid || ''), nm = taNm(s.to);
-    const f = t => L.findIndex((x, i) => i > i0 && t(x)); let i = q ? f(x => z(x.ars) === q) : -1; if (i < 0 && id) i = f(x => x.id === id || 'GGB' + x.id === id); if (i < 0) i = f(x => taNm(x.n) === nm);
+    // (1210-417) 내리는 곳 앞 정류장 3곳(경로 ps 끝에서 둘째부터)과 노선의 앞 3곳이 몇 개 맞나
+    const pv = (s.ps || []).slice(0, -1).slice(-3).reverse().map(taNm), mt = k => pv.reduce((n, q, j) => n + (k - 1 - j > i0 && L[k - 1 - j] && taNm(L[k - 1 - j].n) === q ? 1 : 0), 0);
+    const fa = t => L.map((x, k) => k).filter(k => k > i0 && t(L[k])), pick = C => { let b = C[0], bm = -1; if (C.length > 1) for (const k of C) { const m = mt(k); if (m > bm) { bm = m; b = k; } } return b; };
+    let C = q ? fa(x => z(x.ars) === q) : []; if (!C.length && id) C = fa(x => x.id === id || 'GGB' + x.id === id); if (!C.length) C = fa(x => taNm(x.n) === nm);
+    let i = C.length ? pick(C) : -1; // 그 정류장에 서면 그대로 (두 번 지나는 노선만 이웃으로 고름)
     if (i >= 0) return { i, how: 'id' };
     // (1210-410) 내리는 곳도 이 노선에 없으면: 타는 곳 뒤 350m 안 노선 정류장 (가깝고 앞쪽인 것)
-    if (+s.qy > 30) { let bs = 1e9; L.forEach((x, k) => { if (k <= i0 || !(+x.y > 30 && +x.y < 40)) return; const d = kmBetween(+s.qy, +s.qx, +x.y, +x.x); if (d < 0.35 && d + (k - i0) * 0.003 < bs) { bs = d + (k - i0) * 0.003; i = k; } }); }
+    if (+s.qy > 30) { let bs = 1e9; L.forEach((x, k) => { if (k <= i0 || !(+x.y > 30 && +x.y < 40)) return; const d = kmBetween(+s.qy, +s.qx, +x.y, +x.x); const v = d + (k - i0) * 0.003 - mt(k) * 0.2; if (d < 0.35 && v < bs) { bs = v; i = k; } }); }
     return { i, how: i < 0 ? '' : 'near' };
   }
   // (1210-410) 바로안내 시작 때: 경로의 타는 곳·내리는 곳이 그 버스 노선에 없으면 노선의 진짜 정류장으로 바꿈 (걷는 목적지 · 정류장 번호 · 도착정보 · 내리는 안내)
@@ -19840,7 +19877,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-416'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-417'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
