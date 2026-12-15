@@ -9587,7 +9587,7 @@
     carLinks: (a, b) => mapLinks('car', a, b).replace(/<a class="ord-a nv pub"[^>]*>[^<]*<\/a>/, ''), // 빙구네비 · 카카오 · 네이버 · 티맵 (⚙ 길찾기 버튼에서 켠 것 · 대중교통 버튼은 빼고)
     busLinks: (a, b) => mapLinks('bus', a, b), // 카카오대중교통 · 네이버대중교통
     rtEdit: () => oshOpenMap(null, 'from'), // [수정]: 출발지·도착지 칸이 있는 검색 창 · 출발지 칸을 고른 채로 (2026-12-10)
-    rtSync: (a, b) => { rtSt.from = a; rtSt.to = b; }, // 길찾기 화면에서 ⇅ 바꾸기 · 내 위치에서 다시 찾기
+    rtSync: (a, b) => { rtSt.from = rtOk(a) || a; rtSt.to = rtOk(b) || b; rtSave(); }, // 길찾기 화면에서 ⇅ 바꾸기 · 내 위치에서 다시 찾기 · (1210-424) 저장
     srcIc: src => srcIc(src), // 경로 출처 그림 (카카오 · TMAP)
     busCards: (v, dest) => blCards(v, dest), // (1210-386) 길찾기 전체 화면의 경로 카드
     busAct: (k, v, i, a, b) => blAct(k, v, i, a, b),
@@ -19230,7 +19230,11 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // ---------- 🧭 지도 검색 창의 길찾기 (1206-210): 검색바 아래 [출발지] [도착지] 칸 + ⇅ 바꾸기 ----------
   //   칸을 누르면 그 칸을 고르는 중(pick): 위 검색바로 찾은 곳·즐겨찾기·최근·📍 내 위치를 고르면 그 칸에 들어감
   //   둘 다 차면 카카오 지도 위 길찾기 화면 [자동차 | 대중교통 | 도보] (map.js MapView.route)
-  const rtSt = { from: null, to: null, pick: '' };
+  // (1210-424) 골라 둔 출발지·도착지는 앱을 껐다 켜도 남음 (사용자). 검색바에 적다 만 글은 안 남김
+  const RT_LS = 'rt.ft', rtOk = p => p && typeof p === 'object' && typeof p.q === 'string' && isFinite(+p.lat) && isFinite(+p.lng) ? { q: p.q, lat: +p.lat, lng: +p.lng, ...(p.me ? { me: true } : {}) } : null;
+  const rtSt0 = store.get(RT_LS, {}, v => v && typeof v === 'object');
+  const rtSt = { from: rtOk(rtSt0.from), to: rtOk(rtSt0.to), pick: '' };
+  const rtSave = () => store.set(RT_LS, { from: rtSt.from, to: rtSt.to });
   const RT_SW = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v15M3.5 7.5 7 4l3.5 3.5M17 20V5M13.5 16.5 17 20l3.5-3.5"/></svg>';
   const rtShown = () => osh.map && !osh.hj && !(state.mode === 'wx' || osh.wx);
   const rtWord = w => w === 'from' ? '출발지' : '도착지';
@@ -19246,14 +19250,16 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // 고른 곳을 지금 고르는 칸에 넣고, 다른 칸이 비었으면 그 칸으로 넘어감. 둘 다 차면 바로 길찾기
   function rtSet(p) {
     const w = rtSt.pick; if (!w) return;
-    rtSt[w] = { q: p.q || '내 위치', lat: +p.lat, lng: +p.lng, ...(p.me ? { me: true } : {}) };
+    rtSt[w] = { q: p.q || '내 위치', lat: +p.lat, lng: +p.lng, ...(p.me ? { me: true } : {}) }; rtSave();
     const o = w === 'from' ? 'to' : 'from';
     $('#oshQ').value = ''; osh.vq = null; osh.list = null;
     if (rtSt[o]) { rtSt.pick = ''; rtGo(); return; }
     rtSt.pick = o; rtTitle(); oshPaint(); $('#oshQ').focus();
   }
   function rtGo() {
-    const a = rtSt.from, b = rtSt.to; if (!a || !b) return;
+    // (1210-424) '내 위치'는 저장된 옛 자리 말고 지금 위치로 (지도가 아는 위치가 있으면)
+    const m = window.MapView && MapView.myPos && MapView.myPos(), now = p => p && p.me && m && isFinite(+m.lat) ? { ...p, lat: +m.lat, lng: +m.lng } : p;
+    const a = now(rtSt.from), b = now(rtSt.to); if (!a || !b) return;
     if (Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lng - b.lng) < 1e-5) { oshMsg('⚠ 출발지와 도착지가 같아요'); return; }
     rtSt.pick = ''; oshMapLeave(); oshClose();
     if (window.MapView && MapView.route) MapView.route(a, b);
@@ -19531,8 +19537,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const rb = e.target.closest('[data-rdel]');
     if (rb) { const it = osh.items[+rb.dataset.rdel]; if (it) store.set(OSH_RECENT, placeList(OSH_RECENT).filter(f => placeKey(f) !== placeKey(it.p))); oshPaint(); return; }
     // 🧭 출발지·도착지 칸: ✕ 지우기 · ⇅ 바꾸기 · [길찾기] · 칸 누르기(그 칸을 고르는 중으로, 다시 누르면 그만)
-    const rx = e.target.closest('[data-rtx]'); if (rx) { rtSt[rx.dataset.rtx] = null; rtSt.pick = rx.dataset.rtx; rtTitle(); oshPaint(); $('#oshQ').focus(); return; }
-    if (e.target.closest('[data-rtsw]')) { [rtSt.from, rtSt.to] = [rtSt.to, rtSt.from]; if (rtSt.pick) rtSt.pick = rtSt.pick === 'from' ? 'to' : 'from'; rtTitle(); oshPaint(); return; }
+    const rx = e.target.closest('[data-rtx]'); if (rx) { rtSt[rx.dataset.rtx] = null; rtSave(); rtSt.pick = rx.dataset.rtx; rtTitle(); oshPaint(); $('#oshQ').focus(); return; }
+    if (e.target.closest('[data-rtsw]')) { [rtSt.from, rtSt.to] = [rtSt.to, rtSt.from]; rtSave(); if (rtSt.pick) rtSt.pick = rtSt.pick === 'from' ? 'to' : 'from'; rtTitle(); oshPaint(); return; }
     if (e.target.closest('[data-rtgo]')) { rtGo(); return; }
     const rf = e.target.closest('[data-rtf]');
     if (rf) { const w = rf.dataset.rtf; rtSt.pick = rtSt.pick === w ? '' : w; $('#oshQ').value = ''; osh.vq = null; rtTitle(); oshSearch(true); if (rtSt.pick) $('#oshQ').focus(); return; }
@@ -19886,7 +19892,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-423'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-424'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
