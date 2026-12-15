@@ -15460,8 +15460,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (!X) return;
     const same = list.find(y => hjSameR(y.R, X));
     if (rec) X.direct = true; // TMAP 추천 · 네이버 실시간 최적 = 그 회사 기준 길
-    if (same) { if (!same.src.includes(X.src)) same.src.push(X.src); if (named && !same.tags.includes(tag)) same.tags.push(tag); if (rec && !same.rec.includes(X.src)) same.rec.push(X.src); if (!same.by[X.src]) same.by[X.src] = X; }
-    else list.push({ R: X, tags: [tag], oi: -1, opt: { p: 'RECOMMEND', avoid: '', alt: 0, ...opt }, src: [X.src], rec: rec ? [X.src] : [], by: { [X.src]: X } });
+    if (same) { if (!same.src.includes(X.src)) same.src.push(X.src); if (named && !same.tags.includes(tag)) same.tags.push(tag); if (rec && !same.rec.includes(X.src)) same.rec.push(X.src); if (!same.by[X.src]) same.by[X.src] = X; if (X.src === 'naver' && !same.nvR) same.nvR = X; }
+    else list.push({ R: X, tags: [tag], oi: -1, opt: { p: 'RECOMMEND', avoid: '', alt: 0, ...opt }, src: [X.src], rec: rec ? [X.src] : [], by: { [X.src]: X }, nvR: X.src === 'naver' ? X : undefined }); // nvR: 네이버가 준 원래 길 (카카오 길로 바꿔도 네이버 통행료는 그대로 씀 · 1210-415)
   }
   // (1210-413) 빙구추천 카드: 같은 길이 이미 있으면 그 카드에 이름·그림만
   function hjPkAddBg(list, R) {
@@ -15483,11 +15483,33 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   //   맨 위 카드보다 싸야 표시 → 카드에 '통행료 우선' + 'N원 아낌 · M분 더'
   function hjTollPick(L) {
     for (const x of L) x.tp = null;
-    const H = L.filter(x => x.R.toll > 0), top = L[0]; if (H.length < 2 || !top || !(top.R.toll > 0)) return;
+    const H = L.filter(x => hjTl(x) > 0), top = L[0]; if (H.length < 2 || !top || !(hjTl(top) > 0)) return;
     const fast = Math.min(...L.map(x => x.R.dur));
-    const c = H.filter(x => x.R.dur - fast <= 1800).sort((a, b) => a.R.toll - b.R.toll || a.R.dur - b.R.dur)[0];
-    if (!c || c === top || c.R.toll >= top.R.toll) return;
-    c.tp = { save: top.R.toll - c.R.toll, more: Math.round((c.R.dur - top.R.dur) / 60) };
+    const c = H.filter(x => x.R.dur - fast <= 1800).sort((a, b) => hjTl(a) - hjTl(b) || a.R.dur - b.R.dur)[0];
+    if (!c || c === top || hjTl(c) >= hjTl(top)) return;
+    c.tp = { save: hjTl(top) - hjTl(c), more: Math.round((c.R.dur - top.R.dur) / 60) };
+  }
+  // (1210-415) 카드 통행료 = 네이버 기준 (회사마다 셈이 달라서 · 광주→테크베이 M2센터 같은 서해안 길: 네이버 지도·카카오 웹 15,900원 · 앱 카카오내비 15,000원)
+  //   네이버가 준 원래 길(nvR)은 그 값 · 나머지는 네이버에 그 길(다른 곳 점을 경유지로)을 물어 90% 넘게 같으면 그 값 · 못 받으면 카카오 값 그대로
+  const hjTl = x => x.ntl != null ? x.ntl : x.R.toll || 0;
+  async function hjPkNvToll(pk) {
+    if (pk.nvBusy) { pk.nvAgain = true; return; }
+    const f = hj.fix, d = hj.dest, run = hj.run; if (!f || !d || !pk.list) return;
+    const todo = pk.list.filter(x => x.ntl === undefined); if (!todo.length) return;
+    const ref = (pk.all.find(x => x.nvR && x.nvR.direct) || pk.all.find(x => x.nvR) || {}).nvR;
+    pk.nvBusy = true; pk.key = ''; hjPaint(); let ch = false;
+    await Promise.all(todo.map(async x => {
+      x.ntl = null;
+      if (x.nvR && !x.R.part) { x.ntl = x.nvR.toll || 0; ch = true; return; }
+      if (!nvOk()) return;
+      const v = await rtVia('naver', x.R, ref, f, d).catch(() => null);
+      if (v && v.ok) { x.ntl = v.R.toll || 0; ch = true; }
+    }));
+    pk.nvBusy = false;
+    if (run !== hj.run || hj.pk !== pk || !hj.picking) return;
+    if (ch) hjTollPick(pk.list);
+    pk.key = ''; hjPaint();
+    if (pk.nvAgain) { pk.nvAgain = false; hjPkNvToll(pk); }
   }
   // 순서 (2026-12-09): 3사(카카오 추천 · TMAP 추천 · 네이버 실시간 최적)가 같이 추천하는 길이 맨 위 (많이 겹칠수록 위), 나머지는 빠른 순
   //   (1210-413) 수도권 ↔ 호남: 빙구추천은 늘 두 번째 (맨 위는 3사·2사 추천, 없으면 원래 맨 위)
@@ -15504,6 +15526,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (want && !L.some(x => hjOptId(x) === want && !x.opt.alt)) { const w = all.find(x => hjOptId(x) === want && !x.opt.alt); if (w) L = [...L, w]; }
     const cur = pk.list && pk.list[pk.sel];
     pk.list = L; hjTollPick(L);
+    if (!pk.xWait && hj.picking) setTimeout(() => { if (hj.pk === pk) hjPkNvToll(pk); }, 0); // (1210-415) TMAP·네이버가 다 온 뒤 보이는 카드 통행료를 네이버 기준으로
     const wi = want ? L.findIndex(x => hjOptId(x) === want && !x.opt.alt) : -1, ci = cur ? L.indexOf(cur) : -1;
     pk.sel = wi >= 0 ? wi : ci >= 0 ? ci : 0; // 지난번에 고른 종류 → 지금 고른 것 → 맨 위
   }
@@ -15574,6 +15597,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       for (const t of y.tags) if (!/일부 다름$/.test(t) && !x.tags.includes(t)) x.tags.push(t);
       for (const k of Object.keys(y.by)) if (!x.by[k]) x.by[k] = x.R;
       if (!y.hid) x.hid = false; // (1210-413) 보이는 카드가 숨은 대안과 같은 길이 되면 보이게
+      if (y.nvR && !x.nvR) x.nvR = y.nvR;
       items.splice(i, 1);
     }
   }
@@ -15913,15 +15937,17 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
         const rd = mr.length ? `<span class="rd">🛣 ${mr.map(n => bold(n) ? `<b>${esc(hjRoadShort(n))}</b>` : esc(hjRoadShort(n))).join(' → ')}</span>` : '';
         const rc = hjRank(x) ? `<i class="rc">${x.rec.length}사 추천</i>` : '';
         const tp = x.tp ? `<span class="m tlps">통행료 ${x.tp.save.toLocaleString()}원 아낌${x.tp.more >= 1 ? ` · ${x.tp.more}분 더` : ''}</span>` : ''; // (1210-413) 통행료 우선
-        return `<button type="button" data-hjpk="${i}" class="${i === pk.sel ? 'on' : ''}"><b class="no">${HJ_NO[i]}</b><span class="a"><span class="t">${esc(fmtMin(x.R.dur / 60))}${df >= 1 ? `<em>+${esc(fmtMin(df))}</em>` : ''}</span><span class="m">${hjDistTxt(x.R.dist)} · ${x.R.toll ? '통행료 ' + x.R.toll.toLocaleString() + '원' : '통행료 없음'} · ${hjClock(x.R.dur)} 도착</span>${tp}${rd}</span><span class="tg">${hjIncChip(hjIncFor(x.R), i)}${pk.srcOn ? srcIc(x.src) : ''}${rc}${x.tags.map(t => `<i${t === '빙구추천' ? ' class="bgr"' : ''}>${esc(t)}</i>`).join('')}${x.tp ? '<i class="tlp">통행료 우선</i>' : ''}</span></button>`;
+        return `<button type="button" data-hjpk="${i}" class="${i === pk.sel ? 'on' : ''}"><b class="no">${HJ_NO[i]}</b><span class="a"><span class="t">${esc(fmtMin(x.R.dur / 60))}${df >= 1 ? `<em>+${esc(fmtMin(df))}</em>` : ''}</span><span class="m">${hjDistTxt(x.R.dist)} · ${hjTl(x) ? '통행료 ' + hjTl(x).toLocaleString() + '원' : '통행료 없음'} · ${hjClock(x.R.dur)} 도착</span>${tp}${rd}</span><span class="tg">${hjIncChip(hjIncFor(x.R), i)}${pk.srcOn ? srcIc(x.src) : ''}${rc}${x.tags.map(t => `<i${t === '빙구추천' ? ' class="bgr"' : ''}>${esc(t)}</i>`).join('')}${x.tp ? '<i class="tlp">통행료 우선</i>' : ''}</span></button>`;
       }).join('');
       // 🧭 카카오 실시간: 카카오내비 화면으로 (앱 1.5부터)
       //   시간·거리·통행료는 카카오 추천 경로 것 (같은 카카오 길찾기 · 1210-266)
       if (knViewOk()) {
-        const kr = hjKvRef(pk), R = kr && kr.R, rdK = R ? hjMainRoads(R) : [];
-        html += `<button type="button" class="hj-pkkv" data-hjb="pkkv"><b class="no">${KV_SVG}</b><span class="a">${R ? `<span class="t">${esc(fmtMin(R.dur / 60))}</span><span class="m">${hjDistTxt(R.dist)} · ${R.toll ? '통행료 ' + R.toll.toLocaleString() + '원' : '통행료 없음'} · ${hjClock(R.dur)} 도착</span>${rdK.length ? `<span class="rd">🛣 ${rdK.map(n => esc(hjRoadShort(n))).join(' → ')}</span>` : ''}` : '<span class="t">카카오내비 화면</span><span class="m">카카오가 찾은 추천 길</span>'}</span><span class="tg"><i>카카오 실시간</i></span></button>`;
+        const kr = hjKvRef(pk), R = kr && kr.R, rdK = R ? hjMainRoads(R) : [], kt = kr ? hjTl(kr) : 0;
+        html += `<button type="button" class="hj-pkkv" data-hjb="pkkv"><b class="no">${KV_SVG}</b><span class="a">${R ? `<span class="t">${esc(fmtMin(R.dur / 60))}</span><span class="m">${hjDistTxt(R.dist)} · ${kt ? '통행료 ' + kt.toLocaleString() + '원' : '통행료 없음'} · ${hjClock(R.dur)} 도착</span>${rdK.length ? `<span class="rd">🛣 ${rdK.map(n => esc(hjRoadShort(n))).join(' → ')}</span>` : ''}` : '<span class="t">카카오내비 화면</span><span class="m">카카오가 찾은 추천 길</span>'}</span><span class="tg"><i>카카오 실시간</i></span></button>`;
       }
       if (pk.kWait || pk.xWait || pk.bWait) html += '<div class="hj-pkmore wait">' + (pk.kWait ? '다른 경로 받는 중…' : pk.bWait && !pk.xWait ? '빙구추천 길 받는 중…' : 'TMAP · 네이버 길 맞추는 중…') + '</div>';
+      else if (pk.nvBusy) html += '<div class="hj-pkmore wait">통행료 네이버 기준으로 맞추는 중…</div>';
+      { const nN = pk.list.filter(x => x.ntl != null).length; if (nN && !pk.nvBusy) html += `<div class="hj-pkbasis">통행료 네이버 기준${nN < pk.list.length ? ' (일부는 카카오)' : ''}</div>`; } // (1210-415)
       if (pk.basis) html += `<div class="hj-pkbasis">${esc(rtBasisTxt(pk.basis.bt, pk.basis.tt))}</div>`; // 시간·통행료 기준 회사
       // [더 보기]: 무료 도로 · TMAP 최소 시간 · 네이버 빠른 길 (누를 때만 받음)
       const hid = pk.all ? pk.all.length - pk.list.length : 0;
@@ -19814,7 +19840,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-414'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-415'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
