@@ -130,11 +130,11 @@
     const t = { q: b.q, lat: +b.lat, lng: +b.lng };
     return start({ steps: [] }, a && isFinite(+a.lat) ? { q: a.q, lat: +a.lat, lng: +a.lng, me: a.me } : null, t, { walk: true, px: x && x.pts && x.pts.length > 1 ? x : null });
   }
-  // 버스·지하철이 실제로 다니는 길 모양 (ODsay, 하루 조회 1번)
+  // 버스가 실제로 다니는 길 모양 (1210-411: 카카오 자동차 길 · 지하철은 역을 이은 선 그대로 · ODsay 조회 안 함)
   async function lanes() {
-    const s0 = S, rides = S.legs.filter(g => g.k === 'ride' && (g.t === 1 || g.t === 2)); if (!rides.length || !S.p.mo) return;
+    const s0 = S, rides = S.legs.filter(g => g.k === 'ride' && (g.t === 1 || g.t === 2)); if (!rides.length) return;
     try {
-      const G = await kit().laneGeo(S.p.mo); if (S !== s0 || !G || G.length !== rides.length) return;
+      const G = await kit().laneGeo(S.p.mo || '', S.p); if (S !== s0 || !G || G.length !== rides.length) return;
       rides.forEach((g, i) => { if (G[i].length > 2) setLine(g, G[i]); }); if (cur().k === 'ride') cur().lo = null;
       drawMap();
     } catch {}

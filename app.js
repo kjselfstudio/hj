@@ -17948,12 +17948,35 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   if ($('#bnNtSeg')) $('#bnNtSeg').addEventListener('click', e => { const b = e.target.closest('[data-nt]'); if (b) { store.set('bn.ntf', b.dataset.nt); bnSetPaint(); } });
   bnSetPaint();
   const bnGeoM = new Map();
-  async function bnGeo(mo) {
-    if (mo === BN_TS.p.mo) return BN_TS.g; // 시험용 경로는 조회하지 않음
-    if (bnGeoM.has(mo)) return bnGeoM.get(mo); const sv = store.get('bn.geo', [], isArr), h = sv.find(q => q[0] === mo); if (h) { bnGeoM.set(mo, h[1]); return h[1]; } if (odsayToday() >= ODSAY_DAY - 4) return null; odsayCount(); // 받은 길은 25개까지 계속 기억 · 마지막 몇 번은 길찾기 몫으로 남김
-    const { j } = await fetchJson(`https://api.odsay.com/v1/api/loadLane?lang=0&mapObject=${encodeURIComponent('0:0@' + mo)}&apiKey=${encodeURIComponent(ordKey('odsay'))}`, {}, 12000);
-    const L = j && j.result && j.result.lane; if (!L) return null;
-    const G = L.filter(x => +x.class === 1 || +x.class === 2).map(x => (x.section || []).flatMap(y => (y.graphPos || []).map(p => [+p.y, +p.x])).filter(p => p[0] > 30 && p[1] > 120)); bnGeoM.set(mo, G); store.set('bn.geo', [[mo, G.map(q => q.map(p => [+p[0].toFixed(5), +p[1].toFixed(5)]))], ...sv].slice(0, 25)); return G;
+  // (1210-411) 버스·지하철이 다니는 길 모양: ODsay(loadLane)는 하루 조회 수가 올라가서 안 씀
+  //   버스 = 카카오 자동차 길찾기(지나는 정류장을 경유지로 · 한 번에 정류장 7곳씩) · 지하철 = 조회 없이 역과 역을 이음(빈 칸 → 바로안내가 정류장 선 그대로)
+  //   예전에 ODsay로 받아 둔 길(mo 열쇠)은 그대로 씀 · 받은 길은 25개까지 계속 기억
+  async function bnGeo(mo, p) {
+    if (mo && mo === BN_TS.p.mo) return BN_TS.g; // 시험용 경로는 조회하지 않음
+    const key = 'k|' + (mo || (p ? bnSig(p) : '')); if (key === 'k|') return null;
+    for (const q of [key, mo]) if (q && bnGeoM.has(q)) return bnGeoM.get(q);
+    const sv = store.get('bn.geo', [], isArr), h = sv.find(q => q[0] === key) || (mo ? sv.find(q => q[0] === mo) : null); if (h) { bnGeoM.set(key, h[1]); return h[1]; }
+    if (!p) return null;
+    const rides = p.steps.filter(s => s.t === 1 || s.t === 2);
+    const G = await Promise.all(rides.map(s => s.t === 2 ? bnBusGeo(s).catch(() => []) : []));
+    if (!G.some(g => g.length > 2)) return null;
+    bnGeoM.set(key, G); store.set('bn.geo', [[key, G.map(q => q.map(x => [+x[0].toFixed(5), +x[1].toFixed(5)]))], ...sv.filter(q => q[0] !== key)].slice(0, 25)); return G;
+  }
+  // 버스 한 구간의 길: 정류장 7곳씩(출발 · 경유 5 · 도착) 카카오에 물어 이어 붙임. 정류장을 잇는 직선보다 1.8배 넘게 돌아가면(맞은편 차로에 붙어 유턴 등) 그 부분은 직선
+  async function bnBusGeo(s) {
+    const P = (s.pl || []).map(x => [+x[0], +x[1]]).filter(q => q[0] > 30 && q[0] < 40 && q[1] > 120 && q[1] < 133); if (P.length < 2) return [];
+    const C = []; for (let i = 0; i < P.length - 1; i += 6) C.push(P.slice(i, i + 7));
+    const R = await Promise.all(C.map(async seg => {
+      const st = seg.reduce((a, q, k) => k ? a + kmBetween(seg[k - 1][0], seg[k - 1][1], q[0], q[1]) * 1000 : 0, 0);
+      try {
+        const rt = await kkJamRt(seg[0], seg[seg.length - 1], seg.slice(1, -1));
+        const pts = (rt.sections || []).flatMap(c => (c.roads || []).flatMap(r => { const v = r.vertexes || [], o = []; for (let k = 0; k + 1 < v.length; k += 2) o.push([+v[k + 1], +v[k]]); return o; }));
+        const len = +(rt.summary && rt.summary.distance) || 0;
+        if (pts.length > 1 && (!len || len <= st * 1.8 + 400)) return [seg[0], ...pts, seg[seg.length - 1]];
+      } catch {}
+      return seg;
+    }));
+    return R.flatMap((q, i) => i ? q.slice(1) : q);
   }
   // 내리는 문: ODsay 역 정보 offDoor (0 왼쪽 · 1 오른쪽 · 2 양쪽). 한 번 받은 역은 계속 기억
   async function bnDoor(id) {
@@ -19733,7 +19756,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-410'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-411'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
