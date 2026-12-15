@@ -3201,7 +3201,7 @@
       setLevel(l, o) {
         const z = Math.max(6, Math.min(ZL - 1, ZL - l)), z0 = this.n.getZoom(); if (z === z0) return;
         if (o && o.anchor) { // 그 자리를 붙잡고 확대·축소
-          const pr = this.n.getProjection(), a = pr.fromCoordToOffset(toN(o.anchor)), s = Math.pow(2, z - z0), w = this.el.clientWidth / 2, h = this.el.clientHeight / 2;
+          const pr = this.n.getProjection(), a = pr.fromCoordToOffset(toN(o.anchor)), s = Math.pow(2, z - z0), cc = pr.fromCoordToOffset(this.n.getCenter()), w = cc.x, h = cc.y; // 같은 기준끼리
           this.n.morph(pr.fromOffsetToCoord(new nM.Point(a.x + (w - a.x) / s, a.y + (h - a.y) / s)), z); return;
         }
         this.n.setZoom(z, !!(o && o.animate));
@@ -3211,7 +3211,9 @@
       panTo(l) { this.n.panTo(toN(l)); }
       panBy(x, y) { this.n.panBy(new nM.Point(x, y)); }
       relayout() { try { this.n.autoResize(); } catch { try { this.n.setSize(new nM.Size(this.el.clientWidth, this.el.clientHeight)); } catch {} } }
-      getProjection() { const n = this.n; return { containerPointFromCoords: l => { const q = n.getProjection().fromCoordToOffset(toN(l)); return { x: q.x, y: q.y }; } }; }
+      // 화면(지도 칸) 안 자리: 네이버 offset은 지도 판의 처음 자리 기준이라 멀리 옮긴 뒤엔 화면과 안 맞음 → 지금 가운데와의 차이로 (1210-419: 카드 열고 닫을 때 무안까지 튀던 것)
+      cpt(l) { const p = this.n.getProjection(), q = p.fromCoordToOffset(toN(l)), o = p.fromCoordToOffset(this.n.getCenter()), s = this.n.getSize(); return { x: q.x - o.x + s.width / 2, y: q.y - o.y + s.height / 2 }; }
+      getProjection() { return { containerPointFromCoords: l => this.cpt(l) }; }
       getBounds() { const b = this.n.getBounds(), s = b.getSW ? b.getSW() : b.getMin(), e = b.getNE ? b.getNE() : b.getMax(); return new kM.LatLngBounds(new kM.LatLng(s.y, s.x), new kM.LatLng(e.y, e.x)); }
       setBounds(b, t = 0, r = 0, bt = 0, l = 0) { this.n.fitBounds(new nM.LatLngBounds(toN(b.getSouthWest()), toN(b.getNorthEast())), { top: t, right: r, bottom: bt, left: l }); }
       setMapTypeId(id) { this.n.setMapTypeId(id === kM.MapTypeId.HYBRID ? nM.MapTypeId.HYBRID : nM.MapTypeId.NORMAL); }
