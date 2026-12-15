@@ -3344,6 +3344,9 @@
   .bl-card { margin-top: 12px; border: 2px solid var(--line); border-radius: 18px; background: var(--panel); overflow: hidden; box-shadow: 0 2px 8px rgba(20,40,70,.09); } .bl-card.go { border-color: #1f6feb; box-shadow: 0 0 0 3px rgba(31,111,235,.18); }
   .bl-card .bl-hd { display: block; width: 100%; padding: 13px 14px 11px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; } .bl-hd > span { display: flex; align-items: center; }
   .bl-hd .r1 { gap: 8px; } .bl-hd .r1 .no { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #1b1f24; color: #fff; font-style: normal; font-size: 14px; font-weight: 900; } .bl-hd .r1 b { font-size: 24px; font-weight: 900; letter-spacing: -.5px; } .bl-hd .r1 em { padding: 3px 9px; border-radius: 9px; background: #ff6a00; color: #fff; font-style: normal; font-size: 13px; font-weight: 900; } .bl-hd .r1 em.g { background: #1f6feb; } .bl-hd .cv { width: 24px; height: 24px; margin-left: auto; color: var(--muted); transition: transform .2s; } .bl-card.op .cv { transform: rotate(180deg); }
+  /* (1210-403) 추천·안내 중 배지는 맨 위 작은 줄(r0)로 · 시간 묶음(.tm)은 글자 중간에서 안 끊기고, 모자라면 "(예상)"만 아래 줄로 */
+  .bl-hd .r0 { gap: 5px; margin: -3px 0 6px; } .bl-hd .r0 em { padding: 2px 9px; border-radius: 8px; background: #ff6a00; color: #fff; font-style: normal; font-size: 12.5px; font-weight: 900; line-height: 1.5; } .bl-hd .r0 em.g { background: #1f6feb; }
+  .bl-hd .r1 .tm { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 0; } .bl-hd .r1 .tm b { white-space: nowrap; } .bl-hd .r1 .tm .ex { margin-left: 0; }
   /* (1210-402) 오른쪽 위 펼치기 화살표 옆에 글자 (펼치기 / 접기) */
   .bl-hd .cvw { margin-left: auto; flex: none; display: flex; align-items: center; gap: 1px; padding: 3px 4px 3px 9px; border-radius: 9px; border: 1px solid var(--line); color: var(--text); font-size: 13px; font-weight: 800; } .bl-hd .cvw .cv { margin-left: 0; width: 20px; height: 20px; color: var(--text); } .bl-card.op .cvw .o, .bl-card:not(.op) .cvw .c { display: none; }
   .bl-hd .r2 { margin-top: 3px; font-size: 14px; font-weight: 700; color: var(--muted); } .bl-hd .r3 { flex-wrap: wrap; gap: 5px; margin-top: 8px; } .bl-hd .r3 u { padding: 3px 9px; border-radius: 9px; text-decoration: none; font-size: 13.5px; font-weight: 900; } .bl-hd .r3 s { text-decoration: none; color: var(--muted); font-weight: 900; } .bl-hd .r4 { margin-top: 5px; font-size: 13px; font-weight: 700; color: var(--muted); }
@@ -4403,8 +4406,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-402" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-403" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-402" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-403" charset="utf-8" defer></script>
 </body>
 </html>

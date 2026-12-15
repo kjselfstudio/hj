@@ -17209,10 +17209,17 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // (1210-401) 카드 맨 위 "47분 (예상: 50분)": 도착정보로 계산한 지금 출발 시 걸리는 시간 (못 받았거나 운행 끝이면 빈칸)
   const taExTxt = (p, e) => { e = e || taEta(p); return e && e.got && !e.end ? `(예상: ${fmtMin(Math.max(0, Math.round((e.t - Date.now()) / 60000)))})` : ''; };
   // 받기: 정류장·역마다 (같은 것은 한 번에 하나만). force = ↻
-  // (1210-402) 접힌 카드의 버스 타는 시간(카카오 계산)은 한 번에 하나씩 차례로 (위 카드부터)
-  const taCarQ = new Map(); let taCarOn = false;
-  const taCarAdd = (k, job) => { if (taCarQ.has(k)) return; taCarQ.set(k, job); taCarNext(); };
-  async function taCarNext() { if (taCarOn || !taCarQ.size) return; const [k, job] = taCarQ.entries().next().value; taCarOn = true; try { await job(); } catch {} taCarQ.delete(k); taCarOn = false; taPaint(); taCarNext(); }
+  // (1210-402) 접힌 카드의 버스 타는 시간(카카오 계산)은 줄 세워 위 카드부터
+  // (1210-403) 3개까지 함께 · 펼친 카드가 받는 동안(taHold)은 줄에서 새로 꺼내지 않음 (펼친 카드 먼저)
+  const taCarQ = new Map(), taCarRun = new Set(); let taHold = 0;
+  const taCarAdd = (k, job) => { if (taCarQ.has(k) || taCarRun.has(k)) return; taCarQ.set(k, job); taCarNext(); };
+  function taCarNext() {
+    while (!taHold && taCarRun.size < 3 && taCarQ.size) {
+      const [k, job] = taCarQ.entries().next().value; taCarQ.delete(k); taCarRun.add(k);
+      Promise.resolve().then(job).catch(() => {}).then(() => { taCarRun.delete(k); taPaint(); taCarNext(); });
+    }
+  }
+  const taSpinK = k => ta.busy.has(k) || taCarQ.has(k) || taCarRun.has(k); // 그 정류장 ↻가 돌 때
   // 접힌 카드 맨 위 "(예상)": 도착정보와 버스 타는 시간 계산이 다 끝났을 때만 (ODsay 시간으로 채우지 않음)
   const taReady = p => p.steps.filter(taOk).every(s => { const k = taSK(s), r = ta.arr.get(k); return r && (!(s.t === 2 && s.qx) || ta.car.has(k)); });
   async function taFetch(s, force, q) {
@@ -17232,9 +17239,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
         : fetchJson(`https://apis-navi.kakaomobility.com/v1/directions?origin=${s.x},${s.y}&destination=${s.qx},${s.qy}&priority=RECOMMEND&summary=true`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 12000);
       const carJob = () => carGet()
         .then(({ r, j }) => { const rt = j && j.routes && j.routes[0]; if (r.ok && rt && rt.result_code === 0 && rt.summary) ta.car.set(k, { min: rt.summary.duration / 60, at: Date.now() }); else ta.car.set(k, { min: 0, at: Date.now() }); }, () => ta.car.set(k, { min: 0, at: Date.now() }));
-      if (carOld || (force && s.t === 2 && s.qx)) { if (q) taCarAdd(k, carJob); else jobs.push(carJob()); }
+      if (carOld || (force && s.t === 2 && s.qx)) { if (q) taCarAdd(k, carJob); else { taCarQ.delete(k); jobs.push(carJob()); } }
       await Promise.all(jobs);
-    } finally { ta.busy.delete(k); }
+    } finally { ta.busy.delete(k); if (!q) taKick(); } // (1210-403) 펼친 카드 것이 끝나면 접힌 카드 이어서
   }
   // 화면에 보이는 경로만: 그린 뒤 · 30초마다 · ↻ · 화면을 내릴 때
   const taShown = el => { if (!el.isConnected || !el.offsetParent || hjCovers() && !hj.el.contains(el)) return false; const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
@@ -17245,27 +17252,39 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       if (h) h.innerHTML = el.dataset.svg != null ? blSvg(taEtaHtml(p, rk, h.dataset.re || '')) : taEtaHtml(p, rk, h.dataset.re || '');
       { const x = el.closest('.bl-card'), w = x && x.querySelector('.bl-hd .r1 .ex'); if (w) { const t = taExTxt(p, e); if (w.textContent !== t) w.textContent = t; } }
       el.querySelectorAll('[data-ta]').forEach(x => { const j = +x.dataset.ta; x.innerHTML = taArrHtml(p.steps[j], e.at[j]); });
+      // (1210-403) 정류장 줄 ↻: 받는 중일 때만 돎 (전에는 펼칠 때 받는 중이면 그 뒤로 계속 돌았음)
+      el.querySelectorAll('[data-tars]').forEach(b => { const s = p.steps[+b.dataset.tars.split(':')[1]]; if (s) b.classList.toggle('spin', taSpinK(taSK(s))); });
     });
     // (1210-402) 접힌 카드 맨 위 "(예상)"도 (다 계산된 카드만)
     $$('.bl-card[data-crk]:not(.op)').forEach(x => { const p = ta.routes.get(x.dataset.crk), w = x.querySelector('.bl-hd .r1 .ex'); if (!p || !w) return; const t = taReady(p) ? taExTxt(p) : ''; if (w.textContent !== t) w.textContent = t; });
   }
+  // (1210-403) 접힌 카드: 목록 위 5개(펼친 카드 포함해 셈)는 화면 밖이어도 미리, 그 아래는 화면에 보일 때
+  const taNear = el => {
+    if (!el.isConnected || !el.offsetParent || hjCovers() && !hj.el.contains(el)) return false;
+    const L = el.parentElement ? [...el.parentElement.children].filter(x => x.classList.contains('bl-card')) : [];
+    return L.indexOf(el) < 5 || taShown(el);
+  };
   async function taRun(forceRk) {
-    const now = Date.now(), jobs = [];
+    const now = Date.now(), jobs = [], opn = [];
     for (const el of $$('.ord-rt[data-rk]')) {
       const rk = el.dataset.rk, p = ta.routes.get(rk); if (!p || !taShown(el)) continue;
       if (rk === forceRk || !ta.live.has(rk)) ta.live.set(rk, now);
       if (rk !== forceRk && now - ta.live.get(rk) > TA_LIVE) continue;
+      opn.push(p);
       for (const s of p.steps) if (taOk(s)) jobs.push(taFetch(s, rk === forceRk));
     }
-    // (1210-402) 접힌 카드도 화면에 보이면 도착정보를 받음 (버스 타는 시간 계산은 줄 세워 하나씩)
+    // (1210-403) 펼친 카드 먼저: 펼친 카드가 받는 동안 접힌 카드의 카카오 계산 줄은 멈추고, 다 받은 뒤에 접힌 카드
+    if (jobs.length) { taHold++; taPaint(); try { await Promise.allSettled(jobs); } finally { taHold--; } }
+    taPaint(); taCarNext();
+    if (opn.some(p => !taReady(p))) return; // 아직 다른 곳에서 받는 중 → 그쪽이 끝나고 다시 (taKick)
+    const cj = [];
     for (const el of $$('.bl-card[data-crk]:not(.op)')) {
-      const rk = el.dataset.crk, p = ta.routes.get(rk); if (!p || !taShown(el)) continue;
+      const rk = el.dataset.crk, p = ta.routes.get(rk); if (!p || !taNear(el)) continue;
       if (!ta.live.has(rk)) ta.live.set(rk, now);
       if (now - ta.live.get(rk) > TA_LIVE) continue;
-      for (const s of p.steps) if (taOk(s)) jobs.push(taFetch(s, false, true));
+      for (const s of p.steps) if (taOk(s)) cj.push(taFetch(s, false, true));
     }
-    if (jobs.length) { taPaint(); await Promise.allSettled(jobs); }
-    taPaint();
+    if (cj.length) { taPaint(); await Promise.allSettled(cj); taPaint(); }
   }
   const TA_ANY = '.ord-rt[data-rk], .bl-card[data-crk]';
   let taKickT = 0;
@@ -17825,7 +17844,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     return sort + `<div class="bl-l0">경로 ${ps.length}개</div>` + sh.map(p => { const n = ps.indexOf(p);
       const i = v.paths.indexOf(p), op = v.op.has(i), on = p.steps.some(taOk), rk = on ? taRk(p) : '', e = on ? taEta(p) : null, go = G && !G.fin && G.sig === bnSig(p), st = p.steps.find(s => s.t !== 3);
       if (on) taKick(); // (1210-402) 접힌 카드도
-      return `<section class="bl-card${op ? ' op' : ''}${go ? ' go' : ''}" data-bi="${i}"${on ? ` data-crk="${rk}"` : ''}${o ? ` data-bk="${esc(o.k)}"` : ''}><button type="button" class="bl-hd" data-bl="open" data-i="${i}" aria-expanded="${op}"><span class="r1"><i class="no">${n + 1}</i><b>${fmtMin(p.min)}</b><small class="ex">${on && (op || taReady(p)) ? taExTxt(p, e) : ''}</small>${p === rec ? '<em>추천</em>' : ''}${go ? '<em class="g">안내 중</em>' : ''}<span class="cvw"><small class="o">펼치기</small><small class="c">접기</small><svg class="cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9.500 6 6 6-6"/></svg></span></span>`
+      return `<section class="bl-card${op ? ' op' : ''}${go ? ' go' : ''}" data-bi="${i}"${on ? ` data-crk="${rk}"` : ''}${o ? ` data-bk="${esc(o.k)}"` : ''}><button type="button" class="bl-hd" data-bl="open" data-i="${i}" aria-expanded="${op}">${p === rec || go ? `<span class="r0">${p === rec ? '<em>추천</em>' : ''}${go ? '<em class="g">안내 중</em>' : ''}</span>` : ''}<span class="r1"><i class="no">${n + 1}</i><span class="tm"><b>${fmtMin(p.min)}</b><small class="ex">${on && (op || taReady(p)) ? taExTxt(p, e) : ''}</small></span><span class="cvw"><small class="o">펼치기</small><small class="c">접기</small><svg class="cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9.500 6 6 6-6"/></svg></span></span>`
         + `<span class="r2">${p.tr ? `환승 ${p.tr}번` : '환승 없음'}${p.pay ? ` · ${p.pay.toLocaleString()}원` : ''}${p.walk ? ` · 도보 ${p.walk}분` : ''}${p.far ? ' · 시외' : ''}</span>${blSvg(barHtml(p.steps))}`
         + `<span class="r3">${p.steps.filter(s => s.t !== 3).map(s => { const c = stepColor(s); return `<u style="background:${c};color:${inkOn(c)}">${s.t === 1 || s.t === 4 ? BL_SUB : s.t === 7 ? '' : BUS_SVG}${esc(s.lanes.slice(0, 3).map(lineName).map(n => s.t === 2 && /\d$/.test(n) ? n + '번' : n).join(' · ') || STEP_KIND[s.t] || '')}${s.lanes.length > 3 ? ' 외' : ''}</u>`; }).join('<s>›</s>')}</span>${op || !st ? '' : `<span class="r4">타는 곳 · ${esc(st.t === 1 ? stnName(st.from) : st.from)}</span>`}</button>`
         + (op ? `<div class="ord-rt"${on ? ` data-rk="${rk}" data-svg` : ''}>${on ? `<div class="ta-eta" data-re="${esc(ra)}">${blSvg(taEtaHtml(p, rk, ra))}</div>` : ''}<ol>${p.steps.map((s, j) => { const x = blSvg(stepHtml(s, j, p.steps, dest, e && e.at[j])).replace(/<button[^>]*data-wkgo[^>]*>[^]*?<\/button>/g, ''); return taOk(s) ? x.replace(/<\/li>$/, `<button type="button" class="bl-rr${ta.busy.has(taSK(s)) ? ' spin' : ''}" data-tars="${rk}:${j}" aria-label="이 도착정보 새로고침">${blI('↻')}</button></li>`) : x; }).join('')}</ol></div>` : '')
@@ -19558,7 +19577,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-402'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-403'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
