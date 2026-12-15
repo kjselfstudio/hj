@@ -561,6 +561,8 @@
   .mv-rv .rv-bar small { flex: 1; min-width: 0; font-size: 12px; color: #6b7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mv-rv .rv-bar button { flex: none; height: 38px; padding: 0 12px; border: 0; border-radius: 10px; background: #1f6feb; color: #fff; font-size: 14px; font-weight: 800; }
   .mv-rv .rv-bar button.aim { background: #eef4ff; color: #1f4fbf; border: 1px solid #c9d3e0; }
+  .mv-rv .rv-bar button.sw { background: #fff; color: #1b1f24; border: 1px solid #c9d3e0; } /* (1210-421) 카카오 ↔ 네이버 전환 */
+  @media (max-width: 440px) { .mv-rv .rv-bar b { display: none; } .mv-rv .rv-bar { padding-left: 10px; gap: 5px; } .mv-rv .rv-bar button { padding: 0 9px; font-size: 13px; } } /* 좁은 폰: 제목은 빼고 장소 이름·버튼만 */
   .mv-rv .rv-tip { position: absolute; z-index: 5; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 12px; border-radius: 12px; background: rgba(0,0,0,.62); color: #fff; font-size: 12.5px; white-space: nowrap; pointer-events: none; }
   .ord-a.rv, .ord-a.sk { font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
   .mv-pc .ord-a.sk, .mv-kk .ord-a.sk { color: #0b4f7a; background: #bfe6ff; border-color: #8fd0fb; }
@@ -1538,7 +1540,9 @@
     return kkP;
   }
   // (1210-418) 설정 [지도 · 로드뷰]: 'kk' 카카오(처음) · 'nv' 네이버. 지도·로드뷰를 열 때마다 봄 (장소 찾기·주소는 늘 카카오)
-  const mvProv = k => { try { return localStorage.getItem(k) === 'nv' ? 'nv' : 'kk'; } catch { return 'kk'; } };
+  //   (1210-421) 처음 값: 지도 카카오 · 로드뷰 네이버 거리뷰 (사용자: 써 보니 그게 좋음)
+  const mvDef = k => k === 'mv.rv' ? 'nv' : 'kk';
+  const mvProv = k => { try { const v = localStorage.getItem(k); return v === 'nv' || v === 'kk' ? v : mvDef(k); } catch { return mvDef(k); } };
   // 네이버 지도 파일: 바로안내(busnav.js)와 같이 씀 → 한 번만 받음 (GL 지도 + 거리뷰)
   const NV_ID = '4uiplnsawv';
   const nvLoad = () => window.__nvP || (window.__nvP = new Promise((ok, no) => {
@@ -4686,7 +4690,8 @@
     const inMap = built && root && root.offsetParent !== null && !p.top; // p.top: 바로안내 화면 위
     const say = m => inMap || !(window.navKit && window.navKit.toast) ? toast(m) : window.navKit.toast(m);
     cssAdd();
-    if (mvProv('mv.rv') === 'nv' && !window.__nvBad && await rvOpenNv(p, inMap, say)) return; // (1210-418) 네이버 거리뷰 (파일이 안 오면 카카오로)
+    // (1210-421) p.prov: 로드뷰 창의 [카카오로 전환]·[네이버로 전환] (그때만, 설정은 그대로) · p.sw: 전환으로 엶 (사진이 없으면 지금 화면 그대로)
+    if ((p.prov || mvProv('mv.rv')) === 'nv' && !window.__nvBad && await rvOpenNv(p, inMap, say)) return; // (1210-418) 네이버 거리뷰 (파일이 안 오면 카카오로)
     try { await kkLoad(); } catch { say('로드뷰를 열지 못했어요 · 인터넷 연결을 확인해 주세요'); return; }
     const K = window.kakao.maps, pos = new K.LatLng(p.lat, p.lng);
     if (!rv.cl) rv.cl = new K.RoadviewClient();
@@ -4694,7 +4699,7 @@
     say('👁 로드뷰 찾는 중…');
     // 장소: 50 → 150 → 400m 안에서 / 🛣 로드뷰 길에서 누른 곳: 누른 길 바로 옆(30 → 80m)만
     let id = null; for (const r of p.tap ? [30, 80] : [50, 150, 400]) { id = await find(r); if (id) break; }
-    if (!id) { say(p.tap ? '여기는 로드뷰 사진이 없어요 · 파란 길 위를 눌러 주세요' : '이 근처는 로드뷰 사진이 없어요'); return; }
+    if (!id) { say(p.sw ? '카카오는 이 근처 로드뷰 사진이 없어요' : p.tap ? '여기는 로드뷰 사진이 없어요 · 파란 길 위를 눌러 주세요' : '이 근처는 로드뷰 사진이 없어요'); return; } // 전환: 네이버 화면 그대로
     rvBox(inMap, p, false);
     if (!rv.v) {
       rv.v = new K.Roadview(rv.el.querySelector('.rv-map'));
@@ -4719,14 +4724,19 @@
   function rvBox(inMap, p, nv) {
     if (!rv.el) {
       const e = document.createElement('div'); e.className = 'mv-rv'; e.hidden = true;
-      e.innerHTML = '<div class="rv-map"></div><div class="rv-nmap"></div><div class="rv-bar"><b>👁 로드뷰</b><small></small><button data-rv="aim" class="aim">🎯 처음 위치</button><button data-rv="x">닫기</button></div><div class="rv-tip">손가락으로 밀면 둘러봐요 · 길 위 화살표를 누르면 앞으로 가요</div>';
-      e.addEventListener('click', ev => { const b = ev.target.closest('[data-rv]'); if (!b) return; if (b.dataset.rv === 'x') rvClose(); else rvHome(); });
+      e.innerHTML = '<div class="rv-map"></div><div class="rv-nmap"></div><div class="rv-bar"><b>👁 로드뷰</b><small></small><button data-rv="sw" class="sw"></button><button data-rv="aim" class="aim">🎯 처음 위치</button><button data-rv="x">닫기</button></div><div class="rv-tip">손가락으로 밀면 둘러봐요 · 길 위 화살표를 누르면 앞으로 가요</div>';
+      e.addEventListener('click', ev => {
+        const b = ev.target.closest('[data-rv]'); if (!b) return; const k = b.dataset.rv;
+        if (k === 'x') rvClose(); else if (k === 'sw') { if (rv.p) rvOpen({ ...rv.p, prov: rv.nvOn ? 'kk' : 'nv', sw: true }); } else rvHome();
+      });
       rv.el = e;
     }
     const host = inMap ? root : document.body;
     if (rv.el.parentNode !== host) host.appendChild(rv.el);
     rv.el.classList.toggle('fix', !inMap); rv.el.classList.toggle('nv', nv);
     rv.el.querySelector('.rv-bar b').textContent = nv ? '👁 거리뷰' : '👁 로드뷰';
+    rv.el.querySelector('[data-rv="sw"]').textContent = nv ? '카카오로 전환' : '네이버로 전환';
+    rv.p = { q: p.q, lat: p.lat, lng: p.lng, tap: !!p.tap, top: !!p.top }; // 전환할 때 같은 자리로
     rv.el.querySelector('small').textContent = p.q || '';
     rv.el.hidden = false; rv.to = { lat: p.lat, lng: p.lng }; rv.aim = true; rv.tap = !!p.tap; rv.vp0 = null; rv.nvOn = nv;
     const t = rv.el.querySelector('.rv-tip'); t.hidden = false; clearTimeout(rv.tt); rv.tt = setTimeout(() => { t.hidden = true; }, 5000);
@@ -4736,6 +4746,7 @@
   async function rvOpenNv(p, inMap, say) {
     try { await nvReady(() => naver.maps.Panorama, 8000); } catch { return false; }
     const N = naver.maps, at = new N.LatLng(p.lat, p.lng), key = p.lat + ',' + p.lng;
+    const back = p.sw && rv.el && !rv.el.hidden && !rv.nvOn ? { h: rv.home } : null; // 카카오에서 전환: 사진이 없으면 카카오 화면으로 돌아감
     rvBox(inMap, p, true);
     const el = rv.el.querySelector('.rv-nmap'), sz = () => new N.Size(el.clientWidth || innerWidth, el.clientHeight || innerHeight);
     // 방금 연 곳을 다시 열면: 찾지 않고 처음 사진으로
@@ -4751,7 +4762,10 @@
     const s = await st; rv.nvOk = null;
     if (rv.el.hidden || !rv.nvOn || !rv.to || rv.to.lat !== p.lat || rv.to.lng !== p.lng) return true; // 그 사이 닫았거나 다른 곳을 엶
     const a = s !== 'ERROR' && rv.n.getPosition(), dm = a ? Math.hypot((a.y - p.lat) * 111320, (a.x - p.lng) * 111320 * Math.cos(p.lat * Math.PI / 180)) : 1e9;
-    if (dm > (p.tap ? 80 : 400)) { rvClose(); say(p.tap ? '여기는 거리뷰 사진이 없어요 · 색칠된 길 위를 눌러 주세요' : '이 근처는 거리뷰 사진이 없어요'); return true; }
+    if (dm > (p.tap ? 80 : 400)) {
+      if (back) { rvBox(inMap, p, false); rv.aim = false; rv.home = back.h; say('네이버는 이 근처 거리뷰 사진이 없어요'); return true; }
+      rvClose(); say(p.tap ? '여기는 거리뷰 사진이 없어요 · 색칠된 길 위를 눌러 주세요' : '이 근처는 거리뷰 사진이 없어요'); return true;
+    }
     rv.nvKey = key; rv.nvId = rv.n.getPanoId(); rv.home = { id: rv.nvId, nv: true };
     rvNvReady();
     return true;

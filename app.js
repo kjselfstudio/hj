@@ -11540,7 +11540,8 @@
       hj.evcAsk.set(x.st.id, now); evcFetch(x.st).then(() => { if (hj.on) hjPoiPaint(); }).catch(() => {});
     }
   }
-  const hjOffTxt = m => m < 1000 ? Math.max(10, Math.round(m / 10) * 10) + 'm' : (m / 1000).toFixed(1) + 'km';
+  // (1210-421) 경로 밖 거리: 0.4km · 1km · 1.3km처럼 짧게 (목록 줄 뒤가 잘리지 않게)
+  const hjOffTxt = m => (Math.max(100, m) / 1000).toFixed(1).replace(/\.0$/, '') + 'km';
   const hjEtaAt = s => { const r = hj.r, t = new Date(Date.now() + Math.max(0, hjCtAt(r, s) - hjCtAt(r, hj.s)) * r.k * 1000); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
   // (1210-278) 급속(100kW 넘음) 출력별 빈 자리: [350kW 4/5] [200kW 3/3] (큰 출력부터 · 빈 곳 없으면 빨강)
   function hjEvTxt(x) {
@@ -11708,7 +11709,7 @@
     const ins = []; // 줄마다 버튼 안쪽 글 (가볍게 그리기: 바뀐 줄만 다시 씀)
     const wait = cat === 'cctv' ? hjCamWait() : (cat === 'gas' || cat === 'mix') && !!hj.gasBusy; // 받는 중
     if (rows.length || !hj.cat || !r) hj.noneAt = null; else if (!hj.noneAt || hj.noneAt.c !== cat || wait) hj.noneAt = { c: cat, t: Date.now() };
-    const html = !hj.cat || !r || (hj.noneAt && Date.now() - hj.noneAt.t > 4000) ? '' : rows.length ? rows.map((x, i) => `<button type="button" data-hjp="${esc(x.key)}">${ins[i] = `<span class="l1"><i>${x.k === 'gas' ? hjGasLogo(x) : x.pic || HJ_PIC[x.k]}</i><span class="n">${esc(x.k === 'gas' ? x.name.replace(/\s*주유소$/, '') || x.name : x.name)}</span></span><span class="l2"><b>${hjDistTxt(x.s - hj.s)}</b>${x.k === 'rest' ? (o => o + hjKkFac(x, o))(hjOilHtml(x)) : `<span class="l3 in">${hjEtaAt(x.s)} 도착${x.city ? ` · 경로에서 ${hjOffTxt(x.off)}` : ''}</span>`}</span>${x.k === 'ev' ? hjEvTxt(x) : x.k === 'gas' ? hjGasPr(x, gMin, dMin) : ''}${x.k === 'rest' ? `<span class="l3">${hjEtaAt(x.s)} 도착</span>` : ''}`}</button>`).join('')
+    const html = !hj.cat || !r || (hj.noneAt && Date.now() - hj.noneAt.t > 4000) ? '' : rows.length ? rows.map((x, i) => `<button type="button" data-hjp="${esc(x.key)}">${ins[i] = `<span class="l1"><i>${x.k === 'gas' ? hjGasLogo(x) : x.pic || HJ_PIC[x.k]}</i><span class="n">${esc(x.k === 'gas' ? x.name.replace(/\s*주유소$/, '') || x.name : x.name)}</span></span><span class="l2"><b>${hjDistTxt(x.s - hj.s)}</b>${x.k === 'rest' ? (o => o + hjKkFac(x, o))(hjOilHtml(x)) : `<span class="l3 in">${hjEtaAt(x.s)} 도착${x.city ? ` · ${hjOffTxt(x.off)}` : ''}</span>`}</span>${x.k === 'ev' ? hjEvTxt(x) : x.k === 'gas' ? hjGasPr(x, gMin, dMin) : ''}${x.k === 'rest' ? `<span class="l3">${hjEtaAt(x.s)} 도착</span>` : ''}`}</button>`).join('')
       : `<div class="hj-none">${wait ? (cat === 'gas' || cat === 'mix' ? '주유소 가격 받는 중…' : 'CCTV 목록 받는 중…') : cat === 'gas' && hj.gasErr ? '주유소 가격을 받지 못했어요' : cat === 'cctv' && !(indexList('ex') && indexList('gj')) ? 'CCTV 목록을 받지 못했어요 · 잠시 뒤 다시 받아요' : cat === 'mix' ? '경로 앞쪽에 휴게소·주유소가 없어요' : cat === 'ev' ? '경로 앞쪽에 충전소가 없어요' : `경로 앞쪽에 ${HJ_CATN[cat][1]}가 없어요`}</div>`;
     // 끌어서 보는 중(손대고 있거나 방금 움직임)에는 다시 그리지 않음 · 다시 그릴 때는 보던 줄이 같은 자리에 있게
     const busy = hj.poiTouch || hj.poiDg || (hj.poiAct && Date.now() - hj.poiAct < 1200);
@@ -18065,8 +18066,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   if ($('#bnNtSeg')) $('#bnNtSeg').addEventListener('click', e => { const b = e.target.closest('[data-nt]'); if (b) { store.set('bn.ntf', b.dataset.nt); bnSetPaint(); } });
   // (1210-418) 설정: [지도] 탭 지도 · 로드뷰 [카카오 | 네이버] (처음 = 카카오, map.js가 열 때마다 봄)
   const MV_SET = [['#mvMapSeg', 'mv.map'], ['#mvRvSeg', 'mv.rv']];
-  const mvSetPaint = () => MV_SET.forEach(([s, k]) => $$(s + ' [data-mvp]').forEach(b => b.classList.toggle('on', b.dataset.mvp === (store.str(k, 'kk') === 'nv' ? 'nv' : 'kk'))));
+  const mvSetPaint = () => MV_SET.forEach(([s, k]) => { const d = k === 'mv.rv' ? 'nv' : 'kk', v = store.str(k, d), c = v === 'nv' || v === 'kk' ? v : d; $$(s + ' [data-mvp]').forEach(b => b.classList.toggle('on', b.dataset.mvp === c)); }); // (1210-421) 처음 값: 지도 카카오 · 로드뷰 네이버
   MV_SET.forEach(([s, k]) => { if ($(s)) $(s).addEventListener('click', e => { const b = e.target.closest('[data-mvp]'); if (b) { store.set(k, b.dataset.mvp); mvSetPaint(); } }); });
+  // (1210-421) 한 번만: 시험하며 고른 값을 새 처음 값(지도 카카오 · 로드뷰 네이버)으로 되돌림 (사용자: 써 보니 이게 좋음)
+  if (!store.str('mv.d421', '')) { store.set('mv.map', 'kk'); store.set('mv.rv', 'nv'); store.set('mv.d421', '1'); }
   mvSetPaint();
   bnSetPaint();
   const bnGeoM = new Map();
@@ -19882,7 +19885,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-420'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-421'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
