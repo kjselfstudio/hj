@@ -499,6 +499,11 @@
   .mv-kk .kk-redo { position: absolute; z-index: 7; left: 50%; transform: translateX(-50%); top: 150px; padding: 9px 16px; border: 0; border-radius: 999px;
     background: #1d4ed8; color: #fff; font-size: 14px; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.28); animation: kkRedoIn .2s ease-out; }
   .mv-kk .kk-redo[hidden] { display: none; }
+  /* (1210-423) 지도 안 큰 돋보기 = 위 🔍 장소 검색 (친구: 위 돋보기가 작아 누르기 힘듦) · 도구 줄 바로 아래 오른쪽, 줄 높이 따라 오르내림 */
+  .mv-kk .kk-sch { position: absolute; z-index: 6; right: 10px; top: 150px; width: 72px; height: 72px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: #1f6feb; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,.32); transition: top .18s ease-out; }
+  .mv-kk .kk-sch:active { transform: scale(.94); background: #1a5fd0; }
+  .mv-kk .kk-sch svg { width: 38px; height: 38px; }
+  .mv-kk.rtfol .kk-sch { display: none; }
   @keyframes kkRedoIn { from { opacity: 0; transform: translate(-50%, -6px); } }
   .mv-kk .kk-tools { position: absolute; z-index: 5; top: 64px; left: 10px; right: 10px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
   .mv-kk .kk-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 0 4px; pointer-events: auto; }
@@ -3302,7 +3307,8 @@
       + `<div class="kk-tools"><div class="kk-row"><button data-kx="q">🔎 이 근처</button><button data-kt="sky">🛰 스카이뷰</button><button data-kt="tf">🚦 교통</button><button data-kt="rvl">🛣 로드뷰 길</button><i></i>${[KK_BUS, KK_EV, ...KK_NB].map(([c, e, t]) => `<button data-kn="${c}">${e} ${t}</button>`).join('')}<button data-kx="more">＋ 더보기</button></div>` // 🚏 정류장 · ⚡ 충전소는 로드뷰 길 바로 뒤 (1206-207 요청)
       + `<div class="kk-row" data-r="more" hidden>${KK_NB2.map(([c, e, t]) => `<button data-kn="${c}">${e} ${t}</button>`).join('')}</div>`
       + `<form class="kk-q" hidden><input type="search" placeholder="이 근처에서 찾기 (예: 세차장, 타이어, 정비소)" autocomplete="off" enterkeyhint="search"><button>찾기</button><button type="button" data-kx="qx" class="qx" aria-label="닫기">✕</button></form></div>`
-      + `<div class="mv-zoom"><button data-k="kr" title="전국 지도" aria-label="전국 지도" hidden>${KK_KR_SVG}</button>${navigator.geolocation ? '<button data-k="me" title="내 위치">◎</button>' : ''}<button data-k="in" title="확대">＋</button><button data-k="out" title="축소">−</button></div><div class="kk-pc" hidden></div><button type="button" class="kk-redo" hidden>🔄 이 화면에서 다시 찾기</button>`;
+      + `<div class="mv-zoom"><button data-k="kr" title="전국 지도" aria-label="전국 지도" hidden>${KK_KR_SVG}</button>${navigator.geolocation ? '<button data-k="me" title="내 위치">◎</button>' : ''}<button data-k="in" title="확대">＋</button><button data-k="out" title="축소">−</button></div><div class="kk-pc" hidden></div><button type="button" class="kk-redo" hidden>🔄 이 화면에서 다시 찾기</button>`
+      + `<button type="button" class="kk-sch" aria-label="장소 검색" title="장소 검색"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>`;
     root.appendChild(d); kk.el = d;
     // 위 버튼 줄 높이가 바뀌면(＋ 더보기 · 🔎 찾기 칸 · 화면 돌림) 🔄 다시 찾기 버튼도 바로 그 아래로 (지도를 움직일 때까지 가리지 않게)
     if (window.ResizeObserver) new ResizeObserver(() => kkRedoTop()).observe(d.querySelector('.kk-tools'));
@@ -3312,6 +3318,7 @@
     });
     d.addEventListener('click', e => {
       if (e.target.closest('.kk-redo')) { kkRedoGo(); return; } // 🔄 이 화면에서 다시 찾기
+      if (e.target.closest('.kk-sch')) { const o = document.getElementById('openSearch'); if (o) o.click(); return; } // (1210-423) 큰 돋보기 = 위 🔍와 같음
       if (cClick(kkC, e)) return; // 장소 카드 안 버튼 (🚌 · 정렬 · ✕)
       const t = e.target.closest('[data-kt]'); if (t && kk.on && kk.map) { kkLayer(t.dataset.kt, !kkOpt[t.dataset.kt]); return; }
       const x = e.target.closest('[data-kx]');
@@ -4387,7 +4394,9 @@
   // 누르면 지금 화면 가운데에서 같은 분류를 가까운 순으로 다시. 확대·축소해도 뜸 (핀이 저절로 바뀌지 않게 버튼으로만)
   function kkRedoTop() {
     const b = kk.el && kk.el.querySelector('.kk-redo'), t = kk.el && kk.el.querySelector('.kk-tools'); if (!b || !t) return;
-    b.style.top = Math.round(t.getBoundingClientRect().bottom - kk.el.getBoundingClientRect().top + 8) + 'px';
+    const y = Math.round(t.getBoundingClientRect().bottom - kk.el.getBoundingClientRect().top + 8);
+    b.style.top = y + 'px';
+    const s = kk.el.querySelector('.kk-sch'); if (s && t.offsetHeight) s.style.top = y + 'px'; // (1210-423) 큰 돋보기도 줄 바로 아래 (이 근처 찾기 칸·더보기 줄이 열리면 그만큼 아래로)
   }
   function kkRedo(on) {
     const b = kk.el && kk.el.querySelector('.kk-redo'); if (!b) return;
