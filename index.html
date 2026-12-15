@@ -3359,6 +3359,11 @@
   .tp-st li small.mk { display: inline-block; margin-left: 6px; padding: 2px 9px; border-radius: 9px; background: var(--c, #16a34a); color: var(--ci, #fff); font-size: 13.5px; font-weight: 900; vertical-align: 1px; }
   .tp-st li.end small.mk { background: #e5484d; color: #fff; }
   .tp-st li small.tp-no { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+  /* (1210-399) 경로 카드 알약 앞 버스·지하철 그림 (색이 비슷해도 그림으로 구별) */
+  .bl-hd .r3 u { display: inline-flex; align-items: center; gap: 4px; } .bl-hd .r3 u svg { width: 17px; height: 17px; flex: none; }
+  /* (1210-399) [빙구네비로 바로 안내]·[카카오 실시간]: 어디서나 크게 (길찾기 자동차 칸 · 안내 중 길찾기 · 정류장 창) */
+  .ord-as > button.ord-a.hj, .ord-as > button.ord-a.kv, .tp-acts > button.ord-a.hj { min-height: 44px; padding: 0 10px; font-size: 15px; font-weight: 900; border-radius: 11px; }
+  .ord-as > button.ord-a.kv svg { width: 18px; height: 18px; }
   .osh-near.n5 { gap: 4px; padding-left: 10px; padding-right: 10px; }
   .osh-near.n5 span { font-size: 11.5px; }
   .osh-near.n5 button { padding: 0 1px; font-size: 12.5px; letter-spacing: -.5px; }
@@ -4390,8 +4395,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-398" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-399" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-398" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-399" charset="utf-8" defer></script>
 </body>
 </html>

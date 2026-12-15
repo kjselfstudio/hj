@@ -9140,6 +9140,8 @@
           return { ex: no(s.startExitNo), exP: no(s.startExitNo) ? xy(s.startExitX, s.startExitY) : null, en: no(s.endExitNo), enP: no(s.endExitNo) ? xy(s.endExitX, s.endExitY) : null, door: no(s.door) };
         })() : {}),
         lanes: [...new Set((s.lane || []).map(l => l.busNo || l.name).filter(Boolean))],
+        // (1210-399) 버스 종류(ODsay type: 11 간선 · 12 지선 · 13 순환 · 14 광역 · 4 직행좌석 · 15 급행 · 3 마을 · 5 공항 …) → 수도권은 실제 버스 색으로
+        ...(s.trafficType === 2 ? { ty: [...new Set((s.lane || []).map(l => l.busNo || l.name).filter(Boolean))].map(n => +((s.lane || []).find(l => (l.busNo || l.name) === n) || {}).type || 0) } : {}),
         // 🚏 도착정보용 (1206-116): 배차간격(iv), 내리는 곳 위치(qx·qy: 버스 타는 시간을 카카오로)
         //   버스: 정류장 ID(sid: 서울은 서울시 정류소 ID, 그 밖은 TAGO 정류소 ID와 같음) · 도시(city) · 노선(bl: 번호·노선 ID)
         //   지하철: 방향(wc 1 상행·내선 / 2 하행·외선)
@@ -16852,7 +16854,11 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     return `<li class="walk"><span class="si" style="background:var(--panel2)">🚶</span><span>${txt}</span>${btns ? `<span class="wkbs">${btns}</span>` : ''}</li>`;
   }
   // 탈 것 색: 지하철은 노선 색, 나머지는 종류별 색
-  const stepColor = s => s.t === 1 ? subwayColor(lineName(s.lanes[0] || '')) : s.t === 2 && s.lanes.length && s.lanes.every(x => /^급행/.test(x)) ? '#e60012' : KIND_COLOR[s.t] || '#2F9E44'; // (1210-398) 급행 버스 = 빨강 (섞여 있으면 그대로)
+  // (1210-399) 수도권(서울·경기·인천) 버스 = 실제 버스 색 (ODsay 종류). 한 구간에 종류가 섞여 있으면 초록 그대로 · 광주는 ODsay 종류가 틀려서 안 씀(급행만 BIS로)
+  const BUS_TY_C = { 11: '#3d5bab', 6: '#3d5bab', 12: '#2e9b43', 3: '#6aa84f', 13: '#e0a800', 5: '#00a0e9', 4: '#e60012', 14: '#e60012', 15: '#e60012', 26: '#e60012' };
+  const busInSdk = s => s.y > 36.9 && s.y < 38.1 && s.x > 126.3 && s.x < 127.9;
+  const busTyColor = s => { if (s.t !== 2 || !s.ty || !s.ty.length || !busInSdk(s)) return ''; const C = s.ty.map(t => BUS_TY_C[t] || ''); return C[0] && C.every(c => c === C[0]) ? C[0] : ''; };
+  const stepColor = s => s.t === 1 ? subwayColor(lineName(s.lanes[0] || '')) : busTyColor(s) ? busTyColor(s) : s.t === 2 && s.lanes.length && s.lanes.every(x => /^급행/.test(x)) ? '#e60012' : KIND_COLOR[s.t] || '#2F9E44'; // (1210-398) 급행 버스 = 빨강 (섞여 있으면 그대로)
   // 경로 맨 위 시간 막대 (네이버 대중교통처럼): 칸 길이 = 걸리는 시간
   // 탈 것: 노선 색 칸 + 흰 동그라미 아이콘 + 시간 / 걷기: 점선 위에 시간 (첫 걷기만 🚶)
   function barHtml(steps) {
@@ -17628,7 +17634,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // 정류장 목록 (지나는 순): on = 지금 정류장(또는 탈 곳), end = 내릴 곳
   //   bus: 칸 번호 → 버스들 (🚌 · 차 번호 뒤 4자리 · 혼잡)
   //   (1210-386) me: 타는 곳 칸 (없으면 on-st 칸) · tx: 오는 차 순서대로 남은 시간 글자
-  const BUS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11A2.5 2.5 0 0 1 20 6v11.2a1 1 0 0 1-1 1h-.8v1.3a1.2 1.2 0 0 1-1.2 1.2h-.6a1.2 1.2 0 0 1-1.2-1.2v-1.3H8.8v1.3a1.2 1.2 0 0 1-1.2 1.2H7a1.2 1.2 0 0 1-1.2-1.2v-1.3H5a1 1 0 0 1-1-1V6a2.5 2.5 0 0 1 2.5-2.5zM6.3 7.2v5h11.4v-5zM7.6 14.4a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2zm8.8 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z" fill="currentColor" fill-rule="evenodd"/></svg>';
+  const BUS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3.2 5.3h15.6c1.2 0 2.1.7 2.4 1.8l1.1 4.2c.1.4.2.9.2 1.3v3.4c0 .8-.6 1.4-1.4 1.4H2.9c-.8 0-1.4-.6-1.4-1.4V7c0-.9.8-1.7 1.7-1.7zM3.4 7.4V11h3.4V7.4zm4.8 0V11h3.4V7.4zm4.8 0V11h3.4V7.4zm4.8 0V11h2.6l-.8-3.1c-.1-.3-.3-.5-.6-.5z"/><circle cx="6.5" cy="18.3" r="2.3" fill="currentColor"/><circle cx="17.5" cy="18.3" r="2.3" fill="currentColor"/></svg>' /* (1210-399) 버스 = 옆모습 + 바퀴 */;
   const tpStops = (L, c, mark, bus, tx) => {
     const M = L.map(mark), me = M.findIndex(m => m && m.cls === 'on-st'), com = bus && me >= 0 ? [...bus.keys()].filter(i => i <= me).sort((a, b) => b - a) : [];
     return `<ol class="tp-st" style="--c:${c};--ci:${inkOn(c)}">${L.map((x, i) => {
@@ -17788,7 +17794,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   };
   // ---------- 길찾기 전체 화면 [대중교통]: 경로마다 카드 하나 + 맨 아래 [바로안내 시작] (1210-386) ----------
   const BL_E = { '🚶': '<path d="M13.500 2.300a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fill="currentColor" stroke="none"/><path d="M13 8.400 10.400 10l-2 3.500M13 8.400l1.600 3.500 3 1.400M13 8.400l-1.600 6.100L9 21M11.400 14.500l3.300 2.400.8 4.100"/>', '🕐': '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5.300l3.300 2"/>', '👁': '<path d="M2.500 12S6 5.800 12 5.800 21.500 12 21.500 12 18 18.200 12 18.200 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.700"/>', '🔀': '<path d="M4 7h3.500l9 10H20M4 17h3.500l9-10H20M17.500 4.500 20 7l-2.500 2.500M17.500 14.500 20 17l-2.500 2.500"/>', '↻': '<path d="M19.600 14.600A8.200 8.200 0 1 1 20 10"/><path d="m16.700 9.700 3.500.6.6-3.500"/>' };
-  const BL_SUB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 3h7A3.500 3.500 0 0 1 19 6.500v7.800a3 3 0 0 1-2.300 2.900l1.900 3.100h-2.200l-1.800-3H9.400l-1.800 3H5.400l1.900-3.100A3 3 0 0 1 5 14.300V6.500A3.500 3.500 0 0 1 8.500 3zM7 7.400v3.800h10V7.400zM8.800 13a1.100 1.100 0 1 0 0 2.200 1.100 1.100 0 0 0 0-2.200zm6.400 0a1.100 1.100 0 1 0 0 2.200 1.100 1.100 0 0 0 0-2.200z" fill="currentColor" fill-rule="evenodd"/></svg>';
+  const BL_SUB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 1.6c3.9 0 6.6 1 6.6 3.6v8.4c0 1.6-1.3 2.9-2.9 2.9H8.3c-1.6 0-2.9-1.3-2.9-2.9V5.2C5.4 2.6 8.1 1.6 12 1.6zM7.6 5.4v4.2h8.8V5.4zM8.9 11.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm6.2 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/><path d="M8.6 16.5 5.2 22.6M15.4 16.5l3.4 6.1M6.6 20.1h10.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' /* (1210-399) 지하철 = 앞모습 + 철길 */;
   const blI = t => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BL_E[t]}</svg>`;
   const blSvg = h => h.replace(/🚶|🕐|👁|🔀|↻/gu, blI).replace(/🚌|🚍/gu, BUS_SVG).replace(/🚇|🚆/gu, BL_SUB).replace(/<i>🚏<\/i>/gu, '').replace(/✈️/gu, '');
   function blCards(v, dest, o) { // o: 오더 화면 { k 구간, cap 처음 보일 개수(0 = 전부), ra [경로 다시 찾기] 속성 }
@@ -17801,7 +17807,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       if (on && op) taKick();
       return `<section class="bl-card${op ? ' op' : ''}${go ? ' go' : ''}" data-bi="${i}"${o ? ` data-bk="${esc(o.k)}"` : ''}><button type="button" class="bl-hd" data-bl="open" data-i="${i}" aria-expanded="${op}"><span class="r1"><i class="no">${n + 1}</i><b>${fmtMin(p.min)}</b>${p === rec ? '<em>추천</em>' : ''}${go ? '<em class="g">안내 중</em>' : ''}<svg class="cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9.500 6 6 6-6"/></svg></span>`
         + `<span class="r2">${p.tr ? `환승 ${p.tr}번` : '환승 없음'}${p.pay ? ` · ${p.pay.toLocaleString()}원` : ''}${p.walk ? ` · 도보 ${p.walk}분` : ''}${p.far ? ' · 시외' : ''}</span>${blSvg(barHtml(p.steps))}`
-        + `<span class="r3">${p.steps.filter(s => s.t !== 3).map(s => { const c = stepColor(s); return `<u style="background:${c};color:${inkOn(c)}">${esc(s.lanes.slice(0, 3).map(lineName).map(n => s.t === 2 && /\d$/.test(n) ? n + '번' : n).join(' · ') || STEP_KIND[s.t] || '')}${s.lanes.length > 3 ? ' 외' : ''}</u>`; }).join('<s>›</s>')}</span>${op || !st ? '' : `<span class="r4">타는 곳 · ${esc(st.t === 1 ? stnName(st.from) : st.from)}</span>`}</button>`
+        + `<span class="r3">${p.steps.filter(s => s.t !== 3).map(s => { const c = stepColor(s); return `<u style="background:${c};color:${inkOn(c)}">${s.t === 1 || s.t === 4 ? BL_SUB : s.t === 7 ? '' : BUS_SVG}${esc(s.lanes.slice(0, 3).map(lineName).map(n => s.t === 2 && /\d$/.test(n) ? n + '번' : n).join(' · ') || STEP_KIND[s.t] || '')}${s.lanes.length > 3 ? ' 외' : ''}</u>`; }).join('<s>›</s>')}</span>${op || !st ? '' : `<span class="r4">타는 곳 · ${esc(st.t === 1 ? stnName(st.from) : st.from)}</span>`}</button>`
         + (op ? `<div class="ord-rt"${on ? ` data-rk="${rk}" data-svg` : ''}>${on ? `<div class="ta-eta" data-re="${esc(ra)}">${blSvg(taEtaHtml(p, rk, ra))}</div>` : ''}<ol>${p.steps.map((s, j) => { const x = blSvg(stepHtml(s, j, p.steps, dest, e && e.at[j])).replace(/<button[^>]*data-wkgo[^>]*>[^]*?<\/button>/g, ''); return taOk(s) ? x.replace(/<\/li>$/, `<button type="button" class="bl-rr${ta.busy.has(taSK(s)) ? ' spin' : ''}" data-tars="${rk}:${j}" aria-label="이 도착정보 새로고침">${blI('↻')}</button></li>`) : x; }).join('')}</ol></div>` : '')
         + (go ? `<div class="bl-st"><b>${esc(G.t[0])}</b><small>${esc(G.t[1])}</small></div><div class="bl-go two"><button type="button" class="p" data-bl="show" data-i="${i}">계속 안내</button><button type="button" class="e" data-bl="end" data-i="${i}">안내 종료</button></div>`
           : window.BusNav && p.steps.some(s => s.t !== 3) ? `<div class="bl-go"><button type="button" class="p" data-bl="go" data-i="${i}">바로안내 시작</button></div>` : '') + '</section>';
@@ -19531,7 +19537,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-398'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-399'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
