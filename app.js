@@ -12312,7 +12312,7 @@
   const SKY_LMK = { ...LMK, SW8: ['🚇', '#3c4043', 0] };
   function hjSkyItems(lv) {
     const out = [], on = k => !hjLmOff.has(LM_TK[k] || k);
-    if (!hjSkyOff.has('fav')) for (const f of placeList(OSH_FAV)) if (finite(+f.lat) && finite(+f.lng)) out.push({ id: 'f:' + f.lat + ',' + f.lng, n: f.q || '', lat: +f.lat, lng: +f.lng, ic: '⭐', col: '#f5b400', pr: 0, cls: 'fav' });
+    if (!hjSkyOff.has('fav') && !hj.picking) for (const f of placeList(OSH_FAV)) if (finite(+f.lat) && finite(+f.lng)) out.push({ id: 'f:' + f.lat + ',' + f.lng, n: f.q || '', lat: +f.lat, lng: +f.lng, ic: '⭐', col: '#f5b400', pr: 0, cls: 'fav' });
     if (!hjSkyOff.has('lm')) {
       if (window.LM_DATA) {
         if (!hjSkyItems.L || hjSkyItems.D !== window.LM_DATA) { hjSkyItems.D = window.LM_DATA; hjSkyItems.L = (window.LM_DATA.rows || '').split(';').map(r => r.split('|')).filter(a => a.length >= 4 && LM_K[a[0]]); }
@@ -12572,7 +12572,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (!now && Date.now() - (hj.slT || 0) < 900) return; hj.slT = Date.now();
     hjVsArw(m);
     const fs = [], add = (k, n, lat, lng) => fs.push({ type: 'Feature', properties: { k, n }, geometry: { type: 'Point', coordinates: [lng, lat] } });
-    if (!hjSkyOff.has('fav')) for (const f of placeList(OSH_FAV)) if (finite(+f.lat) && finite(+f.lng)) add('fav', f.q || '', +f.lat, +f.lng);
+    if (!hjSkyOff.has('fav') && !hj.picking) for (const f of placeList(OSH_FAV)) if (finite(+f.lat) && finite(+f.lng)) add('fav', f.q || '', +f.lat, +f.lng); // (1210-416) 경로 고르기에서는 숨김
     const r = hj.r, nm = hjRdNow(r), old = hj.vsRd && hj.vsRd.r === r ? hj.vsRd.m : new Map(), keep = new Map();
     if (r && r.rdn && !hjSkyOff.has('road') && !hj.picking) for (const it of hjRdItems(r, nm)) { const o = old.get(it.id), q = o && o.s > hj.s - 40 ? o : it; keep.set(it.id, q); add('rd', q.n, q.lat, q.lng); } // 한번 놓은 이름은 지나갈 때까지 그 자리
     hj.vsRd = { r, m: keep };
@@ -19840,7 +19840,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-415'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-416'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
