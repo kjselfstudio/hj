@@ -464,6 +464,17 @@
   .osh-rt .rt-sw { width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--text); display: grid; place-items: center; cursor: pointer; }
   .osh-rt .rt-go { grid-column: 1 / -1; height: 42px; border: 0; border-radius: 12px; background: #1f6feb; color: #fff; font-family: inherit; font-size: 15px; font-weight: 900; cursor: pointer; }
   .osh-rt .rt-sw:active, .osh-rt .rt-go:active { transform: scale(.97); }
+  /* (1210-397) 안내 중 검색 창 맨 위: 경유지 · 도착지 */
+  .osh-gv { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .osh-gv .gr { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); }
+  .osh-gv i { flex: none; min-width: 40px; box-sizing: border-box; padding: 4px 6px; border-radius: 8px; font-style: normal; font-size: 12px; font-weight: 900; text-align: center; white-space: nowrap; color: #fff; background: #7c3aed; }
+  .osh-gv i.to { background: #e5484d; }
+  .osh-gv .t { flex: 1; min-width: 0; }
+  .osh-gv .t b { display: block; font-size: 15px; font-weight: 800; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: keep-all; overflow-wrap: anywhere; }
+  .osh-gv .t small { display: block; margin-top: 1px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .osh-gv button { flex: none; height: 42px; padding: 0 12px; border: 0; border-radius: 10px; background: #1f6feb; color: #fff; font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+  .osh-gv button.del { background: #e5484d; }
+  .osh-gv button:active { transform: scale(.96); }
   .osh-none { padding: 16px 14px; font-size: 13px; color: var(--muted); line-height: 1.6; }
   .ord-pt input[readonly] { cursor: pointer; }
   #q { width: 100%; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; outline: none; font-size: 16px; color: var(--text); }
@@ -3340,6 +3351,14 @@
   .bl-st { margin: 2px 12px 9px; padding: 9px 12px; border-radius: 12px; background: #e8f1ff; color: #14406f; line-height: 1.35; } .bl-st b { display: block; font-size: 15.5px; font-weight: 900; } .bl-st small { font-size: 13px; font-weight: 700; }
   .tp-st li.bus::before { opacity: 0; }
   .tp-st li small.tp-bi { color: var(--muted); font-weight: 700; }
+  /* (1210-398) 탈 버스 줄 = 노란색 (노선 색과 안 겹치게) · 타는 곳·내리는 곳 = 테두리 + 채운 알약 · 정류장 번호는 회색 보통 글씨 */
+  .tp-st li.b1 { background: rgba(255,196,0,.24); box-shadow: inset 0 0 0 2px #f5b400; border-radius: 8px; }
+  .tp-st li.on-st { background: none; box-shadow: inset 0 0 0 2.5px var(--c, #16a34a); border-radius: 8px; }
+  .tp-st li.on-st.b1 { background: rgba(255,196,0,.24); }
+  .tp-st li.end { background: none; box-shadow: inset 0 0 0 2.5px #e5484d; border-radius: 8px; }
+  .tp-st li small.mk { display: inline-block; margin-left: 6px; padding: 2px 9px; border-radius: 9px; background: var(--c, #16a34a); color: var(--ci, #fff); font-size: 13.5px; font-weight: 900; vertical-align: 1px; }
+  .tp-st li.end small.mk { background: #e5484d; color: #fff; }
+  .tp-st li small.tp-no { color: var(--muted); font-weight: 600; font-size: 12.5px; }
   .osh-near.n5 { gap: 4px; padding-left: 10px; padding-right: 10px; }
   .osh-near.n5 span { font-size: 11.5px; }
   .osh-near.n5 button { padding: 0 1px; font-size: 12.5px; letter-spacing: -.5px; }
@@ -4371,8 +4390,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-396" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-398" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-396" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-398" charset="utf-8" defer></script>
 </body>
 </html>
