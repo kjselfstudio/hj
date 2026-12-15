@@ -3322,6 +3322,8 @@
   .tp-st li { position: relative; padding: 6px 4px; font-size: 14px; border-bottom: 1px dashed var(--line); }
   .tp-st li::before { content: ''; position: absolute; left: -22px; top: 11px; width: 8px; height: 8px; border-radius: 50%; background: var(--panel); border: 2px solid var(--c, #16a34a); }
   .tp-st li.on { font-weight: 800; }
+  /* (1210-400) 노선 줄 방향: 정류장 사이마다 작은 꺾쇠(∨ = 가는 쪽) · 줄 색 위 흰색(밝은 노선 색이면 진한 색) */
+  .tp-st li:not(:last-child)::after { content: ''; position: absolute; left: -20px; bottom: -4px; width: 8px; height: 8px; pointer-events: none; background: var(--ci, #fff); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1 2.5 4 5.5 7 2.5' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1 2.5 4 5.5 7 2.5' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
   .tp-st li.on::before { width: 12px; height: 12px; left: -24px; top: 9px; background: var(--c, #16a34a); }
   .tp-st li.end::before { background: #e5484d; border-color: #e5484d; }
   .tp-st li.dim { color: var(--muted); }
@@ -3342,6 +3344,8 @@
   .bl-card { margin-top: 12px; border: 2px solid var(--line); border-radius: 18px; background: var(--panel); overflow: hidden; box-shadow: 0 2px 8px rgba(20,40,70,.09); } .bl-card.go { border-color: #1f6feb; box-shadow: 0 0 0 3px rgba(31,111,235,.18); }
   .bl-card .bl-hd { display: block; width: 100%; padding: 13px 14px 11px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; } .bl-hd > span { display: flex; align-items: center; }
   .bl-hd .r1 { gap: 8px; } .bl-hd .r1 .no { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #1b1f24; color: #fff; font-style: normal; font-size: 14px; font-weight: 900; } .bl-hd .r1 b { font-size: 24px; font-weight: 900; letter-spacing: -.5px; } .bl-hd .r1 em { padding: 3px 9px; border-radius: 9px; background: #ff6a00; color: #fff; font-style: normal; font-size: 13px; font-weight: 900; } .bl-hd .r1 em.g { background: #1f6feb; } .bl-hd .cv { width: 24px; height: 24px; margin-left: auto; color: var(--muted); transition: transform .2s; } .bl-card.op .cv { transform: rotate(180deg); }
+  /* (1210-402) 오른쪽 위 펼치기 화살표 옆에 글자 (펼치기 / 접기) */
+  .bl-hd .cvw { margin-left: auto; flex: none; display: flex; align-items: center; gap: 1px; padding: 3px 4px 3px 9px; border-radius: 9px; border: 1px solid var(--line); color: var(--text); font-size: 13px; font-weight: 800; } .bl-hd .cvw .cv { margin-left: 0; width: 20px; height: 20px; color: var(--text); } .bl-card.op .cvw .o, .bl-card:not(.op) .cvw .c { display: none; }
   .bl-hd .r2 { margin-top: 3px; font-size: 14px; font-weight: 700; color: var(--muted); } .bl-hd .r3 { flex-wrap: wrap; gap: 5px; margin-top: 8px; } .bl-hd .r3 u { padding: 3px 9px; border-radius: 9px; text-decoration: none; font-size: 13.5px; font-weight: 900; } .bl-hd .r3 s { text-decoration: none; color: var(--muted); font-weight: 900; } .bl-hd .r4 { margin-top: 5px; font-size: 13px; font-weight: 700; color: var(--muted); }
   .bl-card .ord-bar { box-sizing: border-box; height: 38px; margin-top: 8px; padding: 3px 5px; border: 2px solid rgba(120,135,155,.5); border-radius: 19px; background: var(--panel); } .bl-card .ord-bar .r { height: 28px; } .bl-card .ord-bar .w { flex-grow: 0 !important; flex-basis: var(--ww, 38px); } .bl-hd .r3 { margin-top: 9px !important; } /* (1210-394) 막대 전체에 테두리 · 걷는 칸은 시간이 달라도 너비 차이를 작게 */
   .bl-card .ord-bar .r i { color: #1b1f24; } .bl-card .ord-bar i svg { width: 14px; height: 14px; } .bl-card .ord-bar .w b svg { width: 14px; height: 14px; vertical-align: -2.5px; }
@@ -3377,6 +3381,10 @@
   .ta-eta .ag { font-size: 11.5px; }
   .ta-eta .ta-rf { margin-left: auto; flex: none; width: 34px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 17px; font-weight: 800; }
   .ta-eta .ta-rf.spin { animation: taSpin .8s linear infinite; }
+  /* (1210-401) 글은 왼쪽(좁으면 두 줄) · ↻와 그 아래 "3분 전"은 늘 오른쪽 */
+  .ta-eta { flex-wrap: wrap; } .ta-eta .ta-t { flex: 1 1 0; min-width: 0; line-height: 1.45; } .ta-eta .ta-t .nw { white-space: nowrap; }
+  .ta-eta .ta-rb { flex: none; margin-left: auto; display: flex; flex-direction: column; align-items: center; gap: 1px; } .ta-eta .ta-rb .ta-rf { margin-left: 0; } .ta-eta .ta-rb .ag { font-size: 10.5px; line-height: 1.2; white-space: nowrap; margin: 0; }
+  .bl-hd .r1 .ex { font-size: 15px; font-weight: 800; color: var(--muted); margin-left: -3px; white-space: nowrap; } .bl-hd .r1 .ex:empty { display: none; }
   @keyframes taSpin { to { transform: rotate(360deg); } }
   .ta-eta .ta-re { width: 100%; margin-top: 4px; }
   /* 걷는 줄 오른쪽 [카카오 도보] [네이버 도보]: 둘이면 위아래로 (글 칸이 너무 좁아지지 않게) */
@@ -4395,8 +4403,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-399" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-402" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-399" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-402" charset="utf-8" defer></script>
 </body>
 </html>

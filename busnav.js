@@ -855,7 +855,7 @@
   // ---------- 앱(APK 6.8+)이 보내는 소식: 위치 · 심장박동 · 알림창 버튼 ----------
   window.addEventListener('hjbn', e => { const m = e.detail || {}; if (m.t === 'bnPos') onPos({ lat: m.lat, lng: m.lng, acc: m.acc, v: m.v, hd: m.hd }); else if (m.t === 'bnTick') { if (S && document.hidden) { tick(); if (S && !S.fin && (S.ph === 'wait' || S.pre) && Date.now() - (S.arrT || 0) > 30000) arrivals(); } } else if (m.t === 'bnEnd') { if (S) { stop(true); hide(); } } else if (m.t === 'bnShow') { if (S && !U.shown) show(); } });
   window.BusNav = {
-    start, walk, show, back, on: () => !!S && !S.fin, shown: () => U.shown, end: q => { if (S) { stop(true); if (!q) hide(); else { U.shown = false; if (U.el) U.el.hidden = true; band(); } } },
+    start, walk, show, back, away: () => { if (U.as) asClose(); if (U.shown && S && !S.fin) hide(); }, /* (1210-402) away: 안내는 켠 채 화면만 내림 (오더알림을 눌렀을 때 · 걷기만 하는 안내도 끝내지 않음) */ on: () => !!S && !S.fin, shown: () => U.shown, end: q => { if (S) { stop(true); if (!q) hide(); else { U.shown = false; if (U.el) U.el.hidden = true; band(); } } },
     stat: () => S && !S.walk ? { sig: S.sig, t: status(), fin: S.fin } : null,
     askLeave() { const s0 = S; if (S && !S.walk && !S.fin) yn('대중교통 안내도 끝낼까요?', { text: '[계속 안내]를 누르면 안내는 계속되고 화면 아래에 보여요.', yes: '끝내기', no: '계속 안내' }).then(y => { if (y && S === s0) { this.end(true); relist(true); } }); else if (S && S.fin) this.end(true); }, // 경로 목록을 닫을 때
     askCar() { if (!S || S.fin) { this.end(true); return true; } return yn(`${S.walk ? '도보' : '대중교통'} 안내를 끝내고 빙구네비 안내를 시작할까요?`).then(y => { if (y) this.end(true); return y; }); }, // 물어볼 때만 약속(Promise)
