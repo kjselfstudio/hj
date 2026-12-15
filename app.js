@@ -18063,6 +18063,11 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   }
   if ($('#bnGdSeg')) $('#bnGdSeg').addEventListener('click', e => { const b = e.target.closest('[data-gd]'); if (b) { store.set('bn.gd', b.dataset.gd); bnSetPaint(); } });
   if ($('#bnNtSeg')) $('#bnNtSeg').addEventListener('click', e => { const b = e.target.closest('[data-nt]'); if (b) { store.set('bn.ntf', b.dataset.nt); bnSetPaint(); } });
+  // (1210-418) 설정: [지도] 탭 지도 · 로드뷰 [카카오 | 네이버] (처음 = 카카오, map.js가 열 때마다 봄)
+  const MV_SET = [['#mvMapSeg', 'mv.map'], ['#mvRvSeg', 'mv.rv']];
+  const mvSetPaint = () => MV_SET.forEach(([s, k]) => $$(s + ' [data-mvp]').forEach(b => b.classList.toggle('on', b.dataset.mvp === (store.str(k, 'kk') === 'nv' ? 'nv' : 'kk'))));
+  MV_SET.forEach(([s, k]) => { if ($(s)) $(s).addEventListener('click', e => { const b = e.target.closest('[data-mvp]'); if (b) { store.set(k, b.dataset.mvp); mvSetPaint(); } }); });
+  mvSetPaint();
   bnSetPaint();
   const bnGeoM = new Map();
   // (1210-411) 버스·지하철이 다니는 길 모양: ODsay(loadLane)는 하루 조회 수가 올라가서 안 씀
@@ -19877,7 +19882,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-417'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-418'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

@@ -792,12 +792,13 @@
   function pxSync() { const r = pxNow(); if (U.map && U.pr !== r) { U.pr = r; try { U.map.setPixelRatio(r); } catch {} } }
   // (1210-417) '지도'는 네이버 지도 (네이버 클라우드 Dynamic Map · GL 벡터 지도). 안쪽 지도 엔진(getMapbox)에 우리 선·표시를 그대로 얹음
   //   네이버가 못 오면(인증 실패 · 12초) 예전 그림 지도(오픈프리맵). 회전·기울이기 손짓은 네이버 기본값(끔) · 방향은 우리가 jumpTo bearing으로
-  const NV_ID = '4uiplnsawv'; let nvP = null;
-  const nvLoad = () => nvP || (nvP = new Promise((ok, no) => {
-    if (window.naver && naver.maps && naver.maps.Map) return ok(); window.navermap_authFailure = () => { U.nvBad = true; };
-    const s = document.createElement('script'); s.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${NV_ID}&submodules=gl`; s.onload = () => ok(); s.onerror = () => { nvP = null; s.remove(); no(new Error('nv')); }; document.head.appendChild(s);
+  // (1210-418) 네이버 지도 파일은 [지도] 탭(map.js)과 같이 씀 → 한 번만 받음 (GL 지도 + 거리뷰)
+  const NV_ID = '4uiplnsawv';
+  const nvLoad = () => window.__nvP || (window.__nvP = new Promise((ok, no) => {
+    window.navermap_authFailure = () => { window.__nvBad = true; };
+    const s = document.createElement('script'); s.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${NV_ID}&submodules=gl,panorama`; s.onload = () => ok(); s.onerror = () => { window.__nvP = null; s.remove(); no(new Error('nv')); }; document.head.appendChild(s);
   }));
-  const nvWait = (f, ms) => new Promise((ok, no) => { const t0 = Date.now(), t = setInterval(() => { if (f()) { clearInterval(t); ok(); } else if (U.nvBad || Date.now() - t0 > ms) { clearInterval(t); no(new Error('nv')); } }, 100); });
+  const nvWait = (f, ms) => new Promise((ok, no) => { const t0 = Date.now(), t = setInterval(() => { if (f()) { clearInterval(t); ok(); } else if (U.nvBad || window.__nvBad || Date.now() - t0 > ms) { clearInterval(t); no(new Error('nv')); } }, 100); });
   async function nvMake(box, p) {
     await nvLoad(); await nvWait(() => naver.maps.VectorMapType, 8000); // GL 부분(maps-gl.js)이 따로 옴
     const nv = new naver.maps.Map(box, { center: new naver.maps.LatLng(p.lat, p.lng), zoom: zOf(3, p.lat), gl: true, minZoom: 6, maxZoom: 20, scaleControl: false, mapDataControl: false, zoomControl: false });
@@ -812,7 +813,7 @@
     try {
       const ML = await k.ml(); U.ML = ML; let vw = U.look !== 'map'; if (vw) { try { await k.vwOk(p); } catch { vw = false; kit().toast('브이월드 사진이 안 와서 그림 지도로 보여 드려요'); } }
       const box = document.createElement('div'); box.className = 'bn-ml'; U.q('.bn-map').replaceChildren(box); U.box = box;
-      if (!vw && !U.nvBad) try { const nv = await nvMake(box, p); U.nvw = nv; m = nv.getMapbox(); } catch { U.nvBad = true; box.replaceChildren(); box.removeAttribute('style'); kit().toast('네이버 지도가 안 와서 예전 지도로 보여 드려요'); }
+      if (!vw && !U.nvBad && !window.__nvBad) try { const nv = await nvMake(box, p); U.nvw = nv; m = nv.getMapbox(); } catch { U.nvBad = true; box.replaceChildren(); box.removeAttribute('style'); kit().toast('네이버 지도가 안 와서 예전 지도로 보여 드려요'); }
       if (!m) { m = new ML.Map({ container: box, style: vw ? vwStyle(k.vwUrl, k.vwSh()) : k.mlStyle, center: [p.lng, p.lat], zoom: zOf(3, p.lat), maxZoom: 20, minZoom: 6, maxTileCacheSize: 48, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, localIdeographFontFamily: 'sans-serif', fadeDuration: 0, pixelRatio: pxNow() }); U.pr = pxNow();
       m.touchZoomRotate.enable({ around: 'center' }); m.touchZoomRotate.disableRotation(); m.scrollZoom.enable({ around: 'center' }); // (1210-409) 두 손가락 확대는 내 점(지도 가운데) 기준 → 따라가기 그대로
       await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('timeout')), 20000); m.once('load', () => { clearTimeout(t); ok(); }); }); }
