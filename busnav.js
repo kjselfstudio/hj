@@ -13,8 +13,9 @@
     walk: sv('<circle cx="13.5" cy="4.3" r="2" fill="currentColor" stroke="none"/><path d="M13 8.4 10.4 10l-2 3.5M13 8.4l1.6 3.5 3 1.4M13 8.4l-1.6 6.1L9 21M11.4 14.5l3.3 2.4.8 4.1"/>', 2.2),
     bus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3.2 5.3h15.6c1.2 0 2.1.7 2.4 1.8l1.1 4.2c.1.4.2.9.2 1.3v3.4c0 .8-.6 1.4-1.4 1.4H2.9c-.8 0-1.4-.6-1.4-1.4V7c0-.9.8-1.7 1.7-1.7zM3.4 7.4V11h3.4V7.4zm4.8 0V11h3.4V7.4zm4.8 0V11h3.4V7.4zm4.8 0V11h2.6l-.8-3.1c-.1-.3-.3-.5-.6-.5z"/><circle cx="6.5" cy="18.3" r="2.3" fill="currentColor"/><circle cx="17.5" cy="18.3" r="2.3" fill="currentColor"/></svg>',
     sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 1.6c3.9 0 6.6 1 6.6 3.6v8.4c0 1.6-1.3 2.9-2.9 2.9H8.3c-1.6 0-2.9-1.3-2.9-2.9V5.2C5.4 2.6 8.1 1.6 12 1.6zM7.6 5.4v4.2h8.8V5.4zM8.9 11.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm6.2 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/><path d="M8.6 16.5 5.2 22.6M15.4 16.5l3.4 6.1M6.6 20.1h10.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
-    flag: sv('<path d="M6 21V4M6 4.500h11l-2.500 4 2.500 4H6"/>', 2.2),
+    flag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21.500V3.300" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/><path d="M7 3.800h12v10H7z" fill="none" stroke="currentColor" stroke-width="1.300" stroke-linejoin="round"/><path fill="currentColor" d="M7 3.800h4v3.330H7zM15 3.800h4v3.330h-4zM11 7.130h4v3.340h-4zM7 10.470h4v3.330H7zM15 10.470h4v3.330h-4z"/></svg>', // (1210-407) 체크무늬 결승 깃발 (예전 깃발은 P · 주차장처럼 보였음)
     rv: sv('<path d="M12 21.200s-6.600-6-6.600-11.200a6.600 6.600 0 0 1 13.200 0c0 5.200-6.600 11.200-6.600 11.200z"/><path d="M9 10h6"/>', 1.9),
+    eye: sv('<path d="M2.500 12S6 5.800 12 5.800 21.500 12 21.500 12 18 18.200 12 18.200 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.700"/>', 2.4), // (1210-408) 번호판 로드뷰
     back: sv('<path d="M14.500 5 7.500 12l7 7"/>', 2.6), x: sv('<path d="M6 6l12 12M18 6 6 18"/>', 2.4), go: sv('<path d="m9 5.500 6.500 6.500L9 18.500"/>', 2.4), dn: sv('<path d="m6 9.500 6 6 6-6"/>', 2.4),
     map: sv('<path d="m3.500 6.500 5.500-2 6 2 5.500-2v13l-5.500 2-6-2-5.500 2zM9 4.500v13M15 6.500v13"/>', 2), loc: sv('<circle cx="12" cy="12" r="3.200" fill="currentColor"/><circle cx="12" cy="12" r="7.500"/><path d="M12 1.800v2.700M12 19.500v2.700M1.800 12h2.700M19.500 12h2.700"/>', 2),
     on: sv('<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z" fill="currentColor"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/>', 2.1),
@@ -106,8 +107,8 @@
     g.line = mkLine(pts); let lo = 0;
     g.at = g.stops.map((x, i) => { if (i === g.stops.length - 1) return g.line.len; const q = proj(g.line, x, lo, 1e12) || { s: lo }; lo = Math.max(lo, q.s); return lo; });
   }
-  const nm = g => g.t === 2 ? (g.s.lanes[0] || '') : g.name;
-  const nmSay = g => g.t === 2 ? g.s.lanes.slice(0, 2).map(x => /\d$/.test(x) ? x + '번' : x).join(', ') : g.name;
+  const nm = g => g.t === 2 ? kit().busLbl(g.s, g.s.lanes[0] || '') : g.name; // (1210-409) '광역9707' · '마을788'
+  const nmSay = g => g.t === 2 ? g.s.lanes.slice(0, 2).map(x => kit().busLbl(g.s, x)).map(x => /\d$/.test(x) ? x + '번' : x).join(', ') : g.name;
   const unit = g => g.t === 1 ? '역' : '정류장';
 
   // ---------- 시작 ----------
@@ -170,13 +171,58 @@
   const ARR = 10; // 도착 몇 m 앞에서 끝낼지
   function sayBoard(g) { S.hold = Date.now() + 6000; alertBig(`${nmSay(g)} 타세요`, `${g.board.q}${g.board.no ? ` (${g.board.no})` : ''} 도착`, `${stnTx(g.board)}에 도착했어요. ${rideTx(g)}`, 1); }
   function arrive() { const g = cur(); if (!g) return; g.dn = true; if (S.i >= S.legs.length - 1) fin(); else go(S.i + 1); }
-  function board(at0) { const g = cur(); if (!g || g.k !== 'ride' || S.ph === 'on') return; S.ph = 'on'; g.auto = at0 ? Date.now() : 0; g.nb = 0; g.onAt = g.lt = at0 || Date.now(); g.lp = g.prog = 0; g.leftMin = kit().taRide(g.s); S.slow = 0; S.legT = Date.now(); U.follow = true; swGo(g); const n = g.stops.length - 1;
+  function board(at0) { const g = cur(); if (!g || g.k !== 'ride' || S.ph === 'on') return; S.ph = 'on'; g.auto = at0 ? Date.now() : 0; g.nb = 0; g.onAt = g.lt = at0 || Date.now(); g.lp = g.prog = 0; g.leftMin = kit().taRide(g.s); g.sch = null; g.cpK = null; g.cpT = 0; g.endT = 0; schGo(g); S.slow = 0; S.legT = Date.now(); U.follow = true; swGo(g); const n = g.stops.length - 1;
     if (at0) alertBig(`${g.off.q}에서 내려요`, '열차 시각이 지나서 탄 것으로 했어요', `열차 시각이 지나서 탄 것으로 안내할게요. ${g.off.q}까지 ${n}개 역이에요. 아직 안 타셨으면 화면에서 눌러 주세요`, 1);
     else alertBig(`${g.off.q}에서 내려요`, `${n}개 ${unit(g)} · ${minTxt(g.leftMin)}`, `${g.off.q}까지 ${n}${g.t === 1 ? '개 역' : '개 정류장'}이에요`, 0); gpsRate(); save(); drawMap(); paint(); scrollCur(); }
   // [아직 안 탔어요] · 앞 단계로: 타기 전으로 되돌리고 그다음 열차부터 다시 기다림
   function unboard(v) { const g = cur(); if (!g || g.k !== 'ride' || S.ph !== 'on') return; S.ph = 'wait'; S.pre = false; S.ban = null; S.slow = S.fast = 0;
-    Object.assign(g, { skip: g.auto ? g.nt + 60000 : Date.now(), nt: 0, ntk: '', auto: 0, nb: 0, prog: 0, lp: 0, onAt: 0, est: false, snap: null, said: {}, near: 1e9, leftN: null, leftMin: null });
+    Object.assign(g, { skip: g.auto ? g.nt + 60000 : Date.now(), nt: 0, ntk: '', auto: 0, nb: 0, prog: 0, lp: 0, onAt: 0, est: false, snap: null, said: {}, near: 1e9, leftN: null, leftMin: null, sch: null, cpK: null, cpT: 0, endT: 0 });
     U.follow = true; arrivals(true); if (v) alertBig(`${nmSay(g)} 타세요`, '다음 열차를 기다릴게요', '다음 열차를 기다릴게요', 0); gpsRate(); save(); drawMap(); paint(); scrollCur(); }
+  // (1210-406) 땅속 지하철: 지나는 역마다 시간표로 그 열차가 각 역을 떠나는 시각 → 위치·남은 시간 어림 (시간표가 없는 노선은 지금처럼 걸린 시간으로)
+  function schGo(g) {
+    const k = kit(); if (!g || g.t !== 1 || !k.subSch || !k.taOk(g.s)) return;
+    const tk = g.onAt, h = g.nt && Math.abs(g.nt - tk) < 180000 ? g.nt : tk;
+    k.subSch(g.s, h).then(a => { if (S && cur() === g && S.ph === 'on' && g.onAt === tk && a && a.length === g.stops.length) { g.sch = a; paint(); } }).catch(() => {});
+  }
+  // (1210-407) 흐린 위치(와이파이·기지국)로 지금 역: 한 역이 분명할 때만 (그 역까지 < 앞뒤 역 간격의 30% · 정확도 < 간격의 절반 · 다른 역보다 확실히 가까움). 역 사이처럼 애매하면 null
+  function cpStn(g, p) {
+    const st = g.stops, n = st.length; if (n < 2) return null;
+    const d = st.map(x => dist(p, x)); let k = 0; for (let i = 1; i < n; i++) if (d[i] < d[k]) k = i;
+    const gap = Math.min(k > 0 ? g.at[k] - g.at[k - 1] : 1e9, k < n - 1 ? g.at[k + 1] - g.at[k] : 1e9), d2 = Math.min(...d.filter((_, i) => i !== k));
+    return gap < 1e8 && d[k] <= gap * 0.3 && (p.acc || 0) <= gap * 0.5 && d2 - d[k] >= gap * 0.4 ? k : null;
+  }
+  // 두 번 연속 같은 역이면 씀: 타는 역에 그대로 있으면 못 탄 것 · 내리는 역이면 내림 · 시간표와 2역 넘게 어긋나면 그 역에서 다시 맞춤
+  function cpUse(g, k, now) {
+    const last = g.stops.length - 1, t0 = g.sch && g.sch[0] != null ? g.sch[0] : g.onAt;
+    if (k === 0) {
+      if (now - t0 < 90000) return false;
+      if (g.auto) { unboard(true); return true; } // 저절로 탄 것으로 했는데 열차가 떠나고도 역에 있음 → 다음 열차
+      schReset(g, 0, now); return false; // [탔어요]를 눌렀는데 아직 역: 지금부터 오는 열차로
+    }
+    if (k === last) { alight(); return true; }
+    let sk = 0; for (let i = 1; i <= last; i++) if (g.at[i] <= g.prog + 25) sk = i;
+    if (Math.abs(sk - k) >= 2) schReset(g, k, now);
+    return false;
+  }
+  function schReset(g, k, now) {
+    g.prog = g.lp = g.at[k]; g.lt = now; g.sch = null; if (k < g.stops.length - 2) { delete g.said.a1; delete g.said.a2; } // 앞서 나간 '내리세요'는 다시
+    const kk = kit(), tk = g.onAt; if (!kk.subSch || !kk.taOk(g.s)) return;
+    kk.subSch(g.s, now, k).then(a => { if (S && cur() === g && S.ph === 'on' && g.onAt === tk && a && a.length === g.stops.length) { g.sch = a; paint(); } }).catch(() => {});
+  }
+  // 지하에서 위치 없이 시간표만으로 끝에 닿았을 때 내린 것으로 할지: 갈아타기(땅속)·마지막이면 바로 · 밖으로 나가는 곳이면 위치·[내렸어요]를 기다림 (10분 지나면 내린 것으로)
+  function subOut(g, now) {
+    const n = S.legs[S.i + 1]; if (!n || n.xf) return true;
+    if (!g.endT) g.endT = now;
+    return now - g.endT > 600000;
+  }
+  // 시간표 시각들 사이에서 지금 자리 (m). 모르면 null
+  function schProg(g, now) {
+    const a = g.sch; if (!a) return null; let p = null, q = null;
+    for (let i = 0; i < a.length; i++) { if (a[i] == null) continue; if (a[i] <= now) p = i; else { q = i; break; } }
+    if (p == null) return q != null ? 0 : null;
+    if (q == null) return p === a.length - 1 ? g.line.len : null;
+    return g.at[p] + (g.at[q] - g.at[p]) * (now - a[p]) / Math.max(1, a[q] - a[p]);
+  }
   // 땅속이라 위치가 없을 때 지하철 타기: 내가 탈 수 있는 첫 열차의 시각(실시간 · 시간표)을 따라가다가 그 시각이 지나면 탄 것으로 봄
   function trainTk(g) {
     if (g.t !== 1 || !kit().taOk(g.s)) return false; const now = Date.now(), pv = S.legs[S.i - 1];
@@ -236,6 +282,7 @@
   function onPos(p) {
     if (!S || S.fin || !isFinite(p.lat) || !isFinite(p.lng)) return;
     const now = Date.now(), o = S.pos;
+    S.cp = { lat: p.lat, lng: p.lng, acc: p.acc || 0, t: now }; // (1210-407) 흐린 위치도 지하철 '어느 역' 판단에는 씀
     if (o && p.acc > 80 && now - S.posT < 20000) return; // 흐린 위치는 20초까지 안 받음
     let v = p.v != null && p.v >= 0 && isFinite(p.v) ? p.v : null;
     if (v == null && o && now - S.posT > 700) v = Math.min(45, dist(o, p) / ((now - S.posT) / 1000));
@@ -336,7 +383,12 @@
     let gps = false, q = null; const ok = gpsOk();
     if (ok) { q = proj(L, p, g.prog - 200, g.prog + Math.max(500, (now - (g.lt || now)) / 1000 * 40)); const w = proj(L, p); if (!q || (q.off > 120 && w.off < 60 && w.s > g.prog)) q = w; gps = q && q.off < (g.t === 1 ? 200 : 120); }
     if (gps) { g.prog = Math.max(g.prog - 30, q.s); g.lp = g.prog; g.lt = now; g.snap = q.off < 60 ? q : null; g.est = false; }
-    else if (g.t !== 2) { g.prog = Math.max(g.prog, Math.min(L.len, (g.lp || 0) + (now - (g.lt || g.onAt)) / 1000 * spd)); g.snap = null; g.est = true; } // 지하(위치 없음): 걸리는 시간으로
+    else if (g.t !== 2) {
+      if (g.t === 1 && S.cp && S.cp.t !== g.cpT && now - S.cp.t < 20000) { // (1210-407) 흐린 위치: 두 번 연속 같은 역일 때만
+        g.cpT = S.cp.t; const k = cpStn(g, S.cp);
+        if (k == null || g.cpK !== k) g.cpK = k; else if (cpUse(g, k, now)) return;
+      }
+      const sq = g.t === 1 ? schProg(g, now) : null; g.prog = Math.max(g.prog, Math.min(L.len, sq != null ? sq : (g.lp || 0) + (now - (g.lt || g.onAt)) / 1000 * spd)); g.snap = null; g.est = true; } // 지하(위치 없음): 역마다 시간표로(1210-406) · 없으면 걸리는 시간으로
     else g.snap = null;
     if (g.auto && ok && fr) { // 저절로 탄 것으로 한 뒤 위치가 다시 잡힘: 길을 따라 달리면 맞음 · 아직 역에 멈춰 있으면 안 탄 것
       if (gps && q.s > 300 && S.v > 4) g.auto = 0;
@@ -344,7 +396,7 @@
     }
     const end = { lat: g.off.slat, lng: g.off.slng }, d = ok ? dist(p, end) : 1e9; g.near = Math.min(g.near, d);
     let nx = g.at.findIndex((s, i) => i > 0 && s > g.prog + 25); if (nx < 0) nx = last; g.nxI = nx; g.leftN = last - nx + 1;
-    g.leftMin = Math.max(0.3, kit().taRide(g.s) * (1 - g.prog / Math.max(1, L.len)));
+    const sl = g.est && g.sch && g.sch[last]; g.leftMin = Math.max(0.3, sl ? (sl - now) / 60000 : kit().taRide(g.s) * (1 - g.prog / Math.max(1, L.len)));
     if (g.leftN <= 1 && d > 900 && !gps && g.t === 2) g.leftN = 2;
     const gap = L.len - g.at[last - 1], V = g.said, u = unit(g), mn = !gdAll(), // (1210-396) 최소 안내: 내릴 곳 바로 전 정류장(역)을 30m 지난 곳에서 한 번만
       one = g.auto && now - g.auto < 12000 ? false : last <= 1 ? g.prog > (mn ? 30 : 40) || (mn && gps ? false : now - g.onAt > 8000) : g.prog >= g.at[last - 1] + (mn ? Math.min(30, gap * 0.5) : g.t === 1 ? gap * -0.12 : -5);
@@ -352,7 +404,8 @@
     if (!V.a1 && (by ? d < 700 : one)) { V.a1 = now; S.pre = true; alertBig(`다음 ${u}에서 내리세요`, g.off.q, `다음 ${u}에서 내리세요. ${josa(g.off.q, '이에요', '예요')}`, 2, true); preNext(); }
     else if (V.a1 && !V.a2 && now - V.a1 > 5000 && (by ? d < 200 : g.prog >= L.len - (g.t === 1 ? Math.min(gap * 0.4, 900) : 150))) { V.a2 = now; alertBig(`이번 ${u}에서 내리세요`, g.off.q + (g.door ? ` · 내리는 문 ${g.door}` : ''), `이번 ${u}에서 내리세요. ${g.off.q}${g.door ? `, 내리는 문은 ${g.door}이에요` : ''}`, 2); }
     // 내리는 곳 10m 앞: 끝내고 다음으로 (위치는 1초마다라 빨리 달릴 땐 1초 갈 거리만큼 먼저 봄) · 지하(위치 없음)는 걸리는 시간이 다 되면
-    if (gps && fr ? g.prog > L.len * 0.5 && (L.len - g.prog <= ARR + Math.min(10, S.v * 0.8) || d <= ARR) : !gps && g.t !== 2 && g.prog >= L.len - ARR) { alight(); return; }
+    if (gps && fr ? g.prog > L.len * 0.5 && (L.len - g.prog <= ARR + Math.min(10, S.v * 0.8) || d <= ARR) : !gps && g.t !== 2 && g.prog >= L.len - ARR && (g.t !== 1 || subOut(g, now))) { alight(); return; }
+    if (g.t === 1 && V.a2 && ok && !gps && d < 1500 && now - V.a2 > 20000) { alight(); return; } // (1210-407) '이번 역' 뒤 위치가 노선 밖 내릴 역 근처 = 역 밖으로 나옴
     if (!ok || !fr) return;
     if (g.t === 2 && !V.a2) { const w = proj(L, p); if (S.v > 5 && w.off > 300) g.ow = (g.ow || 0) + 1; else if (w.off < 120) g.ow = 0; if (g.ow >= 6) swGo(g, true); swTick(g); }
     const lim = g.t === 1 ? 250 : 55, dt = S.dtP || 1;
@@ -418,7 +471,7 @@
     if (o.w) return;
     S = { p: o.p, a: o.a, b: o.b, legs: [], i: 0, ph: 'walk', walk: false, sig: kit().sig(o.p), pos: null, v: 0, posT: 0, t0: Date.now(), said: {}, op: new Set(), ban: null, fin: false, vo: ls('bn.vo', '1') === '1' };
     try { S.legs = mkLegs(o.p, o.a, o.b); for (let n = 0; n < o.i; n++) S.legs[n].dn = true; go(o.i, true); } catch { S = null; return; }
-    if (o.ph === 'on' && cur().k === 'ride') { S.ph = 'on'; Object.assign(cur(), { onAt: o.on || Date.now(), prog: o.pr, lp: o.pr, lt: o.at, auto: o.au || 0, nt: o.nt || 0 }); }
+    if (o.ph === 'on' && cur().k === 'ride') { S.ph = 'on'; Object.assign(cur(), { onAt: o.on || Date.now(), prog: o.pr, lp: o.pr, lt: o.at, auto: o.au || 0, nt: o.nt || 0 }); schGo(cur()); }
     gpsOn(); lanes(); doors(); band(); kit().histSync();
   }
   // =====================================================================
@@ -478,6 +531,8 @@
   .bn-cp.ct { top: 27px; } .bn-cp.hd { top: 63px; } .bn-cp.l2 { padding: 4px 5px; font-size: 13px; line-height: 1.15; } .bn-cp.l2.hd { top: 70px; } .bn-cp.l2.ct { top: 32px; }
   /* (1210-394) 정류장 번호 · 출구 번호 판 */
   .bn-kn { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; padding: 1px 7px; margin: 0 2px; border-radius: 7px; background: #ffd400; color: #111; font-style: normal; font-size: 16px; font-weight: 900; line-height: 1.25; white-space: nowrap; } .bn-kn i { font-style: normal; font-size: 12px; font-weight: 800; }
+  /* (1210-408) 누르면 로드뷰가 열리는 번호판: 숫자 옆 작은 눈 */
+  #bnav button.bn-kn { border: 0; color: #111; font-size: 16px; font-weight: 900; line-height: 1.25; cursor: pointer; } #bnav button.bn-kn.b { font-size: 22px; line-height: 1.15; } #bnav button.bn-kn i { font-size: 12px; font-weight: 800; } .bn-kn .kv { display: inline-flex; align-items: center; gap: 4px; } .bn-kn .ke { display: inline-flex; text-decoration: none; } .bn-kn .ke svg { width: .62em; height: .62em; opacity: .7; } button.bn-kn:active { filter: brightness(.88); }
   .bn-kn.b { flex: none; flex-direction: column; gap: 0; margin: 4px; padding: 3px 10px 4px; border-radius: 9px; font-size: 22px; line-height: 1.15; box-shadow: 0 0 0 2px #111, 0 0 0 4px #ffd400; } .bn-wk { display: flex; align-items: center; gap: 8px; } .bn-wk > div { flex: 1; min-width: 0; } .bn-k2 { display: flex; gap: 10px; margin-top: 6px; } .bn-ban > .bn-kn { flex: none; flex-direction: column; gap: 0; margin: 0; padding: 3px 9px; border-radius: 9px; font-size: 22px; line-height: 1.15; } .bn-ban > .bn-kn i { font-size: 11px; } .bn-pn .bn-kn { margin: 0; padding: 0 5px; font-size: 13.5px; }
   .bn-ls { list-style: none; margin: 8px 0 0; padding: 0; } .bn-ls li { padding: 6px 0; font-size: 14.500px; font-weight: 600; } .bn-ls li.p { color: var(--muted); opacity: .6; } .bn-ls li.n { font-weight: 900; color: var(--lc); } .bn-ls li small { color: var(--muted); font-weight: 700; } .bn-ls.w li { display: flex; gap: 8px; } .bn-ls.w li span { flex: 1; }
   .bn-sh > .bn-gr { height: 36px; } .bn-sh > .bn-rf.bn-rf { top: 5px; right: 14px; bottom: auto; width: 36px; height: 36px; box-shadow: none; } .bn-sh > .bn-rf svg { width: 27px; height: 27px; } .bn-sh > .bn-rf b { font-size: 10px; }
@@ -567,7 +622,7 @@
       else if (g.nx && g.nx.g !== '도착') h = bn(`${mTxt(g.nx.m)} 앞 ${esc(g.nx.g)}`, `${esc(g.to.q)}까지 ${mTxt(g.left)} · ${minTxt(g.left / pace(g))} 남음`, pl);
       else h = bn(`${mTxt(g.left || 0)} 앞 ${g.to.dest ? '도착지' : esc(g.to.q)}`, `${minTxt((g.left || 0) / pace(g))} 남음 · 거의 다 왔어요`, pl);
     } else if (w === 'wait') { const a = first(g); h = bn(`${esc(nmSay(g))} 타세요`, a ? `${a.t - Date.now() < 60000 ? '곧 도착' : (a.k === 'est' || a.k === 'pos' ? '약 ' : '') + kit().taMin(a.t) + ' 뒤 도착'}${a.left ? ` · ${a.left}${unit(g)} 전` : ''}` : kit().taOk(g.s) ? '도착 정보 받는 중…' : esc(g.board.q), '<button type="button" data-bn="on">탔어요</button>'); }
-    else h = bn(`${g.leftN || g.stops.length - 1}개 ${unit(g)} 남음 · ${minTxt(g.leftMin || g.min)}`, `${esc(g.off.q)}에서 내려요${g.est ? ' · 시간으로 어림' : ''}`, g.auto && Date.now() - g.auto < 120000 ? NOT : '<button type="button" data-bn="offb">내렸어요</button>');
+    else h = bn(`${g.leftN || g.stops.length - 1}개 ${unit(g)} 남음 · ${minTxt(g.leftMin || g.min)}`, `${esc(g.off.q)}에서 내려요${g.est ? (g.sch ? ' · 시간표로 어림' : ' · 시간으로 어림') : ''}`, g.auto && (Date.now() - g.auto < 120000 || (g.t === 1 && (g.nxI || 1) <= 1)) ? NOT : '<button type="button" data-bn="offb">내렸어요</button>');
     B.className = 'bn-ban ' + c; set(B, h);
     rowsPaint(); foot();
     U.q('.bn-rf').hidden = S.fin || !S.legs.some((x, i) => x.k === 'ride' && i >= S.i); cdPaint();
@@ -575,7 +630,8 @@
   const NOT = '<button type="button" data-bn="nob">아직<br>안 탔어요</button>';
   function cdPaint() { const b = U.q('.bn-rf b'); if (b) b.textContent = S && S.ph === 'wait' ? Math.max(0, U.cd) : ''; if (U.as) { const x = U.as.querySelector('.bn-rf b'); if (x) x.textContent = U.ac; } }
   const rvB = (p, q) => p && (p.slat || p.lat) ? `<button type="button" class="bn-rv" data-bn="rv" data-a="${p.slat || p.lat}" data-o="${p.slng || p.lng}" data-q="${esc(q || p.q)}" aria-label="로드뷰">${IC.rv}</button>` : '';
-  const kn = (v, i, c) => `<em class="bn-kn${c || ''}">${i ? `<i>${i}</i>` : ''}${esc(v)}</em>`; // 노란 번호판: 정류장 번호 · 출구
+  const kn = (v, i, c, p) => p ? `<button type="button" class="bn-kn${c || ''}" data-bn="rv" data-a="${p.lat}" data-o="${p.lng}" data-q="${esc(p.q)}" aria-label="${esc(v)} 로드뷰">${i ? `<i>${i}</i>` : ''}<span class="kv">${esc(v)}<s class="ke">${IC.eye}</s></span></button>` : `<em class="bn-kn${c || ''}">${i ? `<i>${i}</i>` : ''}${esc(v)}</em>`; // 노란 번호판: 정류장 번호 · 출구 (1210-408 p: 자리가 있으면 누르면 로드뷰)
+  const exPt = (x, q) => x && x.lat != null && (x.lat !== x.slat || x.lng !== x.slng) ? { lat: x.lat, lng: x.lng, q } : null; // 출구 좌표를 받았을 때만 (없으면 역 자리라 로드뷰 안 함)
   const RR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.6 14.6A8.2 8.2 0 1 1 20 10"/><path d="m16.700 9.700 3.500.6.6-3.500"/></svg>';
   // 도착정보 칸: 글 + 오른쪽 새로고침 (그 칸만 새로 · 받은 지 얼마나 됐는지)
   function arrBox(g) {
@@ -593,7 +649,7 @@
   // 지금 줄 맨 아래: 다음에 할 일 한 줄
   function nxHint(i) {
     const g = S.legs[i]; let j = i + 1; while (S.legs[j] && S.legs[j].xf) j++; const n = S.legs[j]; let t;
-    const tag = x => `${x.t === 2 ? x.s.lanes.slice(0, 2).map(q => `<em class="bn-no" style="background:${x.color};font-style:normal">${esc(noSay(q))}</em>`).join('') : `<em class="bn-no" style="background:${x.color};color:${kit().inkOn(x.color)} !important;font-style:normal">${esc(x.name)}</em>`}`;
+    const tag = x => `${x.t === 2 ? x.s.lanes.slice(0, 2).map(q => `<em class="bn-no" style="background:${kit().busC(x.s, q)};font-style:normal">${esc(noSay(kit().busLbl(x.s, q)))}</em>`).join('') : `<em class="bn-no" style="background:${x.color};color:${kit().inkOn(x.color)} !important;font-style:normal">${esc(x.name)}</em>`}`;
     if (g.k === 'ride' && S.ph !== 'on') t = `<span>내리는 곳 <b>${esc(g.off.q)}</b></span>`;
     else if (!n) t = `<span><b>${esc(S.b.q)}</b> 도착</span>`;
     else if (n.k === 'ride') t = `${tag(n)}<span>${g.k === 'ride' ? '갈아타는 곳' : '타는 곳'} <b>${esc(n.board.q)}</b></span>`;
@@ -610,13 +666,14 @@
         const pd = S.legs[i - 1], pr = pd && !pd.dn ? pd : null, h0 = pd && pd.dn && f ? `${esc(f.q)}에서 출발` : pr ? esc(f.q) : S.walk || !f ? '내 위치' : `${esc(f.me ? '내 위치' : f.q)} 출발`;
 
         const to = g.to, tn = to.t === 2 && !/정류장$/.test(to.q) ? to.q + ' 정류장' : to.q, fx = f && f.ex && pd ? exN(f.ex) + '번 출구' : '', tk = to.ex ? [exN(to.ex) + '번 출구', '들어가는 곳'] : to.no ? [to.no, '정류장 번호'] : null;
-        const tx = g.xf ? `${esc(f.q)}에서 갈아타기` : c ? `${esc(tn)}까지` : `${fx ? `${esc(f.q)} ${kn(fx)}에서 ` : ''}${esc(tn)}${tk ? ` ${kn(tk[0])}` : ''}까지`;
-        const K = c && !g.xf ? [fx ? kn(fx, '나가는 곳', ' b') : '', tk ? kn(tk[0], tk[1], ' b') : ''].filter(Boolean) : []; // 하나면 제목 오른쪽, 둘이면 아래 한 줄에 나란히
+        const pF = fx ? exPt(f, `${f.q} ${fx}`) : null, pT = to.ex ? exPt(to, `${to.q} ${tk[0]}`) : to.no && to.lat != null ? { lat: to.lat, lng: to.lng, q: `${tn} ${to.no}` } : null; // (1210-408) 번호판 로드뷰 자리
+        const tx = g.xf ? `${esc(f.q)}에서 갈아타기` : c ? `${esc(tn)}까지` : `${fx ? `${esc(f.q)} ${kn(fx, '', '', pF)}에서 ` : ''}${esc(tn)}${tk ? ` ${kn(tk[0], '', '', pT)}` : ''}까지`;
+        const K = c && !g.xf ? [fx ? kn(fx, '나가는 곳', ' b', pF) : '', tk ? kn(tk[0], tk[1], ' b', pT) : ''].filter(Boolean) : []; // 하나면 제목 오른쪽, 둘이면 아래 한 줄에 나란히
         O.push({ key, cur: c, h: `<div class="bn-r${c ? ' cur' : ''}${pst}${i ? '' : ' st'}${up}" style="${ps}"><span class="nd">${IC.walk}</span><div class="in">${K.length === 1 ? '<div class="bn-wk"><div>' : ''}<div class="bn-h"><b>${h0}</b>${pr ? rvB(f) : ''}</div>${pr ? '<div class="bn-s"><b class="bn-lb e">내리는 곳</b></div>' : ''}${pr && pr.door && pr.t === 1 ? `<div class="bn-s"><b>내리는 문: ${pr.door}</b></div>` : ''}<div class="bn-s" style="margin-top:8px">${tx}${c && g.left != null && !g.far ? '' : `<br>도보 ${m ? mTxt(m) + ' · ' : ''}<b>${minTxt(mi)}</b>`}</div>${K.length === 1 ? `</div>${K[0]}</div>` : K.length ? `<div class="bn-k2">${K.join('')}</div>` : ''}${c && g.left != null && !g.far ? `<div class="bn-lf"><b>${minTxt(mi)}</b> 남음 <span>${mTxt(m)}</span></div>` : ''}${r && r.near ? `<div class="bn-nr"><b>인근 주소${r.near.q ? `(${esc(r.near.q)})` : ''}로 안내 중</b><br>걷는 길이 거기까지만 있어요 · 목적지에서 약 ${mTxt(r.near.m)}</div>` : ''}${c ? `<div class="bn-bs"><button type="button" class="p" data-bn="arr">${to.dest ? '도착했어요' : `${to.t === 1 ? '역' : '정류장'}에 도착했어요`}</button></div>${nxHint(i)}` : ''}</div></div>` }); pc = '';
         return;
       }
       const s = g.s, ink = k.inkOn(g.color), st = `--c:${g.color};--ci:${ink};--lc:${ink === '#fff' ? g.color : 'var(--text)'};${ps}`, on = c && S.ph === 'on', b = g.board, sub = g.t === 1, n = g.stops.length - 1, pv = S.legs[i - 1], pr = pv && pv.k === 'ride' ? pv : null;
-      const tag = sub ? `<span style="color:${ink === '#fff' ? g.color : 'var(--text)'}">${esc(g.name)}</span> ` : s.lanes.length ? s.lanes.slice(0, 4).map(x => `<button type="button" class="bn-no" data-bn="no" data-i="${i}" data-n="${esc(x)}" style="background:${g.color}">${esc(noSay(x))}</button>`).join('') : `<span>${esc(g.name)}</span> `;
+      const tag = sub ? `<span style="color:${ink === '#fff' ? g.color : 'var(--text)'}">${esc(g.name)}</span> ` : s.lanes.length ? s.lanes.slice(0, 4).map(x => `<button type="button" class="bn-no" data-bn="no" data-i="${i}" data-n="${esc(x)}" style="background:${kit().busC(s, x)}">${esc(noSay(kit().busLbl(s, x)))}</button>`).join('') : `<span>${esc(g.name)}</span> `;
       const show1 = (c && S.ph === 'wait') || (!g.dn && i > S.i);
       if (!on) O.push({ key: 'b' + i, cur: c && !on, h: `<div class="bn-r rd st${c && !on ? ' cur' : ''}${pst}${up}" style="${st}"><span class="nd c">${sub ? IC.sub : IC.bus}</span>${cpH(k.taRide(s), 'hd')}<div class="in">${pr && !pr.dn ? `<div class="bn-s">${esc(pr.off.q)}에서 내려 바로 갈아타요</div>` : ''}<div class="bn-h"><b>${tag}${esc(b.q)}</b>${rvB(b)}</div><div class="bn-s"><b class="bn-lb">타는 곳</b>${b.no && !sub ? ` · 정류장 번호 ${esc(b.no)}` : ''}</div>${b.ex ? `<div class="bn-s">${kn(exN(b.ex) + '번 출구')}로 들어가세요</div>` : ''}`
         + `<div class="bn-s">${[sub && platform(s) ? `<b>${platform(s)}</b>` : '', s.nx ? `<b>${esc(sub ? k.stnName(s.nx) : s.nx)}</b> 방면` : ''].filter(Boolean).join(' · ')}${sub && s.door && S.legs.slice(i + 1).some(x => x.k === 'ride') ? `<br>빠른 환승: <b>${esc(s.door)}</b>` : ''}</div>${show1 ? arrBox(g) : ''}`
@@ -739,20 +796,24 @@
       const ML = await k.ml(); U.ML = ML; let vw = U.look !== 'map'; if (vw) { try { await k.vwOk(p); } catch { vw = false; kit().toast('브이월드 사진이 안 와서 그림 지도로 보여 드려요'); } }
       const box = document.createElement('div'); box.className = 'bn-ml'; U.q('.bn-map').replaceChildren(box);
       m = new ML.Map({ container: box, style: vw ? vwStyle(k.vwUrl, k.vwSh()) : k.mlStyle, center: [p.lng, p.lat], zoom: zOf(3, p.lat), maxZoom: 20, minZoom: 6, maxTileCacheSize: 48, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, localIdeographFontFamily: 'sans-serif', fadeDuration: 0, pixelRatio: pxNow() }); U.pr = pxNow();
-      m.touchZoomRotate.disableRotation();
+      m.touchZoomRotate.enable({ around: 'center' }); m.touchZoomRotate.disableRotation(); m.scrollZoom.enable({ around: 'center' }); // (1210-409) 두 손가락 확대는 내 점(지도 가운데) 기준 → 따라가기 그대로
       await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('timeout')), 20000); m.once('load', () => { clearTimeout(t); ok(); }); });
       layers(m, vw); const pt = m.painter; if (pt && !pt._hjMv) { const r0 = pt.render; pt._hjMv = 1; pt.render = function (s, o) { return r0.call(this, s, { ...o, moving: true }); }; } // 사진 조각을 화소 칸에 맞추느라 흔들리지 않게 (빙구네비와 같음)
     } catch { if (m) try { m.remove(); } catch {} U.mb = false; kit().toast('지도를 못 불러왔어요 · 안내는 그대로 돼요'); return; }
     U.mb = false; if (!S || !U.el) { m.remove(); return; } U.map = m;
-    m.on('dragstart', () => { U.follow = false; U.fT = Date.now(); U.q('[data-bn="loc"]').classList.remove('on'); }); m.on('dragend', () => { U.fT = Date.now(); });
+    // (1210-409) 한 손가락으로 끌면 따라가기만 멈춤(12초 뒤 돌아옴) · 방향은 계속 돎(U.dg) · 두 손가락(확대)은 따라가기 안 멈춤
+    m.on('dragstart', e => { const t = e.originalEvent && e.originalEvent.touches; if (t && t.length > 1) return; U.follow = false; U.dg = true; U.dgT = Date.now(); U.fT = Date.now(); U.q('[data-bn="loc"]').classList.remove('on'); }); m.on('dragend', () => { U.fT = Date.now(); });
     // 손가락이 닿아 있는 동안은 따라가기를 쉼 (매 화면 다시 맞추면 끌기가 시작도 전에 취소됨)
-    const cv = m.getCanvasContainer(), fin = e => { U.hand = [...e.touches].filter(t => cv.contains(t.target)).length; };
+    const cv = m.getCanvasContainer(), fin = e => { U.hand = [...e.touches].filter(t => cv.contains(t.target)).length;
+      if (U.hand >= 2) { if (!U.follow && U.dgT && Date.now() - U.dgT < 600) { U.follow = true; U.dg = false; U.q('[data-bn="loc"]').classList.add('on'); } if (U.follow) m.dragPan.disable(); } // 두 번째 손가락이 조금 늦게 닿아 끌기로 잡혔으면 되돌림 · 확대하는 동안 지도가 밀리지 않게
+      else if (!U.hand) m.dragPan.enable(); };
     ['touchstart', 'touchend', 'touchcancel'].forEach(n => cv.addEventListener(n, fin, { passive: true })); cv.addEventListener('mousedown', () => { U.hand = 1; addEventListener('mouseup', () => { U.hand = 0; }, { once: true }); });
     drawMap();
   }
   // 경로선 · 정류장 점 · 화살표 층 (길 이름표 밑에 선, 그 위에 글자)
   function layers(m, vw) {
     const L = m.getStyle().layers;
+    for (const x of L) if (x.type === 'symbol' && x['source-layer'] === 'transportation_name') { try { m.setLayoutProperty(x.id, 'visibility', 'none'); } catch {} } // (1210-407) 길 이름(광산로 · 어등대로 등)은 안 보임
     if (!vw) for (const x of L) if (x.type === 'symbol' && x.layout && x.layout['text-field'] && x['source-layer'] !== 'housenumber' && !/shield/.test(x.id)) { try { m.setLayoutProperty(x.id, 'text-field', KO); if (x.layout['symbol-placement']) m.setLayoutProperty(x.id, 'text-rotation-alignment', 'viewport'); } catch {} }
     const lastLine = L.reduce((a, x, i) => x.type === 'line' ? i : a, -1), f = (L.find((x, i) => i > lastLine && x.type === 'symbol') || {}).id, rd = { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'z'] };
     ['bnl', 'bnp', 'bns'].forEach(s => m.addSource(s, { type: 'geojson', data: fc() }));
@@ -789,7 +850,7 @@
   }
   function busDraw() { // 🚌 지금 오고 있는 버스
     U.bus.forEach(o => o.remove()); U.bus = []; const g = S && cur(); if (!U.map || !U.shown || !g || g.k !== 'ride' || S.ph !== 'wait' || !g.buses) return;
-    const a = first(g); g.buses.forEach((b, i) => { if (!isFinite(b.la) || !isFinite(b.lo)) return; U.bus.push(ovl(b.la, b.lo, `<div class="bn-bus ${i ? 'l' : 'f'}" style="--c:${g.color}"><i>${IC.bus}</i>${g.s.lanes.length > 1 ? esc(b.no) + ' · ' : ''}${b.left ? b.left + '정류장 전' : '도착'}${!i && a && a.t > Date.now() && (a.left || 0) === (b.left || 0) ? ` · ${kit().taMin(a.t)}` : ''}</div>`, { z: 20 - i, c: () => kit().lpBus(g.s, b.no, S.p, g.j) })); });
+    const a = first(g); g.buses.forEach((b, i) => { if (!isFinite(b.la) || !isFinite(b.lo)) return; U.bus.push(ovl(b.la, b.lo, `<div class="bn-bus ${i ? 'l' : 'f'}" style="--c:${g.color}"><i>${IC.bus}</i>${g.s.lanes.length > 1 ? esc(kit().busLbl(g.s, b.no)) + ' · ' : ''}${b.left ? b.left + '정류장 전' : '도착'}${!i && a && a.t > Date.now() && (a.left || 0) === (b.left || 0) ? ` · ${kit().taMin(a.t)}` : ''}</div>`, { z: 20 - i, c: () => kit().lpBus(g.s, b.no, S.p, g.j) })); });
   }
   // 내 점이 갈 곳: 걸을 때 위치 오차로 앞뒤로 왔다 갔다 하지 않게 (길 위에서 12m 안쪽으로 뒤로 밀린 값 · 서 있을 때 4m 안쪽 움직임은 그대로 둠)
   //   다음 위치가 올 때까지의 시간에 맞춰 같은 빠르기로 옮김 (예전: 1초마다 빨라졌다 느려졌다 했음)
@@ -814,6 +875,8 @@
     if (live && !U.rf) { U.rt = 0; U.rf = requestAnimationFrame(loop); }
   }
   const ahead = (L, s, m) => { const a = at(L, Math.max(0, Math.min(s, L.len - m))), b = at(L, Math.min(L.len, Math.max(0, Math.min(s, L.len - m)) + m)); return dist(a, b) < 2 ? b.hd : Math.atan2((b.lng - a.lng) * Math.cos(a.lat * R), b.lat - a.lat) / R; }; // 앞으로 m미터를 크게 본 방향 (짧은 꺾임마다 지도가 돌지 않게)
+  // (1210-409) 손가락 움직임을 끊지 않고 지도 가운데·방향만 바꿈 (jumpTo는 하는 중인 끌기·확대를 멈춰 버림) · 'move'를 알려야 정류장·내 점 같은 표시가 따라옴
+  function trSet(c, b) { const m = U.map, tr = m && m.transform; if (!tr) return; let ch = false; if (c) { tr.center = new U.ML.LngLat(c[0], c[1]); ch = true; } if (b != null && Math.abs(tr.bearing - b) > 0.05) { tr.bearing = b; ch = true; } if (ch) { m.fire('move'); m.triggerRepaint(); } }
   // 움직이는 동안 화면마다(1초 30번): 내 점을 부드럽게 옮기고, 지도 가운데·방향을 맞춤. 바뀐 것이 없으면 다시 그리지 않음
   function loop() {
     U.rf = 0; if (!S || !U.map || !U.shown || U.cl || document.hidden || !mvOn()) return; U.rf = requestAnimationFrame(loop);
@@ -821,8 +884,9 @@
     if (g.k === 'walk') { if (CP.h != null && Date.now() - CP.t < 2000) h = CP.h; else if (g.rt && g.rt.st === 'ok' && g.pd != null) { if (CP.t0 && Date.now() - CP.t0 > 1200) h = ahead(g.rt.line, U.dl === g.rt.line ? U.ds : g.pd, 22); } } else h = ahead(g.line, g.prog, 40);
     if (h != null) { if (U.hd == null) { U.hd = U.map.getBearing(); U.tn = true; } { const df = (a, b) => ((a - b) % 360 + 540) % 360 - 180; U.ht = U.ht == null ? h : (U.ht + df(h, U.ht) * Math.min(1, dt / 350) + 360) % 360; const d = df(U.ht, U.hd), ab = Math.abs(d); if (ab > 5) U.tn = true; else if (ab < 0.5) U.tn = false; if (U.tn) U.hd = (U.hd + Math.sign(d) * Math.min(ab * Math.min(1, dt / 300), dt * 0.12) + 360) % 360; } } // 나침반 떨림을 거르고, 5도 넘게 달라졌을 때만 · 1초에 120도까지
     if (!U.tq || !U.me) return; const t = U.tq, o = U.mA || t, e = dist(o, t) > 120 ? 1 : Math.min(1, (now - U.mT) / U.mD); U.mq = { lat: o.lat + (t.lat - o.lat) * e, lng: o.lng + (t.lng - o.lng) * e };
-    const br = U.up && U.hd != null ? U.hd : 0, ck = U.mq.lat.toFixed(7) + U.mq.lng.toFixed(7) + br.toFixed(1) + (U.hd || 0).toFixed(0) + U.follow + U.up; if (ck === U.cK || U.hand) return; U.cK = ck;
-    U.me.setLngLat([U.mq.lng, U.mq.lat]); if (U.follow) { const H = U.q('.bn-mw').clientHeight; U.map.jumpTo({ center: [U.mq.lng, U.mq.lat], bearing: br, padding: { top: U.up ? Math.round(H * 0.36) : 0, bottom: 0, left: 0, right: 0 } }); }
+    const br = U.up && U.hd != null ? U.hd : 0, ck = U.mq.lat.toFixed(7) + U.mq.lng.toFixed(7) + br.toFixed(1) + (U.hd || 0).toFixed(0) + U.follow + U.up + (U.hand ? 'h' : ''); if (ck === U.cK) return; U.cK = ck;
+    U.me.setLngLat([U.mq.lng, U.mq.lat]); if (U.follow && !U.hand) { const H = U.q('.bn-mw').clientHeight; U.map.jumpTo({ center: [U.mq.lng, U.mq.lat], bearing: br, padding: { top: U.up ? Math.round(H * 0.36) : 0, bottom: 0, left: 0, right: 0 } }); }
+    else if (U.follow || U.dg) trSet(U.follow ? [U.mq.lng, U.mq.lat] : null, U.up && U.hd != null ? br : null); // (1210-409) 손가락이 닿아 있거나 끌어 놓은 동안: 지도를 직접 (jumpTo는 손가락 움직임을 끊음)
     const m = U.q('.bn-map'); m.style.setProperty('--hd', (((U.hd || 0) - U.map.getBearing() + 360) % 360).toFixed(1) + 'deg'); m.classList.toggle('hd', U.hd != null);
   }
   // 지도 자리: 걷기·타는 중 = 나를 따라감(loop) · 기다림 = 정류장 + 오는 버스(없으면 노선 전체). fk: 이 단계에서 이미 확대를 맞췄는지 (그 뒤 손으로 바꾼 확대는 그대로)
@@ -849,7 +913,7 @@
     try { L = await kit().near(c, p); } catch (e) { if (U.nb === N) { nbClear(); nbShow(); kit().toast(`${josa(nm1, '을', '를')} 못 찾았어요 · ${e.message || '잠시 뒤 다시'}`); } return; }
     if (U.nb !== N || !U.map) return; if (!L.length) { nbClear(); nbShow(); kit().toast(`3km 안에 ${josa(nm1, '이', '가')} 없어요`); return; }
     N.L = L; const B = new U.ML.LngLatBounds(); B.extend([p.lng, p.lat]); L.forEach((x, n) => { if (n < 4) B.extend([x.lng, x.lat]); N.mk.push(ovl(x.lat, x.lng, n < 4 ? `<div class="bn-np"><b>${esc(x.q)}</b>${mTxt(x.m)}</div>` : '<div class="bn-np s"></div>', { a: n < 4 ? 'bottom' : '', z: 22 - Math.min(n, 9), c: () => nbCard(n) })); });
-    U.follow = false; U.fT = Date.now() + 20000; const H = U.q('.bn-mw').clientHeight; U.map.jumpTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 } }); U.map.fitBounds(B, { padding: { top: Math.min(88, H * 0.36), bottom: 40, left: 64, right: 64 }, maxZoom: zOf(2, p.lat), bearing: U.map.getBearing(), duration: 0 }); U.cK = ''; rotSync(); U.q('[data-bn="loc"]').classList.remove('on');
+    U.follow = false; U.dg = false; U.fT = Date.now() + 20000; const H = U.q('.bn-mw').clientHeight; U.map.jumpTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 } }); U.map.fitBounds(B, { padding: { top: Math.min(88, H * 0.36), bottom: 40, left: 64, right: 64 }, maxZoom: zOf(2, p.lat), bearing: U.map.getBearing(), duration: 0 }); U.cK = ''; rotSync(); U.q('[data-bn="loc"]').classList.remove('on');
   }
   function nbCard(n) { const x = U.nb && U.nb.L[n], c = U.q('.bn-nc'); if (!x) return; U.fT = Date.now() + 30000; c.hidden = false; c.innerHTML = `<span><b>${esc(x.q)}</b><small>${[x.cat, mTxt(x.m), `걸어서 ${minTxt(x.m * 1.3 / 67)}`].filter(Boolean).map(esc).join(' · ')}</small><small>${esc(x.sub || '')}</small></span>${rvB({ q: x.q, slat: x.lat, slng: x.lng, lat: x.lat, lng: x.lng })}<button type="button" data-bn="ncx" aria-label="닫기">${IC.x}</button>`; }
   // ---------- 앱(APK 6.8+)이 보내는 소식: 위치 · 심장박동 · 알림창 버튼 ----------
