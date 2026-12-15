@@ -7888,9 +7888,12 @@
   //   다시 받으면 되는 임시 자료(CCTV·충전소 목록, 교통·보호구역 자료, 공휴일, 블박 영상 기록 등)는 빼고.
   //   같은 주소(github.io)를 쓰는 다른 페이지 자료가 섞이지 않게 이 앱이 쓰는 이름만
   //   (1210-344) 메모·전광판(etc) · 로또·연금 내 번호(lo) · 축제(fe) · OTT(ot) · 카카오 안내(kn) · 지도 길찾기(mv) · 즐겨찾기 개수(fav) 등 추가. OCR 비밀번호(ocr.pass)는 일부러 안 넣음
-  const BK_OK = /^(bb|bn|brf|bus|cctv|etc|ev|fav|fe|food|hj|jam|kb|kn|lo|mag|map|mj|mv|ord|order|ot|st|ta|ui|usr|wx)(\.|$)/;
-  const BK_NO = /^(cctv\.index\.|ev\.region\.|ev\.hit1\.|hj\.zp\.|hj\.zpIdx$|hj\.zpG$|food\.fac\.|food\.rests$|food\.menus$|hol\.|its\.k$|ta\.node$|ta\.stn$|st\.ri$|jam\.par$|bb\.(kept|sent|lock)$|etc\.kcFx$|order\.odsayN$|order\.bus$|bn\.(res|geo|ts)$|sub\.door$|hj\.(resume|err|frz)$|lo\.(ds|ll|pl|sx)$|fe\.c$|mj\.(c|kk|im|hr|fx)$|kb\.(c|po)$|ot\.(c|wks)$)|\.broken$/;
-  const BK_LB = [['ord.favPlaces', '⭐ 네비 즐겨찾기'], ['ord.recentPlaces', '🕘 최근 검색'], ['cctv.stars', '📹 CCTV 즐겨찾기'], ['map.places', '📍 지도 내 장소'], ['wx.favs.v2', '🌤 날씨 즐겨찾기'], ['ev.favs', '⚡ 충전소 즐겨찾기'], ['food.favs', '🍜 휴게소 즐겨찾기'], ['order.list', '📦 오더'], ['etc.memo', '📝 메모'], ['lo.myl', '🎱 로또 내 번호'], ['lo.myp', '🎟 연금복권 내 번호'], ['etc.ledSets', '💡 전광판 저장'], ['etc.rgSlots', '오더순위 저장']];
+  //   (1210-412) 지하철 내리는 문 기억(sub.door)도 넣음: 두 폰이 모은 역을 나눠 쓰게 (불러올 때는 덮어쓰지 않고 합침)
+  const BK_OK = /^(bb|bn|brf|bus|cctv|etc|ev|fav|fe|food|hj|jam|kb|kn|lo|mag|map|mj|mv|ord|order|ot|st|sub|ta|ui|usr|wx)(\.|$)/;
+  const BK_NO = /^(cctv\.index\.|ev\.region\.|ev\.hit1\.|hj\.zp\.|hj\.zpIdx$|hj\.zpG$|food\.fac\.|food\.rests$|food\.menus$|hol\.|its\.k$|ta\.node$|ta\.stn$|st\.ri$|jam\.par$|bb\.(kept|sent|lock)$|etc\.kcFx$|order\.odsayN$|order\.bus$|bn\.(res|geo|ts)$|hj\.(resume|err|frz)$|lo\.(ds|ll|pl|sx)$|fe\.c$|mj\.(c|kk|im|hr|fx)$|kb\.(c|po)$|ot\.(c|wks)$)|\.broken$/;
+  const BK_LB = [['ord.favPlaces', '⭐ 네비 즐겨찾기'], ['ord.recentPlaces', '🕘 최근 검색'], ['cctv.stars', '📹 CCTV 즐겨찾기'], ['map.places', '📍 지도 내 장소'], ['wx.favs.v2', '🌤 날씨 즐겨찾기'], ['ev.favs', '⚡ 충전소 즐겨찾기'], ['food.favs', '🍜 휴게소 즐겨찾기'], ['order.list', '📦 오더'], ['etc.memo', '📝 메모'], ['lo.myl', '🎱 로또 내 번호'], ['lo.myp', '🎟 연금복권 내 번호'], ['etc.ledSets', '💡 전광판 저장'], ['etc.rgSlots', '오더순위 저장'], ['sub.door', '지하철 내리는 문 기억한 역']];
+  // 내리는 문 기억 합치기: 이 폰에 있는 역은 그대로 · 이 폰이 '모름'(-1)인 역은 파일 쪽 값으로
+  const bkDoorMix = v => { try { const F = JSON.parse(v), M = JSON.parse(localStorage.getItem('sub.door') || '{}'); if (!isObj(F) || !isObj(M)) return v; for (const k in F) if (!(k in M) || (+M[k] < 0 && +F[k] >= 0)) M[k] = F[k]; return JSON.stringify(M); } catch { return v; } };
   const bkKeys = () => { let ks = []; try { ks = Object.keys(localStorage); } catch {} return ks.filter(k => BK_OK.test(k) && !BK_NO.test(k)).sort(); };
   // (1210-344 · 앱 5.4) 앱 쪽 설정: 메모 알람 · 알람 소리 · 오더알림 (웹 저장소에 없어서 앱에 물어봄)
   const bkApp = () => !!(window.__hjApp && window.__hjApp.bkGet && window.__hjApp.bkPut);
@@ -7936,7 +7939,7 @@
     if (!Object.keys(data).length && !ph) { bkMsg('⚠ 파일 안에 설정이 없어요'); return; }
     const at = finite(j.at) ? new Date(j.at) : null, when = at ? `${at.getMonth() + 1}월 ${at.getDate()}일 ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : '';
     if (!(await appAsk({ title: '지금 폰의 설정을 이걸로 바꿀까요?', text: `${when ? when + '에 ' : ''}저장한 설정이에요${j.ver ? ` (버전 ${j.ver})` : ''}.\n\n${bkSum(data, ph).replace(/ · /g, '\n')}${ph ? bkOld().replace(' · ', '\n\n') : ''}\n\n설정·즐겨찾기·최근 검색이 바뀌어요.\n(파일에 없는 설정은 그대로 둬요)`, yes: '바꾸기', no: '그만두기' }))) { bkMsg('불러오기를 그만뒀어요'); return; }
-    let n = 0; for (const k in data) { try { localStorage.setItem(k, data[k]); n++; } catch {} }
+    let n = 0; for (const k in data) { try { localStorage.setItem(k, k === 'sub.door' ? bkDoorMix(data[k]) : data[k]); n++; } catch {} }
     let bad = ''; // 앱 쪽: 알람을 다시 맞추고 소리·오더알림 설정을 되돌림
     if (ph && bkApp()) { let r = null; try { r = await window.__hjApp.bkPut(ph); } catch {} if (!r || r.ok === false) bad = '⚠ 메모 알람·오더알림 설정은 못 불러왔어요. 한 번 더 불러와 주세요'; }
     else if (ph) bad = '⚠ 메모 알람·오더알림 설정은 앱 5.4를 설치한 뒤 다시 불러와 주세요';
@@ -9788,6 +9791,8 @@
     kakao: '<svg class="src-ic" viewBox="0 0 16 16" aria-label="카카오"><rect width="16" height="16" rx="4" fill="#fee500"/><path d="M8 2.9 12.6 12.8 8 10.5 3.4 12.8z" fill="#1b1b1b" stroke="#1b1b1b" stroke-width=".8" stroke-linejoin="round"/></svg>',
     tmap: '<svg class="src-ic" viewBox="0 0 16 16" aria-label="TMAP"><defs><linearGradient id="srcTmG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff2d78"/><stop offset=".55" stop-color="#8a3ffc"/><stop offset="1" stop-color="#2f7bff"/></linearGradient></defs><rect width="16" height="16" rx="4" fill="url(#srcTmG)"/><path d="M3.8 4.2h8.4v2.3H9.3V12.4H6.7V6.5H3.8z" fill="#fff"/></svg>',
     naver: '<svg class="src-ic" viewBox="0 0 16 16" aria-label="네이버"><rect width="16" height="16" rx="4" fill="#03c75a"/><path d="M4.3 4h2.6l2.3 3.5V4h2.5v8H9.1L6.8 8.5V12H4.3z" fill="#fff"/></svg>',
+    // (1210-413) 빙구추천: 앱 아이콘(민트 바탕 웃는 차)을 작게 (반짝이는 뺌)
+    bingu: '<svg class="src-ic" viewBox="22 26 64 64" aria-label="빙구"><rect x="22" y="26" width="64" height="64" rx="16" fill="#2fd4a3"/><path d="M36.5 74h4a3.5 3.5 0 0 1 3.5 3.5v3a3.5 3.5 0 0 1-3.5 3.5h-4a3.5 3.5 0 0 1-3.5-3.5v-3a3.5 3.5 0 0 1 3.5-3.5zM67.5 74h4a3.5 3.5 0 0 1 3.5 3.5v3a3.5 3.5 0 0 1-3.5 3.5h-4a3.5 3.5 0 0 1-3.5-3.5v-3a3.5 3.5 0 0 1 3.5-3.5z" fill="#1f3b4d"/><path d="M38 50 44 35Q46 31 51 31H57Q62 31 64 35L70 50zM41 47h26a13 13 0 0 1 13 13v4a13 13 0 0 1-13 13h-26a13 13 0 0 1-13-13v-4a13 13 0 0 1 13-13z" fill="#ff6b5b"/><path d="M42 49 46.5 37.5Q47.5 35 50.5 35H57.5Q60.5 35 61.5 37.5L66 49z" fill="#dffdf3"/><circle cx="40" cy="60" r="6.5" fill="#fff"/><circle cx="68" cy="60" r="6.5" fill="#fff"/><circle cx="41" cy="61" r="3" fill="#1f3b4d"/><circle cx="67" cy="61" r="3" fill="#1f3b4d"/><circle cx="33.5" cy="69" r="3" fill="#ffb3a8"/><circle cx="74.5" cy="69" r="3" fill="#ffb3a8"/><path d="M48 67Q54 73 60 67" fill="none" stroke="#1f3b4d" stroke-width="2.8" stroke-linecap="round"/></svg>',
   };
   // TMAP 그림의 색 그라데이션 id는 그릴 때마다 새로 (2026-12-10): 같은 id가 여럿이면 숨은 카드 안의 첫 것을 따라가서
   //   길찾기 화면의 T 그림이 하얗게 비어 보였음
@@ -15428,8 +15433,14 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // [더 보기] (2026-12-09): 카카오 무료 도로 + TMAP 최소 시간 + 네이버 실시간 빠른 길. 처음엔 빠른 순 3개만 보이고, 누르면 모두(빠른 순)
   const HJ_XMORE = [{ id: 'tmap2', src: 'tmap', so: '2', tag: 'TMAP 최소 시간', opt: { tm: 1, tmo: '2' } }, { id: 'naverfast', src: 'naver', so: 'trafast', tag: '네이버 빠른 길', opt: { nv: 1, nvo: 'trafast' } }];
   const HJ_SHOW = 3;
+  // (1210-413) 수도권 ↔ 호남(서천보다 남쪽) 상·하행: 처음엔 카카오 추천 · TMAP 추천 · 네이버 최적 + 빙구추천(서해안고속도로 서천휴게소 옆 본선을 숨은 경유지로)만.
+  //   카카오 최단 시간 · 최단 거리 · 대안 길은 [더 보기]에서 (대안은 추천과 같이 받아 두고 그때 보여 줌).
+  //   숨은 경유지는 휴게소·IC에 안 들어가는 본선 위 점 (휴게소 남쪽 약 2km · 2026-12-15 인천·마곡·수원 ↔ 광주: 휴게소·IC 모두 직진)
+  //   (1210-414) 홍성휴게소 옆 본선도 (휴게소 남쪽 약 2km · 광천IC 사이): 하행 홍성 → 서천 · 상행 서천 → 홍성. 서천만으로도 지나지만 폰 카카오내비가 다른 길로 새지 않게
+  const HJ_BG = { dn: [{ lat: 36.53332, lng: 126.58240, q: '홍성' }, { lat: 36.11511, lng: 126.64069, q: '서천' }], up: [{ lat: 36.11329, lng: 126.64246, q: '서천' }, { lat: 36.53207, lng: 126.58288, q: '홍성' }] };
+  const hjLong = (f, d) => { const n = p => +p.lat > 36.9, s = p => +p.lat < 36.1 && +p.lng < 127.6; return !!(f && d && (n(f) && s(d) || s(f) && n(d))); };
   const HJ_NO = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
-  const hjOptId = x => x.oi >= 0 ? HJ_OPTS[x.oi].id : x.opt.nv ? (x.opt.nvo ? 'naverfast' : 'naver') : (x.opt.tmo ? 'tmap2' : 'tmap'); // 고른 경로 종류 (다음에 먼저 골라 둘 것)
+  const hjOptId = x => x.oi >= 0 ? HJ_OPTS[x.oi].id : x.opt.bg ? 'bingu' : x.opt.nv ? (x.opt.nvo ? 'naverfast' : 'naver') : (x.opt.tmo ? 'tmap2' : 'tmap'); // 고른 경로 종류 (다음에 먼저 골라 둘 것)
   const hjMoreId = id => id === 'free' || HJ_XMORE.some(m => m.id === id);
   const hjSameR = (A, B) => Math.abs(A.len - B.len) < Math.max(400, B.len * 0.02) && hjSim(A, B) > 0.93 && hjSim(B, A) > 0.93;
   // 카카오 응답 하나(oi번 종류)의 경로들을 후보에 보탬 (같은 길이면 이름만 붙임)
@@ -15441,7 +15452,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const same = list.find(y => hjSameR(y.R, R));
       if (same) { if (!same.tags.includes(tag)) same.tags.push(tag); if (!same.src.includes('kakao')) same.src.push('kakao'); if (rec && !same.rec.includes('kakao')) same.rec.push('kakao'); if (!same.by.kakao) same.by.kakao = R; return; }
       if (!o.more && !ai) R.direct = true; // 카카오가 직접 준 기본 길 (기본 엔진·통행료 다시 셈의 기준 길)
-      list.push({ R, tags: [tag], oi, opt: { p: o.p, avoid: o.avoid || '', alt: ai }, src: ['kakao'], rec: rec ? ['kakao'] : [], by: { kakao: R } });
+      list.push({ R, tags: [tag], oi, opt: { p: o.p, avoid: o.avoid || '', alt: ai }, src: ['kakao'], rec: rec ? ['kakao'] : [], by: { kakao: R }, hid: !!(ai && hj.pk && hj.pk.long) }); // (1210-413) 수도권 ↔ 호남: 대안은 [더 보기]에서
     });
   }
   // TMAP·네이버 경로를 후보에 보탬: 같은 길이면 그 카드에 그림(·이름)만, 다르면 따로 (안내는 그 카드 것). rec: 그 회사 '추천' 길
@@ -15452,11 +15463,39 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (same) { if (!same.src.includes(X.src)) same.src.push(X.src); if (named && !same.tags.includes(tag)) same.tags.push(tag); if (rec && !same.rec.includes(X.src)) same.rec.push(X.src); if (!same.by[X.src]) same.by[X.src] = X; }
     else list.push({ R: X, tags: [tag], oi: -1, opt: { p: 'RECOMMEND', avoid: '', alt: 0, ...opt }, src: [X.src], rec: rec ? [X.src] : [], by: { [X.src]: X } });
   }
+  // (1210-413) 빙구추천 카드: 같은 길이 이미 있으면 그 카드에 이름·그림만
+  function hjPkAddBg(list, R) {
+    if (!R) return;
+    const same = list.find(y => !y.hid && hjSameR(y.R, R));
+    if (same) { if (!same.src.includes('bingu')) same.src.push('bingu'); if (!same.tags.includes('빙구추천')) same.tags.push('빙구추천'); return; }
+    list.push({ R, tags: ['빙구추천'], oi: -1, opt: { p: 'RECOMMEND', avoid: '', alt: 0, bg: 1 }, src: ['bingu'], rec: [], by: { bingu: R } });
+  }
+  // 빙구추천 길: 카카오 추천에 서천휴게소 옆 서해안고속도로 본선을 숨은 경유지로 (하행 · 상행 따로)
+  async function hjBingu(f, d) {
+    const W = (+f.lat > +d.lat ? HJ_BG.dn : HJ_BG.up).map(w => Object.assign({}, w, { h: true }));
+    try {
+      const [x] = await knRoutes(f, d, [{ p: 'RECOMMEND' }], W); const rt = x && x.j.routes[0];
+      if (!rt || rt.result_code !== 0 || !rt.summary) return null;
+      const R = hjParse(null, d, rt); R.viaW = W; return hjViaHide(R);
+    } catch { return null; }
+  }
+  // (1210-413) 통행료 우선: 통행료가 있는(고속도로 타는) 길 중 가장 싼 길 (같으면 빠른 길) · 가장 빠른 길보다 30분 넘게 늦으면 뺌
+  //   맨 위 카드보다 싸야 표시 → 카드에 '통행료 우선' + 'N원 아낌 · M분 더'
+  function hjTollPick(L) {
+    for (const x of L) x.tp = null;
+    const H = L.filter(x => x.R.toll > 0), top = L[0]; if (H.length < 2 || !top || !(top.R.toll > 0)) return;
+    const fast = Math.min(...L.map(x => x.R.dur));
+    const c = H.filter(x => x.R.dur - fast <= 1800).sort((a, b) => a.R.toll - b.R.toll || a.R.dur - b.R.dur)[0];
+    if (!c || c === top || c.R.toll >= top.R.toll) return;
+    c.tp = { save: top.R.toll - c.R.toll, more: Math.round((c.R.dur - top.R.dur) / 60) };
+  }
   // 순서 (2026-12-09): 3사(카카오 추천 · TMAP 추천 · 네이버 실시간 최적)가 같이 추천하는 길이 맨 위 (많이 겹칠수록 위), 나머지는 빠른 순
+  //   (1210-413) 수도권 ↔ 호남: 빙구추천은 늘 두 번째 (맨 위는 3사·2사 추천, 없으면 원래 맨 위)
   const hjRank = x => x.rec && x.rec.length >= 2 ? x.rec.length : 0;
   // 보이는 카드: 더 보기 전엔 3개 (+ 지난번에 고른 종류가 뒤에 있으면 그것도)
   function hjPkView(pk, want) {
-    const all = pk.all.slice().sort((x, y) => hjRank(y) - hjRank(x) || x.R.dur - y.R.dur);
+    const all = pk.all.filter(x => !x.hid || pk.more === 'done').sort((x, y) => hjRank(y) - hjRank(x) || x.R.dur - y.R.dur);
+    if (pk.long) { const bi = all.findIndex(x => x.src.includes('bingu')); if (bi > 1 || (bi === 0 && !hjRank(all[0]) && all.length > 1)) { const [b] = all.splice(bi, 1); all.splice(1, 0, b); } }
     for (const x of all) {
       if (x.tags.includes('무료 도로')) x.tags = x.tags.filter(t => t !== '무료'); // '무료 도로'가 붙으면 '무료'는 뺌
       else if (!x.R.toll && !x.tags.includes('무료')) x.tags.push('무료');
@@ -15464,7 +15503,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     let L = pk.more === 'done' ? all.slice(0, HJ_NO.length) : all.slice(0, HJ_SHOW);
     if (want && !L.some(x => hjOptId(x) === want && !x.opt.alt)) { const w = all.find(x => hjOptId(x) === want && !x.opt.alt); if (w) L = [...L, w]; }
     const cur = pk.list && pk.list[pk.sel];
-    pk.list = L;
+    pk.list = L; hjTollPick(L);
     const wi = want ? L.findIndex(x => hjOptId(x) === want && !x.opt.alt) : -1, ci = cur ? L.indexOf(cur) : -1;
     pk.sel = wi >= 0 ? wi : ci >= 0 ? ci : 0; // 지난번에 고른 종류 → 지금 고른 것 → 맨 위
   }
@@ -15496,7 +15535,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const run = hj.run, f = hj.fix, d = hj.dest, ah = hjGoHd(f);
     const noVia = !(hj.vias && hj.vias.length) && !(hj.local && hj.localD === d); // 같은 지역이면 카카오만 (1210-270)
     const ext = (ok, get, src) => noVia && ok ? get().then(rt => { const R = hjParse(null, d, rt); R.src = src; return R; }).catch(() => null) : Promise.resolve(null);
-    const kOi = HJ_OPTS.map((o, oi) => o.more ? oi : -1).filter(i => i >= 0);
+    const kOi = HJ_OPTS.map((o, oi) => o.more || (pk.long && o.id !== 'rec') ? oi : -1).filter(i => i >= 0); // (1210-413) 수도권 ↔ 호남: 최단 시간·최단 거리도 여기서
     const [K, ...X] = await Promise.all([knSettled(f, d, kOi),
       ...HJ_XMORE.map(m => ext(m.src === 'tmap' ? tmOk('car') : nvOk(), () => m.src === 'tmap' ? tmCarRt(f, d, ah, m.so) : nvCarRt(f, d, m.so), m.src))]);
     if (run !== hj.run || !hj.picking || hj.pk !== pk) return;
@@ -15534,6 +15573,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       for (const s of y.rec) if (!x.rec.includes(s)) x.rec.push(s);
       for (const t of y.tags) if (!/일부 다름$/.test(t) && !x.tags.includes(t)) x.tags.push(t);
       for (const k of Object.keys(y.by)) if (!x.by[k]) x.by[k] = x.R;
+      if (!y.hid) x.hid = false; // (1210-413) 보이는 카드가 숨은 대안과 같은 길이 되면 보이게
       items.splice(i, 1);
     }
   }
@@ -15546,12 +15586,14 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const hjClock = sec => { const t = new Date(Date.now() + sec * 1000); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
   async function hjPickLoad() {
     const pk = hj.pk; if (!pk || pk.busy || !hj.fix) return;
+    pk.long = !(hj.vias && hj.vias.length) && hjLong(hj.fix, hj.dest); // (1210-413) 수도권 ↔ 호남 (찾는 중 글자도 맞게 먼저)
     pk.busy = true; pk.err = ''; hjPaint();
     const run = hj.run, f = hj.fix, d = hj.dest;
     const ah = hjGoHd(f);
     // 🗺 TMAP 추천 · 🟩 네이버 추천도 같이 (경유지가 없을 때만 · 한도가 남았을 때만)
     const noVia = !(hj.vias && hj.vias.length), ext = (ok, get, src) => noVia && ok ? get().then(rt => { const R = hjParse(null, d, rt); R.src = src; return R; }).catch(() => null) : Promise.resolve(null);
-    const base = HJ_OPTS.map((o, oi) => o.more ? -1 : oi).filter(i => i >= 0); // 무료 도로는 [더 보기]에서
+    const base = HJ_OPTS.map((o, oi) => o.more || (pk.long && o.id !== 'rec') ? -1 : oi).filter(i => i >= 0); // 무료 도로는 [더 보기]에서 (수도권 ↔ 호남은 추천만)
+    const pB = pk.long ? hjBingu(f, d) : Promise.resolve(null); // (1210-413) 빙구추천
     // (1210-266) 카카오 경로가 오면 바로 카드부터 보여 줌 → TMAP·네이버는 오는 대로 카카오로 맞춰서 덧붙임 (전에는 셋 다 + 맞추기까지 기다려 오래 걸렸음)
     // (1210-270) 같은 지역(광주→광주 등) 안에서는 TMAP·네이버 추천 없이 카카오만
     const pL = hjLocal(f, d).then(l => { hj.local = l; hj.localD = d; return l; }, () => false);
@@ -15579,7 +15621,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (!list.length) { // 카카오가 못 찾으면 TMAP·네이버도 카카오로 맞출 수 없음
       pk.err = err || '경로를 찾지 못했어요'; hjPaint(); return;
     }
-    pk.all = list; pk.more = ''; pk.list = null; pk.srcOn = false; pk.xWait = true; pk.kWait = !!(rest.length && !restDone);
+    pk.all = list; pk.more = ''; pk.list = null; pk.srcOn = false; pk.xWait = true; pk.kWait = !!(rest.length && !restDone); pk.bWait = pk.long;
     const want = store.str('hj.opt', 'rec');
     hjPkView(pk, want); hjPkLabs(pk);
     if (pk.kWait) pR.then(r => {
@@ -15588,13 +15630,19 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       hjPkView(pk, !pk.touched ? want : null); hjPkLabs(pk);
       pk.key = ''; pk.fit = true; hjPickDraw(); hjPaint();
     }).catch(() => { pk.kWait = false; hjPaint(); });
+    if (pk.long) pB.then(R => { // (1210-413) 빙구추천: 오는 대로 두 번째 카드로
+      if (run !== hj.run || !hj.picking || hj.pk !== pk) return;
+      pk.bWait = false; if (R) { hjPkAddBg(pk.all, R); pk.srcOn = true; }
+      hjPkView(pk, !pk.touched ? want : null); hjPkLabs(pk);
+      pk.key = ''; pk.fit = true; hjPickDraw(); hjPaint();
+    });
     // TMAP·네이버 추천: 오는 대로 → 같은 길이면 그 카드에 표시만 붙이고(안내는 그 카드 것), 다르면 카카오가 그 길로 갈 때 시간·통행료로 바꿔 따로 카드
     Promise.all([pT, pN]).then(async ([T, N]) => {
       if (run !== hj.run || !hj.picking || hj.pk !== pk) return;
       const n0 = pk.all.length;
       hjPkAddX(pk.all, T, 'TMAP 추천', { tm: 1 }, false, true); hjPkAddX(pk.all, N, '네이버 추천', { nv: 1 }, false, true);
       await hjPkKn(pk.all, f, d, pk); if (run !== hj.run || !hj.picking || hj.pk !== pk) return;
-      pk.xWait = false; pk.srcOn = !!(T || N); // TMAP·네이버 경로를 받았을 때만 카드에 출처 그림
+      pk.xWait = false; pk.srcOn = pk.srcOn || !!(T || N); // TMAP·네이버(·빙구추천) 경로를 받았을 때만 카드에 출처 그림
       hjPkView(pk, !pk.touched ? store.str('hj.opt', 'rec') : null); hjPkLabs(pk);
       pk.key = ''; if (pk.all.length !== n0) pk.fit = true; hjPickDraw(); hjPaint();
     }).catch(() => { pk.xWait = false; pk.key = ''; hjPaint(); });
@@ -15851,7 +15899,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const pk = hj.pk, box = hj.el.querySelector('.hj-pkl'); if (!box) return;
     const go = hj.el.querySelector('.hj-pkgo');
     let html;
-    if (pk.busy) html = '<div class="hj-pkmsg">경로 찾는 중… (추천 · 최단 시간 · 최단 거리 · TMAP · 네이버)</div>';
+    if (pk.busy) html = `<div class="hj-pkmsg">경로 찾는 중… (${pk.long ? '추천 · 빙구추천 · TMAP · 네이버' : '추천 · 최단 시간 · 최단 거리 · TMAP · 네이버'})</div>`;
     else if (pk.err) html = `<div class="hj-pkmsg">⚠ ${esc(pk.err)}</div><button type="button" class="hj-pkre" data-hjb="pkre">다시 찾기</button>`;
     else if (!pk.list.length) html = `<div class="hj-pkmsg">${hj.fix ? '경로 찾는 중…' : '내 위치 찾는 중…'}</div>`;
     else {
@@ -15864,7 +15912,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
         // 도로는 다 적고, 두 줄이 넘으면 화면(CSS)이 두 줄째 끝에서 '…'로 자름 (예전엔 4개에서 끊었음, 2026-12-09)
         const rd = mr.length ? `<span class="rd">🛣 ${mr.map(n => bold(n) ? `<b>${esc(hjRoadShort(n))}</b>` : esc(hjRoadShort(n))).join(' → ')}</span>` : '';
         const rc = hjRank(x) ? `<i class="rc">${x.rec.length}사 추천</i>` : '';
-        return `<button type="button" data-hjpk="${i}" class="${i === pk.sel ? 'on' : ''}"><b class="no">${HJ_NO[i]}</b><span class="a"><span class="t">${esc(fmtMin(x.R.dur / 60))}${df >= 1 ? `<em>+${esc(fmtMin(df))}</em>` : ''}</span><span class="m">${hjDistTxt(x.R.dist)} · ${x.R.toll ? '통행료 ' + x.R.toll.toLocaleString() + '원' : '통행료 없음'} · ${hjClock(x.R.dur)} 도착</span>${rd}</span><span class="tg">${hjIncChip(hjIncFor(x.R), i)}${pk.srcOn ? srcIc(x.src) : ''}${rc}${x.tags.map(t => `<i>${esc(t)}</i>`).join('')}</span></button>`;
+        const tp = x.tp ? `<span class="m tlps">통행료 ${x.tp.save.toLocaleString()}원 아낌${x.tp.more >= 1 ? ` · ${x.tp.more}분 더` : ''}</span>` : ''; // (1210-413) 통행료 우선
+        return `<button type="button" data-hjpk="${i}" class="${i === pk.sel ? 'on' : ''}"><b class="no">${HJ_NO[i]}</b><span class="a"><span class="t">${esc(fmtMin(x.R.dur / 60))}${df >= 1 ? `<em>+${esc(fmtMin(df))}</em>` : ''}</span><span class="m">${hjDistTxt(x.R.dist)} · ${x.R.toll ? '통행료 ' + x.R.toll.toLocaleString() + '원' : '통행료 없음'} · ${hjClock(x.R.dur)} 도착</span>${tp}${rd}</span><span class="tg">${hjIncChip(hjIncFor(x.R), i)}${pk.srcOn ? srcIc(x.src) : ''}${rc}${x.tags.map(t => `<i${t === '빙구추천' ? ' class="bgr"' : ''}>${esc(t)}</i>`).join('')}${x.tp ? '<i class="tlp">통행료 우선</i>' : ''}</span></button>`;
       }).join('');
       // 🧭 카카오 실시간: 카카오내비 화면으로 (앱 1.5부터)
       //   시간·거리·통행료는 카카오 추천 경로 것 (같은 카카오 길찾기 · 1210-266)
@@ -15872,13 +15921,14 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
         const kr = hjKvRef(pk), R = kr && kr.R, rdK = R ? hjMainRoads(R) : [];
         html += `<button type="button" class="hj-pkkv" data-hjb="pkkv"><b class="no">${KV_SVG}</b><span class="a">${R ? `<span class="t">${esc(fmtMin(R.dur / 60))}</span><span class="m">${hjDistTxt(R.dist)} · ${R.toll ? '통행료 ' + R.toll.toLocaleString() + '원' : '통행료 없음'} · ${hjClock(R.dur)} 도착</span>${rdK.length ? `<span class="rd">🛣 ${rdK.map(n => esc(hjRoadShort(n))).join(' → ')}</span>` : ''}` : '<span class="t">카카오내비 화면</span><span class="m">카카오가 찾은 추천 길</span>'}</span><span class="tg"><i>카카오 실시간</i></span></button>`;
       }
-      if (pk.kWait || pk.xWait) html += '<div class="hj-pkmore wait">' + (pk.kWait ? '다른 경로 받는 중…' : 'TMAP · 네이버 길 맞추는 중…') + '</div>';
+      if (pk.kWait || pk.xWait || pk.bWait) html += '<div class="hj-pkmore wait">' + (pk.kWait ? '다른 경로 받는 중…' : pk.bWait && !pk.xWait ? '빙구추천 길 받는 중…' : 'TMAP · 네이버 길 맞추는 중…') + '</div>';
       if (pk.basis) html += `<div class="hj-pkbasis">${esc(rtBasisTxt(pk.basis.bt, pk.basis.tt))}</div>`; // 시간·통행료 기준 회사
       // [더 보기]: 무료 도로 · TMAP 최소 시간 · 네이버 빠른 길 (누를 때만 받음)
       const hid = pk.all ? pk.all.length - pk.list.length : 0;
-      html += pk.more === 'load' ? '<div class="hj-pkmore wait">더 찾는 중… (무료 도로 · TMAP 최소 시간 · 네이버 빠른 길)</div>'
+      const mt = (pk.long ? '최단 시간 · 최단 거리 · ' : '') + '무료 도로 · TMAP 최소 시간 · 네이버 빠른 길' + (pk.long && pk.all && pk.all.some(x => x.hid) ? ' · 카카오 대안' : ''); // (1210-413)
+      html += pk.more === 'load' ? `<div class="hj-pkmore wait">더 찾는 중… (${mt})</div>`
         : pk.more === 'done' ? ''
-        : `<button type="button" class="hj-pkmore" data-hjb="pkmore">${pk.more === 'err' ? '⚠ 못 받았어요 · 다시 ' : ''}더 보기<small>무료 도로 · TMAP 최소 시간 · 네이버 빠른 길${hid > 0 ? ` · 숨은 경로 ${hid}개` : ''}</small></button>`;
+        : `<button type="button" class="hj-pkmore" data-hjb="pkmore">${pk.more === 'err' ? '⚠ 못 받았어요 · 다시 ' : ''}더 보기<small>${mt}${hid > 0 ? ` · 숨은 경로 ${hid}개` : ''}</small></button>`;
     }
     const key = html + (pk.list.length ? new Date().getMinutes() : '');
     if (pk.key !== key) { pk.key = key; box.innerHTML = html; }
@@ -16185,12 +16235,16 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   function hjGvHtml() {
     const r = hj.r, L = hj.vias || [], S = (r.viaSs || []).length === L.length ? r.viaSs : [];
     const inf = s => s != null && isFinite(s) && s > hj.s ? `<small>${hjDistTxt(s - hj.s)} · ${hjEtaAt(s)} 도착</small>` : '';
-    return '<div class="osh-gv">' + L.map((v, i) => `<div class="gr"><i class="v">${L.length > 1 ? '경유 ' + (i + 1) : '경유'}</i><div class="t"><b>${esc(v.q || '')}</b>${inf(S[i])}</div><button type="button" data-gv="e" data-gk="${hjGvKey(v)}">수정</button><button type="button" class="del" data-gv="d" data-gk="${hjGvKey(v)}">삭제</button></div>`).join('')
+    return '<div class="osh-gv"><button type="button" class="re" data-gv="re"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M20.5 3.5v5h-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>경로 재탐색<small>지금 자리에서 경로를 다시 골라요</small></button>' + L.map((v, i) => `<div class="gr"><i class="v">${L.length > 1 ? '경유 ' + (i + 1) : '경유'}</i><div class="t"><b>${esc(v.q || '')}</b>${inf(S[i])}</div><button type="button" data-gv="e" data-gk="${hjGvKey(v)}">수정</button><button type="button" class="del" data-gv="d" data-gk="${hjGvKey(v)}">삭제</button></div>`).join('')
       + `<div class="gr"><i class="to">도착</i><div class="t"><b>${esc(hj.dest.q || '')}</b>${inf(r.len)}</div><button type="button" data-gv="to">수정</button></div></div>`;
   }
   function hjGvAct(a, key) {
     if (!hjGvOn()) { oshPaint(); return; }
     if (a === 'to') { hj.viaIdx = null; hj.pkEdit = true; oshOpenHj(false); return; }
+    if (a === 're') { // (1210-413) 경로 재탐색: 같은 도착지·경유지로 경로 고르기 화면 ([취소]면 하던 안내 그대로)
+      if (!hj.fix) { oshMsg('⚠ 내 위치를 찾은 뒤에 다시 눌러 주세요'); return; }
+      oshClose(); hjNewDest(hj.dest, true); return;
+    }
     const L = hj.vias || [], i = L.findIndex(v => hjGvKey(v) === key); if (i < 0) { oshPaint(); return; } // 그 사이 지나감
     if (a === 'e') { hj.pkEdit = false; hj.viaIdx = i; oshOpenHj(true); return; }
     if (!hj.fix) { oshMsg('⚠ 내 위치를 찾은 뒤에 다시 눌러 주세요'); return; }
@@ -17980,10 +18034,14 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   }
   // 내리는 문: ODsay 역 정보 offDoor (0 왼쪽 · 1 오른쪽 · 2 양쪽). 한 번 받은 역은 계속 기억
   async function bnDoor(id) {
-    const M = store.get('sub.door', {}, v => v && typeof v === 'object'), T = ['왼쪽', '오른쪽', '양쪽']; if (!(id in M) && id in BN_TS.door) return T[BN_TS.door[id]]; if (id in M) return T[M[id]] || '';
+    // (1210-413) 모름은 '−물어본 날(1970년부터 날 수)'로 적어 두고 30일 지나면 다시 물음 (예전 −1은 바로 다시) · 음수 = 모름이라 설정 백업 합치기와 그대로 맞음
+    //   받은 뒤 저장할 때는 그 사이 다른 역(환승 경로 동시 조회)이 적은 것을 지우지 않게 다시 읽어 이 역만 넣음
+    const M = store.get('sub.door', {}, v => v && typeof v === 'object'), T = ['왼쪽', '오른쪽', '양쪽'], day = Math.floor(Date.now() / 864e5);
+    if (!(id in M) && id in BN_TS.door) return T[BN_TS.door[id]];
+    if (id in M && (+M[id] >= 0 || day + +M[id] < 30)) return T[M[id]] || '';
     if (odsayToday() >= ODSAY_DAY - 6) return ''; odsayCount();
     const { j } = await fetchJson(`https://api.odsay.com/v1/api/subwayStationInfo?lang=0&stationID=${id}&apiKey=${encodeURIComponent(ordKey('odsay'))}`, {}, 12000), u = j && j.result && j.result.useInfo; if (!u) return '';
-    M[id] = u.offDoor == null || u.offDoor === '' ? -1 : +u.offDoor; store.set('sub.door', M); return T[M[id]] || '';
+    const v = u.offDoor == null || u.offDoor === '' ? -day : +u.offDoor, M2 = store.get('sub.door', {}, v => v && typeof v === 'object'); M2[id] = v; store.set('sub.door', M2); return T[v] || '';
   }
   const bnMv = f => window.MapView ? f() : loadMapFiles().then(f, () => vcToast('지도를 불러오지 못했어요'));
   const bnSig = p => p.min + '|' + p.steps.map(s => [s.t, s.from, s.to, (s.lanes || []).join()].join('/')).join('>');
@@ -19756,7 +19814,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-411'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-414'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

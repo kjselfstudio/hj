@@ -144,7 +144,7 @@
   }
   function stop(quiet) {
     if (!S) return;
-    S = null; gpsOff(); clearInterval(U.tm); U.tm = 0; lset('bn.res', null); asClose(); wake();
+    gpsOff(); S = null; clearInterval(U.tm); // (1210-413) gpsOff가 S.w를 보고 끄므로 먼저 U.tm = 0; lset('bn.res', null); asClose(); wake();
     if (window.navKit && !quiet) navKit.say('', true);
     if (app()) app().bn({ on: false });
     band(); if (!quiet) { hide(); relist(true); }
@@ -192,15 +192,16 @@
     return gap < 1e8 && d[k] <= gap * 0.3 && (p.acc || 0) <= gap * 0.5 && d2 - d[k] >= gap * 0.4 ? k : null;
   }
   // 두 번 연속 같은 역이면 씀: 타는 역에 그대로 있으면 못 탄 것 · 내리는 역이면 내림 · 시간표와 2역 넘게 어긋나면 그 역에서 다시 맞춤
-  function cpUse(g, k, now) {
+  //   (1210-413) 마지막 역은 시간표상 마지막 두 역 안쪽이거나, 두 위치가 30초 넘게 떨어져 있을 때만 내림 (지나가는 중에 잘못 내림 처리 안 되게)
+  function cpUse(g, k, now, span) {
     const last = g.stops.length - 1, t0 = g.sch && g.sch[0] != null ? g.sch[0] : g.onAt;
     if (k === 0) {
       if (now - t0 < 90000) return false;
       if (g.auto) { unboard(true); return true; } // 저절로 탄 것으로 했는데 열차가 떠나고도 역에 있음 → 다음 열차
       schReset(g, 0, now); return false; // [탔어요]를 눌렀는데 아직 역: 지금부터 오는 열차로
     }
-    if (k === last) { alight(); return true; }
     let sk = 0; for (let i = 1; i <= last; i++) if (g.at[i] <= g.prog + 25) sk = i;
+    if (k === last) { if (sk >= last - 2 || span > 30000) { alight(); return true; } return false; }
     if (Math.abs(sk - k) >= 2) schReset(g, k, now);
     return false;
   }
@@ -386,7 +387,7 @@
     else if (g.t !== 2) {
       if (g.t === 1 && S.cp && S.cp.t !== g.cpT && now - S.cp.t < 20000) { // (1210-407) 흐린 위치: 두 번 연속 같은 역일 때만
         g.cpT = S.cp.t; const k = cpStn(g, S.cp);
-        if (k == null || g.cpK !== k) g.cpK = k; else if (cpUse(g, k, now)) return;
+        if (k == null || g.cpK !== k) { g.cpK = k; g.cpT0 = S.cp.t; } else if (cpUse(g, k, now, S.cp.t - (g.cpT0 || S.cp.t))) return;
       }
       const sq = g.t === 1 ? schProg(g, now) : null; g.prog = Math.max(g.prog, Math.min(L.len, sq != null ? sq : (g.lp || 0) + (now - (g.lt || g.onAt)) / 1000 * spd)); g.snap = null; g.est = true; } // 지하(위치 없음): 역마다 시간표로(1210-406) · 없으면 걸리는 시간으로
     else g.snap = null;

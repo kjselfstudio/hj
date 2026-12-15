@@ -2874,9 +2874,10 @@
   const hm = t => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const accTxt = a => a < 1000 ? `±${Math.round(a)}m` : `±${(a / 1000).toFixed(1)}km`;
   function cCopy(t, msg) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(msg), () => toast('복사하지 못했어요')); }
-  // ---------- 🗺 수도권 전철 노선도 창 (subway-linemap.svg: 위키미디어 공용, 퍼블릭 도메인) ----------
+  // ---------- 🗺 수도권 전철 노선도 창 (1210-412: subway-map-seoulmetro.svg = 서울교통공사 사이버스테이션 노선도를 저장한 그림 · 예전 subway-linemap.svg는 위키미디어) ----------
   // 화면 가득 띄우고 두 손가락 확대·축소, 한 손가락 끌기, 두 번 탭 확대, 휠. 휴대폰 뒤로 가기로도 닫힘 (index.html → MapView.back)
-  const LM_SRC = SUB_SRC.replace('subway-data.js', 'subway-linemap.svg');
+  const LM_SRC = SUB_SRC.replace('subway-data.js', 'subway-map-seoulmetro.svg');
+  const LM_CREDIT = '노선도: 서울교통공사 사이버스테이션';
   const lm = { el: null, img: null, v: null, k: 1, tx: 0, ty: 0, iw: 0, ih: 0, kMin: 0.1, base: 0 }; // base: 그림 자체 크기(전체 보기 배율). 그 위에 transform으로 확대
   function lmBuild() {
     const d = document.createElement('div'); d.className = 'lm-ov'; d.hidden = true;
@@ -2885,7 +2886,7 @@
       + `<div class="lm-me" hidden><span class="lm-me-ring"></span><span class="lm-me-dot"></span><svg class="lm-me-pin" viewBox="0 0 40 52" width="42" height="55" aria-hidden="true"><defs><linearGradient id="lmPinG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa9ff"/><stop offset="1" stop-color="#1557d6"/></linearGradient></defs>`
       + `<path d="M20 50C20 50 4.5 31 4.5 19.5a15.5 15.5 0 0 1 31 0C35.5 31 20 50 20 50Z" fill="url(#lmPinG)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><circle cx="20" cy="19.5" r="6.5" fill="#fff"/><circle cx="20" cy="19.5" r="3.2" fill="#1557d6"/></svg></div>`
       + `<button class="lm-mec" hidden></button>`
-      + `<div class="lm-src">노선도: 위키미디어 공용 (퍼블릭 도메인)</div></div>`;
+      + `<div class="lm-src">${LM_CREDIT}</div></div>`;
     document.body.appendChild(d);
     lm.el = d; lm.v = d.querySelector('.lm-v'); lm.img = d.querySelector('img');
     const msg = d.querySelector('.lm-msg');
@@ -3068,7 +3069,7 @@
     cssAdd(); if (!lm.el) lmBuild();
     const gjSrc = lmIsGj() ? lmGjSrc() : null, src = gjSrc || LM_SRC, title = gjSrc ? '🚇 광주 도시철도 노선도' : '🚇 수도권 전철 노선도';
     lm.el.querySelector('.lm-h b').textContent = title; lm.img.alt = title.slice(3);
-    lm.el.querySelector('.lm-src').textContent = gjSrc ? '노선 모양·역 위치 © OpenStreetMap · 2호선은 공사 중이라 빠져 있어요' : '노선도: 위키미디어 공용 (퍼블릭 도메인)';
+    lm.el.querySelector('.lm-src').textContent = gjSrc ? '노선 모양·역 위치 © OpenStreetMap · 2호선은 공사 중이라 빠져 있어요' : LM_CREDIT;
     lm.el.hidden = false;
     if (lm.img.getAttribute('src') !== src) { const m = lm.el.querySelector('.lm-msg'); m.hidden = false; m.textContent = '노선도 받는 중…'; lm.iw = 0; lmMeAt = null; lm.img.style.transform = 'scale(0)'; lm.img.src = src; lmMePlace(); lm.el.querySelector('.lm-mec').hidden = true; }
     else { lmFit(); lmMeUpdate(); }
@@ -3080,12 +3081,21 @@
   // 수도권 노선도: 그림(SVG) 속 역 이름 글자의 자리·기울기로 이름표 상자를 계산 · 광주 노선도: 앱이 그린 역 동그라미 자리
   // 📍는 노선도 그림 밖(위)에 따로 얹어서 확대·축소해도 크기가 그대로
   const LM_ME_KM = 2;
-  const lmNm = s => String(s).replace(/\s/g, '').replace(/\(.*?\)/g, '').replace(/역$/, '');
+  const lmNm = s => String(s).replace(/\s/g, '').replace(/\(.*?\)/g, '').replace(/[·.]/g, '').replace(/역$/, ''); // (1210-412) 4·19 = 4.19
   let lmLabs = null, lmLabsP = null;
   function lmLabels() { // 수도권 노선도 역 이름표: 이름 → { x, y(가운데), top(위 끝) } (그림 좌표)
     if (lmLabs) return Promise.resolve(lmLabs);
     return lmLabsP || (lmLabsP = fetch(LM_SRC).then(r => r.text()).then(svg => {
       const m = new Map();
+      // (1210-412) 서울교통공사 그림: 역 이름 글자마다 data-b="x,y,너비,높이"(저장할 때 잰 글자 상자, 그림 단위) · 그림 크기는 viewBox의 몇 배인지(sc)
+      const W = +(/<svg\b[^>]*\bwidth="([\d.]+)/.exec(svg) || [])[1], VB = /<svg\b[^>]*\bviewBox="[\d.\s-]+?\s([\d.]+)\s+[\d.]+"/.exec(svg), sc = W && VB ? W / +VB[1] : 1;
+      for (const t of svg.matchAll(/<text\b([^>]*\bdata-b="([^"]+)"[^>]*)>([\s\S]*?)<\/text>/g)) {
+        // 두 줄 이름은 아랫줄이 먼저 적혀 있어서("문화공원" "동대문역사") 거꾸로 이은 이름도 같이 · 4·19 = 4.19
+        const [x, y, w, h] = t[2].split(',').map(Number); if (!(w > 0)) continue;
+        const ps = t[3].includes('<tspan') ? [...t[3].matchAll(/<tspan\b[^>]*>([^<]*)<\/tspan>/g)].map(p => p[1]) : [t[3].replace(/<[^>]+>/g, '')];
+        for (const nm of [ps.join(''), [...ps].reverse().join('')].map(s => lmNm(s.replace(/[·.]/g, '')))) if (nm && !m.has(nm)) m.set(nm, { x: (x + w / 2) * sc, y: (y + h / 2) * sc, top: y * sc });
+      }
+      if (m.size) return (lmLabs = m);
       for (const t of svg.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/g)) {
         const tm = /matrix\(([^)]+)\)/.exec(t[1]); if (!tm) continue;
         const [a, b, c, d, e, f] = tm[1].trim().split(/[\s,]+/).map(Number);
