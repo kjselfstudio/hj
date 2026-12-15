@@ -16835,23 +16835,27 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (prev && prev.t === 1 && prev.en && prev.enP) from = { q: `${stnName(prev.to)} ${prev.en}번 출구`, lat: prev.enP.y, lng: prev.enP.x };
     if (next) {
       const nm = stepName(next).split(', ')[0];
-      if (prev && prev.t === 1 && next.t === 1 && prev.to === next.from) { txt = `${esc(stnName(prev.to))}에서 ${esc(nm)}${ro(nm)} 갈아타기 · ${s.min}분`; from = null; }
+      if (prev && prev.t === 1 && next.t === 1 && prev.to === next.from) { txt = `${esc(stnName(prev.to))}에서 ${esc(nm)}${ro(nm)} 갈아타기`; from = null; }
       else {
         // 지하철 타러 갈 때: 들어갈 출구까지 (네이버 도보 목적지도 역 가운데 대신 그 출구)
         const tag = next.t === 1 ? exitTag(next.ex) : arsTag(next);
-        txt = `${outOf}${nw(esc(next.t === 1 ? stnName(next.from) : next.t === 2 ? next.from + ' 정류장' : next.from) + tag)}<span class="nw">까지 걸어서 ${s.min}분${dist}</span>`;
+        txt = `${outOf}${nw(esc(next.t === 1 ? stnName(next.from) : next.t === 2 ? next.from + ' 정류장' : next.from) + tag)}<span class="nw">까지 걸어서${dist}</span>`;
         if (next.t === 1 && next.ex && next.exP) to = { q: `${stnName(next.from)} ${next.ex}번 출구`, lat: next.exP.y, lng: next.exP.x };
         else if (next.x) to = { q: next.t === 1 ? stnName(next.from) : next.from, lat: next.y, lng: next.x };
       }
     } else {
-      txt = `${outOf}${nw(esc(dest ? dest.name : '도착지'))}<span class="nw">까지 걸어서 ${s.min}분${dist}</span>`;
+      txt = `${outOf}${nw(esc(dest ? dest.name : '도착지'))}<span class="nw">까지 걸어서${dist}</span>`;
       if (dest && dest.pt && dest.pt.st === 'ok') to = dest.pt;
     }
     // (2026-12-10) 카카오 도보·네이버 도보 대신 우리 [도보 바로안내]: 이 걷는 구간 출발 → 도착 (출발을 모르면 내 위치에서)
     if (!from && prev && prev.qx && prev.qy && !(next && prev.t === 1 && next.t === 1 && prev.to === next.from)) from = { q: prev.t === 1 ? stnName(prev.to) : prev.to, lat: prev.qy, lng: prev.qx }; // 내린 곳
     const btns = !to ? '' : `<button type="button" class="ord-a wk wkgo" data-wkgo data-tq="${esc(ordShort(to.q || '') || '도착지')}" data-tla="${+to.lat}" data-tlo="${+to.lng}"`
       + (from ? ` data-fq="${esc(ordShort(from.q || '') || '출발지')}" data-fla="${+from.lat}" data-flo="${+from.lng}"` : '') + '>도보 바로안내</button>';
-    return `<li class="walk"><span class="si" style="background:var(--panel2)">🚶</span><span>${txt}</span>${btns ? `<span class="wkbs">${btns}</span>` : ''}</li>`;
+    return `<li class="walk">${stepIc('<span class="si" style="background:var(--panel2)">🚶</span>', s.min)}<span>${txt}</span>${btns ? `<span class="wkbs">${btns}</span>` : ''}</li>`;
+  }
+  // (1210-404) 경로 목록 왼쪽 동그란 그림 바로 아래에 그 구간 시간 (오른쪽 글에서는 시간을 뺌)
+  function stepIc(ic, min) {
+    return `<span class="sic">${ic}${min > 0 ? `<span class="smn">${fmtMin(min)}</span>` : ''}</span>`;
   }
   // 탈 것 색: 지하철은 노선 색, 나머지는 종류별 색
   // (1210-399) 수도권(서울·경기·인천) 버스 = 실제 버스 색 (ODsay 종류). 한 구간에 종류가 섞여 있으면 초록 그대로 · 광주는 ODsay 종류가 틀려서 안 씀(급행만 BIS로)
@@ -16906,7 +16910,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     }
     // 색 동그라미 아이콘 + 같은 색 알약 모양 노선 이름
     // 노선 알약을 누르면 노선 상세 팝업 (경로에 도착정보가 붙어 있을 때: data-rk가 있는 경로)
-    return `<li><span class="si" style="background:${color}">${STEP_ICON[s.t] || '🚌'}</span><span><span class="lp${taOk(s) ? ' lpk' : ''}"${taOk(s) ? ` data-lpj="${j}"` : ''} style="background:${color};color:${inkOn(color)}">${esc(name || '')}${taOk(s) ? ' ›' : ''}</span>${s.t === 2 ? busIvBadge(s) : ''} ${where}<br><small>${dirTxt}${s.min}분${cnt}</small></span>${taOk(s) ? `<span class="tw" data-ta="${j}">${taArrHtml(s, at)}</span>` : ''}</li>`;
+    const sub = (dirTxt + cnt.replace(/^ · /, '')).replace(/ · $/, '');
+    return `<li>${stepIc(`<span class="si" style="background:${color}">${STEP_ICON[s.t] || '🚌'}</span>`, s.min)}<span><span class="lp${taOk(s) ? ' lpk' : ''}"${taOk(s) ? ` data-lpj="${j}"` : ''} style="background:${color};color:${inkOn(color)}">${esc(name || '')}${taOk(s) ? ' ›' : ''}</span>${s.t === 2 ? busIvBadge(s) : ''} ${where}${sub ? `<br><small>${sub}</small>` : ''}</span>${taOk(s) ? `<span class="tw" data-ta="${j}">${taArrHtml(s, at)}</span>` : ''}</li>`;
   }
   // ---------- 🚏 도착정보 · 🕐 지금 출발하면 몇 시 도착 (1206-116) ----------
   //   경로(무엇을 타고 어디서 갈아타는지)는 ODsay에서 한 번 받은 것 그대로 (하루 저장 · ↻·자동 갱신 때 ODsay는 안 부름)
@@ -19577,7 +19582,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-403'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-404'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
