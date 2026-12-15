@@ -17622,6 +17622,20 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     return (nx && C.find(i => L[i + 1] && taNm(L[i + 1].n) === taNm(nx))) ?? (C.length ? C[0] : -1);
   }
   const stBusMap = (B, a = 0, n = 1e9, me = -1) => { const M = new Map(); (B || []).forEach(b => { const k = b.i - a; if (k < 0 || k >= n || (b.i === me && !b.at)) return; if (!M.has(k)) M.set(k, []); M.get(k).push(b); }); return M; };
+  // (1210-405) 노선 창 정류장 = 타는 곳 앞 n정거장(위로 스크롤) + 타는 곳 ~ 내리는 곳 (내리는 곳 뒤는 안 보임)
+  //   한 바퀴 도는 노선(첫·끝 정류장이 3km 안 · 좌표가 없으면 그렇다고 봄)은 기점 앞을 노선 끝(돌아오는 쪽)에서 이어 붙임
+  //   끝 정류장이 첫 정류장과 같은 곳이면(안산 3번 푸르지오6차후문) 한 번만 · cnt: 내리는 곳을 모를 때 타는 곳 뒤로 몇 곳
+  function stSpan(L, i0, i1, cnt, n) {
+    const N = L.length, a = L[0] || {}, z = L[N - 1] || {};
+    const dup = N > 2 && (a.id && a.id === z.id || taNm(a.n) === taNm(z.n)), M = dup ? N - 1 : N;
+    const km = +a.y > 30 && +z.y > 30 ? kmBetween(+a.y, +a.x, +z.y, +z.x) : 0, wrap = N > 4 && km < 3;
+    const fw = [], k1 = i1 > i0 ? i1 - i0 : cnt;
+    for (let k = 0; k <= k1; k++) { const j = i0 + k; if (j >= M) { if (!wrap) break; fw.push(j - M); } else fw.push(j); }
+    const pre = []; for (let d = 1; d <= n; d++) { let j = i0 - d; if (j < 0) { if (!wrap) break; j += M; } if (fw.includes(j)) break; pre.unshift(j); }
+    return { ix: [...pre, ...fw], pre: pre.length, M, dup };
+  }
+  // 버스 자리 → 그 창의 칸 번호. all이 아니면(아직 안 탔을 때) 타는 곳을 지나간 버스는 뺌
+  const stBusIx = (B, sp, me, all) => { const M = new Map(); (B || []).forEach(b => { const bi = sp.dup && b.i === sp.M ? 0 : b.i, k = sp.ix.indexOf(bi); if (k < 0 || !all && (k > sp.pre || (bi === me && !b.at))) return; if (!M.has(k)) M.set(k, []); M.get(k).push(b); }); return M; };
   // ---------- 아래에서 올라오는 창 (정류장 카드 · 노선 상세). 카드 → 노선 팝업은 쌓고, 뒤로 가기는 한 칸씩 ----------
   const tp = { el: null, cur: null, stack: [], iv: 0 };
   const tpShown = () => !!tp.el;
@@ -17646,7 +17660,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const old = new Map(); bd.querySelectorAll('.tp-b[data-bno]').forEach(x => old.set(x.dataset.bno, x.getBoundingClientRect().top));
     bd.innerHTML = v.html(); bd.scrollTop = y;
     if (old.size) bd.querySelectorAll('.tp-b[data-bno]').forEach(x => { const t = old.get(x.dataset.bno), d = t == null ? 0 : t - x.getBoundingClientRect().top; if (Math.abs(d) > 3 && x.animate) x.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 900, easing: 'ease-in-out' }); });
-    if (v.focus && !v.focused) { const f = bd.querySelector('.on-st'), b1 = bd.querySelector('.b1'); if (f) { v.focused = true; const mid = f.offsetTop - bd.clientHeight / 2; bd.scrollTop = Math.max(0, b1 && f.offsetTop - b1.offsetTop > bd.clientHeight / 2 - 40 && f.offsetTop - b1.offsetTop < bd.clientHeight - 90 ? b1.offsetTop - 30 : mid); } }
+    // (1210-405) 처음 열 때: 타는 곳 위 5정거장이 맨 위에 오게 (더 앞은 위로 스크롤). 앞이 5곳이 안 되면 그 목록 제목부터
+    if (v.focus && !v.focused && (v.focus === true || v.focus())) { const f = bd.querySelector('.on-st'); if (f) { v.focused = true; let t = f; for (let k = 0; k < 5 && t.previousElementSibling; k++) t = t.previousElementSibling; if (!t.previousElementSibling && f.parentElement.previousElementSibling) t = f.parentElement.previousElementSibling; bd.scrollTop += t.getBoundingClientRect().top - bd.getBoundingClientRect().top - 4; } }
   }
   async function tpLoad(force) {
     const v = tp.cur; if (!v || !v.load || v.busy) return;
@@ -17712,7 +17727,14 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
         h += `<div class="tp-row"><span class="tp-l">${esc(s.from)}${s.ars ? ` <small>(${esc(s.ars)})</small>` : ''}</span>${v.arr ? taLines(show, false, null) : '<span class="ta"><i>…</i></span>'}</div>`;
         if (!v.stops) return h + '<div class="tp-none">정류장 목록 받는 중…</div>';
         if (!v.stops.length) return h + (s.ps && s.ps.length && !rt0 ? `<div class="tp-h">탈 곳부터 내릴 곳까지 ${s.ps.length}곳</div>` + tpStops(s.ps, c, (x, i) => i === 0 ? { cls: 'on-st', txt: '타는 곳' } : i === s.ps.length - 1 ? { cls: 'end', txt: '내리는 곳' } : null) : '<div class="tp-none">정류장 목록을 받지 못했어요</div>') + tpAge(v.got);
-        h += `<div class="tp-h">지나는 정류장 ${v.stops.length}곳${v.bus ? ` · 지금 ${v.bus.length}대 운행` : ''}</div>` + tpStops(v.stops, c, (x, i) => i === v.i0 ? { cls: 'on-st', txt: '타는 곳' } : i === v.i1 ? { cls: 'end', txt: '내리는 곳' } : i > v.i0 && i < v.i1 ? { cls: 'in', txt: '' } : null, stBusMap(v.bus, 0, 1e9, v.i0), busTx(show));
+        if (v.i0 < 0) h += `<div class="tp-h">지나는 정류장 ${v.stops.length}곳${v.bus ? ` · 지금 ${v.bus.length}대 운행` : ''}</div>` + tpStops(v.stops, c, () => null, stBusMap(v.bus), busTx(show));
+        else { // (1210-405) 타는 곳 앞 ~ 내리는 곳까지만 · 안 탔으면 오는 버스만 (탄 뒤에는 내 버스도)
+          const G = window.BusNav && BusNav.stat(), on = !!(G && G.ph === 'on' && G.s === s);
+          const sp = stSpan(v.stops, v.i0, v.i1, s.ps && s.ps.length > 1 ? s.ps.length - 1 : 15, 60), P = sp.ix.map(i => v.stops[i]), bm = stBusIx(v.bus, sp, v.i0, on);
+          const nb = [...bm.keys()].filter(k => k <= sp.pre).reduce((x, k) => x + bm.get(k).length, 0);
+          h += `<div class="tp-h">타는 곳 앞 ${sp.pre}정거장 · 내리는 곳까지 ${sp.ix.length - sp.pre - 1}정거장${v.bus ? on ? ` · 지금 ${v.bus.length}대 운행` : nb ? ` · 오는 버스 ${nb}대` : ' · 지금 오는 버스 없음' : ''}</div>`
+            + tpStops(P, c, (x, k) => { const i = sp.ix[k]; return k === sp.pre ? { cls: 'on-st', txt: '타는 곳' } : k > sp.pre && (i === v.i1 || v.i1 < 0 && k === P.length - 1 && taNm(x.n) === taNm(s.to)) ? { cls: 'end', txt: '내리는 곳' } : k > sp.pre ? { cls: 'in', txt: '' } : i === 0 && k > 0 ? { cls: 'dim', txt: '기점' } : null; }, bm, busTx(show));
+        }
         return h + tpAge(v.got);
       },
     };
@@ -17951,6 +17973,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const s = p.steps[j]; if (!s || !(s.t === 1 || s.t === 2)) return;
     const c = stepColor(s), k = taSK(s);
     const v = {
+      focus: () => s.t === 2 && !!v.lanes && v.lanes.every(l => !l.rt || !l.rt.rid || l.stops !== undefined), // (1210-405) 열 때 타는 곳 위 5정거장부터 (버스만, 노선 정류장을 받은 뒤에 · 지하철은 다음 열차가 먼저 보이게 그대로)
       title: () => `${tpPill(stepName(s) || '', c)} <small>${esc(s.t === 1 ? stnName(s.from) : s.from)} 타는 곳</small>`,
       lanes: null, tt: null, got: 0,
       load: async force => {
@@ -17988,9 +18011,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
             if (!rec || rec.err) h += `<div class="tp-row">${rec ? '<span class="ta"><i>도착 정보 없음</i></span>' : '<span class="ta"><i>…</i></span>'}</div>`;
             else if (taEnd(rec)) h += '<div class="tp-row"><span class="ta"><b class="end">운행 종료</b></span></div>';
             else { const arr = (rec.arr || []).filter(a => !many || gjNo(a.no) === gjNo(l.no)); const { show } = taShow({ ...rec, arr, anc: many ? 0 : rec.anc }, Date.now(), I.iv || rec.iv || s.iv || 0); h += `<div class="tp-row"><span class="tp-l">🚏 ${esc(s.from)}</span>${taLines(show, false, null)}</div>`; }
-            if (l.stops && l.i0 >= 0 && l.bus) { // 🚌 탈 곳 앞 6정거장 (버스가 어디쯤 오는지)
-              const a = Math.max(0, l.i0 - 6), part = l.stops.slice(a, l.i0 + 1), bm = stBusMap(l.bus, a, part.length, l.i0);
-              pre = true; h += `<div class="tp-h">🚌 탈 곳 앞 ${part.length - 1}정거장${bm.size ? '' : ' · 지금 오는 버스 없음'}</div>` + tpStops(part, c, (x, i) => i === part.length - 1 ? { cls: 'on-st', txt: '타는 곳' } : null, bm, many ? null : busTx(taShow(rec, Date.now(), 0).show));
+            if (l.stops && l.i0 >= 0 && l.bus) { // 🚌 탈 곳 앞 (버스가 어디쯤 오는지) · (1210-405) 넉넉히(위로 스크롤) · 기점 근처면 돌아오는 쪽 이어 붙임 · 지나간 버스 뺌
+              const sp = stSpan(l.stops, l.i0, l.i0, 0, 60), part = sp.ix.map(i => l.stops[i]), bm = stBusIx(l.bus, sp, l.i0, false);
+              pre = true; h += `<div class="tp-h">🚌 탈 곳 앞 ${part.length - 1}정거장${bm.size ? '' : ' · 지금 오는 버스 없음'}</div>` + tpStops(part, c, (x, i) => i === part.length - 1 ? { cls: 'on-st', txt: '타는 곳' } : sp.ix[i] === 0 && i > 0 ? { cls: 'dim', txt: '기점' } : null, bm, many ? null : busTx(taShow(rec, Date.now(), 0).show));
             }
           });
           if (pre && ps.length > 1) h += `<div class="tp-h">🚌 타고 가는 정류장 ${ps.length - 1}곳 (내리는 곳까지)</div>` + tpStops(ps.slice(1), c, (x, i) => i === ps.length - 2 ? { cls: 'end', txt: '내리는 곳' } : null);
@@ -19582,7 +19605,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-404'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-405'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
