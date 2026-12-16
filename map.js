@@ -3918,6 +3918,12 @@
     rtPaint(); rtDraw(true);
     rtLoad(m);
   }
+  // (1210-425) 대중교통 걷기 시간을 티맵으로 받으면 보고 있는 카드를 다시 그림 (목록을 내려 보던 자리는 그대로)
+  window.addEventListener('hjwalk', e => { try {
+    const P = e.detail;
+    if (rt.on && !rt.fol && rt.mode === 'bus' && rt.bus && rt.bus.paths === P) { const S = [...rtEl().querySelectorAll('*')].filter(x => x.scrollTop > 0).map(x => [x.className, x.scrollTop]); rtPaint(); for (const [c, t] of S) { const x = [...rtEl().querySelectorAll('*')].find(y => y.className === c); if (x) x.scrollTop = t; } }
+    for (const C of [kkC, sbC]) if (C.pl && C.bus && C.bus.paths === P) cPaint(C);
+  } catch {} });
   // 그 방법의 경로를 받음 (이미 받았으면 그대로 · 오류였으면 다시)
   async function rtLoad(m) {
     const nk = window.navKit, n = rt.n; if (!nk || !rt.on) return;

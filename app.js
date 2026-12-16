@@ -5850,7 +5850,7 @@
     else if (tpShown()) tpBack(true); // 🚏 정류장 카드 · 노선 상세 (노선 → 카드 → 닫기)
     else if (window.MapView && MapView.rvBack && MapView.rvBack()) {} // 👁 로드뷰 (🚏 정류장 번호로 연 것도)
     else if (window.BusNav && BusNav.shown()) { if (!(window.MapView && MapView.lmBack && MapView.lmBack())) BusNav.back(); } // (1210-386) 바로안내: 노선도 → 도착정보 창 → 안내 화면
-    else if ($('#oshSheet').classList.contains('show')) oshClose(true); // 네비 주소 검색 창
+    else if ($('#oshSheet').classList.contains('show')) { if (!oshOaX()) oshClose(true); } // 네비 주소 검색 창 (오더 주소 목록이면 검색 창으로)
     else if ($('#sheet').classList.contains('show')) closeSheet(true);
     else if (mapSheet.el && state.mode === 'map' && $('#mapBox .mv.kkon')) { if (!mapSheetBack()) mapSheetClose(true); } // 카카오 지도 위 충전소·휴게소 카드부터 닫음 (카카오 지도는 그대로)
     // (2026-12-10) 다른 화면(오더·정류장 카드 등)에서 연 길찾기·장소 카드: 뒤로 가기 한 번에 그 화면으로
@@ -9093,7 +9093,55 @@
     let n = 25; while (n > 0 && !store.set(BM_LS, L.slice(0, n))) n = n > 5 ? n - 5 : n - 1; // 자리가 모자라면 오래된 것부터 뺌
   }
   let bnTsAt = 0, bnTsK = -1; // 설정의 시험 경로를 누른 때와 번호: 이때 한 번은 조회하지 않고 넣어 둔 경로를 보여 줌
-  async function ordBus(a, b, fresh) { // fresh: [새로 찾기]
+  async function ordBus(a, b, fresh) { const r = await ordBus0(a, b, fresh); if (r && r.paths) try { wkDo(r.paths, a, b); } catch {} return r; } // (1210-425) 걷기 시간은 티맵으로
+  // ---------- (1210-425) 대중교통 경로의 걷기 시간·거리 = 티맵 (ODsay가 주는 걷기는 직선거리라 짧게 나옴: 698m 10분 → 실제 941m 13분) ----------
+  //   카드는 ODsay 값으로 바로 보여 주고, 티맵을 받으면 걷는 구간(min·m)과 경로의 전체 시간(min)·도보(walk)를 고친 뒤 'hjwalk' 소식 → 화면이 다시 그림
+  //   티맵 도보는 하루 1,000번이라 추천 길 하나만 · 같은 구간은 저장해 두고 다시 안 물어봄 · 여기서는 하루 500번까지. 못 받으면 ODsay 값 그대로
+  const WK_LS = 'order.wkMem', WK_DAY = 500, wkRun = new Map();
+  const wkKey = (f, t) => [f.lat, f.lng, t.lat, t.lng].map(v => (+v).toFixed(4)).join();
+  function wkLegs(p, a, b) { // 걷는 구간마다 어디서 어디까지 (지하철은 출구). 같은 역 안 갈아타기는 뺌
+    const at = (s, end) => { const e = s.t === 1 ? (end ? s.en && s.enP : s.ex && s.exP) : null, x = e ? e.x : end ? s.qx : s.x, y = e ? e.y : end ? s.qy : s.y; return x && y ? { lat: +y, lng: +x } : null; }, O = [];
+    p.steps.forEach((s, j) => {
+      if (s.t !== 3) return; const v = p.steps[j - 1], n = p.steps[j + 1]; if (v && n && v.t === 1 && n.t === 1 && v.to === n.from) return;
+      const f = v ? at(v, 1) : a, t = n ? at(n) : b; if (f && t) O.push({ s, f, t });
+    });
+    return O;
+  }
+  function wkSet(p, a, b, M) {
+    let ch = false;
+    for (const { s, f, t } of wkLegs(p, a, b)) {
+      const v = M[wkKey(f, t)]; if (!v || !v[0]) continue; if (s.min0 == null) { s.min0 = s.min; s.m0 = s.m; }
+      if (s.min !== v[0] || s.m !== v[1]) { s.min = v[0]; s.m = v[1]; ch = true; }
+    }
+    if (!ch) return false; if (p.min0 == null) p.min0 = p.min;
+    const W = p.steps.filter(s => s.t === 3); p.min = p.min0 + W.reduce((x, s) => x + (s.min0 == null ? 0 : s.min - s.min0), 0); p.walk = W.reduce((x, s) => x + s.min, 0);
+    return true;
+  }
+  async function wkAsk(k, f, t) { // → [분, m, 받은 때] · 걷는 길이 없으면 [0, 0, 때]
+    const n = store.get('order.wkN', null), d = ymdOf(new Date()), c = n && n.d === d ? n.n : 0; if (c >= WK_DAY || !tmOk('walk')) return null; store.set('order.wkN', { d, n: c + 1 });
+    try {
+      const j = await tmPost('walk', '/tmap/routes/pedestrian?version=1', { startX: +(+f.lng).toFixed(6), startY: +(+f.lat).toFixed(6), endX: +(+t.lng).toFixed(6), endY: +(+t.lat).toFixed(6), startName: '출발', endName: '도착', searchOption: '0' }, 12000);
+      const q = j.features[0].properties || {}; return q.totalTime > 0 && q.totalDistance > 0 ? [Math.max(1, Math.round(q.totalTime / 60)), Math.round(q.totalDistance), Date.now()] : null;
+    } catch (e) { return e && e.noway ? [0, 0, Date.now()] : null; }
+  }
+  function wkDo(paths, a, b) {
+    if (!isArr(paths) || !a || !b || !isFinite(+a.lat) || !isFinite(+b.lat)) return;
+    const M = store.get(WK_LS, {}, isObj), need = new Map();
+    for (const p of paths) {
+      wkSet(p, a, b, M);
+      for (const { f, t } of wkLegs(p, a, b)) { const k = wkKey(f, t), v = M[k], km = kmBetween(+f.lat, +f.lng, +t.lat, +t.lng); if (v && Date.now() - v[2] < 90 * 86400000 || km < 0.03 || km > 5) continue; need.set(k, [f, t]); }
+    }
+    if (!need.size || !tmOk('walk')) return;
+    const Q = [...need], got = {}, one = async () => { while (Q.length) { const [k, [f, t]] = Q.shift(); let w = wkRun.get(k); if (!w) { w = wkAsk(k, f, t).finally(() => wkRun.delete(k)); wkRun.set(k, w); } const v = await w; if (v) got[k] = v; } };
+    Promise.all([one(), one(), one()]).then(() => {
+      if (!Object.keys(got).length) return;
+      const A = Object.entries({ ...store.get(WK_LS, {}, isObj), ...got }).sort((x, y) => y[1][2] - x[1][2]).slice(0, 400), N = Object.fromEntries(A); store.set(WK_LS, N);
+      let ch = false; for (const p of paths) if (wkSet(p, a, b, N)) ch = true;
+      if (ch) window.dispatchEvent(new CustomEvent('hjwalk', { detail: paths }));
+    }).catch(() => {});
+  }
+  window.addEventListener('hjwalk', () => { if (state.mode === 'ord') ordPaintSoon(); });
+  async function ordBus0(a, b, fresh) { // fresh: [새로 찾기]
     // (1210-409) 저장해 둔 경로(광주 버스 종류가 없던 때 것)도 광주 BIS 종류를 붙여서 (3초 안에 못 받으면 그대로)
     const h = bmGet(a, b), old = async x => { if (x.paths.some(p => p.steps.some(s => s.t === 2 && s.lanes && s.lanes.length && !s.gk && busInGj(s)))) try { await busIvFill(x.paths); } catch {} return { paths: x.paths, saved: x.t }; };
     const put = S => old({ paths: JSON.parse(JSON.stringify(S.paths)), t: S.t }); // 앱에 넣어 둔 경로
@@ -9292,7 +9340,7 @@
             ord.busAsk.delete(k);
             // 오늘 받아 둔 경로가 있으면 그걸 보여 줌 (ODsay를 다시 부르지 않아 한도가 줄지 않음)
             const kept = busCacheGet(k);
-            if (kept) { ord.legs.set(k, { st: 'ok', data: kept.data, t: kept.t }); continue; }
+            if (kept) { if (kept.data && kept.data.paths) try { wkDo(kept.data.paths, L.a, L.b); } catch {} ord.legs.set(k, { st: 'ok', data: kept.data, t: kept.t }); continue; }
             // 저절로 조회는 오늘 25번까지: 남은 5번은 직접 누를 수 있게 버튼으로 남김
             if (auto && ordKey('odsay') === DEFAULT_ODSAY_KEY && odsayToday() >= BUS_AUTO_MAX && !bmGet(L.a, L.b, 500, 200)) { autoCut = true; continue; }
           }
@@ -18116,7 +18164,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const v = u.offDoor == null || u.offDoor === '' ? -day : +u.offDoor, M2 = store.get('sub.door', {}, v => v && typeof v === 'object'); M2[id] = v; store.set('sub.door', M2); return T[v] || '';
   }
   const bnMv = f => window.MapView ? f() : loadMapFiles().then(f, () => vcToast('지도를 불러오지 못했어요'));
-  const bnSig = p => p.min + '|' + p.steps.map(s => [s.t, s.from, s.to, (s.lanes || []).join()].join('/')).join('>');
+  const bnSig = p => (p.min0 != null ? p.min0 : p.min) + '|' + /* (1210-425) 걷기 시간을 고쳐도 같은 경로 */ p.steps.map(s => [s.t, s.from, s.to, (s.lanes || []).join()].join('/')).join('>');
   // (1210-386) 바로안내 지도의 주변 찾기: 1km → 3km 안 가까운 순 15곳 (화장실은 앱에 넣은 공공데이터)
   async function bnNear(code, p) {
     if (code === 'WC') { const T = await hjToilets().catch(() => { throw new Error('화장실 자료를 받지 못했어요'); }); return T.rows.filter(r => Math.abs(r[0] - p.lat) < 0.03 && Math.abs(r[1] - p.lng) < 0.04).map(r => ({ q: r[2], sub: r[3] || '', cat: r[9] === 1 ? '개방화장실' : '공중화장실', lat: +r[0], lng: +r[1], m: kmBetween(p.lat, p.lng, +r[0], +r[1]) * 1000 })).filter(x => x.m < 3000).sort((a, b) => a.m - b.m).slice(0, 15); }
@@ -18146,7 +18194,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const blSvg = h => h.replace(/🚶|🕐|👁|🔀|↻/gu, blI).replace(/🚌|🚍/gu, BUS_SVG).replace(/🚇|🚆/gu, BL_SUB).replace(/<i>🚏<\/i>/gu, '').replace(/✈️/gu, '');
   function blCards(v, dest, o) { // o: 오더 화면 { k 구간, cap 처음 보일 개수(0 = 전부), ra [경로 다시 찾기] 속성 }
     const ps = busSorted(v.paths, v.so), rec = busSorted(v.paths, 'rec')[0], G = window.BusNav && BusNav.stat();
-    if (!v.op) v.op = new Set([v.paths.indexOf(ps[0])]);
+    if (!v.op || v.opA) { v.op = new Set([v.paths.indexOf(ps[0])]); v.opA = true; } // opA: 저절로 펼친 맨 위 카드 (걷기 시간을 고쳐 순서가 바뀌면 새 맨 위 카드로). 손으로 펼치거나 접으면 그대로
     const sort = ps.length > 1 ? `<div class="ord-sort">${BUS_SORTS.map(([s, l]) => `<button class="${v.so === s ? 'on' : ''}" data-${o ? `bk="${esc(o.k)}" data-bsort` : 'ksort'}="${s}">${l}</button>`).join('')}</div>` : '', ra = o ? o.ra : 'data-pcb="kre"';
     const sh = o && o.cap ? ps.filter((p, n) => n < o.cap || G && !G.fin && G.sig === bnSig(p)) : ps; // 안내 중인 경로는 늘 보이게
     return sort + `<div class="bl-l0">경로 ${ps.length}개</div>` + sh.map(p => { const n = ps.indexOf(p);
@@ -18163,9 +18211,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // 카드 버튼. 다시 그려야 하면 true
   function blAct(k, v, i, a, b) {
     const p = v.paths[i]; if (!p) return false;
-    if (k === 'open') { if (v.op.has(i)) v.op.delete(i); else { v.op.add(i); v.sel = i; } return true; }
+    if (k === 'open') { v.opA = false; if (v.op.has(i)) v.op.delete(i); else { v.op.add(i); v.sel = i; } return true; }
     if (!window.BusNav) return false;
-    if (k === 'go') { v.sel = i; bnFixGo(p).then(() => BusNav.start(p, a, b)); } else if (k === 'show') BusNav.show(); else if (k === 'end') { BusNav.end(); return true; }
+    if (k === 'go') { v.sel = i; bnFixGo(p).then(() => { try { wkDo([p], a, b); } catch {} BusNav.start(p, a, b); }); } else if (k === 'show') BusNav.show(); else if (k === 'end') { BusNav.end(); return true; }
     return false;
   }
   // 지도에 그릴 선: 고른 경로(마지막에 펼친 것)의 걷기(점선)와 탈 것(노선 색)
@@ -18354,7 +18402,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   }
   // 비행기 경로는 공항까지 가는 시간이 빠진 비행 시간만이라 정렬하면 맨 뒤로 (그것만 있으면 그대로)
   const isAir = p => p.steps.some(s => s.t === 7);
-  const busSorted0 = (ps, so = busSort) => so === 'rec' ? ps : [...ps].sort((x, y) => isAir(x) - isAir(y) || (
+  // (1210-425) 추천 순서는 ODsay가 준 순서(걷기를 직선거리로 본 것) → 티맵으로 재니 걷기가 5분 넘게 늘어난 경로는 뒤로
+  const wkMore = p => p.min0 != null && p.min - p.min0 >= 5;
+  const busSorted0 = (ps, so = busSort) => so === 'rec' ? (ps.some(wkMore) ? ps.filter(p => !wkMore(p)).concat(ps.filter(wkMore)) : ps) : [...ps].sort((x, y) => isAir(x) - isAir(y) || (
     so === 'time' ? (x, y) => x.min - y.min || x.tr - y.tr
       : so === 'tr' ? (x, y) => x.tr - y.tr || x.min - y.min
         : (x, y) => x.walk - y.walk || x.min - y.min)(x, y));
@@ -19245,16 +19295,16 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       return `<div class="rt-f ${on ? 'on' : ''}" data-rtf="${w}"><i class="${w}">${lb}</i><b class="${p ? '' : 'ph'}">${p ? esc(p.q) : on ? `위 검색바로 ${rtWord(w)}를 찾으세요` : `${rtWord(w)} 검색`}</b>${p ? `<button data-rtx="${w}" aria-label="지우기">✕</button>` : ''}</div>`;
     };
     return `<div class="osh-rt"><div class="rt-fs">${f('from', '출발')}${f('to', '도착')}</div><button class="rt-sw" data-rtsw title="출발·도착 바꾸기">${RT_SW}</button>`
-      + `${rtSt.from && rtSt.to ? '<button class="rt-go" data-rtgo>길찾기</button>' : ''}</div>`;
+      + `${rtSt.from && rtSt.to ? `<button class="rt-go${osh.rtNew ? ' pl' : ''}" data-rtgo>길찾기</button>` : ''}</div>`;
   }
-  // 고른 곳을 지금 고르는 칸에 넣고, 다른 칸이 비었으면 그 칸으로 넘어감. 둘 다 차면 바로 길찾기
+  // 고른 곳을 지금 고르는 칸에 넣고, 다른 칸이 비었으면 그 칸으로 넘어감. (1210-425) 둘 다 차도 저절로 안 찾음: [길찾기]를 눌렀을 때만 (사용자)
   function rtSet(p) {
     const w = rtSt.pick; if (!w) return;
     rtSt[w] = { q: p.q || '내 위치', lat: +p.lat, lng: +p.lng, ...(p.me ? { me: true } : {}) }; rtSave();
     const o = w === 'from' ? 'to' : 'from';
     $('#oshQ').value = ''; osh.vq = null; osh.list = null;
-    if (rtSt[o]) { rtSt.pick = ''; rtGo(); return; }
-    rtSt.pick = o; rtTitle(); oshPaint(); $('#oshQ').focus();
+    if (rtSt[o]) { clearTimeout(osh.t); osh.run++; rtSt.pick = ''; osh.oa = false; rtTitle(); osh.rtNew = true; oshPaint(); osh.rtNew = false; $('#oshQ').blur(); $('#oshList').scrollTop = 0; return; }
+    rtSt.pick = o; rtTitle(); oshPaint(); if (!osh.oa) $('#oshQ').focus();
   }
   function rtGo() {
     // (1210-424) '내 위치'는 저장된 옛 자리 말고 지금 위치로 (지도가 아는 위치가 있으면)
@@ -19324,12 +19374,13 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   // 검색 창 ← (화면 버튼·휴대폰 뒤로): [네비] 메뉴로 열고 아직 목적지를 안 골랐으면 빙구네비를 닫고 원래 화면으로. 안내·경로 고르기·직접 연 안전운전이면 그대로 그 화면으로
   function oshHjBack(fromHist) {
+    if (oshOaX()) return; // (1210-425) 오더 주소 목록 → 검색 창
     if (osh.hj && osh.gv && hjGvOn()) { hj.viaIdx = null; hj.pkEdit = false; oshOpenHj(false); return; } // 수정하려다 그만둠: 경유지·도착지 목록으로 한 단계만
     const quit = osh.hj && hj.on && hj.menuOpen && !hj.dest && !hj.r && !hj.picking;
     oshClose(fromHist); if (quit) hjEnd();
   }
   function oshClose(fromHist) {
-    if (!oshShown()) return;
+    if (!oshShown()) return; osh.oa = false;
     if (voiceNow && voiceNow.inp === $('#oshQ')) voiceCancel();
     clearTimeout(osh.t); osh.run++; osh.meRun++;
     $('#oshSheet').classList.remove('show'); $('#oshQ').blur();
@@ -19338,7 +19389,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // 글자로 후보 찾기 (치는 동안은 0.3초 쉬었다가). 🎤로 넣은 글자 그대로면 소리가 같은 글자도 같이
   function oshSearch(now) {
     clearTimeout(osh.t);
-    const q = $('#oshQ').value.trim(), run = ++osh.run;
+    const q = $('#oshQ').value.trim(), run = ++osh.run; if (q.length >= 2) osh.oa = false;
     if (q.length < 2) { osh.list = null; osh.err = ''; oshPaint(); return; }
     if (now) { osh.list = null; oshPaint(); }
     osh.t = setTimeout(async () => {
@@ -19366,6 +19417,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     let h = osh.msg ? `<div class="osh-none" style="color:var(--warn)">${esc(osh.msg)}</div>` : '';
     if (rtShown()) h += rtBlock(); // 🧭 검색바 바로 아래 출발지·도착지 칸 (1206-210)
     const rtP = rtShown() && rtSt.pick; // 칸을 고르는 중: 📍 내 위치를 그 칸에, 내 주변·카카오 지도 열기는 숨김
+    if (osh.oa && q.length < 2) { osh.items = items; $('#oshList').innerHTML = h + oshOaHtml(); return; } // (1210-425) 오더에서 가져오기
+    const oaB = oaApp() && q.length < 2 && (osh.hj || osh.map && !(state.mode === 'wx' || osh.wx)) ? row('oab', `<i class="osh-mpi">${OSH_OAI}</i>`, '오더에서 가져오기', rtP ? `오더알림에 온 주소를 ${rtWord(rtP)}로` : '오더알림에 온 출발·도착 주소 고르기', '', 'mpick') : '';
+    if (!osh.hj) h += oaB;
     const typing = (osh.hj || osh.map) && q.length >= 2; // (1210-269) 검색어를 넣는 동안: 검색 결과를 검색칸 바로 밑에 (지도에서 찾기·내 주변·카카오 지도 열기는 숨김)
     if (rtP) h += row('me', '📍', '내 위치', `지금 있는 곳을 ${rtWord(rtP)}로`, '', 'me');
     // 📍 내 위치: 찾은 뒤(검색 칸 글자가 그 주소 그대로)면 그 자리를 고르는 줄, 아니면 찾기 줄
@@ -19376,7 +19430,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     //   🧭 길 안내 중(경로가 있음)일 때만 네비 지도 위에 핀 (안내를 끊지 않고 경유지로 넣을 수 있게)
     // 🧭 네비·경유지 검색: 지도에서 찾기 (네비 지도를 움직여 가운데 핀으로 고르기)
     if (osh.hj && !typing && !osh.hjVia && !hj.pkEdit && hjGvOn()) h += hjGvHtml(); // (1210-397) 안내 중: 경유지 · 도착지 수정/삭제
-    if (osh.hj && !typing) h += row('mpick', `<i class="osh-mpi">${HJ_MPIC}</i>`, '지도에서 찾기', osh.hjVia ? '카카오 지도를 움직여 경유지를 가운데 핀으로 골라요' : '카카오 지도를 움직여 목적지를 가운데 핀으로 골라요', '', 'mpick');
+    if (osh.hj && !typing) h += row('mpick', `<i class="osh-mpi">${HJ_MPIC}</i>`, '지도에서 찾기', osh.hjVia ? '카카오 지도를 움직여 경유지를 가운데 핀으로 골라요' : '카카오 지도를 움직여 목적지를 가운데 핀으로 골라요', '', 'mpick') + oaB;
     if (rtP || typing) {} // 칸 고르는 중 · 검색어 넣는 중
     else if (osh.hj || osh.map && !(state.mode === 'wx' || osh.wx)) {
       h += '<div class="osh-near n6"><span>내 주변</span><button data-near="BUS">🚏 정류장</button><button data-near="OIL">⛽ 주유소</button><button data-near="EV">⚡ 충전소</button><button data-near="CS2">🏪 편의점</button><button data-near="WC">🚻 화장실</button><button data-near="PM9">💊 약국</button></div>';
@@ -19413,6 +19467,27 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // 즐겨찾기 빼기는 한 번 물어봄 (최근 검색 ✕는 그대로 바로 지움 · 2026-12-09)
   const oshFavDel = p => appAsk({ title: `'${(p && p.q) || '이곳'}'을(를) 즐겨찾기에서 뺄까요?`, yes: '빼기', danger: true }).then(y => { if (y) { store.set(OSH_FAV, placeList(OSH_FAV).filter(f => placeKey(f) !== placeKey(p))); oshPaint(); } });
   function oshMsg(t) { osh.msg = t; oshPaint(); clearTimeout(osh.msgT); osh.msgT = setTimeout(() => { osh.msg = ''; if (oshShown()) oshPaint(); }, 3500); }
+  // ---------- (1210-425) 오더에서 가져오기: 오더알림에 온 출발·도착 주소 (날짜가 지난 오더는 뺌 · 상호·층은 빼고 주소만) ----------
+  //   고르면 검색 후보를 고른 것과 같음: 출발지·도착지 칸을 고르는 중이면 그 칸에, 아니면 지도 카드(네비면 목적지)
+  const OSH_OAI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2.500"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>';
+  function oshOaX() { if (!osh.oa) return false; osh.oa = false; osh.msg = ''; oshPaint(); return true; }
+  function oshOaOpen() { clearTimeout(osh.t); osh.run++; osh.oa = true; osh.msg = ''; $('#oshQ').value = ''; osh.vq = null; osh.list = null; $('#oshQ').blur(); oshPaint(); $('#oshList').scrollTop = 0; try { window.__hjApp.oaGet(); } catch {} }
+  function oshOaHtml() {
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0); osh.oaL = []; let n = 0, h = '';
+    for (const x of oaHist(oa.d)) {
+      const o = oaRead(x); if ((o.t || +x.rcv || 0) < +d0) continue;
+      const R = [['from', '출발', o.fr], ['to', '도착', o.to]].map(([w, l, s]) => [w, l, oaPure(s)]).filter(r => r[2]); if (!R.length) continue; n++;
+      h += `<div class="osh-h">${esc([o.dt, o.fr && o.to ? `${oaShort(o.fr)} → ${oaShort(o.to)}` : x.title || '', o.am ? o.am + '원' : ''].filter(Boolean).join(' · '))}</div>`
+        + R.map(([w, l, q]) => `<div class="osh-row osh-oa" data-oq="${osh.oaL.push(q) - 1}"><i class="${w}">${l}</i><div class="t"><b>${esc(q)}</b></div></div>`).join('');
+    }
+    return '<div class="osh-oah"><b>오더에서 가져오기</b><button type="button" data-oqx>닫기</button></div>' + (n ? h : `<div class="osh-none">${oa.d ? '가져올 주소가 없어요. 오더알림에 전체 주소로 온 오더 중 날짜가 안 지난 것만 여기에 나와요.' : '오더알림을 불러오는 중…'}</div>`);
+  }
+  function oshOaPick(q) {
+    if (!q) return; oshMsg('주소로 찾는 중…'); $('#oshList').scrollTop = 0; const run = osh.run;
+    const no = t => { osh.oa = false; $('#oshQ').value = q; oshSearch(true); oshMsg(t); }; // 못 찾으면 검색칸에 넣어 고쳐서 찾게
+    ordGeocode(q).then(g => { if (!oshShown() || !osh.oa || run !== osh.run) return; osh.msg = ''; if (g && !g.chk) oshPick({ q, addr: '', lat: g.lat, lng: g.lng }, 'raw'); else no('⚠ 이 주소의 위치를 못 찾았어요. 주소를 고쳐서 찾아보세요'); },
+      e => { if (oshShown() && osh.oa) oshMsg('⚠ ' + (e.message || '주소 검색 오류')); });
+  }
   // 고르기: 그 칸에 넣고 닫음. 후보·즐겨찾기·최근에서 고른 곳은 최근 목록 맨 앞으로
   function oshPick(p, kind) {
     if (osh.hj) {
@@ -19554,8 +19629,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (nb && osh.hj && hj.on && hj.r) { const via = osh.hjVia; oshClose(); hjNearRun(nb.dataset.near, via); return; }
     if (nb && osh.hj) { oshClose(); hjNearMap(nb.dataset.near); return; }
     if (nb) { oshMapLeave(); oshClose(); if (window.MapView && MapView.near) MapView.near(nb.dataset.near); return; }
+    if (e.target.closest('[data-oqx]')) { oshOaX(); return; }
+    const oq = e.target.closest('[data-oq]'); if (oq) { oshOaPick(osh.oaL[+oq.dataset.oq]); return; }
     const r = e.target.closest('.osh-row'); if (!r) return;
-    const k = r.dataset.k;
+    const k = r.dataset.k; if (k === 'oab') { oshOaOpen(); return; }
     if (osh.hj && k === 'mpick') { const via = osh.hjVia; oshClose(); hjMpOpen(via); return; } // 지도에서 찾기
     if (osh.hj && k === 'me') { oshClose(); if (hj.on) { hj.follow = true; clearTimeout(hj.followT); hj.lvl = 0; hjCam(true); hjPaint(); } return; }
     if (osh.hj && k === 'raw') { const q = $('#oshQ').value.trim(), via = osh.hjVia; if (!q) return; oshClose(); if (hj.on) { hjFindShow(`'${q}'`, via); hjFindRun(q); } return; }
@@ -19892,7 +19969,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-424'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-425'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -22938,6 +23015,54 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     o.ok = !!(o.dt && o.fr && o.to);
     return o;
   }
+  // ---------- (1210-425) 전체 주소로 온 오더: 목록에는 짧게 '서울 강남' · '광주 서구' · 누르면 새 창에 전체 주소 ----------
+  //   시·도는 줄이고 시·군·구는 끝 글자를 뺌 (서구·동구처럼 한 글자 구는 그대로). 광주전남통합특별시·전남광주… 는 구면 광주, 시·군이면 전남
+  //   '경기 광주' · '광주시 오포읍'은 경기 광주. 시·도가 없으면 전국에 하나뿐인 이름만 채움. 못 알아보면 받은 그대로
+  const OA_SD = [[/^(전남\s*광주|광주\s*전남)(\s*통합\s*(특별자치시|특별시|광역시)?|\s*(특별자치시|특별시|광역시))?/, 'M'], [/^광주(광역시|특별시|시)?/, '광주'], [/^서울(특별시|시)?/, '서울'], [/^부산(광역시|시)?/, '부산'], [/^대구(광역시|시)?/, '대구'], [/^인천(광역시|시)?/, '인천'], [/^대전(광역시|시)?/, '대전'], [/^울산(광역시|시)?/, '울산'], [/^세종(특별자치시|시)?/, '세종'],
+    [/^경기(도)?/, '경기'], [/^강원(특별자치도|도)?/, '강원'], [/^(충청북도|충북)/, '충북'], [/^(충청남도|충남)/, '충남'], [/^(전북특별자치도|전라북도|전북)/, '전북'], [/^(전라남도|전남)/, '전남'], [/^(경상북도|경북)/, '경북'], [/^(경상남도|경남)/, '경남'], [/^제주(특별자치도|도)?/, '제주']];
+  const OA_ONE = '서울:종로구 용산구 성동구 광진구 동대문구 중랑구 성북구 강북구 도봉구 노원구 은평구 서대문구 마포구 양천구 구로구 금천구 영등포구 동작구 관악구 서초구 강남구 송파구 강동구;광주:광산구;부산:부산진구 동래구 해운대구 사하구 금정구 연제구 수영구 사상구 기장군;대구:수성구 달서구 달성군;인천:미추홀구 연수구 남동구 부평구 계양구 강화군 옹진군;대전:유성구 대덕구;울산:울주군;'
+    + '경기:수원시 성남시 의정부시 안양시 부천시 광명시 평택시 동두천시 안산시 고양시 과천시 구리시 남양주시 오산시 시흥시 군포시 의왕시 하남시 용인시 파주시 이천시 안성시 김포시 화성시 양주시 포천시 여주시 연천군 가평군 양평군;강원:춘천시 원주시 강릉시 동해시 태백시 속초시 삼척시 홍천군 횡성군 영월군 평창군 정선군 철원군 화천군 양구군 인제군 양양군;충북:청주시 충주시 제천시 보은군 옥천군 영동군 증평군 진천군 괴산군 음성군 단양군;충남:천안시 공주시 보령시 아산시 서산시 논산시 계룡시 당진시 금산군 부여군 서천군 청양군 홍성군 예산군 태안군;'
+    + '전북:전주시 군산시 익산시 정읍시 남원시 김제시 완주군 진안군 무주군 장수군 임실군 순창군 고창군 부안군;전남:목포시 여수시 순천시 나주시 광양시 담양군 곡성군 구례군 고흥군 보성군 화순군 장흥군 강진군 해남군 영암군 무안군 함평군 영광군 장성군 완도군 진도군 신안군;경북:포항시 경주시 김천시 안동시 구미시 영주시 영천시 상주시 문경시 경산시 의성군 청송군 영양군 영덕군 청도군 고령군 성주군 칠곡군 예천군 봉화군 울진군 울릉군;경남:창원시 진주시 통영시 사천시 김해시 밀양시 거제시 양산시 의령군 함안군 창녕군 남해군 하동군 산청군 함양군 거창군 합천군;제주:제주시 서귀포시';
+  let oaOneM = null;
+  const oaOne = n => { if (!oaOneM) { oaOneM = new Map(); for (const l of OA_ONE.split(';')) { const [s, v] = l.split(':'); for (const x of v.split(' ')) oaOneM.set(x, s); } } return oaOneM.get(n) || ''; };
+  const oaTrim = s => String(s || '').replace(/\s+/g, ' ').trim().replace(/^[\[(（]?\d{5}[\])）]?\s*/, '').replace(/^(대한민국|한국)\s+/, '').replace(/^[\[(（]([^\])）]*)[\])）]\s*(?=\S)/, '$1 ').trim();
+  const oaTok = r => (r.match(/^[가-힣]+/) || [''])[0], oaCity = t => (t.match(/^([가-힣]{2,4}시)[가-힣]{1,4}구$/) || [0, t])[1];
+  function oaSplit(s) { // → { sd: 시·도, t: 시·군·구(받은 글자), rest: 시·도 뺀 나머지 } · 시·도를 모르면 null
+    s = oaTrim(s);
+    for (const [re, nm] of OA_SD) {
+      const m = s.match(re); if (!m) continue; const r0 = s.slice(m[0].length); if (r0 && !/^[\s,]/.test(r0) && !/^([가-힣]{1,5}?(시|군|구)(?=$|[\s가-힣])|광주(?=$|\s))/.test(r0)) continue;
+      const rest = r0.replace(/^[\s,]+/, ''), t = oaTok(rest); let sd = nm;
+      if (nm === 'M') { if (!t) return null; sd = /구$/.test(t) || t === '광산' ? '광주' : '전남'; }
+      if (nm === '광주' && /[읍면]$/.test(t)) return { sd: '경기', t: '광주시', rest: '광주시 ' + rest };
+      return { sd, t, rest };
+    }
+    const t = oaTok(s), sd = oaOne(oaCity(t)); return sd ? { sd, t, rest: s } : null;
+  }
+  function oaShort(s) {
+    const h = oaSplit(s); if (!h) return String(s || ''); const t = oaCity(h.t), m = t.match(/^([가-힣]{2,4})(시|군|구)$/);
+    return (h.sd + ' ' + (m ? m[1] : t)).trim();
+  }
+  // 주소만: '매월동 78-3 몰던카' → '매월동 78-3' · '테헤란로 123 3층 ○○' → '테헤란로 123' (시·도는 짧게). 번지가 없으면 동·건물 이름까지, '서울 강남'처럼 짧은 것은 ''
+  function oaPure(s) {
+    if (!s) return ''; const h = oaSplit(s), r = h ? h.rest : oaTrim(s), pre = h ? h.sd + ' ' : '';
+    const R = r.match(/^(.*?[가-힣0-9]+(?:로|길)\s*(?:지하\s*)?\d+(?:-\d+)?)(?!\d|-\d|번(?!지)|\s*(?:길|층|호)|[가-힣]길|가)/), J = r.match(/^(.*?[가-힣]+\d*(?:동|리|가)\s*(?:산\s*)?\d+(?:-\d+)?)(?!\d|-\d|\s*(?:호|층|동|단지|차|블))/);
+    const g = R && J ? (R[1].length <= J[1].length ? R[1] : J[1]) : R ? R[1] : J ? J[1] : ''; if (g) return pre + g;
+    const q = (pre + r).split(/[,，(（]/)[0].replace(/\s+[\dA-Za-z]+(동|호|층).*$/, '').trim(); return q.split(' ').length >= 3 && /[가-힣]\d*(동|리|읍|면|로|길|가)(\s|$)/.test(q) ? q : '';
+  }
+  function oaDetail(k) { // 오더를 누르면: 전체 주소가 보이는 새 창. 닫기 = ✕ · 바깥 · 뒤로 가기
+    const x = oaHist(oa.d).find(q => String(q.k) === k); if (!x) return; const o = oaRead(x), w = document.createElement('div'), A = [['from', '출발', o.fr], ['to', '도착', o.to]].filter(a => a[2]);
+    w.className = 'ask-bg';
+    w.innerHTML = `<div class="ask-card oa-dt" role="dialog" aria-modal="true"><div class="oa-dh"><b>${esc(x.title || '오더')}</b><button type="button" data-x aria-label="닫기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`
+      + (A.length ? `${o.dt || o.am ? `<div class="oa-dd">${o.dt ? `<b>${esc(o.dt)}</b>` : ''}${o.am ? `<span>${esc(o.am)}원</span>` : ''}</div>` : ''}${A.map(([c, l, s], i) => `<div class="oa-da"><i class="${c}">${l}</i><p>${esc(s)}</p><button type="button" data-cp="${i}">복사</button></div>`).join('')}${o.rest.length ? `<div class="oa-dr">${o.rest.map(esc).join('<br>')}</div>` : ''}` : `<div class="oa-dr">${esc(x.body || '')}</div>`)
+      + `<div class="oa-df"><span>받은 때 ${oaWhen(+x.rcv || 0)}</span><em></em></div></div>`;
+    let off = false, mt = 0; const key = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } }, close = () => { if (off) return; off = true; w.classList.remove('on'); document.removeEventListener('keydown', key, true); setTimeout(() => { w.remove(); histSync(); }, 180); };
+    const say = t => { const m = w.querySelector('.oa-df em'); m.textContent = t; clearTimeout(mt); mt = setTimeout(() => { m.textContent = ''; }, 2500); };
+    w.addEventListener('click', e => {
+      if (e.target === w || e.target.closest('[data-x]')) { close(); return; }
+      const c = e.target.closest('[data-cp]'); if (c) (navigator.clipboard ? navigator.clipboard.writeText(A[+c.dataset.cp][2]) : Promise.reject()).then(() => { say('주소를 복사했어요'); c.textContent = '복사됨'; c.classList.add('on'); setTimeout(() => { c.textContent = '복사'; c.classList.remove('on'); }, 2000); }, () => say('복사하지 못했어요'));
+    });
+    document.addEventListener('keydown', key, true); document.body.appendChild(w); requestAnimationFrame(() => w.classList.add('on')); histSync();
+  }
   const oaPast = (o, now) => !!o.t && now > o.t, oaNew = (x, o, now) => now - (+x.rcv || 0) < OA_NEW && !oaPast(o, now);
   const oaHist = d => (d && Array.isArray(d.hist) ? d.hist : []).filter(x => x && x.k != null).slice().sort((a, b) => (+b.rcv || 0) - (+a.rcv || 0)); // 최신이 맨 위
   const oaSig = now => oaHist(oa.d).map(x => { const o = oaRead(x); return x.k + (oaNew(x, o, now) ? 'n' : oaPast(o, now) ? 'p' : '-'); }).join();
@@ -22963,7 +23088,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (x.shown === false) tg.push('<em class="slow">알림 못 띄움</em>');
     const am = o.am ? `<span class="am">${esc(o.am)}</span>` : '', more = o.rest.length ? '<br>' + o.rest.map(esc).join('<br>') : '';
     // 사용자는 늘 광주에서 떠나거나 광주로 옴 → 광주가 아닌 쪽을 크게 (둘 다 다른 곳이거나 둘 다 광주면 둘 다). '경기 광주시'는 광주가 아님
-    const gj = [o.fr, o.to].map(s => /^광주(광역시)?(\s|$)/.test(s)), big = i => !gj[i] || gj[0] === gj[1], pl = (i, s) => big(i) ? `<span class="fr">${esc(s)}</span>` : esc(s);
+    o = { ...o, fr: oaShort(o.fr), to: oaShort(o.to) }; // (1210-425) 전체 주소는 짧게
+    const gj = [o.fr, o.to].map(s => /^광주(\s|$)/.test(s)), big = i => !gj[i] || gj[0] === gj[1], pl = (i, s) => big(i) ? `<span class="fr">${esc(s)}</span>` : esc(s);
     if (top) return `<div class="oa-top" data-k="${esc(x.k)}" data-p="${p}"><canvas></canvas><div class="oa-tr"><h3>${esc(x.title || '알림')}</h3><span class="oa-nw">새 오더</span></div><div class="oa-tw"><p${o.ok ? '' : ' class="raw"'}>${o.ok ? `${esc(o.dt)}${am}<br>출발${big(0) ? `<span class="fr">${esc(o.fr)}</span>` : ` ${esc(o.fr)}`}<br>도착${big(1) ? `<span class="fr">${esc(o.to)}</span>` : ` ${esc(o.to)}`}${more}` : esc(x.body || '')}</p><div class="oa-wh" data-t="${+x.rcv || 0}"><b></b><span></span></div></div>${tg.length ? `<div class="oa-im">${tg.join('')}</div>` : ''}</div>`;
     if (!o.ok) tg.unshift(`<span>${oaWhen(x.rcv)}</span>`);
     const pk = oa.sel ? ` pick${oa.sel.has(String(x.k)) ? ' on' : ''}` : '';
@@ -23147,14 +23273,16 @@ function oaPaint() {
       return;
     }
     if (state.mode === 'etc' && etcView === 'oa') oaPaint();
+    if (oshShown() && osh.oa) oshPaint(); // (1210-425) 검색 창의 오더 주소 목록
   }
   window.addEventListener('hjoa', e => { try { oaTake(e.detail); } catch {} });
   setTimeout(() => { try { if (window.__hjApp && window.__hjApp.oa) oaTake(window.__hjApp.oa); } catch {} }, 700);
   $('#oaBox').addEventListener('click', e => {
     const b = e.target.closest('[data-ms],[data-oa],[data-och]');
     if (!b) { // 고르는 중: 오더 칸을 누르면 고름/풂 · 새 오더 칸을 누르면 축포 한 번 더
-      const tp = e.target.closest('#oaTop .oa-top'), ck = tp && oaCf.K.find(q => q.el === tp); if (ck) { oaCfOpen(ck, 0); oaCfKick(); return; }
-      const it = oa.sel && e.target.closest('#oaList [data-k]'); if (!it) return;
+      const tp = e.target.closest('#oaTop .oa-top'), ck = tp && oaCf.K.find(q => q.el === tp); if (ck) { oaCfOpen(ck, 0); oaCfKick(); }
+      if (!oa.sel) { const i0 = tp || e.target.closest('#oaList [data-k]'); if (i0) oaDetail(i0.dataset.k); return; } // (1210-425) 전체 주소 창
+      const it = e.target.closest('#oaList [data-k]'); if (!it) return;
       const k = it.dataset.k; if (oa.sel.has(k)) oa.sel.delete(k); else oa.sel.add(k);
       oaPaint(); return;
     }

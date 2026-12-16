@@ -90,7 +90,7 @@
       const pv = st[j - 1], nx = st[j + 1];
       if (s.t === 3) {
         const xf = !!(pv && nx && pv.t === 1 && nx.t === 1 && pv.to === nx.from);
-        L.push({ k: 'walk', xf, min: s.min, m: s.m, from: pv ? ali(pv) : a || null, to: nx ? brd(nx) : { q: b.q, lat: b.lat, lng: b.lng, dest: 1 }, last: !nx });
+        L.push({ k: 'walk', ws: s, xf, min: s.min, m: s.m, from: pv ? ali(pv) : a || null, to: nx ? brd(nx) : { q: b.q, lat: b.lat, lng: b.lng, dest: 1 }, last: !nx });
         return;
       }
       if (!pv && s.x) L.push({ k: 'walk', min: 1, m: 0, from: a, to: brd(s), auto: 1 }); // 첫 구간이 걷기가 아니면: 정류장까지 걷기 (이미 정류장이면 바로 넘어감)
@@ -939,6 +939,7 @@
   function nbCard(n) { const x = U.nb && U.nb.L[n], c = U.q('.bn-nc'); if (!x) return; U.fT = Date.now() + 30000; c.hidden = false; c.innerHTML = `<span><b>${esc(x.q)}</b><small>${[x.cat, mTxt(x.m), `걸어서 ${minTxt(x.m * 1.3 / 67)}`].filter(Boolean).map(esc).join(' · ')}</small><small>${esc(x.sub || '')}</small></span>${rvB({ q: x.q, slat: x.lat, slng: x.lng, lat: x.lat, lng: x.lng })}<button type="button" data-bn="ncx" aria-label="닫기">${IC.x}</button>`; }
   // ---------- 앱(APK 6.8+)이 보내는 소식: 위치 · 심장박동 · 알림창 버튼 ----------
   window.addEventListener('hjbn', e => { const m = e.detail || {}; if (m.t === 'bnPos') onPos({ lat: m.lat, lng: m.lng, acc: m.acc, v: m.v, hd: m.hd }); else if (m.t === 'bnTick') { if (S && document.hidden) { tick(); if (S && !S.fin && (S.ph === 'wait' || S.pre) && Date.now() - (S.arrT || 0) > 30000) arrivals(); } } else if (m.t === 'bnEnd') { if (S) { stop(true); hide(); } } else if (m.t === 'bnShow') { if (S && !U.shown) show(); } });
+  window.addEventListener('hjwalk', () => { if (!S || S.walk) return; let c = 0; for (const g of S.legs) if (g.ws && (g.min !== g.ws.min || g.m !== g.ws.m)) { g.min = g.ws.min; g.m = g.ws.m; c = 1; } if (c) { save(); paint(); } }); // (1210-425) 걷기 시간을 티맵으로 받음
   window.BusNav = {
     start, walk, show, back, away: () => { if (U.as) asClose(); if (U.shown && S && !S.fin) hide(); }, /* (1210-402) away: 안내는 켠 채 화면만 내림 (오더알림을 눌렀을 때 · 걷기만 하는 안내도 끝내지 않음) */ on: () => !!S && !S.fin, shown: () => U.shown, end: q => { if (S) { stop(true); if (!q) hide(); else { U.shown = false; if (U.el) U.el.hidden = true; band(); } } },
     stat: () => S && !S.walk ? { sig: S.sig, t: status(), fin: S.fin, ph: S.ph, s: (cur() || {}).s } : null, /* (1210-405) ph·s: 노선 창이 '탄 뒤'인지 앎 */
