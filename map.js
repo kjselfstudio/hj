@@ -504,6 +504,16 @@
   .mv-kk .kk-sch:active { transform: scale(.94); background: #1a5fd0; }
   .mv-kk .kk-sch svg { width: 38px; height: 38px; }
   .mv-kk.rtfol .kk-sch { display: none; }
+  /* (1210-438) [지도] 탭: 큰 돋보기 아래 별 버튼 = 즐겨찾기한 곳을 지도에 (노란 별 + 이름) */
+  .mv-kk .kk-fvb { position: absolute; z-index: 6; right: 20px; top: 230px; width: 52px; height: 52px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #fff; color: #8a93a3; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(0,0,0,.3); transition: top .18s ease-out; }
+  .mv-kk .kk-fvb[hidden], .mv-kk.rtfol .kk-fvb { display: none; }
+  .mv-kk .kk-fvb svg { width: 30px; height: 30px; }
+  .mv-kk .kk-fvb.on { background: #f5b400; color: #fff; }
+  .mv-kk .kk-fvb:active { transform: scale(.94); }
+  .kk-fv { position: absolute; left: -17px; top: -17px; height: 34px; display: flex; align-items: center; gap: 2px; white-space: nowrap; cursor: pointer; }
+  .kk-fv svg { flex: none; width: 34px; height: 34px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
+  .kk-fv b { padding: 3px 8px; border-radius: 9px; background: #fff; color: #1b1f24; font-size: 13px; font-weight: 800; box-shadow: 0 1px 5px rgba(0,0,0,.3); }
+  .kk-fv.dot b { display: none; }
   @keyframes kkRedoIn { from { opacity: 0; transform: translate(-50%, -6px); } }
   .mv-kk .kk-tools { position: absolute; z-index: 5; top: 64px; left: 10px; right: 10px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
   .mv-kk .kk-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 0 4px; pointer-events: auto; }
@@ -3273,6 +3283,7 @@
   }
   // 설정을 바꿨을 때: 지금 지도와 그 위 표시를 버리고 다음에 새로 만듦 (닫힌 뒤에만 부름)
   function kkReset() {
+    kkFavClear();
     try { if (kk.me) kk.me.setMap(null); if (kk.pin) kk.pin.setMap(null); if (rt.dash) rt.dash.setMap(null); } catch {}
     kk.me = kk.pin = rt.dash = null;
     try { if (kk.map.destroy) kk.map.destroy(); } catch {}
@@ -3285,6 +3296,7 @@
   rt.mode0 = rt.mode; // 사용자가 누른 탭 (역·정류장처럼 도보로 정해 연 것은 기억하지 않음)
   // 카카오 지도 도구 줄: 🛰 스카이뷰(위성+도로 이름) · 🚦 교통(시내 도로까지 실시간 정체 색). 켜 둔 것은 다음에도
   const KK_OPT_KEY = 'map.kk.opt';
+  const KK_STAR = '<path d="M12 2.600l2.900 5.900 6.500.950-4.700 4.580 1.110 6.470L12 17.440 6.190 20.500l1.110-6.470L2.600 9.450l6.500-.950z"/>';
   const kkOpt = { sky: false, tf: false };
   try { Object.assign(kkOpt, JSON.parse(localStorage.getItem(KK_OPT_KEY) || '{}')); } catch {}
   kkOpt.rvl = false; // 🛣 로드뷰 길은 누르는 동작이 바뀌어서 앱을 열 때마다 꺼진 채로
@@ -3310,7 +3322,8 @@
       + `<div class="kk-row" data-r="more" hidden>${KK_NB2.map(([c, e, t]) => `<button data-kn="${c}">${e} ${t}</button>`).join('')}</div>`
       + `<form class="kk-q" hidden><input type="search" placeholder="이 근처에서 찾기 (예: 세차장, 타이어, 정비소)" autocomplete="off" enterkeyhint="search"><button>찾기</button><button type="button" data-kx="qx" class="qx" aria-label="닫기">✕</button></form></div>`
       + `<div class="mv-zoom"><button data-k="kr" title="전국 지도" aria-label="전국 지도" hidden>${KK_KR_SVG}</button>${navigator.geolocation ? '<button data-k="me" title="내 위치">◎</button>' : ''}<button data-k="in" title="확대">＋</button><button data-k="out" title="축소">−</button></div><div class="kk-pc" hidden></div><button type="button" class="kk-redo" hidden>🔄 이 화면에서 다시 찾기</button>`
-      + `<button type="button" class="kk-sch" aria-label="장소 검색" title="장소 검색"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>`;
+      + `<button type="button" class="kk-sch" aria-label="장소 검색" title="장소 검색"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>`
+      + `<button type="button" class="kk-fvb" aria-label="즐겨찾기 보기" title="즐겨찾기 보기" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${KK_STAR}</svg></button>`;
     root.appendChild(d); kk.el = d;
     // 위 버튼 줄 높이가 바뀌면(＋ 더보기 · 🔎 찾기 칸 · 화면 돌림) 🔄 다시 찾기 버튼도 바로 그 아래로 (지도를 움직일 때까지 가리지 않게)
     if (window.ResizeObserver) new ResizeObserver(() => kkRedoTop()).observe(d.querySelector('.kk-tools'));
@@ -3321,6 +3334,7 @@
     d.addEventListener('click', e => {
       if (e.target.closest('.kk-redo')) { kkRedoGo(); return; } // 🔄 이 화면에서 다시 찾기
       if (e.target.closest('.kk-sch')) { const o = document.getElementById('openSearch'); if (o) o.click(); return; } // (1210-423) 큰 돋보기 = 위 🔍와 같음
+      if (e.target.closest('.kk-fvb')) { kkFavTap(); return; } // (1210-438) 별 버튼
       if (cClick(kkC, e)) return; // 장소 카드 안 버튼 (🚌 · 정렬 · ✕)
       const t = e.target.closest('[data-kt]'); if (t && kk.on && kk.map) { kkLayer(t.dataset.kt, !kkOpt[t.dataset.kt]); return; }
       const x = e.target.closest('[data-kx]');
@@ -3343,7 +3357,52 @@
   // (1210-303) 전국 버튼: 위 메뉴 [지도](카카오 지도에 묶인 화면)의 ◎ 위. 누르면 전국이 한 화면에(카카오 13단계 · 눈금 64km),
   //   한 번 더 누르면 지도를 처음 열 때 화면(내 위치 · 골목이 보이는 배율)으로. 손으로 다시 확대했으면 다음엔 또 전국으로.
   //   다른 화면의 카카오 지도는 그만큼 줄이면 간략 지도로 넘어가므로 버튼을 안 보임 (kk.nav = 묶인 화면 · 길찾기 중에도 숨김)
+  // ---------- (1210-438) [지도] 탭: 즐겨찾기한 곳을 노란 별 + 이름으로 ----------
+  //   별 버튼을 누르면 켜지고 모두 보이게 맞춤 · 다시 누르면 끔 (켠 것은 기억). 별을 누르면 장소 카드
+  //   [지도] 탭에서만 (ctx.favTab): 빙구네비 화면 · 네비 내 주변 · 길찾기 중에는 안 나옴
+  const kkFv = { on: false, ov: [], sig: '' };
+  try { kkFv.on = localStorage.getItem('map.kk.fav') === '1'; } catch {}
+  const kkFavCan = () => !!(kk.on && kk.map && kk.nav && !rt.on && ctx.favPlaces && (!ctx.favTab || ctx.favTab()));
+  function kkFavClear() { kkFv.ov.forEach(o => { try { o.setMap(null); } catch {} }); kkFv.ov = []; kkFv.sig = ''; }
+  function kkFavPaint() {
+    const can = kkFavCan(), b = kk.el && kk.el.querySelector('.kk-fvb');
+    if (b) { b.hidden = !can; b.classList.toggle('on', kkFv.on); }
+    const L = can && kkFv.on ? ctx.favPlaces() : [], sig = L.map(p => [p.q, p.lat, p.lng].join()).join('|');
+    if (sig !== kkFv.sig) {
+      kkFavClear(); kkFv.sig = sig; const K = KX();
+      kkFv.ov = L.map(p => {
+        const w = document.createElement('div'), e = document.createElement('div'); w.className = 'kk-nbw'; e.className = 'kk-fv'; w.appendChild(e);
+        e.innerHTML = `<svg viewBox="0 0 24 24" fill="#f5b400" stroke="#fff" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true">${KK_STAR}</svg><b>${escH(p.q)}</b>`;
+        e.addEventListener('click', ev => { ev.stopPropagation(); const pl = cPl(p); kk.follow = false; kkPin(pl); cSet(kkC, pl); });
+        return new K.CustomOverlay({ position: new K.LatLng(+p.lat, +p.lng), content: w, xAnchor: 0, yAnchor: 0, zIndex: 4, clickable: true, map: kk.map });
+      });
+    }
+    if (kkFv.ov.length) kkFavLay();
+  }
+  // 이름이 앞 별·이름과 겹치면 별만
+  function kkFavLay() {
+    const pr = kk.map.getProjection(), P = kkFv.ov.map(o => pr.containerPointFromCoords(o.getPosition())), B = P.map(q => [q.x - 17, q.y - 17, q.x + 17, q.y + 17]);
+    kkFv.ov.forEach((o, i) => {
+      const e = o.getContent().firstChild; if (!e.dataset.w) { const w = e.querySelector('b').offsetWidth; if (w) e.dataset.w = w; }
+      const b = [P[i].x + 17, P[i].y - 13, P[i].x + 21 + (+e.dataset.w || 90), P[i].y + 13], hit = B.some((c, j) => j !== i && b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]);
+      e.classList.toggle('dot', hit); if (!hit) B.push(b);
+    });
+  }
+  function kkFavTap() {
+    if (!kkFavCan()) return;
+    const L = ctx.favPlaces(); if (!L.length) { toast('즐겨찾기한 곳이 없어요 · 검색 창에서 ☆를 누르면 여기에 나와요'); return; }
+    kkFv.on = !kkFv.on; try { localStorage.setItem('map.kk.fav', kkFv.on ? '1' : '0'); } catch {}
+    kkFavPaint();
+    if (!kkFv.on) { toast('즐겨찾기 표시를 껐어요'); return; }
+    toast(`즐겨찾기 ${L.length}곳을 지도에 표시해요`);
+    const K = KX(); kk.follow = false; kk.kr = null; kkKrBtn(); kkPcHide();
+    if (L.length === 1) { kk.map.setLevel(KK_PLACE_L); kk.map.setCenter(new K.LatLng(+L[0].lat, +L[0].lng)); return; }
+    const b = new K.LatLngBounds(); L.forEach(p => b.extend(new K.LatLng(+p.lat, +p.lng)));
+    const top = Math.round(kk.el.querySelector('.kk-tools').getBoundingClientRect().bottom - kk.el.getBoundingClientRect().top) + 40;
+    kk.map.setBounds(b, top, 110, 60, 50); if (kk.map.getLevel() < KK_PLACE_L) kk.map.setLevel(KK_PLACE_L);
+  }
   function kkKrBtn() {
+    kkFavPaint();
     const b = kk.el && kk.el.querySelector('[data-k="kr"]'); if (!b) return;
     b.hidden = !(kk.nav && !rt.on); b.classList.toggle('on', !!kk.kr);
   }
@@ -3419,7 +3478,7 @@
       // 도 단위가 보일 만큼(1px ≈ 250m 이상, 눈금 20km쯤) 줄이면 우리 지도로 (그보다 가까이는 카카오에서 마음껏)
       K.event.addListener(kk.map, 'zoom_changed', () => { if (kk.kr && kk.map.getLevel() < KK_KR.lv - 1) { kk.kr = null; kkKrBtn(); } if (kk.on && !kk.lock && kk.mpp1 * Math.pow(2, kk.map.getLevel() - 1) >= KK_BACK_MPP) { kkClose(); return; } kkRedoZoom(); });
       kkLayer('sky', kkOpt.sky, true); kkLayer('tf', kkOpt.tf, true); // 켜 두었던 스카이뷰·교통
-      K.event.addListener(kk.map, 'idle', () => { kkNbLayout(); if (kk.dragged) { kk.dragged = false; kkRedoCheck(); } }); // 주변 찾기 핀 이름표 다시 (겹치면 아이콘만)
+      K.event.addListener(kk.map, 'idle', () => { kkNbLayout(); kkFavPaint(); if (kk.dragged) { kk.dragged = false; kkRedoCheck(); } }); // 주변 찾기 핀 이름표 다시 (겹치면 아이콘만)
       // 손으로 끈 것만 🔄 다시 찾기 판단 (찾기가 넓힌 것·◎·확대는 아님). idle이 늦거나 먼저 와도 놓치지 않게 dragend 뒤에도 한 번 더
       K.event.addListener(kk.map, 'dragend', () => { kk.dragged = true; setTimeout(kkRedoCheck, 350); });
     } else kk.map.relayout();
@@ -3523,7 +3582,7 @@
   function kkClose() {
     if (!kk.on) return;
     rtClose(); rvClose(); kkNearClear();
-    kk.on = false; root.classList.remove('kkon'); kkPcHide();
+    kk.on = false; root.classList.remove('kkon'); kkPcHide(); kkFavPaint();
     if (ctx.onKk) ctx.onKk(false); // 앱: 쉬던 정체 받기를 다시
     kk.el.classList.add('out'); setTimeout(() => { if (!kk.on) kk.el.hidden = true; }, 230);
     const m = kk.map, c = m.getCenter(), lat = c.getLat(), lng = c.getLng(), mpp = kk.mpp1 * Math.pow(2, m.getLevel() - 1);
@@ -4407,6 +4466,7 @@
     const b = kk.el && kk.el.querySelector('.kk-redo'), t = kk.el && kk.el.querySelector('.kk-tools'); if (!b || !t) return;
     const y = Math.round(t.getBoundingClientRect().bottom - kk.el.getBoundingClientRect().top + 8);
     b.style.top = y + 'px';
+    const v = kk.el.querySelector('.kk-fvb'); if (v && t.offsetHeight) v.style.top = y + 80 + 'px';
     const s = kk.el.querySelector('.kk-sch'); if (s && t.offsetHeight) s.style.top = y + 'px'; // (1210-423) 큰 돋보기도 줄 바로 아래 (이 근처 찾기 칸·더보기 줄이 열리면 그만큼 아래로)
   }
   function kkRedo(on) {
@@ -5462,6 +5522,7 @@
   if ('HJ_HOME' in window) homeSet(window.HJ_HOME);
   window.MapView = {
     setHome: h => homeSet(h),
+    favRefresh: () => { if (kk.on) kkFavPaint(); }, // (1210-438)
     mj: () => mjOpen(), // (1210-314) 🍽 맛집: 위 메뉴 [기타]에서 엶
     // 🧭 네비 검색의 내 주변(app.js navNearSet): 카카오 지도를 줄여도 간략 지도로 안 넘어감
     navLock(on) { kk.lock = !!on; kk.nav = !!on; if (!on) kk.kr = null; kkKrBtn(); if (on) kkPre(); else kkPreOff(); },

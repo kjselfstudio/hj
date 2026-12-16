@@ -421,9 +421,13 @@
   .osh-row:active { background: var(--panel2); }
   .osh-row .ic { flex: none; width: 24px; text-align: center; font-size: 17px; }
   .osh-row .t { flex: 1; min-width: 0; }
-  .osh-row .t b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .osh-row .t b { display: block; font-size: 15px; line-height: 1.32; word-break: keep-all; overflow-wrap: anywhere; } /* (1210-438) 긴 주소도 안 자르고 다음 줄로 */
   .osh-row .t b .cat { font-weight: 500; font-size: 12px; color: var(--muted); }
-  .osh-row .t small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .osh-row .t small { display: block; font-size: 12px; line-height: 1.35; color: var(--muted); word-break: keep-all; overflow-wrap: anywhere; }
+.osh-hw { display: flex; gap: 8px; padding: 6px 14px 10px; border-bottom: 1px solid var(--line); } /* (1210-438) 집 · 회사 한 줄 */
+.osh-row.osh-hb { flex: 1 1 0; justify-content: center; min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); }
+.osh-row.osh-hb b { font-size: 16px; font-weight: 800; } .osh-row.osh-hb .ic { height: 24px; color: var(--accent); }
+.usr-ic { width: 22px; height: 22px; display: block; } .usr-row .usr-ic { display: inline-block; width: 18px; height: 18px; vertical-align: -3px; }
   .osh-row .t small.warn { color: var(--warn); white-space: normal; }
   .osh-row button { flex: none; border: 0; background: none; font-size: 19px; color: var(--muted2); width: 40px; height: 40px; padding: 0; }
   .osh-row button.on { color: var(--accent); }
@@ -458,7 +462,7 @@
   .osh-rt .rt-f.on { border: 2px solid #1f6feb; padding-left: 9px; }
   .osh-rt .rt-f i { flex: none; font-style: normal; font-size: 11.5px; font-weight: 800; padding: 2px 7px; border-radius: 7px; color: #fff; background: #12a150; }
   .osh-rt .rt-f i.to { background: #e5484d; }
-  .osh-rt .rt-f b { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .osh-rt .rt-f b { flex: 1; min-width: 0; padding: 6px 0; font-size: 14.5px; font-weight: 800; line-height: 1.32; word-break: keep-all; overflow-wrap: anywhere; }
   .osh-rt .rt-f b.ph { color: var(--muted); font-weight: 600; }
   .osh-rt .rt-f button { flex: none; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 800; cursor: pointer; }
   .osh-rt .rt-sw { width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--text); display: grid; place-items: center; cursor: pointer; }
@@ -3048,6 +3052,7 @@
   /* ↩ 도로 위 U턴 표시 */
   .hj-um { width: 46px; height: 46px; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
   .hj-um svg { width: 100%; height: 100%; display: block; }
+.hj-um.uw svg { translate: calc(-50% - 14px) 0; } /* (1210-438) 유턴되는 차로 표시: 경로선(너비 22) 왼쪽에 안 겹치게 */
   /* 🛣 차로 띠 (내 차 바로 위, 반투명): 이용할 차로는 파란 화살표(흰 테두리), 나머지는 흐린 흰색 */
   .hj-ln { position: absolute; left: 50%; bottom: calc(30% + 30px); transform: translateX(-50%); z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
   .hj-ln[hidden], #hjNav.pick .hj-ln, #hjNav.finding .hj-ln, #hjNav.ending .hj-ln { display: none; }
@@ -4057,7 +4062,7 @@
   <h3>👤 사용자</h3>
   <div class="seg" id="usrSeg"><button data-usr="hj">HJ</button><button data-usr="di">DI</button><button data-usr="etc">기타</button></div>
   <div class="usr-ad" id="usrAd"></div>
-  <p style="margin-top:8px;font-size:12px">고른 사용자의 🏠 집 · 🚗 광주 주소로 '집가자' · '광주가자'를 안내하고, 지도의 🏠 집 건물도 그 자리로 옮겨요. '고치기'를 눌러 아파트·상호·주소로 찾아 바꿀 수 있어요. 🚗 자동차매매단지 건물과 '매매단지 가자'는 그대로예요.</p>
+  <p style="margin-top:8px;font-size:12px">고른 사용자의 집 · 회사 · 광주 주소로 '집가자' · '회사가자' · '광주가자'를 안내하고, 지도의 집 건물도 그 자리로 옮겨요. 집과 회사는 검색 창에 한 줄로 나와요(회사를 비워 두면 안 나오고, 광주는 집과 같은 곳이면 안 나와요). '고치기'를 눌러 아파트·상호·주소로 찾아 바꿀 수 있어요. 🚗 자동차매매단지 건물과 '매매단지 가자'는 그대로예요.</p>
   <h3>시작 화면</h3>
   <div class="seg" id="startSeg"><button data-start="home">메인</button><button data-start="wx">날씨</button><button data-start="ord">오더</button><button data-start="map">지도</button><button data-start="nav">네비</button></div>
   <p style="margin-top:8px;font-size:12px">앱을 열면 처음에 보일 화면이에요. 지도는 내 위치 카카오 지도, 네비는 빙구네비 검색 창이에요. 다음에 앱을 열 때부터 적용돼요.</p>
@@ -4435,7 +4440,7 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-436" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-438" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
 <script src="busnav.js?v=1210-430" charset="utf-8" defer></script>
 </body>
