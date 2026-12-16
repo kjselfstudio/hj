@@ -17434,6 +17434,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     return L.sort((a, b) => a.t - b.t);
   }
   const taEnd = rec => !!rec && (rec.end || (rec.tt && !taList(rec).length));
+  // (1210-434) 밤에만 다니는 버스 목록(이름 규칙): 낮(6~23시)에는 도착정보를 기다리지 않고 처음부터 운행 안 하는 것으로. 혹시 실제로 오는 차가 있으면 다시 보임
+  //   서울 올빼미버스 N + 숫자(N13 · N75, 23시대~6시) · 공항 심야 N4000 · 경기 심야 숫자 + N · 이름에 심야/올빼미(반딧불이01(심야))
+  const NIGHT_BUS = [/^N\d/i, /^\d[\d-]*N$/i, /심야|올빼미/];
+  const taNight = s => s.t === 2 && s.lanes.length > 0 && s.lanes.every(n => NIGHT_BUS.some(x => x.test(String(n).trim()))) && (h => h >= 6 && h < 23)(new Date().getHours());
   const taCK = s => taSK(s) + '>' + (s.qsid || s.qx || ''); // 차 시간은 내리는 곳까지 같아야 같은 것
   // 버스 타는 시간: 카카오 자동차(지금 막힘, carRide) + 정류장마다 24초
   function taRide(s) {
@@ -17452,6 +17456,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const rec = ta.arr.get(taSK(s)), reach = t, iv = (rec && rec.iv) || s.iv || 0, w0 = p.steps[j - 1];
       const ok = s.t === 2 && !run ? reach + Math.max(1, w0 && w0.t === 3 ? w0.min * 0.1 : 0) * 60000 : reach - 20000; // (1210-430) 버스는 걷는 시간의 10%(적어도 1분) 여유가 있어야 탈 수 있는 차로 (닿자마자 떠나는 차를 믿고 1등이 되던 것)
       let dep = null, k = 'est';
+      if (taNight(s) && !(rec && (rec.arr || []).length)) end = true;
       if (rec && !rec.err) {
         got++; if (taEnd(rec)) end = true;
         const L = taList(rec), c = L.find(a => a.t >= ok);
@@ -18544,7 +18549,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (Date.now() - blTch < 4000 || window.BusNav && BusNav.on()) return;
     for (const b of $$('[data-blrf]')) {
       if (!b.offsetParent || hjCovers() && !hj.el.contains(b)) continue;
-      const ps = blRf.get(b.dataset.blrf), x = ps && bRk.get(ps); if (!x || x.st !== 'done' || x.hold || Date.now() - x.at < 20000) continue;
+      const ps = blRf.get(b.dataset.blrf), x = ps && bRk.get(ps); if (x && x.st === 'done') { let c = 0; for (const [p, m] of x.m) if (!p.hid && !m.end && bEst(p).end) { m.end = true; c = 1; } if (c) { window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); continue; } } /* (1210-434) 늦게 받은 도착정보로 운행 종료가 된 경로도 뺌 */ if (!x || x.st !== 'done' || x.hold || Date.now() - x.at < 20000) continue;
       const top = busSorted(ps, 'rec').slice(0, 3); if (top.some(p => p.steps.some(s => taOk(s) && (ta.arr.get(taSK(s)) || {}).err)) || !top.some(p => x.m.get(p) && taReady(p) && bEst(p).m - x.m.get(p).m >= 5)) continue;
       const E = new Map(ps.map(p => [p, bEst(p)])), now = busRec(ps.filter(p => !p.hid), p => E.get(p)); if (top.some((p, i) => now[i] !== p)) bRkGo(ps, 1);
     }
@@ -18653,7 +18658,11 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     return L.filter(near).sort((x, y) => bScore(x, m(x)) - bScore(y, m(y)) || m(x) - m(y)).concat(L.filter(p => !near(p)));
   }
   // 숨긴 [실시간 추가]를 뺀 목록. 긴 배차 버스는 기다리는 시간이 예상시간에 들어가서 따로 안 뺌 (1210-427)
-  const busSorted = (ps, so = busSort) => { ps = ps.some(p => p.hid) ? Object.assign(ps.filter(p => !p.hid), { all: ps }) : ps; return busSorted0(ps, so); };
+  // (1210-434) 지금 운행이 끝난 버스·지하철이 든 경로도 뺌 (모두 끝났으면 그대로 · 안내 중이거나 [고정]한 경로는 남김)
+  const busSorted = (ps, so = busSort) => {
+    const R = bRk.get(ps), G = window.BusNav && BusNav.stat(), end = p => !!(R && (R.m.get(p) || {}).end), V = ps.filter(p => !p.hid), L = V.some(end) && !V.every(end) ? V.filter(p => !end(p) || pinOn(p) || G && !G.fin && G.sig === bnSig(p)) : V;
+    return busSorted0(L.length < ps.length ? Object.assign(L, { all: ps }) : ps, so);
+  };
   // 사이 구간 맨 위 [🚌 대중교통 | 🚗 차량] (gi: 앞 오더 id, 내 위치 줄은 'me')
   const gapSeg = (gi, car) => `<span class="ord-seg gm"><span class="${car ? '' : 'on'}" data-gm="bus" data-gi="${esc(gi)}">🚌 대중교통</span><span class="${car ? 'on' : ''}" data-gm="car" data-gi="${esc(gi)}">🚗 차량</span></span>`;
   const samePlace = (a, b) => a.st === 'ok' && b.st === 'ok' && Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lng - b.lng) < 1e-5;
@@ -20218,7 +20227,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-433'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-434'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
