@@ -2022,7 +2022,7 @@
   /* 대중교통 단계: 색 동그라미 아이콘 + 알약 노선 이름 */
   .ord-rt li .si { flex: none; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 17px; }
   .ord-rt li .lp { display: inline-block; padding: 1px 8px; border-radius: 10px; color: #fff; font-weight: 800; font-size: 12.5px; margin-right: 2px; }
-  /* 🐢 긴 배차 버스: 번호 옆 '배차 70분' (40분↑ 주황 · 60분↑ 빨강) */
+  /* 🐢 긴 배차 버스: 번호 옆 '배차 70분' (빨강) */ .bl-hd .r3 u { white-space: nowrap; } .bl-hd .r3 .ivr { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; background: #fff; color: #d6202a; font-style: normal; font-size: 12.5px; font-weight: 900; line-height: 1.5; white-space: nowrap; }
   .ord-rt li .ivb { display: inline-block; margin: 0 3px 0 2px; padding: 0 6px; border-radius: 8px; border: 1px solid #fdba74; background: #fff3e0; color: #c2410c; font-size: 11.5px; font-weight: 800; white-space: nowrap; } .ord-rt li .ivb.r { border-color: #fca5a5; background: #fee2e2; color: #b91c1c; }
   /* 앱 안 팝업 (확인 창) */
   /* ===== 🎥 블박: 위 메뉴 아래를 꽉 채운 검은 화면. 전체 화면(가로 고정)이면 화면 전체 ===== */
@@ -4084,7 +4084,7 @@
   <p id="navNote" style="margin-top:8px;font-size:12px">네비 오더에 보일 길찾기 앱만 켜 두세요. 누를 때마다 켜고 꺼져요. 묶음마다 하나는 남아야 해요.</p>
   <h3>🐢 긴 배차 버스 기준</h3>
   <div class="seg" id="busIvSeg"><button data-busiv="30">30분</button><button data-busiv="40">40분</button><button data-busiv="50">50분</button><button data-busiv="60">60분</button></div>
-  <p style="margin-top:8px;font-size:12px">대중교통 경로에 이 시간 이상 간격으로 오는 버스가 있으면 버스 번호 옆에 <b>배차 70분</b>처럼 붙어요. 기다리는 시간은 예상시간에 들어 있어서 순서에서 따로 빼지는 않아요.</p>
+  <p style="margin-top:8px;font-size:12px">대중교통 경로에 이 시간 이상 간격으로 오는 버스가 있으면 버스 번호 옆에 빨갛게 <b>배차 30분</b>처럼 붙어요(펼치기 전 카드에도). 놓치면 그만큼 더 기다릴 수 있다는 뜻이에요. 기다리는 시간은 예상시간에 들어 있어서 순서에서 따로 빼지는 않아요.</p>
   <h3>대중교통 바로안내</h3>
   <div class="seg" id="bnGdSeg"><button data-gd="min">최소 안내</button><button data-gd="all">모두 안내</button></div>
   <p style="margin-top:8px;font-size:12px"><b>최소 안내</b>는 내릴 곳 바로 전 정류장(역)을 지나면 한 번만 말해 줘요. 나머지는 화면 글자로만 보여요. <b>모두 안내</b>는 걷는 길, 탈 때, 내릴 때를 모두 말해 줘요.</p>
@@ -4435,7 +4435,7 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-431" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-433" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
 <script src="busnav.js?v=1210-430" charset="utf-8" defer></script>
 </body>
