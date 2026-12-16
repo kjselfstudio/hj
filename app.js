@@ -17153,14 +17153,20 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // 🐢 긴 배차 기준 (설정 30·40·50·60분, 처음 30분 · 1210-432)
   function busIvMax() { const v = +store.str('bus.ivmax', '30'); return [30, 40, 50, 60].includes(v) ? v : 30; }
   // (1210-433) 펼치기 전 카드의 버스 번호 칸 안에 빨간 '배차 30분' (놓치면 오래 기다린다고 미리). no: 버스마다 칸이 따로일 때 그 버스
-  const busIvRed = (s, no) => { const v = s.t === 2 ? busIvOf(s) : 0; if (!v || v < busIvMax()) return ''; const x = no && (s.livs || []).find(l => l.no === no); return `<em class="ivr">배차 ${(x && x.iv) || v}분</em>`; };
+  // (1210-436) 광주 버스 배차 직접 넣은 값: 노선 ID → { no, iv: [평일, 토요일, 일요일·공휴일] } 평균 몇 분 (광주 BIS·ODsay 배차가 실제와 많이 달라서)
+  //   마을720(195): 광산구청 운행시간표(gwangsan.go.kr pageId=www379 · 평일 2026-11-03, 일·공휴일 2026-01-24 시행)의 출발시각 평균 = 양쪽 종점 모두 19 · 21 · 65분
+  const GJ_IVT = { 195: { no: '720', iv: [19, 21, 65] } };
+  const gjIvFix = (id, no) => { const x = GJ_IVT[id] || (no && Object.values(GJ_IVT).find(y => y.no === String(no).replace(/^마을/, ''))); if (!x) return null; const d = taSvc(), k = holIs(d) || d.getDay() === 0 ? 2 : d.getDay() === 6 ? 1 : 0; return x.iv[k] ? { iv: x.iv[k], d: ['평일', '토요일', '휴일'][k] } : null; };
+  // 구간의 노선별 배차 (저장해 둔 경로도 볼 때마다 위 값으로)
+  const busLivs = s => { const L = s.livs || []; return busInGj(s) ? L.map(l => { const b = (s.bl || []).find(x => x.no === l.no), f = gjIvFix(b ? gjId(b.id) : '', l.no); return f ? { ...l, iv: f.iv } : l; }) : L; };
+  const busIvRed = (s, no) => { const v = s.t === 2 ? busIvOf(s) : 0; if (!v || v < busIvMax()) return ''; const x = no && busLivs(s).find(l => l.no === no); return `<em class="ivr">배차 ${(x && x.iv) || v}분</em>`; };
   // 버스 구간의 배차: 노선마다 배차를 다 알면 그중 가장 짧은 것 (자주 오는 버스를 타면 되니까), 아니면 ODsay 구간 배차
-  function busIvOf(s) { const L = s.livs || []; return L.length && L.every(x => x.iv > 0) ? Math.min(...L.map(x => x.iv)) : (+s.iv || 0); }
+  function busIvOf(s) { const L = busLivs(s); return L.length && L.every(x => x.iv > 0) ? Math.min(...L.map(x => x.iv)) : (+s.iv || 0); }
 
   // 버스 번호 옆 '배차 70분' (40분↑ 주황 · 60분↑ 빨강). 여러 버스 구간이면 긴 버스만 번호와 함께
   function busIvBadge(s) {
     const m = busIvMax(), b = (iv, no) => `<span class="ivb r">${no ? esc(no) + ' ' : ''}배차 ${iv}분</span>`;
-    const L = s.livs || [];
+    const L = busLivs(s);
     if (L.length > 1 && L.every(x => x.iv > 0)) return L.filter(x => x.iv >= m).map(x => b(x.iv, x.no)).join('');
     const v = busIvOf(s); return v >= m ? b(v) : '';
   }
@@ -17560,14 +17566,29 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   //   노선대로 가도록 사이 정류장 5곳을 거치게 함 (광주 14대로 견줌: 거치면 실제와 대부분 1~2분 차이, 안 거치면 버스가 안 가는 빠른 길이라 10분 넘게 짧았음)
   //   같은 식으로 잰 첫 차가 버스정보와 다르면 그 비율만큼 뒤차도 맞춤 (0.75~1.3배)
   const tbMem = new Map();
+  const tbAt = async (K, a) => { // 우리 식으로 잰 도착 때 (K 정류장 · 같은 차는 3분 동안 그대로)
+    const q = a.bid + '|' + K, m = tbMem.get(q); if (m && Date.now() - m.at < TA_CAR) return m.t;
+    const f = a.W[0], w = a.W.slice(1, -1), g = a.W[a.W.length - 1], min = await carMinN(f, g, w).catch(() => carMinK(f, g, w)), t = Date.now() + (min + a.left * 0.4) * 60000;
+    if (tbMem.size > 200) tbMem.clear(); tbMem.set(q, { t, at: Date.now() }); return t;
+  };
+  // (1210-435) 버스 노선 창(광주·인천): 창에 보이는 버스(타는 곳 앞 60곳)를 모두 네이버로 재서 버스마다 시간을 붙임 (b.t · b.tk)
+  //   버스정보가 도착시간을 준 첫 차는 그 시간 그대로 · 카드 줄은 전처럼 3대 · 기점(첫 칸)에 있는 차는 안 잼 · L = 노선 정류장, me = 타는 곳 칸, A = 이 노선의 도착 목록
+  async function taBackAll(s, rt, L, me, B, A0, no) {
+    if (!rt || !/^(gj|ic)$/.test(rt.src) || !(me > 0) || !B) return;
+    const K = taSK(s), A1 = (A0 || []).filter(a => String(a.rid) === String(rt.rid)), A = A1.length ? A1 : (A0 || []).filter(a => !a.no || gjNo(a.no) === gjNo(no)), f = A.find(a => a.k === 'real');
+    const nr = d => B.find(b => me - b.i === f.left + d), fb = f && ((f.bid && B.find(b => b.id === f.bid)) || (f.left > 0 && (nr(0) || nr(-1) || nr(1)))); // 차 번호를 못 받았으면 몇 정거장 전인지로 찾음
+    const Q = B.filter(b => b.id && b !== fb && b.i > 0 && b.i < (fb ? Math.min(fb.i + 1, me) : me) && (b.i >= me - 60 || A.some(a => a.k === 'pos' && a.bid === b.id))).sort((a, b) => b.i - a.i);
+    if (fb) { fb.t = f.t; fb.tk = 'real'; }
+    const mk = b => ({ bid: b.id, left: me - b.i, W: taWay(L, b.i, me, y => [+y.y, +y.x]) });
+    const [T0, ...T] = await Promise.all([fb && me - fb.i >= 5 ? mk(fb) : null, ...Q.map(mk)].map(a => a ? tbAt(K, a).catch(() => 0) : 0)), now = Date.now();
+    const k = T0 > now && f.t > now ? Math.min(1.3, Math.max(0.75, (f.t - now) / (T0 - now))) : 1, rate = f && f.left >= 2 && f.t > now ? Math.min(2, Math.max(0.8, (f.t - now) / 60000 / f.left)) : 1.5;
+    let pv = f ? f.t : now;
+    Q.forEach((b, i) => { b.t = Math.max(T[i] ? now + (T[i] - now) * k : now + (me - b.i) * rate * 60000, pv + 60000); b.tk = 'pos'; pv = b.t; const a = A.find(x => x.k === 'pos' && x.bid === b.id); if (a) { a.t = b.t; a.left = me - b.i; } });
+  }
   async function taBack(s) {
     const K = taSK(s), rec = s.t === 2 && ta.arr.get(K); if (!rec || rec.err || rec.bk || !rec.arr) return false;
     const P = rec.arr.filter(a => a.k === 'pos' && a.W && a.left); if (!P.length) return false; rec.bk = true;
-    const at = async a => { // 우리 식으로 잰 도착 때
-      const q = a.bid + '|' + K, m = tbMem.get(q); if (m && Date.now() - m.at < TA_CAR) return m.t;
-      const f = a.W[0], w = a.W.slice(1, -1), g = a.W[a.W.length - 1], min = await carMinN(f, g, w).catch(() => carMinK(f, g, w)), t = Date.now() + (min + a.left * 0.4) * 60000;
-      if (tbMem.size > 60) tbMem.clear(); tbMem.set(q, { t, at: Date.now() }); return t;
-    };
+    const at = a => tbAt(K, a);
     for (const rid of new Set(P.map(a => a.rid))) {
       const L = rec.arr.filter(a => a.rid === rid && a.W && a.left), f = L.find(a => a.k === 'real'), T = await Promise.all(L.map(a => at(a).catch(() => 0))), now = Date.now();
       const f0 = f && f.left >= 5 ? T[L.indexOf(f)] : 0, k = f0 > now && f.t > now ? Math.min(1.3, Math.max(0.75, (f.t - now) / (f0 - now))) : 1;
@@ -17892,7 +17913,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   }
   // 노선 정보 { a 기점, b 종점(방향), f 첫차, l 막차, iv 배차(분) } · 7일 기억 / 정류장 목록은 앱을 켜 둔 동안만 기억
   const stStops = new Map();
-  async function stRouteInfo(rt) {
+  async function stRouteInfo(rt) { const v = await stRouteInfo0(rt), f = rt.src === 'gj' ? gjIvFix(rt.rid) : null; return f ? { ...v, iv: f.iv, ivd: f.d } : v; } // (1210-436) 배차를 직접 넣은 버스
+  async function stRouteInfo0(rt) {
     const k = `${rt.src}|${rt.c || ''}|${rt.rid}`, M = store.get('st.ri', {}, v => v && typeof v === 'object'), day = Math.floor(Date.now() / 864e5);
     if (M[k] && day - M[k].d < 7) return M[k];
     let v;
@@ -17960,8 +17982,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const { j } = await fetchJson(`${GG_API}buslocationservice/v2/getBusLocationListv2?serviceKey=${encodeURIComponent(taKey())}&routeId=${encodeURIComponent(rt.rid)}&format=json`, {}, 12000);
       return [].concat((j && j.response && j.response.msgBody && j.response.msgBody.busLocationList) || []).map(x => { let i = byId(x.stationId); if (i < 0) i = bySq(x.stationSeq); return { i, at: true, no: String(x.plateNo || ''), cg: ST_CG.gg[x.crowded] || (+x.remainSeatCnt >= 0 && +x.remainSeatCnt < 100 ? `빈자리 ${x.remainSeatCnt}` : '') }; }).filter(ok);
     }
-    if (rt.src === 'ic') return (await icBusLoc(rt.rid)).map(x => { let i = bySq(x.LATEST_STOPSEQ); if (i < 0) i = byId(x.LATEST_STOP_ID); return { i, at: true, no: String(x.BUS_NUM_PLATE || ''), cg: ST_CG.ic[x.CONGESTION] || '' }; }).filter(ok);
-    return (await gjBusLoc(rt.rid)).map(x => { let i = bySq(x.SEQ); if (i < 0) i = byId('KJB' + x.CURR_STOP_ID); return { i, at: true, no: String(x.CARNO || ''), cg: '' }; }).filter(ok);
+    if (rt.src === 'ic') return (await icBusLoc(rt.rid)).map(x => { let i = bySq(x.LATEST_STOPSEQ); if (i < 0) i = byId(x.LATEST_STOP_ID); return { i, at: true, id: String(x.BUSID || ''), no: String(x.BUS_NUM_PLATE || ''), cg: ST_CG.ic[x.CONGESTION] || '' }; }).filter(ok);
+    return (await gjBusLoc(rt.rid)).map(x => { let i = bySq(x.SEQ); if (i < 0) i = byId('KJB' + x.CURR_STOP_ID); return { i, at: true, id: String(x.BUS_ID || ''), no: String(x.CARNO || ''), cg: '' }; }).filter(ok);
   }
   // 칸 번호 → 그 칸의 버스들 (a부터 n칸만 · 탈 곳 앞만 볼 때는 막 지난 차 뺌)
   // 경로의 탈 곳이 노선 정류장 목록의 몇 번째인지 (ID · 정류장 번호 · 이름. 같은 이름이 둘이면 다음 정류장 이름이 맞는 쪽)
@@ -18060,11 +18082,11 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   //   (1210-386) me: 타는 곳 칸 (없으면 on-st 칸) · tx: 오는 차 순서대로 남은 시간 글자
   const BUS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3.2 5.3h15.6c1.2 0 2.1.7 2.4 1.8l1.1 4.2c.1.4.2.9.2 1.3v3.4c0 .8-.6 1.4-1.4 1.4H2.9c-.8 0-1.4-.6-1.4-1.4V7c0-.9.8-1.7 1.7-1.7zM3.4 7.4V11h3.4V7.4zm4.8 0V11h3.4V7.4zm4.8 0V11h3.4V7.4zm4.8 0V11h2.6l-.8-3.1c-.1-.3-.3-.5-.6-.5z"/><circle cx="6.5" cy="18.3" r="2.3" fill="currentColor"/><circle cx="17.5" cy="18.3" r="2.3" fill="currentColor"/></svg>' /* (1210-399) 버스 = 옆모습 + 바퀴 */;
   const tpStops = (L, c, mark, bus, tx) => {
-    const M = L.map(mark), me = M.findIndex(m => m && m.cls === 'on-st'), com = bus && me >= 0 ? [...bus.keys()].filter(i => i <= me).sort((a, b) => b - a) : [];
+    const M = L.map(mark), me = M.findIndex(m => m && m.cls === 'on-st'), com = bus && me >= 0 ? [...bus.keys()].filter(i => i <= me).sort((a, b) => b - a) : [], own = com.some(i => bus.get(i).some(y => y.t)); // own (1210-435): 버스마다 잰 시간이 있으면 순서(tx) 대신 그 시간
     return `<ol class="tp-st" style="--c:${c};--ci:${inkOn(c)}">${L.map((x, i) => {
       const m = M[i], b = bus && bus.get(i), n = com.indexOf(i), cls = [m ? 'on' + (m.cls ? ' ' + m.cls : '') : '', b ? 'bus' : '', b ? (n === 0 ? 'b1' : n > 0 ? 'b2' : me >= 0 ? 'bx' : '') : ''].filter(Boolean).join(' ');
       const bi = b ? b.map(y => [y.no ? y.no.replace(/\D/g, '').slice(-4) : '', y.cg].filter(Boolean).join(' ')).filter(Boolean).join(' · ') : '';
-      const lf = b && n >= 0 ? `<em class="tp-bl">${me - i ? me - i + '정류장 전' : '도착'}${tx && tx[n] ? ' · ' + esc(tx[n]) : ''}</em>` : '';
+      const lf = b && n >= 0 ? `<em class="tp-bl">${me - i ? me - i + '정류장 전' : '도착'}${own ? b.filter(y => y.t).sort((a, z) => a.t - z.t).map(y => ' · ' + esc(busTx([{ t: y.t, k: y.tk }])[0])).join('') : tx && tx[n] ? ' · ' + esc(tx[n]) : ''}</em>` : '';
       return `<li class="${cls}">${b ? `<span class="tp-b" data-bno="${esc(b[0].no || i)}">${BUS_SVG}</span>` : ''}${esc(x.n || x)}${m && m.txt ? ` <small class="mk">${m.txt}</small>` : ''}${m && m.sub ? ` <small class="tp-no">${m.sub}</small>` : ''}${x.ars && m && m.cls === 'on-st' ? ` <small class="tp-no">정류장 번호 ${esc(x.ars)}</small>` : ''}${lf}${b ? ` <small class="tp-bi">${b.length > 1 ? b.length + '대 ' : ''}${esc(bi)}</small>` : ''}</li>`;
     }).join('')}</ol>`;
   };
@@ -18083,12 +18105,12 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
         if (!v.rt) { let nd = null; if (!taSeoulBus(s)) try { nd = await taTagoNode(s); } catch {} v.nd = nd; v.rt = rt0 || await taLaneRt(s, l, rec, nd); }
         if (v.rt.rid && !v.info) try { v.info = await stRouteInfo(v.rt); } catch {}
         if (!v.stops) try { v.stops = v.rt.rid ? await stRouteStops(v.rt) : []; const bh = stBoardHow(v.stops, s, v.nd); v.i0 = bh.i; v.mv = bh.how === 'near'; v.i1 = bnOff(v.stops, s, v.i0); } catch { v.stops = []; }
-        if (v.stops.length) try { v.bus = await stBusPos(v.rt, v.stops); } catch {}
+        if (v.stops.length) try { v.bus = await stBusPos(v.rt, v.stops); const G = window.BusNav && BusNav.stat(); if (!(G && G.ph === 'on' && G.s === s)) await taBackAll(s, v.rt, v.stops, v.i0, v.bus, v.arr.arr, rt0 ? rt0.no : no); } catch {}
       },
       html: () => {
         const I = v.info || {}, show = v.arr ? taShow(v.arr, Date.now(), 0).show : [];
         let h = I.a || I.b ? `<div class="tp-big">${esc(I.a || '')}${I.a && I.b ? ' ↔ ' : ''}${esc(I.b || '')}</div>` : '';
-        const tm = [I.f ? `첫차 <b>${esc(I.f)}</b>` : '', I.l ? `막차 <b>${esc(I.l)}</b>` : '', I.iv || s.iv ? `배차 <b>${I.iv || s.iv}분</b>` : ''].filter(Boolean).join(' · '); if (tm) h += `<div class="tp-sub">${tm}</div>`;
+        const tm = [I.f ? `첫차 <b>${esc(I.f)}</b>` : '', I.l ? `막차 <b>${esc(I.l)}</b>` : '', I.iv || s.iv ? `배차 <b>${I.iv || s.iv}분</b>${I.ivd ? ` (${I.ivd} 평균)` : ''}` : ''].filter(Boolean).join(' · '); if (tm) h += `<div class="tp-sub">${tm}</div>`;
         h += `<div class="tp-row"><span class="tp-l">${esc(s.from)}${s.ars ? ` <small>(${esc(s.ars)})</small>` : ''}</span>${v.arr ? taLines(show, false, null, I.iv || s.iv || 0) : '<span class="ta"><i>…</i></span>'}</div>`;
         if (!v.stops) return h + '<div class="tp-none">정류장 목록 받는 중…</div>';
         if (!v.stops.length) return h + (s.ps && s.ps.length && !rt0 ? `<div class="tp-h">탈 곳부터 내릴 곳까지 ${s.ps.length}곳</div>` + tpStops(s.ps, c, (x, i) => i === 0 ? { cls: 'on-st', txt: '타는 곳' } : i === s.ps.length - 1 ? { cls: 'end', txt: '내리는 곳' } : null) : '<div class="tp-none">정류장 목록을 받지 못했어요</div>') + tpAge(v.got);
@@ -18415,7 +18437,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       html: () => {
         const r = v.rt, I = v.info || {}, a = I.a || '', b = I.b || r.dest || '';
         let h = a || b ? `<div class="tp-big">${esc(a)}${a && b ? ' ↔ ' : ''}${esc(b)}</div>` : '';
-        const tm = [r.first || I.f ? `첫차 <b>${esc(r.first || I.f)}</b>` : '', r.last || I.l ? `막차 <b>${esc(r.last || I.l)}</b>` : '', r.iv || I.iv ? `배차 <b>${r.iv || I.iv}분</b>` : ''].filter(Boolean).join(' · ');
+        const tm = [r.first || I.f ? `첫차 <b>${esc(r.first || I.f)}</b>` : '', r.last || I.l ? `막차 <b>${esc(r.last || I.l)}</b>` : '', r.iv || I.iv ? `배차 <b>${I.ivd ? I.iv : r.iv || I.iv}분</b>${I.ivd ? ` (${I.ivd} 평균)` : ''}` : ''].filter(Boolean).join(' · ');
         if (tm) h += `<div class="tp-sub">${tm}</div>`;
         const { show } = taShow({ arr: r.arr }, Date.now(), 0);
         h += `<div class="tp-h">🚏 ${esc(stop.name)} 도착</div><div class="tp-row">${r.end && !r.arr.length ? '<span class="ta"><b class="end">운행 종료</b></span>' : taLines(show, false, null, 0)}</div>`;
@@ -18456,7 +18478,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
           if (!l.rt || !l.rt.rid || l.stops === null) return;
           try {
             if (!l.stops) { l.stops = await stRouteStops(l.rt); const bh = stBoardHow(l.stops, s, v.nd); l.i0 = bh.i; l.mv = bh.how === 'near'; }
-            if (l.i0 >= 0) l.bus = await stBusPos(l.rt, l.stops);
+            if (l.i0 >= 0) { l.bus = await stBusPos(l.rt, l.stops); await taBackAll(s, l.rt, l.stops, l.i0, l.bus, rec && rec.arr, l.no).catch(() => {}); }
           } catch { if (!l.stops) l.stops = null; }
         }));
       },
@@ -18469,7 +18491,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
             const I = l.info || {};
             if (many) h += `<div class="tp-h">${tpPill(busLbl(s, l.no), busC(s, l.no))}</div>`;
             if (I.a || I.b) h += `<div class="tp-big">${esc(I.a || '')}${I.a && I.b ? ' ↔ ' : ''}${esc(I.b || '')}</div>`;
-            const tm = [I.f ? `첫차 <b>${esc(I.f)}</b>` : '', I.l ? `막차 <b>${esc(I.l)}</b>` : '', (I.iv || s.iv) ? `배차 <b>${I.iv || s.iv}분</b>` : ''].filter(Boolean).join(' · ');
+            const tm = [I.f ? `첫차 <b>${esc(I.f)}</b>` : '', I.l ? `막차 <b>${esc(I.l)}</b>` : '', (I.iv || s.iv) ? `배차 <b>${I.iv || s.iv}분</b>${I.ivd ? ` (${I.ivd} 평균)` : ''}` : ''].filter(Boolean).join(' · ');
             if (tm) h += `<div class="tp-sub">${tm}</div>`;
             if (!rec || rec.err) h += `<div class="tp-row">${rec ? '<span class="ta"><i>도착 정보 없음</i></span>' : '<span class="ta"><i>…</i></span>'}</div>`;
             else if (taEnd(rec)) h += '<div class="tp-row"><span class="ta"><b class="end">운행 종료</b></span></div>';
@@ -20227,7 +20249,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-434'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-436'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
