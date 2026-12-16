@@ -3737,7 +3737,7 @@
   // 카드 안 버튼: 🚌 정렬 탭·다른 경로(다시 조회하지 않음, 고른 정렬은 앱을 켜 둔 동안 기억) / 🚌 바로조회 / ✕ / 🗺 카카오 지도에서 보기
   function cClick(C, e) {
     const s = e.target.closest('[data-ksort],[data-kmore]');
-    if (s) { if (C.bus && C.bus.st === 'ok') { if (s.dataset.ksort) C.bus.so = kk.so = s.dataset.ksort; else C.bus.open = !C.bus.open; cPaint(C); } return true; }
+    if (s) { if (C.bus && C.bus.st === 'ok') { if (s.dataset.ksort) { C.bus.so = kk.so = s.dataset.ksort; navKit.busRe(C.bus.paths); } else C.bus.open = !C.bus.open; cPaint(C); } return true; }
     const b = e.target.closest('[data-pcb]'); if (!b) return false;
     const k = b.dataset.pcb;
     if (k === 'x') { if (C === kkC && kkC.ext && kkC.ext === kkC.n && ctx.onExtClose) ctx.onExtClose(); else cHide(C); } // 다른 화면에서 연 카드면 그 화면으로
@@ -3915,13 +3915,15 @@
   function rtFull(on) { rt.full = on; rtPaint(); if (!on) rtDraw(true); }
   function rtMode(m) {
     rt.mode = m; rt.scy = 0; rt.scR = true;
+    if (m === 'bus' && rt.bus && rt.bus.paths && rt.bus.opA !== false && window.navKit) navKit.busRe(rt.bus.paths, 60000); // (1210-427) 다른 탭에 갔다 오면 지금 예상시간으로 순서 다시 (손으로 펼친 카드가 있으면 그대로)
     rtPaint(); rtDraw(true);
     rtLoad(m);
   }
   // (1210-425) 대중교통 걷기 시간을 티맵으로 받으면 보고 있는 카드를 다시 그림 (목록을 내려 보던 자리는 그대로)
-  window.addEventListener('hjwalk', e => { try {
+  //   (1210-427) 예상시간으로 순서를 정했을 때(hjrank)도 · 지도가 보이면 맨 위 경로 선도 다시
+  for (const ev of ['hjwalk', 'hjrank']) window.addEventListener(ev, e => { try {
     const P = e.detail;
-    if (rt.on && !rt.fol && rt.mode === 'bus' && rt.bus && rt.bus.paths === P) { const S = [...rtEl().querySelectorAll('*')].filter(x => x.scrollTop > 0).map(x => [x.className, x.scrollTop]); rtPaint(); for (const [c, t] of S) { const x = [...rtEl().querySelectorAll('*')].find(y => y.className === c); if (x) x.scrollTop = t; } }
+    if (rt.on && !rt.fol && rt.mode === 'bus' && rt.bus && rt.bus.paths === P) { const S = [...rtEl().querySelectorAll('*')].filter(x => x.scrollTop > 0).map(x => [x.className, x.scrollTop]); rtPaint(); for (const [c, t] of S) { const x = [...rtEl().querySelectorAll('*')].find(y => y.className === c); if (x) x.scrollTop = t; } if (ev === 'hjrank' && !rt.full) rtDraw(true); }
     for (const C of [kkC, sbC]) if (C.pl && C.bus && C.bus.paths === P) cPaint(C);
   } catch {} });
   // 그 방법의 경로를 받음 (이미 받았으면 그대로 · 오류였으면 다시)
@@ -4092,7 +4094,7 @@
   function rtClick(e) {
     if (e.target.closest('a, [data-hjlat]')) return false; // 길찾기 앱 · 빙구네비 버튼은 앱이 처리
     const s = e.target.closest('[data-ksort],[data-kmore]');
-    if (s) { const b = rt.bus; if (b && b.st === 'ok') { if (s.dataset.ksort) { b.so = s.dataset.ksort; b.op = null; b.sel = null; } else b.open = !b.open; rtPaint(); if (!rt.full) rtDraw(true); } return true; }
+    if (s) { const b = rt.bus; if (b && b.st === 'ok') { if (s.dataset.ksort) { b.so = s.dataset.ksort; b.op = null; b.sel = null; navKit.busRe(b.paths); } else b.open = !b.open; rtPaint(); if (!rt.full) rtDraw(true); } return true; }
     const bl = e.target.closest('[data-bl]'); // (1210-386) 경로 카드: 펼치기 · 바로안내 시작 · 계속 안내 · 안내 종료
     if (bl) { const b = rt.bus; if (b && b.st === 'ok' && navKit.busAct(bl.dataset.bl, b, +bl.dataset.i, rt.a, rt.b)) { rtPaint(); if (!rt.full) rtDraw(true); } return true; }
     const kr = e.target.closest('[data-pcb="kre"]'); if (kr) { rt.busF = true; rt.bus = null; rtLoad('bus'); return true; } // 🚏 운행 종료 → 경로 다시 찾기

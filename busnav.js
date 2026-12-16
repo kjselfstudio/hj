@@ -118,6 +118,7 @@
     if (!o.ok && (bz || k.hjOn())) { yn(!bz ? `빙구네비 안내를 끝내고 ${o.walk ? '도보' : '대중교통'} 안내를 시작할까요?` : o.walk ? '지금 안내를 끝내고 이 길을 걸어서 안내할까요?' : '지금 안내를 끝내고 이 경로로 바꿀까요?').then(y => { if (y) start(p, a, b, { ...o, ok: 1 }); }); return false; }
     if (k.hjOn()) k.hjEnd();
     if (S) stop(true);
+    const sh = x => x && x.q ? { ...x, q: k.adShort(x.q) } : x; a = sh(a); b = sh(b); // (1210-427) 안내 화면·말에는 시·도·구를 뺀 짧은 주소로
     S = { p, a, b, legs: [], i: 0, ph: 'walk', walk: !!o.walk, sig: o.walk ? '' : k.sig(p), pos: null, v: 0, posT: 0, t0: Date.now(), said: {}, op: new Set(), ban: null, fin: false };
     S.legs = o.walk ? [{ k: 'walk', min: 1, m: 0, from: a, to: { q: b.q, lat: b.lat, lng: b.lng, dest: 1 }, last: true, px: o.px }] : mkLegs(p, a, b);
     if (!S.legs.length) { S = null; return false; }
@@ -425,12 +426,12 @@
     try {
       const r = await kit().bus(a, S.b); if (S !== s0) return; const b = S.b;
       if (r.near) { stop(true); walk(a, b); return; }
-      const p = kit().busSorted(r.paths, 'rec')[0], w = S.pos; stop(true); start(p, a, b); if (S) onPos(w);
+      const p = await kit().busBest(r.paths); if (S !== s0) return; const w = S.pos; stop(true); start(p, a, b); if (S) onPos(w);
     } catch (e) { if (S === s0) { S.rf = false; kit().toast(e.message || '다시 찾지 못했어요'); paint(); } }
   }
   // ---------- 도착정보 ----------
   const first = g => { const s = shows(g); return s[0] || null; };
-  function shows(g) { const k = kit(), rec = k.ta.arr.get(k.taSK(g.s)); if (!rec || rec.err || k.taEnd(rec)) return []; return k.taShow(rec, Date.now() - 20000, rec.iv || g.s.iv || 0).show; }
+  function shows(g) { const k = kit(), rec = k.ta.arr.get(k.taSK(g.s)); if (!rec || rec.err || k.taEnd(rec)) return []; return k.taShow(rec, Date.now() - 20000, g.t === 2 ? 0 : rec.iv || g.s.iv || 0).show; } // (1210-427) 버스는 달리는 차만
   function arrivals(force) {
     U.cd = 30; const g = S.pre && S.ph === 'on' ? S.legs.slice(S.i + 1).find(x => x.k === 'ride') : cur(); S.arrT = Date.now();
     if (!g || g.k !== 'ride' || !kit().taOk(g.s)) return; const s0 = S;
@@ -445,7 +446,7 @@
       if (i < S.i || g.dn) return;
       if (g.k === 'walk') { t += 60000 * (i === S.i && g.left != null && !g.far ? g.left / pace(g) : g.rt && g.rt.st === 'ok' ? g.rt.min : g.min); return; }
       if (i === S.i && S.ph === 'on') { t += 60000 * (g.leftMin || g.min); return; }
-      const rec = k.ta.arr.get(k.taSK(g.s)), L = rec && !rec.err ? k.taShow(rec, t, rec.iv || g.s.iv || 0).show : [], iv = g.s.iv || 0;
+      const rec = k.ta.arr.get(k.taSK(g.s)), L = rec && !rec.err ? k.taShow(rec, t, g.t === 2 ? 0 : rec.iv || g.s.iv || 0).show : [], iv = ((rec && rec.iv) || g.s.iv || 0) * (g.t === 2 && rec && !rec.err ? 2 : 1); // 달리는 버스가 없으면 배차간격 전부 (모르면 절반)
       t = L.length && L[0].t > t ? L[0].t : t + iv * 30000; t += 60000 * k.taRide(g.s);
     });
     return t;
@@ -622,7 +623,7 @@
       else if (!g.in) h = bn(`점선을 따라 ${mTxt(g.off || 0)}`, '걷는 길이 곧 시작돼요', pl);
       else if (g.nx && g.nx.g !== '도착') h = bn(`${mTxt(g.nx.m)} 앞 ${esc(g.nx.g)}`, `${esc(g.to.q)}까지 ${mTxt(g.left)} · ${minTxt(g.left / pace(g))} 남음`, pl);
       else h = bn(`${mTxt(g.left || 0)} 앞 ${g.to.dest ? '도착지' : esc(g.to.q)}`, `${minTxt((g.left || 0) / pace(g))} 남음 · 거의 다 왔어요`, pl);
-    } else if (w === 'wait') { const a = first(g); h = bn(`${esc(nmSay(g))} 타세요`, a ? `${a.t - Date.now() < 60000 ? '곧 도착' : (a.k === 'est' || a.k === 'pos' ? '약 ' : '') + kit().taMin(a.t) + ' 뒤 도착'}${a.left ? ` · ${a.left}${unit(g)} 전` : ''}` : kit().taOk(g.s) ? '도착 정보 받는 중…' : esc(g.board.q), '<button type="button" data-bn="on">탔어요</button>'); }
+    } else if (w === 'wait') { const a = first(g); h = bn(`${esc(nmSay(g))} 타세요`, a ? `${a.t - Date.now() < 60000 ? '곧 도착' : (a.k === 'est' || a.k === 'pos' ? '약 ' : '') + kit().taMin(a.t) + ' 뒤 도착'}${a.left ? ` · ${a.left}${unit(g)} 전` : ''}` : !kit().taOk(g.s) ? esc(g.board.q) : g.t === 2 && (kit().ta.arr.get(kit().taSK(g.s)) || {}).arr ? '지금 오는 버스가 없어요' : '도착 정보 받는 중…', '<button type="button" data-bn="on">탔어요</button>'); }
     else h = bn(`${g.leftN || g.stops.length - 1}개 ${unit(g)} 남음 · ${minTxt(g.leftMin || g.min)}`, `${esc(g.off.q)}에서 내려요${g.est ? (g.sch ? ' · 시간표로 어림' : ' · 시간으로 어림') : ''}`, g.auto && (Date.now() - g.auto < 120000 || (g.t === 1 && (g.nxI || 1) <= 1)) ? NOT : '<button type="button" data-bn="offb">내렸어요</button>');
     B.className = 'bn-ban ' + c; set(B, h);
     rowsPaint(); foot();
@@ -642,7 +643,7 @@
   function arrTxt(g) {
     const k = kit(), s = g.s, rec = k.ta.arr.get(k.taSK(s)); if (!k.taOk(s)) return s.iv ? `<div class="bn-ar"><div class="a1">배차 ${s.iv}분</div></div>` : '';
     if (!rec) return `<div class="bn-ar"><div class="a1"${k.ta.busy.has(k.taSK(s)) ? '>도착 정보 받는 중…' : ' style="font-size:14px;color:var(--muted)">탈 때가 되면 도착 정보를 보여 드려요'}</div></div>`; if (rec.err) return '<div class="bn-ar"><div class="a1">도착 정보를 못 받았어요</div></div>'; if (k.taEnd(rec)) return '<div class="bn-ar"><div class="a1"><b>오늘 운행이 끝났어요</b></div></div>';
-    const L = shows(g), many = s.lanes.length > 1; if (!L.length) return '<div class="bn-ar"><div class="a1">지금 오는 차 정보가 없어요</div></div>';
+    const L = shows(g), many = s.lanes.length > 1; if (!L.length) return `<div class="bn-ar"><div class="a1">${g.t === 2 ? '지금 오는 버스가 없어요' : '지금 오는 차 정보가 없어요'}</div>${g.t === 2 && (rec.iv || s.iv) ? `<div class="a2">배차 약 ${rec.iv || s.iv}분</div>` : ''}</div>`;
     const ab = x => x.k === 'est' || x.k === 'pos' ? '약 ' : '', a = L[0], no = x => many && x.no && g.t === 2 ? `<i>${esc(x.no)}</i> ` : '', soon = a.t - Date.now() < 60000;
     if (g.t === 1) return `<div class="bn-ar"><div class="a1"><i>${clock(a.t)}</i> <b>${soon ? '곧 도착' : ab(a) + k.taMin(a.t)}</b> <span>${a.no ? esc(a.no) + '행' : a.k === 'tt' ? '시간표' : ''}</span></div>${L.length > 1 ? `<div class="a2">다음 ${L.slice(1, 3).map(x => `${clock(x.t)}${x.no ? ' ' + esc(x.no) + '행' : ''}`).join(' · ')}</div>` : ''}</div>`;
     return `<div class="bn-ar"><div class="a1">${no(a)}<b>${soon ? '곧 도착' : ab(a) + k.taMin(a.t) + ' 뒤 도착'}</b> <span>${a.left ? `· ${a.left}정류장 전` : ''}</span></div>${L.slice(1, 3).map((x, i) => `<div class="a2">${i ? '그다음' : '다음'} ${no(x)}${ab(x)}${k.taMin(x.t)}${x.left ? ` · ${x.left}정류장 전` : ''}</div>`).join('')}</div>`; /* (1210-398) 다음 차 · 그다음 차를 한 줄씩 */
@@ -753,7 +754,7 @@
     const d = U.ad, k = kit(), now = Date.now(); if (!d) return; const L = U.as.querySelector('.bn-al'); if (!d.all) { L.innerHTML = `<div class="sn">${esc(d.err || '도착 정보 받는 중…')}</div>`; return; }
     const c = d.g.color, Q = d.R || d.M || []; let h = ''; // (1210-392) 정류장의 모든 버스를 보여 주던 '곧 도착' 줄은 뺌: 탈 버스와 같은 곳에 내리는 버스만
     {
-      const T = Q.map(x => { const a = k.taShow({ arr: x.r.arr }, now - 20000, x.r.iv || 0).show; x.a = a; x.w = a[0] ? Math.max(0, (a[0].t - now) / 60000) : null; x.e = x.w == null ? 1e9 : x.w + x.min; return x; }), mx = Math.max(1, ...T.filter(x => x.w != null).map(x => x.e)), best = Math.min(...T.map(x => x.e));
+      const T = Q.map(x => { const a = k.taShow({ arr: x.r.arr }, now - 20000, 0).show; x.a = a; x.w = a[0] ? Math.max(0, (a[0].t - now) / 60000) : null; x.e = x.w == null ? 1e9 : x.w + x.min; return x; }), mx = Math.max(1, ...T.filter(x => x.w != null).map(x => x.e)), best = Math.min(...T.map(x => x.e));
       const row = x => { const i = Q.indexOf(x), a = x.a[0], ab = a && (a.k === 'est' || a.k === 'pos') ? '약 ' : '', col = k.stColor(x.r.tp), b = x.a[1]; return `<div class="bn-ab" style="--c:${x.mine ? c : col};--ci:${k.inkOn(x.mine ? c : col)}"><div class="t"><button type="button" class="bn-no" data-bn="asno" data-x="${i}" style="background:var(--c);color:var(--ci)!important">${esc(noSay(x.r.no))}</button>${a ? `<b>${x.w < 1 ? '곧 도착' : ab + k.taMin(a.t)}</b><span>${a.left ? a.left + '정류장 전' : ''}</span>` : `<span>${x.r.end ? '운행 종료' : '오는 차 정보 없음'}</span>`}${x.e === best && T.length > 1 && best < 1e8 ? '<em>먼저 내려요</em>' : ''}</div>`
         + (a ? `<div class="bn-br"><i style="width:${(x.w / mx * 62).toFixed(1)}%"></i><u style="width:${(x.min / mx * 62).toFixed(1)}%">${minTxt(x.min)}</u><s>${clock(now + x.e * 60000)} 내림</s></div>` : '') + `<div class="ft"><span>${b ? `다음 ${b.k === 'real' ? '' : '약 '}${k.taMin(b.t)}` : ''}</span>${x.mine ? '' : `<button type="button" data-bn="chg" data-x="${i}">이 버스로 바꾸기</button>`}</div></div>`; };
       const M = T.filter(x => x.mine), O = T.filter(x => !x.mine).sort((x, y) => x.e - y.e); h += M.map(row).join('') || `<div class="sn">${esc(nmSay(d.g))} 도착 정보가 없어요</div>`; h += '<h4>같은 곳에 내리는 다른 버스</h4>' + (!d.R ? '<div class="sn" style="border:0;color:var(--muted)">찾는 중…</div>' : O.length ? O.map(row).join('') : '<div class="sn" style="border:0;color:var(--muted)">없어요</div>');

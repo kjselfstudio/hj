@@ -3404,7 +3404,9 @@
   /* (1210-401) 글은 왼쪽(좁으면 두 줄) · ↻와 그 아래 "3분 전"은 늘 오른쪽 */
   .ta-eta { flex-wrap: wrap; } .ta-eta .ta-t { flex: 1 1 0; min-width: 0; line-height: 1.45; } .ta-eta .ta-t .nw { white-space: nowrap; }
   .ta-eta .ta-rb { flex: none; margin-left: auto; display: flex; flex-direction: column; align-items: center; gap: 1px; } .ta-eta .ta-rb .ta-rf { margin-left: 0; } .ta-eta .ta-rb .ag { font-size: 10.5px; line-height: 1.2; white-space: nowrap; margin: 0; }
-  .bl-hd .r1 .ex { font-size: 15px; font-weight: 800; color: var(--muted); margin-left: -3px; white-space: nowrap; } .bl-hd .r1 .ex:empty { display: none; }
+  /* (1210-427) '예상 52분'을 크고 파랗게 · 받으면 원래 시간은 옆에 작은 회색으로 · 버스 줄은 노선 이름 아랫줄에 타는 곳 → 내리는 곳 */
+  .bl-hd .r1 .tm .ex { color: #1f6feb; color: color-mix(in srgb, #1f6feb 80%, var(--text)); } .bl-hd .r1 .tm .ex:empty { display: none; } .bl-hd .r1 .tm .ex:not(:empty) + .mn { font-size: 15px; font-weight: 800; letter-spacing: 0; color: var(--muted); }
+  .ord-rt li .fw, .bl-card .ord-rt li small.fw { display: block; margin-top: 3px; }
   @keyframes taSpin { to { transform: rotate(360deg); } }
   .ta-eta .ta-re { width: 100%; margin-top: 4px; }
   /* 걷는 줄 오른쪽 [카카오 도보] [네이버 도보]: 둘이면 위아래로 (글 칸이 너무 좁아지지 않게) */
@@ -4076,7 +4078,7 @@
   <p id="navNote" style="margin-top:8px;font-size:12px">네비 오더에 보일 길찾기 앱만 켜 두세요. 누를 때마다 켜고 꺼져요. 묶음마다 하나는 남아야 해요.</p>
   <h3>🐢 긴 배차 버스 기준</h3>
   <div class="seg" id="busIvSeg"><button data-busiv="30">30분</button><button data-busiv="40">40분</button><button data-busiv="50">50분</button><button data-busiv="60">60분</button></div>
-  <p style="margin-top:8px;font-size:12px">대중교통 경로에 이 시간 이상 간격으로 오는 버스가 있으면 추천·최소시간·최소환승·최소걷기 순위에서 빼고 <b>다른 경로</b>를 펼쳤을 때 맨 끝에 보여요. 버스 번호 옆에 <b>배차 70분</b>처럼 붙어요. 같은 구간에 자주 오는 버스도 같이 탈 수 있으면(광주) 빼지 않아요. 경로가 전부 그런 버스면 그대로 보여요.</p>
+  <p style="margin-top:8px;font-size:12px">대중교통 경로에 이 시간 이상 간격으로 오는 버스가 있으면 최소환승·최소걷기 순위에서 빼고 <b>다른 경로</b>를 펼쳤을 때 맨 끝에 보여요. 버스 번호 옆에 <b>배차 70분</b>처럼 붙어요. 같은 구간에 자주 오는 버스도 같이 탈 수 있으면(광주) 빼지 않아요. 경로가 전부 그런 버스면 그대로 보여요. 빙구추천·최소시간은 기다리는 시간까지 넣은 예상시간 순서라서 따로 빼지 않아요.</p>
   <h3>대중교통 바로안내</h3>
   <div class="seg" id="bnGdSeg"><button data-gd="min">최소 안내</button><button data-gd="all">모두 안내</button></div>
   <p style="margin-top:8px;font-size:12px"><b>최소 안내</b>는 내릴 곳 바로 전 정류장(역)을 지나면 한 번만 말해 줘요. 나머지는 화면 글자로만 보여요. <b>모두 안내</b>는 걷는 길, 탈 때, 내릴 때를 모두 말해 줘요.</p>
@@ -4335,7 +4337,7 @@
       <li><b>🛣 로드뷰 길</b>: 로드뷰가 있는 길이 파랗게 보이고, 파란 길을 누르면 그 자리 로드뷰가 열려요.</li>
       <li>장소 카드의 <b>👁 로드뷰</b>: 그 자리 거리 사진을 보여 줘요. 건물 입구나 주차장 진입로를 미리 확인할 때 좋아요.</li>
       <li>대중교통 경로의 <b>🚏 정류장 번호</b>(예: 🚏 02005 👁)를 누르면 그 정류장 로드뷰가 열려요. 길 건너 같은 이름 정류장과 헷갈리지 않게 미리 봐 두세요. 뒤로 가기나 닫기로 닫혀요.</li>
-      <li>대중교통 경로의 <b>🚌 버스 · 🚇 지하철 줄 끝</b>에 그 버스 · 지하철이 <b>지금</b> 그 정류장 · 역에 오는 시간이 한 줄에 하나씩 3줄로 보여요(지금 오는 차 · 다음 · 다다음). 앞 구간 시간을 더하지 않아서 노선 팝업과 같은 숫자예요(경로 전체 도착 시각은 맨 위 🕐에). 초록 글씨는 실시간, 보통 글씨는 시간표, <b>약</b>은 노선 배차간격으로 계산한 거예요. 버스는 서울(서울시) · 경기(경기도) · 광주(광주 버스정보) · 인천(인천 버스정보) · 그 밖(국토부 TAGO) 실시간이고, 광주 · 인천은 다음 · 다다음 차도 실제 버스 위치로 센 정거장 수 + <b>약</b> 시간이 나와요, 지하철은 서울은 실시간 + 시간표, 그 밖은 시간표예요. <b>노선 이름(알약)</b>을 누르면 노선 상세가 떠요: 버스는 기점↔종점 · 첫차·막차·배차 · 도착 3줄 · <b>🚌 탈 곳 앞 6정거장</b>(버스가 지금 어디쯤 오는지, 서울 · 경기 · 광주 · 인천) · 탈 곳부터 내릴 곳까지 정류장, 지하철은 다음 열차 10대 · 첫차·막차 · 지나는 역(내릴 역 · 나가는 출구 · 빠른 환승). 정류장·역 목록은 새로 찾은 경로부터 나와요.</li>
+      <li>대중교통 경로의 <b>🚌 버스 · 🚇 지하철 줄 끝</b>에 그 버스 · 지하철이 <b>지금</b> 그 정류장 · 역에 오는 시간이 한 줄에 하나씩 3줄로 보여요(지금 오는 차 · 다음 · 다다음). 앞 구간 시간을 더하지 않아서 노선 팝업과 같은 숫자예요(경로 전체 도착 시각은 맨 위 🕐에). 초록 글씨는 실시간, 보통 글씨는 시간표, <b>약</b>은 어림한 시간이에요. 버스는 기점을 떠나 지금 달리는 차만 보여요. <b>빙구추천</b>은 가장 빠른 경로와 예상시간이 비슷하면(25%, 많아도 15분) 환승이 적고 덜 걷는 경로를 먼저, <b>최소시간</b>은 예상시간이 짧은 순서예요. 버스는 서울(서울시) · 경기(경기도) · 광주(광주 버스정보) · 인천(인천 버스정보) · 그 밖(국토부 TAGO) 실시간이고, 광주 · 인천은 다음 · 다다음 차도 실제 버스 위치로 센 정거장 수 + <b>약</b> 시간이 나와요, 지하철은 서울은 실시간 + 시간표, 그 밖은 시간표예요. <b>노선 이름(알약)</b>을 누르면 노선 상세가 떠요: 버스는 기점↔종점 · 첫차·막차·배차 · 도착 3줄 · <b>🚌 탈 곳 앞 6정거장</b>(버스가 지금 어디쯤 오는지, 서울 · 경기 · 광주 · 인천) · 탈 곳부터 내릴 곳까지 정류장, 지하철은 다음 열차 10대 · 첫차·막차 · 지나는 역(내릴 역 · 나가는 출구 · 빠른 환승). 정류장·역 목록은 새로 찾은 경로부터 나와요.</li>
       <li>경로 위 <b>🕐 지금 출발하면 몇 시 도착</b>은 걷는 시간 + 기다리는 시간(도착정보) + 타는 시간(버스는 카카오 지금 막힘)으로 계산해요. 화면에 보이는 경로만 5분 동안 30초마다 새로 받고, 그 뒤는 <b>↻</b>로 새로 받아요. ↻는 ODsay 조회 횟수를 쓰지 않아요.</li>
       <li>탈 버스가 <b>운행 종료</b>이거나 지하철 막차가 지났으면 <b>🔀 경로 다시 찾기</b>가 나와요. 누를 때만 ODsay 1번을 써요.</li>
       <li><b>도구</b>: 📡 반경(내 위치에서 몇 km 원), 📏 거리(두 곳 사이 직선거리), 🚇 지하철 노선.</li>
@@ -4427,8 +4429,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-426" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-427" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-426" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-427" charset="utf-8" defer></script>
 </body>
 </html>
