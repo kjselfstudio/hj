@@ -464,7 +464,8 @@
   .osh-rt .rt-sw { width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--text); display: grid; place-items: center; cursor: pointer; }
   .osh-rt .rt-go { grid-column: 1 / -1; height: 42px; border: 0; border-radius: 12px; background: #1f6feb; color: #fff; font-family: inherit; font-size: 15px; font-weight: 900; cursor: pointer; }
   .osh-rt .rt-sw:active, .osh-rt .rt-go:active { transform: scale(.97); }
-.osh-rt .rt-go { height: 48px; font-size: 16.5px; } .osh-rt .rt-go.pl { animation: rtGoPl .7s ease-in-out 3; } @keyframes rtGoPl { 50% { box-shadow: 0 0 0 6px rgba(31,111,235,.3); } } /* (1210-425) 둘 다 골랐을 때 눈에 띄게 */
+  .osh-rt .rt-g3 { grid-column: 1 / -1; display: flex; gap: 7px; } .osh-rt .rt-g3 .rt-go { flex: 1 1 0; min-width: 0; padding: 0 4px; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; } .osh-rt .rt-g3 svg { flex: none; } /* (1210-428) 자동차 · 대중교통 · 도보 */
+  .osh-rt .rt-go { height: 48px; font-size: 16px; } .osh-rt .rt-go.pl { animation: rtGoPl .7s ease-in-out 3; } @keyframes rtGoPl { 50% { box-shadow: 0 0 0 6px rgba(31,111,235,.3); } } /* (1210-425) 둘 다 골랐을 때 눈에 띄게 */
 .osh-oah { display: flex; align-items: center; gap: 8px; padding: 12px 14px 4px; } .osh-oah b { flex: 1; font-size: 16px; font-weight: 900; } .osh-oah button { min-width: 64px; height: 38px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel2); color: var(--text); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
 .osh-oa { min-height: 54px; } .osh-oa i, .oa-da i { flex: none; font-style: normal; font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 7px; color: #fff; background: #12a150; } .osh-oa i.to, .oa-da i.to { background: #e5484d; } .osh-oa .t b { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.35; font-size: 15.5px; }
 .ask-card.oa-dt { max-width: 400px; max-height: 84vh; overflow-y: auto; padding: 12px 16px 14px; text-align: left; } .oa-dh { display: flex; align-items: center; gap: 8px; } .oa-dh b { flex: 1; min-width: 0; font-size: 17px; font-weight: 900; overflow-wrap: anywhere; } .oa-dh button { flex: none; width: 44px; height: 44px; margin-right: -8px; border: 0; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
@@ -3355,7 +3356,7 @@
   .tp-tt { display: flex; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); } .tp-tt > b { flex: none; width: 40px; font-size: 15px; } .tp-tt span { display: flex; flex-wrap: wrap; gap: 4px 10px; } .tp-tt i { font-style: normal; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 22px; text-align: center; } .tp-tt i.p { opacity: .4; } .tp-tt i.n { background: var(--c); color: #fff; border-radius: 7px; padding: 0 5px; font-weight: 900; } .tp-tt.on-st { background: color-mix(in srgb, var(--c) 12%, transparent); }
   /* (1210-386) 길찾기 전체 화면: 헤더 위까지 덮음 · 경로 카드 */
   html.rtFull #main { z-index: 12; } html.rtFull #map { z-index: 12; }
-  .bl-l0 { margin: 8px 2px 0; font-size: 13px; font-weight: 800; color: var(--muted); }
+  .bl-l0 { margin: 8px 2px 0; font-size: 13px; font-weight: 800; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 8px; } /* (1210-428) 오른쪽 끝 ↻ */
   .bl-card { margin-top: 12px; border: 2px solid var(--line); border-radius: 18px; background: var(--panel); overflow: hidden; box-shadow: 0 2px 8px rgba(20,40,70,.09); } .bl-card.go { border-color: #1f6feb; box-shadow: 0 0 0 3px rgba(31,111,235,.18); }
   .bl-card .bl-hd { display: block; width: 100%; padding: 13px 14px 11px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; } .bl-hd > span { display: flex; align-items: center; }
   .bl-hd .r1 { gap: 8px; } .bl-hd .r1 .no { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #1b1f24; color: #fff; font-style: normal; font-size: 14px; font-weight: 900; } .bl-hd .r1 b { font-size: 24px; font-weight: 900; letter-spacing: -.5px; } .bl-hd .r1 em { padding: 3px 9px; border-radius: 9px; background: #ff6a00; color: #fff; font-style: normal; font-size: 13px; font-weight: 900; } .bl-hd .r1 em.g { background: #1f6feb; } .bl-hd .cv { width: 24px; height: 24px; margin-left: auto; color: var(--muted); transition: transform .2s; } .bl-card.op .cv { transform: rotate(180deg); }
@@ -4379,7 +4380,7 @@
       <li>🧭 네비 검색 창의 내 주변 <b>⚡ 충전소</b>: 지도 메뉴의 충전소(서울·인천·수원·광주 도심 급속 · 휴게소 충전소)를 카카오 지도에 가까운 순으로 핀을 찍어요 (⚡ 사용 가능/전체 또는 대수). 핀을 누르면 지도와 같은 <b>충전소 카드</b>(충전기 상태 · ☆ 즐겨찾기)가 떠요. 그 밖의 지역은 자료가 없어서 안 나와요.</li>
       <li>🧭 네비에서 내 주변을 누르면 <b>간략 지도를 거치지 않고</b> 바로 카카오 지도로 열려요.</li>
       <li>🧭 네비 검색 · 🗺 지도 검색 모두 내 주변 줄이 🚻 · 🏪 · 💊 · <b>⚡ 충전소</b>이고, 그 아래 <b>🗺 카카오 지도 열기</b>를 누르면 핀 없이 내 위치로 카카오 지도가 바로 열려요 (네비 검색에서는 위 메뉴 네비 그대로 · 길 안내 중이나 이미 카카오 지도를 보고 있을 때(위 메뉴 지도)는 안 보여요).</li>
-      <li>🧭 <b>길찾기</b>: 지도 검색 창의 검색바 아래 <b>출발지 · 도착지</b> 칸을 누르고 위 검색바로 찾아 고르세요 (📍 내 위치도 고를 수 있어요 · ⇅로 서로 바꾸기). <b>오더에서 가져오기</b>를 누르면 오더알림에 온 주소를 바로 넣을 수 있어요. 둘 다 고르고 <b>길찾기</b>를 누르면 카카오 지도 위에 <b>자동차 · 대중교통 · 도보</b>가 나와요. 자동차는 추천·최단시간·최단거리(카카오)와 TMAP·네이버(이미 있는 칸과 같은 길이면 그 칸에 그림을 같이) 중 3개, <b>더 보기</b>로 무료도로·TMAP 최소시간·네이버 빠른길, 대중교통은 오더와 같은 바로조회(누르지 않아도 바로), 도보는 TMAP 보행자 길(추천·큰길 우선·최단·계단 없이 · 횡단보도·육교·계단 그림)과 <b>지도로 따라가기</b>(스카이뷰 · 경로선 · 내 위치 · 남은 거리 · 다음 안내)예요. TMAP이 안 되는 날(하루 한도)은 도보 길이 안 나와요.</li>
+      <li>🧭 <b>길찾기</b>: 지도 검색 창의 검색바 아래 <b>출발지 · 도착지</b> 칸을 누르고 위 검색바로 찾아 고르세요 (📍 내 위치도 고를 수 있어요 · ⇅로 서로 바꾸기). <b>오더에서 가져오기</b>를 누르면 오더알림에 온 주소를 바로 넣을 수 있어요. 둘 다 고르고 <b>자동차 · 대중교통 · 도보</b> 중 하나를 누르면 그 길찾기 화면이 바로 나와요. 자동차는 추천·최단시간·최단거리(카카오)와 TMAP·네이버(이미 있는 칸과 같은 길이면 그 칸에 그림을 같이) 중 3개, <b>더 보기</b>로 무료도로·TMAP 최소시간·네이버 빠른길, 대중교통은 오더와 같은 바로조회(누르지 않아도 바로), 도보는 TMAP 보행자 길(추천·큰길 우선·최단·계단 없이 · 횡단보도·육교·계단 그림)과 <b>지도로 따라가기</b>(스카이뷰 · 경로선 · 내 위치 · 남은 거리 · 다음 안내)예요. TMAP이 안 되는 날(하루 한도)은 도보 길이 안 나와요.</li>
       <li>🗺 <b>빙구네비 TMAP · 네이버 추천</b>: 경로 고르기에 카카오 경로들과 함께 <b>TMAP 추천</b>과 <b>네이버 추천</b>도 나와요. 이미 있는 경로와 같은 길이면 그 카드에 카카오·TMAP·네이버 그림이 같이 붙어요. TMAP·네이버 추천을 고르면 다시 찾기·5분마다 새로 받기도 그것으로 해요(안 되면 카카오). 네이버 경로는 톨게이트 통행료도 같이 와요. 네이버는 한 달 무료 건수를 넘지 않게 한 달 50,000건이 되면 그 달은 쉬어요. 안내 중 <b>더 빠른 길</b>은 카카오와 TMAP의 시간 계산이 달라서, 출처가 다른 길끼리는 둘 다 카카오 시간으로 다시 계산해 실제로 빠를 때만 물어봐요. 경유지가 있으면 TMAP은 안 써요.</li>
       <li>네비 지도 오른쪽 아래 출처 줄(OpenFreeMap © …)은 펼쳐져 있으면 저절로 ⓘ로 접혀요. ⓘ를 눌러 펼치면 5초 뒤에 다시 접혀요.</li>
       <li>같은 단속카메라·보호구역은 5분 안에 다시 말하지 않아요 (안전운전에서 경로 안내로 넘어갈 때, 안내를 다시 시작할 때도 한 번만).</li>
@@ -4429,8 +4430,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-427" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-428" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-427" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-428" charset="utf-8" defer></script>
 </body>
 </html>

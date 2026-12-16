@@ -617,6 +617,8 @@
   .mv-pc.sb > b small { font-size: 12px; font-weight: 700; color: var(--mv-muted); margin-left: 4px; }
   .ord-a.cp { font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; color: var(--mv-text); }
   .mv-pc.sb .bus.snd { width: calc(100% + 40px); background: #fee500; border-color: #f0d800; color: #3c1e1e; }
+.mv-kk .kk-pc .pc-go .ord-as.mcp { margin-right: 0; }
+.mv-kk .kk-pc .pc-go .bus.snd { width: 100%; height: 40px; margin-top: 8px; background: #fee500; border-color: #f0d800; color: #3c1e1e; }
   .mv-kk .mv-zoom { z-index: 5; background: rgba(255,255,255,.95); border-color: rgba(0,0,0,.12); }
   .mv-kk .mv-zoom button { color: #1b1f24; }
   .mv-kk .mv-zoom button[data-k="me"] { font-size: 18px; color: #2f7bff; }
@@ -3458,8 +3460,8 @@
   const cPl = p => ({ q: p.q, lat: +p.lat, lng: +p.lng, ad: p.ad || (p.addr && !/^지번 /.test(p.addr) ? p.addr : ''), cat: p.cat || '', tel: p.tel || '', url: p.url || '', kid: p.kid || '', cats: p.cats || '', road: p.road || '', jib: p.jib || '', sw: !!p.sw, wc: p.wc || null, ph: p.ph || null });
   // 새 장소: 받아 둔 🚌이 있으면 바로, 🚗 시간 계산, 상세가 모자라면 카카오에서 채움
   // (2026-12-10) 카드를 열 때 경로를 부르지 않음: 가는 길은 [경로 안내] → 길찾기 화면에서
-  function cSet(C, pl) {
-    const n = ++C.n; C.pl = pl; C.car = null; C.bus = null;
+  function cSet(C, pl, mc) {
+    const n = ++C.n; C.pl = pl; C.car = null; C.bus = null; if (C === kkC) C.me = mc || null; // mc: 카카오 지도 위의 내 위치 카드 (1210-428)
     cPaint(C); cDetail(C, n);
     return n;
   }
@@ -3485,9 +3487,9 @@
     kk.follow = false;
     kk.map.setCenter(ll);
     if (kk.map.getLevel() !== KK_PLACE_L) kk.map.setLevel(KK_PLACE_L, { animate: true });
-    if (p.me) { kkPcHide(); return; } // 내 위치 카드의 🗺 상세지도보기: 파란 점 자리로만 (카드 없이)
-    const pl = cPl(p); kkPin(pl);
-    const n = cSet(kkC, pl);
+    if (p.me && !p.mc) { kkPcHide(); return; } // 내 위치 카드의 🗺 상세지도보기: 파란 점 자리로만 (카드 없이)
+    const pl = cPl(p); if (p.mc) { if (kk.pin) kk.pin.setMap(null); } else kkPin(pl); // 내 위치는 파란 점이 있어서 핀 없이
+    const n = cSet(kkC, pl, p.mc);
     kkC.ext = p.ext ? n : 0; // (2026-12-10) 다른 화면(오더 주소 핀 등)에서 연 카드: ✕·뒤로 가기 → 그 화면으로
     // 장소가 아래 카드에 가리지 않게: 위쪽 바와 카드 사이 가운데로
     setTimeout(() => {
@@ -3694,14 +3696,15 @@
     const sb = C === sbC;
     if (sb && !(pcEl && pcEl.classList.contains('sb'))) return; // 그 자리를 다른 카드(📍 내 장소)가 씀
     const pc = sb ? pcEl : kk.el.querySelector('.kk-pc'), nk = window.navKit, fm = nk ? nk.fmtMin : m => Math.round(m) + '분';
-    if (sb && C.me) { // 🔵 내 위치 카드
+    if (C.me) { // 🔵 내 위치 카드 (1210-428: 카카오 지도 위에서도)
       const m = C.me, xy = `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
       const wait = !p.road && !p.jib ? `<span class="ad">${p.noad ? '⚠ 주소를 찾지 못했어요' : '주소 찾는 중…'}</span>` : '';
-      pc.innerHTML = `<b>🔵 내 위치 <small>${hm(m.t)} · 정확도 ${accTxt(m.acc)}</small></b>${wait}${kkInfo(p, null, true)}`
+      pc.innerHTML = `<b>🔵 내 위치 <small>${hm(m.t)} · 정확도 ${accTxt(m.acc)}</small></b>${wait}${kkInfo(p, null, false)}`
         + `<div class="pc-go"><div class="pc-gh">🔵 내 위치 정보</div>${m.road ? `<div class="ln">🛣 ${escH(m.road)}</div>` : ''}<span class="ad">좌표 ${xy}</span>`
-        + `<div class="ord-as kd"><button type="button" class="ord-a cp" data-pcb="cpa">📋 주소 복사</button><button type="button" class="ord-a cp" data-pcb="cpx">📋 좌표 복사</button></div>`
-        + `${ctx.onSendMe ? '<button class="bus snd" data-pcb="snd">📤 위치 보내기 (카톡)</button>' : ''}</div><button class="sb-x" data-pcb="x" aria-label="닫기">✕</button>`;
+        + `<div class="ord-as kd mcp"><button type="button" class="ord-a cp" data-pcb="cpa">📋 주소 복사</button><button type="button" class="ord-a cp" data-pcb="cpx">📋 좌표 복사</button></div>`
+        + `${ctx.onSendMe ? '<button class="bus snd" data-pcb="snd">📤 위치 보내기 (카톡)</button>' : ''}</div><button class="${sb ? 'sb-x' : 'x'}" data-pcb="x" aria-label="닫기">✕</button>`;
       pc.classList.remove('big'); pc.hidden = false;
+      if (!sb) { kk.el.style.setProperty('--kkpc', pc.offsetHeight + 'px'); kk.el.classList.add('pcon'); }
       return;
     }
     const a = kkFrom();
@@ -5538,7 +5541,7 @@
     // 🔍 검색 창의 '내 주변' 🚻 화장실 · 🏪 편의점 · 💊 약국: 내 위치로 카카오 지도를 열고 그 분류를 가까운 순으로
     //   🎤로 지도 탭을 막 열었을 때는 지도 크기(W)가 아직 0이거나 카카오 지도가 열리는 중일 수 있어서,
     //   카카오 지도가 실제로 열릴 때까지 8초 동안 다시 시도 (전에는 한 번에 안 되면 간략 지도에 그대로 머묾)
-    near(code) {
+    near(code, card) { // card: 내 위치 카드도 같이 (지도 검색의 [내 위치])
       if (!built) return;
       const t0 = Date.now(), more = () => mapShown && Date.now() - t0 < 8000;
       let fails = 0;
@@ -5547,7 +5550,7 @@
       const run = () => { if (kk.on && kk.map) { if (!code) kkNearClear(); else if (code.startsWith('Q:')) kkFind(code.slice(2)); else kkNear(code, true); } };
       const open = () => {
         if (!me || !mapShown) return;
-        const p = { q: '내 위치', lat: me.lat, lng: me.lng, me: true };
+        const p = { q: '내 위치', lat: me.lat, lng: me.lng, me: true, mc: card ? { t: me.t || Date.now(), acc: me.acc || 0, road: ctx.meRoad ? ctx.meRoad({ ...me }) : '' } : null };
         if (kk.on && kk.map) { kkPlace(p); setTimeout(run, 350); return; }
         if (!W || kk.busy) { if (more()) setTimeout(open, 250); else kkPreOff(); return; }
         kkOpen(W / 2, H / 2, p).then(() => {
