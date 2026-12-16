@@ -19969,7 +19969,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-425'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-426'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -23045,7 +23045,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // 주소만: '매월동 78-3 몰던카' → '매월동 78-3' · '테헤란로 123 3층 ○○' → '테헤란로 123' (시·도는 짧게). 번지가 없으면 동·건물 이름까지, '서울 강남'처럼 짧은 것은 ''
   function oaPure(s) {
     if (!s) return ''; const h = oaSplit(s), r = h ? h.rest : oaTrim(s), pre = h ? h.sd + ' ' : '';
-    const R = r.match(/^(.*?[가-힣0-9]+(?:로|길)\s*(?:지하\s*)?\d+(?:-\d+)?)(?!\d|-\d|번(?!지)|\s*(?:길|층|호)|[가-힣]길|가)/), J = r.match(/^(.*?[가-힣]+\d*(?:동|리|가)\s*(?:산\s*)?\d+(?:-\d+)?)(?!\d|-\d|\s*(?:호|층|동|단지|차|블))/);
+    const R = r.match(/^(.*?[가-힣0-9]+(?:로|길)\s*(?:지하\s*)?\d+(?:-\d+)?)(?!\d|-\d|번(?!지)|\s*(?:길|층|호)|[가-힣]길|가)/), J = r.match(/^(.*?[가-힣]+\d*(?:동|리|가)\s*(?:산\s*)?\d+(?:-\d+)?)(?!\d|-\d|번(?!지)|\s*(?:길|호|층|동|단지|차|블))/); // (1210-426) '매월동 63번길 25'를 '매월동 63'에서 자르지 않게
     const g = R && J ? (R[1].length <= J[1].length ? R[1] : J[1]) : R ? R[1] : J ? J[1] : ''; if (g) return pre + g;
     const q = (pre + r).split(/[,，(（]/)[0].replace(/\s+[\dA-Za-z]+(동|호|층).*$/, '').trim(); return q.split(' ').length >= 3 && /[가-힣]\d*(동|리|읍|면|로|길|가)(\s|$)/.test(q) ? q : '';
   }
