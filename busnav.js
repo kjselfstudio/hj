@@ -145,7 +145,7 @@
   }
   function stop(quiet) {
     if (!S) return;
-    gpsOff(); S = null; clearInterval(U.tm); // (1210-413) gpsOff가 S.w를 보고 끄므로 먼저 U.tm = 0; lset('bn.res', null); asClose(); wake();
+    gpsOff(); S = null; clearInterval(U.tm); U.tm = 0; lset('bn.res', null); asClose(); wake(); // (1210-413) gpsOff가 S.w를 보고 끄므로 먼저 · (1210-430) 이 설명이 줄 가운데 있어 뒤가 실행되지 않던 것 고침: 끝낸 안내가 다시 열면 또 나오고, 두 번째 안내부터 1초 시계가 안 돌았음
     if (window.navKit && !quiet) navKit.say('', true);
     if (app()) app().bn({ on: false });
     band(); if (!quiet) { hide(); relist(true); }
@@ -250,7 +250,7 @@
     else alertBig('도착했어요 · 내리세요', `${nmSay(n)} 환승`, `${at0}${dr} 내려서 ${rideTx(n)}`, 2);
   }
   function fin(pre) {
-    S.fin = true; S.ph = 'fin'; S.ban = null; S.i = S.legs.length - 1; S.legs.forEach(g => { g.dn = true; });
+    S.fin = true; lset('bn.res', null); S.ph = 'fin'; S.ban = null; S.i = S.legs.length - 1; S.legs.forEach(g => { g.dn = true; });
     alertBig('도착했어요', S.b.q, pre ? `${pre} 안내를 마칠게요` : `목적지 ${S.b.q}에 도착했어요. 안내를 마칠게요`, 1); lset('bn.res', null);
     gpsOff(); if (app()) app().bn({ on: false });
     paint(); band(); relist(true); if (U.map && U.shown) drawMap(); else rotSync();

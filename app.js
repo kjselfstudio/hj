@@ -9111,9 +9111,9 @@
     const at = (s, end) => { const e = s.t === 1 ? (end ? s.en && s.enP : s.ex && s.exP) : null, x = e ? e.x : end ? s.qx : s.x, y = e ? e.y : end ? s.qy : s.y; return x && y ? { lat: +y, lng: +x } : null; }, O = [];
     p.steps.forEach((s, j) => {
       if (s.t !== 3) return; const v = p.steps[j - 1], n = p.steps[j + 1]; if (v && n && v.t === 1 && n.t === 1 && v.to === n.from) return;
-      const f = v ? at(v, 1) : a, t = n ? at(n) : b; if (f && t) O.push({ s, f, t });
+      const f = v ? at(v, 1) : a, t = n ? at(n) : b; if (f && t) O.push({ s, f, t, x: v && n && v.t === 2 && n.t === 2 && v.qsid && n.sid && v.qsid !== n.sid ? 1 : 0 });
     });
-    return O;
+    return O; // x: 버스에서 다른 정류장의 버스로 갈아탐
   }
   function wkSet(p, a, b, M) {
     let ch = false;
@@ -9137,7 +9137,7 @@
     const M = store.get(WK_LS, {}, isObj), need = new Map();
     for (const p of paths) {
       wkSet(p, a, b, M);
-      for (const { f, t } of wkLegs(p, a, b)) { const k = wkKey(f, t), v = M[k], km = kmBetween(+f.lat, +f.lng, +t.lat, +t.lng); if (v && Date.now() - v[2] < 90 * 86400000 || km < 0.03 || km > 5) continue; need.set(k, [f, t]); }
+      for (const { f, t, x } of wkLegs(p, a, b)) { const k = wkKey(f, t), v = M[k], km = kmBetween(+f.lat, +f.lng, +t.lat, +t.lng); if (v && Date.now() - v[2] < 90 * 86400000 || km < (x ? 0.005 : 0.03) || km > 5) continue; /* (1210-430) 길 건너 정류장으로 갈아탈 때는 직선 27m라도 건널목으로 돌아가 200m가 넘음 (카드 1분 · 바로안내 3분이던 것) */ need.set(k, [f, t]); }
     }
     if (!need.size || !tmOk('walk')) return;
     const Q = [...need], got = {}, one = async () => { while (Q.length) { const [k, [f, t]] = Q.shift(); let w = wkRun.get(k); if (!w) { w = wkAsk(k, f, t).finally(() => wkRun.delete(k)); wkRun.set(k, w); } const v = await w; if (v) got[k] = v; } };
@@ -17445,15 +17445,16 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const now = Date.now(), at = []; let t = now, est = false, got = 0, end = false, first = true;
     p.steps.forEach((s, j) => {
       if (s.t === 3 || !(s.t === 1 || s.t === 2)) { t += s.min * 60000; if (s.t !== 3) est = true; return; }
-      const rec = ta.arr.get(taSK(s)), reach = t, iv = (rec && rec.iv) || s.iv || 0;
+      const rec = ta.arr.get(taSK(s)), reach = t, iv = (rec && rec.iv) || s.iv || 0, w0 = p.steps[j - 1];
+      const ok = s.t === 2 ? reach + Math.max(1, w0 && w0.t === 3 ? w0.min * 0.1 : 0) * 60000 : reach - 20000; // (1210-430) 버스는 걷는 시간의 10%(적어도 1분) 여유가 있어야 탈 수 있는 차로 (닿자마자 떠나는 차를 믿고 1등이 되던 것)
       let dep = null, k = 'est';
       if (rec && !rec.err) {
         got++; if (taEnd(rec)) end = true;
-        const L = taList(rec), c = L.find(a => a.t >= reach - 20000);
+        const L = taList(rec), c = L.find(a => a.t >= ok);
         if (c) { dep = c.t; k = c.k; }
-        else if (iv && (L.length || rec.anc)) { let x = L.length ? L[L.length - 1].t : rec.anc; while (x < reach - 20000) x += iv * 60000; dep = x; }
+        else if (iv && (L.length || rec.anc)) { let x = L.length ? L[L.length - 1].t : rec.anc; while (x < ok) x += iv * 60000; dep = x; }
       }
-      if (dep == null) dep = reach + (s.t === 2 && rec && !rec.err ? iv : iv / 2) * 60000; // (1210-427) 달리는 버스가 하나도 없으면 배차간격을 다 기다리는 것으로 (아직 모를 때는 절반)
+      if (dep == null) dep = reach + (s.t === 2 && rec && !rec.err ? iv : (iv || (rec && rec.err ? 20 : 0)) / 2) * 60000; // (1210-427) 달리는 버스가 하나도 없으면 배차간격을 다 기다리는 것으로 (아직 모를 때는 절반)
       if (k === 'est') est = true;
       at[j] = { reach, dep, k, first }; first = false;
       t = dep + (s.t === 2 ? taRide(s) : s.min) * 60000;
@@ -17575,14 +17576,14 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   }
   async function taFetch0(s, force) {
     const k = taSK(s), o = ta.arr.get(k), now = Date.now();
-    const fresh = o && now - o.at < (o.err ? 60000 : TA_POLL - 3000);
+    const fresh = o && now - Math.max(o.at, o.rt || 0) < (o.err ? 60000 : TA_POLL - 3000);
     if (fresh && !force) return;
     ta.busy.add(k);
     try {
       const jobs = [];
       if (!fresh || force) jobs.push((s.t === 2 ? (taSeoulBus(s) ? taSeoulBusGet(s) : taTagoBusGet(s)) : taSubGet(s))
         // anc: 마지막으로 본 차 시각 (지금 오는 차가 없다고 나와도 배차간격 '약'을 그 차에서 이어 셈)
-        .then(async v => { if (s.t === 2) { const iv = await taRouteIv(s, v).catch(() => 0); if (iv) v.iv = iv; } const ts = [...(v.arr || []), ...((o && o.arr) || [])].map(a => a.t); ta.arr.set(k, { ...v, anc: ts.length ? Math.max(...ts) : (o && o.anc) || 0, at: Date.now() }); }, e => ta.arr.set(k, { err: e.message || 'x', at: Date.now() })));
+        .then(async v => { if (s.t === 2) { const iv = await taRouteIv(s, v).catch(() => 0); if (iv) v.iv = iv; } const ts = [...(v.arr || []), ...((o && o.arr) || [])].map(a => a.t); ta.arr.set(k, { ...v, anc: ts.length ? Math.max(...ts) : (o && o.anc) || 0, at: Date.now() }); }, e => { if (o && !o.err && Date.now() - o.at < 180000) o.rt = Date.now(); else ta.arr.set(k, { err: e.message || 'x', at: Date.now() }); })); // (1210-430) 서버가 잠깐 답이 없으면 3분까지는 앞서 받은 도착시간 그대로 (예상시간이 비고 순서가 흔들리던 것)
       await Promise.all(jobs);
     } finally { ta.busy.delete(k); ta.run.delete(k); taPaintSoon(); }
   }
@@ -17623,7 +17624,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       if (now - ta.live.get(rk) > TA_LIVE) continue;
       for (const s of p.steps) if (taOk(s)) jobs.push(taFetch(s));
     }
-    taPaint(); if (jobs.length) { await Promise.allSettled(jobs); taPaint(); }
+    taPaint(); if (jobs.length) { await Promise.allSettled(jobs); taPaint(); bRkAuto(); }
   }
   const TA_ANY = '.ord-rt[data-rk], .bl-card[data-crk]';
   let taKickT = 0;
@@ -18511,12 +18512,23 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   //   정하기 전에 카드를 손으로 펼치면(bRkHold) 그 순서 그대로 둠. 다 정하면 'hjrank' 소식 → 화면이 다시 그림
   const bRk = new WeakMap(), wkP = new WeakMap(); // 경로 목록 → { st: 'wait'|'done', m: 경로마다 { m 분, end }, at, pr } · 경로 목록 → 티맵 걷기 받는 중
   const bEst = p => { if (!p.steps.some(taOk)) return { m: p.min, end: false }; const e = taEta(p); return { m: Math.max(0, (e.t - Date.now()) / 60000), end: !!e.end }; };
-  const bRkHold = ps => { const x = bRk.get(ps); if (x && x.st === 'wait') x.st = 'done'; };
+  const bRkHold = ps => { const x = bRk.get(ps); if (x) { x.hold = 1; if (x.st === 'wait') x.st = 'done'; } };
+  // (1210-430) 위 3개 중 버스를 놓치게 된 것이 있어(5분 넘게 늦어짐) 위쪽 순서가 달라지면 저절로 다시 정함 · 카드를 손으로 펼쳤거나(hold) 안내 중이거나 방금 화면을 만졌으면 그대로
+  let blTch = 0; addEventListener('pointerdown', () => { blTch = Date.now(); }, true);
+  function bRkAuto() {
+    if (Date.now() - blTch < 4000 || window.BusNav && BusNav.on()) return;
+    for (const b of $$('[data-blrf]')) {
+      if (!b.offsetParent || hjCovers() && !hj.el.contains(b)) continue;
+      const ps = blRf.get(b.dataset.blrf), x = ps && bRk.get(ps); if (!x || x.st !== 'done' || x.hold || Date.now() - x.at < 20000) continue;
+      const top = busSorted(ps, 'rec').slice(0, 3); if (top.some(p => p.steps.some(s => taOk(s) && (ta.arr.get(taSK(s)) || {}).err)) || !top.some(p => x.m.get(p) && taReady(p) && bEst(p).m - x.m.get(p).m >= 5)) continue;
+      const E = new Map(ps.map(p => [p, bEst(p)])), now = busRec(ps.filter(p => !p.hid), p => E.get(p)); if (top.some((p, i) => now[i] !== p)) bRkGo(ps, 1);
+    }
+  }
   function bRkGo(ps, re, fs) { // re: 1 = 다시 · 1보다 크면 정한 지 그만큼(ms) 지났을 때만 다시 · fs: 도착정보·버스 시간을 모두 새로 받아서 (1210-428 ↻)
     const x0 = bRk.get(ps); if (x0 && (!re || x0.st === 'wait' || Date.now() - x0.at < re && re > 1)) return x0;
     if (!gjC.has(ps)) for (let i = ps.length; i--;) if (ps[i].add) ps.splice(i, 1); // 저장에 섞여 들어온 예전 [실시간 추가]
     const snap = () => new Map(ps.map(p => [p, bEst(p)])), S = [...new Map(ps.filter(p => !p.add).flatMap(p => p.steps).filter(taOk).map(s => [s.t === 2 ? taCK(s) : taSK(s), s])).values()];
-    const x = { st: 'wait', m: x0 ? x0.m : snap(), at: Date.now(), pr: null }; bRk.set(ps, x);
+    const x = { st: 'wait', m: x0 ? x0.m : snap(), at: Date.now(), pr: null, hold: fs && x0 ? x0.hold : 0 }; bRk.set(ps, x);
     const fin = tell => { if (x.st !== 'wait') return; x.st = 'done'; x.m = snap(); try { gjPick(ps, x.m); } catch {} x.at = Date.now(); if (tell) window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); };
     const fr = s => { const k = taSK(s), r = ta.arr.get(k); return r && Date.now() - r.at < TA_POLL && (!(s.t === 2 && s.qx) || ta.car.has(taCK(s))); };
     const gj = gjCan(ps); if (!fs && S.every(fr) && !wkP.has(ps) && !(gj && !(gjC.has(ps) && gjC.get(ps).every(p => p.steps.filter(taOk).every(fr))))) { fin(0); return x; }
@@ -20179,7 +20191,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-429'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-430'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
