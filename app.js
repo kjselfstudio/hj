@@ -13784,8 +13784,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       // 🔀 연속 출구: 1km 뒤 안에 또 갈라짐·회전이 있으면 "이어서 ↖ 370m 뒤" (지금 안내 2km 안에서)
       const g2 = g && r.gs[r.gs.indexOf(g) + 1], gap = g2 ? g2.s - g.s : Infinity;
       const thenOn = !!(g2 && m <= 2000 && gap < 1000 && g2.type !== 101 && HJ_TURN.test(hjIc(g2.type)));
-      const tagOn = !!cg || (!!side && m >= 400), both = thenOn && tagOn; // (1210-291) 띠가 둘이면 짧게 ('분홍색' · '이어서 ↗ 280m'): 한 줄에 들어가게
-      const tag = cg ? `<i class="hj-cgl" style="--c:${CGL_CSS[cg]}">${CGL_NM[cg]}${both ? '' : ' 유도선'}</i>` : side && m >= 400 ? `<i class="hj-lane">${side === 'L' ? '↖ 왼쪽' : '오른쪽 ↗'}${both ? '' : ' 차로로'}</i>` : '';
+      // (1210-450) 다음 회전 전에 지나는 교차로(차로 그림이 떠 있을 때): 그 회전 쪽 차로로 미리 (hjLnPref)
+      const lp = cg || (side && m >= 400) || q('.hj-rl').hidden ? null : hjLnPref(), sd1 = side && m >= 400 ? side : lp ? lp.side : '';
+      const tagOn = !!cg || !!sd1, both = thenOn && tagOn; // (1210-291) 띠가 둘이면 짧게 ('분홍색' · '이어서 ↗ 280m'): 한 줄에 들어가게
+      const tag = cg ? `<i class="hj-cgl" style="--c:${CGL_CSS[cg]}">${CGL_NM[cg]}${both ? '' : ' 유도선'}</i>` : sd1 ? `<i class="hj-lane">${sd1 === 'L' ? '↖ 왼쪽' : '오른쪽 ↗'}${both ? '' : ' 차로로'}</i>` : '';
       // (1210-439) '이어서 90m 뒤' 오른쪽에 위 칸 화살표와 같은 파란 그림(조금 작게). 그때 교차로 이름은 뺌 (통행료는 그대로)
       const then = thenOn ? `<i class="hj-then">이어서 ${hjDistTxt(gap)}${both ? '' : ' 뒤'}</i><i class="hj-tar">${hjArrow(hjIc(g2.type))}</i>` : '', sub2 = thenOn && !/^🎫/.test(sub) ? '' : sub;
       // 방면이 있으면: [천안|논산] 표지판만 (1210-291: '왼쪽 방향' 글씨는 뺌, 왼쪽 화살표 그림이 알려 줌) · 톨게이트·휴게소처럼 이름이 주인공이면 그대로
@@ -13928,6 +13930,34 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     return (g.cgl = sc[0][1]);
   }
   // 고속도로에서 갈라지는 안내면 빠지는 쪽 ('L'·'R'·'')
+  // (1210-450) 지금 차로 그림은 그대로 지나가는 교차로인데 그 뒤 500m(고속도로 갈림길 1km) 안에 회전이 있으면, 갈 수 있는 차로 중 미리 타 둘 차로
+  //   → { i: [차로 번호], side: 'L'·'R'·''(위 칸 띠), kk: 카카오 추천 차로인지, my: 우리 계산, gap, t } · 없으면 null
+  //   카카오가 추천 차로(lnK 여섯째 값 suggest, 앱 7.2)를 주면 그것 먼저. 유도선 색이 있는 차로는 그 색이 먼저라 우리 계산은 안 함
+  function hjLnPref() {
+    const r = hj.r, k = r && hj.knNav && !hj.safe ? hjKgP() : null, L = hj.kgLn; if (!k || !L || !k.lnK || L.k !== k.lnK || k.lnD == null) return null;
+    const P = String(L.k).split(':').slice(1).join(':').split(',').filter(Boolean).map(s => s.split('.').map(Number)), on = P.map((p, i) => p[1] > 0 ? i : -1).filter(i => i >= 0);
+    if (on.length < 2) return null;
+    const sv = hjSv(), t = r.gs.find(x => x.s > sv + 3 && (hjSide(x.type) || hjIc(x.type) === 'u')), kc = k.cur;
+    let sd = '', gap = null, my = [];
+    if (t) {
+      gap = kc && kc.d != null && kc.type === t.type && Math.abs(kc.d - (t.s - sv)) < 400 ? kc.d - k.lnD : t.s - sv - hjKgD(k, k.lnD);
+      const thru = !on.some(i => [1, 2, 6].includes(P[i][1]) && !P[i][2] && !P[i][3]); // 유턴 · 좌회전 · 우회전 차로면 그 교차로가 바로 회전할 곳
+      if (thru && gap > 30 && gap <= (hjLaneSide(t) ? 1000 : 500)) sd = hjSide(t.type) || 'L';
+    }
+    if (sd && !on.some(i => HJ_RLC[P[i][4]])) { const c = on.filter(i => !P[i][2]), a = c.length ? c : on; my = [sd === 'L' ? a[0] : a[a.length - 1]]; } // 버스 차로는 뺌
+    const su = on.filter(i => P[i][5] > 0), kk = su.length > 0 && su.length < on.length, i = kk ? su : my;
+    if (!i.length) return null;
+    const side = !sd || (kk && (sd === 'L' ? su[0] !== on[0] : su[su.length - 1] !== on[on.length - 1])) ? '' : sd; // 카카오 추천이 회전 쪽 끝 차로가 아니면 띠는 안 띄움
+    return { i, side, kk, my, gap, t };
+  }
+  // 카카오 추천 차로가 언제 오는지 주행 기록에 (교차로마다 한 번)
+  function hjLnLog(k) {
+    if (hj.sgK === k.lnK) return; hj.sgK = k.lnK;
+    const P = String(k.lnK).split(':').slice(1).join(':').split(',').filter(Boolean).map(s => s.split('.').map(Number)); if (!P.length || P[0].length < 6) return; // 앱 7.1까지는 값이 없음
+    const nm = f => P.map((p, i) => f(p, i) ? i + 1 : 0).filter(Boolean).join('·') || '없음', su = P.some(p => p[5] > 0), o = hjLnPref(), tx = o && o.t ? ` · ${Math.round(o.gap)}m 뒤 ${o.t.txt || hjIc(o.t.type)}` : '';
+    if (su) frzLog(`추천 차로 · 카카오 ${nm(p => p[5] > 0)} · 갈 수 있는 ${nm(p => p[1] > 0)} · 우리 ${o && o.my.length ? nm((p, i) => o.my.includes(i)) : '없음'} · ${P.length}개 중${tx}`);
+    else if (o) hjMvLog('sgn', `추천 차로 · 카카오 안 줌 · 우리 ${nm((p, i) => o.my.includes(i))} · ${P.length}개 중${tx}`);
+  }
   function hjLaneSide(g) { return g && HJ_BR.has(g.type) && (HJ_HW.has(g.type) || hjOnHw()) ? hjSide(g.type) : ''; }
   // 음성 안내 (2026-12-09 줄임): 고속도로는 1km 앞, 고속도로가 아니어도 시속 70km 이상이면 500m 앞, 시내는 300m 앞
   //   + 바로 앞(잠시 후) 해서 두 번. 휴게소·톨게이트는 1km 앞 한 번, 목적지는 500m 앞 + 잠시 후
@@ -15600,6 +15630,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // (1210-384) 🛣 차로 그림을 도로 모양으로: 갈 차로는 칸 전체를 유도선 색(없으면 파랑) + 흰 화살표, 나머지는 어두운 아스팔트 + 밝은 흰색
   //   세로 = 위 안내 칸 바로 아래 가운데 · 가로 = 오른쪽 아래 (확대 그림 밑). 앱이 준 그림(회색 5c6268 바탕 + 흰색·유도선 색)을 차로마다 잘라 색만 바꿔 씀
   const HJ_RLC = ['#e0257c', '#3f8a14', '#078045', '#0677b8']; // 유도선: 분홍 · 연두 · 초록 · 하늘 (흰 화살표가 보이게 조금 진하게)
+  const HJ_RLB = '#1f6feb'; // 유도선 색이 없는 갈 차로
   function hjRlOff() {
     const E = hj.el, el = E && E.querySelector('.hj-rl'); if (!el || el.hidden) return;
     el.hidden = true; hj.rlM = null; E.classList.remove('rl', 'rlp'); for (const p of ['--lnh', '--pomh']) E.style.removeProperty(p);
@@ -15629,7 +15660,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
           x.clearRect(0, 0, w, H); x.globalAlpha = on ? 0.5 : 0.92; x.drawImage(fat(lo), 0, 0); x.globalAlpha = 1; if (on) x.drawImage(fat(hi), 0, 0);
           const go = on && !p[2] && !p[3] && hjLnI[p[1] - 1]; // 버스 · 고가 · 지하차도 그림은 그대로
           if (go) { const q = mk(), y = q.getContext('2d'), k = Math.min(w / go.width, H / go.height); y.imageSmoothingQuality = 'high'; y.drawImage(go, (w - go.width * k) / 2, (H - go.height * k) / 2, go.width * k, go.height * k); x.clearRect(0, 0, w, H); x.drawImage(fat(q), 0, 0); }
-          return { on, c: HJ_RLC[p[4]] || '#1f6feb', im: c };
+          return { on, c: HJ_RLC[p[4]] || HJ_RLB, im: c };
         });
         hjLanePaint();
       } catch (e) { o.l = null; }
@@ -15637,15 +15668,15 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     im.src = L.src;
     return null;
   }
-  function hjRlDraw(cv, R, w, h) { // w: 차로 한 칸 너비 · h: 높이 (px)
-    const dp = Math.min(3, window.devicePixelRatio || 1), n = R.l.length, W = n * w + 8, key = R.k + '|' + w + '|' + h + '|' + dp;
+  function hjRlDraw(cv, R, w, h, pf) { // w: 차로 한 칸 너비 · h: 높이 (px) · pf: 미리 탈 차로 번호 (1210-450: 그 차로만 파랑, 갈 수 있는 나머지는 흐린 파랑)
+    const dp = Math.min(3, window.devicePixelRatio || 1), n = R.l.length, W = n * w + 8, key = R.k + '|' + w + '|' + h + '|' + dp + '|' + (pf || '');
     if (cv.dataset.k === key) return; cv.dataset.k = key;
     cv.width = Math.round(W * dp); cv.height = Math.round(h * dp); cv.style.width = W + 'px'; cv.style.height = h + 'px';
     const x = cv.getContext('2d'); x.scale(dp, dp); x.imageSmoothingQuality = 'high';
     x.fillStyle = '#1c2128'; x.fillRect(0, 0, W, h);
     R.l.forEach((c, i) => {
-      const x0 = 4 + i * w; if (c.on) { x.fillStyle = c.c; x.fillRect(x0, 0, w, h); }
-      const iw = c.im.width, ih = c.im.height, k = Math.min((w - 2) / iw, (h - 4) / ih); x.drawImage(c.im, x0 + (w - iw * k) / 2, (h - ih * k) / 2, iw * k, ih * k);
+      const x0 = 4 + i * w, dim = c.on && pf && !pf.includes(i) && c.c === HJ_RLB; if (c.on) { x.fillStyle = dim ? '#2c4568' : c.c; x.fillRect(x0, 0, w, h); } x.globalAlpha = dim ? 0.8 : 1;
+      const iw = c.im.width, ih = c.im.height, k = Math.min((w - 2) / iw, (h - 4) / ih); x.drawImage(c.im, x0 + (w - iw * k) / 2, (h - ih * k) / 2, iw * k, ih * k); x.globalAlpha = 1;
     });
     x.fillStyle = 'rgba(255,255,255,.6)'; for (let i = 1; i < n; i++) for (let y = 0; y < h; y += 16) x.fillRect(4 + i * w - 1, y, 2, 9); // 차로 사이 흰 점선
     x.fillStyle = '#ffc928'; x.fillRect(0, 0, 4, h); x.fillStyle = '#fff'; x.fillRect(W - 4, 0, 4, h); // 왼쪽 노란 중앙선 · 오른쪽 흰 선
@@ -15672,7 +15703,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const tp = box('.hj-top'); w = Math.max(18, Math.min(46, Math.floor((M.W - 24 - 8) / n))); h = Math.round(Math.max(34, Math.min(48, w * 1.5)));
       x = (M.W - n * w - 8) / 2; y = (tp ? tp.b : 90) + 8;
     }
-    hjRlDraw(el.querySelector('canvas'), R, w, h);
+    const pf = hjLnPref(); hjRlDraw(el.querySelector('canvas'), R, w, h, pf && pf.i);
     st.left = Math.round(x) + 'px'; st.top = Math.round(y) + 'px'; el.hidden = false;
     // 세로: 그 아래 알림 · 앞쪽 목록 · 확대 그림을 차로 그림 높이만큼 내림 (확대 그림이 오른쪽 버튼에 닿으면 조금 작게)
     const dn = land || wd ? 0 : h + (far ? 38 : 8); E.style.setProperty('--lnh', dn + 'px');
@@ -15707,7 +15738,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     // 차로: 카카오가 차로 정보를 줄 때 (고속도로는 300m 앞부터 · 1210-366: 일반 도로는 주는 동안 늘) 카카오가 거둘 때까지
     const k = hj.knNav && !hj.safe ? hjKgP() : null, L = hj.kgLn;
     const ld = k && L && k.lnK && L.k === k.lnK ? hjKgD(k, k.lnD) : null, lok = ld != null && (k.s != null || Date.now() - k.at > 3000) && (Date.now() - k.at < 3000 || k.s == null || k.lnD - hjKgMv(k) > -40) && hjWinOn('ln', L.k, ld, hjBnSame(k.lnD)); // 소식이 끊긴 채 40m 넘게 지나갔으면 닫음
-    if (lok) hjRlPaint(k, L, ld); else hjRlOff();
+    if (lok) { hjRlPaint(k, L, ld); hjLnLog(k); } else hjRlOff();
     // 하이패스 차로 그림: 요금소 2km 안
     const hp = el.querySelector('.hj-hp'), H = hj.kgHp;
     const hd = k && H && k.hpK && H.k === k.hpK ? hjKgD(k, k.hpD) : null, hok = hd != null && k.s != null && hd > -30 && hd <= 2000;
@@ -20735,7 +20766,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-449'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-450'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
