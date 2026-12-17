@@ -3269,7 +3269,7 @@
     .hj-poi { right: 74px; top: calc(var(--e) + env(safe-area-inset-top)); width: 230px; } .hj-poi button { font-size: 15px; background: rgba(16,38,63,.74); } .hj-poi button .l2 b { font-size: 16px; } .hj-poi button .l3 { font-size: 13px; }
     .hj-jv, .hj-jv.kn { right: 74px; top: calc(var(--e) + env(safe-area-inset-top)); width: min(48vh, 320px); max-width: none; }
     .hj-rl b { font-size: 18px; }
-    .hj-msg { bottom: calc(82px + env(safe-area-inset-bottom)); max-width: 480px; }
+    .hj-msg { bottom: calc(82px + env(safe-area-inset-bottom)); max-width: 480px; } #hjNav.rl .hj-msg { bottom: auto; top: 14px; left: calc(50% + 33px); max-width: min(480px, calc(100vw - 730px)); } /* (1210-444) 차로 그림이 오른쪽 아래에 있는 동안은 위쪽 가운데 (안내 칸과 목록 · 확대 그림 사이) */
     /* 여는 칸들 */
     .hj-pick { left: auto; right: var(--e); bottom: calc(var(--e) + env(safe-area-inset-bottom)); width: 430px; max-height: calc(100% - 28px); box-sizing: border-box; border-radius: 18px; padding-bottom: 10px; }
     .hj-vedit { left: var(--e); top: calc(var(--e) + env(safe-area-inset-top)); width: 400px; box-sizing: border-box; max-height: calc(100% - 28px); }
@@ -4488,8 +4488,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-443" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-444" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-430" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-444" charset="utf-8" defer></script>
 </body>
 </html>

@@ -141,7 +141,11 @@
     } catch {}
   }
   function doors() { // 내리는 문 (지하철 내리는 역)
-    const s0 = S; S.legs.forEach(g => { if (g.k === 'ride' && g.t === 1 && g.s.eid) kit().subDoor(g.s.eid).then(v => { if (S === s0 && v) { g.door = v; paint(); } }, () => {}); });
+    const s0 = S; S.legs.forEach((g, i) => {
+      if (g.k !== 'ride' || g.t !== 1) return; kit().subDoor(g.s.eid, g.s).then(v => { if (S === s0 && v) { g.door = v; paint(); } }, () => {});
+      const n = S.legs.slice(i + 1).find(x => x.k === 'ride'); if (n && n.t === 1 && n.board.q === g.off.q) return; // 같은 역에서 지하철로 갈아탐: 빠른 환승
+      kit().subOut(g.s).then(v => { if (S === s0 && v) { g.qo = v; paint(); } }, () => {}); // (1210-444) 빠른 하차: 나갈 출구와 가까운 문
+    });
   }
   function stop(quiet) {
     if (!S) return;
@@ -658,6 +662,7 @@
     else t = `<span><b>${esc(n.to.q)}</b>까지 걷기</span>`;
     return `<div class="bn-nh">다음 ${t}${IC.dn}</div>`;
   }
+  const qoTx = g => `빠른 하차${g.off.ex ? `(${exN(g.off.ex)}번 출구)` : ''}: <b>${esc(g.qo)}</b>`; // (1210-444)
   function rows() {
     const k = kit(), O = []; let pc = '';
     S.legs.forEach((g, i) => {
@@ -678,11 +683,11 @@
       const tag = sub ? `<span style="color:${ink === '#fff' ? g.color : 'var(--text)'}">${esc(g.name)}</span> ` : s.lanes.length ? s.lanes.slice(0, 4).map(x => `<button type="button" class="bn-no" data-bn="no" data-i="${i}" data-n="${esc(x)}" style="background:${kit().busC(s, x)}">${esc(noSay(kit().busLbl(s, x)))}</button>`).join('') : `<span>${esc(g.name)}</span> `;
       const show1 = (c && S.ph === 'wait') || (!g.dn && i > S.i);
       if (!on) O.push({ key: 'b' + i, cur: c && !on, h: `<div class="bn-r rd st${c && !on ? ' cur' : ''}${pst}${up}" style="${st}"><span class="nd c">${sub ? IC.sub : IC.bus}</span>${cpH(k.taRide(s), 'hd')}<div class="in">${pr && !pr.dn ? `<div class="bn-s">${esc(pr.off.q)}에서 내려 바로 갈아타요</div>` : ''}<div class="bn-h"><b>${tag}${esc(b.q)}</b>${rvB(b)}</div><div class="bn-s"><b class="bn-lb">타는 곳</b>${b.no && !sub ? ` · 정류장 번호 ${esc(b.no)}` : ''}</div>${b.ex ? `<div class="bn-s">${kn(exN(b.ex) + '번 출구')}로 들어가세요</div>` : ''}`
-        + `<div class="bn-s">${[sub && platform(s) ? `<b>${platform(s)}</b>` : '', s.nx ? `<b>${esc(sub ? k.stnName(s.nx) : s.nx)}</b> 방면` : ''].filter(Boolean).join(' · ')}${sub && s.door && S.legs.slice(i + 1).some(x => x.k === 'ride') ? `<br>빠른 환승: <b>${esc(s.door)}</b>` : ''}</div>${show1 ? arrBox(g) : ''}`
+        + `<div class="bn-s">${[sub && platform(s) ? `<b>${platform(s)}</b>` : '', s.nx ? `<b>${esc(sub ? k.stnName(s.nx) : s.nx)}</b> 방면` : ''].filter(Boolean).join(' · ')}${sub && g.qo ? `<br>${qoTx(g)}` : sub && s.door && S.legs.slice(i + 1).some(x => x.k === 'ride') ? `<br>빠른 환승: <b>${esc(s.door)}</b>` : ''}</div>${show1 ? arrBox(g) : ''}`
         + (show1 && k.taOk(s) ? `<div class="bn-bs">${sub ? `<button type="button" data-bn="srt" data-i="${i}">실시간</button><button type="button" data-bn="stt" data-i="${i}">시간표</button>${smOk(b) ? smBtn(i, '노선도 미리보기') : ''}` : `<button type="button" data-bn="more" data-i="${i}">버스 도착정보 더보기 ${IC.go}</button>`}</div>` : '')
         + (c && !on ? `<div class="bn-bs"><button type="button" class="p" data-bn="on">탔어요</button></div>${nxHint(i)}` : '') + '</div></div>' });
       const key = 'r' + i, op = S.op.has(key), lf = on ? g.leftMin || g.min : k.taRide(s), nx = g.nxI || 1;
-      O.push({ key, cur: on, h: `<div class="bn-r rd${on ? ' cur' : ''}${pst}" style="${st}">${on ? cpH(lf, 'ct') : ''}<div class="in">${on ? `<div class="bn-h"><b>${tag}${esc(g.off.q)}까지</b>${rvB(g.off)}</div><div class="bn-lf"><b>${g.leftN || n}개 ${unit(g)}</b> 남음 <span>${minTxt(lf)}</span></div>` : ''}<button type="button" class="bn-mv${op ? ' op' : ''}" data-bn="op" data-k="${key}">${on ? `남은 ${unit(g)} 보기` : `${n}개 ${unit(g)} 이동`} ${IC.dn}</button>`
+      O.push({ key, cur: on, h: `<div class="bn-r rd${on ? ' cur' : ''}${pst}" style="${st}">${on ? cpH(lf, 'ct') : ''}<div class="in">${on ? `<div class="bn-h"><b>${tag}${esc(g.off.q)}까지</b>${rvB(g.off)}</div><div class="bn-lf"><b>${g.leftN || n}개 ${unit(g)}</b> 남음 <span>${minTxt(lf)}</span></div>${g.qo ? `<div class="bn-s">${qoTx(g)}</div>` : ''}` : ''}<button type="button" class="bn-mv${op ? ' op' : ''}" data-bn="op" data-k="${key}">${on ? `남은 ${unit(g)} 보기` : `${n}개 ${unit(g)} 이동`} ${IC.dn}</button>`
         + (op ? `<ol class="bn-ls">${g.stops.map((x, m) => m === 0 || m === n || (on && m < nx) ? '' : `<li class="${on && m < nx ? 'p' : on && m === nx ? 'n' : ''}">${esc(sub ? k.stnName(x.n) : x.n)}${on && m === nx ? ' <small>다음</small>' : ''}</li>`).join('')}</ol>` : on && g.stops[nx] ? `<div class="bn-s">다음 ${unit(g)}: <b>${esc(sub ? k.stnName(g.stops[nx].n) : g.stops[nx].n)}</b></div>` : '')
         + (on ? `<div class="bn-bs">${sub && smOk(b) ? smBtn(i, '노선도') : ''}${g.auto && (!g.said.a1 || Date.now() - g.auto < 120000) ? '<button type="button" data-bn="nob">아직 안 탔어요</button>' : ''}<button type="button" class="p" data-bn="offb">내렸어요</button></div>${nxHint(i)}` : '') + '</div></div>' });
       pc = g.color; const nl = S.legs[i + 1]; if (!nl) { O.push({ key: 'e' + i, h: `<div class="bn-r st en up" style="${st}--pc:${g.color}"><span class="nd">${IC.walk}</span><div class="in"><div class="bn-h"><b>${esc(g.off.q)}</b>${rvB(g.off)}</div><div class="bn-s"><b class="bn-lb e">내리는 곳</b></div>${g.door ? `<div class="bn-s"><b>내리는 문: ${g.door}</b></div>` : ''}</div></div>` }); pc = ''; }

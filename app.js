@@ -15647,10 +15647,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const x0 = Math.max(M.W / 2 + 46, rn && rn.b > by - 52 ? rn.r + 8 : 0);
       w = Math.max(18, Math.min(46, Math.floor((rx - x0 - 8) / n))); h = Math.round(Math.max(34, Math.min(52, w * 1.5, jv ? by - jv.b - 8 : 52)));
       x = rx - (n * w + 8); y = by - h;
-    } else if (wd) { // (1210-439) 넓은 차 화면: 맨 위 가운데 (안내 칸과 앞쪽 목록·확대 그림 사이)
-      const tp = box('.hj-top'), rt = box('.hj-jv') || box('.hj-poi'), x0 = (tp ? tp.r : 14) + 14, x1 = (rt && rt.l > M.W / 2 ? rt.l : M.W - 74) - 14;
-      w = Math.max(18, Math.min(50, Math.floor((x1 - x0 - 8) / n))); h = Math.round(Math.max(34, Math.min(54, w * 1.5)));
-      x = Math.max(x0, Math.min(x1 - (n * w + 8), (M.W - n * w - 8) / 2)); y = 14;
+    } else if (wd) { // (1210-444) 넓은 차 화면: 오른쪽 아래 빈 자리에 크게 (버튼 줄 왼쪽 · 내 차보다 오른쪽 · 확대 그림 아래). 예전(1210-439)은 맨 위 가운데
+      const sd = box('.hj-side'), jv = box('.hj-jv'), x0 = M.W / 2 + 60, x1 = (sd ? sd.l : M.W - 64) - 14, by = M.H - 14 - (far ? 40 : 0);
+      w = Math.max(18, Math.min(70, Math.floor((x1 - x0 - 8) / n))); h = Math.round(Math.max(34, Math.min(76, w * 1.5, jv ? by - jv.b - 10 : 76)));
+      x = x1 - (n * w + 8); y = by - h;
     } else { // 세로: 위 안내 칸 바로 아래 가운데
       const tp = box('.hj-top'); w = Math.max(18, Math.min(46, Math.floor((M.W - 24 - 8) / n))); h = Math.round(Math.max(34, Math.min(48, w * 1.5)));
       x = (M.W - n * w - 8) / 2; y = (tp ? tp.b : 90) + 8;
@@ -15662,7 +15662,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const sd = land ? null : box('.hj-side'), jt = y + dn + (E.classList.contains('sky') ? 10 : 0);
 
     // 앞쪽 목록은 그동안 차로 그림(가로) · 오른쪽 버튼(세로)에 안 닿는 칸까지만 (밀어서 나머지를 봄 · 한 칸은 늘)
-    hj.rlM = land ? y - 16 : sd && !wd ? sd.t - jt - 4 : 999; hjRlPom();
+    hj.rlM = land ? y - 16 : wd ? y - 26 : sd ? sd.t - jt - 4 : 999; hjRlPom();
     E.classList.add('rl');
   }
   // (1210-385) 목록을 새로 그린 바로 뒤에도 셈 (예전: 1초마다만 셈 → 목록을 처음 켜면 잠깐 전부 나왔다가 줄어듦)
@@ -17418,7 +17418,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     let dirTxt = ''; // (1210-396) '다음 역 · 다음 정류장'은 카드에서 뺌 (바로안내의 ○○ 방면은 그대로)
     // 지하철: 빠른 환승 위치 (뒤에 갈아탈 것이 있을 때만), 내린 뒤 걷는 줄이 없으면 나갈 출구도 여기에
     if (s.t === 1) {
-      if (s.door && steps.slice(j + 1).some(x => x.t !== 3)) dirTxt += `빠른 환승 <b>${esc(s.door)}</b> · `;
+      const so = sxTag(s, steps, j); // (1210-444) 역 밖으로 나가는 구간은 빠른 하차, 갈아타는 구간은 빠른 환승
+      if (so) dirTxt += so; else if (s.door && steps.slice(j + 1).some(x => x.t !== 3)) dirTxt += `빠른 환승 <b>${esc(s.door)}</b> · `;
       if (s.en && !(steps[j + 1] && steps[j + 1].t === 3)) dirTxt += `나가는 출구 <b>${esc(s.en)}${/번/.test(s.en) ? '' : '번'}</b> · `;
     }
     // 색 동그라미 아이콘 + 같은 색 알약 모양 노선 이름
@@ -18595,8 +18596,55 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     }));
     return R.flatMap((q, i) => i ? q.slice(1) : q);
   }
+  // ---------- (1210-444) 지하철 빠른 하차(나갈 출구와 가까운 문) · 내리는 문: 역마다 적어 둔 파일 subdoor.txt (카카오지하철 앱 · 카카오맵 역 정보, 2026-12-17) ----------
+  //   한 줄 = 노선|역|내리는 문(L 왼쪽 · R 오른쪽 · B 양쪽)|열차가 가는 쪽 이웃역=출구 출구:문,문;출구:문|… ('*' = 종점에 도착하는 열차 · 출구 0 = 출구 번호 없음 · 값이 비면 모르는 것)
+  //   환승역은 같은 출구라도 노선·방향마다 문이 다름 → 노선 + 역 + 온 쪽의 반대 방향 + 출구가 다 맞을 때만 보이고, 하나라도 모르면 안 보임
+  let sxT = null, sxP = null, sxErr = 0, sxSeq = 0; const sxW = new Map();
+  const sxN = v => String(v || '').replace(/\(.*?\)/g, '').replace(/역$/, '').replace(/[\s.·]/g, '');
+  const sxL = v => String(v || '').replace(/\(.*?\)/g, '').replace(/[\s.·\-]/g, '').replace(/^수도권/, '').replace(/급행$/, '').replace(/(경전철|도시철도|라인)$/, '').replace(/([^0-9호])선$/, '$1');
+  const SX_AL = { 당고개: '불암산', 뚝섬유원지: '자양', 지제: '평택지제', 서구청: '서해구청', 운동장송담대: '용인중앙시장' }; // 바뀐 역 이름 (예전 → 지금)
+  function sxLoad() {
+    if (sxT || sxP || Date.now() - sxErr < 60000) return sxP || Promise.resolve();
+    sxP = fetch('subdoor.txt?v=2612').then(r => { if (!r.ok) throw new Error('subdoor'); return r.text(); }).then(t => {
+      const M = new Map();
+      t.trim().split('\n').forEach(l => { const [L, n, d, ...w] = l.trim().split('|'), W = {}; w.forEach(x => { const i = x.indexOf('='), v = x.slice(i + 1); W[x.slice(0, i)] = v ? v.split(';').map(y => { const k = y.lastIndexOf(':'); return [y.slice(0, k).split(' '), y.slice(k + 1)]; }) : []; }); M.set(L + '|' + n, { L, n, d, W }); });
+      if (!M.size) throw new Error('subdoor'); sxT = M;
+      document.querySelectorAll('[data-sx]').forEach(e => { const s = sxW.get(+e.dataset.sx); if (s) e.outerHTML = sxTxt(s); }); sxW.clear();
+    }).catch(() => { sxErr = Date.now(); sxP = null; });
+    return sxP;
+  }
+  const sxRec = (L, v) => { const n = sxN(v); return sxT.get(L + '|' + n) || sxT.get(L + '|' + (SX_AL[n] || '')) || null; };
+  // 온 쪽: 이 역의 이웃(갈래) 가운데 바로 전 역으로 이어지는 쪽. 급행처럼 바로 옆 역을 건너뛰고 오면 노선을 따라 찾음 (순환선은 가까운 쪽)
+  function sxFrom(R, pv) {
+    const ks = Object.keys(R.W).filter(k => k !== '*'), hit = ks.find(k => k.split('/').includes(pv)); if (hit) return hit;
+    let seen = new Set([R.n]), q = ks.flatMap(k => k.split('/').map(n => [n, k]));
+    for (let d = 0; d < 70 && q.length; d++) {
+      const f = [...new Set(q.filter(x => x[0] === pv).map(x => x[1]))]; if (f.length) return f.length === 1 ? f[0] : null;
+      const nq = []; q.forEach(([n, k]) => { if (seen.has(n)) return; seen.add(n); const r = sxT.get(R.L + '|' + n); if (r) Object.keys(r.W).forEach(x => { if (x !== '*') x.split('/').forEach(z => { if (!seen.has(z)) nq.push([z, k]); }); }); }); q = nq;
+    }
+    return null;
+  }
+  // s: 지하철 구간 → { door: 내리는 문, out: 빠른 하차 문 } · 파일을 아직 안 받았으면 null
+  function sxInfo(s) {
+    if (!sxT) return null; const one = ln => {
+      const L = sxL(ln), R = sxRec(L, s.to), o = { door: '', out: '' }; if (!R) return o; o.door = { L: '왼쪽', R: '오른쪽', B: '양쪽' }[R.d] || '';
+      const ex = String(s.en || '').replace(/번.*$/, '').replace(/\s/g, ''), ps = s.ps || []; let pv = sxN(ps.length > 1 ? ps[ps.length - 2] : s.from); pv = SX_AL[pv] || pv;
+      if (!ex || (L === '2호선' && (pv === '도림천' || pv === '용답'))) return o; // 2호선 지선은 신도림·성수에서 다른 승강장에 섬
+      const fr = sxFrom(R, pv); if (!fr) return o;
+      const to = Object.keys(R.W).filter(k => k !== fr); if (to.length !== 1) return o;
+      const V = R.W[to[0]], h = V.find(x => x[0].includes(ex)) || V.find(x => x[0].includes(ex.split('-')[0])) || (V.length === 1 && V[0][0][0] === '0' ? V[0] : null);
+      if (h) o.out = h[1].replace(/,/g, ', '); return o;
+    };
+    const A = (s.lanes && s.lanes.length ? s.lanes : ['']).map(one), same = k => A.every(x => x[k] === A[0][k]) ? A[0][k] : ''; return { door: same('door'), out: same('out') };
+  }
+  // 이 역에서 밖으로 나가는지 (바로 다음에 같은 역에서 지하철로 갈아타면 빠른 환승을 씀)
+  const sxOut = (steps, j) => { const n = steps.slice(j + 1).find(x => x.t !== 3); return !n || n.t !== 1 || sxN(n.from) !== sxN(steps[j].to); };
+  const sxTxt = s => { const x = sxInfo(s); return x && x.out ? `빠른 하차 <b>${esc(x.out)}</b> · ` : ''; };
+  const sxTag = (s, steps, j) => { if (s.t !== 1 || !s.en || !sxOut(steps, j)) return ''; if (sxT) return sxTxt(s); sxLoad(); sxW.set(++sxSeq, s); return `<span data-sx="${sxSeq}"></span>`; };
+
   // 내리는 문: ODsay 역 정보 offDoor (0 왼쪽 · 1 오른쪽 · 2 양쪽). 한 번 받은 역은 계속 기억
-  async function bnDoor(id) {
+  async function bnDoor(id, s) {
+    if (s) { await sxLoad(); const x = sxInfo(s); if (x && x.door) return x.door; } if (!id) return ''; // (1210-444) 파일(subdoor.txt)에 있으면 ODsay를 안 부름 (ODsay는 하루 30번)
     // (1210-413) 모름은 '−물어본 날(1970년부터 날 수)'로 적어 두고 30일 지나면 다시 물음 (예전 −1은 바로 다시) · 음수 = 모름이라 설정 백업 합치기와 그대로 맞음
     //   받은 뒤 저장할 때는 그 사이 다른 역(환승 경로 동시 조회)이 적은 것을 지우지 않게 다시 읽어 이 역만 넣음
     const M = store.get('sub.door', {}, v => v && typeof v === 'object'), T = ['왼쪽', '오른쪽', '양쪽'], day = Math.floor(Date.now() / 864e5);
@@ -18622,7 +18670,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     toast: t => vcToast(t), histSync: () => histSync(), kkSdk: () => window.kkSdk(), sig: bnSig,
     hjOn: () => hj.on, hjEnd: () => hjEnd(), walk: (a, b) => rtWalk(a, b), bus: (a, b) => ordBus(a, b),
     volIc: () => [HJ_SI.vol, HJ_SI.mute], ml: () => hjMlLoad(), mlStyle: HJ_STYLE, vwUrl: HJ_VW, vwSh: () => { const M = window.maplibregl, q = HJ_VSQ[2]; if (!M._hjVw) { M._hjVw = 1; M.addProtocol('hjvw', hjVsTile); } return `hjvw://${Math.round(q[1] * 100)}-${q[2]}/{z}/{x}/{y}`; }, vwOk: p => hjVsProbe(p), px: () => hjPxR(), near: (c, p) => bnNear(c, p), upIc: () => [HJ_SI.up, HJ_SI.n], volGet: () => hj.vVol == null ? 1 : hj.vVol, volSet: (v, save) => hjVolSet(v, save),
-    laneGeo: bnGeo, subDoor: bnDoor, busAt: bnBusAt, sameBus: bnSame, stopOf: bnStop, gjNo: n => gjNo(n), posOf: async (r, s) => { const L = await stRouteStops(r); let nd = null; if (s && !taSeoulBus(s)) try { nd = await taTagoNode(s); } catch {} const i0 = s ? stBoardIdx(L, s, nd) : -1; return ((await stBusPos(r, L)) || []).map(b => ({ di: i0 < 0 ? null : b.i - i0, lat: b.y > 30 ? b.y : +(L[b.i] || {}).y, lng: b.x > 120 ? b.x : +(L[b.i] || {}).x })).filter(p => p.lat > 30 && p.lng > 120); },
+    laneGeo: bnGeo, subDoor: bnDoor, subOut: async s => { await sxLoad(); return (sxInfo(s) || {}).out || ''; }, busAt: bnBusAt, sameBus: bnSame, stopOf: bnStop, gjNo: n => gjNo(n), posOf: async (r, s) => { const L = await stRouteStops(r); let nd = null; if (s && !taSeoulBus(s)) try { nd = await taTagoNode(s); } catch {} const i0 = s ? stBoardIdx(L, s, nd) : -1; return ((await stBusPos(r, L)) || []).map(b => ({ di: i0 < 0 ? null : b.i - i0, lat: b.y > 30 ? b.y : +(L[b.i] || {}).y, lng: b.x > 120 ? b.x : +(L[b.i] || {}).x })).filter(p => p.lat > 30 && p.lng > 120); },
     rview: p => bnMv(() => { Promise.resolve(MapView.roadview({ ...p, top: true })).then(histSync); }),
     lpBus: (s, no) => lpRide(s, no), lpRoute: (st, r, s) => lpRide(s, r.no, r), lpStep: (p, j) => lpStep(p, j), subTt: s => lpSubTt(s), subSch: (s, h, k) => taSubSch(s, h, k),
     subMap: p => bnMv(() => { Promise.resolve(MapView.subway(p)).then(histSync); }), subMe: p => { if (window.MapView && MapView.subwayMe) MapView.subwayMe(p); },
@@ -18773,6 +18821,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       title: () => `${tpPill(stepName(s) || '', c)} <small>${esc(s.t === 1 ? stnName(s.from) : s.from)} 타는 곳</small>`,
       lanes: null, tt: null, got: 0,
       load: async force => {
+        if (s.t === 1) await sxLoad();
         await taFetch(s, force); const rec = ta.arr.get(k); v.got = (rec && rec.at) || Date.now();
         if (s.t === 2 && !v.lanes) {
           const seoul = taSeoulBus(s); let nd = null;
@@ -18817,7 +18866,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
           else h += `<div class="tp-none">${esc(s.from)} → ${esc(s.to)} · ${s.n || ''}정거장${s.n ? '' : ''} (정류장 목록은 새로 찾은 경로부터 보여요)</div>`;
         } else {
           const L = rec && !rec.err ? taList(rec) : [];
-          if (s.door) h += `<div class="tp-sub">🚪 빠른 환승 <b>${esc(s.door)}</b></div>`;
+          const xo = sxOut(p.steps, j) ? (sxInfo(s) || {}).out : ''; // (1210-444)
+          if (xo) h += `<div class="tp-sub">${esc(stnName(s.to))} 빠른 하차 <b>${esc(xo)}</b> (${esc(s.en)}${/번/.test(s.en) ? '' : '번'} 출구)</div>`; else if (s.door) h += `<div class="tp-sub">🚪 빠른 환승 <b>${esc(s.door)}</b></div>`;
           if (rec && rec.tt && rec.tt.m.length) h += `<div class="tp-sub">이 방향 첫차 <b>${taHm(rec.tt.base + rec.tt.m[0] * 60000)}</b> · 막차 <b>${taHm(rec.tt.base + rec.tt.m[rec.tt.m.length - 1] * 60000)}</b>${s.iv ? ` · 배차 약 ${s.iv}분` : ''}</div>`;
           h += `<div class="tp-h">🚇 ${esc(stnName(s.from))} 다음 열차</div>`;
           if (!rec) h += '<div class="tp-none">받는 중…</div>';
@@ -20596,7 +20646,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-443'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-444'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
