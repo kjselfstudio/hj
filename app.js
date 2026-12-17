@@ -4442,7 +4442,7 @@
     // 출처가 3년 넘은 것(2018 인사이트, 2023-02 다음 기사)은 뺌 — 2026-11-30 확인
     ['죽전(서울)', '성산한돈뼈해장국', '2025 휴게소 음식 FESTA 대상', 'https://www.kukinews.com/article/view/kuk202507150167', 'hot'],
     ['망향(부산)', '망향등심돈가스', '대전·충남 휴게소 판매 1위 (2025)', 'https://www.asiae.co.kr/en/article/2025072415292105956', 'hot'],
-    ['서산(서울)', '어리굴젓백반', '언론 소개 (2026)', 'https://www.wikitree.co.kr/articles/1159884', 'hot'],
+    ['서산(서울)', '어리굴젓', '언론 소개 (2026)', 'https://www.wikitree.co.kr/articles/1159884', 'hot'],
     ['서산(목포)', '어리굴젓', '언론 소개 (2026)', 'https://www.wikitree.co.kr/articles/1159884', 'hot'],
     ['서울만남(부산)', '말죽거리소고기국밥', '공식 대표·추천 메뉴', '', 'good'],
     ['이서(천안)', '철판불고기비빔밥', '블로그 후기 추천 (2026)', 'https://brunch.co.kr/@dasauto/46', 'good'],
@@ -11233,7 +11233,7 @@
   //   ② 없으면 숨은 경유지: 다른 구간마다 시작·끝 + 긴 구간은 5km마다 (20개까지). 진행 방향 오른쪽으로 비켜서(고속도로 12m · 일반 5m)
   //      반대 차로에 붙지 않게, 고속도로 IC·JC 500m · 일반도로 교차로 100m 안은 피함. 앱은 큰길에만 붙임(골목 X)
   //   ③ 받은 길이 X와 90% 넘게 겹치는지 · 1km 넘게 돌아가지 않는지 확인 → 아니면 문제 경유지를 빼고·모자란 곳을 채워 두 번까지 다시
-  //   ④ 그래도 다르면 카드에 'TMAP과 일부 다름'
+  //   ④ 그래도 다르면(R.part) TMAP·네이버 카드는 목록에서 뺌 (1210-448 · 전에는 'TMAP과 일부 다름' 표시)
   //   (1210-406) ② 간격 25km · ③ 서로 다른 길이로 고름 + '고리'(경유지 근처에서 나갔다 같은 자리로 돌아옴)도 문제 경유지로 빼고 그 자리엔 다시 안 넣음 · 세 번까지 다시
   //              고속도로에서 벗어난 카카오 길은 안 씀: 끝까지 벗어나면 그 TMAP·네이버 경로는 뺌 (서울동부·서부·인천·수원 ↔ 광주 시험: 다른 길이 합 68km → 4km)
   // A가 B와 겹치는 비율 (A의 점 80개 중 B에서 60m 안)
@@ -12436,7 +12436,7 @@
     hjSay(hj.vShort ? '300미터 앞 우회전' : '300미터 앞 세평삼거리에서 수원역 방면으로 우회전입니다'); hj.mute = m0;
   }
   if ($('#hjVoiceTest')) $('#hjVoiceTest').addEventListener('click', hjVoiceTry);
-  // ---------- 🏟 주요시설 이름표 (landmark-data.js: update.ps1 [9] 목록을 카카오로 위치 찾기) + 🚇 지하철역(지도 자료) ----------
+  // ---------- 🏟 주요시설 이름표 (landmark-data.js: update.ps1의 목록을 카카오로 위치 찾기) + 🚇 지하철역(지도 자료) ----------
   //   경로선 밑에 그림 (경로·안내 표시를 가리지 않게). 공항은 넓게 볼 때부터, 기차역은 조금 가까이, 나머지는 더 가까이에서
   const LM_K = { t: ['🚄', '#1f6feb'], b: ['🚌', '#0f9d58'], s: ['🏟', '#e8710a'], a: ['✈️', '#5b5bd6'], h: ['🏥', '#d93025'], u: ['🎓', '#7b3fa0'], g: ['🏛', '#5f6368'], e: ['📍', '#00897b'], sub: ['🚇', '#3c4043'] };
   let lmP = null;
@@ -15767,6 +15767,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const opt = { p: o.p, avoid: o.avoid || '', alt: ai }, same = list.find(y => !y.np && hjSameR(y.R, R)) || list.find(y => hjSameR(y.R, R));
       if (!o.more && !ai) R.direct = true; // 카카오가 직접 준 기본 길 (기본 엔진·통행료 다시 셈의 기준 길)
       if (same) {
+        // (1210-448) 맞추는 중이라 숨긴 TMAP·네이버 길과 같은 카카오 웹 길: 기다리지 않고 카카오 카드로 보여 줌
+        if (same.np && !R.kn) { same.R = R; same.by.kakao = R; same.np = false; same.wb = true; same.oi = oi; same.opt = opt; }
         if (R.kn && !same.R.kn) { same.R = R; same.by.kakao = R; same.wb = same.np = false; if (same.lost) { same.lost = false; same.oi = oi; same.opt = opt; same.tags = same.tags.filter(t => t !== '다른 길'); } }
         if (!same.tags.includes(tag)) same.tags.push(tag); if (!same.src.includes('kakao')) same.src.push('kakao'); if (rec && !same.rec.includes('kakao')) same.rec.push('kakao'); if (!same.by.kakao) same.by.kakao = R;
       } else list.push({ R, tags: [tag], oi, opt, src: ['kakao'], rec: rec ? ['kakao'] : [], by: { kakao: R }, wb: !R.kn, hid: !!(ai && hj.pk && hj.pk.long) }); // (1210-413) 수도권 ↔ 호남: 대안은 [더 보기]에서
@@ -15794,7 +15796,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const W = hjViaFor(X, hjDevSegs(X, ref)), n = W.length, K = n ? hjParse(null, d, await kkViaWeb(f, d, n > 5 ? [0, 0.25, 0.5, 0.75, 1].map(k => W[Math.round((n - 1) * k)]) : W)) : null;
       if (K && hjOv2(X, K) >= 0.9 && Math.abs(K.len - X.len) < Math.max(1500, X.len * 0.02)) R = K;
     } catch {}
-    if (!R || x.R.kn || x.to) return;
+    if (!R || x.R.kn || x.to || !x.np) return;
     R.gs = R.gs.filter(g => g.type !== 1000); R.viaSs = []; R.viaS = null; R.src = x.X0.src; x.R = R; x.np = false; hjPkMerge(list);
   }
   // TMAP·네이버 경로를 후보에 보탬: 같은 길이면 그 카드에 그림(·이름)만, 다르면 따로 (안내는 그 카드 것). rec: 그 회사 '추천' 길
@@ -15809,8 +15811,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   function hjPkAddBg(list, R) {
     if (!R) return;
     const same = list.find(y => !y.hid && hjSameR(y.R, R));
+    const opt = { p: 'RECOMMEND', avoid: '', alt: 0, bg: 1 };
+    if (same && same.np) { same.R = R; same.by.bingu = R; same.np = false; same.opt = opt; same.keep = !R.kn; } // (1210-448) 맞추는 중이라 숨긴 TMAP·네이버 길과 같으면 빙구추천 카드로 바로 보여 줌
     if (same) { if (!same.src.includes('bingu')) same.src.push('bingu'); if (!same.tags.includes('빙구추천')) same.tags.push('빙구추천'); return; }
-    list.push({ R, tags: ['빙구추천'], oi: -1, opt: { p: 'RECOMMEND', avoid: '', alt: 0, bg: 1 }, src: ['bingu'], rec: [], by: { bingu: R }, keep: !R.kn });
+    list.push({ R, tags: ['빙구추천'], oi: -1, opt, src: ['bingu'], rec: [], by: { bingu: R }, keep: !R.kn });
   }
   // (1210-443) 카카오 웹으로 먼저 (같은 숨은 경유지) → 카카오내비 것이 오면 그 카드의 길만 바꿈
   async function hjBinguWeb(f, d) {
@@ -15901,7 +15905,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     });
   }
   // [더 보기] 누름: 무료 도로(카카오) · TMAP 최소 시간 · 네이버 빠른 길을 받아 보태고 모두 보여 줌
-  //   (1210-445) 처음 찾기처럼 카카오 웹으로 먼저: 무료 도로(· 최단 시간 · 최단 거리)는 웹 카드로 바로, TMAP·네이버 길은 맞춰지는 대로 하나씩.
+  //   (1210-445) 처음 찾기처럼 카카오 웹으로 먼저: 무료 도로(· 최단 시간 · 최단 거리)는 웹 카드로 바로.
+  //   (1210-448) TMAP·네이버 길은 카카오내비로 맞추기가 다 끝난 뒤 통과한 것만 보여 줌 (나왔다 사라지지 않게)
   //     안내할 카카오내비 길은 뒤에서 같은 카드에 붙임 (처음 찾기의 카카오내비가 끝난 뒤에 물어 서로 느려지지 않게 · 지난번에 고른 종류라 저절로 더 받을 때는 추천 다음(p0)에 바로 · [안내 시작]을 눌렀으면(mGo) 바로)
   async function hjPickMore(want, p0) {
     const pk = hj.pk; if (!pk || pk.busy || !pk.all || pk.more === 'load' || pk.more === 'done' || !hj.fix) return;
@@ -15927,7 +15932,6 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const pX = Promise.all(HJ_XMORE.map(m => ext(m.src === 'tmap' ? tmOk('car') : nvOk(), () => m.src === 'tmap' ? tmCarRt(f, d, ah, m.so) : nvCarRt(f, d, m.so), m.src).then(async X => {
       if (!live() || !X) return;
       put(() => hjPkAddX(L, X, m.tag, m.opt, true)); got++; pk.srcOn = true; show();
-      const x = L.find(y => y.np && y.by[X.src] === X); if (x) { await hjPkWebX(x, X, L, f, d); if (live()) show(); }
     }).catch(() => {}))).then(() => { if (live()) { pk.mX = L.some(x => x.np && x.mw); show(); } });
     show(); // 이미 받아 둔 숨은 경로부터
     await Promise.all([
@@ -15945,21 +15949,28 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   }
   // 🧭 TMAP·네이버만 준 카드: 카카오가 그 길을 따라가는 경로(경유지 방식)로 바꿈 → 시간·통행료·안내 지점이 카카오 것 (2026-12-10 앱 1.3)
   //   (카카오로 못 맞추면 그 카드는 뺌: 안내할 수 없어서)
-  //   (1210-270) 먼저 카카오 다른 종류에서 같은 길을 찾고, 없으면 숨은 경유지. 끝까지 다르면 'TMAP과 일부 다름' 표시
+  //   (1210-270) 먼저 카카오 다른 종류에서 같은 길을 찾고, 없으면 숨은 경유지.
+  //   (1210-448) 끝까지 다르면(K.part: 겹침 90% 미만이거나 1km 넘게 돌아감) TMAP·네이버 카드는 뺌: 맞춘 길이 카카오 카드와 같아도 합치지 않음 (그림·추천 표시가 안 붙게).
+  //     같은 카드에 카카오·빙구추천도 있으면 카드는 두고 TMAP·네이버 표시만 뗌. 카카오·빙구추천은 조금 달라도 표시 없이 그대로
   //   (1210-443) 카카오 웹 카드(wb)는 카카오내비 길이 곧 오므로 건너뜀 · 웹 시간으로 먼저 보여 준 카드는 원래 길(X0)을 따라감
   async function hjPkKn(items, f, d, box) {
     const ref = (items.find(x => x.by && x.by.kakao && x.R.kn) || items.find(x => x.by && x.by.kakao) || {}).R; if (!ref) return;
     const todo = items.filter(x => !x.R.kn && !x.wb && !x.keep && !x.knTried);
+    const isX = s => s === 'tmap' || s === 'naver';
     await Promise.all(todo.map(async x => {
       x.knTried = x.knBusy = true;
       try {
-        const src = x.R.src, K = await knFollow(x.X0 || x.R, ref, f, d, box);
-        if (K && !x.R.kn) { x.R = K; x.np = false; Object.keys(x.by).forEach(k => { x.by[k] = K; }); if (K.part) { x.ntl = undefined; x.tags.push((src === 'naver' ? '네이버와' : src === 'tmap' ? 'TMAP과' : '카카오 웹과') + ' 일부 다름'); } }
+        const K = await knFollow(x.X0 || x.R, ref, f, d, box);
+        if (x.wb || x.keep) x.knTried = false; // 맞추는 사이 카카오 웹·빙구추천 카드가 됨: 그 길이 따로 옴
+        else if (K && !x.R.kn && !(K.part && x.src.every(isX))) {
+          x.R = K; x.np = false; Object.keys(x.by).forEach(k => { x.by[k] = K; });
+          if (K.part) { x.src = x.src.filter(s => !isX(s)); x.rec = x.rec.filter(s => !isX(s)); x.tags = x.tags.filter(t => !/^(TMAP|네이버) /.test(t)); delete x.by.tmap; delete x.by.naver; x.nvR = x.ntl = undefined; if (!x.tags.length) x.tags.push('다른 길'); }
+        }
       } catch {}
       x.knBusy = false;
     }));
     for (let i = items.length - 1; i >= 0; i--) { // 카카오내비로 못 맞춘 길은 뺌 (보이던 카드면 알려 줌)
-      const x = items[i]; if (x.R.kn || !x.knTried || x.knBusy) continue;
+      const x = items[i]; if (x.R.kn || !x.knTried || x.knBusy || x.wb || x.keep) continue;
       items.splice(i, 1); if (!x.np && hj.pk === box && hj.picking) vcToast(`${x.R.src ? RT_NM[x.R.src] + ' 길' : '카드 하나'}은 카카오내비로 안내할 수 없어서 뺐어요`);
     }
     hjPkMerge(items);
@@ -15972,7 +15983,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       if (y.R.kn && !x.R.kn) { x.R = y.R; x.wb = false; }
       for (const s of y.src) if (!x.src.includes(s)) x.src.push(s);
       for (const s of y.rec) if (!x.rec.includes(s)) x.rec.push(s);
-      for (const t of y.tags) if (!/일부 다름$/.test(t) && !x.tags.includes(t)) x.tags.push(t);
+      for (const t of y.tags) if (t !== '다른 길' && !x.tags.includes(t)) x.tags.push(t);
       for (const k of Object.keys(y.by)) if (!x.by[k]) x.by[k] = x.R;
       if (!y.hid) x.hid = false; // (1210-413) 보이는 카드가 숨은 대안과 같은 길이 되면 보이게
       if (y.nvR && !x.nvR) x.nvR = y.nvR;
@@ -20711,7 +20722,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-447'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-448'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
