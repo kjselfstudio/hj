@@ -9003,7 +9003,95 @@
   const sugNorm = s => String(s || '').replace(/\s+/g, '').toLowerCase();
   const sugKey = s => `${s.q}|${(+s.lat).toFixed(4)}|${(+s.lng).toFixed(4)}`;
   const sugPool = new Map();
+  // ---------- (1210-441) 초성 검색: 'ㄱㄴㄱㅊ' → 강남구청. 카카오는 초성을 못 알아들어서 티맵 장소 찾기로 (전국 + 내 근처 33km) ----------
+  //   즐겨찾기 · 최근 검색에서 맞는 곳 먼저 → 초성이 똑같은 곳 → 이름 + 띄고 → 그 초성으로 시작 → 이름 안에 → 나머지 · 정문·주차장·101동 같은 딸린 곳은 맨 뒤
+  const CHO = 'ㄱㄱㄴㄷㄷㄹㅁㅂㅂㅅㅅㅇㅈㅈㅊㅋㅌㅍㅎ'; // 된소리는 예사소리로 (ㄲ=ㄱ)
+  const CHO_2 = { 'ㄲ': 'ㄱ', 'ㄸ': 'ㄷ', 'ㅃ': 'ㅂ', 'ㅆ': 'ㅅ', 'ㅉ': 'ㅈ', 'ㄳ': 'ㄱㅅ', 'ㄵ': 'ㄴㅈ', 'ㄶ': 'ㄴㅎ', 'ㄺ': 'ㄹㄱ', 'ㄻ': 'ㄹㅁ', 'ㄼ': 'ㄹㅂ', 'ㄽ': 'ㄹㅅ', 'ㄾ': 'ㄹㅌ', 'ㄿ': 'ㄹㅍ', 'ㅀ': 'ㄹㅎ', 'ㅄ': 'ㅂㅅ' }; // 키보드가 두 자음을 하나로 묶은 것도 풂 (ㄱㅅ → ㄳ)
+  const choOf = s => [...String(s || '').toLowerCase()].map(c => { const n = c.charCodeAt(0) - 0xAC00; return n >= 0 && n < 11172 ? CHO[Math.floor(n / 588)] : CHO_2[c] || (/[ㄱ-ㅎ0-9a-z]/.test(c) ? c : ''); }).join('');
+  // 검색 글자가 초성이면 풀어 쓴 글자, 아니면 '' (자음 2개부터 · 숫자·영어는 섞여도 됨 · (1210-442) '강남ㄱㅊ'처럼 글자와 섞여도 됨)
+  const choN = s => [...String(s || '').toLowerCase().replace(/[\s,]+/g, '')].map(c => CHO_2[c] || c).join('');
+  const choQ = s => { const c = choN(s); return /^[ㄱ-ㅎ가-힣0-9a-z]+$/.test(c) && (c.match(/[ㄱ-ㅎ]/g) || []).length >= 2 ? c : ''; };
+  // (1210-442) 주소를 초성으로: 'ㅇㅈㅅㄹ130' · '옥정ㅅㄹ 130' · 'ㄱㄹㄷ 670-5' → { h: 길·동 이름, n: 번호, b: 뒷번호 }
+  const choAd = s => { const m = choN(s).match(/^([ㄱ-ㅎ가-힣0-9.·]*[ㄱㄷㄹㅁㅇ로길동가읍면])(\d{1,5})(?:-(\d{0,4}))?$/); return m && /[ㄱ-ㅎ]/.test(m[1]) && (m[1].match(/[ㄱ-ㅎ가-힣]/g) || []).length >= 2 ? { h: m[1], n: +m[2], b: m[3] || '' } : null; };
+  // 초성은 그 초성으로 시작하는 글자 전부, 글자는 그 글자만
+  const CHO_C = {}; [...CHO].forEach((c, i) => { const f = 0xAC00 + i * 588; CHO_C[c] = (CHO_C[c] || '') + String.fromCharCode(f) + '-' + String.fromCharCode(f + 587); });
+  const choCls = q => [...q].map(c => CHO_C[c] ? `[${CHO_C[c]}]` : c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('');
+  const CHO_SUB = /(정문|후문|동문|서문|남문|북문|주차장\d*|출구|\d+동|방면|\d+호기|ATM|교차로|충전소)(\(.*\))?$/i;
+  const CHO_BIG = /(시|군|구|도)청|호선|정차역|지하철|터미널|공항|대학교|종합병원|경찰서|휴게소|백화점/; // 같은 묶음 안에서는 큰 곳 먼저 (ㄴㅇㄱㅊ = 노원구청이 작은 가게보다 위)
+  let choRxM = null; const choRx = q => choRxM && choRxM.q === q ? choRxM : (choRxM = { q, eq: new RegExp(`^${choCls(q)}$`), st: new RegExp('^' + choCls(q)), in: new RegExp(choCls(q)) });
+  const choRank = (n, q) => { const R = choRx(q), bare = s => s.toLowerCase().replace(/[^가-힣0-9a-z]/g, ''), c = bare(String(n)), w = String(n).trim().split(/\s+/); return R.eq.test(c) ? 0 : w.some((_, i) => i < w.length - 1 && R.eq.test(bare(w.slice(0, i + 1).join('')))) ? 1 : R.st.test(c) ? 2 : R.in.test(c) ? 3 : 4; };
+  // ---------- (1210-442) 주소 초성: 전국 길 이름·번호 범위·동 이름 목록(roads.txt = 행정안전부 도로명 2026-11, 초성을 칠 때 한 번만 받음)에서 맞는 길을 고르고, 그 번호가 진짜 있는지는 카카오 주소 검색으로 ----------
+  let choRd = null;
+  const CHO_SD = { 서울: ['서울시', '서울특별시'], 경기: ['경기도'], 강원: ['강원도'], 제주: ['제주도', '제주시'], 세종: ['세종시'], 충북: ['충청북도'], 충남: ['충청남도'], 전북: ['전라북도'], 전남: ['전라남도'], 경북: ['경상북도'], 경남: ['경상남도'] };
+  function choRoads() {
+    if (!choRd) choRd = fetch('roads.txt?v=2611').then(r => { if (!r.ok) throw new Error('길 이름 목록을 못 받았어요'); return r.text(); }).then(t => t.trim().split('\n').map(l => {
+      const [sd, g, xy, em, rd] = l.split('\t'), [lat, lng] = xy.split(',').map(Number); let b = '';
+      const R = rd.split(',').map(x => { const k = x.lastIndexOf(':'), m = k < 0 ? x : x.slice(0, k), v = k < 0 ? [] : x.slice(k + 1).split('-').map(Number), n = m[0] === '~' ? b + m.slice(1) : m; if (m[0] !== '~' && !m.endsWith('길')) b = m; return [n, v.length > 1 ? v[0] : 0, v.length ? v[v.length - 1] : 0]; });
+      // 앞에 붙여 쓸 수 있는 지역 이름: 시·도, 시·군·구('시·군·구' 글자를 뺀 것도), 둘을 이은 것
+      const cut = s => s.length > 2 ? [s, s.slice(0, -1)] : s ? [s] : [], p = g.split(' '), G = new Set([g.replace(/ /g, ''), ...p.flatMap(cut)].filter(Boolean)), S = [sd, ...(CHO_SD[sd] || [sd + '시', sd + '광역시'])];
+      return { sd, g, lat, lng, em: em.split(','), R, V: [...new Set([...G, ...S, ...S.flatMap(s => [...G].map(x => s + x))])] };
+    })).catch(e => { choRd = null; throw e; });
+    return choRd;
+  }
+  const choAdMem = new Map(), choSd = s => String(s || '').replace(/^전남광주(통합특별시)?\s+(\S+)/, (_, x, g) => (/구$/.test(g) ? '광주 ' : '전남 ') + g);
+  // 그 길·동에 그 번호가 진짜 있으면 검색 후보 하나, 없으면 null
+  function choAsk(x, n, b) {
+    const no = n + (b ? '-' + b : ''), q = `${x.G.sd} ${x.G.g} ${x.n} ${no}`.replace(/\s+/g, ' '); if (choAdMem.has(q)) return choAdMem.get(q);
+    const job = fetchJson(`https://dapi.kakao.com/v2/local/search/address.json?size=5&query=${encodeURIComponent(q)}`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 8000).then(({ r, j }) => {
+      if (!r.ok) throw new Error(`카카오 검색 오류 ${r.status}`);
+      for (const d of (j && j.documents) || []) {
+        const R = d.road_address, A = d.address;
+        if (x.em ? !(A && d.address_type === 'REGION_ADDR' && String(A.region_3depth_name || '').startsWith(x.n) && +A.main_address_no === n && (!b || +A.sub_address_no === +b)) : !(R && String(R.road_name || '').replace(/\s/g, '') === x.n && +R.main_building_no === n && (!b || +R.sub_building_no === +b))) continue;
+        const road = choSd(R && R.address_name), jib = choSd(A && A.address_name), me = x.em ? jib : road, o = x.em ? road : jib;
+        return { q: me, addr: o && o !== me ? (x.em ? o : '지번 ' + o) : '', cat: (R && R.building_name) || '', lat: +d.y, lng: +d.x, road, jib };
+      }
+      return null;
+    });
+    choAdMem.set(q, job); job.catch(() => choAdMem.delete(q)); if (choAdMem.size > 400) choAdMem.delete(choAdMem.keys().next().value);
+    return job;
+  }
+  async function choAddr(ad, c) {
+    const D = await choRoads(), H = ad.h, rx = {}, re = s => rx[s] || (rx[s] = new RegExp(`^${choCls(s)}$`)), road = /[ㄹㄱ로길]$/.test(H), dong = /[ㄷㅇㅁㄱ동읍면가]$/.test(H), out = [], all = [], U = {};
+    for (const G of D) {
+      const P = [re(H)]; for (const v of G.V) if (v.length <= H.length - 2 && re(H.slice(0, v.length)).test(v)) { const r = re(H.slice(v.length)); if (!P.includes(r)) P.push(r); } // 앞이 지역 이름이면 나머지만 길 이름
+      if (road) for (const x of G.R) if (P.some(r => r.test(x[0]))) all.push({ G, n: x[0], s: x[1], e: x[2] });
+      if (dong) for (const n of G.em) if (P.some(r => r.test(n))) out.push({ G, n, em: true });
+    }
+    // 번호 범위로 거름. 여러 구에 걸친 길은 자료의 구별 범위가 안 맞아서(강남대로 396 = 강남구인데 699~770으로 적힘) 같은 시·도의 같은 이름끼리 합친 범위로
+    for (const x of all) U[x.G.sd + x.n] = [1e9, 0]; // (지역을 같이 쳐서 한 구만 맞아도 이웃 구의 범위까지 합침)
+    if (all.length) for (const G of D) for (const x of G.R) { const v = U[G.sd + x[0]]; if (v) { v[0] = Math.min(v[0], x[1]); v[1] = Math.max(v[1], x[2] || 1e9); } }
+    for (const x of all) { const v = U[x.G.sd + x.n]; if (ad.n >= v[0] - 1 && ad.n <= v[1] * 1.1 + 10) out.push(x); }
+    // 물어보는 것은 30곳까지: 내 근처와 서울에서 가까운 곳을 번갈아 (지역을 같이 치면 좁혀짐)
+    const by = p => out.slice().sort((a, b) => kmBetween(p.lat, p.lng, a.G.lat, a.G.lng) - kmBetween(p.lat, p.lng, b.G.lat, b.G.lng)), me = c ? { lat: +c.lat, lng: +c.lng } : { lat: 37.56, lng: 126.98 }, A = by(me), B = by({ lat: 37.56, lng: 126.98 }), T = new Set();
+    for (let i = 0; i < A.length && T.size < 30; i++) { T.add(A[i]); T.add(B[i]); }
+    const R = await Promise.allSettled([...T].map(x => choAsk(x, ad.n, ad.b)));
+    if (R.length && R.every(r => r.status === 'rejected')) throw R[0].reason;
+    return R.map(r => r.value).filter(Boolean).sort((a, b) => kmBetween(me.lat, me.lng, a.lat, a.lng) - kmBetween(me.lat, me.lng, b.lat, b.lng));
+  }
+  async function choTmap(q, x) {
+    const { r, j } = await fetchJson(`https://apis.openapi.sk.com/tmap/pois?version=1&searchKeyword=${encodeURIComponent(q)}${x}`, { headers: { appKey: DEFAULT_TMAP_KEY, Accept: 'application/json' } }, 8000);
+    if (r.status === 204) return []; if (!r.ok) throw new Error(r.status === 429 ? '오늘 쓸 수 있는 티맵 검색을 다 썼어요. 초성 말고 글자로 찾아보세요' : `티맵 검색 오류 ${r.status}`);
+    return [].concat((((j || {}).searchPoiInfo || {}).pois || {}).poi || []).map(p => {
+      const nm = String(p.name || '').replace(/\\/g, ''), br = nm.match(/\[([^\]]+)\]\s*$/), a = [].concat(((p.newAddressList || {}).newAddress) || [])[0], no = +p.firstNo > 0 ? ` ${p.firstNo}${+p.secondNo > 0 ? '-' + p.secondNo : ''}` : '';
+      const sd = s => String(s || '').replace(/^전남\s*광주\s+(\S+)/, (_, g) => (/구$/.test(g) ? '광주 ' : '전남 ') + g), road = sd(a && a.fullAddressRoad), jib = sd([p.upperAddrName, p.middleAddrName, p.lowerAddrName, p.detailAddrName].filter(Boolean).join(' ')) + no;
+      const ct = (br && br[1]) || [p.detailBizName, p.lowerBizName].map(v => String(v || '').replace(/\\/g, '')).find(v => v && v !== '기타') || '', cat = /\(\d.*동/.test(ct) ? '아파트' : ct;
+      return { q: nm.replace(/\s*\[[^\]]+\]\s*$/, ''), addr: /\d/.test(road) ? road : jib, cat, lat: +p.noorLat, lng: +p.noorLon, tel: p.telNo || '', url: '', kid: '', cats: '', road, jib };
+    }).filter(p => p.q && p.lat > 32 && p.lat < 40 && p.lng > 123 && p.lng < 133);
+  }
+  async function choSearch(q, ad) { // q: 초성이 든 글자(장소) · ad: 초성이 든 주소 (둘 다일 수 있음)
+    const T = trk && trk.pts && trk.pts[trk.pts.length - 1], c = [hj.fix, hj.pos, osh.me, T, HOME].find(p => p && finite(+p.lat) && finite(+p.lng) && +p.lat > 32), tq = choOf(q), no = Promise.resolve([]);
+    if (!ad) choRoads().catch(() => {}); // 번호를 마저 치기 전에 길 이름 목록을 미리 받아 둠
+    const [A, N, D] = await Promise.allSettled([q ? choTmap(tq, '&count=60') : no, q && c ? choTmap(tq, `&count=40&searchtypCd=A&radius=33&centerLat=${(+c.lat).toFixed(4)}&centerLon=${(+c.lng).toFixed(4)}`) : no, ad ? choAddr(ad, c) : no]);
+    const adR = ad && new RegExp(`${choCls(ad.h)}${ad.n}${ad.b ? '-' + ad.b : '(?:-\\d+)?'}(?!\\d)`), isAd = p => !!adR && [p.q, p.addr, p.road, p.jib].some(s => s && adR.test(String(s).replace(/[\s,]/g, '')));
+    const own = [[OSH_FAV, '★'], [OSH_RECENT, '🕘']].flatMap(([k, ic]) => placeList(k).map(p => ({ ...p, cat: p.cat || '', own: ic, r: isAd(p) ? 0 : q ? choRank(p.q, q) : 4 }))).filter(p => p.r < 4);
+    if ([A, N, D].some(x => x.status === 'rejected') && !own.length && ![A, N, D].some(x => (x.value || []).length)) throw [D, A, N].find(x => x.status === 'rejected').reason;
+    const a = A.value || [], n = N.value || [], mix = []; for (let i = 0; i < Math.max(a.length, n.length); i++) { if (a[i]) mix.push(a[i]); if (n[i]) mix.push(n[i]); } // 전국 · 근처를 번갈아
+    const L = mix.map((s, i) => ({ s, i, k: choRank(s.q, q), r: (CHO_SUB.test(s.q) || /교차로/.test(s.cat) ? 10 : 0) + (CHO_BIG.test(s.cat) ? 0 : 0.5) })).filter(x => tq === q || x.k < 4).sort((x, y) => x.k + x.r - y.k - y.r || x.i - y.i).map(x => x.s), out = []; // 글자와 섞어 쳤으면 그 글자가 맞는 곳만
+    for (const s of own.sort((x, y) => x.r - y.r).concat(D.value || [], L)) { if (out.some(o => sugNorm(o.q) === sugNorm(s.q) && kmBetween(+o.lat, +o.lng, +s.lat, +s.lng) < 0.4)) continue; out.push(s); if (out.length >= 20) break; }
+    return out;
+  }
   async function kkSuggestType(qs) {
+    const cq = choQ(qs[0]), ca = choAd(qs[0]); if (cq || ca) { const l = await choSearch(cq, ca); if (l.length || !/[가-힣]/.test(qs[0])) return l; } // (1210-441) 초성 · 글자와 섞어 쳤는데 없으면 아래 카카오로
     const q = String(qs[0] || '').trim(), nq = sugNorm(q), hitOf = l => l.filter(s => sugNorm(s.q).includes(nq));
     const keep = hitOf([...sugPool.values()]);
     let list = [], err = null;
@@ -19836,7 +19924,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       const qs = osh.vq && osh.vq.text === q ? osh.vq.qs : [q];
       let list = [], err = '';
       try { list = await kkSuggestType(qs); } catch (e) { err = e.message; } // (1210-293) 치다 만 글자에서도 후보가 안 사라지게
-      if (osh.hj || osh.map) list = oshTop(list, qs); // (1210-440) 검색한 이름에 가까운 묶음 순서 (전에는 모두 가나다순: 노원구청이 6번째)
+      if ((osh.hj || osh.map) && !choQ(q) && !choAd(q)) list = oshTop(list, qs); // (1210-440) 검색한 이름에 가까운 묶음 순서 (전에는 모두 가나다순: 노원구청이 6번째)
       if (run !== osh.run || !oshShown()) return;
       osh.list = list; osh.err = err; osh.lq = q; oshPaint();
       if (osh.enter) { const eq = osh.enter; osh.enter = ''; const first = eq === q && osh.items.find(x => x.kind === 'sug'); if (first) oshPick(first.p, 'sug'); }
@@ -19910,9 +19998,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       if (osh.list === null) h += '<div class="osh-none">찾는 중…</div>';
       else if (osh.err) h += `<div class="osh-none">⚠ ${esc(osh.err)}</div>`;
       else if (!osh.list.length) h += '<div class="osh-none">찾은 곳이 없어요</div>';
-      else osh.list.forEach(s => { const k = add(s, 'sug'); h += row(k, '📌', nm(s), esc(adSd(s.addr)), star(k, s)); });
+      else osh.list.forEach(s => { const k = add(s, 'sug'); h += row(k, s.own || '📌', nm(s), esc(adSd(s.addr)), star(k, s)); }); // own: 초성으로 찾은 즐겨찾기 ★ · 최근 검색 🕘
       // 후보에 없으면: 친 글자 그대로 넣고 주소로 찾게 (예전처럼)
-      h += osh.hj ? row('raw', '🗺', `'${esc(q)}' 지도에서 모두 보기`, '가까운 곳부터 네비 지도에 번호 핀으로')
+      if (!choQ(q) && !choAd(q)) h += osh.hj ? row('raw', '🗺', `'${esc(q)}' 지도에서 모두 보기`, '가까운 곳부터 네비 지도에 번호 핀으로')
         : osh.map ? row('raw', '✏️', `'${esc(q)}' 주소로 찾기`, '후보에 없으면 주소로 위치를 찾아봐요') : row('raw', '✏️', `'${esc(q)}' 그대로 넣기`, '주소로 위치를 찾아봐요');
     }
     osh.items = items; $('#oshList').innerHTML = h;
@@ -20440,7 +20528,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-440'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-442'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
