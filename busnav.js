@@ -85,7 +85,7 @@
     const k = kit(), st = p.steps, L = [];
     const stn = (s, end) => s.t === 1 ? k.stnName(end ? s.to : s.from) : end ? s.to : s.from;
     const brd = s => ({ q: stn(s), no: s.t === 2 ? s.ars || '' : '', ex: s.t === 1 ? s.ex || '' : '', t: s.t, ...(s.t === 1 && s.ex && s.exP ? { lat: s.exP.y, lng: s.exP.x } : { lat: s.y, lng: s.x }), slat: s.y, slng: s.x });
-    const ali = s => ({ q: stn(s, 1), no: s.t === 2 ? s.qars || '' : '', ex: s.t === 1 ? s.en || '' : '', t: s.t, ...(s.t === 1 && s.en && s.enP ? { lat: s.enP.y, lng: s.enP.x } : { lat: s.qy, lng: s.qx }), slat: s.qy, slng: s.qx });
+    const ali = s => s.t === 2 ? busOff(s) : ({ q: stn(s, 1), no: s.t === 2 ? s.qars || '' : '', ex: s.t === 1 ? s.en || '' : '', t: s.t, ...(s.t === 1 && s.en && s.enP ? { lat: s.enP.y, lng: s.enP.x } : { lat: s.qy, lng: s.qx }), slat: s.qy, slng: s.qx });
     st.forEach((s, j) => {
       const pv = st[j - 1], nx = st[j + 1];
       if (s.t === 3) {
@@ -94,14 +94,17 @@
         return;
       }
       if (!pv && s.x) L.push({ k: 'walk', min: 1, m: 0, from: a, to: brd(s), auto: 1 }); // 첫 구간이 걷기가 아니면: 정류장까지 걷기 (이미 정류장이면 바로 넘어감)
-      const ps = s.ps || [], pl = s.pl || [];
-      let sp = pl.length > 1 ? pl.map((x, i) => ({ n: ps[i] || '', lat: x[0], lng: x[1], no: x[2] || '' })) : [{ n: s.from, lat: s.y, lng: s.x }, { n: s.to, lat: s.qy, lng: s.qx }];
-      sp = sp.filter(x => isFinite(x.lat) && isFinite(x.lng));
+      const sp = stopsOf(s);
       const g = { k: 'ride', s, j, t: s.t, min: s.min, color: k.stepColor(s), name: k.stepName(s) || '', board: brd(s), off: ali(s), stops: sp };
       setLine(g, sp.map(x => [x.lat, x.lng])); L.push(g);
       if (!nx) { const d = dist({ lat: s.qy, lng: s.qx }, b); if (d > 40) L.push({ k: 'walk', min: Math.max(1, Math.round(d / 67)), m: Math.round(d * 1.2), from: ali(s), to: { q: b.q, lat: b.lat, lng: b.lng, dest: 1 }, last: true, auto: 1 }); }
     });
     return L;
+  }
+  const busOff = s => ({ q: s.to, no: s.qars || '', ex: '', t: 2, lat: s.qy, lng: s.qx, slat: s.qy, slng: s.qx });
+  function stopsOf(s) { // 타는 곳 ~ 내리는 곳 정류장(역)
+    const ps = s.ps || [], pl = s.pl || [];
+    return (pl.length > 1 ? pl.map((x, i) => ({ n: ps[i] || '', lat: x[0], lng: x[1], no: x[2] || '' })) : [{ n: s.from, lat: s.y, lng: s.x }, { n: s.to, lat: s.qy, lng: s.qx }]).filter(x => isFinite(x.lat) && isFinite(x.lng));
   }
   function setLine(g, pts) {
     g.line = mkLine(pts); let lo = 0;
@@ -135,7 +138,7 @@
   async function lanes() {
     const s0 = S, rides = S.legs.filter(g => g.k === 'ride' && (g.t === 1 || g.t === 2)); if (!rides.length) return;
     try {
-      const G = await kit().laneGeo(S.p.mo || '', S.p); if (S !== s0 || !G || G.length !== rides.length) return;
+      const G = await kit().laneGeo(S.p.steps.some(s => s.oq) ? '' : S.p.mo || '', S.p); // (1210-449) 내리는 곳을 바꿨으면 원래 경로의 길 모양을 쓰지 않음 if (S !== s0 || !G || G.length !== rides.length) return;
       rides.forEach((g, i) => { if (G[i].length > 2) setLine(g, G[i]); }); if (cur().k === 'ride') cur().lo = null;
       drawMap();
     } catch {}
@@ -367,12 +370,12 @@
     if (!w.off && M && M.d <= 100000 && !(dm != null && dm > 900 && c)) { w.done = true; return; }
     if (!c && dm != null && dm < 600 && w.n >= 1) { w.done = true; return; } if (c && !M && dm != null && dm < 600) return;
     if (!c && w.n >= 1 && C.length === 1 && C[0].m == null && (!M || M.d > 180000)) c = C[0]; // 자리를 못 받는 버스: 시각만으로 (그때 온 버스가 하나뿐일 때)
-    if (c) { let me = null; try { me = (await k.sameBus(g.s, [c.r]))[0] || null; } catch {} if (!ok()) return; w.done = true; S.ask = { no: c.no, r: c.r, min: me ? me.min : 0, same: !!me }; const n = noSay(c.no); alertBig(`${n} 타셨나요?`, me ? '맞으면 바꿔서 안내해요' : `${g.off.q}에는 안 가는 버스예요`, me ? `${josa(n, '을', '를')} 타셨나요? 맞으면 화면에서 눌러 주세요` : `${josa(n, '을', '를')} 타신 것 같아요. 이 버스는 ${g.off.q}에 안 가요. 다시 찾기를 눌러 주세요`, 1); S.ban = null; paint(); return; }
+    if (c) { let me = null; try { me = (await k.sameBus(g.s, [c.r]))[0] || null; } catch {} if (!ok()) return; w.done = true; S.ask = { no: c.no, r: c.r, min: me ? me.min : 0, same: !!me, f: me && me.off }; const n = noSay(c.no); alertBig(`${n} 타셨나요?`, me ? me.off ? `${me.off.m}m 떨어진 ${me.off.to}에서 내려요` : '맞으면 바꿔서 안내해요' : `${g.off.q}에는 안 가는 버스예요`, me ? `${josa(n, '을', '를')} 타셨나요? 맞으면 화면에서 눌러 주세요` : `${josa(n, '을', '를')} 타신 것 같아요. 이 버스는 ${g.off.q}에 안 가요. 다시 찾기를 눌러 주세요`, 1); S.ban = null; paint(); return; }
     if (w.off && w.n >= 1 && ((dm != null && dm > 1000) || dist(S.pos, { lat: g.off.slat, lng: g.off.slng }) > g.near + 500)) { w.done = true; S.ask = { off: true }; alertBig('다른 길로 가고 있어요', '', '다른 길로 가고 있어요. 다른 버스를 타셨으면 다시 찾기를 눌러 주세요', 1); S.ban = null; paint(); }
   }
   function askDo(y) { // [맞아요] · [아니요] · [다시 찾기]
     const q = S && S.ask, g = S && cur(); if (!q) return; S.ask = null; if (!y) { g.noAsk = true; paint(); return; } if (!q.same) { refind(); return; }
-    g.noAsk = true; swap(g, q.r, q.min); if (S.ph !== 'on') board(); say(`${josa(noSay(q.no), '으로', '로')} 바꿨어요. ${g.off.q}에서 내리세요`);
+    g.noAsk = true; swap(g, q.r, q.min, q.f); if (S.ph !== 'on') board(); say(`${josa(noSay(q.no), '으로', '로')} 바꿨어요. ${g.off.q}에서 내리세요`);
   }
   function tkWait(g, fr) {
     if (missChk(fr)) return;
@@ -555,7 +558,7 @@
   /* 도착정보 더보기 창 */
   .bn-as { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(0,0,0,.45); } .bn-ai { display: flex; flex-direction: column; max-height: 88%; background: var(--panel); border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom); position: relative; } .bn-ah { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px 12px 18px; border-bottom: 1px solid var(--line); } .bn-ah b { display: block; font-size: 20px; font-weight: 900; } .bn-ah span { flex: 1; min-width: 0; } .bn-ah small { color: var(--muted); font-size: 14px; font-weight: 700; } .bn-ah button { width: 44px; height: 44px; border: 0; background: none; padding: 0; display: grid; place-items: center; } .bn-ah svg { width: 26px; height: 26px; }
   .bn-al { overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 88px; } .bn-al .sn { display: flex; gap: 12px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--line); font-weight: 800; } .bn-al .sn b { color: #e5484d; } .bn-al h4 { margin: 18px 0 2px; font-size: 14.500px; color: var(--muted); } .bn-ab { padding: 13px 0; border-bottom: 1px solid var(--line); } .bn-ab .t { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; } .bn-ab .t .bn-no { font-size: 18px !important; padding: 4px 12px; } .bn-ab .t b { font-size: 17.500px; font-weight: 900; color: #e5484d; } .bn-ab .t span { color: var(--muted); font-weight: 700; font-size: 14px; } .bn-ab .t em { font-style: normal; margin-left: auto; padding: 2px 8px; border-radius: 8px; background: #12813c; color: #fff; font-size: 12.500px; font-weight: 900; }
-  .bn-br { display: flex; align-items: center; height: 26px; margin-top: 9px; font-size: 13px; font-weight: 900; } .bn-br i { font-style: normal; height: 10px; background: var(--panel2); border: 1px solid var(--line); border-right: 0; box-sizing: border-box; border-radius: 5px 0 0 5px; } .bn-br u { text-decoration: none; height: 26px; min-width: 48px; border-radius: 8px; display: grid; place-items: center; background: var(--c); color: var(--ci); white-space: nowrap; } .bn-br s { text-decoration: none; margin-left: 8px; color: var(--muted); font-size: 13px; white-space: nowrap; } .bn-ab .ft { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--muted); font-weight: 700; } .bn-ab .ft button { margin-left: auto; height: 36px; padding: 0 12px; border-radius: 10px; border: 1.500px solid #1f6feb; background: none; color: #2f7bff; font-weight: 900; font-size: 13.500px; }
+  .bn-br { display: flex; align-items: center; height: 26px; margin-top: 9px; font-size: 13px; font-weight: 900; } .bn-br i { font-style: normal; height: 10px; background: var(--panel2); border: 1px solid var(--line); border-right: 0; box-sizing: border-box; border-radius: 5px 0 0 5px; } .bn-br u { text-decoration: none; height: 26px; min-width: 48px; border-radius: 8px; display: grid; place-items: center; background: var(--c); color: var(--ci); white-space: nowrap; } .bn-br s { text-decoration: none; margin-left: 8px; color: var(--muted); font-size: 13px; white-space: nowrap; } .bn-ab .of { margin-top: 7px; font-size: 14.500px; font-weight: 800; color: var(--text); overflow-wrap: anywhere; } .bn-ab .ft { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--muted); font-weight: 700; } .bn-ab .ft button { margin-left: auto; height: 36px; padding: 0 12px; border-radius: 10px; border: 1.500px solid #1f6feb; background: none; color: #2f7bff; font-weight: 900; font-size: 13.500px; }
   /* 다른 화면 맨 아래 안내 띠 */
   html.bnAw { --hjb: calc(58px + env(safe-area-inset-bottom)); } html.bnAw body { padding-bottom: var(--hjb); } html.bnAw :is(#bg, #map, #bb, .mag) { bottom: var(--hjb); } html.bnAw .sheet { bottom: max(var(--kb, 0px), var(--hjb)); } html.bnAw .vc-toast { bottom: calc(28px + var(--hjb)); }
   #bnBand { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8000; box-sizing: border-box; height: calc(58px + env(safe-area-inset-bottom)); padding: 0 8px env(safe-area-inset-bottom) 12px; display: flex; align-items: center; gap: 10px; background: #14406f; color: #fff; box-shadow: 0 -3px 12px rgba(0,0,0,.35); cursor: pointer; -webkit-tap-highlight-color: transparent; } #bnBand[hidden], html.hjOn #bnBand { display: none; } #bnBand > i { flex: none; width: 38px; height: 38px; border-radius: 11px; background: var(--c, #1f6feb); display: grid; place-items: center; } #bnBand > i svg { width: 25px; height: 25px; } #bnBand > span { flex: 1; min-width: 0; line-height: 1.25; } #bnBand b, #bnBand small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #bnBand b { font-size: 16px; font-weight: 900; } #bnBand small { font-size: 13px; font-weight: 700; opacity: .88; } #bnBand button { flex: none; height: 40px; padding: 0 13px; border: 1.500px solid rgba(255,255,255,.45); border-radius: 11px; background: none; color: #fff; font: inherit; font-size: 14px; font-weight: 900; } #bnBand.al { background: #d9480f; }
@@ -616,7 +619,7 @@
     const ic = g.k === 'walk' ? IC.walk : g.t === 1 ? IC.sub : IC.bus, bn = (a, b, x = '', i = ic) => `<i>${i}</i><span><b>${a}</b>${b ? `<small>${b}</small>` : ''}</span>${x}`;
     if (S.fin) { h = bn('도착했어요', esc(S.b.q), '<button type="button" data-bn="fin">끝내기</button>', IC.flag); c = 'ok'; }
     else if (S.miss) { h = bn(S.rf ? '다시 찾는 중…' : '내릴 곳을 지났어요', '여기서부터 이어서 안내해요', S.rf ? '' : '<button type="button" data-bn="refind">다시 찾기</button>'); c = 'al'; }
-    else if (S.ask && !(al && al.lv > 1)) { const q = S.ask; h = bn(q.off ? '다른 길로 가고 있어요' : `${esc(noSay(q.no))} 타셨나요?`, q.off ? '다른 버스를 타셨나요?' : q.same ? '맞으면 바꿔서 안내해요' : `${esc(g.off.q)}에는 안 가는 버스예요`, `<div class="yn"><button type="button" data-bn="askn">아니요</button><button type="button" class="y" data-bn="asky">${q.same ? '맞아요' : '다시 찾기'}</button></div>`); c = 'ask'; }
+    else if (S.ask && !(al && al.lv > 1)) { const q = S.ask; h = bn(q.off ? '다른 길로 가고 있어요' : `${esc(noSay(q.no))} 타셨나요?`, q.off ? '다른 버스를 타셨나요?' : q.same ? q.f ? `${q.f.m}m 떨어진 ${esc(q.f.to)}에서 내려요` : '맞으면 바꿔서 안내해요' : `${esc(g.off.q)}에는 안 가는 버스예요`, `<div class="yn"><button type="button" data-bn="askn">아니요</button><button type="button" class="y" data-bn="asky">${q.same ? '맞아요' : '다시 찾기'}</button></div>`); c = 'ask'; }
     else if (al) { h = bn(esc(al.t), esc(al.s || ''), w === 'on' && g.auto && al.lv < 2 ? NOT : ''); c = al.lv > 1 ? 'al' : al.lv ? 'ok' : ''; }
     else if (g.k === 'walk') {
       const r = g.rt, kb = pOut(g) ? ['나가는 곳', exN(g.from.ex) + '번'] : g.to.ex ? ['들어가는 곳', exN(g.to.ex) + '번'] : g.to.no ? ['정류장', g.to.no] : null, pl = kb ? `<em class="bn-kn"><i>${kb[0]}</i>${esc(kb[1])}</em>` : '';
@@ -760,19 +763,33 @@
     const c = d.g.color, Q = d.R || d.M || []; let h = ''; // (1210-392) 정류장의 모든 버스를 보여 주던 '곧 도착' 줄은 뺌: 탈 버스와 같은 곳에 내리는 버스만
     {
       const T = Q.map(x => { const a = k.taShow({ arr: x.r.arr }, now - 20000, 0).show; x.a = a; x.w = a[0] ? Math.max(0, (a[0].t - now) / 60000) : null; x.e = x.w == null ? 1e9 : x.w + x.min; return x; }), mx = Math.max(1, ...T.filter(x => x.w != null).map(x => x.e)), best = Math.min(...T.map(x => x.e));
-      const row = x => { const i = Q.indexOf(x), a = x.a[0], ab = a && (a.k === 'est' || a.k === 'pos') ? '약 ' : '', col = k.stColor(x.r.tp), b = x.a[1]; return `<div class="bn-ab" style="--c:${x.mine ? c : col};--ci:${k.inkOn(x.mine ? c : col)}"><div class="t"><button type="button" class="bn-no" data-bn="asno" data-x="${i}" style="background:var(--c);color:var(--ci)!important">${esc(noSay(x.r.no))}</button>${a ? `<b>${x.w < 1 ? '곧 도착' : ab + k.taMin(a.t)}</b><span>${a.left ? a.left + '정류장 전' : ''}</span>` : `<span>${x.r.end ? '운행 종료' : '오는 차 정보 없음'}</span>`}${x.e === best && T.length > 1 && best < 1e8 ? '<em>먼저 내려요</em>' : ''}</div>`
+      const row = x => { const i = Q.indexOf(x), a = x.a[0], ab = a && (a.k === 'est' || a.k === 'pos') ? '약 ' : '', col = k.stColor(x.r.tp), b = x.a[1]; return `<div class="bn-ab" style="--c:${x.mine ? c : col};--ci:${k.inkOn(x.mine ? c : col)}"><div class="t"><button type="button" class="bn-no" data-bn="asno" data-x="${i}" style="background:var(--c);color:var(--ci)!important">${esc(noSay(x.r.no))}</button>${a ? `<b>${x.w < 1 ? '곧 도착' : ab + k.taMin(a.t)}</b><span>${a.left ? a.left + '정류장 전' : ''}</span>` : `<span>${x.r.end ? '운행 종료' : '오는 차 정보 없음'}</span>`}${x.e === best && T.length > 1 && best < 1e8 ? '<em>먼저 내려요</em>' : ''}</div>${x.off ? `<div class="of">${offTx(x.off)}</div>` : ''}`
         + (a ? `<div class="bn-br"><i style="width:${(x.w / mx * 62).toFixed(1)}%"></i><u style="width:${(x.min / mx * 62).toFixed(1)}%">${minTxt(x.min)}</u><s>${clock(now + x.e * 60000)} 내림</s></div>` : '') + `<div class="ft"><span>${b ? `다음 ${b.k === 'real' ? '' : '약 '}${k.taMin(b.t)}` : ''}</span>${x.mine ? '' : `<button type="button" data-bn="chg" data-x="${i}">이 버스로 바꾸기</button>`}</div></div>`; };
       const M = T.filter(x => x.mine), O = T.filter(x => !x.mine).sort((x, y) => x.e - y.e); h += M.map(row).join('') || `<div class="sn">${esc(nmSay(d.g))} 도착 정보가 없어요</div>`; h += '<h4>같은 곳에 내리는 다른 버스</h4>' + (!d.R ? '<div class="sn" style="border:0;color:var(--muted)">찾는 중…</div>' : O.length ? O.map(row).join('') : '<div class="sn" style="border:0;color:var(--muted)">없어요</div>');
     }
     const y = L.scrollTop; L.innerHTML = h; L.scrollTop = y;
   }
   function asChange(i) { // 이 버스로 바꾸기: 타는 곳·내리는 곳은 그대로, 버스 번호만
-    const x = (U.ad.R || U.ad.M || [])[i], g = U.ad.g; if (!x) return; asClose(); swap(g, x.r, x.min);
+    const x = (U.ad.R || U.ad.M || [])[i], g = U.ad.g; if (!x) return; asClose(); swap(g, x.r, x.min, x.off);
   }
-  function swap(g, r, min) {
+  const offTx = f => `${f.m}m 떨어진 <b>${esc(f.to)}</b>에서 내려요`;
+  // (1210-449) 내리는 정류장이 다른 버스로 바꿈(f) · 다시 원래 정류장에 서는 버스로 바꿈(f 없음): 내리는 곳 · 지나는 정류장 · 그 뒤 걷기까지 같이. s.oq = 원래 내릴 곳 { f 값들, t 타는 시간, w 원래 걷기 }
+  function offMove(g, f, p) {
+    const s = g.s, i = S.legs.indexOf(g), w = S.legs[i + 1], wj = w && w.ws ? p.steps.indexOf(w.ws) : -1, K = ['to', 'qars', 'qsid', 'qx', 'qy', 'ps', 'pl', 'n'];
+    const oq = s.oq || { f: Object.fromEntries(K.map(q => [q, s[q]])), t: kit().taRide(s), w: w && w.k === 'walk' ? [w.min, w.m] : null };
+    g.s = f ? { ...s, to: f.to, qars: f.ars, qsid: f.id, qx: f.x, qy: f.y, n: f.st.length - 1, ps: f.st.map(x => x[0]), pl: f.st.map(x => x.slice(1)), oq } : { ...s, ...oq.f, oq: undefined };
+    g.off = busOff(g.s); g.stops = stopsOf(g.s); setLine(g, g.stops.map(x => [x.lat, x.lng]));
+    Object.assign(g, { prog: 0, lp: 0, lt: Date.now(), near: 1e9, said: {}, snap: null, lo: null, leftN: null, leftMin: null });
+    if (w && w.k === 'walk') { // 그 뒤 걷기
+      const d = dist(g.off, w.to), m = Math.round(d * 1.2); w.from = g.off; w.rt = null; [w.min, w.m] = !f && oq.w ? oq.w : [Math.max(1, Math.round(m / 67)), m];
+      if (wj >= 0) p.steps[wj] = w.ws = { ...w.ws, min: w.min, m: w.m }; else if (w.auto && w.last && d <= 40) S.legs.splice(i + 1, 1);
+    } else if (!w) { const d = dist(g.off, S.b); if (d > 40) S.legs.push({ k: 'walk', min: Math.max(1, Math.round(d * 1.2 / 67)), m: Math.round(d * 1.2), from: g.off, to: { q: S.b.q, lat: S.b.lat, lng: S.b.lng, dest: 1 }, last: true, auto: 1 }); }
+  }
+  function swap(g, r, min, f) {
     const k = kit(), id = /^\d+$/.test(r.rid) && r.src === 'gj' ? 'KJB' + r.rid : r.src === 'gg' ? 'GGB' + r.rid : r.rid;
+    const p = { ...S.p, steps: S.p.steps.slice() }, mv = !!(f || g.s.oq); if (mv) offMove(g, f, p);
     g.s = { ...g.s, lanes: [r.no], bl: [{ no: r.no, id }], livs: undefined, iv: r.iv || 0, min }; g.min = min; g.name = k.stepName(g.s); g.buses = null;
-    const p = { ...S.p, steps: S.p.steps.slice() }; p.steps[g.j] = g.s; S.p = p; k.toast(`${josa(nmSay(g), '으로', '로')} 바꿨어요`); if (cur() === g) { if (S.ph !== 'on') arrivals(true); } else k.taFetch(g.s, true).then(paint, () => {}); save(); drawMap(); paint();
+    p.steps[g.j] = g.s; S.p = p; if (mv) lanes(); k.toast(`${josa(nmSay(g), '으로', '로')} 바꿨어요${mv ? ` · ${g.off.q}에서 내려요` : ''}`); if (cur() === g) { if (S.ph !== 'on') arrivals(true); } else k.taFetch(g.s, true).then(paint, () => {}); save(); drawMap(); paint();
   }
   // =====================================================================
   // 위 지도: 빙구네비 스카이뷰와 같은 엔진(MapLibre) + 브이월드 위성사진. 지도가 돌아도 이름표·글자는 똑바로

@@ -13588,7 +13588,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     return cap;
   }
   // (1210-313) 🧭 차 움직임 기록 (멈춤 기록 · 길안내 중만): 같은 종류는 1분에 한 줄 (그 사이 것은 '+N번')
-  //   카카오 위치 늦음 · 위치가 뒤로 튐 · 경로 밖 판정 · 그려진 차와 카카오 위치 차이 · 방향 요동(빠를 때 2초에 25° 넘게) · 빙글빙글(10초에 300° 넘게)
+  //   카카오 위치 늦음 · 위치가 뒤로 튐 · 경로 밖 판정 · 그려진 차와 카카오 위치 차이 · 방향 요동(빠를 때 2초에 25° 넘게 · 보통 회전은 뺌) · 빙글빙글(10초에 300° 넘게)
   function hjMvLog(key, text) {
     const L = hj.mvL || (hj.mvL = {}), x = L[key] || (L[key] = { t: 0, n: 0 }), now = Date.now();
     if (now - x.t < 60000) { x.n++; return; }
@@ -13607,7 +13607,12 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const p2 = S.find(x => now - x.t <= 2000);
     if (p2 && now - p2.t >= 1600 && kmh >= 40) {
       const sw = df(p2.mb, mb), rw = df(p2.w, want);
-      if (sw > 25 && rw < 15) hjMvLog('swing', `방향 요동 ${Math.round(sw)}° (2초) · 경로는 ${Math.round(rw)}°만 꺾임 · ${kmh}km/h · ${onR ? '경로 위' : '경로 밖'}`);
+      if (sw > 25 && rw < 15) {
+        // (1210-449) 지도는 차보다 0.6초쯤 늦게 돌아서, 보통 회전을 마친 직후도 여기에 걸렸음 → 최근 4.5초 동안 경로 방향이 한쪽으로 꺾였으면(처음과 끝의 차이 = 움직인 폭) 안 적음
+        let c = 0, lo = 0, hi = 0, pw = null; for (const x of S) { if (now - x.t > 4500) continue; if (pw != null) { c += ((x.w - pw) % 360 + 540) % 360 - 180; lo = Math.min(lo, c); hi = Math.max(hi, c); } pw = x.w; }
+        const rg = hi - lo, ps = hj.pos;
+        if (!(rg >= 20 && Math.abs(c) >= rg * 0.7)) hjMvLog('swing', `방향 요동 ${Math.round(sw)}° (2초) · ${rg >= 15 ? `경로 방향이 ${Math.round(rg)}° 꺾였다 돌아옴` : '경로는 그대로인데 지도만 돎'} · ${kmh}km/h · ${onR ? '경로 위' : '경로 밖'}${ps ? ` · ${(+ps.lat).toFixed(5)},${(+ps.lng).toFixed(5)}` : ''}`);
+      }
     }
     if (now - S[0].t >= 9000) {
       let tot = 0; for (let i = 1; i < S.length; i++) tot += df(S[i - 1].mb, S[i].mb);
@@ -14451,14 +14456,17 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const key = on ? [hj.eng, U.s, U.L.join(), U.n].join() : '';
     if (hj.ulmK !== key) {
       hj.ulmK = key; (hj.ulm || []).forEach(m => { try { if (m.remove) m.remove(); else m.setMap(null); } catch {} }); hj.ulm = [];
-      if (on) { // (1210-438) 경로선 왼쪽에 하나만 (사용자: 왼쪽으로 유턴하는데 오른쪽에 있으면 헷갈림). 자리는 경로선 위, 그림을 왼쪽으로 비키는 것은 CSS .hj-um.uw svg → 확대 단계와 상관없이 선과 안 겹침
+      if (on) { // (1210-438) 경로선 왼쪽에 하나만 (사용자: 왼쪽으로 유턴하는데 오른쪽에 있으면 헷갈림). 자리는 경로선 위, 그림을 왼쪽으로 비키는 것은 CSS .hj-um.uw svg
+        // (1210-449) 선 왼쪽에 바짝: 오른쪽은 선에 조금 겹치고 선 오른쪽 끝은 안 넘음 (--ux, 아래). 차로 번호로 자리를 잡지 말 것 (1210-396에 오른쪽으로 갔음)
         // (1210-439) 교차로 한가운데 말고 정지선 앞 (가운데에서 약 45m 앞 · 광천사거리 정지선 46m). 바로 앞 안내 교차로보다 뒤로는 안 감
         const pv = r.gs.filter(x => x.s < U.s - 5).pop(), a = hjAt(r, Math.max(0, Math.min(U.s - 12, Math.max(pv ? pv.s + 15 : 0, U.s - 45)))), { lat, lng } = a, w = document.createElement('div'); w.className = 'hj-um uw'; w.innerHTML = HJ_UMW;
         if (hj.eng === 'ml') hj.ulm.push(new window.maplibregl.Marker({ subpixelPositioning: true, element: w, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([lng, lat]).setRotation(a.hd).addTo(hj.ml));
         else { w.style.transform = `rotate(${Math.round(a.hd)}deg)`; hj.ulm.push(new window.kakao.maps.CustomOverlay({ map: hj.map, position: new window.kakao.maps.LatLng(lat, lng), content: w, xAnchor: 0.5, yAnchor: 0.5, zIndex: 4 })); }
       }
     }
-    if (on) { let z = 30; if (hj.eng === 'ml') { const c = hj.ml.getCenter(); z = 4.6 / (78271.517 * Math.cos(c.lat * Math.PI / 180) / 2 ** hj.ml.getZoom()); } z = Math.round(Math.max(26, Math.min(42, z))); if (hj.ulZ !== z || hj.ulZk !== key) { hj.ulZ = z; hj.ulZk = key; for (const e of hj.el.querySelectorAll('.hj-um.uw')) { e.style.width = e.style.height = z + 'px'; } } }
+    if (on) { let z = 30; if (hj.eng === 'ml') { const c = hj.ml.getCenter(); z = 4.6 / (78271.517 * Math.cos(c.lat * Math.PI / 180) / 2 ** hj.ml.getZoom()); } z = Math.round(Math.max(26, Math.min(42, z)));
+      const gz = hj.eng === 'ml' && !hj.vs ? hj.ml.getZoom() : 0, lh = gz ? Math.max(7, Math.min(11, 7 + (gz - 14) * 4 / 3)) : 5.5, ux = (lh + (z - 26) * 0.4).toFixed(1); // lh: 경로선 너비의 절반
+      if (hj.ulZ !== z || hj.ulUx !== ux || hj.ulZk !== key) { hj.ulZ = z; hj.ulUx = ux; hj.ulZk = key; for (const e of hj.el.querySelectorAll('.hj-um.uw')) { e.style.width = e.style.height = z + 'px'; e.style.setProperty('--ux', ux + 'px'); } } }
   }
   // ---------- 🚻 🏪 💊 🅿 내 주변 (왼쪽 ＋/－ 아래 버튼, 누를 때마다 바뀜) ----------
   //   경로 안내 중이면 800m 앞 경로 위를 가운데로, 아니면 내 위치에서 2km 안. 500m 움직이거나 1분마다 새로. 누르면 아래 작은 카드
@@ -18593,12 +18601,17 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     return R.flat().filter(b => b.left <= 40).sort((x, y) => x.left - y.left).slice(0, 3);
   }
   // 도착정보 창: 이 정류장에서 내리는 곳까지 가는 버스들 (지금 고른 버스 mine + 같은 길로 가는 다른 버스) · min 타는 시간
+  //   (1210-449) off: 원래 내릴 정류장에는 안 서고 350m 안의 다른 정류장에 서는 버스 → 그 정류장과 떨어진 거리(m) · st 타는 곳부터 그 정류장까지 (바꿀 때 씀)
+  //     이미 그런 버스로 바꾼 뒤(s.oq.f = 원래 내릴 곳)에도 늘 원래 내릴 곳과 견줌
   async function bnSame(s, R) {
+    const o = s.oq ? { ...s, ...s.oq.f } : s, offM = (y, x) => Math.max(10, Math.round(kmBetween(+o.qy, +o.qx, +y, +x) * 100) * 10);
     let nd = null; if (!taSeoulBus(s)) try { nd = await taTagoNode(s); } catch {}
-    const n0 = Math.max(1, s.n || (s.ps || []).length - 1), mine = new Set(s.lanes.map(gjNo)), T = taRide(s);
+    const n0 = Math.max(1, s.n || (s.ps || []).length - 1), mine = new Set(s.lanes.map(gjNo)), T = taRide(s), T1 = s.oq ? s.oq.t : T, n1 = s.oq ? Math.max(1, o.n || (o.ps || []).length - 1) : n0; // T1·n1: 처음 버스 기준 (바꿀 때마다 어림이 쌓이지 않게)
     const O = await Promise.all(R.slice(0, 40).map(async r => {
-      const me = mine.has(gjNo(r.no)); if (me) return { r, mine: true, min: T };
-      try { const L = await Promise.race([stRouteStops(r), new Promise((_, no) => setTimeout(() => no(new Error('t')), 9000))]), i = stBoardIdx(L, s, nd), j = bnOff(L, s, i); if (i < 0 || j < 0 || j - i > n0 * 2 + 5) return null; return { r, min: Math.max(1, Math.round(T * Math.min(2, Math.max(0.6, (j - i) / n0)))), n: j - i }; } catch { return null; }
+      const me = mine.has(gjNo(r.no)); if (me) return { r, mine: true, min: T, off: s.oq ? { to: s.to, m: offM(s.qy, s.qx) } : null };
+      try { const L = await Promise.race([stRouteStops(r), new Promise((_, no) => setTimeout(() => no(new Error('t')), 9000))]), i = stBoardIdx(L, s, nd), e = bnOffHow(L, o, i), j = e.i; if (i < 0 || j < 0 || j - i > n1 * 2 + 5) return null; const z = L[j];
+        const off = e.how === 'near' ? { to: z.n, ars: z.ars || '', id: bnSid(r.src, z.id), x: +(+z.x).toFixed(6), y: +(+z.y).toFixed(6), m: offM(z.y, z.x), st: L.slice(i, j + 1).map(q => [q.n, +(+q.y).toFixed(5), +(+q.x).toFixed(5), q.ars || '']) } : null;
+        return { r, min: Math.max(1, Math.round(T1 * Math.min(2, Math.max(0.6, (j - i) / n1)))), n: j - i, off }; } catch { return null; }
     }));
     return O.filter(Boolean);
   }
@@ -20722,7 +20735,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-448'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-449'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
