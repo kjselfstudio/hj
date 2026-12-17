@@ -3497,7 +3497,7 @@
   .ord-gap .bl-card { margin-top: 8px; } .ord-gap .bl-hd .r1 b { font-size: 21px; } .ord-gap .bl-card .bl-hd { padding: 11px 12px 10px; } .ord-gap .bl-go { padding: 4px 10px 11px; } .ord-gap .bl-go button { height: 46px; font-size: 16px; } .ord-gap .bl-card .ord-rt { padding: 0 10px 4px; } .ord-gap .ord-links .ord-ask { margin-bottom: 6px; }
   .bl-sv { display: flex; align-items: center; gap: 8px; margin-top: 8px; } .bl-sv small { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); line-height: 1.35; } .bl-sv .btn { flex: none; }
   .ord-sort button.on { background: var(--text); border-color: var(--text); color: var(--bg); }
-  /* 맨 위 메뉴 묶음 안쪽 전환: 휴게소 [휴게소|충전소], 도로 [정체|사고] (맨 위 줄과 함께 내려도 붙어 있음) */
+  /* 맨 위 메뉴 묶음 안쪽 전환: 도로 [휴게소|충전소|교통|정체|사고|도구] · CCTV (맨 위 줄과 함께 내려도 붙어 있음) */
   .subseg { display: flex; gap: 3px; margin: 0 12px 8px; padding: 3px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); }
   .subseg button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 6px; border: 0; border-radius: 9px;
     background: none; color: var(--muted); font-size: 14px; font-weight: 700; }
@@ -3509,18 +3509,13 @@
   .subseg .n.zero { opacity: .45; }
   .subseg button.hot .n { background: #e5484d; color: #fff; opacity: 1; }
   .subseg button.hot:not(.on) { color: #e5484d; }
-  /* 🧭 따라가기 (휴게소·충전소 탭 옆): 켜짐은 강조색, 잠시 멈춤은 주황, 꺼짐은 흐리게 */
   /* CCTV 탭 4개 (호남고속도로·순환도로·하행·상행): 글자 길이만큼 나눠서 한 줄로 */
   .subseg button[data-cdir] { flex: auto; white-space: nowrap; padding: 7px 4px; gap: 3px; }
-  .subseg button.flw-btn { flex: none; padding: 7px 10px; color: var(--muted); white-space: nowrap; }
-  .subseg button.flw-btn.fon { color: var(--accent); font-weight: 800; }
-  .subseg button.flw-btn.paused { color: #f5a524; font-weight: 800; }
-  .flw-info { margin: -2px 14px 8px; font-size: 13px; color: var(--muted); }
-  .flw-info b { color: var(--accent); }
-  .flw-info.paused b { color: #f5a524; }
+  /* (1210-451) 도로 6칸: 정체·사고 건수가 붙어도 한 줄에 들어가게 글자 길이만큼 나눔 */
+  .subseg.six { gap: 1px; } .subseg.six button { flex: auto; white-space: nowrap; padding: 7px 3px; gap: 3px; font-size: 13.5px; letter-spacing: -.3px; }
+  .subseg.six .n { min-width: 16px; padding: 1px 4px; font-size: 11px; letter-spacing: 0; text-align: center; }
   /* 광주 시내 CCTV 출처 (광주교통정보센터) */
   .src-note { grid-column: 1 / -1; text-align: right; color: var(--muted); font-size: 11px; padding: 2px 4px 6px; }
-  .flw-passed { display: block; margin: 12px auto 4px; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 13px; font-weight: 700; }
   /* 사고·정체 화면 위 하행·상행 고르기 (내려도 위에 붙어 있음) */
   .dirseg { position: sticky; top: var(--toph, 0px); z-index: 4; display: flex; gap: 6px; padding: 8px 12px; background: var(--bg); }
   .dirseg:empty { display: none; }
@@ -3697,10 +3692,9 @@
     <!-- 왼쪽 큰 쪽이 지금 화면. 오른쪽 작은 쪽을 누르면 둘이 자리를 바꾸며 화면이 바뀜 -->
     <div class="modes" id="modes">
       <button class="mode on" data-mode="cctv" title="CCTV"><span class="full">CCTV</span></button>
-      <button class="mode" data-mode="rest" title="휴게소 · 충전소"><span class="full">휴게소</span></button>
       <button class="mode" data-mode="wx" title="날씨"><span class="full">날씨</span></button>
-      <!-- (1210-314) 위 메뉴 [교통]은 없앰: 교통 지도·도구는 [도로] 안 [교통 | 정체 | 사고 | 도구] -->
-      <button class="mode" data-mode="road" title="도로 (교통 지도 · 정체 · 사고 · 도구)"><span class="full">도로</span></button>
+      <!-- (1210-314) 위 메뉴 [교통]은 없앰, (1210-451) [휴게소]도 없앰: 모두 [도로] 안 [휴게소 | 충전소 | 교통 | 정체 | 사고 | 도구] -->
+      <button class="mode" data-mode="road" title="도로 (휴게소 · 충전소 · 교통 지도 · 정체 · 사고 · 도구)"><span class="full">도로</span></button>
       <button class="mode" data-mode="ord" title="오더 (오더 길찾기)"><span class="full">오더</span></button>
       <!-- (1210-325) [블박]은 [편의] 안으로 (블랙박스 줄) -->
       <button class="mode" data-mode="etc" title="편의 (오더알림 · 오더순위 정하기 · adb · OCR · OTT 순위 · 영화 순위 · 로또/연금복권 · 축제 · 맛집 · 메모/알람 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 계산기 · 각도계 · 블랙박스)"><span class="full">편의</span></button>
@@ -3711,9 +3705,8 @@
     <button class="icon" id="openSearch" title="검색해서 즐겨찾기">🔍</button>
     <button class="icon" id="openSettings" title="설정">⚙</button>
   </header>
-  <!-- 휴게소: [휴게소 | 충전소], 도로: [정체 | 사고] 안쪽 전환 -->
+  <!-- 도로: [휴게소 | 충전소 | 교통 | 정체 | 사고 | 도구] 안쪽 전환 -->
   <nav class="subseg" id="subSeg" hidden></nav>
-  <div class="flw-info" id="flwInfo" hidden></div>
   <nav class="menus" id="menus"></nav>
   <nav class="menus sub" id="routeChips" hidden></nav>
   <nav class="menus" id="evTrips" hidden></nav>
@@ -4013,7 +4006,6 @@
     <div id="evFavWrap" hidden><div class="ev-sec">⭐ 즐겨찾기 휴게소</div><div class="ev-list" id="evFavs"></div></div>
     <div class="ev-sec" id="evListTitle">경로 위 휴게소</div>
     <div class="ev-list" id="evList"></div>
-    <div class="ev-list" id="evPassed"></div>
   </section>
 
   <!-- 🧾 오더 길찾기: 오더 캡처·주소 → 구간별 🚗 자동차 / 🚌 대중교통 소요시간 -->
@@ -4363,10 +4355,10 @@
       <li>맨 위 <b>🔍</b>로 CCTV 이름(예: 판교, 터널)을 찾아 즐겨찾기할 수 있어요. 고속도로·국도·광주시내 모두 돼요.</li>
     </ul></details>
 
-    <details><summary>🍴 휴게소 <small>휴게소 메뉴 · 충전소</small></summary><ul>
+    <details><summary>🍴 휴게소 <small>도로 › 휴게소 · 충전소</small></summary><ul>
+      <li>위 메뉴 <b>도로</b> 안의 <b>휴게소</b> · <b>충전소</b>예요(예전 위 메뉴 [휴게소]).</li>
       <li><b>휴게소</b>: 경로 위 휴게소의 음식 메뉴와 가격이 나와요. 위 칸에 음식 이름(예: 국밥, 돈가스)을 쓰면 그 음식이 있는 휴게소만 보여요.</li>
       <li><b>충전소</b>: 휴게소 전기차 충전기가 지금 몇 대 비어 있는지 보여요.</li>
-      <li><b>🧭 따라가기</b>를 켜면 내 위치를 보고 <b>앞으로 나올 휴게소부터</b> 순서대로, 남은 거리(앞 ○km)와 함께 보여 줘요. 지나친 곳은 아래로 접혀요.</li>
       <li>휴게소 카드의 ☆로 즐겨찾기하면 맨 위에 따로 모여요.</li>
       <li>설정에서 <b>⛽ 주유소 가격</b>을 켜면 휘발유·경유·LPG 값도 나와요.</li>
     </ul></details>
@@ -4384,7 +4376,7 @@
       <li>위 줄에서 <b>전국 · 수도권 · 서울 · 인천 · 수원 · 광주</b> 지도를 골라요. 두 손가락으로 확대·축소해요.</li>
       <li><b>교통</b>: 경로선 색이 <b style="color:#e53935">빨강 정체</b> · <b style="color:#e8a100">노랑 서행</b> · <b style="color:#2e9e4f">초록 원활</b>이에요. 🚦정체 · CCTV · 휴게소 · 쉼터 · 충전 버튼으로 지도 위 표시를 켜고 꺼요.</li>
       <li>지도 위 CCTV 아이콘을 누르면 영상이, 휴게소를 누르면 정보가 나와요. 휴게소·⚡ 충전소 창 아래 <b>🧭 길찾기 [카카오][네이버][티맵]</b>으로 지금 위치에서 바로 길안내를 받아요.</li>
-      <li><b>내 위치</b> · <b>따라가기</b>(운전하는 동안 지도가 나를 따라와요). 지도에 뜬 <b>파란 점을 누르면 내 위치 카드</b>(주소 · 로드뷰 · 주소/좌표 복사 · 카톡 보내기)가 열려요. 위 🔍 검색 맨 위 <b>📍 내 위치</b>도 같아요.</li>
+      <li><b>내 위치</b>: 지도가 지금 있는 곳으로 가요. 지도에 뜬 <b>파란 점을 누르면 내 위치 카드</b>(주소 · 로드뷰 · 주소/좌표 복사 · 카톡 보내기)가 열려요. 위 🔍 검색 맨 위 <b>📍 내 위치</b>도 같아요.</li>
       <li>🔍 검색의 <b>내 주변 🚏 정류장 · ⚡ 충전소 · 🏪 편의점 · 🚻 화장실 · 💊 약국</b>: 내 위치로 카카오 지도를 열고 가까운 곳을 핀으로 보여 줘요. 핀을 누르면 길찾기 카드가 나와요. <b>🚏 정류장</b> 핀을 누르면 <b>정류장 카드</b>가 떠서 이 정류장에 서는 버스와 버스마다 도착 시간 3줄(지금 오는 차 · 다음 · 다다음)이 나와요. 버스를 누르면 그 노선의 기점↔종점 · 첫차 · 막차 · 배차 · 지나는 정류장이 나오고, 지금 다니는 버스 자리에 <b>🚌</b>(차 번호 뒤 4자리 · 혼잡)가 붙어요(서울 · 경기 · 광주 · 인천). 광주 · 인천은 다음 · 다다음 차가 몇 정거장 전인지까지 나와요. 실시간이 모자라면 배차간격으로 계산한 시간에 <b>약</b>을 붙여요.
         <br>지도를 끌어 옮기거나 확대·축소하면 위에 <b>🔄 이 화면에서 다시 찾기</b>가 떠요 (카카오 지도 위쪽 ⛽ · 🅿 · 🍚 같은 버튼과 🔎 이 근처 찾기도 같아요). 🚏 정류장 핀이 있는 동안은 <b>🔄 이 화면 정류장 새로고침</b>이 늘 떠 있어서, 누르면 지금 화면 안의 정류장만 다시 받아요. 길 건너 같은 이름 정류장 둘은 이름표가 각자 자기 쪽(아래 오른쪽 · 위 왼쪽)에 붙어요.
         <br>🚻 화장실은 공공데이터(행정안전부 공중화장실, 수도권·충청·전라·광주)라 개방시간·칸 수·장애인 화장실·비상벨이 같이 나와요(실제와 다를 수 있어요). 처음 한 번 자료를 받아요(약 1.8MB).
@@ -4403,8 +4395,8 @@
       <li><b>🗺 노선도</b>: 전철 노선도를 크게 볼 수 있어요. 광주 탭이거나, 전국 탭에서 광주 근처를 보고 있으면(또는 내 위치가 광주면) 광주 도시철도 노선도, 아니면 수도권 전철 노선도가 나와요.</li>
     </ul></details>
 
-    <details><summary>🚧 도로 <small>교통 · 정체 · 사고 · 도구</small></summary><ul>
-      <li>안쪽 버튼은 <b>교통 | 정체 | 사고 | 도구</b> 순서예요. 교통 · 도구는 위 <b>🗺 교통 지도</b> 설명을 보세요. 도로를 누르면 마지막에 본 화면이 열려요.</li>
+    <details><summary>🚧 도로 <small>휴게소 · 충전소 · 교통 · 정체 · 사고 · 도구</small></summary><ul>
+      <li>안쪽 버튼은 <b>휴게소 | 충전소 | 교통 | 정체 | 사고 | 도구</b> 순서예요. 휴게소 · 충전소는 위 <b>🍴 휴게소</b>, 교통 · 도구는 위 <b>🗺 교통 지도</b> 설명을 보세요. 도로를 누르면 마지막에 본 화면이 열려요.</li>
       <li><b>정체</b>: 지금 막히는 구간과 속도를 보여 줘요. 자료는 카카오맵·카카오내비와 같은 교통 정보예요(몇 초). 화면을 보고 있는 동안 <b>5분마다</b> 새로 받아요. 말로 "정체 알려줘"도 같은 자료를 쓰고, 빙구네비는 카카오 길찾기의 실시간 교통으로 길을 찾아요. 앱을 내리면 받지 않아요. 지도에서 <b>카카오 지도를 보는 동안</b>과 빙구네비 화면이 떠 있는 동안에도 쉬고, 간략 지도로 돌아오면 다시 받아요.</li>
       <li><b>사고</b>: 사고·공사·통제 목록이에요. 버튼 옆 숫자가 건수예요.</li>
       <li>하행 · 상행으로 나눠서 볼 수 있고, <b>↻ 새로고침</b>으로 최신 정보를 받아요.</li>
@@ -4477,7 +4469,7 @@
         <br>· “내 주변 충전소”: 고속도로 위면 휴게소 충전소, 시내면 10km 안 도심 급속 충전소 카드(가까운 순 · 사용 가능 대수) — 위쪽 ⚡ 도심 [10km][20km][30km]로 넓히거나 “내 주변 충전소 20킬로”처럼 말하기. “수원역 주변 충전소”처럼 장소를 말하면 그곳 기준
         <br>· 길 안내: “삼화온천까지 네비로”, “삼화온천 대중교통으로”, “삼화온천까지 도보로”, “집으로 가자” → 장소 카드를 열고 🚗 시간·🚌 경로를 알려 주고 누를 버튼이 반짝여요. 그냥 “광주”는 광주 자동차매매단지(엠플러스광주)예요. “광주 출발”, “광주 고고”도 돼요. 목적지 없이 “가자 / 언능 가자 / 가보자(꾸나) / 갈까 / 간다 / 출발(하자) / 고고(씽) / 스타트”만 말하면 30분 안에 말한 곳, 없으면 광주 매매단지로
         <br>· 남은 시간: “광주까지 남은 시간”, “매곡동까지 얼마나 걸려”, “광주 몇 시 도착” → 카카오 길찾기(실시간 교통) 시간·거리·도착 시각을 🔊 소리로 (음성 대답 설정이 꺼져 있어도. 길 안내는 매매단지 · 집으로 갈 때만 늘 소리로, 다른 곳은 설정을 따름)
-        <br>· 지도: “내 위치”, “주변 화장실 / 편의점 / 약국 / 주유소 / 주차장”, “맛집” (🍽 맛집 목록), “밥 먹으러 가자” (🍚 주변 식당), “술 먹으러 가자” (🍺 주변 술집), “커피 마시러 가자” (☕ 카페), “날씨 브리핑”, “수도권 / 서울 / 인천 / 수원 / 광주 / 전국 지도”, “따라가기” · “따라갈까” · “따라가기 꺼”, “안양역 반경 50km” (장소 가운데 반경 원, “내 반경 50km”는 내 위치), “광주 레이더” (📡 레이더영상, 도시 없이 “레이더”면 경로)
+        <br>· 지도: “내 위치”, “주변 화장실 / 편의점 / 약국 / 주유소 / 주차장”, “맛집” (🍽 맛집 목록), “밥 먹으러 가자” (🍚 주변 식당), “술 먹으러 가자” (🍺 주변 술집), “커피 마시러 가자” (☕ 카페), “날씨 브리핑”, “수도권 / 서울 / 인천 / 수원 / 광주 / 전국 지도”, “안양역 반경 50km” (장소 가운데 반경 원, “내 반경 50km”는 내 위치), “광주 레이더” (📡 레이더영상, 도시 없이 “레이더”면 경로)
         <br>· 블박: “녹화 중지”, “녹화 목록”, “화면 보호” · 휴게소: “휴게소 맛집 / 세차 / LPG / 정비 / ATM”
         <br>· 그 밖의 말(“광주 송정역”, “상무지구 이마트”)은 지도 🔍 장소·주소 검색으로 찾아 후보를 보여 줘요. 아는 CCTV 이름(“서광주”, “산월IC”)이면 CCTV 검색이에요.</li>
       <li>맨 위 <b>🔍</b>: 지금 화면에 맞는 검색이에요(CCTV · 휴게소 · 충전소 즐겨찾기, 지도에서는 장소 찾기).</li>
@@ -4488,7 +4480,7 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-450" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-451" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
 <script src="busnav.js?v=1210-449" charset="utf-8" defer></script>
 </body>
