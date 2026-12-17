@@ -1501,7 +1501,8 @@
   // =====================================================================
   const EV_API = 'https://apis.data.go.kr/B552584/EvCharger/';
   const EV_INFO_TTL = 24 * 3600 * 1000;   // 휴게소 위치·충전소ID·출력·종류: 하루
-  const EV_POLL = 60 * 1000;              // 실시간 상태: 60초 (바뀐 것만)
+  const EV_POLL = 60 * 1000;              // 실시간 상태: 60초 (바뀐 것만) — 빙구네비 앞쪽 충전소 · 충전소 화면을 열 때 이보다 오래됐으면 바로 새로
+  const EV_SCR_POLL = 3 * 60 * 1000;      // (1210-452) 충전소 화면을 보는 동안 자동 갱신: 3분 (예전 1분 · ↻는 바로)
   const EV_BG_POLL = 3 * 60 * 1000;       // 다른 화면에 있을 때 뒤에서: 3분
   const EV_STALE = 10 * 60 * 1000;        // 사용 가능 숫자는 10분 지나면 '확인 중…'
   const EV_ZONES = ['11', '28', '41', '44', '43', '30', '36', '52', '12']; // 서울 인천 경기 충남 충북 대전 세종 전북 전남광주
@@ -2274,7 +2275,7 @@
       evc.loading = loadFileOnce('ev-city', `ev-city.js?h=${Math.floor(Date.now() / 3600000)}`, false, EVC_LOAD_MAX, () => {
         if (!evcOk()) { evcDrop(); throw new Error('충전소 자료가 비어 있어요'); }
         // 기다리던 쪽이 시간 제한으로 이미 끝난 뒤 늦게 왔으면(기다리는 쪽 없음) 여기서 지도에 올림
-        if (!evc.loading && mapOn()) mapEvcStart();
+        if (!evc.loading && mapOn() && evMapOn) mapEvcStart();
       }).catch(e => { evc.loading = null; throw e; });
     }
     return evc.loading;
@@ -2648,14 +2649,14 @@
     if (zs.some(z => ev.regions[z] && Date.now() - ev.regions[z].statusT > EV_POLL)) evTick(n); else scheduleTick(n);
   }
   // 다음 자동 갱신 예약: 등록 직전에 기존 타이머를 항상 지워서 타이머가 하나만 남게
-  // 지역 목록을 아직 못 받은 곳(서버 시간 초과 등)이 있으면 10초 → 20초 → 40초 뒤 다시 시도, 다 받았으면 60초
+  // 지역 목록을 아직 못 받은 곳(서버 시간 초과 등)이 있으면 10초 → 20초 → 40초 뒤 다시 시도, 다 받았으면 3분
   let evRetry = 0;
   function scheduleTick(n) {
     const missing = evZonesOf([...(shownCards.evAll || shownCards.evList), ...shownCards.evFavs]).some(z => !ev.regions[z]);
-    const delay = missing ? [10000, 20000, 40000][Math.min(evRetry++, 2)] : (evRetry = 0, EV_POLL);
+    const delay = missing ? [10000, 20000, 40000][Math.min(evRetry++, 2)] : (evRetry = 0, EV_SCR_POLL);
     clearTimeout(ev.timer); ev.timer = setTimeout(() => evTick(n), delay);
   }
-  // 60초마다: 바뀐 상태만 받아서 숫자만 바꿈.
+  // 3분마다: 바뀐 상태만 받아서 숫자만 바꿈.
   // 이미 갱신이 진행 중이면 새로 시작하지 않고 그 결과를 같이 기다림 (자동 갱신 + ↻가 겹쳐도 한 번만)
   let evTickRun = null; // { n, p }
   function evTick(n, manual) {
@@ -2681,27 +2682,36 @@
     return p;
   }
   // ---------- 전기차충전 뒤에서 받기: 충전 정보를 보여 주는 화면에 있는 동안만 3분마다 ----------
-  // 쓸 때 = ⚡충전을 켠 지도를 보는 동안, 충전소가 있는 휴게소 창·⭐ 충전 즐겨찾기를 볼 때. (충전 화면은 evTick이 60초마다)
+  // 쓸 때 = ⚡충전을 켠 교통 지도를 보는 동안, 충전소가 있는 휴게소 창·⭐ 충전 즐겨찾기를 볼 때. (충전 화면은 evTick이 3분마다)
+  // (1210-452) 9개 지역 전부가 아니라 쓰는 지역만: 휴게소 창 = 그 휴게소 지역(창을 닫으면 그만) · ⭐ = 즐겨찾기한 곳 지역 · ⚡ 지도 = 화면에 보이는 휴게소 지역(밀면 evBgKick이 새 지역을 바로)
   // (1210-385) 그 화면을 떠나면 바로 그만 받음 (예전: 떠나도 15분 · 지도에서 ⚡를 켜 두면 끝없이). 네비가 덮는 동안은 안내 중에 연 휴게소·충전소 창이 떠 있을 때만
-  // 마지막으로 본 전기차 경로 지역 + 즐겨찾기 지역 먼저, 그다음 나머지 지역. 화면이 꺼지면 멈춤
+  // 날씨·도구 화면이거나 카카오 지도가 덮여 있으면 ⚡ 숫자가 안 보이므로 안 받음. 화면이 꺼지면 멈춤
   const EV_KEEP = 15 * 60 * 1000;
-  let evUseT = 0, evUseK = '', evMapOn = false;
+  let evMapOn = false, evFavOn = false, mapRestOn = false; // 교통 지도에서 켜 둔 것: ⚡충전 · ⭐즐겨찾기 · 휴게소
+  let evSheetU = null, evFavZ = []; // 충전소가 있는 휴게소 창 { el, k(화면), t, zs } · ⭐ 충전 즐겨찾기 휴게소 지역
   const evScr = () => hjCovers() ? 'nav' : state.mode;
-  const evWanted = () => evUseK === evScr() && Date.now() - evUseT < EV_KEEP && (evUseK !== 'nav' || !!(mapSheet.el && mapSheet.el.isConnected)) || !hjCovers() && mapOn() && evMapOn;
-  function evNeed() { evUseT = Date.now(); evUseK = evScr(); evBgKick(); }
-  const evBg = { timer: null, running: false, retry: 0 };
-  function evBgZones() {
-    let first = [];
-    try { first = evZonesOf([...evCardsFor(evRoute(), evDir()), ...favCards()]); } catch {}
-    return [...new Set([...first, ...EV_ZONES])];
+  const evMapSee = () => !hjCovers() && state.mode === 'map' && mapView !== 'weather' && mapView !== 'tool' && !document.querySelector('#mapBox .mv.kkon');
+  function evNeed(zs) { evSheetU = { el: mapSheet.el, k: evScr(), t: Date.now(), zs: [...new Set((zs || []).filter(Boolean))] }; evBgKick(); } // 방금 연 휴게소·충전소 창
+  const evBg = { timer: null, running: false, retry: 0, at: new Map() }; // at: 지역마다 마지막으로 받으러 간 때
+  function evViewZones() { // ⚡ 지도: 지금 이름표(⚡ 숫자)가 화면에 나와 있는 휴게소들의 지역. 전국 지도를 처음 크기로 볼 때는 숫자가 안 나오므로 안 받음
+    const ids = window.MapView && window.MapView.restSeen ? window.MapView.restSeen() : [];
+    return evZonesOf(ids.map(id => restEvCard(mapRestById(id))).filter(Boolean));
   }
+  function evBgZones() {
+    const out = [], u = evSheetU;
+    if (u && u.k === evScr() && u.el && u.el === mapSheet.el && u.el.isConnected && Date.now() - u.t < EV_KEEP) out.push(...u.zs);
+    if ((evMapOn || evFavOn) && evMapSee()) { if (evFavOn) out.push(...evFavZ); if (evMapOn) out.push(...evViewZones()); }
+    return [...new Set(out)];
+  }
+  const evWanted = () => evBgZones().length > 0;
+  // 새로 보게 된 지역이 있는지: 3분 안에 받은 적도, 받으러 간 적도 없는 곳
+  const evBgLate = () => evBgZones().some(z => Date.now() - (evBg.at.get(z) || 0) > EV_BG_POLL + 5000 && !(ev.regions[z] && Date.now() - ev.regions[z].statusT < EV_BG_POLL));
   function evBgTick() {
     clearTimeout(evBg.timer); evBg.timer = null;
-    if (!evWanted()) return; // 충전 정보를 쓰는 중이 아니면 받지 않음 (다시 쓰면 evNeed가 깨움)
-    if (document.hidden || !ev.key || state.mode === 'ev' || state.mode === 'bb' || evBg.running) return; // 전기차 화면은 evOpen·evTick이 60초마다, 블박 중엔 쉼
+    if (document.hidden || !ev.key || state.mode === 'ev' || state.mode === 'bb' || evBg.running) return; // 전기차 화면은 evOpen·evTick이 3분마다, 블박 중엔 쉼
+    const zones = evBgZones(); if (!zones.length) return; // 충전 정보를 쓰는 중이 아니면 받지 않음 (다시 쓰면 evBgKick이 깨움)
     const { n, signal } = begin('evbg');
-    evBg.running = true;
-    const zones = evBgZones();
+    evBg.running = true; for (const z of zones) evBg.at.set(z, Date.now());
     Promise.allSettled(zones.map(z => evLoadRegion(z, { signal }).then(reg => {
       if (Date.now() - reg.statusT < 60 * 1000) return reg; // 방금 받은 지역은 건너뜀
       return evPollRegion(z, signal);
@@ -2716,9 +2726,10 @@
       evBg.timer = setTimeout(evBgTick, delay);
       mapRestEvPaint(); // 지도 휴게소 ⚡ 숫자·열린 휴게소 창도 새 숫자로
       if (mapSheet.rest) mapSheet.rest();
+      evBgKick(); // 받는 동안 새로 보게 된 지역이 있으면 바로 · 그사이 볼 일이 없어졌으면 멈춤
     });
   }
-  const evBgKick = () => { if (!evWanted()) { if (evBg.timer || evBg.running) evBgStop(); return; } if (!evBg.timer && !evBg.running) evBgTick(); };
+  const evBgKick = () => { if (!evWanted()) { if (evBg.timer || evBg.running) evBgStop(); return; } if (!evBg.running && (!evBg.timer || evBgLate())) evBgTick(); };
   function evBgStop() { cancel('evbg'); clearTimeout(evBg.timer); evBg.timer = null; evBg.running = false; }
 
   $('#evRefresh').addEventListener('click', () => {
@@ -8020,8 +8031,12 @@
     const s = p.querySelector('.op-sub'); s.innerHTML = sub || ''; s.hidden = !sub;
   }
   const fmtMin = m => { m = Math.max(1, Math.round(m)); return m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}` : m + '분'; };
+  // (1210-452) 주소 앞에 붙은 표시 떼기: '완/전남광주 북구 …' → '전남광주 북구 …' (이게 붙어 있으면 카카오가 주소를 못 찾음). '/'를 1·l·|로 읽은 것도 · 앞말이 지역 이름이면('서울/…') 그대로
+  const AD_PSD = '(?:전남광주|광주전남|서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주)';
+  const AD_PRE = new RegExp(`^\\s*(?!${AD_PSD})(?:[가-힣A-Za-z0-9]{1,6}\\s*[/／]\\s*(?=${AD_PSD}|[가-힣]{1,6}[시군구]\\s)|[가-힣]{1,2}\\s*[|ㅣIl1]\\s*(?=${AD_PSD}))`);
+  const adPre = s => String(s || '').replace(AD_PRE, '');
   // 길찾기에 쓰는 주소: 쉼표 뒤(층·상호·동)는 뺌
-  const ordClean = q => String(q || '').replace(/\s+/g, ' ').split(/[,，]/)[0].replace(/\s*\(.*$/, '').trim();
+  const ordClean = q => adPre(q).replace(/\s+/g, ' ').split(/[,，]/)[0].replace(/\s*\(.*$/, '').trim();
   // 화면에 보일 짧은 이름: 시·도 빼고, 끝의 번지 숫자도 뺌 (서울 강서구 양천로53길 30 → 강서구 양천로53길)
   function ordShort(q) {
     const t = ordClean(q).split(' ');
@@ -8041,6 +8056,14 @@
     const out = []; let cur = null;
     const lines = String(text || '').split(/\r?\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
     const tidy = s => s.replace(/^[\s:：.,]+|[\s,，.]+$/g, '').trim();
+    // (1210-452) 길어서 다음 줄로 넘어간 주소 잇기: 괄호가 안 닫혔는데 다음 줄에서 닫힐 때('… (전남광주 북구 동림' + '용산로 12-2),') · 번지가 아직 없는데 다음 줄이 번지일 때
+    let last = null; // [오더, 'from'|'to']
+    const more = l => {
+      const [o, k] = last, s = o[k], cnt = re => (s.match(re) || []).length, part = /^(?:시|군|구|읍|면|동|리|가|로|길|번길)(?=[\s\d])/.test(l); last = null;
+      if (!(cnt(/\(/g) > cnt(/\)/g) && /^[^(]*\)/.test(l)) && !(!/\d/.test(s) && /^(?:[가-힣\d·]{1,12}\s?)?\d{1,5}(?:-\d{1,5})?(?=$|[\s,(])/.test(l))) return;
+      o[k] = tidy(s + (part || !/^\d/.test(l) && !/[시군구]$/.test(s) ? '' : ' ') + l);
+      if (/\([^)]*$/.test(o[k])) last = [o, k]; // 아직 괄호가 안 닫혔으면 한 줄 더
+    };
     for (const l of lines) {
       // 예약 줄: 날짜·(오늘)을 빼고 남은 '시:분'
       // 글자 인식이 ':'를 숫자로 읽은 다섯 자리('11000'·'11500')는 앞 두 자리·뒤 두 자리로 (가운데 네 자리 10:00·15:00이 아니게)
@@ -8053,12 +8076,13 @@
         let date = '';
         if (dm && +dm[2] >= 1 && +dm[2] <= 12 && +dm[3] >= 1 && +dm[3] <= 31) date = `${dm[1]}-${dm[2].padStart(2, '0')}-${dm[3].padStart(2, '0')}`;
         else if (wd) { const t = new Date(); t.setDate(t.getDate() + ['오늘', '내일', '모레'].indexOf(wd[0])); date = ymdDash(t); }
-        cur = { date, time: ok ? tm[1].padStart(2, '0') + ':' + tm[2] : '' }; out.push(cur); continue;
+        cur = { date, time: ok ? tm[1].padStart(2, '0') + ':' + tm[2] : '' }; out.push(cur); last = null; continue;
       }
       const f = l.match(/^[[(\{|Il1]?\s*[출줄춤촐]\s*[\])}|Il1:：]\s*(.+)$/);
-      if (f) { if (!cur || cur.from) { cur = {}; out.push(cur); } cur.from = tidy(f[1]); continue; }
+      if (f) { if (!cur || cur.from) { cur = {}; out.push(cur); } cur.from = tidy(f[1]); last = [cur, 'from']; continue; }
       const d = l.match(/^[[(\{|Il1]?\s*[도두]\s*[\])}|Il1:：]\s*(.+)$/);
-      if (d) { if (!cur || cur.to) { cur = {}; out.push(cur); } cur.to = tidy(d[1]); continue; }
+      if (d) { if (!cur || cur.to) { cur = {}; out.push(cur); } cur.to = tidy(d[1]); last = [cur, 'to']; continue; }
+      if (last) more(l);
     }
     return out.filter(o => o.from || o.to);
   }
@@ -8190,7 +8214,7 @@
   // 캡처 글자 인식이 손글씨 같은 글꼴에서 자주 틀리는 것 (번실→번길, 수원ㄴ1·특별41→시)
   // (시 고치기는 앞 두 낱말(시·도, 시·군)에만: '대남대로41' 같은 번지는 건드리지 않게)
   // 주소 앞에 붙은 아이콘 찌꺼기 글자 한 개('볼 전남…', '그 경기…')도 뺌
-  const ocrFix = s => String(s || '').trim()
+  const ocrFix = s => adPre(s).trim()
     .replace(/^[가-힣ㄱ-ㅎ]\s+(?=(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주))/, '')
     .replace(/번\s*[실긴깋갈]/g, '번길').replace(/번길(?=\d)/g, '번길 ').split(' ')
     .map((t, i) => i < 2 ? t.replace(/([가-힣])(?:ㄴ1|ㄴl|41|시1|ㅅ1|사1)$/, '$1시') : t).join(' ');
@@ -11888,7 +11912,7 @@
     };
     el.addEventListener('click', e => { if (e.target.closest('.ms-x')) mapSheetClose(); });
     sheetHost().appendChild(el); mapSheet.el = el; mapSheet.list = []; histOverlay();
-    paint(); if (x.city) evcFetch(x.st, { force: true }).then(() => { if (mapSheet.el === el) paint(); }).catch(() => {}); else evNeed();
+    paint(); if (x.city) evcFetch(x.st, { force: true }).then(() => { if (mapSheet.el === el) paint(); }).catch(() => {}); else evNeed(x.sts.map(s => s.z));
   }
   // ---------- 지도: OpenFreeMap(MapLibre) = 진행 방향이 위로 돌아가고 글자는 똑바로. 못 불러오면 카카오 지도(북쪽 위) ----------
   //   OpenFreeMap: 무료·가입 없음·인증키 없음 (지도 자료 © OpenStreetMap, 오른쪽 아래 ⓘ에 출처)
@@ -20544,6 +20568,17 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       if (b.animate) b.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
     });
   }
+  // (1210-452) 위 메뉴가 한 줄에 다 안 들어가면(폰 글자 크기를 키워 쓸 때 등) 들어갈 때까지 글자를 0.5px씩 줄임. 화면 폭이 바뀌면 처음 크기부터 다시
+  let mdW = 0, mdV = 0;
+  function modesFit() {
+    const m = $('#modes'); if (!m || !m.clientWidth) return;
+    if (mdW !== innerWidth) { mdW = innerWidth; mdV = 0; m.style.removeProperty('--md'); }
+    m.classList.add('fit'); // 글자 크기가 0.25초 동안 서서히 바뀌는 효과를 끄고 재야 함 (안 끄면 줄여도 폭이 그대로라 끝까지 줄임)
+    while (m.scrollWidth > m.clientWidth + 1 && mdV < 5) { mdV += 0.5; m.style.setProperty('--md', mdV + 'px'); }
+    m.classList.remove('fit');
+  }
+  if (window.ResizeObserver) new ResizeObserver(modesFit).observe($('#modes'));
+  $('#modes').addEventListener('transitionend', modesFit);
   $('#modes').addEventListener('click', async e => {
     const b = e.target.closest('.mode'); if (!b) return;
     // 🧭 [네비]: 화면을 바꾸지 않고 빙구네비를 검색 칸부터 (블박 화면이면 블박을 닫고)
@@ -20610,7 +20645,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-451'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-453'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -21255,18 +21290,19 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     return { rest, evc: evcIds };
   }
   function mapFavs() {
-    const out = [];
+    const out = [], fz = [];
     for (const s of state.stars) if (finite(s.x) && finite(s.y)) out.push({ kind: 'cam', id: s.id, name: splitName(s.name).place, lat: +s.y, lng: +s.x });
     for (const o of mapRestList || []) {
       if (o.kind !== 'r') continue;
       const rest = mapRestRest(o), rf = !!rest && isFoodFav(rest.code);
       const card = restEvCard(o), ef = !!card && isEvFav(card);
+      if (ef) fz.push(card);
       if (rf || ef) out.push({ kind: 'rest', id: o.id, name: o.name, lat: o.lat, lng: o.lng, dir: o.dir, rest: rf, ev: ef ? mapRestEv(o.id) : null, ni: rf && restNoInfo(rest), code: rf ? rest.code : '', alt: restFoodMemo.alt.has(o.id) });
     }
     // 도심 급속 충전소 즐겨찾기 (서울·인천·수원·광주)
     for (const f of evc.favs) out.push({ kind: 'evc', id: f.id, name: f.name, lat: f.lat, lng: f.lng, ev: evcText(f) });
     // ⭐ 화면에 충전 즐겨찾기 휴게소가 있으면 그 숫자를 채우게 충전기 상태를 받음
-    if (out.some(f => f.kind === 'rest' && f.ev)) evNeed();
+    evFavZ = evZonesOf(fz); if (evFavZ.length) evBgKick();
     // 반대 방향 자료로 짝지은 휴게소가 같은 휴게소 즐겨찾기로 한 번 더 잡히면 빼기 (충전 즐겨찾기가 따로 있으면 남김)
     return out.filter(f => !(f.alt && f.rest && !f.ev && out.some(g => g !== f && g.code === f.code && !g.alt)));
   }
@@ -21382,7 +21418,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     sheetHost().appendChild(el); mapSheet.el = el; mapSheet.list = []; mapSheet.rest = paint; histOverlay();
     paint();
     // 충전소가 있는 휴게소면 충전기 상태를 받기 시작 (받으면 evBgTick이 이 창을 다시 그림)
-    if (restEvCard(o)) evNeed();
+    const evc0 = restEvCard(o); if (evc0) evNeed(evZonesOf([evc0]));
     // 휴게소 목록·편의시설·메뉴가 없으면 받아서 다시 그림 (일주일·하루 저장)
     Promise.allSettled([foodLoadRests(), foodLoadFac()]).then(() => {
       paint();
@@ -22783,15 +22819,17 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     // (2026-12-10) ✕ = 바로 전 화면으로: 다른 화면에서 연 길찾기·카드 → 그 화면 / 검색 창에서 연 길찾기 → 검색 창
     onExtClose: () => { if (navNear && navKind === 'map') navNearEnd(); else if (window.MapView && MapView.closeAll) MapView.closeAll(); histSync(); },
     onRtSearch: () => { oshOpenMap(); histSync(); },
-    weather: mapWeather, onWx: wxSet, onWxMe: wxNearOpen, onView: v => { if (state.mode === 'map' && v !== 'weather') mapTabView = v; if (mapView !== v) { mapView = v; if (mapOn()) subSegPaint(); } },
+    weather: mapWeather, onWx: wxSet, onWxMe: wxNearOpen, onView: v => { if (state.mode === 'map' && v !== 'weather') mapTabView = v; if (mapView !== v) { mapView = v; if (mapOn()) { subSegPaint(); evBgKick(); } } },
     dir: () => listDir, onDir: d => { listDir = d; }, // 지도 하행/상행(손으로·자동)을 사고·정체 화면도 같이 씀
     rests: mapRests, restEv: mapRestEv, onRest: mapOnRest, incidents: mapIncidents, onInc: mapOnInc, big: () => mapBig,
     // 지도 ⚡충전 버튼: 켜 둔 동안만 충전기 상태를 받음
-    onShow: (k, on) => { if (k === 'ev') { evMapOn = on; if (on) evNeed(); } else if (k === 'tf') { mapTfOn = on; if (on) { mapTrafficPaint(); mapQuick(); } } },
+    // (1210-452) 도심 충전소 목록·휴게소 편의시설도 지도를 열 때가 아니라 ⚡충전·휴게소·⭐즐겨찾기를 켤 때 (시설 버튼은 facLoad)
+    onShow: (k, on) => { if (k === 'ev' || k === 'rest' || k === 'fav') { if (k === 'ev') evMapOn = on; else if (k === 'rest') mapRestOn = on; else evFavOn = on; if (on) mapOpenLoad(k); evBgKick(); } else if (k === 'tf') { mapTfOn = on; if (on) { mapTrafficPaint(); mapQuick(); } } },
+    onMove: () => evBgKick(), // ⚡충전을 켠 지도를 밀거나 확대해서 새 지역이 보이면 그 지역만 받음
     restInfo: mapRestInfo, restFac: mapRestFac, facLoad: mapFacLoad, favs: mapFavs, favIds: mapFavIds, onFav: mapOnFav,
     kkFirst: () => navNear, // 🧭 네비 내 주변: 간략 지도 없이 카카오 지도부터
     // 카카오 지도를 닫고 간략 지도로 돌아오면 쉬던 ITS 정체 받기를 다시 (10분 안 자료는 그대로 씀)
-    onKk: on => { if (!on) oshMapRet = null; if (!on) setTimeout(() => { if (mapOn()) { trafficTick(false); mapQuick(); } }, 300); },
+    onKk: on => { if (!on) oshMapRet = null; if (!on) setTimeout(() => { if (mapOn()) { trafficTick(false); mapQuick(); evBgKick(); } }, 300); },
     busNear: stNear, onBusStop: stCardOpen, // 🚏 카카오 지도 주변 정류장 핀 → 정류장 카드
     evCity: mapEvCity, evcText, onEvc: mapOnEvc, evNear: mapEvNear, // 도심 급속 충전소 (evNear: 카카오 지도 ⚡ 충전소 핀)
     oilNear, oilDetail, oilMark: co => HJ_OIL[co] || null, oilPrd: OIL_PRD, // ⛽ 카카오 지도 주유소 핀 (오피넷 가격 · 브랜드 마크)
@@ -22803,12 +22841,18 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     // 지도의 파란 점(내 위치)을 누르면 map.js가 내 위치 지도카드를 띄움. 거기 넣을 고속도로 줄('경부선 하행 ○○ 부근')
     meRoad: p => { const r = sendRoad(p); return r ? r.line : ''; },
     dd: { make: ddClone, poke: el => ddAlive(undefined, el) } }; // 전국 지도의 도드람 건물
-  // 도심 급속 충전소 목록(ev-city.js)은 지도를 열 때 받음. 즐겨찾기한 곳은 상태도 받아 ⭐ 아이콘 숫자를 채움. 실패해도 지도는 그대로
+  // 교통 지도에서 켜 둔 것에 필요한 자료만 (k 없음: 지도를 다시 열 때, 켜져 있던 것)
+  function mapOpenLoad(k) {
+    const on = x => k ? k === x : x === 'ev' ? evMapOn : x === 'rest' ? mapRestOn : evFavOn;
+    if (on('ev') || on('rest') || on('fav')) mapFacLoad();
+    if (on('ev')) mapEvcStart(); else if (on('fav')) mapEvcFavs();
+  }
+  const mapEvcFavs = () => { if (evc.favs.length) Promise.allSettled(evc.favs.map(f => evcFetch(f))).then(() => { if (mapOn()) { mapEvcPaint(); mapFavPaint(); } }); };
+  // 도심 급속 충전소 목록(ev-city.js)은 ⚡충전을 켤 때 받음. 즐겨찾기한 곳은 상태도 받아 ⭐ 아이콘 숫자를 채움. 실패해도 지도는 그대로
   function mapEvcStart() {
     evcLoad().then(() => {
       if (!mapOn()) return;
-      mapEvcPaint();
-      if (evc.favs.length) Promise.allSettled(evc.favs.map(f => evcFetch(f))).then(() => { if (mapOn()) { mapEvcPaint(); mapFavPaint(); } });
+      mapEvcPaint(); mapEvcFavs();
     }, () => {});
   }
   function mapOpen() {
@@ -22828,10 +22872,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     };
     // 안내 글(불러오는 중·실패)만 지움: 이미 그려 둔 지도는 건드리지 않음
     const clearMsg = () => $$('.map-msg', box).forEach(x => x.remove());
-    if (window.MapView) { clearMsg(); window.MapView.open(box, mapCtx); tab(); pend(); mapTrafficPaint(); mapQuick(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapFacLoad(); mapEvcStart(); return; }
+    if (window.MapView) { clearMsg(); window.MapView.open(box, mapCtx); tab(); pend(); mapTrafficPaint(); mapQuick(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapOpenLoad(); return; }
     clearMsg(); box.insertAdjacentHTML('beforeend', '<div class="map-msg">지도 불러오는 중…</div>');
     // 메인 화면 날씨로 들어오면 그 지도부터 받음
-    loadMapFiles(MAP_LAYERS.includes(mapPendingRegion) ? mapPendingRegion : 'korea').then(() => { clearMsg(); if (mapOn()) { wx.on = state.mode === 'wx'; window.MapView.open(box, mapCtx); tab(); pend(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapFacLoad(); mapEvcStart(); } },
+    loadMapFiles(MAP_LAYERS.includes(mapPendingRegion) ? mapPendingRegion : 'korea').then(() => { clearMsg(); if (mapOn()) { wx.on = state.mode === 'wx'; window.MapView.open(box, mapCtx); tab(); pend(); wxLoad(mapRegion ? mapRegion.name : 'sudo'); wxSchedule(); mapOpenLoad(); } },
       e => { clearMsg(); if (mapOn() && !window.MapView) box.insertAdjacentHTML('beforeend', `<div class="map-msg">⚠ 지도를 불러오지 못했어요 (${esc(e.message)})<br>지도 버튼을 다시 누르면 다시 받아요.</div>`); });
   }
   // 지도 화면을 여는 동안은 화면 전체 확대를 1배로 되돌리고 막음.
@@ -23670,7 +23714,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const oaTrim = s => String(s || '').replace(/\s+/g, ' ').trim().replace(/^[\[(（]?\d{5}[\])）]?\s*/, '').replace(/^(대한민국|한국)\s+/, '').replace(/^[\[(（]([^\])）]*)[\])）]\s*(?=\S)/, '$1 ').trim();
   const oaTok = r => (r.match(/^[가-힣]+/) || [''])[0], oaCity = t => (t.match(/^([가-힣]{2,4}시)[가-힣]{1,4}구$/) || [0, t])[1];
   function oaSplit(s) { // → { sd: 시·도, t: 시·군·구(받은 글자), rest: 시·도 뺀 나머지 } · 시·도를 모르면 null
-    s = oaTrim(s);
+    s = oaTrim(adPre(s));
     for (const [re, nm] of OA_SD) {
       const m = s.match(re); if (!m) continue; const r0 = s.slice(m[0].length); if (r0 && !/^[\s,]/.test(r0) && !/^([가-힣]{1,5}?(시|군|구)(?=$|[\s가-힣])|광주(?=$|\s))/.test(r0)) continue;
       const rest = r0.replace(/^[\s,]+/, ''), t = oaTok(rest); let sd = nm;

@@ -113,7 +113,7 @@
   /* 내 위치 */
   .mv .me { pointer-events: none; }
   .mv .me .acc { fill: rgba(47,123,255,.13); stroke: rgba(47,123,255,.45); stroke-width: 1px; }
-  .mv .me .halo { fill: rgba(47,123,255,.28); animation: mvPulse 2s ease-out infinite; transform-origin: 0 0; }
+  .mv .me .halo { fill: rgba(47,123,255,.28); animation: mvPulse 2s ease-out 3; transform-origin: 0 0; }
   .mv .me .dot { fill: #2f7bff; stroke: #fff; stroke-width: 2.5px; }
   .mv .me rect { fill: #2f7bff; }
   .mv .me text { font-size: 11px; font-weight: 800; fill: #fff; text-anchor: middle; dominant-baseline: central; }
@@ -337,7 +337,7 @@
   .mv .lbl.inc.brk .dot { fill: #f08c00; }
   .mv .lbl.inc text { font-size: 12px; font-weight: 900; fill: #fff; stroke: none; letter-spacing: -.5px; }
   .mv .lbl.inc.brk text { font-size: 9.5px; }
-  .mv .lbl.inc .halo { fill: rgba(229,56,59,.45); animation: mvPulse 1.4s ease-out infinite; transform-origin: 0 0; }
+  .mv .lbl.inc .halo { fill: rgba(229,56,59,.45); animation: mvPulse 1.4s ease-out 4; transform-origin: 0 0; }
   .mv .lbl.inc.brk .halo { fill: rgba(240,140,0,.45); }
   .mv-legend .l-inc { width: 12px; height: 12px; border-radius: 50%; background: #e5383b; border: 1.5px solid #fff; box-sizing: border-box; }
   @media (prefers-reduced-motion: reduce) { .mv .lbl.inc .halo { animation: none; } }
@@ -448,9 +448,11 @@
     48% { transform: translate(-46px, 2px); } 52% { transform: translate(-46px, 2px) scaleX(-1); } 78% { transform: translate(-20px, 4px) scaleX(-1); }
     94% { transform: translate(0, 0) scaleX(-1); } 100% { transform: translate(0, 0); } }
   .mv .lbl.lm.alive .lm-hop { animation: mvDogHop .15s ease-in-out 14 alternate; } @keyframes mvDogHop { to { transform: translateY(-2.5px); } }
-  .mv .lbl.lm .lm-wh { animation: mvLmWh 9s linear infinite; } @keyframes mvLmWh { to { transform: rotate(360deg); } }
-  .mv .lbl.lm.alive .lm-wh { animation-duration: 1.1s; }
-  .mv .lbl.lm .lm-sp { animation: mvSpHop 3.4s ease-in-out infinite; } @keyframes mvSpHop { 0%, 70%, 86%, 100% { transform: translateY(0); } 78% { transform: translateY(-3px); } 92% { transform: translateY(-1.8px); } }
+  /* (1210-452) 물레방아·참새가 끝없이 움직이면 그때마다 지도를 다시 그려서 폰이 쉬지 못함 → 화면에 나타날 때 잠깐(물레방아 한 바퀴 · 참새 두 번)과 누를 때만 (도드람과 같게) */
+  .mv .lbl.lm .lm-wh { animation: mvLmWh 9s linear 1; } @keyframes mvLmWh { to { transform: rotate(360deg); } }
+  .mv .lbl.lm.alive .lm-wh { animation: mvLmWh2 1.1s linear 3; } @keyframes mvLmWh2 { to { transform: rotate(360deg); } }
+  .mv .lbl.lm .lm-sp { animation: mvSpHop 3.4s ease-in-out 2; }
+  .mv.kkon > svg * { animation: none !important; } /* 카카오 지도가 덮고 있는 동안은 뒤 지도 그림을 모두 멈춤 */ @keyframes mvSpHop { 0%, 70%, 86%, 100% { transform: translateY(0); } 78% { transform: translateY(-3px); } 92% { transform: translateY(-1.8px); } }
   .mv .lbl.lm.alive .lm-sp { animation: mvSpHop2 .42s ease-in-out 6; } @keyframes mvSpHop2 { 50% { transform: translateY(-4px); } }
   .mv .lbl.lm .lm-bub { opacity: 0; pointer-events: none; } .mv .lbl.lm .lm-bub text { font-size: 12px; }
   .mv .lbl.lm.alive .lm-bub { animation: mvLmBub 2.6s ease-out forwards; } @keyframes mvLmBub { 0% { opacity: 0; } 12%, 80% { opacity: 1; } 100% { opacity: 0; } }
@@ -1012,7 +1014,7 @@
       toast(`${{ rest: '휴게소', sh: '졸음쉼터', cam: 'CCTV', ev: '⚡ 충전 표시' }[k]} ${showOn[k] ? '보이기' : '숨기기'}`);
       // ⚡충전: 켤 때 앱에 알려서 충전기 상태를 받기 시작하고(끄면 그만 받음), 휴게소마다 충전 숫자를 다시 물어봄
       if (k === 'ev') { if (ctx.onShow) ctx.onShow('ev', showOn.ev); for (const o of labels) if (o.rest) restText(o); }
-      else if (k === 'rest') restAll();
+      else if (k === 'rest') { if (ctx.onShow) ctx.onShow('rest', showOn.rest); restAll(); } // 편의시설 자료도 이때 받음 (1210-452)
       if (W) layout();
     });
     facEl = ui.querySelector('.mv-fac'); facStEl = ui.querySelector('.mv-facst');
@@ -1401,6 +1403,7 @@
     facEl.querySelectorAll('[data-fc]').forEach(b => b.classList.toggle('on', b.dataset.fc === k));
     root.classList.toggle('facon', !!k);
     const b = k && facEl.querySelector(`[data-fc="${k}"]`); if (b) b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    if (ctx.onShow) ctx.onShow('fav', k === 'fav');
     if (k && k !== 'fav' && ctx.facLoad) ctx.facLoad(); // 편의시설 자료가 없으면 받기 (오면 MapView.facData)
     if (!k && !quiet) toast('모두 보기');
     facSync(); favSync(); if (W) layout();
@@ -1904,6 +1907,7 @@
       const layer = cur === 'korea' && !region ? 'korea' : ['seoul', 'incheon', 'suwon', 'sudo', 'gwangju'].find(n => inRegion(n, me.lat, me.lng)) || 'korea';
       if (!W) return;
       if (layer !== cur) show(layer, false);
+      const h = meG && meG.querySelector('.halo'); if (h) { h.style.animation = 'none'; h.getBoundingClientRect(); h.style.animation = ''; } // (1210-453) 깜빡임은 잠깐만 → [내 위치]를 누르면 다시 잠깐
       const k = fits[layer].k * ({ seoul: 1.6, incheon: 1.6, suwon: 1.3, sudo: 2.4, gwangju: 1.6, korea: 3 }[layer]);
       flyTo({ k: Math.max(k, layer === cur ? cam.k : 0), tx: W / 2 - px(me.lng) * Math.max(k, cam.k), ty: H / 2 - py(me.lat) * Math.max(k, cam.k) });
       if (after) after(layer);
@@ -4964,7 +4968,9 @@
     if (o.tap && o.tap.cam && !showOn.cam) return true;
     return wxOn && (camIc || o.pill || o.inc);
   }
+  let mvT = 0;
   function layout() {
+    if (showOn.ev && ctx.onMove) { clearTimeout(mvT); mvT = setTimeout(ctx.onMove, 700); } // ⚡충전: 화면이 바뀌고 잠잠해지면 앱이 새로 보이는 지역만 받음
     if (!fits[cur]) return; // 화면 크기가 정해지기 전
     if (holdLayout) return; // 다른 지도로 날아가는 중: 출발할 때나 도중에 정체 자료 등이 와도 이름표를 미리 깔지 않음 (도착하면 한 번에 나타남)
     // (🚇 역 이름은 맨 끝, 다른 이름표를 다 놓은 뒤 subLayout)
@@ -5569,6 +5575,7 @@
     // 내 위치 카드의 📤 위치 보내기: 도구 화면의 위치 보내기와 같음 (GPS 새로 받아 보내기 창)
     sendMe() { if (built) sendMe(); },
     traffic() { drawTraffic(); }, // 정체 자료가 새로 오면 index.html이 부름
+    restSeen() { return built ? labels.filter(o => o.rest && o.vis).map(o => o.rest.id) : []; }, // 지금 이름표가 화면에 나와 있는 휴게소 (1210-452: ⚡ 숫자를 받을 지역)
     weather() { drawWeather(); }, // 날씨 자료가 오거나 켜고 끌 때
     // 앱 위 메뉴 줄의 날씨 | 교통 | 도구 (지도 안 버튼을 누른 것과 같게 아래 상세 창은 닫음)
     view(m, quiet) { if (!built) return false; if (ctx.onTap) ctx.onTap(); setMode(m, quiet); return true; },
