@@ -471,7 +471,8 @@
   .osh-rt .rt-g3 { grid-column: 1 / -1; display: flex; gap: 7px; } .osh-rt .rt-g3 .rt-go { flex: 1 1 0; min-width: 0; padding: 0 4px; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; } .osh-rt .rt-g3 svg { flex: none; } /* (1210-428) 자동차 · 대중교통 · 도보 */
   .osh-rt .rt-go { height: 48px; font-size: 16px; } .osh-rt .rt-go.pl { animation: rtGoPl .7s ease-in-out 3; } @keyframes rtGoPl { 50% { box-shadow: 0 0 0 6px rgba(31,111,235,.3); } } /* (1210-425) 둘 다 골랐을 때 눈에 띄게 */
 .osh-oah { display: flex; align-items: center; gap: 8px; padding: 12px 14px 4px; } .osh-oah b { flex: 1; font-size: 16px; font-weight: 900; } .osh-oah button { min-width: 64px; height: 38px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel2); color: var(--text); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
-.osh-oa { min-height: 54px; } .osh-oa i, .oa-da i { flex: none; font-style: normal; font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 7px; color: #fff; background: #12a150; } .osh-oa i.to, .oa-da i.to { background: #e5484d; } .osh-oa .t b { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.35; font-size: 15.5px; }
+.osh-oas { margin: 12px 14px 0; padding-bottom: 5px; border-bottom: 2px solid var(--accent); font-size: 15px; font-weight: 900; color: var(--accent); } .osh-oas.al { margin-top: 22px; } /* (1210-439) 오더 · 오더알림 묶음 이름 */
+  .osh-oa { min-height: 54px; } .osh-oa i, .oa-da i { flex: none; font-style: normal; font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 7px; color: #fff; background: #12a150; } .osh-oa i.to, .oa-da i.to { background: #e5484d; } .osh-oa .t b { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.35; font-size: 15.5px; }
 .ask-card.oa-dt { max-width: 400px; max-height: 84vh; overflow-y: auto; padding: 12px 16px 14px; text-align: left; } .oa-dh { display: flex; align-items: center; gap: 8px; } .oa-dh b { flex: 1; min-width: 0; font-size: 17px; font-weight: 900; overflow-wrap: anywhere; } .oa-dh button { flex: none; width: 44px; height: 44px; margin-right: -8px; border: 0; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
 .oa-dd { display: flex; align-items: baseline; gap: 10px; margin-top: 2px; } .oa-dd b { font-size: 16.5px; font-weight: 800; } .oa-dd span { font-size: 21px; font-weight: 900; color: #e0314a; }
 .oa-da { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 10px; margin-top: 10px; padding: 11px 12px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); } .oa-da p { grid-column: 1 / -1; grid-row: 2; margin: 0; font-size: 19px; font-weight: 800; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; } .oa-da button { grid-column: 3; grid-row: 1; min-width: 72px; height: 40px; border: 0; border-radius: 11px; background: #1f6feb; color: #fff; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; } .oa-da button.on { background: #12a150; }
@@ -2290,6 +2291,7 @@
   .ord-h button.hd { width: auto; padding: 0 7px; font-size: 12px; font-weight: 700; }
   /* 🕒 오더 날짜·시각 버튼 (누르면 바퀴 선택 창) */
   .ord-h button.ord-dt { width: auto; min-width: 66px; padding: 0 9px; font-size: 13px; font-weight: 800; color: var(--accent); border-color: var(--accent); }
+  .ord-h button.ord-dt { white-space: nowrap; } .ord-h button.ord-dt.nd { color: var(--warn); border-color: var(--warn); } /* (1210-439) 날짜를 못 읽음 */
   .ord-h button.ord-dt.none { color: var(--muted); border-color: var(--line); font-weight: 700; }
   .dtp-ov { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; justify-content: flex-end; }
   .dtp-ov[hidden] { display: none; }
@@ -3146,7 +3148,8 @@
   /* 이름 사이 칸막이: 모든 이름 왼쪽에 긋고 2px 왼쪽으로 당김 → 줄 맨 앞의 칸막이는 테두리 밖으로 잘려서 안 보임 (줄이 바뀌어도 혼자 남는 막대 없음) */
   .hj-dn b { flex: 0 1 auto; min-width: 0; max-width: calc(100% + 2px); overflow: hidden; text-overflow: ellipsis; margin-left: -2px; border-left: 2px solid rgba(255,255,255,.8); }
   .hj-dn.rd b { border-left-color: #1f4fb5; }
-  .hj-tx small:has(.hj-then) { white-space: nowrap; } .hj-tx small .hj-then { margin-top: 0; }
+  .hj-tx small:has(.hj-then) { display: flex; align-items: center; white-space: nowrap; opacity: 1; } .hj-tx small .hj-then { flex: none; margin-top: 0; } .hj-tx small:has(.hj-then) > i { flex: none; }
+  .hj-tx small .hj-tar { width: 34px; height: 28px; margin-right: 6px; border-radius: 7px; background: #1f6feb; display: grid; place-items: center; } .hj-tar .hj-arw { width: 26px; height: 26px; display: block; } /* (1210-439) 이어서 할 회전 그림 */
   /* 확대창: ✕ 버튼 없앰 (창을 누르면 닫힘 · 전체 화면 로드뷰에만 남김) → 표지판이 창 너비를 다 씀 */
   .hj-jvx { display: none; } .hj-jv.rv.full .hj-jvx { display: block; }
   .hj-sign .hj-sg, .hj-jv.rv .hj-sign .hj-sg { padding-right: 9px; } .hj-jv.rv.full .hj-sign .hj-sg { padding-right: 46px; }
@@ -3236,6 +3239,51 @@
   @media (orientation: landscape) and (max-height: 385px) { /* 키가 아주 낮은 화면: 위 안내 칸에 닿으니 예전 자리 그대로 */
     .hj-lft { top: 56%; bottom: auto; transform: translateY(-50%); }
     .hj-poiw { left: 66px; }
+  }
+  @media (orientation: landscape) and (max-height: 500px) { .hj-tx small .hj-tar { width: 27px; height: 20px; border-radius: 6px; } .hj-tar .hj-arw { width: 19px; height: 19px; } .hj-tx small .hj-then { line-height: 1.25; } }
+  /* ===== (1210-439) 넓은 차 화면 (안드로이드 오토 1600x600 등): 지도 가득 + 작은 칸. 조건은 app.js hjWide와 같게 · 휴대폰에는 해당 없음 ===== */
+  @media (min-aspect-ratio: 8/5) and (min-width: 1000px) and (min-height: 501px) {
+    .hj { --e: 14px; --cw: 370px; }
+    /* 왼쪽 위: 안내 칸 (큰 화살표 · 거리 · 방면 · 이어서) */
+    .hj-top, #hjNav.sky .hj-top { left: var(--e); right: auto; top: calc(var(--e) + env(safe-area-inset-top)); width: var(--cw); height: auto; display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; align-content: start; gap: 9px 14px; padding: 14px; border-radius: 18px; background: rgba(16,38,63,.94); box-shadow: 0 3px 14px rgba(0,0,0,.35); }
+    .hj-ic { width: 100px; height: 100px; border-radius: 20px; font-size: 62px; } .hj-ic .hj-arw { width: 84px; height: 84px; }
+    .hj-dt { font-size: 50px; letter-spacing: -1.5px; white-space: nowrap; }
+    .hj-tx { grid-column: 1 / -1; min-height: 68px; max-height: none; font-size: 21px; } .hj-tx small { margin-top: 4px; font-size: 17px; }
+    .hj-top:has(.hj-dt:empty) .hj-tx { grid-column: 2; min-height: 0; }
+    .hj-tx small .hj-tar { width: 44px; height: 38px; border-radius: 9px; } .hj-tar .hj-arw { width: 34px; height: 34px; } .hj-tx small .hj-then { font-size: 19px; }
+    .hj-pkdest { grid-column: 1 / -1; justify-content: center; } .hj-pkdest br { display: none; }
+    /* 왼쪽 아래: 속도 · 도착 시각 · 안내 종료 (스카이뷰 전환 버튼은 그 오른쪽 지도 위) */
+    .hj-bot { left: var(--e); right: auto; bottom: calc(var(--e) + env(safe-area-inset-bottom)); width: var(--cw); box-sizing: border-box; display: grid; grid-template-columns: 70px minmax(0, 1fr) 58px; gap: 0 13px; padding: 12px 14px; border-radius: 18px; background: rgba(16,38,63,.94); box-shadow: 0 3px 14px rgba(0,0,0,.35); }
+    .hj-spd { width: 70px; height: 70px; box-sizing: border-box; grid-row: 1 / 3; } .hj-spd b { font-size: 26px; } .hj-spd small { font-size: 10.5px; }
+    .hj-bot .hj-eta { grid-column: 2; grid-row: 1; } .hj-eta b { font-size: 26px; line-height: 1.2; letter-spacing: -.5px; white-space: nowrap; } .hj-left { font-size: 16px; } .hj-brand { white-space: nowrap; }
+    .hj-bot .hj-info { grid-column: 2; grid-row: 2; justify-self: start; margin: 2px 0 0; border: 0; border-radius: 8px; background: none; }
+    .hj-info .hi-here, .hj-info .hi-to { display: none; } .hj-info .hi.hi-wx { flex-direction: row; align-items: center; gap: 6px; padding: 0; border: 0; } .hj-info .hi.hi-wx[hidden] { display: none; } .hj-info .hi b { font-size: 15px; } .hj-info .hi-wx b i { font-size: 17px; }
+    .hj-end { grid-column: 3; grid-row: 1 / 3; }
+    .hj-bot .hj-msw, .hj-info:not([hidden]) + .hj-msw { position: absolute; left: calc(100% + 10px); bottom: 0; margin: 0; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+    .hj-poiw { left: calc(var(--e) + var(--cw) + 78px); bottom: calc(22px + env(safe-area-inset-bottom)); }
+    /* 왼쪽 가운데: ＋/－ · 내 주변 · 설정, 그 오른쪽에 알림 */
+    .hj-lft { left: var(--e); top: calc(var(--hjt, 206px) + 24px + env(safe-area-inset-top)); transform: none; gap: 8px; }
+    .hj-chips, #hjNav.jv .hj-chips, #hjNav.jv:has(.hj-jv.kn:not([hidden])) .hj-chips { left: 78px; top: calc(var(--hjt, 206px) + 24px + env(safe-area-inset-top)); max-width: 306px; }
+    /* 오른쪽: 앞쪽 목록 · 확대 그림 (같은 자리, 그림이 뜨면 목록은 쉼) · 버튼 줄 */
+    .hj-side { right: 10px; bottom: calc(var(--e) + env(safe-area-inset-bottom)); }
+    .hj-poi { right: 74px; top: calc(var(--e) + env(safe-area-inset-top)); width: 230px; } .hj-poi button { font-size: 15px; background: rgba(16,38,63,.74); } .hj-poi button .l2 b { font-size: 16px; } .hj-poi button .l3 { font-size: 13px; }
+    .hj-jv, .hj-jv.kn { right: 74px; top: calc(var(--e) + env(safe-area-inset-top)); width: min(48vh, 320px); max-width: none; }
+    .hj-rl b { font-size: 18px; }
+    .hj-msg { bottom: calc(82px + env(safe-area-inset-bottom)); max-width: 480px; }
+    /* 여는 칸들 */
+    .hj-pick { left: auto; right: var(--e); bottom: calc(var(--e) + env(safe-area-inset-bottom)); width: 430px; max-height: calc(100% - 28px); box-sizing: border-box; border-radius: 18px; padding-bottom: 10px; }
+    .hj-vedit { left: var(--e); top: calc(var(--e) + env(safe-area-inset-top)); width: 400px; box-sizing: border-box; max-height: calc(100% - 28px); }
+    .hj-find { left: var(--e); right: auto; top: calc(var(--e) + env(safe-area-inset-top)); width: 460px; max-height: calc(100% - 160px); }
+    .hj-endp { left: var(--e); right: auto; bottom: calc(var(--e) + env(safe-area-inset-bottom)); width: 460px; box-sizing: border-box; border-radius: 18px; padding-bottom: 12px; }
+    .hj-pb, .hj-fast, .hj-lp, .hj-plc, .hj-mpb { left: calc(var(--e) + var(--cw) + 12px); right: auto; bottom: calc(var(--e) + env(safe-area-inset-bottom)); width: 430px; box-sizing: border-box; } .hj-plc { max-height: calc(100% - 28px); }
+    .hj .map-sheet { left: calc(var(--e) + var(--cw) + 12px); right: auto; margin: 0; width: 480px; bottom: calc(var(--e) + env(safe-area-inset-bottom)); max-height: calc(100% - 28px); overflow-y: auto; overscroll-behavior: contain; }
+    .hj-qsp { left: 78px; max-height: calc(100% - 28px); }
+    .hj .maplibregl-ctrl-bottom-right { right: 70px; bottom: 0; }
+  }
+  @media (min-aspect-ratio: 8/5) and (min-width: 1000px) and (min-height: 501px) and (max-height: 589px) { /* 키가 조금 낮은 차 화면 */
+    .hj-top, #hjNav.sky .hj-top { grid-template-columns: 72px minmax(0, 1fr); padding: 11px 14px; gap: 6px 14px; } .hj-ic { width: 72px; height: 72px; border-radius: 16px; } .hj-ic .hj-arw { width: 60px; height: 60px; } .hj-dt { font-size: 42px; } .hj-tx { min-height: 64px; }
+    .hj-lft { top: calc(var(--hjt, 168px) + 20px + env(safe-area-inset-top)); gap: 5px; } .hj-qk { width: 46px; height: 46px; } .hj-qs { width: 34px; height: 34px; } .hj-zm button { height: 31px; } .hj-zm .hj-zlv { height: 21px; }
+    .hj-side { gap: 6px; } .hj-side button { width: 50px; height: 50px; }
   }
   /* 주소 칸 ✕ (칸 안 오른쪽 끝, 📍 표시 왼쪽) */
   .ord-pt input { padding-right: 32px; }
@@ -4108,12 +4156,12 @@
   <div class="set-grph">빙구네비 · 카카오내비 공통<small>빙구네비 화면과 카카오 실시간(카카오내비 화면) 둘 다 · 안내 횟수 · 알려 줄 것 · 통행료 차종</small></div>
   <h3>안내 횟수</h3>
   <p style="margin:8px 0 2px;font-size:12.5px;font-weight:800">단속카메라·주의 구간 안내 횟수</p>
-  <div class="navrow"><span style="white-space:nowrap">일반 도로</span><div class="seg" id="knSfN"><button data-knf="def">기본</button><button data-knf="always">많이</button><button data-knf="often">보통</button><button data-knf="rare">적게</button></div></div>
-  <div class="navrow"><span style="white-space:nowrap">고속도로</span><div class="seg" id="knSfH"><button data-knf="def">기본</button><button data-knf="always">많이</button><button data-knf="often">보통</button><button data-knf="rare">적게</button></div></div>
+  <div class="navrow"><span style="white-space:nowrap">일반 도로</span><div class="seg" id="knSfN"><button data-knf="def">기본</button><button data-knf="always">많이</button><button data-knf="often">보통</button><button data-knf="rare">적게</button><button data-knf="none">안함</button></div></div>
+  <div class="navrow"><span style="white-space:nowrap">고속도로</span><div class="seg" id="knSfH"><button data-knf="def">기본</button><button data-knf="always">많이</button><button data-knf="often">보통</button><button data-knf="rare">적게</button><button data-knf="none">안함</button></div></div>
   <p style="margin:8px 0 2px;font-size:12.5px;font-weight:800">길안내 말 횟수</p>
-  <div class="navrow"><span style="white-space:nowrap">일반 도로</span><div class="seg" id="knDfN"><button data-knf="def">기본</button><button data-knf="always">많이</button><button data-knf="often">보통</button><button data-knf="rare">적게</button></div></div>
-  <div class="navrow"><span style="white-space:nowrap">고속도로</span><div class="seg" id="knDfH"><button data-knf="def">기본</button><button data-knf="always">많이</button><button data-knf="often">보통</button><button data-knf="rare">적게</button></div></div>
-  <p style="margin-top:8px;font-size:12px">카메라: 단속카메라·주의 구간을 몇 번 알려 줄지예요. 길안내: 갈림길·회전 안내 말을 몇 번 할지예요. 일반 도로와 고속도로를 따로 골라요. 기본은 카카오내비가 정한 대로예요. 많이 = 자주, 적게 = 꼭 필요할 때만이에요. 빙구네비 앱 1.4부터 돼요(카카오 실시간은 1.5부터).</p>
+  <div class="navrow"><span style="white-space:nowrap">일반 도로</span><div class="seg" id="knDfN"><button data-knf="def">기본</button><button data-knf="always">많이</button><button data-knf="often">보통</button><button data-knf="rare">적게</button><button data-knf="none">안함</button></div></div>
+  <div class="navrow"><span style="white-space:nowrap">고속도로</span><div class="seg" id="knDfH"><button data-knf="def">기본</button><button data-knf="always">많이</button><button data-knf="often">보통</button><button data-knf="rare">적게</button><button data-knf="none">안함</button></div></div>
+  <p style="margin-top:8px;font-size:12px">카메라: 단속카메라·주의 구간을 몇 번 알려 줄지예요. 길안내: 갈림길·회전 안내 말을 몇 번 할지예요. 일반 도로와 고속도로를 따로 골라요. 기본은 카카오내비가 정한 대로예요. 많이 = 자주, 적게 = 꼭 필요할 때만이에요. 안함 = 말과 알림음 없이 화면에만 보여요(카메라 안함은 과속·신호 카메라도 소리가 안 나요. 길안내 안함은 안내 시작·도착·경로 다시 찾기 말만 해요). 안함은 빙구네비 앱 7.1부터, 나머지는 1.4부터 돼요(카카오 실시간은 1.5부터).</p>
   <h3>알려 줄 것</h3>
   <div class="seg hj-zc" id="knExSeg"><button data-knx="kid">어린이 보호구역</button><button data-knx="bump">과속방지턱</button><button data-knx="acc">사고 다발</button><button data-knx="road">도로 주의</button><button data-knx="bus">버스전용 단속</button><button data-knx="park">주정차 단속</button><button data-knx="col">교통정보 수집</button><button data-knx="lane">차로 단속</button><button data-knx="etc">기타 단속</button><button data-knx="hgt">높이·중량 제한</button></div>
   <p style="margin-top:8px;font-size:12px">누를 때마다 켜고 꺼져요(흐리게 줄이 그어진 것 = 카카오내비가 안 알려 줌). 과속·신호·구간단속 카메라는 늘 알려 줘요. 도로 주의: 급커브·낙석·안개·미끄럼·내리막·건널목 등. 차로 단속: 끼어들기·지정차로·차로변경 단속. 기타 단속: 안전띠·갓길·화물 적재·과적·노후 경유차 단속. 처음에는 주정차·교통정보 수집·기타 단속·높이·중량 제한이 꺼져 있어요. 빙구네비 앱 1.4부터 돼요.</p>
@@ -4440,7 +4488,7 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-438" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-439" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
 <script src="busnav.js?v=1210-430" charset="utf-8" defer></script>
 </body>
