@@ -14931,11 +14931,16 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   function hjZoneSafe() {}
   function hjZoneReset() { hj.zNow = null; }
   try { Object.keys(localStorage).filter(k => /^hj\.zp\.|^hj\.zpIdx$|^hj\.zpG$|^hj\.ttLn$/.test(k)).forEach(k => localStorage.removeItem(k)); } catch {}
+  // (1210-446) 빙구추천: 숨은 경유지(홍성·서천)가 아직 앞에 있으면 true → 단축 길을 묻지도 저절로 바꾸지도 않음 (친구가 그 길로 가려고 고른 것). 길게 눌러 찾는 것은 그대로
+  //   길을 벗어나 카카오가 경유지를 뺐으면(knViaW 없음) 보통대로
+  const hjViaAhead = (R, w, s) => { const o = hjSnap(R, w.lat, w.lng, 1000); return !!o && o.s > s + 30; };
+  const hjBgHold = () => !!(hj.r && hj.opt && hj.opt.bg && hj.knViaW && hj.knViaW.some(w => hjViaAhead(hj.r, w, hj.s || 0)));
   // ---------- 🔀 더 빠른 길 (5분마다 새 경로를 받을 때 대안 경로도): 물어보고 바꿈 ----------
   //   5분 이상 · 남은 시간의 5% 이상 빠를 때만. 도착 10분 전이나 안내 지점 1km 안·말하는 중이면 미뤘다가. 15분 안에는 5분 더 빨라져야 다시
   function hjFastAsk(c, man) { // man: 손으로 찾은 것 (바로 물어봄 · 저절로 바꾸지 않음)
     const now = Date.now();
     if (!hj.r || hj.kk || hj.arrived || hj.safe || hj.picking || (!man && hjLeftSec() < 600)) return; // (1210-354) 카카오로 가는 중이면 안 물어봄
+    if (!man && hjBgHold()) { hj.fastPendC = null; return; } // (1210-446)
     if (!man && hj.fastAt && now - hj.fastAt < 15 * 60000 && c.gain < hj.fastGain + 300) return;
     const g = hj.r.gs.find(x => x.s > hj.s + 3);
     let busy = false; try { busy = speechSynthesis.speaking; } catch {}
@@ -14950,7 +14955,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const auto = !man && (hj.fastMode === 'auto' || (hj.fastMode === 'cheap' && add <= 0));
     const info = `<small>${hjClock(c.dur || c.R.dur)} 도착 · ${hjDistTxt(c.R.dist)}${tollH}</small>`;
     if (auto) {
-      const U = { r: hj.r, opt: hj.opt }; // 되돌릴 때 쓸 원래 길
+      const U = { r: hj.r, opt: hj.opt, s: hj.s || 0, W: hj.knViaW }; // 되돌릴 때 쓸 원래 길
       hjFastSwitch(c, true); // (여기서 창이 한 번 닫힘 → 아래에서 다시 띄움)
       hj.fast = c; hj.fastU = U; hj.fastAt = now; hj.fastGain = c.gain;
       el.innerHTML = `<div class="hj-fst">${srcIc([src])}${esc(nm)}에서 <b>${n}분</b> 단축되는 길로 바꿨어요${info}</div><div class="hj-fsb"><button type="button" class="go" data-hjb="fastundo">되돌리기</button></div>`;
@@ -15014,7 +15019,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const U = hj.fastU; hjFastClose(); hjSoloStop();
     if (!U || !U.r || !hj.r || hj.arrived) return;
     hj.run++; hj.busy = false; hj.opt = U.opt;
-    hjUse(U.r, 'undo', 0);
+    // (1210-446) 이미 지난 숨은 경유지는 빼고 (다 넣으면 카카오가 지나온 곳으로 돌아가라고 할 수 있어서). 바꿀 때 있던 자리와 지금 자리 중 더 간 쪽 기준 · 벗어나서 뺀 것(W 없음)은 다시 안 넣음
+    const R = { ...U.r }, f = hj.fix, o = f && hjSnap(R, f.lat, f.lng, 100), s = Math.max(U.s, o && o.s < U.s + 5000 ? o.s : 0), W = (U.W || []).filter(w => hjViaAhead(R, w, s));
+    R.viaW = W.length ? W : null; if (R.kn) R.kn = { ...R.kn, id: '' }; // (전에 만든 카카오 경로에는 지나온 점이 들어 있어 새로 찾게)
+    hjUse(R, 'undo', 0);
   }
   // GPS 한 번: 경로 위로 맞추고, 벗어났으면 다시 찾기
   // (1210-281 · 앱 2.9) 안내 중 차 위치·속도는 카카오내비 SDK가 도로에 맞춘 것만 씀 (hjknpos). 휴대폰(WebView) GPS는
@@ -15353,6 +15361,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   async function hjFastChk(man) {
     hj.upAt = Date.now();
     if (hj.kk || (!man && hj.fastMode === 'off') || hj.via || (hj.vias && hj.vias.length) || !hj.r || hj.busy || !hj.fix || !hj.dest) return;
+    if (!man && hjBgHold()) return; // (1210-446) 빙구추천은 홍성·서천을 지난 뒤부터
     // (1210-270) 같은 지역 안: TMAP·네이버로 빠른 길을 찾지 않음 → 카카오내비가 스스로 더 빠른 길로 바꾸는 것만 (시간 간격 없이)
     if (hj.localD !== hj.dest) { hj.local = await hjLocal(hj.fix, hj.dest).catch(() => false); hj.localD = hj.dest; }
     if (hj.local && !man) return;
@@ -15854,18 +15863,19 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const hjRank = x => x.rec && x.rec.length >= 2 ? x.rec.length : 0;
   // 보이는 카드: 더 보기 전엔 3개 (+ 지난번에 고른 종류가 뒤에 있으면 그것도)
   function hjPkView(pk, want) {
-    const all = pk.all.filter(x => !x.np).filter(x => !x.hid || pk.more === 'done').sort((x, y) => hjRank(y) - hjRank(x) || x.R.dur - y.R.dur);
+    const mo = pk.more === 'done' || pk.more === 'load'; // (1210-445) [더 보기]를 누르면 다 받을 때까지 기다리지 않고 있는 것부터 모두
+    const all = pk.all.filter(x => !x.np).filter(x => !x.hid || mo).sort((x, y) => hjRank(y) - hjRank(x) || x.R.dur - y.R.dur);
     if (pk.long) { const bi = all.findIndex(x => x.src.includes('bingu')); if (bi > 1 || (bi === 0 && !hjRank(all[0]) && all.length > 1)) { const [b] = all.splice(bi, 1); all.splice(1, 0, b); } }
     for (const x of all) {
       if (x.tags.includes('무료 도로')) x.tags = x.tags.filter(t => t !== '무료'); // '무료 도로'가 붙으면 '무료'는 뺌
       else if (!x.R.toll && !x.tags.includes('무료')) x.tags.push('무료');
     }
-    let L = pk.more === 'done' ? all.slice(0, HJ_NO.length) : all.slice(0, HJ_SHOW);
+    let L = mo ? all.slice(0, HJ_NO.length) : all.slice(0, HJ_SHOW);
     if (want && !L.some(x => hjOptId(x) === want && !x.opt.alt)) { const w = all.find(x => hjOptId(x) === want && !x.opt.alt); if (w) L = [...L, w]; }
     const cur = hjPkTo(pk.list && pk.list[pk.sel]);
     if (cur && (pk.touched || pk.goX) && all.includes(cur) && !L.includes(cur)) L = [...L, cur]; // (1210-443) 직접 고른 카드는 새 카드에 밀려 사라지지 않게
     pk.list = L; hjTollPick(L);
-    if (!pk.xWait && hj.picking) setTimeout(() => { if (hj.pk === pk) hjPkNvToll(pk); }, 0); // (1210-415) TMAP·네이버가 다 온 뒤 보이는 카드 통행료를 네이버 기준으로
+    if (!pk.xWait && !pk.mX && hj.picking) setTimeout(() => { if (hj.pk === pk) hjPkNvToll(pk); }, 0); // (1210-415) TMAP·네이버가 다 온 뒤 보이는 카드 통행료를 네이버 기준으로
     const wi = want ? L.findIndex(x => hjOptId(x) === want && !x.opt.alt) : -1, ci = cur ? L.indexOf(cur) : -1;
     pk.sel = wi >= 0 ? wi : ci >= 0 ? ci : 0; // 지난번에 고른 종류 → 지금 고른 것 → 맨 위
   }
@@ -15891,24 +15901,43 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     });
   }
   // [더 보기] 누름: 무료 도로(카카오) · TMAP 최소 시간 · 네이버 빠른 길을 받아 보태고 모두 보여 줌
-  async function hjPickMore(want) {
+  //   (1210-445) 처음 찾기처럼 카카오 웹으로 먼저: 무료 도로(· 최단 시간 · 최단 거리)는 웹 카드로 바로, TMAP·네이버 길은 맞춰지는 대로 하나씩.
+  //     안내할 카카오내비 길은 뒤에서 같은 카드에 붙임 (처음 찾기의 카카오내비가 끝난 뒤에 물어 서로 느려지지 않게 · 지난번에 고른 종류라 저절로 더 받을 때는 추천 다음(p0)에 바로 · [안내 시작]을 눌렀으면(mGo) 바로)
+  async function hjPickMore(want, p0) {
     const pk = hj.pk; if (!pk || pk.busy || !pk.all || pk.more === 'load' || pk.more === 'done' || !hj.fix) return;
-    pk.more = 'load'; hjPaint();
-    const run = hj.run, f = hj.fix, d = hj.dest, ah = hjGoHd(f);
+    pk.more = 'load'; pk.mPrep = pk.mK = pk.mX = true;
+    const run = hj.run, f = hj.fix, d = hj.dest, ah = hjGoHd(f), L = pk.all, live = () => run === hj.run && hj.picking && hj.pk === pk && pk.all === L;
     const noVia = !(hj.vias && hj.vias.length) && !(hj.local && hj.localD === d); // 같은 지역이면 카카오만 (1210-270)
     const ext = (ok, get, src) => noVia && ok ? get().then(rt => { const R = hjParse(null, d, rt); R.src = src; return R; }).catch(() => null) : Promise.resolve(null);
     const kOi = HJ_OPTS.map((o, oi) => o.more || (pk.long && o.id !== 'rec') ? oi : -1).filter(i => i >= 0); // (1210-413) 수도권 ↔ 호남: 최단 시간·최단 거리도 여기서
-    const [K, ...X] = await Promise.all([knSettled(f, d, kOi),
-      ...HJ_XMORE.map(m => ext(m.src === 'tmap' ? tmOk('car') : nvOk(), () => m.src === 'tmap' ? tmCarRt(f, d, ah, m.so) : nvCarRt(f, d, m.so), m.src))]);
-    if (run !== hj.run || !hj.picking || hj.pk !== pk) return;
-    let got = 0;
-    K.forEach((x, k) => { if (x.status === 'fulfilled' && x.value.r.ok && x.value.j) { hjPkAddKk(pk.all, x.value.j, kOi[k]); got++; } });
-    X.forEach((R, k) => { if (R) { hjPkAddX(pk.all, R, HJ_XMORE[k].tag, HJ_XMORE[k].opt, true); got++; } });
-    if (got) { await hjPkKn(pk.all, f, d, pk); if (run !== hj.run || !hj.picking || hj.pk !== pk) return; }
-    pk.more = got ? 'done' : 'err';
-    if (X.some(Boolean)) pk.srcOn = true;
-    hjPkView(pk, want && !pk.touched ? want : null); hjPkLabs(pk); // 그 사이 직접 고른 카드가 있으면 그것 그대로
-    pk.key = ''; pk.fit = true; hjPickDraw(); hjPaint();
+    let got = 0; const knd = new Set();
+    const good = x => !!(x && x.status === 'fulfilled' && x.value.j && (x.value.j.routes || []).some(r => r.result_code === 0 && r.summary));
+    const put = fn => { const b = new Set(L); fn(); for (const y of L) if (!b.has(y)) y.mw = true; };
+    const add = (res, kn) => res.forEach((x, k) => { if (!good(x)) return; if (kn) knd.add(k); else if (knd.has(k)) return; put(() => hjPkAddKk(L, x.value.j, kOi[k])); got++; });
+    const show = () => {
+      if (pk.more === 'load' && got && !pk.mK && !pk.mX) pk.more = 'done';
+      hjPkView(pk, want && !pk.touched ? want : null); hjPkLabs(pk); // 그 사이 직접 고른 카드가 있으면 그것 그대로
+      pk.key = ''; for (const x of pk.list) if (!x.seen) { x.seen = true; pk.fit = true; }
+      hjPickDraw(); hjPaint(); hjPkGoChk(pk);
+    };
+    const ready = Promise.resolve(pk.prepP).catch(() => {}), soon = Promise.race([ready, new Promise(r => { pk.mGo = r; })]); let wD = false, nD = false; // ready: 처음 찾기의 카카오내비 준비
+    const pK = kOi.some(oi => HJ_OPTS[oi].id === want) ? Promise.resolve(p0).then(() => live() ? knSettled(f, d, kOi) : []) : soon.then(() => live() ? knSettled(f, d, kOi) : []);
+    const pW = Promise.all(kOi.map(oi => hjPkWeb(f, d, oi).then(j => ({ status: 'fulfilled', value: { j } }), e => ({ status: 'rejected', reason: e }))))
+      .then(r => { if (!live()) return; add(r, false); wD = true; if (nD || r.every(good)) pk.mK = false; show(); });
+    const pX = Promise.all(HJ_XMORE.map(m => ext(m.src === 'tmap' ? tmOk('car') : nvOk(), () => m.src === 'tmap' ? tmCarRt(f, d, ah, m.so) : nvCarRt(f, d, m.so), m.src).then(async X => {
+      if (!live() || !X) return;
+      put(() => hjPkAddX(L, X, m.tag, m.opt, true)); got++; pk.srcOn = true; show();
+      const x = L.find(y => y.np && y.by[X.src] === X); if (x) { await hjPkWebX(x, X, L, f, d); if (live()) show(); }
+    }).catch(() => {}))).then(() => { if (live()) { pk.mX = L.some(x => x.np && x.mw); show(); } });
+    show(); // 이미 받아 둔 숨은 경로부터
+    await Promise.all([
+      pK.then(r => { if (!live()) return; add(r, true); nD = true; if (wD || r.every(good)) pk.mK = false; show(); }),
+      Promise.all([pX, pW, soon]).then(() => live() ? hjPkKn(L, f, d, pk) : null).then(() => { if (live()) { pk.mX = false; show(); } })
+    ]).catch(() => {});
+    await ready; if (!live()) return;
+    let left = false; for (const x of L) if (x.wb) { x.wb = false; if (x.lost) left = true; else x.keep = true; } // hjPickLoad와 같음
+    if (left) { await hjPkKn(L, f, d, pk).catch(() => {}); if (!live()) return; }
+    pk.mPrep = pk.mK = pk.mX = false; pk.more = got ? 'done' : 'err'; show();
   }
   // 카카오내비 SDK로 HJ_OPTS 종류들을 한 번에 → Promise.allSettled 모양 [{status, value:{r, j}}]
   function knSettled(f, d, ois) {
@@ -15951,7 +15980,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     }
   }
   const hjPkTo = x => { while (x && x.to) x = x.to; return x; }; // 합쳐진 카드면 남은 카드
-  const hjPkRdy = (pk, x) => !!(x && (x.R.kn || !pk.prep)); // 카카오내비 길이 준비됐는지 (준비가 다 끝났는데 없으면 카카오내비가 직접 찾아 안내)
+  //   (1210-445) mw: [더 보기]로 받은 카드 → [더 보기]의 카카오내비 준비(mPrep)를 기다림
+  const hjPkRdy = (pk, x) => !!(x && (x.R.kn || !(pk.prep || x.mw && pk.mPrep))); // 카카오내비 길이 준비됐는지 (준비가 다 끝났는데 없으면 카카오내비가 직접 찾아 안내)
   // (1210-443) [안내 시작]을 미리 눌렀으면: 그 카드의 길이 준비되는 대로 출발
   function hjPkGoChk(pk) {
     if (!pk.goX || hj.pk !== pk || !hj.picking) return;
@@ -16003,7 +16033,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const e = [...await pW, ...await pS].map(x => x.status === 'rejected' ? '' : (r0(x) || {}).result_msg).find(Boolean) || (await pS).map(x => x.reason && x.reason.message).find(Boolean);
       if (run !== hj.run || !hj.picking) return; pk.err = e || '경로를 찾지 못했어요'; hjPaint(); return;
     }
-    pk.all = list; pk.more = ''; pk.list = null; pk.srcOn = false; pk.prep = true; pk.goX = null; pk.xWait = true; pk.kWait = !!rest.length; pk.bWait = pk.long;
+    pk.all = list; pk.more = ''; pk.list = null; pk.srcOn = false; pk.prep = true; pk.mPrep = pk.mK = pk.mX = false; pk.goX = null; pk.xWait = true; pk.kWait = !!rest.length; pk.bWait = pk.long;
     const show = () => { // 새 카드가 생겼을 때만 지도를 다시 맞춤 (같은 카드의 길만 바뀌면 그대로)
       hjPkView(pk, !pk.touched ? want : null); hjPkLabs(pk);
       pk.key = ''; for (const x of pk.list) if (!x.seen) { x.seen = true; pk.fit = true; }
@@ -16018,11 +16048,11 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       hjPkAddX(list, X, tag, opt, false, true); pk.srcOn = true; show(); // TMAP·네이버(·빙구추천) 경로를 받았을 때만 카드에 출처 그림
       const x = list.find(y => y.np && y.by[X.src] === X); if (live() && x) { await hjPkWebX(x, X, list, f, d); if (live()) show(); }
     }).catch(() => {}))).then(() => { if (live()) { pk.xWait = list.some(x => x.np); show(); } });
-    (async () => {
+    pk.prepP = (async () => {
       const r1 = await pS; if (!live()) return;
       if (!fst || !fst.kn) { add(r1, first, true); show(); }
       if (!live()) return;
-      if (hjMoreId(want)) hjPickMore(want); // 지난번에 더 보기 경로(무료 도로 등)를 골랐으면 바로 더 받아 그것을 골라 둠
+
       const J = [pX.then(() => live() ? hjPkKn(list, f, d, pk) : null).then(() => { if (live()) { pk.xWait = false; show(); } })];
       if (rest.length) J.push(knSettled(f, d, rest).then(r => { if (live()) { add(r, rest, true); pk.kWait = false; show(); } }));
       if (pk.long) J.push((pB || hjBingu(f, d)).then(R => {
@@ -16031,9 +16061,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
         show();
       }));
       await Promise.all(J); if (!live()) return;
-      let left = false; for (const x of list) if (x.wb) { x.wb = false; if (x.lost) left = true; else x.keep = true; } // 카카오내비에 없던 웹 길은 숨은 경유지로 맞춤 · 카카오내비가 답을 못 준 것은 그대로 둠
+      let left = false; for (const x of list) if (x.wb) { if (pk.mPrep && (x.mw || !base.includes(x.oi))) { x.mw = true; continue; } /* (1210-445) [더 보기] 카드는 그쪽에서 */ x.wb = false; if (x.lost) left = true; else x.keep = true; } // 카카오내비에 없던 웹 길은 숨은 경유지로 맞춤 · 카카오내비가 답을 못 준 것은 그대로 둠
       if (left) await hjPkKn(list, f, d, pk);
     })().catch(() => {}).then(() => { if (live()) { pk.prep = pk.xWait = pk.kWait = pk.bWait = false; show(); } });
+    if (hjMoreId(want)) hjPickMore(want, pS); // 지난번에 더 보기 경로(무료 도로 등)를 골랐으면 바로 더 받아 그것을 골라 둠 (1210-445: 카카오 웹이라 추천을 기다리지 않음)
     await hjMapReady(); if (run !== hj.run || !hj.picking) return;
     pk.fit = true; hjPaint(); hjPickDraw();
     if (typeof incLoad === 'function') incLoad().then(() => { if (run === hj.run && hj.picking && hj.pk === pk) { pk.key = ''; hjPickDraw(); hjPaint(); } }, () => {}); // 아래 칸을 먼저 그려야 높이만큼 비우고 지도를 맞춤
@@ -16316,7 +16347,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       // [더 보기]: 무료 도로 · TMAP 최소 시간 · 네이버 빠른 길 (누를 때만 받음)
       const hid = pk.all ? pk.all.filter(x => !x.np).length - pk.list.length : 0;
       const mt = (pk.long ? '최단 시간 · 최단 거리 · ' : '') + '무료 도로 · TMAP 최소 시간 · 네이버 빠른 길' + (pk.long && pk.all && pk.all.some(x => x.hid) ? ' · 카카오 대안' : ''); // (1210-413)
-      html += pk.more === 'load' ? `<div class="hj-pkmore wait">더 찾는 중… (${mt})</div>`
+      html += pk.more === 'load' ? (pk.mK ? `<div class="hj-pkmore wait">더 찾는 중… (${mt})</div>` : pk.xWait ? '' : '<div class="hj-pkmore wait">TMAP · 네이버 길 맞추는 중…</div>')
         : pk.more === 'done' ? ''
         : `<button type="button" class="hj-pkmore" data-hjb="pkmore">${pk.more === 'err' ? '⚠ 못 받았어요 · 다시 ' : ''}더 보기<small>${mt}${hid > 0 ? ` · 숨은 경로 ${hid}개` : ''}</small></button>`;
     }
@@ -16331,7 +16362,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const x = pk.list[pk.sel];
     // (1210-443) 카카오내비 길이 아직이면 준비되는 대로 출발 (보통 1~2초) · 25초가 지나면 카카오내비가 직접 찾아 안내
     if (!now && !hjPkRdy(pk, x)) {
-      if (pk.goX) return; pk.goX = x; pk.touched = true; hjPaint();
+      if (pk.goX) return; pk.goX = x; pk.touched = true; hjPaint(); if (x.mw && pk.mGo) pk.mGo(); // (1210-445) [더 보기] 카드면 처음 찾기를 안 기다리고 바로 물음
       setTimeout(() => { if (hj.pk !== pk || !hj.picking || !pk.goX || hjPkTo(pk.goX) !== hjPkTo(x)) return; const i = pk.list.indexOf(hjPkTo(x)); pk.goX = null; if (i >= 0) { pk.sel = i; hjPickGo(true); } else hjPaint(); }, 25000);
       return;
     }
@@ -17390,13 +17421,47 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // 🐢 긴 배차 기준 (설정 30·40·50·60분, 처음 30분 · 1210-432)
   function busIvMax() { const v = +store.str('bus.ivmax', '30'); return [30, 40, 50, 60].includes(v) ? v : 30; }
   // (1210-433) 펼치기 전 카드의 버스 번호 칸 안에 빨간 '배차 30분' (놓치면 오래 기다린다고 미리). no: 버스마다 칸이 따로일 때 그 버스
-  // (1210-436) 광주 버스 배차 직접 넣은 값: 노선 ID → { no, iv: [평일, 토요일, 일요일·공휴일] } 평균 몇 분 (광주 BIS·ODsay 배차가 실제와 많이 달라서)
-  //   마을720(195): 광산구청 운행시간표(gwangsan.go.kr pageId=www379 · 평일 2026-11-03, 일·공휴일 2026-01-24 시행)의 출발시각 평균 = 양쪽 종점 모두 19 · 21 · 65분
-  const GJ_IVT = { 195: { no: '720', iv: [19, 21, 65] } };
-  const gjIvFix = (id, no) => { const x = GJ_IVT[id] || (no && Object.values(GJ_IVT).find(y => y.no === String(no).replace(/^마을/, ''))); if (!x) return null; const d = taSvc(), k = holIs(d) || d.getDay() === 0 ? 2 : d.getDay() === 6 ? 1 : 0; return x.iv[k] ? { iv: x.iv[k], d: ['평일', '토요일', '휴일'][k] } : null; };
+  // (1210-447) 광주·인천 버스 배차 = bus-iv.txt (전에는 이 파일 안에 있었음 · 1210-446). 배차가 바뀌면 그 파일만 GitHub에 올리면 됨 (앱을 열 때 1시간마다 새로 확인)
+  //   만드는 프로그램: 버스배차-확인.ps1 (두 홈페이지에서 다시 받아 견줌). 못 받으면 전에 받아 둔 것(localStorage 'busiv')으로
+  //   G 광주: 노선ID 번호 평일 토요일 휴일 = 광주광역시 운행시간표(bus.jeonnam-gwangju.go.kr/guide/bustime/busTime) 출발시각 사이 평균 몇 분 · 0 = 그날 안 다님
+  //     마을720(195)만 광산구청 운행시간표(gwangsan.go.kr pageId=www379) = 19 · 21 · 65분
+  //   I 인천: 노선ID 번호 평일 토요일 휴일 = 인천 버스정보 홈페이지 전체 노선 현황(bus.incheon.go.kr/bis/rout.view) · 13-17 = 출퇴근 13분, 그 밖 17분 · 0 = 정보 없음
+  //     홈페이지 노선 ID 365…은 API에서 165… (정류장 ID와 같은 규칙)
+  let GJ_IVT = { 195: { no: '720', iv: [19, 21, 65] } }, IC_IVT = new Map(), ivP = null, ivAt = 0, ivOk = false;
+  const ivParse = t => {
+    const G = {}, I = new Map();
+    String(t || '').split(/\r?\n/).forEach(l => { const [k, id, no, a, b, c] = l.trim().split(/\s+/); if (!c || !/^\d+$/.test(id)) return; if (k === 'G') G[id] = { no, iv: [+a || 0, +b || 0, +c || 0] }; else if (k === 'I') I.set(id, { no, iv: [a, b, c] }); });
+    if (Object.keys(G).length < 50 || I.size < 100) return false; // 잘린 파일 · 다른 글이면 안 씀
+    GJ_IVT = G; IC_IVT = I; return true;
+  };
+  function ivLoad() {
+    if (ivOk || ivP || Date.now() - ivAt < 60000) return ivP || Promise.resolve();
+    ivP = fetch('bus-iv.txt?h=' + Math.floor(Date.now() / 36e5)).then(r => { if (!r.ok) throw new Error('bus-iv'); return r.text(); }).then(t => { if (!ivParse(t)) throw new Error('bus-iv'); ivOk = true; if (store.str('busiv') !== t) store.set('busiv', t); }).catch(() => {}).then(() => { ivAt = Date.now(); ivP = null; });
+    return ivP;
+  }
+  ivParse(store.str('busiv')); ivLoad();
+  const ivDay = () => { const d = taSvc(); return holIs(d) || d.getDay() === 0 ? 2 : d.getDay() === 6 ? 1 : 0; }, IV_DN = ['평일', '토요일', '휴일'];
+  // 노선 ID로 찾음. 번호로는 ID를 모를 때만 (나주·담양 버스와 번호가 같을 수 있어서)
+  const gjIvFix = (id, no) => { const x = GJ_IVT[id] || (no && Object.values(GJ_IVT).find(y => gjNo(y.no) === gjNo(String(no).replace(/^마을/, '')))); if (!x) return null; const k = ivDay(); return x.iv[k] ? { iv: x.iv[k], d: IV_DN[k] + ' 평균' } : null; };
+  const icLid = v => { const m = String(v || '').match(/^(?:ICB)?[13]([67]\d{7})$/); return m ? '1' + m[1] : ''; };
+  // ID와 번호(숫자)가 둘 다 맞아야 씀. 출퇴근(7~9시 · 17~20시)은 짧은 쪽, 그 밖은 긴 쪽 · 60분 넘게 벌어지는 노선(강화 등)은 tx '65~395'로 보여 주고 셈은 가운데로
+  const icIvFix = (id, no) => {
+    const x = IC_IVT.get(icLid(id)), dg = v => String(v).replace(/\D/g, ''); if (!x || (no && dg(no) !== dg(x.no))) return null;
+    const k = ivDay(), [a, b = a] = x.iv[k].split('-').map(Number); if (!(a > 0)) return null;
+    const h = new Date().getHours(), rush = (h >= 7 && h < 9) || (h >= 17 && h < 20), wide = b - a >= 60;
+    return { iv: wide ? Math.round((a + b) / 2) : rush ? a : b, tx: wide ? `${a}~${b}` : '', d: IV_DN[k] + (wide || a === b ? '' : ` ${a}~${b}분`) };
+  };
+  // 노선 창의 '배차 17분 (평일 13~17분)' · I: 노선 정보
+  const ivB = (I, alt) => `배차 <b>${I.ivt || I.iv || alt}분</b>${I.ivd ? ` (${I.ivd})` : ''}`;
   // 구간의 노선별 배차 (저장해 둔 경로도 볼 때마다 위 값으로)
-  const busLivs = s => { const L = s.livs || []; return busInGj(s) ? L.map(l => { const b = (s.bl || []).find(x => x.no === l.no), f = gjIvFix(b ? gjId(b.id) : '', l.no); return f ? { ...l, iv: f.iv } : l; }) : L; };
-  const busIvRed = (s, no) => { const v = s.t === 2 ? busIvOf(s) : 0; if (!v || v < busIvMax()) return ''; const x = no && busLivs(s).find(l => l.no === no); return `<em class="ivr">배차 ${(x && x.iv) || v}분</em>`; };
+  const busLivs = s => {
+    const L = s.livs || [];
+    if (busInGj(s)) return L.map(l => { const b = (s.bl || []).find(x => x.no === l.no), f = gjIvFix(b ? gjId(b.id) : '', b && b.id ? '' : l.no); return f ? { ...l, iv: f.iv } : l; });
+    if (!s.bl || !s.bl.length) return L;
+    const rec = ta.arr.get(taSK(s)), M = s.bl.map(l => { const a = ((rec && rec.arr) || []).find(x => x.rid && gjNo(x.no) === gjNo(l.no)), f = icIvFix(l.id, l.no) || (a && icIvFix(a.rid, l.no)); return { no: l.no, iv: f ? f.iv : 0, tx: f ? f.tx : '' }; });
+    return M.some(x => x.iv) ? M : L;
+  };
+  const busIvRed = (s, no) => { const v = s.t === 2 ? busIvOf(s) : 0; if (!v || v < busIvMax()) return ''; const L = busLivs(s), x = no ? L.find(l => l.no === no) : L.find(l => l.iv === v); return `<em class="ivr">배차 ${(x && (x.tx || x.iv)) || v}분</em>`; };
   // 버스 구간의 배차: 노선마다 배차를 다 알면 그중 가장 짧은 것 (자주 오는 버스를 타면 되니까), 아니면 ODsay 구간 배차
   function busIvOf(s) { const L = busLivs(s); return L.length && L.every(x => x.iv > 0) ? Math.min(...L.map(x => x.iv)) : (+s.iv || 0); }
 
@@ -17404,8 +17469,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   function busIvBadge(s) {
     const m = busIvMax(), b = (iv, no) => `<span class="ivb r">${no ? esc(no) + ' ' : ''}배차 ${iv}분</span>`;
     const L = busLivs(s);
-    if (L.length > 1 && L.every(x => x.iv > 0)) return L.filter(x => x.iv >= m).map(x => b(x.iv, x.no)).join('');
-    const v = busIvOf(s); return v >= m ? b(v) : '';
+    if (L.length > 1 && L.every(x => x.iv > 0)) return L.filter(x => x.iv >= m).map(x => b(x.tx || x.iv, x.no)).join('');
+    const v = busIvOf(s); return v >= m ? b((L.find(x => x.iv === v) || {}).tx || v) : '';
   }
   function stepHtml(s, j, steps, dest, at) {
     if (s.t === 3) return walkHtml(s, steps[j - 1], steps[j + 1], dest);
@@ -17455,7 +17520,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const { j } = await fetchJson(`${TA_PROXY}/bus/arrive/getArrInfoByRouteAll?serviceKey=${encodeURIComponent(taKey())}&busRouteId=${encodeURIComponent(l.id)}&resultType=json`, {}, 12000);
       const it = ((j && j.msgBody && j.msgBody.itemList) || []).find(x => x.stId === s.sid || (s.ars && x.arsId === s.ars));
       if (!it) return;
-      got++; if (+it.term > 0) ivs.push(+it.term);
+      got++; { const f = icIvFix(l.id, l.no), v = f ? f.iv : +it.term; if (v > 0) ivs.push(v); } // (1210-446) 서울에 오는 인천 버스
       const now = Date.now();
       if (/운행종료/.test(it.arrmsg1 || '')) { ended++; return; }
       for (const n of [1, 2]) {
@@ -18193,7 +18258,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
         }
       } else {
         if (+id.c === 23 && icId(id.n)) { // 인천: 인천 버스정보 (다음·다다음 차까지). 안 되면 TAGO로
-          try { for (const g of await icArr(icId(id.n))) put('i' + g.rid, { no: g.no || g.rid, rid: g.rid, src: /^16\d{7}$/.test(g.rid) ? 'ic' : 'gg', tp: g.tp, dest: g.dest }).arr.push(...g.arr); return; } catch {}
+          try { for (const g of await icArr(icId(id.n))) put('i' + g.rid, { no: g.no || g.rid, rid: g.rid, src: /^1[67]\d{7}$/.test(g.rid) ? 'ic' : 'gg', tp: g.tp, dest: g.dest }).arr.push(...g.arr); return; } catch {}
         }
         if (+id.c === 24 && gjId(id.n)) { // 광주: 광주 BIS (다음·다다음 차까지). 안 되면 TAGO로
           try { for (const g of await gjArr(gjId(id.n))) put('j' + g.lid, { no: g.no, rid: g.lid, src: 'gj', tp: g.tp, dest: g.dest }).arr.push(...g.arr); return; } catch {}
@@ -18219,7 +18284,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   }
   // 노선 정보 { a 기점, b 종점(방향), f 첫차, l 막차, iv 배차(분) } · 7일 기억 / 정류장 목록은 앱을 켜 둔 동안만 기억
   const stStops = new Map();
-  async function stRouteInfo(rt) { const v = await stRouteInfo0(rt), f = rt.src === 'gj' ? gjIvFix(rt.rid) : null; return f ? { ...v, iv: f.iv, ivd: f.d } : v; } // (1210-436) 배차를 직접 넣은 버스
+  async function stRouteInfo(rt) { const [v] = await Promise.all([stRouteInfo0(rt), Promise.race([ivLoad(), new Promise(ok => setTimeout(ok, 3000))])]), f = rt.src === 'gj' ? gjIvFix(rt.rid) : icIvFix(rt.rid, rt.no); return f ? { ...v, iv: f.iv, ivd: f.d, ivt: f.tx || '' } : v; } // (1210-436 · 446) 배차를 직접 넣은 버스 (광주 · 인천)
   async function stRouteInfo0(rt) {
     const k = `${rt.src}|${rt.c || ''}|${rt.rid}`, M = store.get('st.ri', {}, v => v && typeof v === 'object'), day = Math.floor(Date.now() / 864e5);
     if (M[k] && day - M[k].d < 7) return M[k];
@@ -18416,7 +18481,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       html: () => {
         const I = v.info || {}, show = v.arr ? taShow(v.arr, Date.now(), 0).show : [];
         let h = I.a || I.b ? `<div class="tp-big">${esc(I.a || '')}${I.a && I.b ? ' ↔ ' : ''}${esc(I.b || '')}</div>` : '';
-        const tm = [I.f ? `첫차 <b>${esc(I.f)}</b>` : '', I.l ? `막차 <b>${esc(I.l)}</b>` : '', I.iv || s.iv ? `배차 <b>${I.iv || s.iv}분</b>${I.ivd ? ` (${I.ivd} 평균)` : ''}` : ''].filter(Boolean).join(' · '); if (tm) h += `<div class="tp-sub">${tm}</div>`;
+        const tm = [I.f ? `첫차 <b>${esc(I.f)}</b>` : '', I.l ? `막차 <b>${esc(I.l)}</b>` : '', I.iv || s.iv ? ivB(I, s.iv) : ''].filter(Boolean).join(' · '); if (tm) h += `<div class="tp-sub">${tm}</div>`;
         h += `<div class="tp-row"><span class="tp-l">${esc(s.from)}${s.ars ? ` <small>(${esc(s.ars)})</small>` : ''}</span>${v.arr ? taLines(show, false, null, I.iv || s.iv || 0) : '<span class="ta"><i>…</i></span>'}</div>`;
         if (!v.stops) return h + '<div class="tp-none">정류장 목록 받는 중…</div>';
         if (!v.stops.length) return h + (s.ps && s.ps.length && !rt0 ? `<div class="tp-h">탈 곳부터 내릴 곳까지 ${s.ps.length}곳</div>` + tpStops(s.ps, c, (x, i) => i === 0 ? { cls: 'on-st', txt: '타는 곳' } : i === s.ps.length - 1 ? { cls: 'end', txt: '내리는 곳' } : null) : '<div class="tp-none">정류장 목록을 받지 못했어요</div>') + tpAge(v.got);
@@ -18797,7 +18862,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       html: () => {
         const r = v.rt, I = v.info || {}, a = I.a || '', b = I.b || r.dest || '';
         let h = a || b ? `<div class="tp-big">${esc(a)}${a && b ? ' ↔ ' : ''}${esc(b)}</div>` : '';
-        const tm = [r.first || I.f ? `첫차 <b>${esc(r.first || I.f)}</b>` : '', r.last || I.l ? `막차 <b>${esc(r.last || I.l)}</b>` : '', r.iv || I.iv ? `배차 <b>${I.ivd ? I.iv : r.iv || I.iv}분</b>${I.ivd ? ` (${I.ivd} 평균)` : ''}` : ''].filter(Boolean).join(' · ');
+        const tm = [r.first || I.f ? `첫차 <b>${esc(r.first || I.f)}</b>` : '', r.last || I.l ? `막차 <b>${esc(r.last || I.l)}</b>` : '', r.iv || I.iv ? ivB(I.ivd ? I : { iv: r.iv || I.iv }) : ''].filter(Boolean).join(' · ');
         if (tm) h += `<div class="tp-sub">${tm}</div>`;
         const { show } = taShow({ arr: r.arr }, Date.now(), 0);
         h += `<div class="tp-h">🚏 ${esc(stop.name)} 도착</div><div class="tp-row">${r.end && !r.arr.length ? '<span class="ta"><b class="end">운행 종료</b></span>' : taLines(show, false, null, 0)}</div>`;
@@ -18851,7 +18916,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
             const I = l.info || {};
             if (many) h += `<div class="tp-h">${tpPill(busLbl(s, l.no), busC(s, l.no))}</div>`;
             if (I.a || I.b) h += `<div class="tp-big">${esc(I.a || '')}${I.a && I.b ? ' ↔ ' : ''}${esc(I.b || '')}</div>`;
-            const tm = [I.f ? `첫차 <b>${esc(I.f)}</b>` : '', I.l ? `막차 <b>${esc(I.l)}</b>` : '', (I.iv || s.iv) ? `배차 <b>${I.iv || s.iv}분</b>${I.ivd ? ` (${I.ivd} 평균)` : ''}` : ''].filter(Boolean).join(' · ');
+            const tm = [I.f ? `첫차 <b>${esc(I.f)}</b>` : '', I.l ? `막차 <b>${esc(I.l)}</b>` : '', (I.iv || s.iv) ? ivB(I, s.iv) : ''].filter(Boolean).join(' · ');
             if (tm) h += `<div class="tp-sub">${tm}</div>`;
             if (!rec || rec.err) h += `<div class="tp-row">${rec ? '<span class="ta"><i>도착 정보 없음</i></span>' : '<span class="ta"><i>…</i></span>'}</div>`;
             else if (taEnd(rec)) h += '<div class="tp-row"><span class="ta"><b class="end">운행 종료</b></span></div>';
@@ -20646,7 +20711,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-444'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-447'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
