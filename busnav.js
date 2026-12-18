@@ -138,7 +138,7 @@
   async function lanes() {
     const s0 = S, rides = S.legs.filter(g => g.k === 'ride' && (g.t === 1 || g.t === 2)); if (!rides.length) return;
     try {
-      const G = await kit().laneGeo(S.p.steps.some(s => s.oq) ? '' : S.p.mo || '', S.p); // (1210-449) 내리는 곳을 바꿨으면 원래 경로의 길 모양을 쓰지 않음 if (S !== s0 || !G || G.length !== rides.length) return;
+      const G = await kit().laneGeo(S.p.steps.some(s => s.oq) ? '' : S.p.mo || '', S.p); /* (1210-449) 내리는 곳을 바꿨으면 원래 경로의 길 모양을 쓰지 않음 */ if (S !== s0 || !G || G.length !== rides.length) return;
       rides.forEach((g, i) => { if (G[i].length > 2) setLine(g, G[i]); }); if (cur().k === 'ride') cur().lo = null;
       drawMap();
     } catch {}

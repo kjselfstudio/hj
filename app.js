@@ -9178,7 +9178,119 @@
       store.set('order.busImp', 1);
     }
   } catch {}
+  // ---------- (1210-458) 카카오 대중교통 길 (카카오맵 API publictraffic · 앱만: 웹에서 부르는 것은 카카오가 막음) ----------
+  //   ODsay와 같이 받아서: 같은 길이면 ODsay 카드에 급행·시간만 붙이고, 카카오에만 있는 길(수인분당선 급행 등 ODsay가 안 주는 길)은 우리 구간 모양으로 바꿔 넣음
+  //   → 둘을 빙구 점수(예상 + 걷기 x2 + 환승 x15)로 줄 세워 위 10개만. ODsay를 다 써도(하루 30번) 카카오 길은 나옴
+  //   카카오는 정류장·역 이름과 선 모양만 줌 → 버스는 타는 곳·내리는 곳 근처 정류장에서 이름으로 진짜 정류장(번호·ID)과 노선 ID, 지나는 정류장 위치를 찾아 채움 (도착정보 · 노선 창 · 바로안내)
+  //   지하철은 역 이름 + 다음 역(nx)으로 방향을 잡음 (시간표 · 서울 실시간). 하루 1,000번까지 무료라 하루 500번 넘으면 부르지 않음
+  const KP_DAY = 500, KP_MAX = 10;
+  const kpDayN = () => { const o = store.get('kp.day', {}, isObj); return o.d === ymdOf(new Date()) ? +o.n || 0 : 0; };
+  const kpN = n => String(n || '').replace(/\(.*?\)/g, '').replace(/[\s.·]/g, '').replace(/역$/, '');
+  const kpL = n => lineName(String(n || '')).replace(/[\s.·]/g, '');
+  const kpS = n => String(n || '').replace(/\(.*?\)/g, '').trim();
+  const KP_TY = { 간선: 11, 지선: 12, 순환: 13, 광역: 14, 공항: 5, 마을: 3, 직행: 4, 좌석: 4, 급행: 15 }, KP_XP = /급행|특급|직통|ITX/;
+  function kpPts(st) { // 선 모양 [위도, 경도] (구간마다 60점쯤으로 줄임)
+    const q = ((st.path && st.path.points) || []).filter(x => Array.isArray(x) && x.length > 1), k = Math.max(1, Math.ceil(q.length / 60)), o = [];
+    for (let i = 0; i < q.length; i += k) o.push(q[i]); if (q.length && o[o.length - 1] !== q[q.length - 1]) o.push(q[q.length - 1]);
+    return o.map(x => [+(+x[1]).toFixed(5), +(+x[0]).toFixed(5)]).filter(x => x[0] > 30 && x[0] < 45 && x[1] > 120 && x[1] < 135);
+  }
+  function kpPath(r, a, b) {
+    const P = r.properties || {}, steps = [];
+    for (const st of r.steps || []) {
+      const q = st.properties || {}, min = Math.round((+q.time || 0) / 60), m = +q.distance || 0;
+      if (q.type === 'WALKING') {
+        const pv = steps[steps.length - 1], ex = String(q.guidance || '').match(/(\d+)번\s*출구/); if (pv && pv.t === 1 && ex && !pv.en) pv.en = ex[1]; // 내려서 나가는 출구
+        if (min > 0) steps.push({ t: 3, min, m, from: '', to: '', n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0 });
+        continue;
+      }
+      const t = q.type === 'SUBWAY' ? 1 : q.type === 'BUS' ? 2 : 0; if (!t) return null;
+      const S = (q.stops || []).map(x => t === 1 ? kpS(x.name) : String(x.name || '').trim()).filter(Boolean), V = q.vehicles || [], g = kpPts(st); if (S.length < 2 || g.length < 2) return null;
+      const s = { t, min: Math.max(1, min), m, from: S[0], to: S[S.length - 1], n: S.length - 1, way: '', nx: S[1], ars: '', v2: 1, iv: 0, x: g[0][1], y: g[0][0], qx: g[g.length - 1][1], qy: g[g.length - 1][0], ps: S, kg: g };
+      if (t === 1) { const nm = String((V[0] && V[0].name) || ''); s.lanes = [busInSdk(s) && !/^(수도권|인천|광주|부산|대구|대전)/.test(nm) ? '수도권 ' + nm : nm]; s.wc = 1; if (V.length && V.every(v => KP_XP.test(v.type || ''))) s.xp = 1; }
+      else { const N = [...new Set(V.map(v => String(v.name || '').trim()).filter(Boolean))]; s.lanes = N; s.ty = N.map(n => KP_TY[(V.find(v => String(v.name || '').trim() === n) || {}).type] || 0); s.sid = ''; s.city = 0; s.bl = N.map(no => ({ no, id: '' })); s.kp = 1; }
+      steps.push(s);
+    }
+    const rides = steps.filter(s => s.t !== 3); if (!rides.length) return null;
+    // 카카오는 처음(출발지 → 첫 정류장·역)과 끝(마지막 정류장·역 → 도착지) 걷기를 구간으로 주지 않고 전체 시간에만 넣음 → 곧은 거리로 걷기 구간을 채움 (모자란 시간보다 길면 줄임)
+    const tot = Math.round((+P.totalTime || 0) / 60), gap = tot - steps.reduce((x, s) => x + s.min, 0), f = rides[0], l = rides[rides.length - 1];
+    if (a && b && gap > 0) {
+      const d0 = steps[0].t === 3 ? 0 : stM(a.lat, a.lng, f.y, f.x), d1 = steps[steps.length - 1].t === 3 ? 0 : stM(l.qy, l.qx, b.lat, b.lng);
+      let w0 = Math.round(d0 * 1.3 / 67), w1 = Math.round(d1 * 1.3 / 67); if (w0 + w1 > gap) { const k = gap / (w0 + w1); w0 = Math.round(w0 * k); w1 = Math.round(w1 * k); }
+      const W = (min, d) => ({ t: 3, min, m: Math.round(d * 1.3), from: '', to: '', n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0 });
+      if (w0 > 0) steps.unshift(W(w0, d0)); if (w1 > 0) steps.push(W(w1, d1));
+    }
+    return { min: tot || steps.reduce((x, s) => x + s.min, 0), pay: (P.fare && +(P.fare.value || P.fare.min)) || 0, tr: Math.max(0, rides.length - 1), walk: steps.filter(s => s.t === 3).reduce((x, s) => x + s.min, 0), steps, far: false, mo: '', kk: 2 };
+  }
+  async function kpAsk(a, b) {
+    if (!window.__hjApp || kpDayN() >= KP_DAY) return [];
+    store.set('kp.day', { d: ymdOf(new Date()), n: kpDayN() + 1 });
+    const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/routing/publictraffic?start_x=${a.lng}&start_y=${a.lat}&end_x=${b.lng}&end_y=${b.lat}`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 12000);
+    if (!r.ok || !j || j.status !== 'OK' || !isArr(j.routes)) return [];
+    return j.routes.map((x, i) => { try { const p = kpPath(x, a, b); if (p && i < 3) p.kr = i + 1; return p; } catch { return null; } }).filter(Boolean); // kr: 카카오 1·2·3등 → '카카오추천'
+  }
+  // 같은 길: 탈 것 수 · 순서가 같고 지하철은 노선 · 타는 역 · 내리는 역이, 버스는 같은 번호가 하나라도 있고 타는 곳이나 내리는 곳이 같음
+  const kpRides = p => p.steps.filter(s => s.t === 1 || s.t === 2);
+  function kpSame(o, k) {
+    const A = kpRides(o), B = kpRides(k); if (A.length !== B.length) return false;
+    return A.every((a, i) => { const b = B[i]; if (a.t !== b.t) return false; if (a.t === 1) return kpL(a.lanes[0]) === kpL(b.lanes[0]) && kpN(a.from) === kpN(b.from) && kpN(a.to) === kpN(b.to); const L = new Set(a.lanes.map(taNo)); return b.lanes.some(n => L.has(taNo(n))) && (kpN(a.from) === kpN(b.from) || kpN(a.to) === kpN(b.to) || a.lanes.length === b.lanes.length); });
+  }
+  function kpMerge(O, K) {
+    const out = O.slice(), add = [];
+    for (const k of K.slice().sort((x, y) => x.min - y.min)) { // 빠른 것부터: 급행 길이 일반 길보다 먼저 맞춰짐
+      const o = out.find(p => !p.kk && kpSame(p, k)) || out.find(p => kpSame(p, k));
+      if (o) {
+        if (k.kr && !(o.kr <= k.kr)) o.kr = k.kr;
+        if (!o.kk) { o.kk = 1; const A = kpRides(o), B = kpRides(k); A.forEach((s, i) => { const b = B[i]; if (s.t === 1 && b.xp) { s.xp = 1; if (b.min < s.min) { o.min = Math.max(1, o.min - (s.min - b.min)); s.min = b.min; } } if (s.t === 1 && b.en && !s.en) s.en = b.en; }); }
+        continue;
+      }
+      if (!add.some(p => kpSame(p, k))) add.push(k);
+    }
+    const all = out.concat(add); if (all.length <= KP_MAX) return all;
+    const sc = p => bScore(p, p.min) + (p.far ? 1e4 : 0) - (p.kr ? 1e5 : 0), keep = new Set(all.slice().sort((x, y) => sc(x) - sc(y)).slice(0, KP_MAX));
+    return all.filter(p => keep.has(p));
+  }
+  // 카카오에만 있는 길의 버스: 진짜 정류장(번호·ID) · 노선 ID · 지나는 정류장 위치 (같은 정류장은 한 번만 물음)
+  const kpPick = (L, n, y, x) => { const c = L.filter(o => taNm(o.name) === taNm(n)), M = c.length ? c : L; let b = null, bd = 1e9; for (const o of M) { const d = stM(y, x, o.lat, o.lng); if (d < bd) { bd = d; b = o; } } return b && bd <= (c.length ? 300 : 40) ? b : null; };
+  const kpSid = o => { const S = o.ids.find(i => i.src === 'seoul'), T = o.ids.find(i => i.src === 'tago'), G = o.ids.find(i => i.src === 'gg'); return S && S.st ? { sid: S.st, city: 1000 } : T ? { sid: T.n, city: +T.c || 0 } : G ? { sid: 'GGB' + G.id, city: 0 } : null; };
+  async function kpBus(s, near, arrOf) {
+    const [A, B] = await Promise.all([near(s.y, s.x), near(s.qy, s.qx)]), a = kpPick(A, s.from, s.y, s.x), b = kpPick(B, s.to, s.qy, s.qx);
+    if (b) { const q = kpSid(b); s.qars = b.no || ''; s.qsid = q ? q.sid : ''; s.qx = b.lng; s.qy = b.lat; }
+    if (!a || !kpSid(a)) return;
+    // 정류장 번호는 버스 노선에 맞춰: 서울 버스(노선 ID 100…)면 서울 정류장 ID · 경기 API에 나오는 버스면 경기 정류장(GGB…) · 그 밖은 TAGO (첫 번째 버스 기준)
+    const R = await arrOf(a), E = no => R.filter(r => taNo(r.no) === taNo(no) || gjNo(r.no) === gjNo(no)), I = src => a.ids.find(i => i.src === src);
+    const e0 = E(s.lanes[0]), md = e0.some(r => r.src === 'seoul' && /^100/.test(r.rid)) && I('seoul') ? 'seoul' : e0.some(r => r.src === 'gg') && I('gg') ? 'gg' : '';
+    const q = md === 'seoul' ? { sid: I('seoul').st, city: 1000 } : md === 'gg' ? { sid: 'GGB' + I('gg').id, city: 0 } : kpSid(a);
+    s.sid = q.sid; s.city = q.city; s.ars = a.no || ''; s.x = a.lng; s.y = a.lat;
+    s.bl = s.lanes.map(no => { const L = E(no), e = (md && L.find(r => r.src === md)) || L[0]; return { no, id: e ? String(e.rid || '') : '' }; });
+    const e = R.find(r => r.rid && s.bl.some(l => l.id === String(r.rid))); if (!e) return;
+    try { // 노선 정류장 목록에서 타는 곳 ~ 내리는 곳 (서울 · TAGO 노선은 위치가 없어서 그대로)
+      const L = await stRouteStops({ src: e.src, rid: e.rid, c: e.c, no: e.no }), i0 = L.length > 1 ? stBoardIdx(L, s, null) : -1; if (i0 < 0) return;
+      const z = v => String(v || '').replace(/^0+/, ''); let i1 = -1;
+      for (let i = i0 + 1; i < Math.min(L.length, i0 + 150); i++) if ((s.qsid && (L[i].id === s.qsid || 'GGB' + L[i].id === s.qsid)) || (s.qars && L[i].ars && z(L[i].ars) === z(s.qars)) || taNm(L[i].n) === taNm(s.to)) { i1 = i; break; }
+      const M = i1 > 0 ? L.slice(i0, i1 + 1) : []; if (M.length < 2 || !M.every(x => +x.y > 30 && +x.x > 120)) return;
+      s.ps = M.map(x => x.n); s.pl = M.map(x => [+(+x.y).toFixed(5), +(+x.x).toFixed(5), x.ars || '']); s.n = M.length - 1;
+    } catch {}
+  }
+  async function kpFill(P) {
+    const nM = new Map(), aM = new Map();
+    const near = (y, x) => { const k = (+y).toFixed(4) + ',' + (+x).toFixed(4); if (!nM.has(k)) nM.set(k, stNear(+y, +x).catch(() => [])); return nM.get(k); };
+    const arrOf = o => { const k = o.ids.map(i => i.st || i.id || i.n).join(','); if (!aM.has(k)) aM.set(k, stArr(o).catch(() => [])); return aM.get(k); };
+    await Promise.allSettled(P.filter(p => p.kk === 2).flatMap(p => p.steps.filter(s => s.t === 2 && s.kp && !s.sid)).map(s => kpBus(s, near, arrOf)));
+  }
   async function ordBusAsk(a, b) {
+    const K = kpAsk(a, b).catch(() => []);
+    let O = null, oe = null;
+    try { O = await odsayAsk(a, b); } catch (e) { oe = e; }
+    if (O && O.near) return O;
+    const kp = await K;
+    if (!kp.length) { if (!O) throw oe; await busIvFill(O.paths); return O; }
+    const paths = kpMerge(O ? O.paths : [], kp); if (!paths.length) throw oe || new Error('대중교통 경로가 없어요');
+    const F = kpFill(paths); await Promise.race([F, new Promise(r => setTimeout(r, 8000))]);
+    F.then(() => { try { bmSet(a, b, paths); } catch {} }); // 늦게 채운 것도 저장
+    await busIvFill(paths);
+    return { paths };
+  }
+  async function odsayAsk(a, b) {
     const key = ordKey('odsay');
     if (key === DEFAULT_ODSAY_KEY && odsayToday() >= ODSAY_DAY) throw new Error(`오늘 대중교통 조회 ${ODSAY_DAY}번을 다 썼어요. 전에 찾은 경로는 계속 볼 수 있고, 새 경로는 카카오맵 버튼으로 봐 주세요`);
     if (key === DEFAULT_ODSAY_KEY) odsayCount();
@@ -9225,7 +9337,6 @@
       return { min: info.totalTime || steps.reduce((x, s) => x + s.min, 0), pay: info.payment || 0, tr: Math.max(0, rides - 1), walk: steps.filter(s => s.t === 3).reduce((x, s) => x + s.min, 0), steps, far: p.pathType >= 11, mo: String(info.mapObj || '') };
     });
     if (!paths.length) throw new Error('대중교통 경로가 없어요');
-    await busIvFill(paths);
     return { paths };
   }
   // 🐢 긴 배차 버스 (1206-125): 광주 버스는 광주 BIS 노선별 배차를 버스마다 붙임 (livs: [{ no, iv }])
@@ -17250,7 +17361,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const STEP_ICON = { 1: '🚇', 2: '🚌', 4: '🚆', 5: '🚍', 6: '🚌', 7: '✈️' };
   const STEP_KIND = { 4: '열차', 5: '고속버스', 6: '시외버스', 7: '항공' };
   // 탈 것 이름: 163번 / 9호선 / 고속버스 …
-  const stepName = s => { const lanes = s.lanes.map(n => s.t === 2 ? busLbl(s, n) : lineName(n)); /* (1210-409) 버스는 광역9707 · 마을788처럼 */ return s.t === 2 ? lanes.map(n => /\d$/.test(n) ? n + '번' : n).join(', ') : s.t === 1 ? lanes.join(', ') : STEP_KIND[s.t] + (lanes.length ? ' ' + lanes.join(', ') : ''); };
+  const stepName = s => { const lanes = s.lanes.map(n => s.t === 2 ? busLbl(s, n) : lineName(n)); /* (1210-409) 버스는 광역9707 · 마을788처럼 */ return s.t === 2 ? lanes.map(n => /\d$/.test(n) ? n + '번' : n).join(', ') : s.t === 1 ? lanes.join(', ') + (s.xp ? ' 급행' : '') : STEP_KIND[s.t] + (lanes.length ? ' ' + lanes.join(', ') : ''); };
   // 지하철역 이름 뒤에 '역' (서울역처럼 이미 '역'으로 끝나면 그대로)
   const stnName = n => n + (/역$/.test(n) ? '' : '역');
   // 받침이 있으면 '으로', 없거나 ㄹ이면 '로'
@@ -18569,6 +18680,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   //   버스 = 카카오 자동차 길찾기(지나는 정류장을 경유지로 · 한 번에 정류장 7곳씩) · 지하철 = 조회 없이 역과 역을 이음(빈 칸 → 바로안내가 정류장 선 그대로)
   //   예전에 ODsay로 받아 둔 길(mo 열쇠)은 그대로 씀 · 받은 길은 25개까지 계속 기억
   async function bnGeo(mo, p) {
+    if (p && p.steps.some(s => s.kg)) { const G = p.steps.filter(s => s.t === 1 || s.t === 2).map(s => s.kg || []); if (G.some(g => g.length > 2)) return G; } // (1210-458) 카카오 길은 카카오가 준 선 모양 그대로
     if (mo && mo === BN_TS.p.mo) return BN_TS.g; // 시험용 경로는 조회하지 않음
     const key = 'k|' + (mo || (p ? bnSig(p) : '')); if (key === 'k|') return null;
     for (const q of [key, mo]) if (q && bnGeoM.has(q)) return bnGeoM.get(q);
@@ -18721,7 +18833,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       if (on) taKick(); // (1210-402) 접힌 카드도
       return `<section class="bl-card${op ? ' op' : ''}${go ? ' go' : ''}${pin ? ' pin' : ''}" data-bi="${i}"${on ? ` data-crk="${rk}"` : ''}${o ? ` data-bk="${esc(o.k)}"` : ''}><button type="button" class="bl-hd" data-bl="open" data-i="${i}" aria-expanded="${op}">${tag.get(p) || go ? `<span class="r0">${tag.get(p) || ''}${go ? '<em class="g">안내 중</em>' : ''}</span>` : ''}<span class="r1"><i class="no">${pin ? PIN_SVG : n + 1 - pn}</i><span class="tm"><b class="ex${on && taReady(p) && /시간/.test(taExTxt(p, e)) ? ' lg' : ''}">${on && taReady(p) ? taExTxt(p, e) : ''}</b><b class="mn">${fmtMin(p.min)}</b></span><span class="hbs">${st && taOk(st) ? `<span class="pnb" role="button" data-bl="pin" data-i="${i}" aria-pressed="${!!pin}" aria-label="${pin ? '고정 풀기' : '맨 위에 고정'}">고정</span>` : ''}<span class="cvw"><small class="o">펼치기</small><small class="c">접기</small><svg class="cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9.500 6 6 6-6"/></svg></span></span></span>${pin ? `<span class="bl-pn">${pinHtml(p)}</span>` : ''}`
         + `<span class="r2">${p.tr ? `환승 ${p.tr}번` : '환승 없음'}${p.pay ? ` · ${p.pay.toLocaleString()}원` : ''}${p.walk ? ` · 도보 ${p.walk}분` : ''}${p.far ? ' · 시외' : ''}</span>${blSvg(barHtml(p.steps))}`
-        + `<span class="r3">${p.steps.filter(s => s.t !== 3).map(s => { const lk = taOk(s) ? ` class="lpk" data-lpj="${p.steps.indexOf(s)}"` : '', lg = lk ? ' ›' : ''; /* (1210-431) 누르면 노선 창 */ if (busMix(s)) return s.lanes.slice(0, 3).map((n, q) => { const c = busC(s, n), t = busLbl(s, n); return `<u${lk} style="background:${c};color:${inkOn(c)}${q ? ';margin-left:3px' : ''}">${q ? '' : BUS_SVG}${esc(/\d$/.test(t) ? t + '번' : t)}${busIvRed(s, n)}${lg}</u>`; }).join('') + (s.lanes.length > 3 ? ' 외' : ''); const c = stepColor(s); return `<u${lk} style="background:${c};color:${inkOn(c)}">${s.t === 1 || s.t === 4 ? BL_SUB : s.t === 7 ? '' : BUS_SVG}${esc(s.lanes.slice(0, 3).map(n => s.t === 2 ? busLbl(s, n) : lineName(n)).map(n => s.t === 2 && /\d$/.test(n) ? n + '번' : n).join(' · ') || STEP_KIND[s.t] || '')}${s.lanes.length > 3 ? ' 외' : ''}${busIvRed(s)}${lg}</u>`; }).join('<s>→</s>')}</span>${op || !st ? '' : `<span class="r4">타는 곳 · ${esc(st.t === 1 ? stnName(st.from) : st.from)}</span>`}</button>`
+        + `<span class="r3">${p.steps.filter(s => s.t !== 3).map(s => { const lk = taOk(s) ? ` class="lpk" data-lpj="${p.steps.indexOf(s)}"` : '', lg = lk ? ' ›' : ''; /* (1210-431) 누르면 노선 창 */ if (busMix(s)) return s.lanes.slice(0, 3).map((n, q) => { const c = busC(s, n), t = busLbl(s, n); return `<u${lk} style="background:${c};color:${inkOn(c)}${q ? ';margin-left:3px' : ''}">${q ? '' : BUS_SVG}${esc(/\d$/.test(t) ? t + '번' : t)}${busIvRed(s, n)}${lg}</u>`; }).join('') + (s.lanes.length > 3 ? ' 외' : ''); const c = stepColor(s); return `<u${lk} style="background:${c};color:${inkOn(c)}">${s.t === 1 || s.t === 4 ? BL_SUB : s.t === 7 ? '' : BUS_SVG}${esc(s.lanes.slice(0, 3).map(n => s.t === 2 ? busLbl(s, n) : lineName(n)).map(n => s.t === 2 && /\d$/.test(n) ? n + '번' : n).join(' · ') || STEP_KIND[s.t] || '')}${s.t === 1 && s.xp ? ' 급행' : ''}${s.lanes.length > 3 ? ' 외' : ''}${busIvRed(s)}${lg}</u>`; }).join('<s>→</s>')}</span>${op || !st ? '' : `<span class="r4">타는 곳 · ${esc(st.t === 1 ? stnName(st.from) : st.from)}</span>`}</button>`
         + (op ? `<div class="ord-rt"${on ? ` data-rk="${rk}" data-svg` : ''}>${on ? `<div class="ta-eta" data-re="${esc(ra)}">${blSvg(taEtaHtml(p, rk, ra))}</div>` : ''}<ol>${p.steps.map((s, j) => { const x = blSvg(stepHtml(s, j, p.steps, dest, e && e.at[j])).replace(/<button[^>]*data-wkgo[^>]*>[^]*?<\/button>/g, ''); return taOk(s) ? x.replace(/<\/li>$/, `<button type="button" class="bl-rr${ta.busy.has(taSK(s)) ? ' spin' : ''}" data-tars="${rk}:${j}" aria-label="이 도착정보 새로고침">${blI('↻')}</button></li>`) : x; }).join('')}</ol></div>` : '')
         + (go ? `<div class="bl-st"><b>${esc(G.t[0])}</b><small>${esc(G.t[1])}</small></div><div class="bl-go two"><button type="button" class="p" data-bl="show" data-i="${i}">계속 안내</button><button type="button" class="e" data-bl="end" data-i="${i}">안내 종료</button></div>`
           : window.BusNav && p.steps.some(s => s.t !== 3) ? `<div class="bl-go"><button type="button" class="p" data-bl="go" data-i="${i}">바로안내 시작</button></div>` : '') + '</section>';
@@ -18741,7 +18853,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const p = v.paths[v.sel != null ? v.sel : v.paths.indexOf(pinTop(busSorted(v.paths, v.so))[0])]; if (!p) return []; const O = []; let at = null;
     p.steps.forEach((s, j) => {
       if (s.t === 3) { const n = p.steps[j + 1], q = n ? (n.x ? [n.y, n.x] : null) : b; if (q) O.push({ w: 1, pts: [at, q], c: '#2f7bff' }); return; }
-      const P = (s.pl || []).map(x => [x[0], x[1]]), L = P.length > 1 ? P : s.x && s.qx ? [[s.y, s.x], [s.qy, s.qx]] : []; if (L.length) { O.push({ pts: L, c: stepColor(s), t: (s.lanes[0] ? (s.t === 2 ? busLbl(s, s.lanes[0]) : lineName(s.lanes[0])) : STEP_KIND[s.t] || '') + ' · ' + rideM(s) + '분' }); at = L[L.length - 1]; }
+      const P = (s.kg || s.pl || []).map(x => [x[0], x[1]]), L = P.length > 1 ? P : s.x && s.qx ? [[s.y, s.x], [s.qy, s.qx]] : []; if (L.length) { O.push({ pts: L, c: stepColor(s), t: (s.lanes[0] ? (s.t === 2 ? busLbl(s, s.lanes[0]) : lineName(s.lanes[0])) : STEP_KIND[s.t] || '') + ' · ' + rideM(s) + '분' }); at = L[L.length - 1]; }
     });
     return O;
   }
@@ -19029,6 +19141,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       if (L.length > 1) { if (L.some(p => p.steps.some(taOk))) put(lo(p => Math.round(E(p).m)), '<em class="t">최소시간</em>'); put(lo(p => p.walk), '<em class="w">최소걷기</em>'); }
     }
     for (const p of ps) if (p.add) put(p, '<em class="a">실시간 추가</em>');
+    for (const p of ps) if (p.kr) put(p, '<em class="k">카카오추천</em>'); // (1210-458) 카카오가 1·2·3등으로 준 길
     return T;
   }
   // (1210-428) '경로 10개' 오른쪽 끝 ↻: 도착정보·버스 시간을 지금 것으로 모두 새로 받아 빙구추천·순서를 다시 정함 (ODsay 경로는 다시 안 찾음)
@@ -20671,7 +20784,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-457'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-458'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
