@@ -13654,9 +13654,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const g2 = g && r.gs[r.gs.indexOf(g) + 1], gap = g2 ? g2.s - g.s : Infinity;
       const thenOn = !!(g2 && m <= 2000 && gap < 1000 && g2.type !== 101 && HJ_TURN.test(hjIc(g2.type)));
       // (1210-450) 다음 회전 전에 지나는 교차로(차로 그림이 떠 있을 때): 그 회전 쪽 차로로 미리 (hjLnPref)
-      const lp = cg || (side && m >= 400) || q('.hj-rl').hidden ? null : hjLnPref(), sd1 = side && m >= 400 ? side : lp ? lp.side : '';
+      const lp = cg || (side && m >= 400) || q('.hj-rl').hidden ? null : hjLnPref(), sd1 = side && m >= 400 ? side : lp ? lp.side || (lp.no ? 'N' : '') : '';
       const tagOn = !!cg || !!sd1, both = thenOn && tagOn; // (1210-291) 띠가 둘이면 짧게 ('분홍색' · '이어서 ↗ 280m'): 한 줄에 들어가게
-      const tag = cg ? `<i class="hj-cgl" style="--c:${CGL_CSS[cg]}">${CGL_NM[cg]}${both ? '' : ' 유도선'}</i>` : sd1 ? `<i class="hj-lane">${sd1 === 'L' ? '↖ 왼쪽' : '오른쪽 ↗'}${both ? '' : ' 차로로'}</i>` : '';
+      const tag = cg ? `<i class="hj-cgl" style="--c:${CGL_CSS[cg]}">${CGL_NM[cg]}${both ? '' : ' 유도선'}</i>` : sd1 === 'N' ? `<i class="hj-lane">${lp.no.join('·')}차로${both ? '' : '로'}</i>` : sd1 ? `<i class="hj-lane">${sd1 === 'L' ? '↖ 왼쪽' : '오른쪽 ↗'}${both ? '' : ' 차로로'}</i>` : '';
       // (1210-439) '이어서 90m 뒤' 오른쪽에 위 칸 화살표와 같은 파란 그림(조금 작게). 그때 교차로 이름은 뺌 (통행료는 그대로)
       const then = thenOn ? `<i class="hj-then">이어서 ${hjDistTxt(gap)}${both ? '' : ' 뒤'}</i><i class="hj-tar">${hjArrow(hjIc(g2.type))}</i>` : '', sub2 = thenOn && !/^🎫/.test(sub) ? '' : sub;
       // 방면이 있으면: [천안|논산] 표지판만 (1210-291: '왼쪽 방향' 글씨는 뺌, 왼쪽 화살표 그림이 알려 줌) · 톨게이트·휴게소처럼 이름이 주인공이면 그대로
@@ -13817,7 +13817,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const su = on.filter(i => P[i][5] > 0), kk = su.length > 0 && su.length < on.length, i = kk ? su : my;
     if (!i.length) return null;
     const side = !sd || (kk && (sd === 'L' ? su[0] !== on[0] : su[su.length - 1] !== on[on.length - 1])) ? '' : sd; // 카카오 추천이 회전 쪽 끝 차로가 아니면 띠는 안 띄움
-    return { i, side, kk, my, gap, t };
+    const no = !side && kk && su.length <= 2 ? su.map(x => x + 1) : null; // (1210-454) 카카오 추천이 끝 차로가 아니면 위 칸 띠에 '2차로로' (왼쪽부터 셈)
+    return { i, side, kk, my, gap, t, no };
   }
   // 카카오 추천 차로가 언제 오는지 주행 기록에 (교차로마다 한 번)
   function hjLnLog(k) {
@@ -15504,48 +15505,44 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const E = hj.el, el = E && E.querySelector('.hj-rl'); if (!el || el.hidden) return;
     el.hidden = true; hj.rlM = null; E.classList.remove('rl', 'rlp'); for (const p of ['--lnh', '--pomh']) E.style.removeProperty(p);
   }
-  // (1210-396) 갈 차로에는 갈 방향 화살표 하나만 크게 (카카오 그림의 갈 방향 조각: 유턴 · 좌회전 · 왼쪽 · 직진 · 오른쪽 · 우회전). 나머지 어두운 차로는 그대로
-  const HJ_LNI = ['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']; let hjLnP = null, hjLnI = null;
-  const hjLnLoad = () => hjLnP || (hjLnP = Promise.all(HJ_LNI.map(s => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'data:image/png;base64,' + s; }))).then(l => { hjLnI = l; }));
-  // 차로 그림을 차로마다 잘라 둠 → {k, l: [{on, c, im}]} (다 되면 그리기를 다시 부름)
-  function hjRlCut(L) {
-    if (hj.rl && hj.rl.k === L.k) return hj.rl.l ? hj.rl : null;
-    const o = hj.rl = { k: L.k, l: null }, im = new Image();
-    im.onload = async () => {
-      await hjLnLoad(); if (hj.rl !== o) return;
-      try {
-        const P = String(L.k).split(':').slice(1).join(':').split(',').filter(Boolean).map(s => s.split('.').map(Number)), n = P.length, W = im.naturalWidth, H = im.naturalHeight; if (!n) return;
-        let w = Math.floor(W / n); while (w > 1 && n * w + (n - 1) * Math.max(2, Math.floor(w / 14)) > W) w--; // 차로 하나 너비 (사이는 앱이 띄운 만큼)
-        const gap = Math.max(2, Math.floor(w / 14));
-        o.l = P.map((p, i) => {
-          const on = p[1] > 0, mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = H; return c; }, c = mk(), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, i * (w + gap), 0, w, H, 0, 0, w, H);
-          const D = x.getImageData(0, 0, w, H), d = D.data, hi = mk(), lo = mk(), G = x.createImageData(w, H), g = G.data; // hi: 갈 방향 · lo: 그 밖의 방향
-          for (let q = 0; q < d.length; q += 4) if (d[q + 3]) {
-            const t = on ? Math.min(1, Math.max(0, (Math.max(d[q], d[q + 1], d[q + 2]) - 112) / 70)) : 0, v = d[q + 3];
-            g[q] = g[q + 1] = g[q + 2] = 255; g[q + 3] = v * t; d[q] = d[q + 1] = d[q + 2] = 255; d[q + 3] = v * (1 - t);
-          }
-          hi.getContext('2d').putImageData(G, 0, 0); lo.getContext('2d').putImageData(D, 0, 0);
-          const fat = s => { const o = mk(), y = o.getContext('2d'), r = w / 32 * 0.55; for (let a = 0; a < 8; a++) y.drawImage(s, r * Math.cos(a * Math.PI / 4), r * Math.sin(a * Math.PI / 4)); return o; }; // 화살표를 조금 굵게
-          x.clearRect(0, 0, w, H); x.globalAlpha = on ? 0.5 : 0.92; x.drawImage(fat(lo), 0, 0); x.globalAlpha = 1; if (on) x.drawImage(fat(hi), 0, 0);
-          const go = on && !p[2] && !p[3] && hjLnI[p[1] - 1]; // 버스 · 고가 · 지하차도 그림은 그대로
-          if (go) { const q = mk(), y = q.getContext('2d'), k = Math.min(w / go.width, H / go.height); y.imageSmoothingQuality = 'high'; y.drawImage(go, (w - go.width * k) / 2, (H - go.height * k) / 2, go.width * k, go.height * k); x.clearRect(0, 0, w, H); x.drawImage(fat(q), 0, 0); }
-          return { on, c: HJ_RLC[p[4]] || HJ_RLB, im: c };
-        });
-        hjLanePaint();
-      } catch (e) { o.l = null; }
-    };
-    im.src = L.src;
-    return null;
+  // (1210-454) 차로 그림을 카카오 작은 그림(42×53) 대신 선으로 직접 그림: 넓은 차 화면에서 크게 늘려도 또렷하게 · 고가 · 지하 · 버스 칸 글자도 앱 글씨로
+  //   방향 번호(카카오 highlight): 1 유턴 · 2 좌회전 · 3 왼쪽 · 4 직진 · 5 오른쪽 · 6 우회전 = turnType 비트 1 · 2 · 4 · 8 · 16 · 32
+  const HJ_LNB = [1, 2, 4, 8, 16, 32];
+  const HJ_RLD = '#5b8ad6'; // 갈 수 있지만 추천은 아닌 차로: 밝은 중간 파랑 (예전 #2c4568은 거의 검어서 못 가는 차로처럼 보였음)
+  const hjMix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - t) + parseInt(b.substr(i, 2), 16) * t).toString(16).padStart(2, '0')).join('');
+  // 상자(bx, by, bw, bh) 안에 한 방향: 아래 가운데에서 올라오는 줄기 + 화살촉 · o.u: 줄기를 오른쪽으로 (유턴 · 좌회전만 있는 차로) · o.lo: 유턴을 아래로 (좌회전과 같이 있을 때)
+  function hjLnArw(x, d, bx, by, bw, bh, col, o) {
+    const X = f => bx + f * bw, Y = f => by + f * bh, hs = bw * 0.34, sx = X(0.5 + (o.u || 0));
+    x.strokeStyle = x.fillStyle = col; x.lineWidth = bw * 0.2; x.lineCap = 'butt'; x.lineJoin = 'round';
+    const head = (tx, ty, a) => { const c = Math.cos(a), s = Math.sin(a), hx = tx - hs * c, hy = ty - hs * s, k = hs * 0.62; x.beginPath(); x.moveTo(tx + c * 0.5, ty + s * 0.5); x.lineTo(hx + k * s, hy - k * c); x.lineTo(hx - k * s, hy + k * c); x.closePath(); x.fill(); };
+    const end = (ex, ey, a) => { x.lineTo(ex - hs * 0.85 * Math.cos(a), ey - hs * 0.85 * Math.sin(a)); x.stroke(); head(ex, ey, a); };
+    x.beginPath(); x.moveTo(sx, Y(1));
+    if (d === 1) { const r = bw * 0.19, cy = Y(o.lo ? 0.62 : 0.4); x.lineTo(sx, cy); x.arc(sx - r, cy, r, 0, Math.PI, true); end(sx - 2 * r, Y(o.lo ? 0.93 : 0.8), Math.PI / 2); }
+    else if (d === 2 || d === 6) { const s = d === 2 ? -1 : 1, r = bw * 0.2, ty = Y(0.38); x.lineTo(sx, ty + r); x.arcTo(sx, ty, sx + s * r, ty, r); end(X(0.5 + (o.u || 0) + s * 0.47), ty, d === 2 ? Math.PI : 0); }
+    else if (d === 3 || d === 5) { const s = d === 3 ? -1 : 1, my = Y(0.58), ex = X(0.5 + s * 0.4), ey = Y(0.1); x.lineTo(sx, my); end(ex, ey, Math.atan2(ey - my, ex - sx)); }
+    else end(sx, Y(0.04), -Math.PI / 2);
   }
-  function hjRlDraw(cv, R, w, h, pf) { // w: 차로 한 칸 너비 · h: 높이 (px) · pf: 미리 탈 차로 번호 (1210-450: 그 차로만 파랑, 갈 수 있는 나머지는 흐린 파랑)
+  // 차로마다 값만 나눠 둠 → {k, l: [{on, c, p}]} (p: turnType.highlight.bus.facility.color.suggest)
+  function hjRlCut(L) {
+    if (hj.rl && hj.rl.k === L.k) return hj.rl;
+    const P = String(L.k).split(':').slice(1).join(':').split(',').filter(Boolean).map(s => s.split('.').map(Number)); if (!P.length) return null;
+    return hj.rl = { k: L.k, l: P.map(p => ({ on: p[1] > 0, c: HJ_RLC[p[4]] || HJ_RLB, p })) };
+  }
+  function hjRlDraw(cv, R, w, h, pf) { // w: 차로 한 칸 너비 · h: 높이 (px) · pf: 미리 탈 차로 번호 (그 차로만 파랑 + 흰 테두리, 갈 수 있는 나머지는 밝은 중간 파랑)
     const dp = Math.min(3, window.devicePixelRatio || 1), n = R.l.length, W = n * w + 8, key = R.k + '|' + w + '|' + h + '|' + dp + '|' + (pf || '');
     if (cv.dataset.k === key) return; cv.dataset.k = key;
     cv.width = Math.round(W * dp); cv.height = Math.round(h * dp); cv.style.width = W + 'px'; cv.style.height = h + 'px';
-    const x = cv.getContext('2d'); x.scale(dp, dp); x.imageSmoothingQuality = 'high';
+    const x = cv.getContext('2d'), ff = hj.rlF || (hj.rlF = getComputedStyle(document.body).fontFamily || 'sans-serif'); x.scale(dp, dp);
     x.fillStyle = '#1c2128'; x.fillRect(0, 0, W, h);
     R.l.forEach((c, i) => {
-      const x0 = 4 + i * w, dim = c.on && pf && !pf.includes(i) && c.c === HJ_RLB; if (c.on) { x.fillStyle = dim ? '#2c4568' : c.c; x.fillRect(x0, 0, w, h); } x.globalAlpha = dim ? 0.8 : 1;
-      const iw = c.im.width, ih = c.im.height, k = Math.min((w - 2) / iw, (h - 4) / ih); x.drawImage(c.im, x0 + (w - iw * k) / 2, (h - ih * k) / 2, iw * k, ih * k); x.globalAlpha = 1;
+      const x0 = 4 + i * w, p = c.p, dim = c.on && pf && !pf.includes(i) && c.c === HJ_RLB, bg = c.on ? (dim ? HJ_RLD : c.c) : '';
+      if (bg) { x.fillStyle = bg; x.fillRect(x0, 0, w, h); }
+      if (c.on && pf && pf.includes(i)) { x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(x0 + 2, 1, w - 4, h - 2); }
+      const tx = p[2] > 0 ? '버스' : p[3] > 0 ? (p[3] === 1 ? '고가' : '지하') : '', ah = (h - 8) * (tx ? 0.62 : 1), bw = Math.min(w - 10, ah * 0.98), bh = bw / 0.98, bx = x0 + (w - bw) / 2, by = tx ? 4 + (ah - bh) / 2 : (h - bh) / 2;
+      const ds = HJ_LNB.map((b, k) => p[0] & b ? k + 1 : 0).filter(Boolean), go = c.on ? p[1] : 0; if (!ds.length && !go) ds.push(4);
+      const al = go ? [...new Set([...ds, go])] : ds, o = { u: al.includes(1) && al.every(d => d <= 2) ? 0.12 : 0, lo: al.includes(1) && al.includes(2) }, lo = c.on ? hjMix(bg, '#ffffff', 0.45) : '#68717c';
+      ds.filter(d => d !== go).forEach(d => hjLnArw(x, d, bx, by, bw, bh, lo, o)); if (go) hjLnArw(x, go, bx, by, bw, bh, '#ffffff', o);
+      if (tx) { const fs = Math.min((h - 8) * 0.3, (w - 6) / 2.15); x.font = `900 ${fs.toFixed(1)}px ${ff}`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = c.on ? '#fff' : '#8b949e'; x.fillText(tx, x0 + w / 2, h - 4 - fs * 0.1); }
     });
     x.fillStyle = 'rgba(255,255,255,.6)'; for (let i = 1; i < n; i++) for (let y = 0; y < h; y += 16) x.fillRect(4 + i * w - 1, y, 2, 9); // 차로 사이 흰 점선
     x.fillStyle = '#ffc928'; x.fillRect(0, 0, 4, h); x.fillStyle = '#fff'; x.fillRect(W - 4, 0, 4, h); // 왼쪽 노란 중앙선 · 오른쪽 흰 선
@@ -18616,21 +18613,33 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // s: 지하철 구간 → { door: 내리는 문, out: 빠른 하차 문 } · 파일을 아직 안 받았으면 null
   function sxInfo(s) {
     if (!sxT) return null; const one = ln => {
-      const L = sxL(ln), R = sxRec(L, s.to), o = { door: '', out: '' }; if (!R) return o; o.door = { L: '왼쪽', R: '오른쪽', B: '양쪽' }[R.d] || '';
+      const L = sxL(ln), R = sxRec(L, s.to), o = { door: '', out: '', all: null }; if (!R) return o; o.door = { L: '왼쪽', R: '오른쪽', B: '양쪽' }[R.d] || '';
       const ex = String(s.en || '').replace(/번.*$/, '').replace(/\s/g, ''), ps = s.ps || []; let pv = sxN(ps.length > 1 ? ps[ps.length - 2] : s.from); pv = SX_AL[pv] || pv;
-      if (!ex || (L === '2호선' && (pv === '도림천' || pv === '용답'))) return o; // 2호선 지선은 신도림·성수에서 다른 승강장에 섬
+      if (L === '2호선' && (pv === '도림천' || pv === '용답')) return o; // 2호선 지선은 신도림·성수에서 다른 승강장에 섬
       const fr = sxFrom(R, pv); if (!fr) return o;
       const to = Object.keys(R.W).filter(k => k !== fr); if (to.length !== 1) return o;
-      const V = R.W[to[0]], h = V.find(x => x[0].includes(ex)) || V.find(x => x[0].includes(ex.split('-')[0])) || (V.length === 1 && V[0][0][0] === '0' ? V[0] : null);
+      const V = R.W[to[0]]; if (!ex) { if (V.length === 1 && V[0][0][0] === '0') o.out = V[0][1].replace(/,/g, ', '); else if (V.length) o.all = V.map(x => [x[0].join('·'), x[1].replace(/,/g, ', ')]); return o; } // (1210-454) 나갈 출구를 모르면 출구 묶음마다 (all)
+      const h = V.find(x => x[0].includes(ex)) || V.find(x => x[0].includes(ex.split('-')[0])) || (V.length === 1 && V[0][0][0] === '0' ? V[0] : null);
       if (h) o.out = h[1].replace(/,/g, ', '); return o;
     };
-    const A = (s.lanes && s.lanes.length ? s.lanes : ['']).map(one), same = k => A.every(x => x[k] === A[0][k]) ? A[0][k] : ''; return { door: same('door'), out: same('out') };
+    const A = (s.lanes && s.lanes.length ? s.lanes : ['']).map(one), same = k => A.every(x => JSON.stringify(x[k]) === JSON.stringify(A[0][k])) ? A[0][k] : ''; return { door: same('door'), out: same('out'), all: same('all') || null };
   }
   // 이 역에서 밖으로 나가는지 (바로 다음에 같은 역에서 지하철로 갈아타면 빠른 환승을 씀)
   const sxOut = (steps, j) => { const n = steps.slice(j + 1).find(x => x.t !== 3); return !n || n.t !== 1 || sxN(n.from) !== sxN(steps[j].to); };
   const sxTxt = s => { const x = sxInfo(s); return x && x.out ? `빠른 하차 <b>${esc(x.out)}</b> · ` : ''; };
   const sxTag = (s, steps, j) => { if (s.t !== 1 || !s.en || !sxOut(steps, j)) return ''; if (sxT) return sxTxt(s); sxLoad(); sxW.set(++sxSeq, s); return `<span data-sx="${sxSeq}"></span>`; };
 
+  // (1210-454) 나갈 출구를 모를 때(ODsay가 출구를 안 줌): 카카오 장소에서 '○○역 N번출구'를 찾아 걸어갈 곳(P)에서 가장 가까운 출구 번호 (역마다 한 번 받아 기억)
+  const sxNr = new Map();
+  async function sxNear(s, P) {
+    const n = sxN(s.to); if (!n || !P || !finite(+P.lat) || !finite(+P.lng) || !finite(+s.qy) || !finite(+s.qx)) return '';
+    let E = sxNr.get(n);
+    if (!E) {
+      const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(n + '역 출구')}&x=${(+s.qx).toFixed(6)}&y=${(+s.qy).toFixed(6)}&radius=700&size=15`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 8000); if (!r.ok) return '';
+      E = ((j && j.documents) || []).map(d => { const m = String(d.place_name || '').replace(/\s|\(.*?\)/g, '').match(/^(.+?)역(?:\d*호선|[가-힣]*선)?(\d+)번출구$/); return m && sxN(m[1]) === n && finite(+d.y) ? { no: m[2], lat: +d.y, lng: +d.x } : null; }).filter(Boolean); sxNr.set(n, E);
+    }
+    let b = null; for (const e of E) { const d = kmBetween(e.lat, e.lng, +P.lat, +P.lng); if (!b || d < b.d) b = { no: e.no, d }; } return b ? b.no : '';
+  }
   // 내리는 문: ODsay 역 정보 offDoor (0 왼쪽 · 1 오른쪽 · 2 양쪽). 한 번 받은 역은 계속 기억
   async function bnDoor(id, s) {
     if (s) { await sxLoad(); const x = sxInfo(s); if (x && x.door) return x.door; } if (!id) return ''; // (1210-444) 파일(subdoor.txt)에 있으면 ODsay를 안 부름 (ODsay는 하루 30번)
@@ -18659,7 +18668,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     toast: t => vcToast(t), histSync: () => histSync(), kkSdk: () => window.kkSdk(), sig: bnSig,
     hjOn: () => hj.on, hjEnd: () => hjEnd(), walk: (a, b) => rtWalk(a, b), bus: (a, b) => ordBus(a, b),
     volIc: () => [HJ_SI.vol, HJ_SI.mute], ml: () => hjMlLoad(), mlStyle: HJ_STYLE, vwUrl: HJ_VW, vwSh: () => { const M = window.maplibregl, q = HJ_VSQ[2]; if (!M._hjVw) { M._hjVw = 1; M.addProtocol('hjvw', hjVsTile); } return `hjvw://${Math.round(q[1] * 100)}-${q[2]}/{z}/{x}/{y}`; }, vwOk: p => hjVsProbe(p), px: () => hjPxR(), near: (c, p) => bnNear(c, p), upIc: () => [HJ_SI.up, HJ_SI.n], volGet: () => hj.vVol == null ? 1 : hj.vVol, volSet: (v, save) => hjVolSet(v, save),
-    laneGeo: bnGeo, subDoor: bnDoor, subOut: async s => { await sxLoad(); return (sxInfo(s) || {}).out || ''; }, busAt: bnBusAt, sameBus: bnSame, stopOf: bnStop, gjNo: n => gjNo(n), posOf: async (r, s) => { const L = await stRouteStops(r); let nd = null; if (s && !taSeoulBus(s)) try { nd = await taTagoNode(s); } catch {} const i0 = s ? stBoardIdx(L, s, nd) : -1; return ((await stBusPos(r, L)) || []).map(b => ({ di: i0 < 0 ? null : b.i - i0, lat: b.y > 30 ? b.y : +(L[b.i] || {}).y, lng: b.x > 120 ? b.x : +(L[b.i] || {}).x })).filter(p => p.lat > 30 && p.lng > 120); },
+    laneGeo: bnGeo, subDoor: bnDoor, subOut: async (s, P) => { await sxLoad(); const x = sxInfo(s) || {}; if (x.out || !x.all || s.en) return x.out || ''; let e = ''; try { e = await sxNear(s, P); } catch {} const y = e ? sxInfo({ ...s, en: e }) || {} : {}; return y.out ? { out: y.out, ex: e } : { all: x.all }; }, /* (1210-454) 출구를 모르면 { out, ex } 걸어갈 곳에서 가까운 출구 · { all } 출구 묶음마다 */ busAt: bnBusAt, sameBus: bnSame, stopOf: bnStop, gjNo: n => gjNo(n), posOf: async (r, s) => { const L = await stRouteStops(r); let nd = null; if (s && !taSeoulBus(s)) try { nd = await taTagoNode(s); } catch {} const i0 = s ? stBoardIdx(L, s, nd) : -1; return ((await stBusPos(r, L)) || []).map(b => ({ di: i0 < 0 ? null : b.i - i0, lat: b.y > 30 ? b.y : +(L[b.i] || {}).y, lng: b.x > 120 ? b.x : +(L[b.i] || {}).x })).filter(p => p.lat > 30 && p.lng > 120); },
     rview: p => bnMv(() => { Promise.resolve(MapView.roadview({ ...p, top: true })).then(histSync); }),
     lpBus: (s, no) => lpRide(s, no), lpRoute: (st, r, s) => lpRide(s, r.no, r), lpStep: (p, j) => lpStep(p, j), subTt: s => lpSubTt(s), subSch: (s, h, k) => taSubSch(s, h, k),
     subMap: p => bnMv(() => { Promise.resolve(MapView.subway(p)).then(histSync); }), subMe: p => { if (window.MapView && MapView.subwayMe) MapView.subwayMe(p); },
@@ -20147,10 +20156,11 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   function oshOaPick(p) {
     if (!p || !p.q) return;
-    if (p.st === 'ok' && !p.chk && finite(p.lat) && finite(p.lng)) { oshPick({ q: p.q, addr: p.addr || '', lat: p.lat, lng: p.lng }, 'raw'); return; } // [오더]에서 이미 찾아 둔 위치 그대로
+    const nm = oaPure(p.q) || String(p.q).replace(/\s+/g, ' ').trim(); // (1210-454) 칸에 넣는 이름: 괄호 · 덧붙은 글을 뺀 한 줄 주소 ('광주 북구 동림동 1161-5')
+    if (p.st === 'ok' && !p.chk && finite(p.lat) && finite(p.lng)) { oshPick({ q: nm, addr: p.addr || '', lat: p.lat, lng: p.lng }, 'raw'); return; } // [오더]에서 이미 찾아 둔 위치 그대로
     const q = p.q; oshMsg('주소로 찾는 중…'); $('#oshList').scrollTop = 0; const run = osh.run;
     const no = t => { osh.oa = false; $('#oshQ').value = q; oshSearch(true); oshMsg(t); }; // 못 찾으면 검색칸에 넣어 고쳐서 찾게
-    ordGeocode(q).then(g => { if (!oshShown() || !osh.oa || run !== osh.run) return; osh.msg = ''; if (g && !g.chk) oshPick({ q, addr: '', lat: g.lat, lng: g.lng }, 'raw'); else no('⚠ 이 주소의 위치를 못 찾았어요. 주소를 고쳐서 찾아보세요'); },
+    ordGeocode(q).then(g => { if (!oshShown() || !osh.oa || run !== osh.run) return; osh.msg = ''; if (g && !g.chk) oshPick({ q: nm, addr: '', lat: g.lat, lng: g.lng }, 'raw'); else no('⚠ 이 주소의 위치를 못 찾았어요. 주소를 고쳐서 찾아보세요'); },
       e => { if (oshShown() && osh.oa) oshMsg('⚠ ' + (e.message || '주소 검색 오류')); });
   }
   // 고르기: 그 칸에 넣고 닫음. 후보·즐겨찾기·최근에서 고른 곳은 최근 목록 맨 앞으로
@@ -20645,7 +20655,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-453'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-454'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

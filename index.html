@@ -3274,7 +3274,8 @@
     /* 오른쪽: 앞쪽 목록 · 확대 그림 (같은 자리, 그림이 뜨면 목록은 쉼) · 버튼 줄 */
     .hj-side { right: 10px; bottom: calc(var(--e) + env(safe-area-inset-bottom)); }
     .hj-poi { right: 74px; top: calc(var(--e) + env(safe-area-inset-top)); width: 230px; } .hj-poi button { font-size: 15px; background: rgba(16,38,63,.74); } .hj-poi button .l2 b { font-size: 16px; } .hj-poi button .l3 { font-size: 13px; }
-    .hj-jv, .hj-jv.kn { right: 74px; top: calc(var(--e) + env(safe-area-inset-top)); width: min(48vh, 320px); max-width: none; }
+    .hj-jv, .hj-jv.kn { right: 74px; top: calc(var(--e) + env(safe-area-inset-top)); width: min(67vh, 450px); max-width: none; } /* (1210-454) 확대 그림 40% 크게 (예전 min(48vh, 320px)) */
+    .hj-jvm, .hj-jvi { height: min(67vh, 290px); }
     .hj-rl b { font-size: 18px; }
     .hj-msg { bottom: calc(82px + env(safe-area-inset-bottom)); max-width: 480px; } #hjNav.rl .hj-msg { bottom: auto; top: 14px; left: calc(50% + 33px); max-width: min(480px, calc(100vw - 730px)); } /* (1210-444) 차로 그림이 오른쪽 아래에 있는 동안은 위쪽 가운데 (안내 칸과 목록 · 확대 그림 사이) */
     /* 여는 칸들 */
@@ -4487,8 +4488,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-453" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-454" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-449" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-454" charset="utf-8" defer></script>
 </body>
 </html>
