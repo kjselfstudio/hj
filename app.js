@@ -9286,7 +9286,7 @@
     if (!kp.length) { if (!O) throw oe; await busIvFill(O.paths); return O; }
     const paths = kpMerge(O ? O.paths : [], kp); if (!paths.length) throw oe || new Error('대중교통 경로가 없어요');
     const F = kpFill(paths); await Promise.race([F, new Promise(r => setTimeout(r, 8000))]);
-    F.then(() => { try { bmSet(a, b, paths); } catch {} }); // 늦게 채운 것도 저장
+    F.then(() => { try { bmSet(a, b, paths); } catch {} try { if (bRk.has(paths)) { const r = bRkGo(paths, 1); if (r && r.st === 'done') window.dispatchEvent(new CustomEvent('hjrank', { detail: paths })); } } catch {} }); // 늦게 채운 것도 저장 · (1210-459) 정류장을 다 채웠으면 도착정보로 순서 다시
     await busIvFill(paths);
     return { paths };
   }
@@ -19059,7 +19059,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       /* (1210-457) 지금 예상 시간으로 다시 셈: 빙구추천(맨 위)이 바뀌거나(점수 3점 넘게 나을 때만, 왔다 갔다 막기) 어느 카드든 예상이 정할 때보다 5분 넘게 달라졌으면 다시 정함. 도착정보를 못 받은(에러) 경로는 셈에서 뺌 */
       const cur = busSorted(ps, 'rec'), ok = p => taReady(p) && !p.steps.some(s => taOk(s) && (ta.arr.get(taSK(s)) || {}).err), C = cur.filter(ok); if (!C.length) continue;
       const E = new Map(C.map(p => [p, bEst(p)])), now = busRec(C, p => E.get(p)), sc = p => bScore(p, E.get(p).m);
-      const moved = C.some(p => x.m.get(p) && Math.abs(E.get(p).m - x.m.get(p).m) >= 5), flip = now[0] !== cur[0] && E.has(cur[0]) && (sc(now[0]) + 3 < sc(cur[0]) || E.get(cur[0]).end);
+      const moved = cur.some(p => taReady(p) && x.m.get(p) && Math.abs(bEst(p).m - x.m.get(p).m) >= 5), flip = now[0] !== cur[0] && E.has(cur[0]) && (sc(now[0]) + 3 < sc(cur[0]) || E.get(cur[0]).end);
       if (moved || flip) { const r = bRkGo(ps, 1); if (r && r.st === 'done') window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); }
     }
   }
@@ -19135,7 +19135,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   }
   // 이름표: 빙구추천 · 최소시간 · 최소걷기 · 실시간 추가 (같으면 순서가 앞선 카드 하나에만)
   function bTags(all, ps, rec) {
-    const T = new Map(ps.map(p => [p, ''])), R = bRk.get(all), E = p => (R && R.m.get(p)) || bEst(p), put = (p, h) => { if (p) T.set(p, T.get(p) + h); };
+    const T = new Map(ps.map(p => [p, ''])), E = p => bEst(p), put = (p, h) => { if (p) T.set(p, T.get(p) + h); };
     if (rec) {
       put(rec, '<em>빙구추천</em>'); const L = ps.filter(p => !isAir(p) && !E(p).end), lo = f => L.reduce((x, p) => !x || f(p) < f(x) ? p : x, null);
       if (L.length > 1) { if (L.some(p => p.steps.some(taOk))) put(lo(p => Math.round(E(p).m)), '<em class="t">최소시간</em>'); put(lo(p => p.walk), '<em class="w">최소걷기</em>'); }
@@ -20784,7 +20784,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-458'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-459'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
