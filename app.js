@@ -17605,8 +17605,15 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // 🚌 TAGO 정류장 찾기: ODsay 정류장 ID(=TAGO nodeId) · 정류장 번호 · 이름으로 근처 정류장에서 (30일 기억)
   async function taTagoNode(s) {
     if (/^KJB\d+$/.test(s.sid || '')) return { c: 24, n: s.sid }; // (1210-429) 광주는 ODsay 정류장 ID가 그대로 TAGO·광주 BIS 번호 → 묻지 않음 (늦을 때 5초 걸리던 것)
+    // (1210-464) 인천: 경기 버스정보에 인천 정류장도 인천 번호(16…)로 나옴 → TAGO 번호(ICB3…)로 바로 · TAGO에 묻지 않음 (TAGO 1.5초 · 경기 0.07초 · 인천 0.03초, 2026-12-18 잼)
+    if (/^GGB16\d{7}$/.test(s.sid || '')) return { c: 23, n: 'ICB3' + s.sid.slice(4) };
     const k = `${s.sid}|${s.ars}|${s.x},${s.y}`, m = store.get('ta.node', {}, v => v && typeof v === 'object');
     if (m[k] && m[k].c && m[k].n) return m[k];
+    if (+s.y > 37.25 && +s.y < 37.8 && +s.x > 126.3 && +s.x < 126.8) try { // 인천 안: 경기 버스정보 근처 정류장에서 정류장 번호(없으면 이름 · 60m 안)로
+      const L = await stNear(+s.y, +s.x, 1), d = v => String(v || '').replace(/\D/g, '').replace(/^0+/, ''), ic = o => (o.ids.find(i => i.src === 'gg' && /^16\d{7}$/.test(i.id)) || {}).id;
+      const C = L.filter(o => ic(o)), o = (d(s.ars) && C.find(o => d(o.no) === d(s.ars) && stM(+s.y, +s.x, o.lat, o.lng) < 300)) || C.filter(o => taNm(o.name) === taNm(s.from) && stM(+s.y, +s.x, o.lat, o.lng) < 60).sort((a, b) => stM(+s.y, +s.x, a.lat, a.lng) - stM(+s.y, +s.x, b.lat, b.lng))[0];
+      if (o) { const v = { c: 23, n: 'ICB3' + ic(o).slice(1) }, ks = Object.keys(m); if (ks.length > 300) delete m[ks[0]]; m[k] = v; store.set('ta.node', m); return v; }
+    } catch {}
     const { j } = await fetchJson(`${TA_TAGO}BusSttnInfoInqireService/getCrdntPrxmtSttnList?serviceKey=${encodeURIComponent(taKey())}&gpsLati=${s.y}&gpsLong=${s.x}&numOfRows=30&pageNo=1&_type=json`, {}, 12000);
     const its = taItems(j), z = v => String(v || '').replace(/^0+/, '');
     const hit = its.find(x => s.sid && x.nodeid === s.sid) || its.find(x => s.ars && z(x.nodeno) === z(s.ars)) || its.find(x => taNm(x.nodenm) === taNm(s.from));
@@ -17734,6 +17741,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   async function taTagoBusGet(s) {
     // (1210-463) 전에 경기 번호(GGB…)로 저장된 서울 정류장: 서울 정보 먼저 (서울 버스까지 나옴) · 경기 번호는 TAGO에 묻지 않고 바로 경기 정보
     if (/^GGB1[0-2]\d{7}$/.test(s.sid || '')) { try { return await taSeoulBusGet({ ...s, sid: s.sid.slice(3), city: 1000 }); } catch {} }
+    if (/^GGB16\d{7}$/.test(s.sid || '')) { try { return await taICBusGet(s, s.sid.slice(3)); } catch {} } // (1210-464) 인천 정류장: 인천 버스정보 먼저
     if (/^GGB\d/.test(s.sid || '')) { try { return await taGGBusGet(s, s.sid.slice(3)); } catch {} }
     const nd = await taTagoNode(s);
     if (/^GGB\d/.test(nd.n)) { try { return await taGGBusGet(s, nd.n.slice(3)); } catch {} }
@@ -18591,6 +18599,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (taSeoulBus(s)) return { ...b, ids: [{ src: 'seoul', ars: String(s.ars || '').replace(/\D/g, ''), st: s.sid }] };
     // (1210-463) 경기 번호(GGB…)는 TAGO에 묻지 않음: 서울 정류장이면 서울 정보 · 아니면 경기 정보 (TAGO에는 서울 정류장이 없어 '정류장 없음'이 나왔음)
     if (/^GGB1[0-2]\d{7}$/.test(s.sid || '') && /\d/.test(s.ars || '')) return { ...b, ids: [{ src: 'seoul', ars: String(s.ars).replace(/\D/g, ''), st: s.sid.slice(3) }] };
+    if (/^GGB16\d{7}$/.test(s.sid || '')) return { ...b, ids: [{ src: 'tago', c: 23, n: 'ICB3' + s.sid.slice(4) }] }; // (1210-464) 인천 정류장 → 인천 버스정보
     if (/^GGB\d/.test(s.sid || '')) return { ...b, ids: [{ src: 'gg', id: s.sid.slice(3) }] };
     const nd = await taTagoNode(s);
     return { ...b, ids: [/^GGB\d/.test(nd.n) ? { src: 'gg', id: nd.n.slice(3) } : { src: 'tago', c: nd.c, n: nd.n }] };
@@ -20872,7 +20881,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-463'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-464'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
