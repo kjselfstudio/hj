@@ -9183,7 +9183,7 @@
   //   → 둘을 빙구 점수(예상 + 걷기 x2 + 환승 x15)로 줄 세워 위 10개만. ODsay를 다 써도(하루 30번) 카카오 길은 나옴
   //   카카오는 정류장·역 이름과 선 모양만 줌 → 버스는 타는 곳·내리는 곳 근처 정류장에서 이름으로 진짜 정류장(번호·ID)과 노선 ID, 지나는 정류장 위치를 찾아 채움 (도착정보 · 노선 창 · 바로안내)
   //   지하철은 역 이름 + 다음 역(nx)으로 방향을 잡음 (시간표 · 서울 실시간). 하루 1,000번까지 무료라 하루 500번 넘으면 부르지 않음
-  const KP_DAY = 500, KP_MAX = 10;
+  const KP_DAY = 500, KP_MAX = 15; // (1210-462) 15개까지 받아 두고, 보여 주는 것은 지금 예상으로 좋은 BUS_SHOW(10)개
   const kpDayN = () => { const o = store.get('kp.day', {}, isObj); return o.d === ymdOf(new Date()) ? +o.n || 0 : 0; };
   const kpN = n => String(n || '').replace(/\(.*?\)/g, '').replace(/[\s.·]/g, '').replace(/역$/, '');
   const kpL = n => lineName(String(n || '')).replace(/[\s.·]/g, '');
@@ -18070,10 +18070,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       // 펼친 카드의 버스: 도착을 받으면 이어서 뒤차 시간을 잼 (1210-427)
       for (const s of p.steps) if (taOk(s)) jobs.push(taFetch(s, rk === forceRk).then(() => taBack(s)).then(x => { if (x) taPaintSoon(); }));
     }
-    for (const el of $$('.bl-card[data-crk]:not(.op)')) {
-      const rk = el.dataset.crk, p = ta.routes.get(rk); if (!p || !taNear(el)) continue;
-      if (!ta.live.has(rk)) ta.live.set(rk, now);
-      if (now - ta.live.get(rk) > TA_LIVE && !pinOn(p)) continue; // [고정]한 카드는 계속 새로
+    for (const el of $$('.bl-card[data-crk]:not(.op)')) { // (1210-462) 접힌 카드는 처음 한 번만 여기서 · 그 뒤는 blRot이 1번부터 차례로
+      const rk = el.dataset.crk, p = ta.routes.get(rk); if (!p || ta.live.has(rk) || !taNear(el)) continue;
+      ta.live.set(rk, now);
       for (const s of p.steps) if (taOk(s)) jobs.push(taFetch(s));
     }
     taPaint(); if (jobs.length) { await Promise.allSettled(jobs); taPaint(); bRkAuto(); }
@@ -19098,20 +19097,37 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (Date.now() - blTch < 4000 || window.BusNav && BusNav.on()) return;
     for (const b of $$('[data-blrf]')) {
       if (!b.offsetParent || hjCovers() && !hj.el.contains(b)) continue;
-      const ps = blRf.get(b.dataset.blrf), x = ps && bRk.get(ps); if (x && x.st === 'done') { let c = 0; for (const [p, m] of x.m) if (!p.hid && !m.end && bEst(p).end) { m.end = true; c = 1; } if (c) { window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); continue; } } /* (1210-434) 늦게 받은 도착정보로 운행 종료가 된 경로도 뺌 */ if (!x || x.st !== 'done' || x.hold || Date.now() - x.at < 20000) continue;
+      const ps = blRf.get(b.dataset.blrf), x = ps && bRk.get(ps); if (x && x.st === 'done') { let c = 0; for (const [p, m] of x.m) if (!p.hid && !m.end && bEst(p).end) { m.end = true; c = 1; } if (c) { window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); continue; } } /* (1210-434) 늦게 받은 도착정보로 운행 종료가 된 경로도 뺌 */ if (!x || x.st !== 'done' || Date.now() - x.at < 20000) continue; /* (1210-462) 카드를 펼쳤어도(hold) 다시 정함: 펼친 카드는 펼친 채 자리만 옮김 */
       /* (1210-457) 지금 예상 시간으로 다시 셈: 빙구추천(맨 위)이 바뀌거나(점수 3점 넘게 나을 때만, 왔다 갔다 막기) 어느 카드든 예상이 정할 때보다 5분 넘게 달라졌으면 다시 정함. 도착정보를 못 받은(에러) 경로는 셈에서 뺌 */
       const cur = busSorted(ps, 'rec'), ok = p => taReady(p) && !p.steps.some(s => taOk(s) && (ta.arr.get(taSK(s)) || {}).err), C = cur.filter(ok); if (!C.length) continue;
       const E = new Map(C.map(p => [p, bEst(p)])), now = busRec(C, p => E.get(p)), sc = p => bScore(p, E.get(p).m);
       const moved = cur.some(p => taReady(p) && x.m.get(p) && Math.abs(bEst(p).m - x.m.get(p).m) >= 5), flip = now[0] !== cur[0] && E.has(cur[0]) && (sc(now[0]) + 3 < sc(cur[0]) || E.get(cur[0]).end);
-      if (moved || flip) { const r = bRkGo(ps, 1); if (r && r.st === 'done') window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); }
+      /* (1210-462) 숨겨 둔 경로(11~15위)가 보이는 것 중 가장 나쁜 것보다 3점 넘게 나아지면 다시 정함 → 10개 안으로 들어옴 */
+      const sw = !!(x.cut && x.cut.size) && (w => [...x.cut].some(p => ok(p) && !bEst(p).end && bScore(p, bEst(p).m) + 3 < w))(Math.max(...C.map(sc)));
+      if (moved || flip || sw) { const r = bRkGo(ps, 1); if (r && r.st === 'done') window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); }
     }
   }
+  // (1210-462) 목록의 도착정보: 한꺼번에 말고 2초에 한 경로씩 1번부터 차례로 (15개면 한 바퀴 30초, 숨겨 둔 11~15위 포함)
+  //   같은 정류장은 30초 안에 다시 안 부름(taFetch) · 처음 본 지 5분 지나면 쉼([고정]은 계속) · 받을 때마다 순서를 다시 볼지 셈(bRkAuto)
+  const blRotI = new WeakMap();
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return; const now = Date.now();
+    for (const b of $$('[data-blrf]')) {
+      if (!b.offsetParent || hjCovers() && !hj.el.contains(b)) continue; const ps = blRf.get(b.dataset.blrf), x = ps && bRk.get(ps); if (!x || x.st !== 'done') continue;
+      const L = busSorted(ps, 'rec').concat(x.cut ? [...x.cut] : []).filter(p => p.steps.some(taOk)).slice(0, KP_MAX); if (!L.length) continue;
+      for (let t = 0; t < L.length; t++) {
+        const i = (blRotI.get(ps) || 0) % L.length; blRotI.set(ps, i + 1); const p = L[i], rk = taRk(p); if (!ta.live.has(rk)) ta.live.set(rk, now);
+        if (now - ta.live.get(rk) > TA_LIVE && !pinOn(p)) continue;
+        Promise.allSettled(p.steps.filter(taOk).map(s => taFetch(s))).then(() => { taPaintSoon(); bRkAuto(); }); break;
+      }
+    }
+  }, 2000);
   function bRkGo(ps, re, fs) { // re: 1 = 다시 · 1보다 크면 정한 지 그만큼(ms) 지났을 때만 다시 · fs: 도착정보·버스 시간을 모두 새로 받아서 (1210-428 ↻)
     const x0 = bRk.get(ps); if (x0 && (!re || x0.st === 'wait' || Date.now() - x0.at < re && re > 1)) return x0;
     if (!gjC.has(ps)) for (let i = ps.length; i--;) if (ps[i].add) ps.splice(i, 1); // 저장에 섞여 들어온 예전 [실시간 추가]
     const snap = () => new Map(ps.map(p => [p, bEst(p)])), S = [...new Map(ps.filter(p => !p.add).flatMap(p => p.steps).filter(taOk).map(s => [s.t === 2 ? taCK(s) : taSK(s), s])).values()];
-    const x = { st: 'wait', m: x0 ? x0.m : snap(), at: Date.now(), pr: null, hold: fs && x0 ? x0.hold : 0 }; bRk.set(ps, x);
-    const fin = tell => { if (x.st !== 'wait') return; x.st = 'done'; x.m = snap(); try { gjPick(ps, x.m); } catch {} x.at = Date.now(); if (tell) window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); };
+    const x = { st: 'wait', m: x0 ? x0.m : snap(), at: Date.now(), pr: null, hold: fs && x0 ? x0.hold : 0, cut: x0 ? x0.cut : null }; bRk.set(ps, x); if (!x0) try { x.cut = busCut(ps, x.m); } catch {}
+    const fin = tell => { if (x.st !== 'wait') return; x.st = 'done'; x.m = snap(); try { gjPick(ps, x.m); } catch {} try { x.cut = busCut(ps, x.m); } catch {} x.at = Date.now(); if (tell) window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); };
     const fr = s => { const k = taSK(s), r = ta.arr.get(k); return r && Date.now() - r.at < TA_POLL && (!(s.t === 2 && s.qx) || ta.car.has(taCK(s))); };
     const gj = gjCan(ps); if (!fs && S.every(fr) && !wkP.has(ps) && !(gj && !(gjC.has(ps) && gjC.get(ps).every(p => p.steps.filter(taOk).every(fr))))) { fin(0); return x; }
     if (fs) for (const p of ps) { const rk = ta.rid.get(p); if (rk) ta.live.set(rk, Date.now()); } // 5분 지나 쉬던 30초 갱신도 다시
@@ -19199,6 +19215,13 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   //   빙구추천(최적시간순): 가장 빠른 경로보다 15분 안인 것끼리 점수가 낮은 순서 (1210-431)
   //     점수 = 예상시간 + 도보 x 2 + 환승 x 15 + 긴 걷기(한 번에 15분 · 합 25분을 넘긴 분에만 30% 더 = 0.6점, 둘 다면 큰 쪽)
   const bScore = (p, m) => m + (p.walk || 0) * 2 + (p.tr || 0) * 15 + Math.max(0, (p.walk || 0) - 25, ...p.steps.filter(s => s.t === 3).map(s => s.min - 15)) * 0.6;
+  // (1210-462) 보여 주는 경로는 10개: 순서를 정할 때마다 지금 예상(빙구추천 순서)으로 좋은 10개만 · 나머지는 숨겨 둠(cut) · [고정]·안내 중인 경로는 늘 보임
+  const BUS_SHOW = 10;
+  function busCut(ps, M) {
+    const V = ps.filter(p => !p.hid); if (V.length <= BUS_SHOW) return null;
+    const G = window.BusNav && BusNav.stat(), keep = new Set(busRec(V, p => M.get(p) || bEst(p)).slice(0, BUS_SHOW));
+    return new Set(V.filter(p => !keep.has(p) && !pinOn(p) && !(G && !G.fin && G.sig === bnSig(p))));
+  }
   const busSorted0 = (ps, so) => {
 
     const R = bRk.get(ps.all || ps), E = new Map(ps.map(p => [p, (R && R.m.get(p)) || bEst(p)])), m = p => E.get(p).m, bad = p => isAir(p) * 2 + E.get(p).end;
@@ -19213,7 +19236,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // 숨긴 [실시간 추가]를 뺀 목록. 긴 배차 버스는 기다리는 시간이 예상시간에 들어가서 따로 안 뺌 (1210-427)
   // (1210-434) 지금 운행이 끝난 버스·지하철이 든 경로도 뺌 (모두 끝났으면 그대로 · 안내 중이거나 [고정]한 경로는 남김)
   const busSorted = (ps, so = busSort) => {
-    const R = bRk.get(ps), G = window.BusNav && BusNav.stat(), end = p => !!(R && (R.m.get(p) || {}).end), V = ps.filter(p => !p.hid), L = V.some(end) && !V.every(end) ? V.filter(p => !end(p) || pinOn(p) || G && !G.fin && G.sig === bnSig(p)) : V;
+    const R = bRk.get(ps), G = window.BusNav && BusNav.stat(), end = p => !!(R && (R.m.get(p) || {}).end), V = ps.filter(p => !p.hid && !(R && R.cut && R.cut.has(p) && !pinOn(p) && !(G && !G.fin && G.sig === bnSig(p)))), L = V.some(end) && !V.every(end) ? V.filter(p => !end(p) || pinOn(p) || G && !G.fin && G.sig === bnSig(p)) : V;
     return busSorted0(L.length < ps.length ? Object.assign(L, { all: ps }) : ps, so);
   };
   // 사이 구간 맨 위 [🚌 대중교통 | 🚗 차량] (gi: 앞 오더 id, 내 위치 줄은 'me')
@@ -20827,7 +20850,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-461'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-462'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
