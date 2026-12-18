@@ -9157,7 +9157,7 @@
   window.addEventListener('hjwalk', () => { if (state.mode === 'ord') ordPaintSoon(); });
   async function ordBus0(a, b, fresh) { // fresh: [새로 찾기]
     // (1210-409) 저장해 둔 경로(광주 버스 종류가 없던 때 것)도 광주 BIS 종류를 붙여서 (3초 안에 못 받으면 그대로)
-    const h = bmGet(a, b), old = async x => { if (x.paths.some(p => p.steps.some(s => s.t === 2 && s.lanes && s.lanes.length && !s.gk && busInGj(s)))) try { await busIvFill(x.paths); } catch {} return { paths: x.paths, saved: x.t }; };
+    const h = bmGet(a, b), old = async x => { odYeCut(x.paths); if (x.paths.some(p => p.steps.some(s => s.t === 2 && s.lanes && s.lanes.length && !s.gk && busInGj(s)))) try { await busIvFill(x.paths); } catch {} return { paths: x.paths, saved: x.t }; };
     const put = S => old({ paths: JSON.parse(JSON.stringify(S.paths)), t: S.t }); // 앱에 넣어 둔 경로
     if (bnTsK >= 0 && !fresh && Date.now() - bnTsAt < 60000) { const S = BN_SETS[bnTsK]; if (a.lat === S.a.lat && b.lat === S.b.lat) { bnTsK = -1; return h && h.paths.length > S.paths.length ? old(h) : put(S); } }
     if (h && !fresh && Date.now() - h.t < BM_NEW) return old(h);
@@ -9205,15 +9205,15 @@
           const xy = (x, y) => isFinite(+x) && isFinite(+y) && +x && +y ? { x: +(+x).toFixed(6), y: +(+y).toFixed(6) } : null;
           return { ex: no(s.startExitNo), exP: no(s.startExitNo) ? xy(s.startExitX, s.startExitY) : null, en: no(s.endExitNo), enP: no(s.endExitNo) ? xy(s.endExitX, s.endExitY) : null, door: no(s.door) };
         })() : {}),
-        lanes: [...new Set((s.lane || []).map(l => l.busNo || l.name).filter(Boolean))],
+        lanes: [...new Set(odLn(s).map(l => l.busNo || l.name).filter(Boolean))],
         // (1210-399) 버스 종류(ODsay type: 11 간선 · 12 지선 · 13 순환 · 14 광역 · 4 직행좌석 · 15 급행 · 3 마을 · 5 공항 …) → 수도권은 실제 버스 색으로
-        ...(s.trafficType === 2 ? { ty: [...new Set((s.lane || []).map(l => l.busNo || l.name).filter(Boolean))].map(n => +((s.lane || []).find(l => (l.busNo || l.name) === n) || {}).type || 0) } : {}),
+        ...(s.trafficType === 2 ? { ty: [...new Set(odLn(s).map(l => l.busNo || l.name).filter(Boolean))].map(n => +(odLn(s).find(l => (l.busNo || l.name) === n) || {}).type || 0) } : {}),
         // 🚏 도착정보용 (1206-116): 배차간격(iv), 내리는 곳 위치(qx·qy: 버스 타는 시간을 카카오로)
         //   버스: 정류장 ID(sid: 서울은 서울시 정류소 ID, 그 밖은 TAGO 정류소 ID와 같음) · 도시(city) · 노선(bl: 번호·노선 ID)
         //   지하철: 방향(wc 1 상행·내선 / 2 하행·외선)
         v2: 1, iv: +s.intervalTime || 0,
         ...(isFinite(+s.endX) && isFinite(+s.endY) && s.endX ? { qx: +(+s.endX).toFixed(6), qy: +(+s.endY).toFixed(6) } : {}),
-        ...(s.trafficType === 2 ? { sid: String(s.startLocalStationID || ''), city: +s.startStationCityCode || 0, bl: (s.lane || []).filter(l => l.busNo).map(l => ({ no: String(l.busNo), id: String(l.busLocalBlID || '') })) } : {}),
+        ...(s.trafficType === 2 ? { sid: String(s.startLocalStationID || ''), city: +s.startStationCityCode || 0, bl: odLn(s).filter(l => l.busNo).map(l => ({ no: String(l.busNo), id: String(l.busLocalBlID || '') })) } : {}),
         ...(s.trafficType === 1 ? { wc: +s.wayCode || 0 } : {}),
         // 노선 상세 팝업 (1206-117): 타는 곳부터 내리는 곳까지 지나는 정류장·역 이름
         ...((s.trafficType === 1 || s.trafficType === 2) && s.passStopList && Array.isArray(s.passStopList.stations) ? { ps: s.passStopList.stations.map(x => String(x.stationName || '')).filter(Boolean),
@@ -9231,6 +9231,17 @@
   // 🐢 긴 배차 버스 (1206-125): 광주 버스는 광주 BIS 노선별 배차를 버스마다 붙임 (livs: [{ no, iv }])
   //   한 구간에 여러 버스가 있으면 ODsay 배차는 구간 하나라서, 자주 오는 버스가 섞였는지 노선마다 봐야 함. 3초 안에 못 받으면 ODsay 배차만
   const busInGj = s => s.y > 34.98 && s.y < 35.29 && s.x > 126.62 && s.x < 127.05;
+  // (1210-455) 경기 좌석예약 버스('직행1007(예약)' 같은 노선: 미리 예약한 사람만 타는 출퇴근 운행)는 뺌. 그 구간에 예약 버스만 있으면 그대로
+  const odYe = n => /\(예약\)/.test(String(n || ''));
+  function odLn(s) { const L = s.lane || [], k = L.filter(l => !odYe(l.busNo || l.name)); return k.length ? k : L; }
+  function odYeCut(P) { // 전에 찾아 저장해 둔 경로에서도 예약 버스를 뺌 (버스 번호 · 종류 · 노선 · 배차를 같이)
+    for (const p of P || []) for (const s of p.steps || []) {
+      if (s.t !== 2 || !s.lanes || !s.lanes.some(odYe) || s.lanes.every(odYe)) continue; const keep = s.lanes.map(n => !odYe(n));
+      for (const q of ['ty', 'gk']) if (Array.isArray(s[q]) && s[q].length === keep.length) s[q] = s[q].filter((_, i) => keep[i]);
+      s.lanes = s.lanes.filter((_, i) => keep[i]); for (const q of ['bl', 'livs']) if (Array.isArray(s[q])) s[q] = s[q].filter(l => !odYe(l.no));
+    }
+    return P;
+  }
   async function busIvFill(paths) {
     const S = paths.flatMap(p => p.steps).filter(s => s.t === 2 && s.lanes && s.lanes.length && busInGj(s));
     if (!S.length) return;
@@ -17533,7 +17544,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     B.forEach(b => { const a = at(b); if (A.length) b.nk = 1; if (a) { b.t = a.t; b.tk = a.k; } });
   }
   // 경로 한 칸의 노선들 · 노선 정보(기점·종점·첫차·막차·배차)를 받을 곳 { src, rid, c, no } (경로 줄 끝과 노선 팝업이 같은 배차를 쓰게)
-  const taLanes = s => s.bl && s.bl.length ? s.bl : s.lanes.map(no => ({ no, id: '' }));
+  const taLanes = s => { const L = s.bl && s.bl.length ? s.bl : s.lanes.map(no => ({ no, id: '' })), k = L.filter(l => !odYe(l.no)); return k.length ? k : L; }; // (1210-455) 전에 찾아 둔 경로의 예약 버스도 뺌
   async function taLaneRt(s, l, rec, nd) {
     const ra = ((rec && rec.arr) || []).find(a => gjNo(a.no) === gjNo(l.no) && a.rid);
     if (taSeoulBus(s)) return { src: 'seoul', rid: l.id, no: l.no };
@@ -17774,7 +17785,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // 도착 3줄 HTML. many: 여러 노선을 같이 보여 줄 때 버스 번호를 붙임 · missOn: 앞에 줄 그은 놓친 차
   //   (1210-427) 버스는 기점을 떠나 달리는 차만 (배차간격으로 채운 '약'은 안 보임: taShow에 배차 0) · 하나도 없으면 '오는 버스 없음 · 배차 약 N분' (noIv)
   function taLines(show, many, miss, noIv) {
-    if (!show.length && noIv != null && !miss) return `<span class="ta"><i>오는 버스 없음</i>${noIv ? `<i>배차 약 ${noIv}분</i>` : ''}</span>`;
+    if (!show.length && noIv != null && !miss) return `<span class="ta"><i>오는 버스 없음</i>${noIv ? ` · <i>배차 약 ${noIv}분</i>` : ''}</span>`;
     if (!show.length) return miss ? `<span class="ta"><s>${taMin(miss.t)}</s></span>` : '<span class="ta"><i>도착 정보 없음</i></span>';
     const one = (x, n) => {
       const pos = x.k === 'pos'; // 광주: 버스 위치로 센 뒤 차 (정거장 수는 실제 · 시간은 '약')
@@ -18188,7 +18199,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     // 버스가 하나도 없는데 조회가 하나라도 실패했으면 '버스 없음'이 아니라 '조회 실패' (2026-12-09)
     if (!R.size && res.some(x => x.status === 'rejected')) throw res.find(x => x.status === 'rejected').reason;
     // 광주 BIS의 '나주161' 같은 시외 노선은 나주(TAGO) 쪽 '161'과 같은 버스 → 나주 것만 (나주 버스정보가 더 맞음)
-    const L0 = [...R.values()], tg = new Set(L0.filter(r => r.src === 'tago' && +r.c !== 24).map(r => gjNo(r.no)));
+    const L0 = [...R.values()].filter(r => !odYe(r.no)) /* (1210-455) 정류장 도착정보에서도 예약 버스는 뺌 */, tg = new Set(L0.filter(r => r.src === 'tago' && +r.c !== 24).map(r => gjNo(r.no)));
     // 인천 정류장은 경기도 API에도 나옴 → 같은 노선이면 인천 도착(다음·다다음 차 위치까지)만
     //   인천 도착에 섞인 경기·서울 노선(88번 212000001 등)은 노선 정보·정류장·버스 위치를 경기도 API로 (src 'gg')
     const ics = new Set(L0.filter(r => r.key[0] === 'i').map(r => r.rid));
@@ -18853,7 +18864,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
             if (tm) h += `<div class="tp-sub">${tm}</div>`;
             if (!rec || rec.err) h += `<div class="tp-row">${rec ? '<span class="ta"><i>도착 정보 없음</i></span>' : '<span class="ta"><i>…</i></span>'}</div>`;
             else if (taEnd(rec)) h += '<div class="tp-row"><span class="ta"><b class="end">운행 종료</b></span></div>';
-            else { const arr = (rec.arr || []).filter(a => !many || gjNo(a.no) === gjNo(l.no)); const { show } = taShow({ ...rec, arr, anc: many ? 0 : rec.anc }, Date.now(), 0); h += `<div class="tp-row"><span class="tp-l">🚏 ${esc(s.from)}</span>${taLines(show, false, null, I.iv || rec.iv || s.iv || 0)}</div>`; }
+            else { const arr = (rec.arr || []).filter(a => !many || gjNo(a.no) === gjNo(l.no)); const { show } = taShow({ ...rec, arr, anc: many ? 0 : rec.anc }, Date.now(), 0); h += `<div class="tp-row"><span class="tp-l">🚏 ${esc(s.from)}</span>${taLines(show, false, null, I.ivt || I.iv || rec.iv || s.iv || 0)}</div>`; }
             if (l.stops && l.i0 >= 0 && l.bus) { // 🚌 탈 곳 앞 (버스가 어디쯤 오는지) · (1210-405) 넉넉히(위로 스크롤) · 기점 근처면 돌아오는 쪽 이어 붙임 · 지나간 버스 뺌
               const sp = stSpan(l.stops, l.i0, l.i0, 0, 60), part = sp.ix.map(i => l.stops[i]), bm = stBusIx(l.bus, sp, l.i0, false);
               pre = true; if (l.mv || s.fx) h += mvNote(l.stops[l.i0], s); h += `<div class="tp-h">🚌 탈 곳 앞 ${part.length - 1}정거장${bm.size ? '' : ' · 지금 오는 버스 없음'}</div>` + tpStops(part, c, (x, i) => i === part.length - 1 ? { cls: 'on-st', txt: '타는 곳' } : sp.ix[i] === 0 ? { cls: 'dim', txt: '기점' } : null, bm, many ? null : busTx(taShow(rec, Date.now(), 0).show));
@@ -20655,7 +20666,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-454'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-455'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
