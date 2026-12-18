@@ -3323,8 +3323,8 @@
   .ord-bar .r { padding: 0 5px 0 3px; border-radius: 15px; }
   .ord-bar .r i { flex: none; width: 19px; height: 19px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 12px; line-height: 1; }
   /* 걷기: 가운데 점선 위에 시간 (글자 뒤는 카드 색으로 가려 점선이 글자를 지나가지 않게) */
-  .ord-bar .w { background: radial-gradient(circle, var(--muted) 1.2px, transparent 1.6px) center / 6px 6px repeat-x; }
-  .ord-bar .w b { padding: 0 1px; background: var(--panel); color: var(--muted); font-size: 12px; font-weight: 800; }
+  .ord-bar .w { background: none; } /* (1210-465) 걷기 칸 점 뺌: 시간만 */
+  .ord-bar .w b { padding: 0 1px; background: none; color: var(--muted); font-size: 12px; font-weight: 800; }
   /* 한 줄에 안 들어갈 때(barsFit): 아이콘 빼고 글자 작게 */
   .ord-bar.sm span { font-size: 12px; }
   .ord-bar.sm .r { padding: 0 4px; }
@@ -3417,7 +3417,8 @@
   .tp-tt { display: flex; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); } .tp-tt > b { flex: none; width: 40px; font-size: 15px; } .tp-tt span { display: flex; flex-wrap: wrap; gap: 4px 10px; } .tp-tt i { font-style: normal; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 22px; text-align: center; } .tp-tt i.p { opacity: .4; } .tp-tt i.n { background: var(--c); color: #fff; border-radius: 7px; padding: 0 5px; font-weight: 900; } .tp-tt.on-st { background: color-mix(in srgb, var(--c) 12%, transparent); }
   /* (1210-386) 길찾기 전체 화면: 헤더 위까지 덮음 · 경로 카드 */
   html.rtFull #main { z-index: 12; } html.rtFull #map { z-index: 12; }
-  .bl-l0 { margin: 8px 2px 0; font-size: 13px; font-weight: 800; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 7px; } /* (1210-428) 오른쪽 끝 ↻ */ .bl-l0 .c { flex: none; white-space: nowrap; }
+  .mv-kk .kk-rt .rt-bd > .kb:has(> .bl-l0), .rt-bd > .kb:has(> .bl-l0) { margin-top: 0; padding-top: 2px; border-top: 0; } /* (1210-466) '경로 10개 · 정렬' 줄 위 여백 줄임 */
+  .bl-l0 { margin: 2px 2px 0; font-size: 13px; font-weight: 800; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 7px; } /* (1210-428) 오른쪽 끝 ↻ */ .bl-l0 .c { flex: none; white-space: nowrap; }
   /* (1210-431) '경로 10개' 옆 정렬 두 개 · 카드 [고정] */
   .bl-so { flex: 1 1 auto; min-width: 0; display: flex; gap: 5px; } .bl-so button { flex: 1 1 0; min-width: 0; height: 38px; padding: 0 2px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel); color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 800; letter-spacing: -.5px; white-space: nowrap; cursor: pointer; } .bl-so button.on { background: var(--text); border-color: var(--text); color: var(--bg); }
   .bl-card.pin { border-color: #e03131; box-shadow: 0 0 0 3px rgba(224,49,49,.16); } .bl-card.pin .bl-hd .r1 .no { background: #e03131; } .bl-card.pin .bl-hd .r1 .no svg { width: 16px; height: 16px; }
@@ -3434,7 +3435,7 @@
   /* (1210-402) 오른쪽 위 펼치기 화살표 옆에 글자 (펼치기 / 접기) */
   .bl-hd .cvw { margin-left: auto; flex: none; display: flex; align-items: center; gap: 1px; padding: 3px 4px 3px 9px; border-radius: 9px; border: 1px solid var(--line); color: var(--text); font-size: 13px; font-weight: 800; } .bl-hd .cvw .cv { margin-left: 0; width: 20px; height: 20px; color: var(--text); } .bl-card.op .cvw .o, .bl-card:not(.op) .cvw .c { display: none; }
   .bl-hd .r2 { margin-top: 3px; font-size: 14px; font-weight: 700; color: var(--muted); } .bl-hd .r3 { flex-wrap: wrap; gap: 5px; margin-top: 8px; } .bl-hd .r3 u.lpk { padding: 6px 10px; } .bl-hd .r3 u.lpk:active { filter: brightness(.88); } .bl-hd .r3 u { padding: 3px 9px; border-radius: 9px; text-decoration: none; font-size: 13.5px; font-weight: 900; } .bl-hd .r3 s { text-decoration: none; color: var(--muted); font-weight: 900; } .bl-hd .r4 { margin-top: 5px; font-size: 13px; font-weight: 700; color: var(--muted); }
-  .bl-card .ord-bar { box-sizing: border-box; height: 38px; margin-top: 8px; padding: 3px 5px; border: 2px solid rgba(120,135,155,.5); border-radius: 19px; background: var(--panel); } .bl-card .ord-bar .r { height: 28px; } .bl-card .ord-bar .w { flex-grow: 0 !important; flex-basis: var(--ww, 38px); } .bl-hd .r3 { margin-top: 9px !important; } /* (1210-394) 막대 전체에 테두리 · 걷는 칸은 시간이 달라도 너비 차이를 작게 */
+  .bl-card .ord-bar { box-sizing: border-box; height: 38px; margin-top: 8px; padding: 3px 5px; border: 2px solid rgba(120,135,155,.5); border-radius: 19px; background: color-mix(in srgb, var(--panel) 93%, #7a8aa0); } .bl-card .ord-bar .r { height: 28px; } /* (1210-465) 막대 바탕 아주 연하게 */ .bl-card .ord-bar .w { flex-grow: 0 !important; flex-basis: auto; padding: 0 3px; } /* (1210-466) 걷기 칸은 글자 크기만큼 */ .bl-hd .r3 { margin-top: 9px !important; } /* (1210-394) 막대 전체에 테두리 · 걷는 칸은 시간이 달라도 너비 차이를 작게 */
   .bl-card .ord-bar .r i { color: #1b1f24; } .bl-card .ord-bar i svg { width: 14px; height: 14px; } .bl-card .ord-bar .w b svg { width: 14px; height: 14px; vertical-align: -2.5px; }
   .bl-card .ord-rt { margin: 0; padding: 0 12px 4px; border: 0; border-radius: 0; background: none; } .bl-card .ord-rt li { padding: 14px 0; font-size: 14px; line-height: 1.6; align-items: center; word-break: keep-all; overflow-wrap: anywhere; } .bl-card .ord-rt li.walk { line-height: 2.15; } .bl-card .ord-rt li small { display: inline-block; margin-top: 4px; font-size: 12.5px; } .bl-card .ord-rt li .nw { display: inline-block; max-width: 100%; } .bl-card .ord-rt li .tw { line-height: 1.6; } .bl-card .ord-rt li .si { color: #fff; } .bl-card .ord-rt li.walk .si { color: var(--muted); } .bl-card .ord-rt li .si svg { width: 19px; height: 19px; } .bl-card .ta-eta svg { width: 17px; height: 17px; vertical-align: -3px; } .bl-card .ars svg { width: 14px; height: 14px; vertical-align: -2px; } .bl-card .ta-eta .ta-rf { display: grid; place-items: center; } .bl-card .ord-rt li .tw { max-width: 40%; }
   .bl-rr { flex: none; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 11px; background: var(--panel2); color: var(--text); display: grid; place-items: center; cursor: pointer; } .bl-rr svg { width: 20px; height: 20px; } .bl-rr.spin svg { animation: taSpin .8s linear infinite; }
@@ -4488,7 +4489,7 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-464" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-466" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
 <script src="busnav.js?v=1210-458" charset="utf-8" defer></script>
 </body>

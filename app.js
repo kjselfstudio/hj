@@ -17464,7 +17464,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       if (s.t === 3) {
         const first = !walked;
         walked = true;
-        return `<span class="w${first ? ' f' : ''}" style="flex-grow:${s.min};--ww:${Math.round(34 + Math.min(s.min, 12) * 1.4)}px"><b>${first ? '🚶' : ''}${s.min}분</b></span>`;
+        return `<span class="w${first ? ' f' : ''}" style="flex-grow:${s.min};--ww:${Math.round(30 + Math.min(s.min, 12) * 1.2)}px"><b>${s.min}분</b></span>`; // (1210-465) 걷기는 시간만 (점·걷는 그림 뺌)
       }
       const c = stepColor(s);
       return `<span class="r" style="flex-grow:${rideM(s)};background:${c};color:${inkOn(c)}"><i>${STEP_ICON[s.t] || '🚌'}</i>${rideM(s)}분</span>`;
@@ -20881,7 +20881,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-464'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-466'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
