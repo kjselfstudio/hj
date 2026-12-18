@@ -10539,6 +10539,7 @@
   hj.zoff = Math.max(-4, Math.min(3, Math.round(+store.str('hj.zoff', '0')) || 0)); // ＋/－ 단계 (오픈지도)
   hj.zoffK = Math.max(-4, Math.min(3, Math.round(+store.str('hj.zoffK', '0')) || 0)); // ＋/－ 단계 (오픈지도·스카이뷰 같이, 2026-12-10부터 · 예전 +2가 새 기본이라 0부터. 예전 hj.zoff는 안 씀)
   // 음성 설정 (설정 '🔊 빙구네비 안내 음성'): 크기 · 빠르기 · 자세히/간단히 · 빠른 길 물어보기
+  hj.mute = store.str('hj.mute', '') === '1'; /* (1210-456) 음소거도 기억: 앱을 다시 켜도 그대로 */
   hj.vVol = (v => v >= 0.05 && v <= 1 ? v : 1)(+store.str('hj.vvol', '1')); // (1210-354) 5~100%: 안내 중 스피커 버튼의 음량 막대와 같은 값
   // 보통 1.05 · 약간 빠르게 1.085 · 빠르게 1.12 (2026-12-10: 예전 '약간 빠르게' 1.12가 '빠르게', 그 사이에 새 단계 · 예전 '빠르게' 1.2 이상은 1.12로)
   hj.vRate = 1.05; // (1210-292) 설정에서 뺌: 늘 보통
@@ -12118,7 +12119,7 @@
     hjVolSend(); hjVolSegSync();
   }
   function hjMuteSet(on) {
-    hj.mute = !!on;
+    hj.mute = !!on; store.set('hj.mute', hj.mute ? '1' : '');
     if (hj.mute) { try { speechSynthesis.cancel(); } catch {} }
     if (knAp() && window.__hjApp.knMute) window.__hjApp.knMute(hj.mute);
     hjVolPaint(); hjPaint();
@@ -12188,6 +12189,7 @@
     } catch {}
   }
   hjVoPaint();
+  if (hj.mute && window.__hjApp && typeof window.__hjApp.knMute === 'function') window.__hjApp.knMute(true); /* (1210-456) 앱을 다시 켜면 카카오 목소리도 음소거 그대로 */
   if (window.__hjApp && typeof window.__hjApp.hjVol === 'function') hjVolSend(); // (앱 5.9) 카카오 목소리 크기
   if ($('#hjVoSeg')) $('#hjVoSeg').addEventListener('click', e => { const b = e.target.closest('[data-hjvo]'); if (b) hjVoSet(b.getAttribute('data-hjvo')); });
   if (hjVoOk()) {
@@ -18942,8 +18944,11 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     for (const b of $$('[data-blrf]')) {
       if (!b.offsetParent || hjCovers() && !hj.el.contains(b)) continue;
       const ps = blRf.get(b.dataset.blrf), x = ps && bRk.get(ps); if (x && x.st === 'done') { let c = 0; for (const [p, m] of x.m) if (!p.hid && !m.end && bEst(p).end) { m.end = true; c = 1; } if (c) { window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); continue; } } /* (1210-434) 늦게 받은 도착정보로 운행 종료가 된 경로도 뺌 */ if (!x || x.st !== 'done' || x.hold || Date.now() - x.at < 20000) continue;
-      const top = busSorted(ps, 'rec').slice(0, 3); if (top.some(p => p.steps.some(s => taOk(s) && (ta.arr.get(taSK(s)) || {}).err)) || !top.some(p => x.m.get(p) && taReady(p) && bEst(p).m - x.m.get(p).m >= 5)) continue;
-      const E = new Map(ps.map(p => [p, bEst(p)])), now = busRec(ps.filter(p => !p.hid), p => E.get(p)); if (top.some((p, i) => now[i] !== p)) bRkGo(ps, 1);
+      /* (1210-457) 지금 예상 시간으로 다시 셈: 빙구추천(맨 위)이 바뀌거나(점수 3점 넘게 나을 때만, 왔다 갔다 막기) 어느 카드든 예상이 정할 때보다 5분 넘게 달라졌으면 다시 정함. 도착정보를 못 받은(에러) 경로는 셈에서 뺌 */
+      const cur = busSorted(ps, 'rec'), ok = p => taReady(p) && !p.steps.some(s => taOk(s) && (ta.arr.get(taSK(s)) || {}).err), C = cur.filter(ok); if (!C.length) continue;
+      const E = new Map(C.map(p => [p, bEst(p)])), now = busRec(C, p => E.get(p)), sc = p => bScore(p, E.get(p).m);
+      const moved = C.some(p => x.m.get(p) && Math.abs(E.get(p).m - x.m.get(p).m) >= 5), flip = now[0] !== cur[0] && E.has(cur[0]) && (sc(now[0]) + 3 < sc(cur[0]) || E.get(cur[0]).end);
+      if (moved || flip) { const r = bRkGo(ps, 1); if (r && r.st === 'done') window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); }
     }
   }
   function bRkGo(ps, re, fs) { // re: 1 = 다시 · 1보다 크면 정한 지 그만큼(ms) 지났을 때만 다시 · fs: 도착정보·버스 시간을 모두 새로 받아서 (1210-428 ↻)
@@ -20666,7 +20671,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-455'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-457'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
