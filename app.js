@@ -12019,8 +12019,10 @@
     }
     if (x.k === 'ic' || x.k === 'toll') { mapOnIc(x.name, x.lat, x.lng); return; }
     if (x.k === 'rest' && (x.rest || x.kp)) { hjRestSheetX(x); return; } // (1210-320) 전국 휴게소
-    // 휴게소(또는 휴게소 충전소): 앱 지도의 휴게소 창이 있으면 그것 (메뉴·편의시설·충전기)
-    const want = x.k === 'rest' ? x.name : x.hw ? hjRestBase(x.name.replace(/\s*(전기차)?\s*충전소$/, '')) : '';
+    // 휴게소: 앱 지도의 휴게소 창이 있으면 그것 (메뉴·편의시설·충전기)
+    //   (1210-467) 충전소(휴게소 충전소도)는 늘 충전기 창: [경유지로] [목적지로]를 넣으려고
+    if (x.k === 'ev') { hjEvSheet(x); return; }
+    const want = x.k === 'rest' ? x.name : '';
     if (want) {
       let best = null, bd = 3;
       for (const o of mapRests()) { if (o.kind !== 'r' || o.base !== want && !want.startsWith(o.base) && !o.base.startsWith(want)) continue; const d = kmBetween(o.lat, o.lng, x.lat, x.lng); if (d < bd) { bd = d; best = o; } }
@@ -12051,9 +12053,16 @@
       const biz = [...new Set(sts.map(z => z.busiNm).filter(Boolean))].join(', ');
       el.innerHTML = `<div class="ms-head"><b>⚡ ${esc(x.name)}</b><button class="ms-x" title="닫기">✕</button></div><div class="rs-body"><div class="rs-sec">${s.hasData
         ? `사용 가능 <b>${s.free}</b> / ${s.all}대${s.broken ? ` · 고장·점검 ${s.broken}` : ''}${tiers ? `<div class="hj-evts">${tiers}</div>` : ''}` : '충전기 상태를 받는 중이에요 (잠시 뒤 다시 눌러 주세요)'}</div>`
-        + `<div class="rs-note">${hjDistTxt(Math.max(0, x.s - hj.s))} 앞 · ${hjEtaAt(x.s)} 도착 예상${x.city ? ` · 경로에서 ${hjOffTxt(x.off)}` : ''}${biz ? ' · ' + esc(biz) : ''}</div></div>`;
+        + `<div class="rs-note">${hjDistTxt(Math.max(0, x.s - hj.s))} 앞 · ${hjEtaAt(x.s)} 도착 예상${x.city ? ` · 경로에서 ${hjOffTxt(x.off)}` : ''}${biz ? ' · ' + esc(biz) : ''}</div>`
+        // (1210-467) 안내 중: 이 충전소를 경유지로 (바로 다음에 들름) · 목적지로
+        + (finite(+x.lat) && finite(+x.lng) && hj.r && !hj.arrived && !hj.safe ? `<div class="hj-evb"><button type="button" class="go" data-evgo="via">경유지로</button><button type="button" data-evgo="dest">목적지로</button></div>` : '') + '</div>';
     };
-    el.addEventListener('click', e => { if (e.target.closest('.ms-x')) mapSheetClose(); });
+    el.addEventListener('click', e => {
+      if (e.target.closest('.ms-x')) { mapSheetClose(); return; }
+      const g = e.target.closest('[data-evgo]'); if (!g) return;
+      const p = { q: x.name, lat: +x.lat, lng: +x.lng, addr: '' }; mapSheetClose();
+      if (g.dataset.evgo === 'via') hjViaSet(p); else hjNewDest(p);
+    });
     sheetHost().appendChild(el); mapSheet.el = el; mapSheet.list = []; histOverlay();
     paint(); if (x.city) evcFetch(x.st, { force: true }).then(() => { if (mapSheet.el === el) paint(); }).catch(() => {}); else evNeed(x.sts.map(s => s.z));
   }
@@ -18763,7 +18772,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   let xfT = null, xfP = null;
   function xfLoad() {
     if (xfT) return Promise.resolve(); if (xfP) return xfP;
-    xfP = fetch('xfer.txt?v=2613').then(r => { if (!r.ok) throw new Error('xfer'); return r.text(); }).then(t => {
+    xfP = fetch('xfer.txt?v=2614') /* (1210-468) 카카오 920줄 + 지하철종결자로 156곳 고침 */.then(r => { if (!r.ok) throw new Error('xfer'); return r.text(); }).then(t => {
       const M = new Map(); for (const l of t.trim().split('\n')) { const [L, n, T, L2, n2, d, kk] = l.trim().split('|'); if (!d) continue; const k = L + '|' + n + '|' + L2; if (!M.has(k)) M.set(k, []); M.get(k).push({ T, n2, d, k: kk === 'k' }); }
       xfT = M;
     }).catch(() => { xfP = null; });
@@ -20881,7 +20890,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-466'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-468'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
