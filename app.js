@@ -17876,7 +17876,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const now = Date.now(), at = [], pin = !np && pinOn(p); let t = now, est = false, got = 0, end = false, first = true;
     p.steps.forEach((s, j) => {
       if (s.t === 3 || !(s.t === 1 || s.t === 2)) { t += s.min * 60000; if (s.t !== 3) est = true; return; }
-      const run = pin && first, wa = run ? blPin.at + (t - now) : t; if (run) t = Math.max(now, blPin.at + (t - now) / 2); // (1210-431) [고정]: 첫 정류장·역까지 뛰어감(걷기의 절반), 고정을 누른 때부터 · wa = 걸어서 닿는 때
+      const run = pin && first, pa = run ? pinGet(p).at : 0, wa = run ? pa + (t - now) : t; if (run) t = Math.max(now, pa + (t - now) / 2); // (1210-431) [고정]: 첫 정류장·역까지 뛰어감(걷기의 절반), 고정을 누른 때부터 · wa = 걸어서 닿는 때
       const rec = ta.arr.get(taSK(s)), reach = t, iv = (rec && rec.iv) || s.iv || 0, w0 = p.steps[j - 1];
       const ok = s.t === 2 && !run ? reach + Math.max(1, w0 && w0.t === 3 ? w0.min * 0.1 : 0) * 60000 : reach - 20000; // (1210-430) 버스는 걷는 시간의 10%(적어도 1분) 여유가 있어야 탈 수 있는 차로 (닿자마자 떠나는 차를 믿고 1등이 되던 것)
       let dep = null, k = 'est';
@@ -18052,7 +18052,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       el.querySelectorAll('[data-tars]').forEach(b => { const s = p.steps[+b.dataset.tars.split(':')[1]]; if (s) b.classList.toggle('spin', taSpinK(taSK(s))); });
     });
     // (1210-402) 접힌 카드 맨 위 "(예상)"도 (다 계산된 카드만)
-    if (blPin) $$('.bl-card.pin[data-crk] .bl-pn').forEach(x => { const p = ta.routes.get(x.closest('.bl-card').dataset.crk), h = p && pinOn(p) ? pinHtml(p) : ''; if (h && x.innerHTML !== h) x.innerHTML = h; });
+    if (blPins.size) $$('.bl-card.pin[data-crk] .bl-pn').forEach(x => { const p = ta.routes.get(x.closest('.bl-card').dataset.crk), h = p && pinOn(p) ? pinHtml(p) : ''; if (h && x.innerHTML !== h) x.innerHTML = h; });
     $$('.bl-card[data-crk]:not(.op)').forEach(x => { const p = ta.routes.get(x.dataset.crk), w = x.querySelector('.bl-hd .r1 .ex'); if (!p || !w) return; exSet(w, taReady(p) ? taExTxt(p) : ''); barSync(x, p); });
   }
   // (1210-403) 접힌 카드: 목록 위 5개(펼친 카드 포함해 셈)는 화면 밖이어도 미리, 그 아래는 화면에 보일 때
@@ -18848,15 +18848,16 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const BL_SUB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 1.6c3.9 0 6.6 1 6.6 3.6v8.4c0 1.6-1.3 2.9-2.9 2.9H8.3c-1.6 0-2.9-1.3-2.9-2.9V5.2C5.4 2.6 8.1 1.6 12 1.6zM7.6 5.4v4.2h8.8V5.4zM8.9 11.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm6.2 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/><path d="M8.6 16.5 5.2 22.6M15.4 16.5l3.4 6.1M6.6 20.1h10.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' /* (1210-399) 지하철 = 앞모습 + 철길 */;
   const blI = t => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BL_E[t]}</svg>`;
   const blSvg = h => h.replace(/🚶|🕐|👁|🔀|↻/gu, blI).replace(/🚌|🚍/gu, BUS_SVG).replace(/🚇|🚆/gu, BL_SUB).replace(/<i>🚏<\/i>/gu, '').replace(/✈️/gu, '');
-  // (1210-431) 카드 [고정]: 한 번에 하나. 어느 정렬에서도 맨 위 · 뛰어가서(걷기의 절반) 탈 수 있는 첫 차로 계산 · 순서를 정하는 시간은 보통 걸음 그대로
-  //   blPin = { sig 경로, at 누른 때(이때 뛰기 시작한 것으로), tg 타려는 차 { t }, ms 놓침 } · 1시간 지나면 저절로 풀림
-  let blPin = null;
-  const pinOn = p => !!blPin && Date.now() - blPin.at < 36e5 && bnSig(p) === blPin.sig;
-  const pinTop = L => { const q = blPin && L.find(pinOn); return q && L[0] !== q ? [q, ...L.filter(p => p !== q)] : L; };
+  // (1210-431) 카드 [고정]: 어느 정렬에서도 맨 위 · 뛰어가서(걷기의 절반) 탈 수 있는 첫 차로 계산 · 순서를 정하는 시간은 보통 걸음 그대로
+  //   (1210-462) 여러 개 고정: blPins = 경로 sig → { at 누른 때(이때 뛰기 시작한 것으로), tg 타려는 차 { t }, ms 놓침 } · 1시간 지나면 저절로 풀림 · 고정한 것끼리는 지금 순서대로 맨 위에
+  const blPins = new Map();
+  const pinGet = p => { const P = blPins.size ? blPins.get(bnSig(p)) : null; if (P && Date.now() - P.at >= 36e5) { blPins.delete(bnSig(p)); return null; } return P || null; };
+  const pinOn = p => !!pinGet(p);
+  const pinTop = L => { if (!blPins.size) return L; const Q = L.filter(pinOn); return Q.length ? [...Q, ...L.filter(p => !Q.includes(p))] : L; };
   const PIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.500 3.500h7l-1 6.200 3.800 3.600v2H5.700v-2l3.800-3.600z" fill="currentColor"/><path d="M12 15.500v5.500"/></svg>';
   // 고정한 카드 한 줄: "16번 16분 뒤 · 걸어가면 18분 → 2분 빨리 가야 해요"
   function pinHtml(p) {
-    const j = p.steps.findIndex(s => s.t === 1 || s.t === 2), s = p.steps[j], P = blPin; if (!s || !taOk(s)) return '';
+    const j = p.steps.findIndex(s => s.t === 1 || s.t === 2), s = p.steps[j], P = pinGet(p); if (!s || !taOk(s) || !P) return '';
     const rec = ta.arr.get(taSK(s)), now = Date.now(), v = s.t === 2 ? '버스' : '열차'; if (!rec) return '도착정보 받는 중…'; if (rec.err) return '도착정보를 받지 못했어요'; if (taEnd(rec)) return '운행이 끝났어요';
     const a = taEta(p).at[j], L = taList(rec), c = a.k === 'est' ? null : L.find(x => x.t === a.dep), g = Math.min(5, ((rec.iv || s.iv || 10) / 2)) * 60000;
     if (P.tg && (!c || c.t > P.tg.t + g) && (now > P.tg.t - 90000 || L.some(x => (!c || x.t < c.t) && x.t < P.tg.t + g && x.t > P.tg.t - g * 2))) { P.ms = 1; P.tg = null; } // 타려던 차가 지나갔거나 뛰어도 못 타게 됨
@@ -18866,12 +18867,12 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     return `<b>${esc(/\d$/.test(no) ? no + '번' : no)} ${d ? d + '분 뒤' : '곧 도착'}</b>${w ? ` · 걸어가면 ${w}분${x > 0 ? ` → <b class="h">${x}분 빨리 가야 해요</b>` : x < 0 ? ` → ${-x}분 남아요` : ' → 딱 맞아요'}` : ''}${ms}`;
   }
   function blCards(v, dest, o) { // o: 오더 화면 { k 구간, cap 처음 보일 개수(0 = 전부), ra [경로 다시 찾기] 속성 }
-    const rk0 = bRkGo(v.paths), ps = pinTop(busSorted(v.paths, v.so)), pn = pinOn(ps[0]) ? 1 : 0, rec = rk0.st === 'wait' ? null : busSorted(v.paths, 'rec')[0], G = window.BusNav && BusNav.stat(), tag = bTags(v.paths, ps, rec);
-    if (!v.op || v.opA) { v.op = new Set([v.paths.indexOf(ps[0])]); v.opA = true; } // opA: 저절로 펼친 맨 위 카드 (걷기 시간을 고쳐 순서가 바뀌면 새 맨 위 카드로). 손으로 펼치거나 접으면 그대로
+    const rk0 = bRkGo(v.paths), ps = pinTop(busSorted(v.paths, v.so)), pn = blPins.size ? ps.findIndex(p => !pinOn(p)) < 0 ? ps.length : ps.findIndex(p => !pinOn(p)) : 0, rec = rk0.st === 'wait' ? null : busSorted(v.paths, 'rec')[0], G = window.BusNav && BusNav.stat(), tag = bTags(v.paths, ps, rec);
+    if (!v.op) v.op = new Set(); // (1210-462) 저절로 펼치지 않음 · 펼친 카드는 하나만 (손으로 펼친 것)
     const sort = ps.length > 1 ? `<span class="bl-so">${BUS_SORTS.map(([s, l]) => `<button type="button" class="${v.so === s ? 'on' : ''}" data-${o ? `bk="${esc(o.k)}" data-bsort` : 'ksort'}="${s}">${l}</button>`).join('')}</span>` : '', ra = o ? o.ra : 'data-pcb="kre"';
     const sh = o && o.cap ? ps.filter((p, n) => n < o.cap || G && !G.fin && G.sig === bnSig(p)) : ps; // 안내 중인 경로는 늘 보이게
     return `<div class="bl-l0"><span class="c">${rk0.st === 'wait' ? '고르는 중…' : `경로 ${ps.length}개`}</span>${sort}${ps.some(p => p.steps.some(taOk)) ? `<button type="button" class="bl-rr${rk0.st === 'wait' ? ' spin' : ''}" data-blrf="${blRfId(v.paths)}" aria-label="지금 도착정보로 빙구추천 다시 고르기">${blI('↻')}</button>` : ''}</div>` + sh.map(p => { const n = ps.indexOf(p);
-      const i = v.paths.indexOf(p), op = v.op.has(i), on = p.steps.some(taOk), rk = on ? taRk(p) : '', e = on ? taEta(p) : null, go = G && !G.fin && G.sig === bnSig(p), st = p.steps.find(s => s.t !== 3), pin = pn && !n;
+      const i = v.paths.indexOf(p), op = v.op.has(i), on = p.steps.some(taOk), rk = on ? taRk(p) : '', e = on ? taEta(p) : null, go = G && !G.fin && G.sig === bnSig(p), st = p.steps.find(s => s.t !== 3), pin = n < pn;
       if (on) taKick(); // (1210-402) 접힌 카드도
       return `<section class="bl-card${op ? ' op' : ''}${go ? ' go' : ''}${pin ? ' pin' : ''}" data-bi="${i}"${on ? ` data-crk="${rk}"` : ''}${o ? ` data-bk="${esc(o.k)}"` : ''}><button type="button" class="bl-hd" data-bl="open" data-i="${i}" aria-expanded="${op}">${tag.get(p) || go ? `<span class="r0">${tag.get(p) || ''}${go ? '<em class="g">안내 중</em>' : ''}</span>` : ''}<span class="r1"><i class="no">${pin ? PIN_SVG : n + 1 - pn}</i><span class="tm"><b class="ex${on && taReady(p) && /시간/.test(taExTxt(p, e)) ? ' lg' : ''}">${on && taReady(p) ? taExTxt(p, e) : ''}</b><b class="mn">${fmtMin(p.min)}</b></span><span class="hbs">${st && taOk(st) ? `<span class="pnb" role="button" data-bl="pin" data-i="${i}" aria-pressed="${!!pin}" aria-label="${pin ? '고정 풀기' : '맨 위에 고정'}">고정</span>` : ''}<span class="cvw"><small class="o">펼치기</small><small class="c">접기</small><svg class="cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9.500 6 6 6-6"/></svg></span></span></span>${pin ? `<span class="bl-pn">${pinHtml(p)}</span>` : ''}`
         + `<span class="r2">${p.tr ? `환승 ${p.tr}번` : '환승 없음'}${p.pay ? ` · ${p.pay.toLocaleString()}원` : ''}${p.walk ? ` · 도보 ${p.walk}분` : ''}${p.far ? ' · 시외' : ''}</span>${blSvg(barHtml(p.steps))}`
@@ -18884,8 +18885,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // 카드 버튼. 다시 그려야 하면 true
   function blAct(k, v, i, a, b) {
     const p = v.paths[i]; if (!p) return false;
-    if (k === 'open') { v.opA = false; bRkHold(v.paths); if (v.op.has(i)) v.op.delete(i); else { v.op.add(i); v.sel = i; } return true; }
-    if (k === 'pin') { if (pinOn(p)) blPin = null; else { blPin = { sig: bnSig(p), at: Date.now(), tg: null, ms: 0 }; v.sel = i; setTimeout(() => { const x = $$('.bl-card.pin').find(c => c.offsetParent); if (x) x.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 120); } v.opA = false; return true; }
+    if (k === 'open') { v.opA = false; bRkHold(v.paths); if (v.op.has(i)) v.op.delete(i); else { v.op = new Set([i]); v.sel = i; setTimeout(() => { const c = $$('.bl-card.op').find(x => x.offsetParent), h = c && c.querySelector('.bl-hd'); if (h && h.getBoundingClientRect().top < 0) h.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 120); } return true; } // (1210-462) 다른 카드를 펼치면 먼저 펼친 카드는 접힘 · 위 카드가 접혀 펼친 카드가 화면 위로 밀려나면 보이게
+    if (k === 'pin') { if (pinOn(p)) blPins.delete(bnSig(p)); else { blPins.set(bnSig(p), { at: Date.now(), tg: null, ms: 0 }); v.sel = i; setTimeout(() => { const x = $$('.bl-card.pin').find(c => c.offsetParent); if (x) x.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 120); } v.opA = false; return true; }
     if (!window.BusNav) return false;
     if (k === 'go') { v.sel = i; bnFixGo(p).then(() => { try { wkDo([p], a, b); } catch {} BusNav.start(p, a, b); }); } else if (k === 'show') BusNav.show(); else if (k === 'end') { BusNav.end(); return true; }
     return false;
