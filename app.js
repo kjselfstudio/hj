@@ -18736,8 +18736,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   let xfT = null, xfP = null;
   function xfLoad() {
     if (xfT) return Promise.resolve(); if (xfP) return xfP;
-    xfP = fetch('xfer.txt?v=2612').then(r => { if (!r.ok) throw new Error('xfer'); return r.text(); }).then(t => {
-      const M = new Map(); for (const l of t.trim().split('\n')) { const [L, n, T, L2, n2, d] = l.trim().split('|'); if (!d) continue; const k = L + '|' + n + '|' + L2; if (!M.has(k)) M.set(k, []); M.get(k).push({ T, n2, d }); }
+    xfP = fetch('xfer.txt?v=2613').then(r => { if (!r.ok) throw new Error('xfer'); return r.text(); }).then(t => {
+      const M = new Map(); for (const l of t.trim().split('\n')) { const [L, n, T, L2, n2, d, kk] = l.trim().split('|'); if (!d) continue; const k = L + '|' + n + '|' + L2; if (!M.has(k)) M.set(k, []); M.get(k).push({ T, n2, d, k: kk === 'k' }); }
       xfT = M;
     }).catch(() => { xfP = null; });
     return xfP;
@@ -18745,6 +18745,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const xfA = n => SX_AL[n] || n;
   function xfFind(s, n) { // s: 내리는 지하철 구간 · n: 바로 갈아탈 지하철 구간
     const L = sxL(s.lanes[0]), st = xfA(sxN(s.to)), L2 = sxL(n.lanes[0]); let A = xfT.get(L + '|' + st + '|' + L2); if (!A) return '';
+    { const K = A.filter(x => x.k); if (K.length) A = K; } // (1210-462) 끝에 '|k' = 카카오지하철에서 읽은 줄(T = 그 방향 다음 역) · 있으면 국토교통부 줄보다 먼저 (수인분당 등 옛 종착역으로 적힌 곳이 달랐음)
     const nx = xfA(sxN(n.nx || (n.ps || [])[1] || '')), B = A.filter(x => !x.n2 || !nx || x.n2 === nx); if (B.length) A = B;
     const R = sxT && sxRec(L, s.to), ps = s.ps || [], pv = xfA(sxN(ps.length > 1 ? ps[ps.length - 2] : s.from)), fr = R && pv && sxFrom(R, pv);
     if (fr) { /* 1: 가는 쪽 종착역 · -1: 온 쪽 종착역 · 0: 종착역 빈칸·모름 (자료에 빈칸인 줄이 있음 → 온 쪽 줄을 빼고 남은 것) */ const side = x => x.T === st ? 1 : !x.T ? 0 : (k => !k ? 0 : k !== fr ? 1 : -1)(sxFrom(R, x.T)), C = A.filter(x => side(x) > 0); if (C.length) A = C; else { const Z = A.filter(x => side(x) === 0); if (Z.length && Z.length < A.length) A = Z; } }
