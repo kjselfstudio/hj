@@ -9107,7 +9107,7 @@
   }
   let bnTsAt = 0, bnTsK = -1; // 설정의 시험 경로를 누른 때와 번호: 이때 한 번은 조회하지 않고 넣어 둔 경로를 보여 줌
   const abOf = new WeakMap(); // 경로 목록 → [출발, 도착] (1210-429 실시간 추가)
-  async function ordBus(a, b, fresh) { const r = await ordBus0(a, b, fresh); if (r && r.paths) try { abOf.set(r.paths, [a, b]); const w = wkDo(r.paths, a, b); if (w) { wkP.set(r.paths, w); w.then(() => wkP.delete(r.paths)); } } catch {} if (r && r.paths) try { const x = bRkGo(r.paths); if (x && x.st === 'wait' && x.pr) await Promise.race([x.pr, kpWait(6000)]); } catch {} return r; } // (1210-425) 걷기 시간은 티맵으로 · (1210-460) '찾는 중'인 채로 도착정보로 순서까지 정한 뒤 한 번에 보여 줌
+  async function ordBus(a, b, fresh) { const r = await ordBus0(a, b, fresh); if (r && r.paths) try { abOf.set(r.paths, [a, b]); const w = wkDo(r.paths, a, b); if (w) { wkP.set(r.paths, w); w.then(() => wkP.delete(r.paths)); } } catch {} if (r && r.paths) try { await xfFill(r.paths); } catch {} if (r && r.paths) try { const x = bRkGo(r.paths); if (x && x.st === 'wait' && x.pr) await Promise.race([x.pr, kpWait(6000)]); } catch {} return r; } // (1210-425) 걷기 시간은 티맵으로 · (1210-460) '찾는 중'인 채로 도착정보로 순서까지 정한 뒤 한 번에 보여 줌
   // ---------- (1210-425) 대중교통 경로의 걷기 시간·거리 = 티맵 (ODsay가 주는 걷기는 직선거리라 짧게 나옴: 698m 10분 → 실제 941m 13분) ----------
   //   카드는 ODsay 값으로 바로 보여 주고, 티맵을 받으면 걷는 구간(min·m)과 경로의 전체 시간(min)·도보(walk)를 고친 뒤 'hjwalk' 소식 → 화면이 다시 그림
   //   티맵 도보는 하루 1,000번이라 추천 길 하나만 · 같은 구간은 저장해 두고 다시 안 물어봄 · 여기서는 하루 500번까지. 못 받으면 ODsay 값 그대로
@@ -18731,6 +18731,32 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const sxN = v => String(v || '').replace(/\(.*?\)/g, '').replace(/역$/, '').replace(/[\s.·]/g, '');
   const sxL = v => String(v || '').replace(/\(.*?\)/g, '').replace(/[\s.·\-]/g, '').replace(/^수도권/, '').replace(/급행$/, '').replace(/(경전철|도시철도|라인)$/, '').replace(/([^0-9호])선$/, '$1');
   const SX_AL = { 당고개: '불암산', 뚝섬유원지: '자양', 지제: '평택지제', 서구청: '서해구청', 운동장송담대: '용인중앙시장' }; // 바뀐 역 이름 (예전 → 지금)
+  // ---------- (1210-461) 빠른 환승 = xfer.txt (국토교통부 '철도역 빠른 환승 정보' 2026-11-13, 공공데이터포털 CSV를 줄인 것) ----------
+  //   한 줄: 노선|역|타고 온 열차 종착역|갈아탈 노선|갈아탄 뒤 다음 역|칸-문. ODsay가 빠른 환승(door)을 안 준 곳(카카오 길 포함)에만 넣음
+  //   가는 방향은 subdoor.txt의 이웃 역으로: 종착역이 온 쪽의 반대편에 있는 줄 · 갈아탄 뒤 다음 역(nx)까지 맞춤. 그래도 칸이 둘 이상이면 비워 둠
+  let xfT = null, xfP = null;
+  function xfLoad() {
+    if (xfT) return Promise.resolve(); if (xfP) return xfP;
+    xfP = fetch('xfer.txt?v=2612').then(r => { if (!r.ok) throw new Error('xfer'); return r.text(); }).then(t => {
+      const M = new Map(); for (const l of t.trim().split('\n')) { const [L, n, T, L2, n2, d] = l.trim().split('|'); if (!d) continue; const k = L + '|' + n + '|' + L2; if (!M.has(k)) M.set(k, []); M.get(k).push({ T, n2, d }); }
+      xfT = M;
+    }).catch(() => { xfP = null; });
+    return xfP;
+  }
+  const xfA = n => SX_AL[n] || n;
+  function xfFind(s, n) { // s: 내리는 지하철 구간 · n: 바로 갈아탈 지하철 구간
+    const L = sxL(s.lanes[0]), st = xfA(sxN(s.to)), L2 = sxL(n.lanes[0]); let A = xfT.get(L + '|' + st + '|' + L2); if (!A) return '';
+    const nx = xfA(sxN(n.nx || (n.ps || [])[1] || '')), B = A.filter(x => !x.n2 || !nx || x.n2 === nx); if (B.length) A = B;
+    const R = sxT && sxRec(L, s.to), ps = s.ps || [], pv = xfA(sxN(ps.length > 1 ? ps[ps.length - 2] : s.from)), fr = R && pv && sxFrom(R, pv);
+    if (fr) { /* 1: 가는 쪽 종착역 · -1: 온 쪽 종착역 · 0: 종착역 빈칸·모름 (자료에 빈칸인 줄이 있음 → 온 쪽 줄을 빼고 남은 것) */ const side = x => x.T === st ? 1 : !x.T ? 0 : (k => !k ? 0 : k !== fr ? 1 : -1)(sxFrom(R, x.T)), C = A.filter(x => side(x) > 0); if (C.length) A = C; else { const Z = A.filter(x => side(x) === 0); if (Z.length && Z.length < A.length) A = Z; } }
+    const D = [...new Set(A.map(x => x.d))]; return D.length === 1 ? D[0] : '';
+  }
+  async function xfFill(P) {
+    const need = []; for (const p of P || []) p.steps.forEach((s, j) => { if (s.t !== 1 || s.door || !s.lanes || !s.lanes.length) return; const n = p.steps.slice(j + 1).find(x => x.t !== 3); if (n && n.t === 1 && n.lanes && n.lanes.length && xfA(sxN(n.from)) === xfA(sxN(s.to))) need.push([s, n]); });
+    if (!need.length) return;
+    await Promise.race([Promise.all([xfLoad(), sxLoad()]), new Promise(r => setTimeout(r, 3000))]); if (!xfT) return;
+    for (const [s, n] of need) try { const d = xfFind(s, n); if (d) { s.door = d; s.xfd = 1; } } catch {}
+  }
   function sxLoad() {
     if (sxT || sxP || Date.now() - sxErr < 60000) return sxP || Promise.resolve();
     sxP = fetch('subdoor.txt?v=2612').then(r => { if (!r.ok) throw new Error('subdoor'); return r.text(); }).then(t => {
@@ -20801,7 +20827,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-460'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-461'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
