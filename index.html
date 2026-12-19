@@ -3398,6 +3398,11 @@
   .rt-go2:active { filter: brightness(.88); }
   .rt-go2 svg { flex: none; }
   .rs-go .rt-go2, .rs-go > button.ord-a.hj { flex: 1; width: 100%; height: 44px; font-size: 15px; }
+  /* (1210-475) [자동차][대중교통][도보]: 정류장 카드(로드뷰까지 한 줄 네 칸, 그림 위 · 글자 아래) · 로또 판매점 / 충전소 · 휴게소 · 축제는 [자동차] 하나 */
+  .rt-go2.m-bus { background: #15803d; } .rt-go2.m-walk { background: #56616f; }
+  .rs-go .rt-go2[class*="m-"] { width: auto; min-width: 0; padding: 0 6px; white-space: nowrap; } .rs-go .rt-go2.m-bus { flex-grow: 1.25; }
+  .tp-acts > .rt-go2[class*="m-"] { flex-direction: column; gap: 1px; height: 50px; min-width: 0; padding: 0 2px; font-size: 13.5px; line-height: 1.2; white-space: nowrap; }
+  .tp-acts > .rt-go2[class*="m-"] ~ .btn { height: 50px; padding: 0 2px; white-space: nowrap; }
   /* 대중교통 · 오더 걷는 구간 [도보 바로안내] */
   .wkbs .wkgo { font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; color: #fff; background: #ff6a00; border-color: #ff6a00; }
   .tp-row { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
@@ -4514,8 +4519,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-474" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-475" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-474" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-475" charset="utf-8" defer></script>
 </body>
 </html>

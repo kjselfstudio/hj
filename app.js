@@ -6245,14 +6245,14 @@
     if (!c) { MapView.search({ ...p, lat: +p.lat, lng: +p.lng }); try { c = await vcWait(card, 9000, 200); } catch { if (!carP) return `${p.q} 장소 카드를 못 열었어요`; } }
     if (how === 'bus') {
       const b = (card() || c).querySelector('[data-pcb=bus]');
-      if (!b) { flash('.ord-a.pub'); return `${p.q} 대중교통 버튼을 눌러 주세요`; }
+      if (!b) { flash('.ord-a.pub, .pc-go [data-m=bus]'); return `${p.q} 대중교통 버튼을 눌러 주세요`; }
       b.click();
       try { await vcWait(() => { const e = card(); return e && !/대중교통 찾는 중/.test(e.textContent) && e.querySelector('.kb, .ln.err, .ln') && !e.querySelector('[data-pcb=bus]') ? e : null; }, 15000, 300); } catch {}
       const e = card(), t = e ? e.textContent : '';
       return /걸어갈 만큼/.test(t) ? `${p.q}는 걸어갈 만큼 가까워요` : e && e.querySelector('.kb') ? `${p.q}까지 대중교통 경로예요` : `${p.q} 대중교통을 못 찾았어요`;
     }
-    if (how === 'walk') { flash('.pc-go .ord-a.wk, .pc-go .sb-w a'); return `${p.q} 찾았어요. 도보 버튼을 눌러 주세요`; }
-    flash(hjw ? '.pc-go .ord-a.hj' : '.pc-go .ord-a:not(.wk):not(.pub)');
+    if (how === 'walk') { flash('.pc-go .ord-a.wk, .pc-go .sb-w a, .pc-go [data-m=walk]'); return `${p.q} 찾았어요. 도보 버튼을 눌러 주세요`; }
+    flash(hjw ? '.pc-go .ord-a.hj' : '.pc-go .ord-a:not(.wk):not(.pub), .pc-go [data-m=car]');
     // 🚗 / ⏱ 남은 시간: "엠플러스광주까지 차로 약 3시간 10분, 285킬로예요. 오후 4시 20분쯤 도착해요"
     let r; try { r = await carP; } catch (e) { return `${p.q}까지 시간을 계산하지 못했어요. ${(e && e.message) || ''}`.trim(); }
     const at = new Date(Date.now() + r.min * 60000), now = new Date();
@@ -9638,14 +9638,23 @@
   // 목적지만 주는 길찾기 [카카오][네이버][티맵]: 충전소·휴게소 창 (출발 = 지금 내 위치. 카카오·네이버는 앱이 내 위치에서 출발,
   //   티맵은 지도가 아는 내 위치가 있으면 그 자리를 출발로). ⚙ '🧭 길찾기 버튼'에서 켜 둔 자동차 앱만 (다 꺼 두었으면 셋 다)
   //   (2026-12-10) [경로 안내] 하나 → 지도 길찾기 화면 (빙구네비 안내 중이면 [빙구네비]: 그곳으로 안내를 바로 바꿈)
-  function destLinksHtml(b) {
-    return `<div class="ord-as rs-go">${hjGuidingNow() ? hjBtn(b) : rtGoBtn(b)}</div>`;
+  function destLinksHtml(b, ms) {
+    return `<div class="ord-as rs-go">${hjGuidingNow() ? hjBtn(b) : rtGoMs(b, ms || ['car'])}</div>`;
   }
   // [경로 안내] 버튼: 누르면 내 위치 → b 길찾기 화면 (지도 탭 카카오 지도). walk: 5km 안이면 [도보] 탭으로 (🚏 정류장)
   const RT_GO_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 21.2 12 12 21.2 2.8 12z"/><path d="M9.5 15v-3.2h5"/><path d="m12.6 9.2 2.4 2.6-2.4 2.6"/></svg>';
   //   from(a): 오더 구간처럼 출발지가 정해져 있으면 그 자리에서 (없으면 내 위치)
   const rtGoBtn = (b, walk, a) => b && isFinite(+b.lat) && isFinite(+b.lng) ? `<button type="button" class="rt-go2" data-rtgo2 data-q="${esc(ordShort(b.q || '') || '목적지')}" data-lat="${+b.lat}" data-lng="${+b.lng}"${walk ? ' data-walk' : ''}${a && isFinite(+a.lat) && isFinite(+a.lng) ? ` data-fq="${esc(ordShort(a.q || '') || '출발지')}" data-fla="${+a.lat}" data-flo="${+a.lng}"` : ''}>${RT_GO_SVG}<span>경로 안내</span></button>` : '';
   // 🧭 빙구네비가 경로 안내 중(목적지·경로를 고르는 중 포함)인가
+  // (1210-475) 길찾기 단추를 탈것별로: 셋(장소 · 정류장 · 로또 판매점) / 자동차 하나(충전소 · 휴게소 · 축제). 누른 것만 바로 찾으니 인트로도 한 번
+  const RT_MI = (p => ({
+    car: p + '<path d="M5 17H3.6a.6.6 0 0 1-.6-.6V13l2.1-5.1A1.5 1.5 0 0 1 6.5 7h11a1.5 1.5 0 0 1 1.4.9L21 13v3.4a.6.6 0 0 1-.6.6H19"/><path d="M3 13h18M9 17h6"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
+    bus: p + '<rect x="5" y="3" width="14" height="15" rx="2.5"/><path d="M5 7h14M5 12h14M7.5 18v2.5M16.5 18v2.5"/><circle cx="8.5" cy="15" r=".8" fill="currentColor"/><circle cx="15.5" cy="15" r=".8" fill="currentColor"/></svg>',
+    walk: p + '<circle cx="13.5" cy="4.5" r="2"/><path d="M13 8.5 10.5 10l-2 3.5M13 8.5l1.6 3.4 3 1.4M13 8.5l-1.6 6L9 21M11.4 14.5l3.3 2.4.8 4.1"/></svg>',
+  }))('<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">');
+  const RT_MN = { car: '자동차', bus: '대중교통', walk: '도보' };
+  const rtGoMs = (b, ms) => b && isFinite(+b.lat) && isFinite(+b.lng) ? ms.map(m => `<button type="button" class="rt-go2 m-${m}" data-rtgo2="${m}" data-q="${esc(ordShort(b.q || '') || '목적지')}" data-lat="${+b.lat}" data-lng="${+b.lng}">${RT_MI[m]}<span>${RT_MN[m]}</span></button>`).join('') : '';
+  const RT_M3 = ['car', 'bus', 'walk'];
   const hjGuidingNow = () => { try { return !!(hj.on && (hj.r || hj.dest || hj.picking)); } catch { return false; } }; // 앱 시작 중(hj 만들기 전)에 그려도 괜찮게
   // 지금 내 위치: 지도가 아는 곳(옛 자리면 안 줌) → 없으면 네비가 받은 곳 (1분 안)
   function rtMyPos() {
@@ -9720,8 +9729,8 @@
     const b = { q: t.dataset.q, lat: +t.dataset.lat, lng: +t.dataset.lng };
     // 🧾 오더 자동차 구간: 그 구간의 출발지 → 도착지 [자동차]
     if (t.dataset.fla && isFinite(+t.dataset.fla) && isFinite(+t.dataset.flo)) { rtGoMap({ q: t.dataset.fq, lat: +t.dataset.fla, lng: +t.dataset.flo }, b, 'car'); return; }
-    // (2026-12-10) 🚏 정류장(data-walk): 5km 이내 [도보] · 넘으면 [자동차] / ⚡ 충전소 · 🛣 휴게소: 늘 [자동차]
-    const wk = t.dataset.walk != null, go = me => rtGoMap({ q: '내 위치', lat: me.lat, lng: me.lng, me: true }, b, wk && kmBetween(me.lat, me.lng, b.lat, b.lng) <= 5 ? 'walk' : 'car');
+    // (2026-12-10) ⚡ 충전소 · 🛣 휴게소: 늘 [자동차] · (1210-475) 장소 · 정류장 · 판매점은 누른 단추대로
+    const mo = t.dataset.rtgo2 || 'car', go = me => rtGoMap({ q: '내 위치', lat: me.lat, lng: me.lng, me: true }, b, mo);
     rtMeGo(go);
   }, true);
   // (1210-383) 내 위치에서 떠나는 길찾기: 위치를 새로 받는 동안(보통 1~2초) 알려 주고, 그 사이 다른 것을 누르면 앞의 것은 버림
@@ -19221,9 +19230,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       html: () => {
         const nx = v.routes && (v.routes.find(r => r.nx) || {}).nx;
         let h = `<div class="tp-sub">${stop.no ? `정류장 번호 <b>${esc(stop.no)}</b> · ` : ''}${stop.m != null ? stDist(stop.m) : ''}${nx ? ` · 다음 정류장 <b>${esc(nx)}</b>` : ''}</div>`;
-        // (2026-12-10) [경로 안내] (5km 안이면 도보 탭) · 빙구네비 안내 중이면 [빙구네비]
+        // (1210-475) [자동차][대중교통][도보] · 빙구네비 안내 중이면 [빙구네비]
         const sp = { q: stop.name, lat: stop.lat, lng: stop.lng };
-        h += `<div class="tp-acts">${hjGuidingNow() ? hjBtn(sp) : rtGoBtn(sp, true)}<button type="button" class="btn small" data-tprv>👁 로드뷰</button></div>`;
+        h += `<div class="tp-acts">${hjGuidingNow() ? hjBtn(sp) : rtGoMs(sp, RT_M3)}<button type="button" class="btn small" data-tprv>👁 로드뷰</button></div>`;
         if (!v.routes) return h + (v.err ? `<div class="tp-none">⚠ ${esc(v.err)}</div>` : '<div class="tp-none">도착 정보 받는 중…</div>');
         if (!v.routes.length) return h + '<div class="tp-none">지금 이 정류장으로 오는 버스 정보가 없어요</div>' + tpAge(v.got);
         h += v.routes.map((r, i) => {
@@ -21165,7 +21174,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-474'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-475'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -25180,7 +25189,7 @@ function oaPaint() {
     dtShow('lo', x.n);
     const b = { q: x.n, lat: x.lat, lng: x.lng };
     $('#dtBody').innerHTML = dtTop('', x.n, [`<span class="dt-rk">${esc(nm)} ${now ? `제${e}회 1등 판매점` : `1등 ${x.c}번`}</span>`, now ? esc([Object.entries(x.ams).map(([t, n]) => t + (x.q > 1 ? ' ' + n : '')).join(' · '), x.shut ? '지금은 문 닫음' : ''].filter(Boolean).join(' · ')) : `최근 제${x.e}회`, now && x.tot ? `역대 1등 ${x.tot}번` : '', x.km != null ? `내 위치에서 ${loKm(x.km).replace(/<\/?em>/g, '')}` : ''])
-      + dtSec('주소', esc(x.a)) + (isFinite(x.lat) && x.lat > 30 ? destLinksHtml(b) : '');
+      + dtSec('주소', esc(x.a)) + (isFinite(x.lat) && x.lat > 30 ? destLinksHtml(b, RT_M3) : '');
   }
   function loPaint() {
     if (etcView !== 'lo') return;

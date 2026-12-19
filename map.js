@@ -592,8 +592,9 @@
   .pc-go .pc-rt svg { width: 22px; height: 22px; flex: none; }
   .pc-go .pc-rt:active, .pc-go > button.ord-a.hj:active { filter: brightness(.88); }
   .pc-go > button.ord-a.hj { display: block; width: 100%; height: 46px; margin: 2px 0 0; border-radius: 12px; font-size: 16px; font-weight: 900; }
-  .pc-go .pc-gorow.two { display: flex; gap: 8px; } .pc-go .pc-gorow.two .pc-rt { flex: 1 1 55%; }
-  .pc-go .pc-gorow > button.ord-a.kv { flex: 1 1 45%; height: 46px; margin: 2px 0 0; border-radius: 12px; border: 0; font-size: 15px; font-weight: 900; }
+  .pc-go .pc-gorow.m3 { display: flex; gap: 6px; } .pc-go .pc-gorow.m3 .pc-rt { flex: 1 1 0; min-width: 0; padding: 0 4px; gap: 5px; font-size: 15.5px; white-space: nowrap; } .pc-go .pc-gorow.m3 .m-bus { flex-grow: 1.25; }
+  .pc-go .pc-rt.m-bus { background: #15803d; } .pc-go .pc-rt.m-walk { background: #56616f; } /* (1210-475) */
+
   .pc-go > button.ord-a.kv { height: 46px; margin: 2px 0 0; border-radius: 12px; font-size: 15px; font-weight: 900; }
   .pc-go .pc-gh { font-size: 11.5px; font-weight: 800; letter-spacing: .2px; color: var(--mv-muted, #6b7280); }
   .mv-kk .kk-pc .pc-go .pc-gh { color: #5b6b7f; }
@@ -3721,10 +3722,9 @@
       const s = C.s, L = window.SUBWAY_DATA.L;
       head = `<b>🚇 ${escH(p.q)}</b><div class="sb-ln">${s.k.map(k => `<i style="background:${L[k][1]};color:${subInk(L[k][1])}">${escH(L[k][0])}</i>`).join('')}</div>`;
     } else head = `<b>${p.wc ? '🚻' : p.pm ? '💊' : '📍'} ${escH(p.q)}</b>`;
-    // 아래 색 띠 (2026-12-10): [경로 안내] 하나 → 길찾기 화면(자동차 · 대중교통 · 도보). 빙구네비 안내 중이면 [빙구네비](그곳으로 바로 안내)
-    //   (1210-266) 빙구네비 앱 1.5부터는 [경로 안내] 옆에 [카카오 실시간] (카카오내비 화면으로 바로)
-    const kv = nk && nk.kvBtn ? nk.kvBtn(p) : '';
-    const go = nk && nk.guiding && nk.guiding() && nk.hjBtn ? nk.hjBtn(p) : `<div class="pc-gorow${kv ? ' two' : ''}"><button type="button" class="pc-rt" data-pcb="route">${RT_GO_IC}<span>경로 안내</span></button>${kv}</div>`;
+    // 아래 색 띠 (1210-475): [자동차][대중교통][도보] → 누른 탭으로 길찾기 화면 (전에는 [경로 안내] 하나라 자동차 인트로를 본 뒤 다시 골라야 했음).
+    //   빙구네비 안내 중이면 [빙구네비](그곳으로 바로 안내). [카카오 실시간]은 카드에서 뺌 (길찾기 화면 자동차 칸에 있음)
+    const go = nk && nk.guiding && nk.guiding() && nk.hjBtn ? nk.hjBtn(p) : `<div class="pc-gorow m3">${[['car', '자동차'], ['bus', '대중교통'], ['walk', '도보']].map(([m, t]) => `<button type="button" class="pc-rt m-${m}" data-pcb="route" data-m="${m}">${RT_IC[m]}<span>${t}</span></button>`).join('')}</div>`;
     // (1210-305) [카카오앱][네이버앱]은 제목 줄 오른쪽에 (✕ 바로 왼쪽 · 긴 이름은 두 줄까지 줄임) → 아래 버튼 줄이 넘쳐 둘째 줄로 떨어지지 않게
     const ap = nk && nk.plcApps ? nk.plcApps(p) : '';
     if (ap) head = head.replace(/^<b>[\s\S]*?<\/b>/, m => `<div class="pc-hd">${m}<span class="pc-ap">${ap}</span></div>`);
@@ -3747,7 +3747,7 @@
     const s = e.target.closest('[data-ksort],[data-kmore]');
     if (s) { if (C.bus && C.bus.st === 'ok') { if (s.dataset.ksort) { C.bus.so = kk.so = s.dataset.ksort; navKit.busRe(C.bus.paths); } else C.bus.open = !C.bus.open; cPaint(C); } return true; }
     const b = e.target.closest('[data-pcb]'); if (!b) return false;
-    const k = b.dataset.pcb;
+    const k = b.dataset.pcb, b0 = b;
     if (k === 'x') { if (C === kkC && kkC.ext && kkC.ext === kkC.n && ctx.onExtClose) ctx.onExtClose(); else cHide(C); } // 다른 화면에서 연 카드면 그 화면으로
     else if (k === 'bldt' && C.pl) { C.pl.bo = !C.pl.bo; cPaint(C); }
     else if (k === 'bldi' && C.pl && C.pl.bld) { // 이 건물 가게에서 고름 → 그 가게 카드로 (목록은 그대로)
@@ -3763,9 +3763,7 @@
     else if (k === 'route' && C.pl) { // [경로 안내]: 내 위치 → 그곳 길찾기 화면 (뒤로 가기는 지도로, 검색 창으로 가지 않음)
       const a = kkFrom(); if (!a) { toast('내 위치를 아직 못 받았어요 · 잠시 뒤 다시 눌러 주세요'); return true; }
       const p = C.pl, b = { q: p.q, lat: p.lat, lng: p.lng };
-      // 🚇 역은 걸어가는 곳: 5km 안이면 [도보] 탭으로. 나머지는 지난번에 쓴 탭
-      // (2026-12-10) 장소·역 카드 모두: 직선 5km 이내면 [도보], 넘으면 [자동차] 탭으로 열림
-    const mode = Math.hypot((p.lng - a.lng) * 88.2, (p.lat - a.lat) * 111.32) <= 5 ? 'walk' : 'car';
+      const mode = b0.dataset.m || 'car'; // (1210-475) 누른 단추 그대로
       const bk = C === kkC ? { pl: { ...C.pl }, ext: !!(kkC.ext && kkC.ext === kkC.n) } : null; // 길찾기를 닫으면 이 카드로 돌아옴
       cHide(C);
       if (window.MapView && MapView.route) { MapView.route({ ...a, me: true }, b, 'card', mode); rt.back = bk; }
@@ -3801,8 +3799,7 @@
     sw: RT_SV + '<path d="M7 4v15M3.5 7.5 7 4l3.5 3.5M17 20V5M13.5 16.5 17 20l3.5-3.5"/></svg>',
   };
   const RT_COL = { car: '#1f6feb', walk: '#ff6a00' };
-  // [경로 안내] 그림 (길 표지판: 마름모 안 꺾인 화살표)
-  const RT_GO_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 21.2 12 12 21.2 2.8 12z"/><path d="M9.5 15v-3.2h5"/><path d="m12.6 9.2 2.4 2.6-2.4 2.6"/></svg>';
+
   // 도보 안내 종류 그림 (TMAP): 횡단보도 · 육교 · 지하보도 · 계단 · 경사로 · 엘리베이터
   const rtWk = (b, t) => `<svg class="rt-wk" viewBox="0 0 20 20" aria-label="${t}"><rect width="20" height="20" rx="5" fill="#1b1f24"/>${b}</svg>`;
   const RT_WK = {
