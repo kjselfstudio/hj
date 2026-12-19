@@ -3874,7 +3874,7 @@
     rtMode(rt.mode);
   }
   function rtClose() {
-    if (!rt.on) return false;
+    if (!rt.on) return false; if (window.navKit && navKit.tbEnd) navKit.tbEnd(0);
     if (rt.fol) rtFolEnd(true);
     rt.on = false; rt.n++; rtClear(); rt.ends.forEach(o => o.setMap(null)); rt.ends = [];
     if (rt.el) rt.el.hidden = true;
@@ -3938,17 +3938,17 @@
   async function rtLoad(m) {
     const nk = window.navKit, n = rt.n; if (!nk || !rt.on) return;
     if (rt[m] && rt[m].st !== 'err') return;
-    rt[m] = { st: 'load' }; rtPaint();
+    rt[m] = { st: 'load' }; rtPaint(); if (m === 'bus' && nk.tbIntro && rt.full) nk.tbIntro(m, rt.a, rt.b); const tbX = () => { if (nk.tbEnd) nk.tbEnd(1); }; // (1210-474) 인트로 '최적경로 계산중'
     if (m === 'bus') {
       try { const fr = rt.busF; rt.busF = false; const r = await nk.bus(rt.a, rt.b, fr); if (n !== rt.n) return; rt.bus = r.near ? { st: 'near' } : { st: 'ok', paths: r.paths, so: 'rec', open: false, saved: r.saved || 0 }; }
       catch (e) { if (n !== rt.n) return; rt.bus = { st: 'err', err: e.message || '대중교통을 못 받았어요' }; }
-      if (rt.mode === 'bus') { rtPaint(); rtDraw(true); } // 결과 칸이 커지니 출발·도착이 그 위에 보이게 다시 맞춤
+      tbX(); if (rt.mode === 'bus') { rtPaint(); rtDraw(true); } // 결과 칸이 커지니 출발·도착이 그 위에 보이게 다시 맞춤
       return;
     }
     const dep = m === 'car' && rt.dep && nk.rtCarAt ? rt.dep : 0;
     try { const list = await (dep ? nk.rtCarAt(rt.a, rt.b, dep) : (m === 'car' ? nk.rtCar : nk.rtWalk)(rt.a, rt.b)); if (n !== rt.n || (m === 'car' && dep !== (rt.dep || 0))) return; rt[m] = { st: 'ok', list, sel: 0, dep }; if (m === 'car') rtPre(); }
     catch (e) { if (n !== rt.n || (m === 'car' && dep !== (rt.dep || 0))) return; rt[m] = { st: 'err', err: e.message || '경로를 못 받았어요' }; }
-    if (rt.mode !== m) return;
+    tbX(); if (rt.mode !== m) return;
     if (rt.fol) { rtPrep(); rtDraw(false); rtTick(); return; }
     rtPaint(); rtDraw(true);
   }
@@ -5509,6 +5509,7 @@
       rt.src = src; rt.ext = src === 'ext'; rt.back = null; // ext: 다른 화면(오더·정류장 카드 등)의 [경로 안내] → 닫으면 그 화면으로
       // 탭: 정해 주면 그 탭(역·정류장 → 도보), 아니면 지난번에 누른 탭
       rt.mode = mode === 'walk' || mode === 'car' || mode === 'bus' ? mode : rt.mode0 || rt.mode;
+      if (window.navKit && navKit.tbPre) navKit.tbPre(a, b, rt.mode); // (1210-474) 지도가 열리는 동안 인트로로 덮음
       const t0 = Date.now(), more = () => Date.now() - t0 < 8000;
       const go = () => {
         if (!mapShown) { if (more()) setTimeout(go, 250); return; } // 검색 창을 닫는 사이 지도가 잠깐 쉬고 있을 수 있음

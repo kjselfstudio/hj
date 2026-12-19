@@ -2470,6 +2470,19 @@
     .hji-sub { left: 28%; top: calc(4% + 60vh * .64); }
   }
   @keyframes hjiSub { 0%, 70% { opacity: 0; transform: translate(-50%, 18px); } 85%, 100% { opacity: 1; transform: translate(-50%, 0); } }
+  /* (1210-474) 길찾기 인트로 '최적경로 계산중' (app.js tbIntro): 빙구네비 인트로 그림 + 버스 · 차 · 걷는 사람 */
+  .hji.tbi { position: fixed; z-index: 9991; } .tbi .hji-car { bottom: 13%; width: min(84vw, 58vh); margin-left: calc(min(84vw, 58vh) / -2); }
+  .tb-p { position: absolute; left: 50%; top: calc(9% + min(86vw, 74vh) * .5); width: min(86vw, 420px); padding: 11px 14px 13px; border-radius: 18px; background: #fff; border: 3px solid #10263f; box-shadow: 3px 4px 0 #10263f; color: #10263f; text-align: center; animation: tbPop .35s both; }
+  .tb-p b { display: block; font-size: 23px; font-weight: 900; white-space: nowrap; } .tb-p i { font-style: normal; display: inline-block; overflow: hidden; vertical-align: bottom; width: 1.1em; text-align: left; animation: hjiDots .6s steps(3) infinite; }
+  .tb-p small { display: block; margin-top: 2px; font-size: 14px; font-weight: 800; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tb-p span { display: block; height: 8px; margin-top: 10px; border-radius: 5px; background: #e3e9f1; overflow: hidden; } .tb-p u { display: block; height: 100%; border-radius: 5px; background: #1f6feb; transform-origin: 0 50%; animation: tbBar 10s cubic-bezier(.2,.6,.5,1) both; }
+  .tbi.out .tb-p u { animation: none; } @keyframes tbBar { from { transform: scaleX(.03); } to { transform: scaleX(.96); } } @keyframes tbPop { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  .tb-lg { transform-box: view-box; transform-origin: 120px 74px; animation: tbLeg .42s ease-in-out infinite alternate; } .tb-lg.b { animation-direction: alternate-reverse; } @keyframes tbLeg { from { transform: rotate(-30deg); } to { transform: rotate(30deg); } }
+  @media (orientation: landscape) { .tb-p { left: 28%; top: calc(4% + 60vh * .5); width: min(48vw, 380px); } .tbi .hji-title { left: 28%; } }
+  /* (1210-474) KTX · 고속버스 시간표 칸 · 이름표 · 계산 중 */
+  .ttb { display: block; box-sizing: border-box; margin-top: 8px; padding: 8px 11px; border: 1.5px solid rgba(31,111,235,.28); border-radius: 11px; background: rgba(31,111,235,.07); color: var(--text); line-height: 1.45; } .bl-hd > span.ttb { display: block; }
+  .ttb b { display: block; font-size: 16px; font-weight: 900; } .ttb i { display: block; font-style: normal; font-size: 14px; font-weight: 700; } .ttb small { display: block; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .bl-hd .r0 em.f4 { background: #1a4fa3; } .bl-hd .r0 em.f5 { background: #b42318; } .bl-hd .r0 em.f6 { background: #0f766e; } .bl-hd .r0 em.f7 { background: #475569; }
   .hj-vid { position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
   .hj-top { position: absolute; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px; background: rgba(16,38,63,.45); box-shadow: 0 2px 8px rgba(0,0,0,.18); } /* 반투명: 밑의 지도가 비쳐 보이게 */
   .hj-top .hj-dt, .hj-top .hj-tx { text-shadow: 0 1px 2px rgba(0,0,0,.55); }
@@ -3485,7 +3498,7 @@
   .ta-eta { flex-wrap: wrap; } .ta-eta .ta-t { flex: 1 1 0; min-width: 0; line-height: 1.45; } .ta-eta .ta-t .nw { white-space: nowrap; }
   .ta-eta .ta-rb { flex: none; margin-left: auto; display: flex; flex-direction: column; align-items: center; gap: 1px; } .ta-eta .ta-rb .ta-rf { margin-left: 0; } .ta-eta .ta-rb .ag { font-size: 10.5px; line-height: 1.2; white-space: nowrap; margin: 0; }
   /* (1210-427) '예상 52분'을 크고 파랗게 · 받으면 원래 시간은 옆에 작은 회색으로 · 버스 줄은 노선 이름 아랫줄에 타는 곳 → 내리는 곳 */
-  .bl-hd .r1 .tm .ex { color: #1f6feb; color: color-mix(in srgb, #1f6feb 80%, var(--text)); } .bl-hd .r1 .tm .ex:empty { display: none; } .bl-hd .r1 .tm .ex:not(:empty) + .mn { font-size: 15px; font-weight: 800; letter-spacing: 0; color: var(--muted); }
+  .bl-hd .r1 .tm .ex { color: #1f6feb; color: color-mix(in srgb, #1f6feb 80%, var(--text)); } .bl-hd .r1 .tm .ex.cal { font-size: 16px; letter-spacing: 0; color: var(--muted); } .bl-hd .r1 .tm .ex:empty { display: none; } .bl-hd .r1 .tm .ex:not(:empty) + .mn { font-size: 15px; font-weight: 800; letter-spacing: 0; color: var(--muted); }
   .ord-rt li .fw, .bl-card .ord-rt li small.fw { display: block; margin-top: 3px; }
   @keyframes taSpin { to { transform: rotate(360deg); } }
   .ta-eta .ta-re { width: 100%; margin-top: 4px; }
@@ -4501,8 +4514,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-473" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-474" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-473" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-474" charset="utf-8" defer></script>
 </body>
 </html>
