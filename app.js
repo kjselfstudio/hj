@@ -17632,7 +17632,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // (1210-428) 탈 것 시간: 버스는 지금 길 상황으로 잰 시간이 있으면 그것 (맨 위 '예상'과 같은 시간 · taRide), 아직 없으면 ODsay
   const rideM = s => s.t === 2 ? taRide(s) : s.t > 3 && ttSel.get(s) ? Math.round((ttSel.get(s).a - ttSel.get(s).t) / 60000) : s.min, barK = p => p.map(rideM).join(',');
   function barHtml(steps) {
-    const s0 = steps.filter(s => s.min > 0), tw = i => { const a = s0[i - 1], b = s0[i + 1], k = a && b ? a.t * 10 + b.t : 0; return k === 11 ? 3 : k === 12 || k === 21 ? 2 : 0; }, ss = s0.filter((s, i) => s.t !== 3 || s.min > tw(i)); // (1210-486 · 488) 막대에 안 적는 걷기: 지하철끼리 3분까지 · 버스와 지하철 사이 2분까지 (펼친 목록 · 계산은 그대로)
+    const s0 = steps.filter(s => s.min > 0), sb = i => { const a = s0[i - 1], b = s0[i + 1]; return !!a && !!b && [11, 12, 21].includes(a.t * 10 + b.t); }, ss = s0.filter((s, i) => s.t !== 3 || s.min > 3 || !sb(i)); // (1210-486 · 489) 막대에 안 적는 걷기: 지하철끼리 · 버스와 지하철 사이 3분까지 (펼친 목록 · 계산은 그대로)
     if (!ss.length) return '';
     let walked = false;
     const seg = ss.map(s => {
@@ -21343,7 +21343,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-488'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-489'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
