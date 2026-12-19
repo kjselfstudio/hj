@@ -488,9 +488,9 @@
   @keyframes mvBlink { 50% { opacity: .35; } }
   .mv-zoom { position: absolute; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: var(--mv-glass); border: 1px solid var(--mv-glassln); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
   .mv-zoom button { width: 42px; height: 42px; border: 0; background: none; color: var(--mv-text); font-size: 20px; line-height: 1; }
-  .mv-kk { position: absolute; inset: 0; background: #f2f1ee; opacity: 1; transition: opacity .22s; touch-action: none; }
+  .mv-kk { position: absolute; inset: 0; background: #f2f1ee; opacity: 1; touch-action: none; } /* (1210-470) 나타날 때는 바로 (서서히 나타나는 0.25초 동안 뒤의 간략 지도가 비치던 것) */
   .mv-kk[hidden] { display: none; }
-  .mv-kk.out { opacity: 0; pointer-events: none; }
+  .mv-kk.out { opacity: 0; pointer-events: none; transition: opacity .22s; }
   .mv-kk .kk-map { position: absolute !important; inset: 0; } /* (1210-418) 네이버 지도는 칸에 position:relative를 넣음 → 자리 지킴 */
   .mv-kk .kk-map .nk-co { white-space: nowrap; }
   .mv-kk .kk-bar { position: absolute; z-index: 5; top: 10px; left: 10px; right: 10px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 14px; background: rgba(255,255,255,.95); color: #1b1f24; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
@@ -3451,11 +3451,11 @@
     // 그 지도를 아직 못 받았으면 지금 지도에서 그대로 카카오로 (기다리지 않음)
     const L2 = ensureLayer(L) ? L : cur;
     if (L2 !== cur) show(L2, false, 'keep');
-    const x = px(p.lng), y = py(p.lat), k = kMax(L2);
+    // (1210-470) 간략 지도 위로 날아가지 않고 카카오 지도 칸부터 덮고 바로 엶 (간략 지도는 교통 · 날씨에서만)
+    const x = px(p.lng), y = py(p.lat), k = kMax(L2); kkPre();
+    finishAnim(); cam.k = k; cam.tx = W / 2 - x * k; cam.ty = H / 2 - y * k; clampCam(); draw(); layout();
     toast(`🔍 ${p.q} 찾아가는 중…`);
-    let done = false; const go = () => { if (done) return; done = true; if (mapShown && !kk.on) kkOpen(W / 2, H / 2, p); };
-    flyTo({ k, tx: W / 2 - x * k, ty: H / 2 - y * k }, 650, go);
-    setTimeout(() => { if (!done && !kk.on) { finishAnim(); go(); } }, 1400); // 손가락이 닿아 날아가기가 끊겨도 열리게
+    kkOpen(W / 2, H / 2, p).then(() => { if (!kk.on && !kk.busy) kkPreOff(); });
   }
   // ---------- 장소 카드: 카카오 지도 위 카드(kkC)와 우리 지도의 🚇 역 카드(sbC)가 같이 씀 ----------
   // 이름 · 상세(분류·직선거리·도로명/지번·📞·카카오 상세·네이버 상세) · 🚗 예상 시간 · 길찾기 버튼 · 🚌 대중교통(네비와 같은 모양)
@@ -3531,7 +3531,7 @@
     rtClose(); rvClose(); kkNearClear();
     kk.on = false; root.classList.remove('kkon'); kkPcHide(); kkFavPaint();
     if (ctx.onKk) ctx.onKk(false); // 앱: 쉬던 정체 받기를 다시
-    kk.el.classList.add('out'); setTimeout(() => { if (!kk.on) kk.el.hidden = true; }, 230);
+    kk.el.classList.add('out'); setTimeout(() => { if (!kk.on && kk.el.classList.contains('out')) kk.el.hidden = true; }, 230);
     const m = kk.map, c = m.getCenter(), lat = c.getLat(), lng = c.getLng(), mpp = kk.mpp1 * Math.pow(2, m.getLevel() - 1);
     // 보던 자리가 들어 있는 가장 좁은 지도로 (카카오에서 멀리 옮겼을 수도 있음)
     // (멀리 줄여서 돌아왔으면 그 배율을 볼 수 있는 지도로: 서울 지도를 처음 크기보다 작게 보이게 하지 않음)
@@ -5513,7 +5513,7 @@
       const go = () => {
         if (!mapShown) { if (more()) setTimeout(go, 250); return; } // 검색 창을 닫는 사이 지도가 잠깐 쉬고 있을 수 있음
         if (kk.on && kk.map) { rtOpen(a, b); return; }
-        if (!W || kk.busy) { if (more()) setTimeout(go, 250); return; }
+        kkPre(); if (!W || kk.busy) { if (more()) setTimeout(go, 250); return; } // (1210-470) 간략 지도가 잠깐 보이지 않게
         kkOpen(W / 2, H / 2, { q: a.q, lat: a.lat, lng: a.lng, me: true }).then(() => { if (kk.on && kk.map) setTimeout(() => rtOpen(a, b), 300); });
       };
       go();
@@ -5522,7 +5522,7 @@
     //   region: 🎤 "날씨" — 전국 지도를 보고 있어도 내 위치 지역 지도(광주면 광주 지도)로 바꿈
     //   🎤로 지도 탭을 막 열었으면 지도 크기(W)가 아직 0일 수 있어서 8초 동안 기다렸다가
     meHere(region) {
-      if (!built) return;
+      if (!built) return; if (!region && !root.classList.contains('wxon')) { window.MapView.near('', 1); return; } // (1210-470) 내 위치는 카카오 지도로
       const t0 = Date.now();
       const go = () => {
         if (!mapShown) return;
@@ -5561,7 +5561,14 @@
           if (++fails < 3 && more()) setTimeout(open, 500); else kkPreOff(); // 끝내 못 열면 먼저 띄운 빈 칸을 치움
         });
       };
-      const start = () => { if (!W) { if (more()) setTimeout(start, 250); return; } goMe(open); };
+      // (1210-470) 내 위치를 받는 동안도 카카오 지도 칸 (전에는 뒤에서 간략 지도가 내 위치로 날아감) · 6초 안에 못 받으면 보던 자리로 먼저 열고, 받으면 내 위치로
+      const start = () => {
+        if (!mapShown) { if (Date.now() - t0 < 8000) setTimeout(start, 250); return; } kkPre(); if (!W) { if (more()) setTimeout(start, 250); return; }
+        if (me) { open(); locStart(); return; }
+        if (!navigator.geolocation) { toast('이 기기에서는 위치를 쓸 수 없어요'); if (!kk.on) kkOpen(W / 2, H / 2); return; }
+        toast('내 위치 찾는 중…'); setTimeout(() => { if (!me && mapShown && !kk.on && !kk.busy) kkOpen(W / 2, H / 2); }, 6000);
+        navigator.geolocation.getCurrentPosition(p => { if (!mapShown) return; setMe(p); open(); locStart(); }, e => { toast(e.code === 1 ? '위치 권한이 꺼져 있어요 (휴대폰 설정에서 허용)' : '위치를 찾지 못했어요'); if (mapShown && !kk.on && !kk.busy) kkOpen(W / 2, H / 2); }, GEO);
+      };
       start();
     },
     // 지금 내 위치 (없거나 옛 자리면 null): 충전소·휴게소 창의 길찾기 출발지 · 맛집 · 로또 · 축제 거리

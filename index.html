@@ -3445,6 +3445,15 @@
   .bl-go { display: flex; gap: 8px; padding: 4px 12px 13px; } .bl-go button { flex: 1; height: 50px; border: 0; border-radius: 14px; font: inherit; font-size: 17px; font-weight: 900; cursor: pointer; } .bl-go .p { background: #1f6feb; color: #fff; } .bl-go .e { background: var(--panel2); color: #d5303a; border: 1.5px solid var(--line); } .bl-go button:active { filter: brightness(.92); }
   .bl-st { margin: 2px 12px 9px; padding: 9px 12px; border-radius: 12px; background: #e8f1ff; color: #14406f; line-height: 1.35; } .bl-st b { display: block; font-size: 15.5px; font-weight: 900; } .bl-st small { font-size: 13px; font-weight: 700; }
   .tp-st li.bus::before { opacity: 0; }
+  /* (1210-470) 버스마다 한 줄: 이름 · 먼저 오는 차 · 다음 차 */
+  .ord-rt li.mb { position: relative; } .ord-rt li .mbx { flex: 1; min-width: 0; } .ord-rt li.mb > .bl-rr { position: absolute; right: 0; bottom: 14px; } .ord-rt li.mb .mbx > .fw { padding-right: 46px; }
+  .ord-rt .brs { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 6px 8px; align-items: center; margin-bottom: 5px; line-height: 1.3; white-space: nowrap; }
+  .ord-rt .brs .lp { justify-self: start; margin: 0; padding: 2px 8px; } .ord-rt .brs .f { min-width: 0; overflow: hidden; color: var(--muted); } .ord-rt .brs .f b { color: #16a34a; font-size: 15px; font-weight: 800; } .ord-rt .brs .f small { display: inline; margin: 0; font-size: 11.5px; letter-spacing: -.4px; color: var(--muted); } .ord-rt .brs .f.o { font-size: 12px; } .ord-rt .brs .n { font-size: 12.5px; font-weight: 700; color: var(--muted); text-align: right; }
+  /* (1210-471) 좌석 · 혼잡 */
+  .ord-rt .brs .f.c2 { line-height: 1.2; } .ord-rt .brs .f.c2 small { display: block; } :is(.ord-rt, .tax) .cg { font-size: 11.5px; font-weight: 800; color: var(--text); letter-spacing: -.3px; } :is(.ord-rt, .tax) .cg.r { color: #e5484d; }
+  .ord-rt .tw .ta { white-space: normal; } .ord-rt .tw .ta :is(b, em, i, small, .cg) { white-space: nowrap; } /* 글이 길면 좌석 · 혼잡만 아랫줄로 */
+  .ord-rt .brs .brmg { grid-column: 1 / -1; font-size: 13px; font-weight: 700; color: var(--muted); } .ord-rt .brs .brmg .end { color: #e5484d; }
+  .ord-rt .brs .brmo { grid-column: 1 / -1; justify-self: start; min-width: 64px; height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel2); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; }
   .tp-st li small.tp-bi { color: var(--muted); font-weight: 700; }
   /* (1210-398) 탈 버스 줄 = 노란색 (노선 색과 안 겹치게) · 타는 곳·내리는 곳 = 테두리 + 채운 알약 · 정류장 번호는 회색 보통 글씨 */
   .tp-st li.b1 { background: rgba(255,196,0,.24); box-shadow: inset 0 0 0 2px #f5b400; border-radius: 8px; }
@@ -4492,8 +4501,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-468" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-471" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-458" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-469" charset="utf-8" defer></script>
 </body>
 </html>
