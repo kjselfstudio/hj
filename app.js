@@ -9187,7 +9187,7 @@
   } catch {}
   // ---------- (1210-458) 카카오 대중교통 길 (카카오맵 API publictraffic · 앱만: 웹에서 부르는 것은 카카오가 막음) ----------
   //   ODsay와 같이 받아서: 같은 길이면 ODsay 카드에 급행·시간만 붙이고, 카카오에만 있는 길(수인분당선 급행 등 ODsay가 안 주는 길)은 우리 구간 모양으로 바꿔 넣음
-  //   → 둘을 빙구 점수(예상 + 걷기 x2 + 환승 x15)로 줄 세워 위 10개만. ODsay를 다 써도(하루 30번) 카카오 길은 나옴
+  //   → 둘을 빙구 점수(bScore)로 줄 세워 위 10개만. ODsay를 다 써도(하루 30번) 카카오 길은 나옴
   //   카카오는 정류장·역 이름과 선 모양만 줌 → 버스는 타는 곳·내리는 곳 근처 정류장에서 이름으로 진짜 정류장(번호·ID)과 노선 ID, 지나는 정류장 위치를 찾아 채움 (도착정보 · 노선 창 · 바로안내)
   //   지하철은 역 이름 + 다음 역(nx)으로 방향을 잡음 (시간표 · 서울 실시간). 하루 1,000번까지 무료라 하루 500번 넘으면 부르지 않음
   const KP_DAY = 500, KP_MAX = 15; // (1210-462) 15개까지 받아 두고, 보여 주는 것은 지금 예상으로 좋은 BUS_SHOW(10)개
@@ -17632,7 +17632,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // (1210-428) 탈 것 시간: 버스는 지금 길 상황으로 잰 시간이 있으면 그것 (맨 위 '예상'과 같은 시간 · taRide), 아직 없으면 ODsay
   const rideM = s => s.t === 2 ? taRide(s) : s.t > 3 && ttSel.get(s) ? Math.round((ttSel.get(s).a - ttSel.get(s).t) / 60000) : s.min, barK = p => p.map(rideM).join(',');
   function barHtml(steps) {
-    const ss = steps.filter(s => s.min > 0);
+    const s0 = steps.filter(s => s.min > 0), ss = s0.filter((s, i) => !(s.t === 3 && s.min <= 3 && i && s0[i - 1].t === 1 && s0[i + 1] && s0[i + 1].t === 1)); // (1210-486) 지하철과 지하철 사이 3분 이하 걷기는 막대에 안 적음 (펼친 목록에는 그대로)
     if (!ss.length) return '';
     let walked = false;
     const seg = ss.map(s => {
@@ -19677,7 +19677,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   //   최소시간: 예상시간이 짧은 순서 그대로 (운행이 끝난 경로 · 비행기는 뒤로)
   //   빙구추천(최적시간순): 가장 빠른 경로보다 15분 안인 것끼리 점수가 낮은 순서 (1210-431)
   //     점수 = 예상시간 + 도보 x 2 + 환승 x 15 + 긴 걷기(한 번에 15분 · 합 25분을 넘긴 분에만 30% 더 = 0.6점, 둘 다면 큰 쪽)
-  const bScore = (p, m) => m + (p.walk || 0) * 2 + (p.tr || 0) * 15 + Math.max(0, (p.walk || 0) - 25, ...p.steps.filter(s => s.t === 3).map(s => s.min - 15)) * 0.6;
+  //     (1210-484 · 485) 지하철 → 지하철 환승은 걷기가 없거나 2분 미만(카드에 1분)이면 15 대신 5, 2~5분이면 10. 돌려주는 값 = 15에서 빼 줄 점수
+  const bTrEz = p => { let n = 0, sub = false, w = 0; for (const s of p.steps) { if (s.t === 3) { w += s.min || 0; continue; } if (sub && s.t === 1) n += w < 2 ? 10 : w <= 5 ? 5 : 0; sub = s.t === 1; w = 0; } return Math.min(n, (p.tr || 0) * 10); };
+  const bScore = (p, m) => m + (p.walk || 0) * 2 + (p.tr || 0) * 15 - bTrEz(p) + Math.max(0, (p.walk || 0) - 25, ...p.steps.filter(s => s.t === 3).map(s => s.min - 15)) * 0.6;
   // (1210-462) 보여 주는 경로는 10개: 순서를 정할 때마다 지금 예상(빙구추천 순서)으로 좋은 10개만 · 나머지는 숨겨 둠(cut) · [고정]·안내 중인 경로는 늘 보임
   const BUS_SHOW = 10;
   function busCut(ps, M, O) { /* O: 정해 둔 빙구최적 순서 (1210-483) */
@@ -21330,7 +21332,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-483'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-486'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
