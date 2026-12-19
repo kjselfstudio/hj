@@ -9110,7 +9110,7 @@
   }
   let bnTsAt = 0, bnTsK = -1; // 설정의 시험 경로를 누른 때와 번호: 이때 한 번은 조회하지 않고 넣어 둔 경로를 보여 줌
   const abOf = new WeakMap(); // 경로 목록 → [출발, 도착] (1210-429 실시간 추가)
-  async function ordBus(a, b, fresh) { const t0 = Date.now(), r = await ordBus0(a, b, fresh); let xf = null; if (r && r.paths) try { abOf.set(r.paths, [a, b]); const w = wkDo(r.paths, a, b); if (w) { wkP.set(r.paths, w); w.then(() => wkP.delete(r.paths)); } } catch {} if (r && r.paths) try { xf = xfFill(r.paths); if (xf && xf.catch) xf.catch(() => {}); } catch {} if (r && r.paths) try { await bRkWait(r.paths, t0 + TB_MAX); } catch {} try { await Promise.race([xf, kpWait(1500)]); } catch {} return r; } /* (1210-474) 모든 길의 예상시간이 끝날 때까지 기다림 (누른 때부터 10초까지) */ // (1210-425) 걷기 시간은 티맵으로 · (1210-460) '찾는 중'인 채로 도착정보로 순서까지 정한 뒤 한 번에 보여 줌
+  async function ordBus(a, b, fresh) { const t0 = Date.now(), r = await ordBus0(a, b, fresh); let xf = null; if (r && r.paths) try { abOf.set(r.paths, [a, b]); const w = wkDo(r.paths, a, b); if (w) { wkP.set(r.paths, w); w.then(() => wkP.delete(r.paths)); } } catch {} if (r && r.paths) try { xf = xfFill(r.paths); if (xf && xf.catch) xf.catch(() => {}); } catch {} if (r && r.paths) try { await bRkWait(r.paths, t0 + TB_MAX); } catch {} if (r && r.paths) kpLtGo(r.paths); try { await Promise.race([xf, kpWait(1500)]); } catch {} return r; } /* (1210-474) 모든 길의 예상시간이 끝날 때까지 기다림 (누른 때부터 10초까지) */ // (1210-425) 걷기 시간은 티맵으로 · (1210-460) '찾는 중'인 채로 도착정보로 순서까지 정한 뒤 한 번에 보여 줌
   // ---------- (1210-425) 대중교통 경로의 걷기 시간·거리 = 티맵 (ODsay가 주는 걷기는 직선거리라 짧게 나옴: 698m 10분 → 실제 941m 13분) ----------
   //   카드는 ODsay 값으로 바로 보여 주고, 티맵을 받으면 걷는 구간(min·m)과 경로의 전체 시간(min)·도보(walk)를 고친 뒤 'hjwalk' 소식 → 화면이 다시 그림
   //   티맵 도보는 하루 1,000번이라 추천 길 하나만 · 같은 구간은 저장해 두고 다시 안 물어봄 · 여기서는 하루 500번까지. 못 받으면 ODsay 값 그대로
@@ -9322,14 +9322,19 @@
     Object.assign(s, { sid: a.id, city: 5000, ars: a.ars || '', from: a.n, x: a.x, y: a.y, qsid: z.id, qars: z.ars || '', to: z.n, qx: z.x, qy: z.y, n: f.M.length - 1, nx: f.M[1].n, ps: f.M.map(x => x.n), pl: f.M.map(x => [+(+x.y).toFixed(5), +(+x.x).toFixed(5), x.ars || '']), lanes: K.map(c => c.no), ty: K.map(() => 0), bl: K.map(c => ({ no: c.no, id: 'KJB' + c.id })) });
   }
   async function kpBus(s, near, arrOf, later) {
+    /* (1210-477) 정류장 파일에서: 이름이 같고 60m 안일 때만 (파일에 없는 정류장의 길 건너편을 잡지 않게) · 서울인데 서울 번호가 없으면 물어봄 */
+    const pf = async (y, x, n) => { const L = await near(y, x, (await sfOk()) ? 2 : 1); if (!L.some(o => o.sf)) return kpPick(L, n, y, x); const o = kpPick(L.filter(q => taNm(q.name) === taNm(n)), n, y, x); return !o || stM(y, x, o.lat, o.lng) > 60 || (stSeoulBox(o.lat, o.lng) && !o.ids.some(i => i.src === 'seoul') && /^1[0-2]\d{7}$/.test(o.ids[0].id)) ? null : o; };
     if (s.tm && busInGj(s)) { let ok = 1; try { await tmGj(s); } catch { ok = 0; } if (ok) return; }
     // (1210-460) 폰에서 느려서: 목록 전에는 타는 곳(도착정보에 필요)만 기다림. 내리는 곳 · 지나는 정류장 위치는 목록을 보여 준 뒤 뒤에서(later)
-    let bp = null; const goB = () => bp || (bp = (async () => { const k0 = taCK(s); const b = kpPick(await near(s.qy, s.qx, 1), s.to, s.qy, s.qx) || kpPick(await near(s.qy, s.qx), s.to, s.qy, s.qx); if (b) { const q = kpSid(b); s.qars = b.no || ''; s.qsid = q ? q.sid : ''; s.qx = b.lng; s.qy = b.lat; taCarMv(s, k0); } })().catch(() => {})); later.push(goB); /* 함수로 넣어 두고 목록 뒤에 시작 */
-    const a = kpPick(await near(s.y, s.x, 1), s.from, s.y, s.x) || kpPick(await near(s.y, s.x), s.from, s.y, s.x); /* 수도권은 서울·경기 것만 먼저(빠름), 못 찾으면 TAGO까지 */
+    let bp = null; const setB = b => { const k0 = taCK(s), q = kpSid(b); s.qars = b.no || ''; s.qsid = q ? q.sid : ''; s.qx = b.lng; s.qy = b.lat; taCarMv(s, k0); };
+    const goB = () => bp || (bp = (async () => { const b = kpPick(await near(s.qy, s.qx, 1), s.to, s.qy, s.qx) || kpPick(await near(s.qy, s.qx), s.to, s.qy, s.qx); if (b) setB(b); })().catch(() => {}));
+    const b0 = (await sfOk()) && await pf(s.qy, s.qx, s.to); if (b0) { setB(b0); bp = Promise.resolve(); } else later.push(goB); // (1210-477) 내리는 곳이 파일에 있으면 바로 · 없으면 함수로 넣어 두고 목록 뒤에 시작
+    let a = await pf(s.y, s.x, s.from) || kpPick(await near(s.y, s.x, 1), s.from, s.y, s.x) || kpPick(await Promise.race([near(s.y, s.x), kpWait(4000).then(() => [])]) /* TAGO는 4초까지만 (1210-477) */, s.from, s.y, s.x); /* 수도권은 서울·경기 것만 먼저(빠름), 못 찾으면 TAGO까지 */
     if (!a || !kpSid(a)) return;
     // 정류장 번호는 버스 노선에 맞춰: 서울 버스(노선 ID 100…)면 서울 정류장 ID · 경기 API에 나오는 버스면 경기 정류장(GGB…) · 그 밖은 TAGO (첫 번째 버스 기준)
     // (1210-463) 서울 정류장 도착정보는 경기 버스 이름 뒤에 지역을 붙임('112-5하남') → 떼고도 맞춰 봄
-    const R = await arrOf(a), E = no => R.filter(r => taNo(r.no) === taNo(no) || gjNo(r.no) === gjNo(no) || taNo(r.no).replace(/(\d)[가-힣]+$/, '$1') === taNo(no)), I = src => a.ids.find(i => i.src === src);
+    let R = await arrOf(a); if (a.sf && !R.length) { const c = kpPick(await near(s.y, s.x, 1), s.from, s.y, s.x); if (c && kpSid(c)) { a = c; R = await arrOf(a); } } /* (1210-477) 파일의 번호로 버스가 하나도 없으면 지금 번호를 물어봄 */
+    const E = no => R.filter(r => taNo(r.no) === taNo(no) || gjNo(r.no) === gjNo(no) || taNo(r.no).replace(/(\d)[가-힣]+$/, '$1') === taNo(no)), I = src => a.ids.find(i => i.src === src);
     // (1210-463) 서울 정류장(정류장 ID 100~129…)이면 경기 버스도 서울 정보로: 경기 번호로 두면 TAGO에 서울 정류장이 없어 '정류장 없음'이 됐음 (2026-12-18 강동구청역 25164, 112-5)
     const sS = I('seoul'), sIn = !!(sS && sS.st && /^1[0-2]\d{7}$/.test(sS.st) && s.lanes.every(no => E(no).some(r => r.src === 'seoul')));
     const e0 = E(s.lanes[0]), md = sS && (sIn || e0.some(r => r.src === 'seoul' && /^100/.test(r.rid))) ? 'seoul' : e0.some(r => r.src === 'gg') && I('gg') ? 'gg' : '';
@@ -9348,31 +9353,35 @@
   const kpNM = new Map(); // (1210-460) 근처 정류장은 10분 동안 다시 안 물음 (한 번에 1~5초 걸림)
   async function kpFill(P) {
     const aM = new Map();
-    const near = (y, x, f) => { const k = (+y).toFixed(4) + ',' + (+x).toFixed(4) + (f ? 'f' : ''), o = kpNM.get(k); if (o && Date.now() - o.t < 6e5) return o.p; const p = stNear(+y, +x, f).catch(() => { kpNM.delete(k); return []; }); kpNM.set(k, { t: Date.now(), p }); if (kpNM.size > 200) kpNM.delete(kpNM.keys().next().value); return p; };
-    const arrOf = o => { const k = o.ids.map(i => i.st || i.id || i.n).join(','); if (!aM.has(k)) aM.set(k, stArr(o).catch(() => [])); return aM.get(k); };
+    const near = (y, x, f) => { const k = (+y).toFixed(4) + ',' + (+x).toFixed(4) + (f ? 'f' + f : ''), o = kpNM.get(k); if (o && Date.now() - o.t < 6e5) return o.p; const p = stNear(+y, +x, f).catch(() => { kpNM.delete(k); return []; }); kpNM.set(k, { t: Date.now(), p }); if (kpNM.size > 200) kpNM.delete(kpNM.keys().next().value); return p; };
+    const arrOf = o => { const k = o.ids.map(i => i.st || i.id || i.n).join(','); if (!aM.has(k)) aM.set(k, stArr(o, 1).catch(() => [])); return aM.get(k); };
     const later = [];
-    await Promise.race([Promise.allSettled(P.filter(p => p.kk === 2).flatMap(p => p.steps.filter(s => s.t === 2 && s.kp && !s.sid)).map(s => kpBus(s, near, arrOf, later))), kpWait(7000)]);
+    await Promise.race([Promise.allSettled(P.filter(p => p.kk === 2).flatMap(p => p.steps.filter(s => s.t === 2 && s.kp && !s.sid)).map(s => kpBus(s, near, arrOf, later).catch(() => {}).then(() => { kpW.delete(s); kpGo(s); }))), kpWait(7000)]);
     return later;
   }
   const kpWait = ms => new Promise(r => setTimeout(r, ms));
+  // (1210-477) 하나씩 기다리지 않고 겹쳐서: 정류장을 찾은 버스 · 지하철 · ODsay 길의 도착정보와 차 시간을 그때그때 바로 (광주 버스는 배차를 붙인 뒤에)
+  const kpGo = s => { try { if (taOk(s) && !(s.t === 2 && busInGj(s))) taFetch(s).catch(() => {}); } catch {} };
+  const kpW = new WeakSet(); // 정류장을 찾는 중인 버스: 이 버스가 든 길은 '예상 계산 중' (한두 곳이 늦어도 나머지 길은 안 기다림)
+  const kpLt = new WeakMap(), kpLtGo = ps => { const f = kpLt.get(ps); if (f) { kpLt.delete(ps); f(); } }; // 지나는 정류장 등은 목록을 보여 준 뒤에
   // (1210-460) 카카오 길을 합친 목록 (검색 중에 다 해서 한 번에 정렬해 보여 줌 · 카드가 나중에 끼어들지 않게). kq = 카카오를 물어본 목록
-  async function kpWith(a, b, O, K) {
+  async function kpWith(a, b, O, K, F) { /* F: 카카오 길이 오자마자 시작해 둔 정류장 채우기 (1210-477) */
     const kp = await K; if (!kp.length) return null;
     const paths = kpMerge(O, kp); paths.forEach(p => { p.kq = 1; });
-    const later = await kpFill(paths);
-    if (later.length) Promise.race([Promise.allSettled(later.map(f => f())), kpWait(20000)]).then(() => { try { if (O.length || paths.some(p => p.tm) || !bmGet(a, b)) bmSet(a, b, paths); } catch {} }); // 뒤에서 채운 것도 저장 (ODsay가 막혀 카카오 길뿐이면 저장해 둔 것을 덮지 않음)
+    const later = F && !paths.some(p => p.steps.some(s => kpW.has(s) && busInGj(s))) ? F : await (F || kpFill(paths)); /* (1210-477) 수도권은 안 기다림 */
+    kpLt.set(paths, () => Promise.resolve(later).then(later => later && later.length ? Promise.race([Promise.allSettled(later.map(f => f())), kpWait(20000)]).then(() => { try { if (O.length || paths.some(p => p.tm) || !bmGet(a, b)) bmSet(a, b, paths); } catch {} }) : 0)); // 뒤에서 채운 것도 저장 (ODsay가 막혀 카카오 길뿐이면 저장해 둔 것을 덮지 않음)
     return paths;
   }
   async function ordBusAsk(a, b) {
-    const K = kpAsk(a, b).catch(() => []);
+    const K = kpAsk(a, b).catch(() => []), F = K.then(L => { if (!L.length) return null; L.forEach(p => p.steps.forEach(s => { if (s.t === 1) kpGo(s); })); L.forEach(p => p.steps.forEach(s => { if (s.t === 2 && s.kp && !s.sid) kpW.add(s); })); return kpFill(L); }).catch(() => null);
     let O = null, oe = null;
     if (kmBetween(+a.lat, +a.lng, +b.lat, +b.lng) >= TM_KM && tmTrOk()) { // (1210-473) 먼 길: 카카오부터 보고, '길 없음'이면 티맵. 티맵이 주면 ODsay는 안 부름
       const k = await Promise.race([K, kpWait(4000)]);
-      if (k && k.no) { const P = await kpWith(a, b, [], tmTrAsk(a, b).catch(() => [])).catch(() => null); const Q = P && P.filter(p => !p.steps.some(s => s.no1)), V = Q && Q.length ? Q : P; if (V && V.length) { await busIvFill(V); return { paths: V }; } }
+      if (k && k.no) { const P = await kpWith(a, b, [], tmTrAsk(a, b).catch(() => [])).catch(() => null); const Q = P && P.filter(p => !p.steps.some(s => s.no1)), V = Q && Q.length ? Q : P; if (V && V.length) { if (V !== P && kpLt.has(P)) kpLt.set(V, kpLt.get(P)); await busIvFill(V); return { paths: V }; } }
     }
-    try { O = await odsayAsk(a, b); } catch (e) { oe = e; }
+    try { O = await odsayAsk(a, b); if (O && O.paths) for (const p of O.paths) p.steps.forEach(kpGo); } catch (e) { oe = e; }
     if (O && O.near) return O;
-    const paths = (await kpWith(a, b, O ? O.paths : [], K).catch(() => null)) || (O && O.paths);
+    const paths = (await kpWith(a, b, O ? O.paths : [], K, F).catch(() => null)) || (O && O.paths);
     if (!paths || !paths.length) throw oe || new Error('대중교통 경로가 없어요');
     await busIvFill(paths);
     return { paths, noOd: !O };
@@ -18082,7 +18091,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const TT_T = '서울:010000 영등포:010091 청량리:130126 용산:010032 광운대:130182 노량진:010058 수서:H30000 상봉:020040 신도림:010106 서빙고:130036 왕십리:130104 옥수:130070 전의:011154 조치원:011298 부강:011403 소정리:011079 구포:014281 부산:014445 좌천:750412 신해운대:750189 사상:014331 기장:750329 송정:750254 동래:750106 부전:750046 화명:014244 센텀:750161 동대구:013271 대구:013239 화본:023127 서대구:013189 군위:023073 주안:060231 검암:C10325 인천공항T1:C10580 인천공항T2:C30058 광주송정:031857 광주:883012 극락강:883086 효천:882904 서광주:882936 신탄진:011524 대전:011668 서대전:030057 흑석리:030173 태화강:750726 남창:750560 덕하:750653 효문:750760 울산:H13717 북울산:750781 수원:010415 평택:010754 양평:020524 안양:010239 오산:010570 퇴계원:140098 마석:140277 대성리:140362 청평:140436 가평:140576 덕소:020178 용문:020641 지평:020677 양동:020845 일신:020760 서정리:010670 매곡:020803 삼산:020884 사릉:140133 평내호평:140214 의정부:130312 신탄리:130888 아신:020471 석불:020717 행신:110147 능곡:110165 대곡:110180 일산:110249 탄현:110265 파주:110407 문산:110460 임진강:110520 도라산:110557 동두천:130531 소요산:130556 초성리:130597 한탄강:130627 전곡:130652 연천:130738 신망리:130774 대광리:130844 원릉:150057 일영:150167 장흥:150191 송추:150231 광명:H10219 부발:250428 가남:280090 판교(경기):250007 서화성:460000 화성시청:460073 향남:460187 안중:460378 동탄:H30326 운천:110497 부천:060121 망상:601605 철암:600870 도계:601122 동해:601485 묵호:601545 강릉:601936 쌍룡:650177 영월:650341 예미:650515 민둥산:650722 사북:650782 고한:650828 태백:650978 강촌:140701 남춘천:140840 춘천:140873 동화:020986 신림:021357 연당:650253 함백:650567 별어곡:610064 선평:610137 정선:610226 나전:610326 아우라지:610387 김유정:140787 백양리:140681 정동진:601774 신기:601275 추암:630064 삼척해변:630078 만종:021033 반곡:021175 동점:600830 삼척:630129 추전:650918 동백산:651053 횡성:N10230 둔내:N10428 평창:N10625 진부:N10787 서원주:020864 원주:020947 근덕:752946 임원:752850 옥원:752787 망상해변:601602 백마고지:130944 영동:012124 옥천:011833 청주:050114 증평:050366 음성:050596 충주:050827 목행:050881 제천:021549 도담:021723 단양:021784 황간:012270 추풍령:012355 오근장:050215 주덕:050719 봉양:021478 삼탄:051006 심천:012016 청주공항:050244 오송:050044 이원:011916 지탄:011972 각계:012054 장락:650050 감곡장호원:280212 앙성온천:280358 살미:280666 수안보온천:280751 연풍:280814 천안:010971 연산:030396 논산:030508 강경:030607 온양온천:080147 도고온천:080309 신례원:080353 예산:080402 삽교:080492 홍성:080622 광천:080749 대천:080952 판교(충남):081240 서천:081343 계룡:030254 연무대:340090 성환:010848 청소:080827 신창:080216 천안아산:H10960 아산:080045 장항:081318 공주:H20438 웅천:081099 인주:460553 합덕:460641 함열:030718 익산:030879 김제:031056 신태인:031179 정읍:031314 삼례:040133 전주:040257 임실:040536 오수:040667 남원:040868 용동:030667 동산:040173 신리:040352 관촌:040496 군산:081388 대야:320131 백양사:031486 장성:031638 나주:031998 함평:032212 일로:032422 목포:032563 곡성:041072 구례구:041285 순천:041595 여수EXPO:041993 화순:882755 이양:882544 진상:881538 옥곡:881584 광양:881708 보성:882328 예당:882194 조성:882141 벌교:882034 능주:882666 여천:041866 득량:882237 몽탄:032313 명봉:882416 무안:032273 다시:032099 임성리:032489 율촌:041710 남평:882847 영암:470133 해남:470312 강진:470446 전남장흥:470584 장동:470718 신보성:470804 김천:012546 구미:012775 왜관:012968 청도:013629 경산:013395 풍기:022053 영주:022188 의성:022844 탑리:022961 영천:023449 봉화:600147 춘양:600379 현동:600527 석포:600768 옥산:300200 청리:300271 상주:300360 함창:300558 점촌:300600 용궁:300669 개포:300733 승부:600692 예천:300850 임기:600476 분천:600593 신녕:023279 구안강:751296 사방:751238 입실:750933 북영천:023424 신동:013067 약목:012903 하양:830200 아포:012700 사곡:012821 남성현:013542 아화:023601 구서경주:023821 봉성:600257 양자동:751325 부조:751354 김천구미:H12383 경주:H13421 포항:8B0351 월포:8B0504 장사:8B0595 강구:8B0671 영덕:8B0737 안동:022558 서경주:8B0082 안강:8B0190 문경:280927 흥부:752682 죽변:752618 울진:752540 매화:752428 기성:752319 평해:752245 후포:752196 고래불:752102 영해:752029 비동:600635 양원:600655 밀양:013841 삼랑진:013967 진영:880177 창원:880310 마산:880345 함안:880520 군북:880608 반성:880766 진주:881014 북천:881269 하동:881460 한림정:880099 평촌:880702 횡천:881386 진해:810195 원동:014058 물금:014150 중리:880408 상동:013747 신창원:810048 원북:880644 진성:880825 완사:881168 양보:881323 진례:880179 창원중앙:880281', TT_E = '서울경부:010|센트럴시티(서울):020|센트럴시티(서울):021|동서울:030|동서울:031|동서울:032|동서울:035|상봉:040|파주문산:045|파주운정:046|서울남부:050|김포공항:060|인천:100|부천:101|송내:102|김포:103|김포공항:104|인천공항T1:105|송도:106|호계금호:107|호계동:108|서수원:109|수원:110|용인신갈:111|영통:112|아주대:113|신갈시외:114|고양화정:115|고양백석:116|인천공항T2:117|죽전:118|신갈영덕:119|성남:120|성남:121|병점:122|동천(호남):123|공항왕복:124|광명:125|철산:126|오산:127|병점역:128|동천(경부):129|안성:130|안성중대:131|안성풍림:132|안성공도:133|안성한경:134|안양역:135|안성중대앞:136|안성대림:137|안성회관:138|여주대:139|여주:140|여주프리:141|오천:142|이천시외:143|부밭:144|능서:145|포천:146|신철원:147|철원:148|용인유림:149|용인:150|경기광주:151|둔전:152|삼계리:153|경방:154|초부리:155|모현:156|매산리:157|양벌리:158|9구간:159|이천:160|용인기흥역:161|2구간:162|동아방송대:163|두원공대입구:164|죽산:165|일죽:166|7구간:167|의정부역:168|구리:169|의정부:170|이천마장:171|이천부발:172|의정부:173|평택용이:174|평택대:175|안중오거리:176|안중:177|평택시외:178|평택굿모닝병원:179|평택:180|양주옥정:185|운천:186|장현:187|고석정:188|안산:190|상록수역:191|시흥시화:195|강릉:200|경포해변:201|주문진:202|가톨릭관동대강릉:203|동산해변:204|동해:210|동해그린:211|강원대:219|삼척:220|삼척해변:221|정선:222|정선남면환승센터:223|속초:230|횡계:235|횡성공영터미널:237|횡성:238|횡성:239|원주:240|횡성시외:241|홍천:242|낙산:243|원주혁신:244|원주문막:245|원주기업도시:246|원주심사평가원:247|원주의료진흥원:248|춘천:250|청평:252|가평:255|강촌:257|화천:260|양양:270|영월:272|고한사북:273|태백:274|대전복합:300|대전복합:301|대전시외:302|신탄진역:303|대전청사(샘머리):305|청사시외:306|대전도룡:307|천안IC:309|천안:310|당진:312|서산:313|정안:315|정안:316|공주:320|유구:321|인삼랜드:324|인삼랜드:325|금산:330|금산추부:331|천안종합운동장:335|아산시외:336|배방정류소:337|아산테크노밸리:338|아산(둔포):339|아산온양:340|아산서부:341|아산탕정사무소:342|천안아산역:343|아산둔포:344|아산:345|천안공단:346|선문대:347|세종시외:348|탕정삼성LCD:349|조치원:350|세종연구단지:351|세종터미널:352|세종청사:353|홍대조치원:354|고대조치원:355|오송역:356|오송단지:357|세종터미널(연구):358|세종2청사:359|유성복합:360|세종국무조정실:361|세종시청:362|세종아름동:363|논산:370|한국전통대:371|부여:372|연무대:380|해미:383|서천:384|대산:385|성연:386|원예박람회(꽃지):387|기지시:388|홍성:389|내포:390|청양:391|정산:392|서산:393|태안:394|보령:395|안면도:396|창기리:397|예산:398|덕산스파:399|청주(고속):400|청주(센트럴):401|남청주:402|청주북부:403|관기:404|청주대정류소:405|청주북부:406|청주공항:407|속리산:408|보은:409|옥천:410|서충주:419|충주:420|서충주:421|교통대:422|황간:440|제천하소:449|제천:450|증평:455|괴산:457|평동:458|단양상진:459|단양:460|사평리:461|영춘:462|구인사:463|대천욕장:466|명지대:470|동백:471|강남마을:472|세종리젠:473|새릉골:474|구성:475|연원마을:476|죽전보정:477|수지현대:478|현대타운:479|독바위:480|범계:481|안양(경):482|산의초교:483|추풍령:490|태안:495|꽃지:497|광주(유·스퀘어):500|광주비아:503|광주운암:504|목포:505|여천:509|여수:510|엑스포:511|신대CGV:512|순천신대지구:513|순천대:514|순천:515|순천종합:516|순천만:517|구례:519|광양:520|동광양(중마):525|섬진강:527|섬진강:528|섬진강:529|나주:530|나주혁신:531|강진:535|고흥:540|녹동:545|무안:550|해제:552|보성:554|벌교:555|송광사:556|영광:560|영산포:565|영암:570|완도항:574|완도:575|관산:576|회진:577|원동:578|노력항:579|장흥:580|함평:581|담양:582|장성:583|문장:584|지도:585|화순:586|능주:587|옥과:588|곡성:589|진도:590|삼호:591|남악:592|임자(대광):593|임자(진리):594|해남:595|전주:600|전주:601|전주:602|전주:603|전주:604|호남제일:605|전주역:606|전주시외:609|군산:610|군산대야:611|익산:615|익산팔봉:616|익산어양:617|완주:618|애통리:619|김제:620|전북혁신:621|자치인재원:622|남원:625|덕과:626|태인:629|정읍:630|정읍:631|흥덕:634|고창:635|부안:640|전북강진:644|순창:645|봉동:649|진안:650|안천:651|무주:655|부산:700|부산시외:701|부산사상:703|진해:704|마산:705|내서:706|창원:710|창원역:711|울산시외:714|울산:715|울산신복:716|진주:720|진주시외:721|진주:722|진주개양:723|진주혁신:724|통영:730|장승포:731|고현:732|김해:735|김해장유:736|장유인천:737|김해공항:740|양산:745|통도사신평:746|밀양:750|동대구:800|동대구:801|동대구:802|동대구:803|동대구:804|서대구:805|동대구:806|대구용계:807|동대구:808|대구혁신:809|구미:810|대구서부:811|선산:812|선산:813|경주:815|김천:820|김천혁신:821|낙동강:823|낙동강:824|상주:825|포항시청:828|포항:830|포항시외:831|풍기:834|영주:835|안동:840|안동(경):841|영해:842|영덕:843|평해:844|영천:845|영천망정동:846|점촌(문경시청):850|예천:851|경북도청:852|울진:853|광비:854|삼근:855|온정:856|후포:857|봉화:858|금강송:859|온정(EZ):860|대구공항:861|영주장수:862|영주꽃동산:863|동래:887|양산:888|석계:889|통도사:890|언양:891|인보:892|내남:893|경주:894|건천:895|영천:896|대창:897|진량:898|광주(500)_수수료:911|광주비아(503)_수수료:912|전주(602)_수수료:913|신성:920|옥천:921|동이:922|금강:923|청성:924|금곡:925|용산:926|금계:927|황간:928|추풍령:929|봉산:930|김천:931|대신:932|구미:933|석적:934|왜관:935|복지:936|공단:937|라쿠카라차(KOUBS):941|라쿠카라차(EZ):942|통합단말:950|통합단말:951|통합단말:952|통합단말:953|통합단말:954|통합단말:955|통합단말:956|통합단말:957|통합단말:958|통합단말:959|성남금호:961|성남동양:962|성남속리:963|성남중앙:964|성남천일:965|성남고려:966|모바일:968|통합단말:969', TT_S = '수락산역(직통):0162503|상봉:0215101|동대문 디자인플라자(DDP):0456505|광나루역:0496801|동서울:0511601|잠실역:0550201|코엑스(도심공항):0616401|서울고속버스터미널(경부):0654501|서울남부:0671801|김포공항:0750501|김포공항(도심공항):0750503|성사고교:1029401|위시티(3,4단지):1032301|고양종합:1045001|지축역:1058501|문산공용:1082301|금촌역:1093002|연천:1100001|일동:1111601|동두천터미널:1136601|의정부:1174901|낙양동차고지:1176903|광릉내:1202001|원병원(마석):1217902|쌍용스위닷홈(덕소):1227501|용문:1252101|여주:1263101|광주(경기):1275701|감일문화공원(하남):1300101|하남BRT:1302301|을지대(성남):1313401|성남:1349701|판교(풍경채7단지):1354401|오리역:1363601|안양역:1399201|부천:1454501|시흥:1506601|안산터미널:1529901|서수원:1640501|영통(더마레보호텔)공항행:1654501|수원터미널:1658501|단국대(죽전캠퍼스):1689001|용인:1706301|한국민속촌:1707501|양지:1715801|이천:1737301|장호원공용:1741901|동아방송대:1751601|안성:1758501|평택:1791901|안중:1794301|세교한신더휴(오산):1812702|오산:1813701|동탄(자이파밀리에):1850701|인천:2224201|인천공항2터미널:2238202|동송:2401401|와수리:2405901|산양리:2410101|다목리:2410401|화천:2413001|사창리:2415401|춘천:2443501|양구:2452401|양구정중앙:2455401|백담사입구:2460501|원통:2461201|인제:2463501|신남:2464801|현리(강원):2465901|거진:2472501|간성:2473401|속초:2482701|양양:2503101|오색:2503304|양덕원:2510801|홍천:2513501|평창:2537601|주문진:2541901|강릉:2551901|대진:2570801|삼척:2592901|임원:2595601|호산:2596101|태백:2600701|정선:2613201|고한사북공영:2615501|영월:2623601|원주:2638201|단양:2701101|구인사:2702001|백운:2710401|세명대:2713601|제천:2716501|충주:2736001|교통대학:2746901|건국대(충주):2747801|수안보:2749601|삼성(대소):2764801|대소:2766801|음성:2769501|충북혁신도시:2773901|광혜원:2780501|이월(충북):2782001|진천:2783101|증평:2793101|괴산:2803301|청주북부터미널:2812001|청주공항:2814201|오송역환승센터:2816401|오송(오스코):2816403|청주율량:2833901|청주:2839701|청주대정류소:2848501|남청주:2863501|청주 평촌동:2878501|속리산:2890801|보은:2891101|현리:2900601|옥천:2903301|조치원:3002601|세종청사:3010701|세종시:3015401|성환:3100601|천안:3112001|배방정류소:3148401|아산(온양):3151704|신창:3153401|기지시:3173301|삽교천:3174401|신평:3174801|당진:3177101|합덕:3181201|음암:3193601|운산:3194501|해미:3196001|한서대:3196201|서산:3198101|고북:3202701|만리포:3212301|태안:3214401|창기리:3216201|안면도:3216401|홍성:3222001|덕산스파:3240601|내포:3241601|신례원:3242101|예산:3242801|신양:3245301|공주:3258501|마전(충남):3271401|금산:3273501|계룡금암:3282601|논산:3295401|부여:3315201|화성(청양):3331201|청양:3332601|정산:3334601|보령:3345801|서천:3364501|장항:3367401|자운대:3405901|유성복합:3417501|신탄진역:3431101|대전복합:3455101|대전서남부:3498701|영주:3607801|춘양:3621401|부구:3630501|죽변:3631601|울진:3632601|온정:3635801|평해:3636601|후포:3636901|영해:3641101|영양:3653301|안동:3663601|예천삼거리:3682301|예천:3682601|경북도청(신):3684901|용궁:3685801|문경읍(문경새재):3691701|점촌(문경시청):3695102|한방단지:3710402|함창:3711801|화령:3713901|상주:3718101|안계:3731201|진보:3740901|청송:3743101|주왕산:3743701|포항:3776001|경주시외:3815701|경주고속:3815702|대구대:3845402|자인(경산):3855601|경산:3861901|영천:3888501|군위:3901801|구미:3923301|구미공단:3926701|김천:3958601|김천부곡(공항):3962602|성주:4002701|고령:4013501|대구공항:4105201|대구동부:4124601|대구북부:4171101|대구서부:4248201|울산(태화):4467901|울산:4472001|부산동부:4620401|노포:4620402|김해공항:4671801|김해공항국제(세인공항리무진):4671804|김해공항(태화)국제:4671806|부산서부(사상):4696901|부산동래:4773401|해운대(수도권.경남권):4808801|부산해운대:4809501|함양:5003901|백무동:5005701|해인사:5020001|가야:5020101|합천:5023301|부곡:5036501|양산:5062901|진영:5086801|김해:5093801|마산역(공항리무진):5130101|마산:5135601|창원:5139301|정우상가:5143601|창원남산:5153601|용원(녹산,명지):5160301|진해:5170301|마산남부:5175001|함안:5201701|가야주공(함안):5204401|군북:5206501|의령:5213801|중산리(산청군):5223604|의신:5230001|쌍계사:5230201|하동:5232501|전도:5235004|남해:5241401|곤양:5250401|사천:5251801|삼천포:5255901|진주:5275901|진주(경전):5275903|진주(경남):5275905|진주:5275907|진주(부산교통):5275908|진주(경원):5275910|거창:5282201|개양(진주):5282202|배둔:5291501|고성:5293101|통영터미널:5302001|거제(고현):5325101|장승포:5331601|군산:5403701|김제:5437901|익산:5467401|전주시외터미널:5493301|대한리무진(전주):5493401|전주대:5506901|우석대:5533801|삼례:5534201|장신대:5535901|무주:5551501|구천동:5555701|장수:5563201|인월:5571501|남원:5576001|달궁:5580501|임실:5592801|강진(전북):5593901|강천사:5602002|순창:5603501|신태인:5610601|정읍:5615801|부안:5630801|줄포:5632601|격포:5633701|흥덕:5641501|고창:5643301|홍농:5700401|영광:5704301|문장:5711701|함평:5715301|장성사거리:5720101|담양:5734401|옥과:5750401|화엄사:5761601|구례:5765401|광양:5775801|동광양(중마):5778701|광천(전남):5791001|송광사:5791301|순천북부:5794001|순천:5796001|화순:5812001|능주:5815301|다시:5820301|나주혁신도시:5821701|나주:5825501|시종:5842701|독천:5843901|무안:5852401|목포대:5855401|남악:5856701|목포:5864201|임자(대광):5880301|진도:5892201|쏠비치 진도:5893607|진도항:5894507|해남:5903801|땅끝:5906502|완도:5911401|고금:5913001|당목:5913601|성전:5920601|강진:5923401|전남인재개발원:5924807|마량:5926901|장흥:5932401|관산:5935101|벌교:5942301|보성:5945801|율포(전남):5947101|과역:5951101|고흥:5954001|녹동:5955501|녹동신항:5956001|소록도:5956101|나로도:5956901|여천:5963501|여수:5971501|광주(유·스퀘어):6193701|제주종합:6314601';
   const TT_U = { t: ['TrainInfo/GetStrtpntAlocFndTrainInfo', 'PlaceId', 'NAT'], e: ['ExpBusInfo/GetStrtpntAlocFndExpbusInfo', 'TerminalId', 'NAEK'], s: ['SuburbsBusInfo/GetStrtpntAlocFndSuberbsBusInfo', 'TerminalId', 'NAI'] };
   const TT_GAP = 5 * 60000, TT_FAR = 4 * 3600000; // 타기 전 여유 · 이보다 오래 기다려야 하면 '오늘 끝'
-  const ttOk = s => s.t >= 4 && s.t <= 6 && !!s.from && !!s.to, liveS = s => taOk(s) || ttOk(s), liveOn = p => p.steps.some(s => taOk(s) || ttOk(s));
+  const ttOk = s => s.t >= 4 && s.t <= 6 && !!s.from && !!s.to, liveS = s => taOk(s) || ttOk(s), liveOn = p => p.steps.some(s => kpW.has(s) || taOk(s) || ttOk(s));
   const ttM = new Map(), ttRun = new Map(), ttSel = new WeakMap(); // 구간 → { L: [{ t 출발, a 도착, g 등급, c 요금 }], d 날짜 } · 구간 → 탈 차
   const ttN = v => String(v || '').replace(/[\s·.]/g, ''), ttC = v => ttN(v).replace(/\(.*?\)/g, '').replace(/종합|고속|시외|공용|공영|버스|여객|자동차|터미널|정류[장소]/g, '');
   const ttNm = s => s.tn || [s.from, s.to], ttK = s => s.t + '|' + ttNm(s).join('>');
@@ -18341,7 +18350,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const taSpinK = k => ta.busy.has(k); // 그 정류장 ↻가 돌 때
   let taPaintT = 0; const taPaintSoon = () => { if (!taPaintT) taPaintT = setTimeout(() => { taPaintT = 0; taPaint(); }, 60); };
   // 접힌 카드 맨 위 "(예상)": 도착정보와 버스 타는 시간 계산이 다 끝났을 때만 (ODsay 시간으로 채우지 않음)
-  const taReady = p => p.steps.every(s => { if (ttOk(s)) return ttM.has(ttK(s)); if (!taOk(s)) return true; const k = taSK(s), r = ta.arr.get(k); return !!r && (!(s.t === 2 && s.qx) || ta.car.has(taCK(s))); });
+  const taReady = p => p.steps.every(s => { if (kpW.has(s)) return false; if (ttOk(s)) return ttM.has(ttK(s)); if (!taOk(s)) return true; const k = taSK(s), r = ta.arr.get(k); return !!r && (!(s.t === 2 && s.qx) || ta.car.has(taCK(s))); });
   const EX_W = '예상 계산 중', exOf = (p, e) => taReady(p) ? taExTxt(p, e) : EX_W; // (1210-474) 아직 안 끝난 길
   function taFetch(s, force) { // 이미 받는 중이면 그것을 같이 기다림
     const k = taSK(s), c = taCar(s, force); if (ta.busy.has(k)) return Promise.all([ta.run.get(k), c]);
@@ -18580,9 +18589,24 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     } catch (e) { if (!gbOk()) throw e; return ggNearL(await gbApi(`type=around&x=${lng.toFixed(6)}&y=${lat.toFixed(6)}&distance=500`)); } // (1210-471)
   }
   // 가까운 정류장 (600m 안, 적으면 1.5km 안) 20곳까지 · 같은 이름이 같은 자리(25m)면 하나로 (광주송정역: 광주 버스 + 나주 버스)
-  async function stNear(lat, lng, fast) { // fast: 수도권이면 TAGO(1~5초 걸림)를 빼고 서울·경기 것만 (1210-460 카카오 길 채우기)
-    const seoul = stSeoulBox(lat, lng), gg = stGGBox(lat, lng);
-    const [T, S, G] = await Promise.allSettled([fast && (seoul || gg) ? Promise.resolve([]) : stTago(lat, lng), seoul ? stSeoul(lat, lng) : Promise.resolve([]), gg ? stGG(lat, lng) : Promise.resolve([])]);
+  // ---------- (1210-477) 서울 · 경기 · 인천 정류장 파일 stops.txt (국토교통부 '전국 버스정류장 위치정보' 2026-11-09 · 57,781곳): 카카오 길의 정류장 번호를 인터넷에 묻지 않고 바로 찾음 ----------
+  //   한 줄 = 0.01도 칸 '위도칸,경도칸|s|g(서울|경기) + 위도 끝 3자리 + 경도 끝 3자리 + 정류장 ID;짧은 번호;이름|…'. 파일에 없거나 못 받으면 전처럼 물음 · 앱을 열고 5초 뒤 미리 받음
+  let sfM = null, sfP = null, sfNo = 0;
+  const sfLoad = () => sfP || (sfP = (Date.now() < sfNo ? Promise.reject(new Error('stops')) : fetch('stops.txt?v=2611').then(r => { if (!r.ok) throw new Error('stops'); return r.text(); })).then(t => { const M = new Map(); for (const l of t.split('\n')) { const i = l.indexOf('|'); if (i > 0) M.set(l.slice(0, i), l.slice(i + 1)); } if (M.size < 3000) throw new Error('stops'); return (sfM = M); }).catch(e => { sfP = null; if (Date.now() >= sfNo) sfNo = Date.now() + 60000; throw e; }));
+  const sfOk = async () => sfM || (await Promise.race([sfLoad().catch(() => null), kpWait(1500)])) || null;
+  function sfNear(lat, lng) { // 700m 안 → [서울, 경기] (stSeoul · stGG와 같은 모양)
+    const S = [], G = [], y0 = Math.round(lat * 1e5), x0 = Math.round(lng * 1e5), cy = Math.floor(y0 / 1000), cx = Math.floor(x0 / 1000);
+    for (let i = cy - 1; i <= cy + 1; i++) for (let j = cx - 1; j <= cx + 1; j++) for (const v of (sfM.get(i + ',' + j) || '').split('|')) {
+      if (v.length < 9) continue; const la = (i * 1000 + +v.slice(1, 4)) / 1e5, lo = (j * 1000 + +v.slice(4, 7)) / 1e5; if (stM(lat, lng, la, lo) > 700) continue;
+      const [id, no, ...nm] = v.slice(7).split(';'), o = { name: nm.join(';'), lat: la, lng: lo, no, sf: 1 }; if (v[0] === 's') S.push({ ...o, ids: [{ src: 'seoul', ars: no, st: id }] }); else G.push({ ...o, ids: [{ src: 'gg', id }] });
+    }
+    for (const g of G) { const s = S.find(x => x.ids[0].st === g.ids[0].id); if (s) g.ids.unshift(s.ids[0]); } // 서울 정류장은 경기 자료에도 같은 번호로 있는데 이름이 다름(천호역(중) / 천호역) → 번호로 이음. 카카오는 경기 쪽 이름을 씀
+    return [S, G];
+  }
+  setTimeout(() => { sfLoad().catch(() => {}); }, 5000);
+  async function stNear(lat, lng, fast) { /* fast 2: 정류장 파일로 (1210-477) */ // fast: 수도권이면 TAGO(1~5초 걸림)를 빼고 서울·경기 것만 (1210-460 카카오 길 채우기)
+    const seoul = stSeoulBox(lat, lng), gg = stGGBox(lat, lng), F = fast === 2 && sfM && (seoul || gg) ? sfNear(lat, lng) : null;
+    const [T, S, G] = await Promise.allSettled([fast && (seoul || gg) ? Promise.resolve([]) : stTago(lat, lng), F ? F[0] : seoul ? stSeoul(lat, lng) : Promise.resolve([]), F ? F[1] : gg ? stGG(lat, lng) : Promise.resolve([])]);
     const tv = T.status === 'fulfilled' ? T.value : [], sv = S.status === 'fulfilled' ? S.value : [], gv = G.status === 'fulfilled' ? G.value : [];
     const FAIL = '정류장 조회에 실패했어요 · 잠시 뒤 다시 눌러 주세요';
     if (T.status === 'rejected' && !sv.length && !gv.length) throw new Error(FAIL);
@@ -18617,7 +18641,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // (1210-472) 서울 버스정보는 경기 · 인천 버스 이름 뒤에 시 · 군을 붙임('30-3하남') → 뗌. 안 떼면 '30-3번'과 다른 버스로 보고 '같은 곳에 내리는 버스'에 또 나왔음. 서울 버스(강동01)는 그대로
   const GG_CITY = /(수원|성남|의정부|안양|부천|광명|평택|동두천|안산|고양|과천|구리|남양주|오산|시흥|군포|의왕|하남|용인|파주|이천|안성|김포|화성|광주|양주|포천|여주|연천|가평|양평|인천)$/;
   const seoulNm = (n, rid) => { const t = String(n || '').trim(); return /^(1[67]|2)\d+$/.test(String(rid || '')) ? t.replace(GG_CITY, '') || t : t; };
-  async function stArr(stop) {
+  async function stArr(stop, qk) { /* qk: 배차를 안 기다림 (1210-477) */
     const now = Date.now(), R = new Map();
     const put = (key, o) => { let x = R.get(key); if (!x) R.set(key, x = { key, ...o, arr: [] }); return x; };
     const one = async id => {
@@ -18661,7 +18685,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const ics = new Set(L0.filter(r => r.key[0] === 'i').map(r => r.rid));
     const L = L0.filter(r => !(r.src === 'gj' && /^[^\d\s]+\d/.test(r.no) && tg.has(gjNo(r.no.replace(/^[^\d\s]+/, '')))) && !(r.key[0] === 'g' && ics.has(r.rid)));
     // TAGO · 경기: 노선 정보(배차·첫차·막차·기점·종점)는 따로 (7일 기억)
-    await Promise.race([Promise.allSettled(L.filter(rt => rt.src !== 'seoul').map(async rt => { const v = await stRouteInfo(rt); Object.assign(rt, { iv: rt.iv || v.iv, first: v.f, last: v.l, a: v.a, b: v.b }); })), kpWait(1200)]); // (1210-470) 배차를 차례로 물어도 도착시간은 안 기다리게 (늦은 배차는 다음에 새로 받을 때 보임)
+    if (!qk) await Promise.race([Promise.allSettled(L.filter(rt => rt.src !== 'seoul').map(async rt => { const v = await stRouteInfo(rt); Object.assign(rt, { iv: rt.iv || v.iv, first: v.f, last: v.l, a: v.a, b: v.b }); })), kpWait(1200)]); // (1210-470) 배차를 차례로 물어도 도착시간은 안 기다리게 (늦은 배차는 다음에 새로 받을 때 보임)
     L.forEach(rt => { rt.arr.sort((x, y) => x.t - y.t); if (!rt.arr.length && !rt.end) { const h = new Date().getHours(); rt.end = h >= 23 || h < 5; } });
     return L.sort((x, y) => ((x.arr[0] && x.arr[0].t) || 9e15) - ((y.arr[0] && y.arr[0].t) || 9e15) || String(x.no).localeCompare(String(y.no), 'ko', { numeric: true }));
   }
@@ -19465,7 +19489,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   //   경로를 처음 보여 줄 때 모든 경로의 도착정보·차 시간을 한꺼번에 받아(4초까지) 순서를 한 번만 정함 → 30초마다 시간이 바뀌어도 순서는 그대로 · 정렬 버튼을 누르면 다시
   //   정하기 전에 카드를 손으로 펼치면(bRkHold) 그 순서 그대로 둠. 다 정하면 'hjrank' 소식 → 화면이 다시 그림
   const bRk = new WeakMap(), wkP = new WeakMap(); // 경로 목록 → { st: 'wait'|'done', m: 경로마다 { m 분, end }, at, pr } · 경로 목록 → 티맵 걷기 받는 중
-  const bEst = p => { if (!liveOn(p)) return { m: p.min, end: false }; const e = taEta(p, 1); return { m: Math.max(0, (e.t - Date.now()) / 60000), end: !!e.end, w: !taReady(p) }; }; // w: 아직 계산 중 (1210-474)
+  const bEst = p => { if (!liveOn(p)) return { m: p.min, end: false }; const e = taEta(p, 1); const w = !taReady(p); return w && p.kr ? { m: p.min, end: !!e.end, w, k: 1 } : { m: Math.max(0, (e.t - Date.now()) / 60000), end: !!e.end, w }; }; /* (1210-477) k: 카카오추천 1 · 2 · 3등은 계산 중이어도 뒤로 안 보내고 받은 시간으로 자리를 정함 */ // w: 아직 계산 중 (1210-474)
   // (1210-474) 빠진 것만 다시 받기: 버스 타는 시간 · 도착정보 · 시간표
   function bRkFill(ps) { for (const p of ps) if (!p.hid) for (const s of p.steps) { if (ttOk(s)) ttGet(s); else if (taOk(s)) { if (!ta.arr.has(taSK(s))) { if (!ta.busy.has(taSK(s))) taFetch(s).catch(() => {}); } else if (s.t === 2 && s.qx && !ta.car.has(taCK(s)) && !carRun.has(taCK(s))) taCar(s); } } }
   // (1210-474) 목록을 보여 주기 전: 모든 길의 예상시간이 나올 때까지 (end 시각까지만) 기다린 뒤 순서를 정함
@@ -19606,19 +19630,20 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const BUS_SHOW = 10;
   function busCut(ps, M) {
     const V = ps.filter(p => !p.hid); if (V.length <= BUS_SHOW) return null;
-    const G = window.BusNav && BusNav.stat(), keep = new Set(busRec(V, p => M.get(p) || bEst(p)).slice(0, BUS_SHOW));
+    const G = window.BusNav && BusNav.stat(), keep = new Set(busRec(V, p => M.get(p) || bEst(p)).slice(0, BUS_SHOW)); for (const p of V) if (p.kr && (M.get(p) || {}).w) keep.add(p); /* (1210-477) 계산 중인 카카오추천은 안 숨김 */
     return new Set(V.filter(p => !keep.has(p) && !pinOn(p) && !(G && !G.fin && G.sig === bnSig(p))));
   }
   const busSorted0 = (ps, so) => {
 
-    const R = bRk.get(ps.all || ps), E = new Map(ps.map(p => [p, (R && R.m.get(p)) || bEst(p)])), m = p => E.get(p).m, bad = p => isAir(p) * 2 + E.get(p).end + (E.get(p).w ? 0.5 : 0); // w: 계산 중인 길은 뒤로
+    const R = bRk.get(ps.all || ps), E = new Map(ps.map(p => [p, (R && R.m.get(p)) || bEst(p)])), m = p => E.get(p).m, bad = p => isAir(p) * 2 + E.get(p).end + (E.get(p).w && !E.get(p).k ? 0.5 : 0); // w: 계산 중인 길은 뒤로
     const L = [...ps].sort((x, y) => bad(x) - bad(y) || m(x) - m(y) || x.tr - y.tr); if (so === 'time' || !L.length) return L;
     return busRec(ps, p => E.get(p));
   };
   function busRec(ps, E) {
-    const m = p => E(p).m, bad = p => isAir(p) * 2 + E(p).end + (E(p).w ? 0.5 : 0), L = [...ps].sort((x, y) => bad(x) - bad(y) || m(x) - m(y) || x.tr - y.tr); if (!L.length) return L;
+    const m = p => E(p).m, bad = p => isAir(p) * 2 + E(p).end + (E(p).w && !E(p).k ? 0.5 : 0), L = [...ps].sort((x, y) => bad(x) - bad(y) || m(x) - m(y) || x.tr - y.tr); if (!L.length) return L;
     const lim = m(L[0]) + 15, near = p => bad(p) === bad(L[0]) && m(p) <= lim;
-    return L.filter(near).sort((x, y) => bScore(x, m(x)) - bScore(y, m(y)) || m(x) - m(y)).concat(L.filter(p => !near(p)));
+    const R = L.filter(near).sort((x, y) => bScore(x, m(x)) - bScore(y, m(y)) || m(x) - m(y)).concat(L.filter(p => !near(p)));
+    const i = E(R[0]).w ? R.findIndex(p => !E(p).w && !E(p).end) : 0; if (i > 0) R.unshift(R.splice(i, 1)[0]); return R; // (1210-477) 맨 위(빙구추천)는 계산이 끝난 길로
   }
   // 숨긴 [실시간 추가]를 뺀 목록. 긴 배차 버스는 기다리는 시간이 예상시간에 들어가서 따로 안 뺌 (1210-427)
   // (1210-434) 지금 운행이 끝난 버스·지하철이 든 경로도 뺌 (모두 끝났으면 그대로 · 안내 중이거나 [고정]한 경로는 남김)
@@ -21237,7 +21262,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-476'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-477'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
