@@ -17749,8 +17749,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     // 색 동그라미 아이콘 + 같은 색 알약 모양 노선 이름
     // 노선 알약을 누르면 노선 상세 팝업 (경로에 도착정보가 붙어 있을 때: data-rk가 있는 경로)
     const sub = ttOk(s) ? '' : s.t > 3 ? '기다리는 시간은 빠져 있어요 · 출발 시각은 예매할 때 확인' : (dirTxt + cnt.replace(/^ · /, '')).replace(/ · $/, ''); // (1210-473) 열차 · 고속버스
-    if (brOn(s)) return `<li class="mb">${stepIc(`<span class="si" style="background:${color}">${STEP_ICON[s.t] || '🚌'}</span>`, rideM(s))}<span class="mbx"><span class="brs" data-ta="${j}">${busRows(s, j)}</span>${busIvBadge(s)}<span class="fw">${where}</span>${sub ? `<small class="fw">${sub}</small>` : ''}</span></li>`;
-    return `<li>${stepIc(`<span class="si" style="background:${color}">${STEP_ICON[s.t] || '🚌'}</span>`, rideM(s))}<span>${(busMix(s) ? s.lanes.map(n => busLbl(s, n)).map((t, q) => [/\d$/.test(t) ? t + '번' : t, busC(s, s.lanes[q]), s.lanes[q]]) : [[name || '', color]]).map(([t, c, n]) => `<span class="lp${liveS(s) ? ' lpk' : ''}"${liveS(s) ? ` data-lpj="${j}"${n ? ` data-lpb="${esc(n)}"` : ''}` : ''} style="background:${c};color:${inkOn(c)}">${esc(t)}${liveS(s) ? ' ›' : ''}</span>`).join(' ')}${s.t === 2 ? busIvBadge(s) : ''}<span class="fw">${where}</span>${sub ? `<small class="fw">${sub}</small>` : ''}${ttOk(s) ? `<span class="ttb" data-far="${j}" data-fs>${ttHtml(s, 1)}</span>` : ''}</span>${taOk(s) ? `<span class="tw" data-ta="${j}">${taArrHtml(s, at)}</span>` : ''}</li>`;
+    if (brOn(s)) return `<li class="mb" style="--ln:${color}">${stepIc(`<span class="si" style="background:${color}">${STEP_ICON[s.t] || '🚌'}</span>`, rideM(s))}<span class="mbx"><span class="brs" data-ta="${j}">${busRows(s, j)}</span>${busIvBadge(s)}<span class="fw">${where}</span>${sub ? `<small class="fw">${sub}</small>` : ''}</span></li>`;
+    return `<li style="--ln:${color}">${stepIc(`<span class="si" style="background:${color}">${STEP_ICON[s.t] || '🚌'}</span>`, rideM(s))}<span>${(busMix(s) ? s.lanes.map(n => busLbl(s, n)).map((t, q) => [/\d$/.test(t) ? t + '번' : t, busC(s, s.lanes[q]), s.lanes[q]]) : [[name || '', color]]).map(([t, c, n]) => `<span class="lp${liveS(s) ? ' lpk' : ''}"${liveS(s) ? ` data-lpj="${j}"${n ? ` data-lpb="${esc(n)}"` : ''}` : ''} style="background:${c};color:${inkOn(c)}">${esc(t)}${liveS(s) ? ' ›' : ''}</span>`).join(' ')}${s.t === 2 ? busIvBadge(s) : ''}<span class="fw">${where}</span>${sub ? `<small class="fw">${sub}</small>` : ''}${ttOk(s) ? `<span class="ttb" data-far="${j}" data-fs>${ttHtml(s, 1)}</span>` : ''}</span>${taOk(s) ? `<span class="tw" data-ta="${j}">${taArrHtml(s, at)}</span>` : ''}</li>`;
   }
   // ---------- 🚏 도착정보 · 🕐 지금 출발하면 몇 시 도착 (1206-116) ----------
   //   경로(무엇을 타고 어디서 갈아타는지)는 ODsay에서 한 번 받은 것 그대로 (하루 저장 · ↻·자동 갱신 때 ODsay는 안 부름)
@@ -21314,7 +21314,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-481'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-482'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

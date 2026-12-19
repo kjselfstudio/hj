@@ -3527,6 +3527,10 @@
   /* (1210-427) '예상 52분'을 크고 파랗게 · 받으면 원래 시간은 옆에 작은 회색으로 · 버스 줄은 노선 이름 아랫줄에 타는 곳 → 내리는 곳 */
   .bl-hd .r1 .tm .ex { color: #1f6feb; color: color-mix(in srgb, #1f6feb 80%, var(--text)); } .bl-hd .r1 .tm .ex.cal { font-size: 16px; letter-spacing: 0; color: var(--muted); } .bl-hd .r1 .tm .ex:empty { display: none; } .bl-hd .r1 .tm .ex:not(:empty) + .mn { font-size: 15px; font-weight: 800; letter-spacing: 0; color: var(--muted); }
   .ord-rt li .fw, .bl-card .ord-rt li small.fw { display: block; margin-top: 3px; }
+/* (1210-482) 펼친 카드 왼쪽 선: 타는 구간 = 노선 색, 걷기 = 회색 점선 · 나눔선은 글 쪽만 */
+.bl-card .ord-rt li { position: relative; border-top-color: transparent; } .bl-card .ord-rt li::before { content: ''; position: absolute; left: 13px; top: -1px; bottom: 0; width: 4px; border-radius: 2px; background: var(--ln, var(--line)); }
+.bl-card .ord-rt li.walk::before { left: 13.5px; width: 3px; border-radius: 0; background: radial-gradient(circle, #9aa4b1 1.4px, transparent 1.7px) 0 2px / 3px 8px repeat-y; } .bl-card .ord-rt li:not(:first-child)::after { content: ''; position: absolute; left: 37px; right: 0; top: -1px; height: 1px; background: var(--line); }
+.bl-card .ord-rt li .sic { position: relative; z-index: 1; padding: 3px 0; background: var(--panel); }
   @keyframes taSpin { to { transform: rotate(360deg); } }
   .ta-eta .ta-re { width: 100%; margin-top: 4px; }
   /* 걷는 줄 오른쪽 [카카오 도보] [네이버 도보]: 둘이면 위아래로 (글 칸이 너무 좁아지지 않게) */
@@ -4547,8 +4551,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-481" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-482" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-481" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-482" charset="utf-8" defer></script>
 </body>
 </html>
