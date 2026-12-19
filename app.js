@@ -5944,6 +5944,7 @@
     if (/^(전국)?축제(지도|정보|일정)?$/.test(T)) return { label: '축제를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('fe'); return '축제 열었어요'; } }; // (1210-326)
     if (/^(밝기|조도|룩스)(측정|재기|계)?$/.test(T)) return { label: '밝기 측정을 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); return etcShow('lux') === false ? '앱에서만 이용 가능합니다' : '밝기 측정 열었어요'; } }; // (1210-317)
     if (/^(계산기|계산)$/.test(T)) return { label: '계산기를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); kc.tab = 'b'; etcShow('kc'); return '계산기 열었어요'; } }; // (1210-357)
+    { const m = T.match(/^(기차|열차|KTX|고속버스|시외버스|버스터미널|터미널)?시간표(보기|조회|찾기)?$/i); if (m) return { label: '시간표를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); if (m[1]) jtS.k = /버스|터미널/.test(m[1]) ? 'b' : 't'; jtS.pick = ''; etcShow('tt'); return '시간표 열었어요'; } }; } // (1210-479)
     if (/^(각도계|각도측정|각도재기|수평계|기울기측정)$/.test(T)) return { label: '각도계를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('tilt'); return '각도계 열었어요'; } }; // (1210-317)
     if (/^(편의|기타)(메뉴|화면)?$/.test(T)) return { label: '편의 메뉴를 열게요', run: () => { vcClean(); if (state.mode !== 'etc') setMode('etc'); etcShow('list'); return '편의 메뉴 열었어요'; } }; // 위 메뉴 이름은 [편의] (사용자가 '기타'에서 바꿈)
     // 블박 녹화 중지 · 녹화 목록 · 화면 보호 ('녹화'가 든 말이라 아래 블박 녹화 시작보다 먼저)
@@ -9321,10 +9322,39 @@
     C.sort((x, y) => x.v - y.v); const f = C[0], a = f.M[0], z = f.M[f.M.length - 1], K = C.filter(c => c.M[0].id === a.id && c.M[c.M.length - 1].id === z.id && c.M.length <= f.M.length + 4).filter((c, i, Q) => Q.findIndex(q => q.no === c.no) === i).slice(0, 6); // 같은 곳에서 타고 내리는 버스는 같이
     Object.assign(s, { sid: a.id, city: 5000, ars: a.ars || '', from: a.n, x: a.x, y: a.y, qsid: z.id, qars: z.ars || '', to: z.n, qx: z.x, qy: z.y, n: f.M.length - 1, nx: f.M[1].n, ps: f.M.map(x => x.n), pl: f.M.map(x => [+(+x.y).toFixed(5), +(+x.x).toFixed(5), x.ars || '']), lanes: K.map(c => c.no), ty: K.map(() => 0), bl: K.map(c => ({ no: c.no, id: 'KJB' + c.id })) });
   }
+  // ---------- (1210-479) 광주: 정류장 파일 + 광주 버스정보 노선표로 바로 (전에는 TAGO에 정류장을 묻고 1~5초, 그 정류장에 오는 버스 모두의 위치 · 정류장 목록까지 받았음) ----------
+  //   광주송정역처럼 나주 정류장(NJB…)이 겹쳐 있으면 나주 번호를 골라 광주 버스가 안 나오던 것도 이것으로 고침
+  //   목록을 보여 준 뒤(later) 견줌: 광주 버스 = 광주 버스정보의 노선 정류장 목록(길 건너편이면 바꿈) · 광주 버스정보에 없는 버스(나주 · 장성 등) = TAGO 정류장
+  const gjFind = (L, no) => { const n = gjNo(no), h = n.replace(/\)$/, ''), e = L.filter(x => gjNo(x.LINE_NAME) === n); return (e.length ? e : L.filter(x => { const q = gjNo(x.LINE_NAME); return q.startsWith(h) && !/^[\d-]/.test(q.slice(h.length)); })).map(x => String(x.LINE_ID)); }; // '마을777(평일)' = '마을777(평일운행)'
+  async function kpGj(s, near, arrOf, later) {
+    const [L] = await Promise.all([Promise.race([gjLines().catch(() => null), kpWait(5000).then(() => null)]), sfOk()]); if (!L || !L.length || !sfM) return false;
+    const y0 = s.y, x0 = s.x, y1 = s.qy, x1 = s.qx, nms = n => [n, ...String(n || '').split('/')].map(taNm).filter(Boolean);
+    const pick = async (y, x, n) => { const W = nms(n), N = (await near(y, x, 2)).filter(o => o.sf), d = o => stM(y, x, o.lat, o.lng), lo = (A, m) => A.filter(o => d(o) <= m).sort((p, q) => d(p) - d(q))[0]; return lo(N.filter(o => nms(o.name).some(q => W.includes(q))), 80) || lo(N, 25); };
+    const a = await pick(y0, x0, s.from), b = await pick(y1, x1, s.to), I = s.lanes.map(no => ({ no, c: gjFind(L, no) })); if (!a) return false;
+    const setA = (id, ars, y, x) => { s.sid = id; s.city = 5000; s.ars = ars || ''; s.y = y; s.x = x; }, setB = (id, ars, y, x) => { s.qsid = id; s.qars = ars || ''; s.qy = y; s.qx = x; };
+    setA(a.ids[0].n, a.no, a.lat, a.lng); if (b) setB(b.ids[0].n, b.no, b.lat, b.lng); s.bl = I.map(q => ({ no: q.no, id: q.c.length ? 'KJB' + q.c[0] : '' }));
+    later.push(async () => {
+      if (!I.some(q => q.c.length)) { // 광주 버스정보에 없는 버스: TAGO의 다른 시 · 군 정류장에서 이 버스가 오는 곳으로
+        const N = (await near(y0, x0)).filter(o => stM(y0, x0, o.lat, o.lng) <= 80).flatMap(o => o.ids.filter(i => i.src === 'tago' && !gjId(i.n)).map(i => ({ o, i }))).slice(0, 3);
+        for (const { o, i } of N) { const R = await arrOf({ ids: [i] }), bl = s.lanes.map(no => { const e = R.find(r => gjNo(r.no) === gjNo(no)); return { no, id: e ? String(e.rid || '') : '' }; }); if (N.length > 1 && !bl.some(l => l.id)) continue; const k0 = taCK(s); s.sid = i.n; s.city = +i.c || 0; s.ars = o.no || ''; s.y = o.lat; s.x = o.lng; s.bl = bl; taCarMv(s, k0); kpGo(s); break; }
+        return;
+      }
+      let f = null;
+      for (const q of I) { for (const id of q.c) { const M = await stRouteStops({ src: 'gj', rid: id }).catch(() => []); let g = null;
+        M.forEach((m, i) => { const d0 = stM(y0, x0, m.y, m.x); if (!(d0 <= 120)) return; for (let j = i + 1; j < Math.min(M.length, i + 100); j++) { const d1 = stM(y1, x1, M[j].y, M[j].x); if (!(d1 <= 150)) continue; const v = d0 + d1 + (j - i) * 2 - (m.id === s.sid ? 60 : 0) - (M[j].id === s.qsid ? 60 : 0); if (!g || v < g.v) g = { v, i, j, M, id }; } });
+        if (g) { const l = s.bl.find(x => x.no === q.no); if (l) l.id = 'KJB' + id; if (!f || f.q === q && g.v < f.v) f = { ...g, q }; } } if (f) break; }
+      if (!f) return; const A = f.M[f.i], B = f.M[f.j], mv = A.id !== s.sid || B.id !== s.qsid, k0 = taCK(s);
+      if (mv) { if (A.id !== s.sid) setA(A.id, A.ars, A.y, A.x); setB(B.id, B.ars, B.y, B.x); }
+      const G = f.M.slice(f.i, f.j + 1); s.ps = G.map(m => m.n); s.pl = G.map(m => [+(+m.y).toFixed(5), +(+m.x).toFixed(5), m.ars || '']); s.n = G.length - 1; s.nx = G[1].n;
+      if (mv) { taCarMv(s, k0); kpGo(s); }
+    });
+    return true;
+  }
   async function kpBus(s, near, arrOf, later) {
     /* (1210-477) 정류장 파일에서: 이름이 같고 60m 안일 때만 (파일에 없는 정류장의 길 건너편을 잡지 않게) · 서울인데 서울 번호가 없으면 물어봄 */
     const pf = async (y, x, n) => { const L = await near(y, x, (await sfOk()) ? 2 : 1); if (!L.some(o => o.sf)) return kpPick(L, n, y, x); const o = kpPick(L.filter(q => taNm(q.name) === taNm(n)), n, y, x); return !o || stM(y, x, o.lat, o.lng) > 60 || (stSeoulBox(o.lat, o.lng) && !o.ids.some(i => i.src === 'seoul') && /^1[0-2]\d{7}$/.test(o.ids[0].id)) ? null : o; };
     if (s.tm && busInGj(s)) { let ok = 1; try { await tmGj(s); } catch { ok = 0; } if (ok) return; }
+    if (!s.tm && busInGj(s) && await kpGj(s, near, arrOf, later).catch(() => false)) return; /* (1210-479) */
     // (1210-460) 폰에서 느려서: 목록 전에는 타는 곳(도착정보에 필요)만 기다림. 내리는 곳 · 지나는 정류장 위치는 목록을 보여 준 뒤 뒤에서(later)
     let bp = null; const setB = b => { const k0 = taCK(s), q = kpSid(b); s.qars = b.no || ''; s.qsid = q ? q.sid : ''; s.qx = b.lng; s.qy = b.lat; taCarMv(s, k0); };
     const goB = () => bp || (bp = (async () => { const b = kpPick(await near(s.qy, s.qx, 1), s.to, s.qy, s.qx) || kpPick(await near(s.qy, s.qx), s.to, s.qy, s.qx); if (b) setB(b); })().catch(() => {}));
@@ -9366,19 +9396,20 @@
     return later;
   }
   const kpWait = ms => new Promise(r => setTimeout(r, ms));
-  // (1210-477) 하나씩 기다리지 않고 겹쳐서: 정류장을 찾은 버스 · 지하철 · ODsay 길의 도착정보와 차 시간을 그때그때 바로 (광주 버스는 배차를 붙인 뒤에)
-  const kpGo = s => { try { if (taOk(s) && !(s.t === 2 && busInGj(s))) taFetch(s).catch(() => {}); } catch {} };
+  // (1210-477) 하나씩 기다리지 않고 겹쳐서: 정류장을 찾은 버스 · 지하철 · ODsay 길의 도착정보와 차 시간을 그때그때 바로 (광주 버스는 배차를 붙이고 바로 · 1210-479)
+  const kpGo = s => { try { if (!taOk(s)) return; if (s.t === 2 && busInGj(s)) busIvFill([{ steps: [s] }]).catch(() => {}).then(() => taFetch(s)).catch(() => {}); else taFetch(s).catch(() => {}); } catch {} };
   const kpW = new WeakSet(); // 정류장을 찾는 중인 버스: 이 버스가 든 길은 '예상 계산 중' (한두 곳이 늦어도 나머지 길은 안 기다림)
   const kpLt = new WeakMap(), kpLtGo = ps => { const f = kpLt.get(ps); if (f) { kpLt.delete(ps); f(); } }; // 지나는 정류장 등은 목록을 보여 준 뒤에
   // (1210-460) 카카오 길을 합친 목록 (검색 중에 다 해서 한 번에 정렬해 보여 줌 · 카드가 나중에 끼어들지 않게). kq = 카카오를 물어본 목록
   async function kpWith(a, b, O, K, F) { /* F: 카카오 길이 오자마자 시작해 둔 정류장 채우기 (1210-477) */
     const kp = await K; if (!kp.length) return null;
     const paths = kpMerge(O, kp); paths.forEach(p => { p.kq = 1; });
-    const later = F && !paths.some(p => p.steps.some(s => kpW.has(s) && busInGj(s))) ? F : await (F || kpFill(paths)); /* (1210-477) 수도권은 안 기다림 */
+    const later = F || await kpFill(paths); /* (1210-477) 안 기다림 · (1210-479) 광주도 */
     kpLt.set(paths, () => Promise.resolve(later).then(later => later && later.length ? Promise.race([Promise.allSettled(later.map(f => f())), kpWait(20000)]).then(() => { try { if (O.length || paths.some(p => p.tm) || !bmGet(a, b)) bmSet(a, b, paths); } catch {} }) : 0)); // 뒤에서 채운 것도 저장 (ODsay가 막혀 카카오 길뿐이면 저장해 둔 것을 덮지 않음)
     return paths;
   }
   async function ordBusAsk(a, b) {
+    if (busInGj({ y: +a.lat, x: +a.lng }) || busInGj({ y: +b.lat, x: +b.lng })) { gjLines().catch(() => {}); sfLoad().catch(() => {}); } /* (1210-479) 광주 버스 이름표 · 정류장 파일 미리 */
     const K = kpAsk(a, b).catch(() => []), F = K.then(L => { if (!L.length) return null; L.forEach(p => p.steps.forEach(s => { if (s.t === 1) kpGo(s); })); L.forEach(p => p.steps.forEach(s => { if (s.t === 2 && s.kp && !s.sid) kpW.add(s); })); return kpFill(L); }).catch(() => null);
     let O = null, oe = null;
     if (kmBetween(+a.lat, +a.lng, +b.lat, +b.lng) >= TM_KM && tmTrOk()) { // (1210-473) 먼 길: 카카오부터 보고, '길 없음'이면 티맵. 티맵이 주면 ODsay는 안 부름
@@ -18163,7 +18194,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // 🚍 달리는 고속버스 (국토교통부 고속버스도착정보 · 2026-12-19 활용신청): 떠난 시각 · 도착 예정 · 지금 있는 곳. 터미널 번호는 고속버스정보와 같음. 1분에 한 번
   const ttLv = new Map();
   async function ttLiveGet(s, force) {
-    const q = ttM.get(ttK(s)), w = q && q.w; if (!w || w[0] !== 'e') return; const k = w[1] + '>' + w[2], o = ttLv.get(k); if (o && Date.now() - o.at < (force ? 5000 : 60000)) return;
+    const q = ttM.get(ttK(s)); return ttLiveW(q && q.w, force);
+  }
+  async function ttLiveW(w, force) { // w: ['e', 출발 번호, 도착 번호] (1210-479)
+    if (!w || w[0] !== 'e') return; const k = w[1] + '>' + w[2], o = ttLv.get(k); if (o && Date.now() - o.at < (force ? 5000 : 60000)) return;
     ttLv.set(k, { at: Date.now(), L: o ? o.L : [] });
     const L = (await ttLim(() => ttUrl(`ExpBusArrInfo/GetExpBusArrPrdtInfo?depTmnCd=${w[1]}&arrTmnCd=${w[2]}&numOfRows=100`))).map(x => {
       const a = ttTm(String(x.arrPrdtTm || '').replace(/\D/g, '')), h = String(x.depTm || '').match(/(\d\d?):?(\d\d)/), m = String(x.rmnTm || '').match(/(\d+)\s*시간\s*(\d+)/); if (!a || !h) return null;
@@ -18171,7 +18205,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       return { t: t.getTime(), a, g: String(x.busGrdNm || '').trim(), lo: String(x.curLocNm || '').trim(), dn: /도착/.test(String(x.rmnTm)), b: m ? a - (+m[1] * 60 + +m[2]) * 60000 : 0 }; // b: 이 위치를 잰 때 (자료가 30분 넘게 늦을 때가 있음 · 2026-12-19)
     }).filter(Boolean); ttLv.set(k, { at: Date.now(), L });
   }
-  const ttLiveOf = (s, c) => { const q = ttM.get(ttK(s)), w = q && q.w, o = w && w[0] === 'e' && ttLv.get(w[1] + '>' + w[2]), M = o && c ? o.L.filter(x => Math.abs(x.t - c.t) < 90000) : []; return M.find(x => x.g === c.g) || M[0] || null; };
+  const ttLiveOf = (s, c) => { const q = ttM.get(ttK(s)); return ttLiveAt(q && q.w, c); };
+  const ttLiveAt = (w, c) => { const o = w && w[0] === 'e' && ttLv.get(w[1] + '>' + w[2]), M = o && c ? o.L.filter(x => Math.abs(x.t - c.t) < 90000) : []; return M.find(x => x.g === c.g) || M[0] || null; };
   const payOf = p => p.pay ? p.steps.reduce((x, s) => { const c = s.pay && ttSel.get(s); return c && c.c ? x + c.c - s.pay : x; }, p.pay) : 0; // 합계 요금도 시간표의 그 차 요금으로
   const ttV = s => s.t === 4 ? '열차' : '버스';
   function ttHtml(s, short) { // 카드 · 펼친 줄: '15:10 출발 → 17:02 도착 · 요금 · 다음 차' (short: 역 이름은 위 줄에 있음)
@@ -18459,7 +18494,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const gjCache = (ms, f) => { const M = new Map(); return k => { const o = M.get(k); if (o && Date.now() - o.at < ms) return o.p; const p = f(k); M.set(k, { p, at: Date.now() }); p.catch(() => M.delete(k)); return p; }; };
   const gjLineStops = gjCache(864e5, lid => gjGet('lineStationInfo', `&LINE_ID=${encodeURIComponent(lid)}`).then(R => gjItems(R, 'BUSSTOP_LIST').sort((a, b) => +a.SEQ - +b.SEQ)));
   const gjBusLoc = gjCache(20000, lid => gjGet('busLocationInfo', `&LINE_ID=${encodeURIComponent(lid)}`).then(R => gjItems(R, 'BUSLOCATION_LIST')));
-  const gjLines = gjCache(6 * 36e5, () => gjGet('lineInfo', '').then(R => gjItems(R, 'LINE_LIST')));
+  const gjLines0 = gjCache(6 * 36e5, () => gjGet('lineInfo', '').then(R => { const L = gjItems(R, 'LINE_LIST'); if (L.length > 50) { gjLnM = { t: Date.now(), L }; store.set('gj.ln', gjLnM); } return L; }));
+  let gjLnM = null; // (1210-479) 노선 이름표는 폰에 3일 저장해 두고 바로 씀 (6시간이 지났으면 뒤에서 새로 받음)
+  const gjLines = () => { if (!gjLnM) { const o = store.get('gj.ln', {}, isObj); gjLnM = o && isArr(o.L) && o.L.length > 50 ? o : { t: 0, L: null }; } const d = Date.now() - gjLnM.t; if (!gjLnM.L || d > 3 * 864e5 || d < 0) return gjLines0(); if (d > 6 * 36e5) gjLines0().catch(() => {}); return Promise.resolve(gjLnM.L); };
   // (1210-427) 버스가 있는 칸 i → 타는 곳 칸 e: [버스 자리, 사이 정류장 5곳, 타는 곳] 좌표 (좌표가 없으면 null)
   function taWay(L, i, e, at) {
     if (!L[i] || !L[e] || e <= i) return null; const n = Math.min(5, e - i - 1), I = [i, ...Array.from({ length: n }, (_, q) => Math.round(i + (e - i) * (q + 1) / (n + 1))), e], P = [...new Set(I)].map(q => at(L[q]));
@@ -18598,21 +18635,21 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // ---------- (1210-477) 서울 · 경기 · 인천 정류장 파일 stops.txt (국토교통부 '전국 버스정류장 위치정보' 2026-11-09 · 57,781곳): 카카오 길의 정류장 번호를 인터넷에 묻지 않고 바로 찾음 ----------
   //   한 줄 = 0.01도 칸 '위도칸,경도칸|s|g(서울|경기) + 위도 끝 3자리 + 경도 끝 3자리 + 정류장 ID;짧은 번호;이름|…'. 파일에 없거나 못 받으면 전처럼 물음 · 앱을 열고 5초 뒤 미리 받음
   let sfM = null, sfP = null, sfNo = 0;
-  const sfLoad = () => sfP || (sfP = (Date.now() < sfNo ? Promise.reject(new Error('stops')) : fetch('stops.txt?v=2611').then(r => { if (!r.ok) throw new Error('stops'); return r.text(); })).then(t => { const M = new Map(); for (const l of t.split('\n')) { const i = l.indexOf('|'); if (i > 0) M.set(l.slice(0, i), l.slice(i + 1)); } if (M.size < 3000) throw new Error('stops'); return (sfM = M); }).catch(e => { sfP = null; if (Date.now() >= sfNo) sfNo = Date.now() + 60000; throw e; }));
+  const sfLoad = () => sfP || (sfP = (Date.now() < sfNo ? Promise.reject(new Error('stops')) : fetch('stops.txt?v=2612').then(r => { if (!r.ok) throw new Error('stops'); return r.text(); })).then(t => { const M = new Map(); for (const l of t.split('\n')) { const i = l.indexOf('|'); if (i > 0) M.set(l.slice(0, i), l.slice(i + 1)); } if (M.size < 3000) throw new Error('stops'); return (sfM = M); }).catch(e => { sfP = null; if (Date.now() >= sfNo) sfNo = Date.now() + 60000; throw e; }));
   const sfOk = async () => sfM || (await Promise.race([sfLoad().catch(() => null), kpWait(1500)])) || null;
-  function sfNear(lat, lng) { // 700m 안 → [서울, 경기] (stSeoul · stGG와 같은 모양)
-    const S = [], G = [], y0 = Math.round(lat * 1e5), x0 = Math.round(lng * 1e5), cy = Math.floor(y0 / 1000), cx = Math.floor(x0 / 1000);
+  function sfNear(lat, lng) { // 700m 안 → [서울, 경기, 광주] (stSeoul · stGG · stTago와 같은 모양) · (1210-479) k = 광주(광주 BIS 정류장 4,405곳)
+    const S = [], G = [], K = [], y0 = Math.round(lat * 1e5), x0 = Math.round(lng * 1e5), cy = Math.floor(y0 / 1000), cx = Math.floor(x0 / 1000);
     for (let i = cy - 1; i <= cy + 1; i++) for (let j = cx - 1; j <= cx + 1; j++) for (const v of (sfM.get(i + ',' + j) || '').split('|')) {
       if (v.length < 9) continue; const la = (i * 1000 + +v.slice(1, 4)) / 1e5, lo = (j * 1000 + +v.slice(4, 7)) / 1e5; if (stM(lat, lng, la, lo) > 700) continue;
-      const [id, no, ...nm] = v.slice(7).split(';'), o = { name: nm.join(';'), lat: la, lng: lo, no, sf: 1 }; if (v[0] === 's') S.push({ ...o, ids: [{ src: 'seoul', ars: no, st: id }] }); else G.push({ ...o, ids: [{ src: 'gg', id }] });
+      const [id, no, ...nm] = v.slice(7).split(';'), o = { name: nm.join(';'), lat: la, lng: lo, no, sf: 1 }; if (v[0] === 's') S.push({ ...o, ids: [{ src: 'seoul', ars: no, st: id }] }); else if (v[0] === 'k') K.push({ ...o, ids: [{ src: 'tago', c: 24, n: 'KJB' + id }] }); else G.push({ ...o, ids: [{ src: 'gg', id }] });
     }
     for (const g of G) { const s = S.find(x => x.ids[0].st === g.ids[0].id); if (s) { const i = g.ids[0]; g.ids.unshift(s.ids[0]); s.ids.push(i); } } // 서울 정류장은 경기 자료에도 같은 번호로 있는데 이름이 다름(천호역(중) / 천호역) → 번호로 이음. 카카오는 경기 쪽 이름을 씀
-    return [S, G];
+    return [S, G, K];
   }
   setTimeout(() => { sfLoad().catch(() => {}); }, 5000);
   async function stNear(lat, lng, fast) { /* fast 2: 정류장 파일로 (1210-477) */ // fast: 수도권이면 TAGO(1~5초 걸림)를 빼고 서울·경기 것만 (1210-460 카카오 길 채우기)
-    const seoul = stSeoulBox(lat, lng), gg = stGGBox(lat, lng), F = fast === 2 && sfM && (seoul || gg) ? sfNear(lat, lng) : null;
-    const [T, S, G] = await Promise.allSettled([fast && (seoul || gg) ? Promise.resolve([]) : stTago(lat, lng), F ? F[0] : seoul ? stSeoul(lat, lng) : Promise.resolve([]), F ? F[1] : gg ? stGG(lat, lng) : Promise.resolve([])]);
+    const seoul = stSeoulBox(lat, lng), gg = stGGBox(lat, lng), F = fast === 2 && sfM && (seoul || gg || busInGj({ y: lat, x: lng })) ? sfNear(lat, lng) : null;
+    const [T, S, G] = await Promise.allSettled([F ? F[2] : fast && (seoul || gg) ? Promise.resolve([]) : stTago(lat, lng), F ? F[0] : seoul ? stSeoul(lat, lng) : Promise.resolve([]), F ? F[1] : gg ? stGG(lat, lng) : Promise.resolve([])]);
     const tv = T.status === 'fulfilled' ? T.value : [], sv = S.status === 'fulfilled' ? S.value : [], gv = G.status === 'fulfilled' ? G.value : [];
     const FAIL = '정류장 조회에 실패했어요 · 잠시 뒤 다시 눌러 주세요';
     if (T.status === 'rejected' && !sv.length && !gv.length) throw new Error(FAIL);
@@ -19557,8 +19594,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   //   보여 주는 때: 예상시간이 가장 빠른 경로보다 15분 안 + ODsay 경로의 빙구추천 3위보다 점수(bScore)가 좋을 때. 많아도 3개
   //   만든 경로는 목록 끝에 숨겨(hid) 넣어 두고 숨김만 바꿈 → 앞 경로들의 번호(펼친 카드 등)가 안 밀림. 도보 30분 이상은 처음부터 안 만듦
   const gjC = new WeakMap(), gjRun = new WeakMap(); // 경로 목록 → 만든 경로들 · 만드는 중
-  const gjCan = ps => { const q = abOf.get(ps); return !!q && q.every(p => p && busInGj({ y: +p.lat, x: +p.lng })) && ps.some(p => !p.add && p.steps.some(s => s.t === 2 && (s.bl || []).some(l => gjId(l.id)))); };
+  const gjCan = ps => { const q = abOf.get(ps); return !!q && q.every(p => p && busInGj({ y: +p.lat, x: +p.lng })) && ps.some(p => !p.add && p.steps.some(s => s.t === 2 && ((s.bl || []).some(l => gjId(l.id)) || kpW.has(s)))); };
   async function gjMake(ps) {
+    for (let i = 0; i < 25 && ps.some(p => p.steps.some(s => kpW.has(s) && busInGj(s))); i++) await kpWait(200); /* (1210-479) 카카오 길의 정류장을 찾는 중이면 잠깐 기다림 */
     const [a, b] = abOf.get(ps), O = [+a.lat, +a.lng], D = [+b.lat, +b.lng], km = (p, q) => Math.hypot((p[0] - q[0]) * 111.32, (p[1] - q[1]) * 91), WK = 1.3 * 15, ST = 1.65, MX = 40; // WK: 직선 1km 걷는 분 · ST: 정류장 하나에 걸리는 분(잰 값)
     const N = new Map(); for (const p of ps) if (!p.add) for (const s of p.steps) if (s.t === 2) (s.bl || []).forEach(l => { const id = gjId(l.id); if (id && !N.has(id) && N.size < 20) N.set(id, { id, no: l.no, ty: (s.ty || [])[s.lanes.indexOf(l.no)] || 0 }); });
     await Promise.all([...N.values()].map(async l => { l.L = (await gjLineStops(l.id).catch(() => [])).map(y => ({ id: String(y.BUSSTOP_ID), n: String(y.BUSSTOP_NAME || ''), ars: String(y.ARS_ID || ''), p: [+y.LATITUDE, +y.LONGITUDE] })); }));
@@ -21268,7 +21306,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-478'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-479'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -23534,11 +23572,13 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   ETC_IC.dsc = '<path d="M12 2.5v3"/><circle cx="12" cy="12" r="6.5"/><path d="M5.5 12h13M7 8.500h10M7 15.500h10M12 5.500c-3.300 3.700-3.300 9.300 0 13M12 5.500c3.300 3.700 3.300 9.300 0 13"/><path d="M3.500 4.500l1.200 1.200M20.500 4.500l-1.200 1.200M3.500 19.500l1.200-1.200M20.500 19.500l-1.200-1.200"/>'; // (1210-380) 디스코 라이트
   ETC_IC.oa = '<path d="M12 4a5 5 0 0 0-5 5v3.5L5.3 16h13.4L17 12.5V9a5 5 0 0 0-5-5z"/><path d="M10 18.8a2.1 2.1 0 0 0 4 0"/><path d="M19.6 4.6a6.5 6.5 0 0 1 1.9 4.6M4.4 4.6a6.5 6.5 0 0 0-1.9 4.6"/>'; // (1210-339) 오더알림
   ETC_IC.rg = '<path d="M11 6h9.5M11 12h9.5M11 18h9.5"/><path d="M4.2 5.2L6 4v4.5M4 10.8a1.3 1.3 0 0 1 2.5.4c0 1-2.5 2.3-2.5 2.3h2.7M4 16.5h2.6L5.2 18a1.3 1.3 0 1 1-1.3 1.8"/>'; // (1210-349) 오더순위
+  ETC_IC.tt = '<rect x="4" y="3.5" width="11" height="13" rx="3"/><path d="M4 10.500h11M7 13.600h.01M12 13.600h.01M6.500 16.500l-2 3.500M12 16.500l.8 1.500"/><circle cx="18" cy="17.500" r="3.800"/><path d="M18 15.700v1.900l1.200.8"/>'; // (1210-479) 시간표
   const ETC_ITEMS = [
     ['oa', '오더알림', '배정·오더 알림 받기 · 받은 목록', '#d6453d'],
     ['rg', '오더순위 정하기', '지역을 1~5순위로 나누기 · 복사 · 저장 1~5', '#2f9e8f'],
     ['adb', 'adb', '다른 폰 무선 디버깅 · 7777 명령어', '#6b8fd6'],
     ['ocr', 'OCR', '사진 속 글자 읽기 · 복사 · 메모로 저장', '#1f9d55'],
+    ['tt', '시간표', '기차 · 고속버스 · 시외버스 · 역과 터미널로 찾기', '#1f6feb'], // (1210-479)
     ['ott', 'OTT 순위', '넷플릭스·티빙·쿠팡플레이·디즈니+·웨이브 오늘 순위', '#e5383b'],
     ['mv', '영화 순위', '박스오피스 일별·주간·월별·연도별 (영화진흥위원회)', '#7a5af8'],
     ['lo', '로또/연금복권', '당첨번호 · 빙구도사 추천 번호 · 1등 판매점 · 용지 QR 확인', '#e8a300'],
@@ -23582,9 +23622,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (ETC_APP[v] && !(v === 'lux' && 'AmbientLightSensor' in window) && appOnly(ETC_APP[v])) return false;
     etcView = v; etcDragEnd(null);
     try { if (v !== 'memo' && $('#maCfgSlot').firstChild && !$('#maCfg').hidden) maCfgClose(); } catch {} // (1210-350) 목록에서 연 알람 설정은 떠날 때 닫음
-    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#dscBox').hidden = v !== 'dsc'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#mzBox').hidden = v !== 'mj'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc';
+    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#dscBox').hidden = v !== 'dsc'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#mzBox').hidden = v !== 'mj'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc'; $('#jtBox').hidden = v !== 'tt';
     try { if (v !== 'lux') luxStop(); else luxStart(); if (v !== 'tilt') tiltStop(); else tiltStart(); } catch {} // (1210-317) 센서는 그 화면에서만
-    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'dsc') dscPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen(); else if (v === 'lo') loOpen(); else if (v === 'fe') feOpen(); else if (v === 'mj') mzOpen(); else if (v === 'oa') oaOpen(); else if (v === 'rg') rgOpen(); else if (v === 'kc') kcOpen(kc.tab);
+    if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'dsc') dscPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen(); else if (v === 'lo') loOpen(); else if (v === 'fe') feOpen(); else if (v === 'mj') mzOpen(); else if (v === 'oa') oaOpen(); else if (v === 'rg') rgOpen(); else if (v === 'kc') kcOpen(kc.tab); else if (v === 'tt') jtOpen();
     if (v !== 'kc') kcMicStop();
     window.scrollTo(0, 0);
   }
@@ -23710,6 +23750,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (k === 'fe') etcShow('fe');
     else if (k === 'oa') etcShow('oa');
     else if (k === 'rg') etcShow('rg');
+    else if (k === 'tt') etcShow('tt');
     else if (k === 'bb') { setMode('bb'); window.scrollTo(0, 0); } // (1210-325) 블박: 위 메뉴 대신 편의에서 (블박 화면에선 위 메뉴 [편의]가 켜져 있고, 누르면 편의로)
   });
 
@@ -24129,6 +24170,106 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     return null;
   }
 
+  // ---------- (1210-479) 편의 시간표: 기차(역 ↔ 역) · 고속 · 시외버스(터미널 ↔ 터미널) 하루 시간표 ----------
+  //   자료 = 국토교통부 TAGO 열차정보 · 고속버스정보 · 시외버스정보 (길찾기 시간표와 같은 이름표 TT_T · TT_E · TT_S, 한 번에 4개씩). 기차는 한 달 뒤까지, 버스는 모레까지만 나옴 (2026-12-19 확인)
+  //   눌러서 고르는 목록은 수도권과 광주만, 글자로 찾으면 전국. 이름이 같은 터미널은 번호가 여럿이라(센트럴시티 020 · 021, 고속 · 시외 따로) 하나로 묶고 모두 물어서 합침
+  const JT_AL = { '서울고속버스터미널(경부)': '서울경부', '인천공항2터미널': '인천공항T2', '김포공항(도심공항)': '김포공항', '광주(경기)': '경기광주', '강진(전북)': '전북강진', '세종시': '세종', '부산동부': '부산', '부산서부(사상)': '부산사상', '거제(고현)': '고현', '대구동부': '동대구', '아산(온양)': '아산온양', '아산(둔포)': '아산둔포', '해운대(수도권.경남권)': '부산해운대', '현리(강원)': '강원현리' };
+  const JT_NM = { '센트럴시티(서울)': '센트럴시티', '광주(유·스퀘어)': '광주 유스퀘어', '세종터미널': '세종' }, JT_Q = { 서울경부: '고속터미널 강남고속', 센트럴시티: '고속터미널 강남고속 호남선', 동서울: '강변', 서울남부: '남부터미널', '광주 유스퀘어': '광주터미널 광천' };
+  const JT_P = { // 고르는 목록: m 많이 쓰는 곳(광주 가는 차가 있는 곳 먼저) · g 광주
+    t: { m: '용산 서울 수서 광명 수원 동탄 영등포 행신 평택 안양 오산 서정리', g: '광주송정 광주 극락강 서광주 효천', x: '청량리 상봉 왕십리 옥수 광운대 노량진 신도림 서빙고 인천공항T1 인천공항T2 검암 주안 부천 능곡 대곡 일산 탄현 파주 운천 문산 임진강 도라산 의정부 동두천 소요산 초성리 한탄강 전곡 연천 신망리 대광리 신탄리 퇴계원 사릉 평내호평 마석 대성리 청평 가평 덕소 양평 아신 용문 지평 석불 일신 매곡 양동 삼산 판교(경기) 부발 가남 서화성 화성시청 향남 안중 원릉 일영 장흥 송추' },
+    b: { m: '센트럴시티|동서울|인천|인천공항T1|인천공항T2|수원|성남|부천|용인|용인신갈|안산|시흥시화|고양백석|의정부|구리|안양역|호계동|이천|오산|안성|서울경부|서울남부', g: '광주 유스퀘어|광주비아|광주운암' },
+  };
+  let jtTb = {};
+  function jtTab(k) { // → [{ n 이름, w: [[자료 k, 번호]] , cap 수도권 }]
+    if (jtTb[k]) return jtTb[k]; const M = new Map();
+    const add = (q, [n, id]) => { if (q === 'e' && (+id >= 900 || /통합단말|구간$|공항왕복/.test(n))) return; const a = JT_AL[n] || n, c = k === 't' ? n : ttC(a) || ttN(a), o = M.get(c) || { n: '', w: [], cap: false }, b = JT_NM[a] || a; if (!o.n || b.length < o.n.length) o.n = b; o.w.push([q, id]); if (q === 'e' ? +id < 200 && !/철원|고석정/.test(n) : q === 's' && id < '2300000') o.cap = true; M.set(c, o); };
+    if (k === 't') ttTab('t').forEach(o => add('t', o)); else { ttTab('e').forEach(o => add('e', o)); ttTab('s').forEach(o => add('s', o)); }
+    return (jtTb[k] = [...M.values()]);
+  }
+  const jtOf = (k, n) => jtTab(k).find(o => o.n === n), jtLs = (k, g) => k === 't' ? (JT_P.t[g] || '').split(' ') : g === 'x' ? jtTab('b').filter(o => o.cap && !JT_P.b.m.split('|').includes(o.n)).map(o => o.n).sort() : JT_P.b[g].split('|');
+  const jtS = { k: 't', t: ['', ''], b: ['', ''], fv: [], rc: [], d: 0, g: '', pick: '', q: '', more: false, old: false, r: null, n: 0 }, jtC = new Map();
+  const jtSave = () => store.set('etc.tt', { k: jtS.k, t: jtS.t, b: jtS.b, fv: jtS.fv, rc: jtS.rc });
+  const jtRw = L => (isArr(L) ? L : []).filter(x => isArr(x) && JT_P[x[0]] && jtOf(x[0], x[1]) && jtOf(x[0], x[2]));
+  function jtOpen() {
+    if (!jtS.on) { const o = store.get('etc.tt', {}, isObj); jtS.on = 1; if (!jtS.n && JT_P[o.k]) jtS.k = o.k; for (const k of ['t', 'b']) if (isArr(o[k])) jtS[k] = [0, 1].map(i => jtOf(k, o[k][i]) ? o[k][i] : ''); jtS.fv = jtRw(o.fv); jtS.rc = jtRw(o.rc); }
+    jtS.pick = ''; jtS.d = 0; jtGo();
+  }
+  const jtBack = () => { if (!jtS.pick) return false; jtS.pick = ''; jtPaint(); return true; };
+  const jtSame = (x, y) => x[0] === y[0] && x[1] === y[1] && x[2] === y[2], jtDay = d => { const t = new Date(); t.setHours(12, 0, 0, 0); t.setDate(t.getDate() + d); return t; };
+  // 시간표 받기: 전에 차가 있던 번호 짝(14일 기억)만 먼저 → 없으면 모든 짝
+  async function jtAsk(k, n0, n1, d) {
+    const day = ttYm(jtDay(d).getTime()), K = k + '|' + n0 + '>' + n1, o = jtC.get(K + day); if (o && !o.part) return o;
+    const A = jtOf(k, n0), B = jtOf(k, n1), S = store.get('order.ttPr', {}, isObj), m = S[K], all = A.w.flatMap(x => B.w.filter(y => y[0] === x[0]).map(y => [x[0], x[1], y[1]])).slice(0, 60);
+    let L = [], w = [], bad = 0; const go = async Q => { const R = await Promise.all(Q.map(q => ttAsk(q[0], q[1], q[2], day).catch(() => { bad++; return []; }))); L = R.flat(); w = Q.filter((q, i) => R[i].length); };
+    if (m && isArr(m.w) && m.w.length && Date.now() - m.at < 14 * 86400000) await go(m.w); const kn = L.length > 0; if (!kn) { bad = 0; await go(all); }
+    if (!L.length && bad) throw new Error('못 받음');
+    if (!kn && L.length && !bad) { const N = { ...store.get('order.ttPr', {}, isObj), [K]: { at: Date.now(), w } }, ks = Object.keys(N); if (ks.length > 60) delete N[ks[0]]; store.set('order.ttPr', N); }
+    let sv = false; if (!L.length && k === 'b' && n0 === '부천' && n1 === '광주 유스퀘어') { L = ttGapL(TT_SV, jtDay(d).getTime()); sv = true; }
+    const r = { L: ttUq(L).filter(x => ttYm(x.t) === day), w, sv, part: bad > 0 }; if (jtC.size > 60) jtC.clear(); jtC.set(K + day, r); return r;
+  }
+  function jtGo(keep) {
+    const [a, b] = jtS[jtS.k], n = ++jtS.n, k = jtS.k, d = jtS.d; if (!keep) jtS.g = ''; jtS.old = false;
+    if (!a || !b) { jtS.r = null; jtPaint(); return; }
+    if (a === b) { jtS.r = { same: 1 }; jtPaint(); return; }
+    const me = [k, a, b]; const la = jtS.last; if (la && !jtSame(la.me, me) && Date.now() - la.at > 4000 && !jtS.fv.some(x => jtSame(x, la.me))) jtS.rc = [la.me, ...jtS.rc.filter(x => !jtSame(x, la.me))].slice(0, 6); /* 4초 넘게 본 구간만 최근에 (출발만 바꾸는 사이의 구간은 안 남김) */ if (!la || !jtSame(la.me, me)) jtS.last = { me, at: Date.now() }; jtSave();
+    jtS.r = { wait: 1 }; jtPaint();
+    jtAsk(k, a, b, d).then(r => { if (n !== jtS.n) return; jtS.r = r; jtPaint(); jtLive(); }, () => { if (n === jtS.n) { jtS.r = { err: 1 }; jtPaint(); } });
+  }
+  const jtSee = () => state.mode === 'etc' && etcView === 'tt' && !document.hidden;
+  function jtLive(f) { const r = jtS.r, W = r && r.w && !jtS.d ? r.w.filter(q => q[0] === 'e').slice(0, 3) : []; if (!W.length) return; Promise.all(W.map(q => ttLiveW(q, f).catch(() => {}))).then(() => { if (r === jtS.r && jtSee() && !jtS.pick) jtPaint(); }); }
+  setInterval(() => { if (!jtSee() || jtS.pick || !jtS.r || !jtS.r.L) return; jtPaint(); jtLive(); }, 30000);
+  const jtSw = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.500h15M15 4.500l4 4-4 4M20 15.500H5M9 11.500l-4 4 4 4"/></svg>', jtSt = on => `<svg viewBox="0 0 24 24" aria-hidden="true" class="${on ? 'on' : ''}"><path d="M12 3.600l2.600 5.300 5.800.8-4.200 4.100 1 5.800-5.200-2.700-5.200 2.700 1-5.800-4.200-4.100 5.800-.8z"/></svg>`;
+  function jtPaint() {
+    const el = $('#jtBody'); if (!el) return; const k = jtS.k, p = jtS[k], w = k === 't' ? '역' : ' 터미널', f = jtS.pick, me = [k, p[0], p[1]], fv = jtS.fv.some(x => jtSame(x, me));
+    const box = (i, c) => `<button type="button" class="jt-b${f === c ? ' on' : ''}" data-jt="${c}"><small>${i ? '도착' : '출발'}${w}</small><b class="${p[i] ? '' : 'no'}">${esc(p[i] || '고르기')}</b></button>`;
+    let h = `<div class="jt-k"><button type="button" data-jk="t" class="${k === 't' ? 'on' : ''}">기차</button><button type="button" data-jk="b" class="${k === 'b' ? 'on' : ''}">고속·시외버스</button></div><div class="jt-ft">${box(0, 'f')}<button type="button" class="jt-sw" data-jt="sw" aria-label="출발과 도착 바꾸기">${jtSw}</button>${box(1, 'o')}</div>`;
+    if (f) { el.innerHTML = h + `<div class="jt-in"><input id="jtIn" type="text" autocomplete="off" enterkeyhint="search" placeholder="${k === 't' ? '역' : '터미널'} 이름으로 찾기 (전국)"><button type="button" class="btn" data-jt="px">닫기</button></div><div id="jtRes"></div>`; $('#jtIn').value = jtS.q; jtRes(); return; }
+    const R = [...jtS.fv.map(x => [x, 1]), ...jtS.rc.filter(x => !jtS.fv.some(y => jtSame(x, y))).map(x => [x, 0])];
+    if (R.length) h += `<div class="jt-rt">${R.map(([x, s]) => `<button type="button" class="${jtSame(x, me) ? 'on' : ''}" data-jr="${esc(x.join('|'))}">${s ? jtSt(1) : ''}${esc(x[1])} → ${esc(x[2])}<small>${x[0] === 't' ? '기차' : '버스'}</small></button>`).join('')}</div>`;
+    const r = jtS.r; if (!r) { el.innerHTML = h + `<div class="tp-none">출발과 도착을 고르면 시간표가 나와요</div>`; return; }
+    if (r.same) { el.innerHTML = h + '<div class="tp-none">출발과 도착이 같아요</div>'; return; }
+    const now = Date.now(), d = jtS.d, dt = jtDay(d), nD = k === 't' ? 31 : 3, dn = i => { const t = jtDay(i); return i < 3 ? ['오늘', '내일', '모레'][i] : `${t.getMonth() + 1}/${t.getDate()}(${'일월화수목금토'[t.getDay()]})`; };
+    h += `<div class="tt-sg jt-d">${Array.from({ length: nD }, (_, i) => `<button type="button" data-jd="${i}" class="${i === d ? 'on' : ''}">${dn(i)}</button>`).join('')}</div>`;
+    const v = k === 't' ? '열차' : '버스', kd = x => x.g.replace('심야', '') || v, L0 = r.L || [], G = [...new Set(L0.map(kd))], L = L0.filter(x => !jtS.g || kd(x) === jtS.g);
+    if (G.length > 1) h += `<div class="tt-sg jt-g"><button type="button" data-jg="" class="${jtS.g ? '' : 'on'}">전체</button>${G.map(g => `<button type="button" data-jg="${esc(g)}" class="${jtS.g === g ? 'on' : ''}">${esc(g)}</button>`).join('')}</div>`;
+    h += `<div class="jt-sm"><span><b>${dt.getMonth() + 1}월 ${dt.getDate()}일 (${'일월화수목금토'[dt.getDay()]})</b>${L.length ? `${L.length}대 · 첫차 ${taHm(L[0].t)} · 막차 ${taHm(L[L.length - 1].t)}` : ''}</span><button type="button" class="jt-s" data-jt="fv" aria-label="${fv ? '자주 보는 구간에서 빼기' : '자주 보는 구간에 넣기'}">${jtSt(fv)}</button></div>`;
+    if (r.wait) h += '<div class="tp-none">시간표 받는 중…</div>';
+    else if (r.err) h += '<div class="tp-none">시간표를 못 받았어요<br><button type="button" class="btn" data-jt="re">다시 받기</button></div>';
+    else if (!L.length) { const z = { 인천공항T1: '인천공항T2', 인천공항T2: '인천공항T1' }, i = k === 'b' ? p.findIndex(n => z[n]) : -1; h += `<div class="tp-none">이 날 바로 가는 ${v}를 못 찾았어요<br><small>${k === 't' ? '갈아타는 길은 [지도] 길찾기에서 볼 수 있어요' : '자료에 없는 구간일 수 있어요 · 예매하는 곳에서 확인하세요'}</small>${i >= 0 ? `<br><button type="button" class="btn" data-jz="${i}">${z[p[i]]}에서 보기</button>` : ''}</div>`; }
+    else {
+      const row = (x, nx) => { const lv = d ? null : (r.w || []).filter(q => q[0] === 'e').map(q => ttLiveAt(q, x)).find(Boolean), run = lv && !lv.dn && lv.a > now - 60000 && x.t < now, m = Math.max(0, Math.ceil((x.t - now) / 60000));
+        return { run, h: `<div class="tt-r${nx ? ' on-st' : !d && x.t < now && !run ? ' p' : ''}"><b>${taHm(x.t)}<i>→</i>${taHm(x.a)}</b><span>${fmtMin(Math.round((x.a - x.t) / 60000))}${x.g ? ` · ${esc(x.g)}` : ''}</span><em>${x.c ? x.c.toLocaleString() + '원' : ''}</em>${nx ? `<small class="k">다음 ${v} · ${m ? fmtMin(m) + ' 뒤' : '곧'} 출발</small>` : ''}${run ? `<small class="r">달리는 중 · ${taHm(lv.a)} 도착 예정${lv.lo ? ` · ${esc(lv.lo)}${lv.b ? ` (${taHm(lv.b)} 위치)` : ''}` : ''}</small>` : ''}</div>` }; };
+      const P = d ? [] : L.filter(x => x.t <= now).map(x => row(x)), F = d ? L : L.filter(x => x.t > now), rn = P.filter(x => x.run).length;
+      h += '<div class="tt-l">'; if (P.length) h += `<button type="button" class="jt-o" data-jt="old">지난 ${v} ${P.length}대${rn ? ` · 달리는 중 ${rn}대` : ''} ${jtS.old ? '접기' : '보기'}</button>${jtS.old ? P.map(x => x.h).join('') : ''}`;
+      h += F.length ? F.map((x, i) => row(x, !d && !i).h).join('') : `<div class="tp-none">오늘은 남은 ${v}가 없어요<br><button type="button" class="btn" data-jd="1">내일 보기</button></div>`; h += `</div><div class="tp-age">${r.sv ? '앱에 저장된 시간표예요 · ' : ''}${r.part ? '일부를 못 받아 빠진 차가 있을 수 있어요 · ' : ''}남은 자리와 바뀐 시각은 예매할 때 확인하세요</div>`;
+    }
+    const y = {}; for (const c of ['.jt-rt', '.jt-d', '.jt-g']) { const q = el.querySelector(c); if (q) y[c] = q.scrollLeft; } el.innerHTML = h; for (const c in y) { const q = el.querySelector(c); if (q) q.scrollLeft = y[c]; }
+  }
+  function jtRes() { // 고르는 목록 (글자가 없으면 수도권 · 광주) / 찾은 것 (전국)
+    const el = $('#jtRes'), k = jtS.k, i = jtS.pick === 'f' ? 0 : 1, q = choN(jtS.q), ot = jtS[k][1 - i], chip = n => `<button type="button" data-jn="${esc(n)}" class="${jtS[k][i] === n ? 'on' : ''}">${esc(n)}</button>`;
+    if (!q) { const G = jtLs(k, 'g'), c = `<div class="jt-h">수도권</div><div class="jt-c">${[...jtLs(k, 'm'), ...(jtS.more ? jtLs(k, 'x') : [])].filter(n => jtOf(k, n)).map(chip).join('')}<button type="button" class="m" data-jt="more">${jtS.more ? '줄이기' : '더 보기'}</button></div>`, g = `<div class="jt-h">광주</div><div class="jt-c">${G.filter(n => jtOf(k, n)).map(chip).join('')}</div>`; el.innerHTML = ot && !G.includes(ot) ? g + c : c + g; return; }
+    const L = jtTab(k).map(o => [Math.min(choRank(o.n, q), ...(JT_Q[o.n] || '').split(' ').filter(Boolean).map(n => choRank(n, q) + .5)), o]).filter(x => x[0] < 4).sort((x, y) => x[0] - y[0] || (y[1].cap ? 1 : 0) - (x[1].cap ? 1 : 0) || x[1].n.length - y[1].n.length).slice(0, 40);
+    el.innerHTML = L.length ? `<div class="jt-ls">${L.map(x => `<button type="button" data-jn="${esc(x[1].n)}">${esc(x[1].n)}</button>`).join('')}</div>` : `<div class="tp-none">'${esc(jtS.q)}' ${k === 't' ? '역' : '터미널'}을 못 찾았어요</div>`;
+  }
+  $('#jtBox').addEventListener('input', e => { if (e.target.id === 'jtIn') { jtS.q = e.target.value; jtRes(); } });
+  $('#jtBox').addEventListener('keydown', e => { if (e.target.id === 'jtIn' && e.key === 'Enter' && !e.isComposing) { const b = jtS.q.trim() && $('#jtRes .jt-ls button'); if (b) b.click(); } });
+  $('#jtBox').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const D = b.dataset, a = D.jt, k = jtS.k, p = jtS[k], me = [k, p[0], p[1]];
+    if (a === 'back') { if (!jtBack()) etcShow('list'); }
+    else if (D.jk) { if (D.jk !== k) { jtS.k = D.jk; jtS.d = 0; if (jtS.pick) { jtS.q = ''; jtS.more = false; jtPaint(); } else jtGo(); jtSave(); } }
+    else if (a === 'f' || a === 'o') { jtS.q = ''; jtS.more = false; jtS.pick = jtS.pick === a ? '' : a; jtPaint(); window.scrollTo(0, 0); }
+    else if (a === 'px') jtBack();
+    else if (a === 'more') { jtS.more = !jtS.more; jtRes(); }
+    else if (a === 'sw') { p.reverse(); jtS.pick = ''; jtGo(); }
+    else if (D.jn) { const i = jtS.pick === 'f' ? 0 : 1; p[i] = D.jn; jtS.q = ''; jtS.more = false; jtS.pick = p[1 - i] ? '' : i ? 'f' : 'o'; if (jtS.pick) jtPaint(); else jtGo(); window.scrollTo(0, 0); }
+    else if (D.jr) { const x = D.jr.split('|'); jtS.k = x[0]; jtS[x[0]] = [x[1], x[2]]; jtS.d = 0; jtGo(); }
+    else if (D.jd) { jtS.d = +D.jd; jtGo(1); }
+    else if (D.jg != null) { jtS.g = D.jg; jtPaint(); }
+    else if (D.jz) { p[+D.jz] = p[+D.jz] === '인천공항T1' ? '인천공항T2' : '인천공항T1'; jtGo(); }
+    else if (a === 're') jtGo(1);
+    else if (a === 'old') { jtS.old = !jtS.old; jtPaint(); }
+    else if (a === 'fv') { const h = jtS.fv.some(x => jtSame(x, me)); jtS.fv = h ? jtS.fv.filter(x => !jtSame(x, me)) : [me, ...jtS.fv].slice(0, 12); jtS.rc = jtS.rc.filter(x => !jtSame(x, me)); if (h) jtS.rc = [me, ...jtS.rc].slice(0, 6); jtSave(); jtPaint(); vcToast(h ? '자주 보는 구간에서 뺐어요' : '자주 보는 구간에 넣었어요'); }
+  });
   // ---------- (1210-349) 오더순위 정하기: 지역을 1~5순위 칸에 나눠 담고 글로 복사 (앱 · 크롬 모두) ----------
   //   끌어서 옮기기 · 또는 여러 곳을 눌러 고른 뒤 순위 칸을 누르면 한꺼번에. 마지막 상태는 저절로 저장(etc.rg), 저장 1~5는 etc.rgSlots → 설정 백업에도 들어감
   const RG_N = ['인천', '수원', '시흥', '용인', '부천', '서울', '김포', '성남', '고양', '안산', '과천', '광명', '안양', '의왕', '화성', '군포', '오산', '평택', '경기광주', '하남', '안성', '의정부', '파주', '구리', '양주', '남양주', '이천', '천안', '아산'];
@@ -26274,6 +26415,7 @@ function oaPaint() {
     if (etcView === 'dt') { dtBackGo(); return true; } // (1210-326) 작품·영화·축제·판매점 자세히 → 그 목록으로 한 단계만
     if (etcView === 'mj' && mzBack()) return true; // (1210-371) 맛집: 자세히 → 지도·목록 → 편의
     if (etcView === 'rg' && rg.sel.size) { rg.sel.clear(); rgPaint(); return true; } // (1210-349) 고른 지역부터 풀기
+    if (etcView === 'tt' && jtBack()) return true; /* (1210-479) 시간표: 고르던 것 먼저 닫음 */
     if (etcView === 'kc' && kcBack()) return true; // (1210-357) 계산 기록 먼저 닫음
     if (etcView === 'oa' && oaBack()) return true; // (1210-340) 오더알림 설정 창·고르기 먼저 닫음
     if (etcView === 'ed') memoClose(); else etcShow('list');
