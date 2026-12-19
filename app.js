@@ -9343,9 +9343,15 @@
     s.bl = s.lanes.map(no => { const L = E(no), e = (md && L.find(r => r.src === md)) || L[0]; return { no, id: e ? String(e.rid || '') : '' }; });
     const e = R.find(r => r.rid && s.bl.some(l => l.id === String(r.rid))); if (!e) return;
     later.push(async () => { await goB(); try { /* 노선 정류장 목록에서 타는 곳 ~ 내리는 곳 (서울 · TAGO 노선은 위치가 없어서 그대로) */
-      const L = await stRouteStops({ src: e.src, rid: e.rid, c: e.c, no: e.no }), i0 = L.length > 1 ? stBoardIdx(L, s, null) : -1; if (i0 < 0) return;
+      const L = await stRouteStops({ src: e.src, rid: e.rid, c: e.c, no: e.no }), i9 = L.length > 1 ? stBoardIdx(L, s, null) : -1; if (i9 < 0) return; let i0 = i9;
       const z = v => String(v || '').replace(/^0+/, ''); let i1 = -1;
-      for (let i = i0 + 1; i < Math.min(L.length, i0 + 150); i++) if ((s.qsid && (L[i].id === s.qsid || 'GGB' + L[i].id === s.qsid)) || (s.qars && L[i].ars && z(L[i].ars) === z(s.qars)) || taNm(L[i].n) === taNm(s.to)) { i1 = i; break; }
+        const isB = i => (s.qsid && (L[i].id === s.qsid || 'GGB' + L[i].id === s.qsid)) || (s.qars && L[i].ars && z(L[i].ars) === z(s.qars)) || taNm(L[i].n) === taNm(s.to), toB = k => { for (let i = k + 1; i < Math.min(L.length, k + 150); i++) if (isB(i)) return i; return -1; }; i1 = toB(i0);
+        // (1210-478) 이 정류장에서 타면 내리는 곳이 안 나옴 = 길 건너편을 잡은 것일 수 있음 → 100m 안의 이름이 같은 다른 정류장 가운데 내리는 곳이 뒤에 나오는 곳으로 바꿈
+        if (i1 < 0) for (const o of (await near(s.y, s.x, sfM ? 2 : 1)).filter(o => taNm(o.name) === taNm(s.from) && stM(s.y, s.x, o.lat, o.lng) <= 100)) {
+          const g = /^GGB/.test(s.sid), t = o.ids.find(i => i.src === (g ? 'gg' : 'seoul')), id = t && String(t.st || t.id); if (!id || s.sid === id || s.sid === 'GGB' + id) continue;
+          const k = L.findIndex((q, i) => String(q.id) === id && toB(i) > 0); if (k < 0) continue;
+          s.sid = g ? 'GGB' + id : id; s.ars = o.no || ''; s.x = o.lng; s.y = o.lat; i0 = k; i1 = toB(k); kpGo(s); break;
+        }
       const M = i1 > 0 ? L.slice(i0, i1 + 1) : []; if (M.length < 2 || !M.every(x => +x.y > 30 && +x.x > 120)) return;
       s.ps = M.map(x => x.n); s.pl = M.map(x => [+(+x.y).toFixed(5), +(+x.x).toFixed(5), x.ars || '']); s.n = M.length - 1;
     } catch {} });
@@ -18600,7 +18606,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       if (v.length < 9) continue; const la = (i * 1000 + +v.slice(1, 4)) / 1e5, lo = (j * 1000 + +v.slice(4, 7)) / 1e5; if (stM(lat, lng, la, lo) > 700) continue;
       const [id, no, ...nm] = v.slice(7).split(';'), o = { name: nm.join(';'), lat: la, lng: lo, no, sf: 1 }; if (v[0] === 's') S.push({ ...o, ids: [{ src: 'seoul', ars: no, st: id }] }); else G.push({ ...o, ids: [{ src: 'gg', id }] });
     }
-    for (const g of G) { const s = S.find(x => x.ids[0].st === g.ids[0].id); if (s) g.ids.unshift(s.ids[0]); } // 서울 정류장은 경기 자료에도 같은 번호로 있는데 이름이 다름(천호역(중) / 천호역) → 번호로 이음. 카카오는 경기 쪽 이름을 씀
+    for (const g of G) { const s = S.find(x => x.ids[0].st === g.ids[0].id); if (s) { const i = g.ids[0]; g.ids.unshift(s.ids[0]); s.ids.push(i); } } // 서울 정류장은 경기 자료에도 같은 번호로 있는데 이름이 다름(천호역(중) / 천호역) → 번호로 이음. 카카오는 경기 쪽 이름을 씀
     return [S, G];
   }
   setTimeout(() => { sfLoad().catch(() => {}); }, 5000);
@@ -18615,7 +18621,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     for (const s of L) {
       if (!isFinite(s.lat) || !isFinite(s.lng) || !s.name) continue;
       s.m = stM(lat, lng, s.lat, s.lng);
-      const o = out.find(x => taNm(x.name) === taNm(s.name) && stM(x.lat, x.lng, s.lat, s.lng) < 25);
+      const o = out.filter(x => taNm(x.name) === taNm(s.name) && stM(x.lat, x.lng, s.lat, s.lng) < 25 && !(fast && x.ids.some(i => s.ids.some(j => j.src === i.src)))).sort((x, y) => fast ? stM(x.lat, x.lng, s.lat, s.lng) - stM(y.lat, y.lng, s.lat, s.lng) : 0)[0]; /* (1210-478) 카카오 길: 같은 곳의 자료끼리는 안 합침 (좁은 길 양쪽의 이름이 같은 정류장이 하나가 되어 반대 방향 번호를 쓰던 것) */
       if (o) { o.ids.push(...s.ids); if (!o.no && s.no) o.no = s.no; } else out.push(s);
     }
     out.sort((x, y) => x.m - y.m);
@@ -21262,7 +21268,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-477'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-478'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
