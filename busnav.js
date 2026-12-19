@@ -112,7 +112,9 @@
   }
   const nm = g => g.t === 2 ? kit().busLbl(g.s, g.s.lanes[0] || '') : g.name; // (1210-409) '광역9707' · '마을788'
   const nmSay = g => g.t === 2 ? g.s.lanes.slice(0, 2).map(x => kit().busLbl(g.s, x)).map(x => /\d$/.test(x) ? x + '번' : x).join(', ') : g.name;
-  const unit = g => g.t === 1 ? '역' : '정류장';
+  const unit = g => g.t === 1 || g.t === 4 ? '역' : g.t === 7 ? '공항' : g.t > 3 ? '터미널' : '정류장';
+  const isFar = g => g.k === 'ride' && g.t > 3; // (1210-473) 열차 · 고속버스 · 시외버스: 사이 역을 모르므로 '몇 개 남음' 대신 시간으로
+  const rIc = g => g.t === 1 || g.t === 4 ? IC.sub : IC.bus;
 
   // ---------- 시작 ----------
   function start(p, a, b, o = {}) {
@@ -181,7 +183,9 @@
   function arrive() { const g = cur(); if (!g) return; g.dn = true; if (S.i >= S.legs.length - 1) fin(); else go(S.i + 1); }
   function board(at0) { const g = cur(); if (!g || g.k !== 'ride' || S.ph === 'on') return; S.ph = 'on'; g.auto = at0 ? Date.now() : 0; g.nb = 0; g.onAt = g.lt = at0 || Date.now(); g.lp = g.prog = 0; g.leftMin = kit().taRide(g.s); g.sch = null; g.cpK = null; g.cpT = 0; g.endT = 0; schGo(g); S.slow = 0; S.legT = Date.now(); U.follow = true; swGo(g); const n = g.stops.length - 1;
     if (at0) alertBig(`${g.off.q}에서 내려요`, '열차 시각이 지나서 탄 것으로 했어요', `열차 시각이 지나서 탄 것으로 안내할게요. ${g.off.q}까지 ${n}개 역이에요. 아직 안 타셨으면 화면에서 눌러 주세요`, 1);
-    else alertBig(`${g.off.q}에서 내려요`, `${n}개 ${unit(g)} · ${minTxt(g.leftMin)}`, `${g.off.q}까지 ${n}${g.t === 1 ? '개 역' : '개 정류장'}이에요`, 0); gpsRate(); save(); drawMap(); paint(); scrollCur(); }
+    else if (isFar(g)) alertBig(`${g.off.q}에서 내려요`, `약 ${minTxt(g.min)}`, `${g.off.q}까지 약 ${minTxt(g.min)} 걸려요`, 0);
+    else alertBig(`${g.off.q}에서 내려요`, `${n}개 ${unit(g)} · ${minTxt(g.leftMin)}`, `${g.off.q}까지 ${n}${g.t === 1 ? '개 역' : '개 정류장'}이에요`, 0);
+    gpsRate(); save(); drawMap(); paint(); scrollCur(); }
   // [아직 안 탔어요] · 앞 단계로: 타기 전으로 되돌리고 그다음 열차부터 다시 기다림
   function unboard(v) { const g = cur(); if (!g || g.k !== 'ride' || S.ph !== 'on') return; S.ph = 'wait'; S.pre = false; S.ban = null; S.slow = S.fast = 0;
     Object.assign(g, { skip: g.auto ? g.nt + 60000 : Date.now(), nt: 0, ntk: '', auto: 0, nb: 0, prog: 0, lp: 0, onAt: 0, est: false, snap: null, said: {}, near: 1e9, leftN: null, leftMin: null, sch: null, cpK: null, cpT: 0, endT: 0 });
@@ -381,7 +385,12 @@
   }
   function tkWait(g, fr) {
     if (missChk(fr)) return;
-    g.left = S.pos ? dist(S.pos, { lat: g.board.slat, lng: g.board.slng }) : 0; swLog(g);
+    g.left = S.pos ? dist(S.pos, { lat: g.board.slat, lng: g.board.slng }) : 0;
+    if (isFar(g)) { // 열차 · 고속버스: 역 · 터미널에 있다가 빨리 멀어지면 탄 것
+      if (!fr || !gpsOk()) return; const now = Date.now(); if (g.left < 400) g.nrT = now;
+      g.fw = g.nrT && now - g.nrT < 1800000 && g.left > 800 && S.v > 12 ? (g.fw || 0) + 1 : 0; if (g.fw >= 5) board(); return;
+    }
+    swLog(g);
     if (fr && g.left < 60) g.atT = Date.now();
     if (fr && fastOn(g)) { board(); cur().prog = S.fq; return; }
     if (trainTk(g)) return;
@@ -389,7 +398,19 @@
     swTick(g); coSoon(g);
     const a = first(g); if (a && a.k === 'real') { const m = (a.t - Date.now()) / 60000, key = Math.round(a.t / 300000); if (m <= 1.6 && m > -1 && !g.said['c' + key] && !g.said['c' + (key - 1)] && !g.said['c' + (key + 1)]) { g.said['c' + key] = 1; const n = g.t === 2 ? (/\d$/.test(a.no || '') ? a.no + '번' : a.no || nmSay(g)) : '열차'; alertBig(`${n} 곧 도착`, g.t === 2 ? '앞문으로 탈 준비를 하세요' : `${g.board.q} ${nmSay(g)}`, `${josa(n, '이', '가')} 곧 도착해요`, 1); } }
   }
+  // (1210-473) 열차 · 고속버스: 길 모양과 사이 역을 모르므로 내릴 역까지 곧은 거리로 (위치가 안 오면 걸리는 시간으로)
+  function tkFar(g, fr) {
+    const now = Date.now(), L = g.line.len, ok = gpsOk(), d = ok ? dist(S.pos, { lat: g.off.slat, lng: g.off.slng }) : 1e9, V = g.said;
+    if (ok) { g.prog = Math.max(0, Math.min(L, L - d)); g.lp = g.prog; g.lt = now; g.ld = d; g.est = false; }
+    else { g.prog = Math.min(L, (g.lp || 0) + (now - (g.lt || g.onAt)) / 1000 * L / Math.max(60, g.min * 60)); g.est = true; }
+    g.snap = null; g.nxI = 1; g.leftN = 1; g.leftMin = Math.max(0.3, g.min * (1 - g.prog / Math.max(1, L)));
+    if (!V.a1 && L - g.prog < Math.min(L * 0.3, g.t === 4 ? 6000 : 3000) && now - g.onAt > 60000) { V.a1 = now; S.pre = true; alertBig(`곧 ${josa(g.off.q, '이에요', '예요')}`, '내릴 준비를 하세요', `잠시 후 ${josa(g.off.q, '이에요', '예요')}. 내릴 준비를 하세요`, 2, true); preNext(); }
+    if (!ok) { if (g.prog >= L - ARR && (g.ld == null || g.ld < 20000)) alight(); return; } // 땅속 역(수서 등)
+    if (!fr) return; if (V.a1 && d < 400 && S.v < 2.2) S.slow += S.dtP || 1; else if (S.v > 4) S.slow = 0;
+    if (S.slow >= 20) alight();
+  }
   function tkRide(g, fr) {
+    if (isFar(g)) { tkFar(g, fr); return; }
     const now = Date.now(), p = S.pos, L = g.line, last = g.stops.length - 1, spd = L.len / Math.max(60, g.min * 60); // 평균 m/s
     let gps = false, q = null; const ok = gpsOk();
     if (ok) { q = proj(L, p, g.prog - 200, g.prog + Math.max(500, (now - (g.lt || now)) / 1000 * 40)); const w = proj(L, p); if (!q || (q.off > 120 && w.off < 60 && w.s > g.prog)) q = w; gps = q && q.off < (g.t === 1 ? 200 : 120); }
@@ -427,7 +448,7 @@
   function missed(q, u) { S.miss = true; alertBig(`${u}을 지났어요`.replace('정류장을', '정류장을'), `${q}에서 내려야 했어요`, `내릴 ${u}을 지났어요. 다시 찾기를 눌러 주세요`, 2); paint(); }
   function missChk(fr) { // 내린 줄 알고 넘어갔는데 다시 차 속도로 멀어지면
     if (!fr || !S.aliT || S.miss || Date.now() - S.aliT > 180000 || !gpsOk()) return false;
-    if (S.v > 6 && dist(S.pos, S.aliP) > 220 && dist(S.pos, S.aliP) < 3000) { S.mf = (S.mf || 0) + 1; const n = cur(); if (n && n.k === 'ride' && proj(n.line, S.pos).off < 60) return false; if (S.mf >= 3) { S.mf = 0; S.aliT = 0; const g = S.legs.slice(0, S.i).reverse().find(x => x.k === 'ride'); missed(g ? g.off.q : '내릴 곳', g ? unit(g) : '정류장'); } } else S.mf = 0;
+    if (S.v > 6 && dist(S.pos, S.aliP) > 220 && dist(S.pos, S.aliP) < 3000) { S.mf = (S.mf || 0) + 1; const n = cur(); if (n && n.k === 'ride' && (n.t > 3 || proj(n.line, S.pos).off < 60)) return false; if (S.mf >= 3) { S.mf = 0; S.aliT = 0; const g = S.legs.slice(0, S.i).reverse().find(x => x.k === 'ride'); missed(g ? g.off.q : '내릴 곳', g ? unit(g) : '정류장'); } } else S.mf = 0;
     return false;
   }
   async function refind() { // [여기서 다시 찾기]: 지금 자리 → 도착지 대중교통을 새로 (추천 경로로 이어서)
@@ -466,12 +487,15 @@
     return [me, ...coList(g)].sort((p, q) => (p.a ? p.a.t : 1e15) - (q.a ? q.a.t : 1e15));
   }
   const coMin = a => a.t - Date.now() < 60000 ? '곧 도착' : (a.k === 'est' || a.k === 'pos' ? '약 ' : '') + kit().taMin(a.t) + ' 뒤';
-  function coTxt(g, L, C) { // 도착정보 칸: 버스마다 한 줄 (오는 순서) + 다음 차
-    const k = kit(), A = coAll(g), ab = x => x.k === 'est' || x.k === 'pos' ? '약 ' : '', me = A.find(o => o.me);
-    const row = o => `<div class="a1"><i>${esc(o.n)}</i> ${o.a ? `<b>${o.a.t - Date.now() < 60000 ? '곧 도착' : ab(o.a) + k.taMin(o.a.t) + ' 뒤 도착'}</b> <span>${o.a.left ? `· <span style="white-space:nowrap">${o.a.left}정류장 전</span>` : ''}${o.a.cg ? ` · <span style="white-space:nowrap">${esc(o.a.cg)}</span>` : ''}</span>` : '<span>오는 차 정보 없음</span>'}${o.me ? '<em>처음 추천</em>' : ''}</div>`;
-    const nx = [L[1] ? `${me.n} ${ab(L[1])}${k.taMin(L[1].t)}` : '', ...C.map(o => { const b = k.taShow({ arr: o.r.arr }, Date.now() - 20000, 0).show[1]; return b ? `${o.n} ${ab(b)}${k.taMin(b.t)}` : ''; })].filter(Boolean);
-    return `<div class="bn-ar"><div class="a0">같은 곳에 내려요 · 먼저 오는 버스를 타세요</div>${A.map(row).join('')}${nx.length ? `<div class="a2">다음 ${nx.map(esc).join(' · ')}</div>` : ''}</div>`;
+  // (1210-472) 도착정보 칸: 버스마다 한 줄 (먼저 오는 순 · 세 대까지, 나머지는 '더보기') = 버스 · 먼저 오는 차 · 같은 버스의 다음 차. C = 같은 곳에 내리는 다른 버스
+  //   전에는 다른 버스까지 온 순서대로 '다음 · 그다음'이라 써서 경로 카드의 '다음'(같은 버스의 다음 차)과 뜻이 달랐음
+  function busTxt(g, C) {
+    const k = kit(), now = Date.now() - 20000, ab = x => (x.k === 'est' || x.k === 'pos' ? '약 ' : '') + k.taMin(x.t), nb = v => `<span class="nb">· ${v}</span>`;
+    const R = [...k.busGrp(g.s).map(r => ({ n: r.no, A: r.A.filter(a => a.t >= now) })), ...C.map(o => ({ n: o.no, A: k.taShow({ arr: o.r.arr }, now, 0).show }))].filter(r => r.A.length).sort((p, q) => p.A[0].t - q.A[0].t).slice(0, C.length ? 4 : 3);
+    if (!R.length) return '';
+    return `<div class="bn-ar">${C.length ? '<div class="a0">같은 곳에 내려요 · 먼저 오는 버스를 타세요</div>' : ''}<div class="bg">${R.map((r, i) => { const a = r.A[0], b = r.A[1]; return `<i>${esc(r.n)}</i><span class="${i ? '' : 'f'}"><b>${a.t - Date.now() < 60000 ? '곧 도착' : ab(a)}</b>${a.left ? ' ' + nb(a.left + '정류장 전') : ''}${a.cg ? ` <span class="nb cg">${esc(a.cg)}</span>` : ''}</span><small>${b ? '다음 ' + ab(b) : ''}</small>`; }).join('')}</div></div>`;
   }
+
   function coSay(g) { // 같이 안내할 버스가 새로 생기면 한 번 말함
     const C = coList(g); if (!C.length) return; const k = kit(), N = g.coN || (g.coN = new Set()), nw = C.filter(o => !N.has(k.gjNo(o.no))); C.forEach(o => N.add(k.gjNo(o.no))); if (!nw.length) return;
     const A = coAll(g).filter(o => o.a).slice(0, 3); say(`${A.map(o => `${o.n} ${o.a.t - Date.now() < 60000 ? '곧' : k.taMin(o.a.t) + ' 뒤'}`).join(', ')}에 와요. 같은 곳에 내리니 먼저 오는 버스를 타세요`);
@@ -512,7 +536,7 @@
     if (g.k === 'walk') return [`${g.to.q}까지 걷기`, g.left != null && !g.far ? `${mTxt(g.left)} · ${minTxt(g.left / pace(g))}` : '도보 바로안내'];
     if (S.ph === 'wait' && coList(g).length) { const A = coAll(g).slice(0, 3); return [`${A.map(o => o.n).join(' · ')} 타기 · ${g.board.q}`, A.map(o => `${o.n} ${o.a ? coMin(o.a) : '정보 없음'}`).join(' · ')]; }
     if (S.ph === 'wait') { const a = first(g); return [`${nmSay(g)} 타기 · ${g.board.q}`, a ? (a.t - Date.now() < 60000 ? '곧 도착' : `${kit().taMin(a.t)} 뒤 도착`) + (a.left ? ` · ${a.left}${unit(g)} 전` : '') : '기다리는 중']; }
-    return [`${g.off.q}에서 내리기`, g.leftN != null ? `${g.leftN}개 ${unit(g)} 남음 · ${minTxt(g.leftMin || g.min)}` : `${minTxt(g.min)}`];
+    return [`${g.off.q}에서 내리기`, isFar(g) ? `약 ${minTxt(g.leftMin || g.min)} 남음` : g.leftN != null ? `${g.leftN}개 ${unit(g)} 남음 · ${minTxt(g.leftMin || g.min)}` : `${minTxt(g.min)}`];
   }
   // ---------- 저장 · 이어 가기 (앱이 화면을 다시 불러온 경우) ----------
   function save() { if (!S || S.fin) return; S.savT = Date.now(); const g = cur(); lset('bn.res', JSON.stringify({ at: Date.now(), p: S.p, a: S.a, b: S.b, i: S.i, ph: S.ph, w: S.walk, pr: g.prog || 0, on: g.onAt || 0, au: g.auto || 0, nt: g.nt || 0 })); }
@@ -566,15 +590,15 @@
   .bn-r.cur > .nd { box-shadow: 0 0 0 5px rgba(47,123,255,.28); }
   /* (1210-396) 지금 단계만 보이게: 지금 줄의 높이 = 목록이 보이는 높이(--rh). 밀면 다음 단계가 나옴 */
   .bn-r.cur:not(.en) { display: flex; min-height: var(--rh, 0); box-sizing: border-box; } .bn-r.cur:not(.en) > .in { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .bn-nh { margin-top: auto; padding: 14px 12px 0 0; display: flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 700; color: var(--muted); line-height: 1.35; } .bn-nh b { color: var(--text); font-weight: 900; } .bn-nh span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bn-nh .bn-no { font-size: 13.5px !important; padding: 0 8px; margin: 0; flex: none; } .bn-nh svg { flex: none; width: 18px; height: 18px; margin-left: auto; }
+  .bn-nh { white-space: nowrap; margin-top: auto; padding: 14px 12px 0 0; display: flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 700; color: var(--muted); line-height: 1.35; } .bn-nh b { color: var(--text); font-weight: 900; } .bn-nh span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bn-nh .bn-no { font-size: 13.5px !important; padding: 0 8px; margin: 0; flex: none; } .bn-nh svg { flex: none; width: 18px; height: 18px; margin-left: auto; }
   .bn-nr { margin-top: 8px; padding: 8px 11px; border-radius: 11px; background: rgba(255,200,40,.16); border: 1px solid rgba(255,190,30,.55); font-size: 14px; font-weight: 700; line-height: 1.45; color: var(--text); word-break: keep-all; } .bn-nr b { font-weight: 900; }
   .bn-r > .in { padding: 12px 0 13px; border-bottom: 1px solid var(--line); } .bn-r.en > .in { border: 0; }
   .bn-h { display: flex; align-items: center; gap: 8px; } .bn-h > b { flex: 1; min-width: 0; font-size: 17.500px; font-weight: 900; line-height: 1.35; word-break: keep-all; } .bn-h > b small { font-size: 14px; font-weight: 700; color: var(--muted); }
   .bn-no { display: inline-block; padding: 1px 9px; margin-right: 4px; border: 0; border-radius: 10px; font-size: 15.500px !important; font-weight: 900 !important; color: #fff !important; vertical-align: 1px; }
   .bn-rv { flex: none; width: 42px; height: 42px; padding: 0; border-radius: 50%; border: 1.500px solid var(--line); background: var(--panel); display: grid; place-items: center; } .bn-rv svg { width: 24px; height: 24px; }
   .bn-s { margin-top: 3px; font-size: 14.500px; line-height: 1.5; color: var(--muted); font-weight: 600; } .bn-s b { color: var(--text); font-weight: 900; } .bn-ex { display: inline-grid; place-items: center; min-width: 23px; height: 23px; box-sizing: border-box; padding: 0 5px; margin: 0 3px; border-radius: 12px; background: #ffd83d; color: #222; font-weight: 900; font-size: 13.500px; }
-  .bn-ar { margin-top: 9px; padding: 10px 13px; border: 1.500px solid var(--line); border-radius: 13px; } .bn-ar { display: flex; align-items: center; gap: 8px; } .bn-ar .tx { flex: 1; min-width: 0; } .bn-rr { flex: none; width: 46px; height: 46px; margin: -2px -5px -2px 0; padding: 0; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel2); display: flex; flex-direction: column; align-items: center; justify-content: center; } .bn-rr svg { width: 21px; height: 21px; } .bn-rr small { font-size: 10px; line-height: 1.1; font-weight: 700; color: var(--muted); } .bn-rr.sp svg { animation: bnSp .8s linear infinite; }
-  .bn-ar .a1 { font-size: 16px; font-weight: 700; } .bn-ar .a1 b { font-size: 19px; font-weight: 900; color: #e5484d; } .bn-ar .a1 span { color: var(--muted); font-size: 14.500px; } .bn-ar .a1 i, .bn-ar .a2 i { font-style: normal; font-weight: 900; } .bn-ar .a2 { margin-top: 4px; font-size: 13.500px; color: var(--muted); font-weight: 700; line-height: 1.5; } .bn-ar .a0 { margin-bottom: 3px; font-size: 13px; font-weight: 800; color: var(--muted); } .bn-ar .a1 + .a1 { margin-top: 4px; } .bn-ar .a1 em { margin-left: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; font-style: normal; font-size: 11.5px; font-weight: 800; color: var(--muted); vertical-align: 2px; }
+  .bn-ar { margin-top: 9px; padding: 10px 13px; border: 1.500px solid var(--line); border-radius: 13px; } .bn-ar { display: flex; align-items: center; gap: 8px; } .bn-ar .tx { flex: 1; min-width: 0; }
+  .bn-ar .bg { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; column-gap: 7px; row-gap: 5px; margin-left: -3px; align-items: baseline; font-size: 13px; letter-spacing: -.3px; font-weight: 700; color: var(--muted); } .bn-ar .bg i { font-style: normal; font-size: 16px; font-weight: 900; color: var(--text); } .bn-ar .bg b { font-size: 16.5px; font-weight: 900; color: #e5484d; white-space: nowrap; } .bn-ar .bg .f b { font-size: 19px; } .bn-ar .bg .nb, .bn-ar .bg small { white-space: nowrap; } .bn-ar .bg small { font-size: 12.5px; } .bn-ar .bg .cg { color: var(--text); } .bn-ar .a1 { font-size: 16px; font-weight: 700; } .bn-ar .a1 b { font-size: 19px; font-weight: 900; color: #e5484d; } .bn-ar .a1 span { color: var(--muted); font-size: 14.500px; } .bn-ar .a1 i, .bn-ar .a2 i { font-style: normal; font-weight: 900; } .bn-ar .a2 { margin-top: 4px; font-size: 13.500px; color: var(--muted); font-weight: 700; line-height: 1.5; } .bn-ar .a0 { margin-bottom: 3px; font-size: 13px; font-weight: 800; color: var(--muted); } .bn-ar .a1 + .a1 { margin-top: 4px; } .bn-ar .a1 em { margin-left: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; font-style: normal; font-size: 11.5px; font-weight: 800; color: var(--muted); vertical-align: 2px; }
   .bn-bs { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; } .bn-bs button { flex: 1 1 auto; min-height: 42px; padding: 0 12px; border-radius: 12px; border: 1.500px solid var(--line); background: var(--panel2); font-size: 14.500px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 6px; } .bn-bs button svg { width: 18px; height: 18px; flex: none; } .bn-bs button.p { background: #1f6feb; border-color: #1f6feb; color: #fff !important; }
   .bn-lf { margin: 7px 0 3px; font-size: 16px; font-weight: 700; color: var(--muted); } .bn-lf b { font-size: 25px; font-weight: 900; color: #2f7bff; letter-spacing: -.5px; } .bn-lf span { margin-left: 4px; padding-left: 9px; border-left: 2px solid var(--line); color: var(--text); font-weight: 800; }
   .bn-mv { display: flex; align-items: center; gap: 5px; width: 100%; padding: 0; border: 0; background: none; font-size: 15.500px !important; font-weight: 700 !important; color: var(--muted) !important; text-align: left; min-height: 30px; } .bn-mv b { color: var(--text); } .bn-mv svg { width: 18px; height: 18px; transition: transform .2s; } .bn-mv.op svg { transform: rotate(180deg); }
@@ -586,7 +610,7 @@
   #bnav button.bn-kn { border: 0; color: #111; font-size: 16px; font-weight: 900; line-height: 1.25; cursor: pointer; } #bnav button.bn-kn.b { font-size: 22px; line-height: 1.15; } #bnav button.bn-kn i { font-size: 12px; font-weight: 800; } .bn-kn .kv { display: inline-flex; align-items: center; gap: 4px; } .bn-kn .ke { display: inline-flex; text-decoration: none; } .bn-kn .ke svg { width: .62em; height: .62em; opacity: .7; } button.bn-kn:active { filter: brightness(.88); }
   .bn-kn.b { flex: none; flex-direction: column; gap: 0; margin: 4px; padding: 3px 10px 4px; border-radius: 9px; font-size: 22px; line-height: 1.15; box-shadow: 0 0 0 2px #111, 0 0 0 4px #ffd400; } .bn-wk { display: flex; align-items: center; gap: 8px; } .bn-wk > div { flex: 1; min-width: 0; } .bn-k2 { display: flex; gap: 10px; margin-top: 6px; } .bn-ban > .bn-kn { flex: none; flex-direction: column; gap: 0; margin: 0; padding: 3px 9px; border-radius: 9px; font-size: 22px; line-height: 1.15; } .bn-ban > .bn-kn i { font-size: 11px; } .bn-pn .bn-kn { margin: 0; padding: 0 5px; font-size: 13.5px; }
   .bn-ls { list-style: none; margin: 8px 0 0; padding: 0; } .bn-ls li { padding: 6px 0; font-size: 14.500px; font-weight: 600; } .bn-ls li.p { color: var(--muted); opacity: .6; } .bn-ls li.n { font-weight: 900; color: var(--lc); } .bn-ls li small { color: var(--muted); font-weight: 700; } .bn-ls.w li { display: flex; gap: 8px; } .bn-ls.w li span { flex: 1; }
-  .bn-sh > .bn-gr { height: 36px; } .bn-sh > .bn-rf.bn-rf { top: 5px; right: 14px; bottom: auto; width: 36px; height: 36px; box-shadow: none; } .bn-sh > .bn-rf svg { width: 27px; height: 27px; } .bn-sh > .bn-rf b { font-size: 10px; }
+  .bn-sh > .bn-gr { height: 22px; } .bn-rl { display: flex; align-items: center; gap: 8px; } .bn-rl > div { flex: 1; min-width: 0; } .bn-r .bn-rf.bn-rf { position: static; flex: none; width: 42px; height: 42px; box-shadow: none; } .bn-rl > .bn-rf { margin-top: 7px; } .bn-r .bn-rf svg { width: 31px; height: 31px; } .bn-r .bn-rf b { font-size: 11.5px; } .bn-ar { padding-right: 6px; }
   .bn-rf { position: absolute; right: 14px; bottom: 16px; z-index: 8; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: #343a43; color: #fff !important; display: grid; place-items: center; box-shadow: 0 3px 10px rgba(0,0,0,.35); } .bn-rf svg { grid-area: 1/1; width: 37px; height: 37px; } .bn-rf b { grid-area: 1/1; font-size: 13px; font-weight: 900; } .bn-rf.sp svg { animation: bnSp .7s linear; } @keyframes bnSp { to { transform: rotate(360deg); } }
   .bn-ft { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)) 16px; border-top: 1px solid var(--line); background: var(--panel); } .bn-ft > div { flex: 1; min-width: 0; } .bn-ft .hn { font-size: 14.500px; font-weight: 800; color: #2f7bff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .bn-ft > button { flex: none; height: 44px; padding: 0 14px; border-radius: 12px; border: 1.500px solid var(--line); background: var(--panel2); font-weight: 900; font-size: 14.500px; }
   .bn-pg { display: flex; align-items: center; height: 28px; margin-top: 3px; position: relative; } .bn-pg > span { position: relative; flex-basis: 0; min-width: 24px; height: 8px; background: var(--c); cursor: pointer; } .bn-pg > span.w { background: var(--muted2); opacity: .75; } .bn-pg > span.d { opacity: .4; } .bn-pg > span > i { position: absolute; left: -2px; top: 50%; transform: translateY(-50%); width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: var(--ci); } .bn-pg > span.w > i { background: var(--muted); color: #fff; } .bn-pg > span > i svg { width: 14px; height: 14px; }
@@ -610,7 +634,7 @@
     if (U.el) return; const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const e = document.createElement('div'); e.id = 'bnav'; e.hidden = true;
     e.innerHTML = `<div class="bn-top"><button type="button" data-bn="bk" aria-label="뒤로">${IC.back}</button><div class="tt"><b></b><small></small></div><button type="button" class="mp" data-bn="map"></button><button type="button" data-bn="vo" class="vo" title="안내 음량 · 음소거" aria-label="안내 음량 · 음소거"></button></div>`
-      + `<div class="bn-ban"></div><div class="bn-mid"><div class="bn-mw"><div class="bn-map"></div><button type="button" class="bn-nx" data-bn="nbx"></button><div class="bn-nb">${NB.map(x => `<button type="button" data-bn="nb" data-c="${x[0]}">${x[1]}</button>`).join('')}</div><div class="bn-nc" hidden></div><button type="button" class="bn-lk" data-bn="look" aria-label="사진 지도 · 그림 지도 바꾸기"></button><div class="bn-z"><button type="button" data-bn="zi" aria-label="확대">＋</button><button type="button" data-bn="zo" aria-label="축소">－</button></div><button type="button" class="bn-loc bn-up" data-bn="up" title="진행 방향 위 / 북쪽 위" aria-label="진행 방향 위 / 북쪽 위"></button><button type="button" class="bn-loc on" data-bn="loc" aria-label="내 위치 따라가기">${IC.loc}</button></div><div class="bn-sh"><div class="bn-gr"><i></i></div><button type="button" class="bn-rf" data-bn="rf" aria-label="도착정보 새로"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M29.500 21.500A12.500 12.500 0 1 1 30 14.800"/><path d="m25.800 14.600 4.500 1 .9-4.600"/></svg><b></b></button><div class="bn-bd"></div></div>`
+      + `<div class="bn-ban"></div><div class="bn-mid"><div class="bn-mw"><div class="bn-map"></div><button type="button" class="bn-nx" data-bn="nbx"></button><div class="bn-nb">${NB.map(x => `<button type="button" data-bn="nb" data-c="${x[0]}">${x[1]}</button>`).join('')}</div><div class="bn-nc" hidden></div><button type="button" class="bn-lk" data-bn="look" aria-label="사진 지도 · 그림 지도 바꾸기"></button><div class="bn-z"><button type="button" data-bn="zi" aria-label="확대">＋</button><button type="button" data-bn="zo" aria-label="축소">－</button></div><button type="button" class="bn-loc bn-up" data-bn="up" title="진행 방향 위 / 북쪽 위" aria-label="진행 방향 위 / 북쪽 위"></button><button type="button" class="bn-loc on" data-bn="loc" aria-label="내 위치 따라가기">${IC.loc}</button></div><div class="bn-sh"><div class="bn-gr"><i></i></div><div class="bn-bd"></div></div>`
       + `</div>`
       + `<div class="bn-ft"><div><div class="hn"></div><div class="bn-pg"></div></div><button type="button" data-bn="end"></button></div>`;
     document.body.appendChild(e); U.el = e; e.addEventListener('click', click);
@@ -644,7 +668,7 @@
   function band() {
     const on = !!(S && !U.shown); document.documentElement.classList.toggle('bnAw', on); if (!on) { if (U.band) U.band.hidden = true; return; }
     build(); const g = cur(), [t, s] = status(), b = U.band, al = S.ban && S.ban.lv > 1 && Date.now() - S.ban.at < 60000; b.hidden = false; b.classList.toggle('al', !!(al || S.miss));
-    b.style.setProperty('--c', g.k === 'ride' ? g.color : '#1f6feb'); const h = S.fin ? IC.flag : g.k === 'walk' ? IC.walk : g.t === 1 ? IC.sub : IC.bus, T = al ? S.ban.t : t, Q = al ? S.ban.s : s;
+    b.style.setProperty('--c', g.k === 'ride' ? g.color : '#1f6feb'); const h = S.fin ? IC.flag : g.k === 'walk' ? IC.walk : rIc(g), T = al ? S.ban.t : t, Q = al ? S.ban.s : s;
     const key = h.length + T + Q; if (b.dataset.k === key) return; b.dataset.k = key; b.querySelector('i').innerHTML = h; b.querySelector('b').textContent = T; b.querySelector('small').textContent = Q;
   }
   // 경로 목록의 [계속 안내] 카드 글자를 새로
@@ -658,7 +682,7 @@
     set(U.q('.tt b'), esc(t)); set(U.q('.tt small'), S.fin ? esc(S.b.q) : `${et ? clock(et) + ' 도착 예정' : ''}`);
     { const [v1, v0] = kit().volIc(); set(U.q('.vo'), S.vo ? v1 : v0); U.q('.vo').classList.toggle('off', !S.vo); }
     const al = S.ban && Date.now() - S.ban.at < (S.ban.lv > 1 ? 15000 : 7000) ? S.ban : null, B = U.q('.bn-ban'); let h, c = '';
-    const ic = g.k === 'walk' ? IC.walk : g.t === 1 ? IC.sub : IC.bus, bn = (a, b, x = '', i = ic) => `<i>${i}</i><span><b>${a}</b>${b ? `<small>${b}</small>` : ''}</span>${x}`;
+    const ic = g.k === 'walk' ? IC.walk : rIc(g), bn = (a, b, x = '', i = ic) => `<i>${i}</i><span><b>${a}</b>${b ? `<small>${b}</small>` : ''}</span>${x}`;
     if (S.fin) { h = bn('도착했어요', esc(S.b.q), '<button type="button" data-bn="fin">끝내기</button>', IC.flag); c = 'ok'; }
     else if (S.miss) { h = bn(S.rf ? '다시 찾는 중…' : '내릴 곳을 지났어요', '여기서부터 이어서 안내해요', S.rf ? '' : '<button type="button" data-bn="refind">다시 찾기</button>'); c = 'al'; }
     else if (S.ask && !(al && al.lv > 1)) { const q = S.ask; h = bn(q.off ? '다른 길로 가고 있어요' : `${esc(noSay(q.no))} 타셨나요?`, q.off ? '다른 버스를 타셨나요?' : q.same ? q.f ? `${q.f.m}m 떨어진 ${esc(q.f.to)}에서 내려요` : '맞으면 바꿔서 안내해요' : `${esc(g.off.q)}에는 안 가는 버스예요`, `<div class="yn"><button type="button" data-bn="askn">아니요</button><button type="button" class="y" data-bn="asky">${q.same ? '맞아요' : '다시 찾기'}</button></div>`); c = 'ask'; }
@@ -674,26 +698,28 @@
       else h = bn(`${mTxt(g.left || 0)} 앞 ${g.to.dest ? '도착지' : esc(g.to.q)}`, `${minTxt((g.left || 0) / pace(g))} 남음 · 거의 다 왔어요`, pl);
     } else if (w === 'wait' && coList(g).length) { const A = coAll(g).slice(0, 3); coSay(g); h = bn(`${A.map(o => esc(o.n)).join(' · ')} 타세요`, A.map(o => `${esc(o.n)} ${o.a ? coMin(o.a) : '정보 없음'}`).join(' · '), '<button type="button" data-bn="on">탔어요</button>'); } // (1210-454) 같은 곳에 내리는 버스 같이
     else if (w === 'wait') { const a = first(g); h = bn(`${esc(nmSay(g))} 타세요`, a ? `${a.t - Date.now() < 60000 ? '곧 도착' : (a.k === 'est' || a.k === 'pos' ? '약 ' : '') + kit().taMin(a.t) + ' 뒤 도착'}${a.left ? ` · ${a.left}${unit(g)} 전` : ''}${xpTg(g, a) ? ` · ${xpTg(g, a)}` : ''}` : (kit().ta.arr.get(kit().taSK(g.s)) || {}).err ? '도착 정보를 못 받았어요' : !kit().taOk(g.s) ? esc(g.board.q) : g.t === 2 && (kit().ta.arr.get(kit().taSK(g.s)) || {}).arr ? '지금 오는 버스가 없어요' : '도착 정보 받는 중…', '<button type="button" data-bn="on">탔어요</button>'); }
-    else h = bn(`${g.leftN || g.stops.length - 1}개 ${unit(g)} 남음 · ${minTxt(g.leftMin || g.min)}`, `${esc(g.off.q)}에서 내려요${g.est ? (g.sch ? ' · 시간표로 어림' : ' · 시간으로 어림') : ''}`, g.auto && (Date.now() - g.auto < 120000 || (g.t === 1 && (g.nxI || 1) <= 1)) ? NOT : '<button type="button" data-bn="offb">내렸어요</button>');
+    else h = bn(isFar(g) ? `약 ${minTxt(g.leftMin || g.min)} 남음` : `${g.leftN || g.stops.length - 1}개 ${unit(g)} 남음 · ${minTxt(g.leftMin || g.min)}`, `${esc(g.off.q)}에서 내려요${g.est ? (g.sch ? ' · 시간표로 어림' : ' · 시간으로 어림') : ''}`, g.auto && (Date.now() - g.auto < 120000 || (g.t === 1 && (g.nxI || 1) <= 1)) ? NOT : '<button type="button" data-bn="offb">내렸어요</button>');
     B.className = 'bn-ban ' + c; set(B, h);
     rowsPaint(); foot();
-    U.q('.bn-rf').hidden = S.fin || !S.legs.some((x, i) => x.k === 'ride' && i >= S.i); cdPaint();
+    cdPaint();
   }
   const NOT = '<button type="button" data-bn="nob">아직<br>안 탔어요</button>';
-  function cdPaint() { const b = U.q('.bn-rf b'); if (b) b.textContent = S && S.ph === 'wait' ? Math.max(0, U.cd) : ''; if (U.as) { const x = U.as.querySelector('.bn-rf b'); if (x) x.textContent = U.ac; } }
+  // (1210-472) 새로고침 아이콘: 맨 위 구석에서 정류장 이름 옆으로 (기다리는 곳은 이미 도착했으니 로드뷰 버튼 대신, 아직 안 간 곳은 로드뷰 버튼 아래). 누르면 남은 차를 모두 새로 받음 · 초는 지금 기다리는 차에만
+  const RF = '<button type="button" class="bn-rf" data-bn="rf" aria-label="도착정보 새로"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M29.500 21.500A12.500 12.500 0 1 1 30 14.800"/><path d="m25.800 14.600 4.500 1 .9-4.600"/></svg><b></b></button>';
+  function cdPaint() { const b = U.q('.bn-r.cur .bn-rf b'); if (b) b.textContent = S && S.ph === 'wait' ? Math.max(0, U.cd) : ''; if (U.as) { const x = U.as.querySelector('.bn-rf b'); if (x) x.textContent = U.ac; } }
   const rvB = (p, q) => p && (p.slat || p.lat) ? `<button type="button" class="bn-rv" data-bn="rv" data-a="${p.slat || p.lat}" data-o="${p.slng || p.lng}" data-q="${esc(q || p.q)}" aria-label="로드뷰">${IC.rv}</button>` : '';
   const kn = (v, i, c, p) => p ? `<button type="button" class="bn-kn${c || ''}" data-bn="rv" data-a="${p.lat}" data-o="${p.lng}" data-q="${esc(p.q)}" aria-label="${esc(v)} 로드뷰">${i ? `<i>${i}</i>` : ''}<span class="kv">${esc(v)}<s class="ke">${IC.eye}</s></span></button>` : `<em class="bn-kn${c || ''}">${i ? `<i>${i}</i>` : ''}${esc(v)}</em>`; // 노란 번호판: 정류장 번호 · 출구 (1210-408 p: 자리가 있으면 누르면 로드뷰)
   const exPt = (x, q) => x && x.lat != null && (x.lat !== x.slat || x.lng !== x.slng) ? { lat: x.lat, lng: x.lng, q } : null; // 출구 좌표를 받았을 때만 (없으면 역 자리라 로드뷰 안 함)
-  const RR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.6 14.6A8.2 8.2 0 1 1 20 10"/><path d="m16.700 9.700 3.500.6.6-3.500"/></svg>';
-  // 도착정보 칸: 글 + 오른쪽 새로고침 (그 칸만 새로 · 받은 지 얼마나 됐는지)
+
+  // 도착정보 칸: (1210-472) 오른쪽 새로고침을 빼고 글을 넓게. 위쪽 동그란 새로고침이 남은 차를 모두 새로 받음 · 받은 지 3분 넘으면 글로 알림
   function arrBox(g) {
     const h = arrTxt(g), k = kit(); if (!h || !k.taOk(g.s)) return h; const key = k.taSK(g.s), rec = k.ta.arr.get(key), m = rec && rec.at ? Math.floor((Date.now() - rec.at) / 60000) : 0;
-    return h.replace('<div class="bn-ar">', '<div class="bn-ar"><div class="tx">') + `<button type="button" class="bn-rr${k.ta.busy.has(key) ? ' sp' : ''}" data-bn="rr" data-i="${S.legs.indexOf(g)}" aria-label="이 도착정보 새로고침">${RR}<small>${!rec ? '' : m < 1 ? '방금' : m + '분 전'}</small></button></div>`;
+    return h.replace('<div class="bn-ar">', '<div class="bn-ar"><div class="tx">').replace(/<\/div>$/, `${m >= 3 ? `<div class="a2">${m}분 전에 받은 정보</div>` : ''}</div></div>`);
   }
   function arrTxt(g) {
-    const k = kit(), s = g.s, rec = k.ta.arr.get(k.taSK(s)); if (!k.taOk(s)) return s.iv ? `<div class="bn-ar"><div class="a1">배차 ${s.iv}분</div></div>` : '';
+    const k = kit(), s = g.s, rec = k.ta.arr.get(k.taSK(s)); if (!k.taOk(s)) return s.iv ? `<div class="bn-ar"><div class="a1">배차 ${s.iv}분</div></div>` : isFar(g) ? '<div class="bn-ar"><div class="a1" style="font-size:14px">예매한 시각에 맞춰 타세요</div></div>' : '';
     if (!rec) return `<div class="bn-ar"><div class="a1"${k.ta.busy.has(k.taSK(s)) ? '>도착 정보 받는 중…' : ' style="font-size:14px;color:var(--muted)">탈 때가 되면 도착 정보를 보여 드려요'}</div></div>`; if (rec.err) return '<div class="bn-ar"><div class="a1">도착 정보를 못 받았어요</div></div>'; if (k.taEnd(rec)) return '<div class="bn-ar"><div class="a1"><b>오늘 운행이 끝났어요</b></div></div>';
-    const L = shows(g), many = s.lanes.length > 1, C = g.t === 2 ? coList(g) : []; if (C.length) return coTxt(g, L, C); if (!L.length) return `<div class="bn-ar"><div class="a1">${g.t === 2 ? '지금 오는 버스가 없어요' : '지금 오는 차 정보가 없어요'}</div>${g.t === 2 && (rec.iv || s.iv) ? `<div class="a2">배차 약 ${rec.iv || s.iv}분</div>` : ''}</div>`;
+    const L = shows(g), many = s.lanes.length > 1, C = g.t === 2 ? coList(g) : []; if (C.length || (many && g.t === 2 && L.length)) { const h = busTxt(g, C); if (h) return h; } if (!L.length) return `<div class="bn-ar"><div class="a1">${g.t === 2 ? '지금 오는 버스가 없어요' : '지금 오는 차 정보가 없어요'}</div>${g.t === 2 && (rec.iv || s.iv) ? `<div class="a2">배차 약 ${rec.iv || s.iv}분</div>` : ''}</div>`;
     const ab = x => x.k === 'est' || x.k === 'pos' ? '약 ' : '', a = L[0], no = x => many && x.no && g.t === 2 ? `<i>${esc(x.no)}</i> ` : '', soon = a.t - Date.now() < 60000;
     if (g.t === 1) return `<div class="bn-ar"><div class="a1"><i>${clock(a.t)}</i> <b>${soon ? '곧 도착' : ab(a) + k.taMin(a.t)}</b> <span>${a.no ? esc(a.no) + '행' : a.k === 'tt' ? '시간표' : ''}${xpTg(g, a) ? ' ' + xpTg(g, a) : ''}</span></div>${L.length > 1 ? `<div class="a2">다음 ${L.slice(1, 3).map(x => `${clock(x.t)}${x.no ? ' ' + esc(x.no) + '행' : ''}${xpTg(g, x) ? ' ' + xpTg(g, x) : ''}`).join(' · ')}</div>` : ''}</div>`;
     return `<div class="bn-ar"><div class="a1">${no(a)}<b>${soon ? '곧 도착' : ab(a) + k.taMin(a.t) + ' 뒤 도착'}</b> <span>${a.left ? `· <span style="white-space:nowrap">${a.left}정류장 전</span>` : ''}${a.cg ? ` · <span style="white-space:nowrap">${esc(a.cg)}</span>` : ''}</span></div>${L.slice(1, 3).map((x, i) => `<div class="a2">${i ? '그다음' : '다음'} ${no(x)}${ab(x)}${k.taMin(x.t)}${x.left ? ` · <span style="white-space:nowrap">${x.left}정류장 전</span>` : ''}${x.cg ? ` · <span style="white-space:nowrap">${esc(x.cg)}</span>` : ''}</div>`).join('')}</div>`; /* (1210-398) 다음 차 · 그다음 차를 한 줄씩 */
@@ -726,15 +752,15 @@
         return;
       }
       const s = g.s, ink = k.inkOn(g.color), st = `--c:${g.color};--ci:${ink};--lc:${ink === '#fff' ? g.color : 'var(--text)'};${ps}`, on = c && S.ph === 'on', b = g.board, sub = g.t === 1, n = g.stops.length - 1, pv = S.legs[i - 1], pr = pv && pv.k === 'ride' ? pv : null;
-      const tag = sub ? `<span style="color:${ink === '#fff' ? g.color : 'var(--text)'}">${esc(g.name)}</span> ` : s.lanes.length ? s.lanes.slice(0, 4).map(x => `<button type="button" class="bn-no" data-bn="no" data-i="${i}" data-n="${esc(x)}" style="background:${kit().busC(s, x)}">${esc(noSay(kit().busLbl(s, x)))}</button>`).join('') : `<span>${esc(g.name)}</span> `;
+      const tag = sub ? `<span style="color:${ink === '#fff' ? g.color : 'var(--text)'}">${esc(g.name)}</span> ` : s.lanes.length && !isFar(g) ? s.lanes.slice(0, 4).map(x => `<button type="button" class="bn-no" data-bn="no" data-i="${i}" data-n="${esc(x)}" style="background:${kit().busC(s, x)}">${esc(noSay(kit().busLbl(s, x)))}</button>`).join('') : `<span>${esc(g.name)}</span> `;
       const show1 = (c && S.ph === 'wait') || (!g.dn && i > S.i);
-      if (!on) O.push({ key: 'b' + i, cur: c && !on, h: `<div class="bn-r rd st${c && !on ? ' cur' : ''}${pst}${up}" style="${st}"><span class="nd c">${sub ? IC.sub : IC.bus}</span>${cpH(k.taRide(s), 'hd')}<div class="in">${pr && !pr.dn ? `<div class="bn-s">${esc(pr.off.q)}에서 내려 바로 갈아타요</div>` : ''}<div class="bn-h"><b>${tag}${esc(b.q)}</b>${rvB(b)}</div><div class="bn-s"><b class="bn-lb">타는 곳</b>${b.no && !sub ? ` · 정류장 번호 ${esc(b.no)}` : ''}</div>${b.ex ? `<div class="bn-s">${kn(exN(b.ex) + '번 출구')}로 들어가세요</div>` : ''}`
-        + `<div class="bn-s">${[sub && platform(s) ? `<b>${platform(s)}</b>` : '', s.nx ? `<b>${esc(sub ? k.stnName(s.nx) : s.nx)}</b> 방면` : ''].filter(Boolean).join(' · ')}${sub && (g.qo || g.qoA) ? `<br>${qoTx(g)}` : sub && s.door && S.legs.slice(i + 1).some(x => x.k === 'ride') ? `<br>빠른 환승: <b>${esc(s.door)}</b>` : ''}</div>${show1 ? arrBox(g) : ''}`
+      if (!on) O.push({ key: 'b' + i, cur: c && !on, h: `<div class="bn-r rd st${c && !on ? ' cur' : ''}${pst}${up}" style="${st}"><span class="nd c">${rIc(g)}</span>${cpH(isFar(g) ? s.min : k.taRide(s), 'hd')}<div class="in">${pr && !pr.dn ? `<div class="bn-s">${esc(pr.off.q)}에서 내려 바로 갈아타요</div>` : ''}<div class="bn-h"><b>${tag}${esc(b.q)}</b>${c ? (show1 && k.taOk(s) ? RF : '') : rvB(b)}</div><div class="bn-rl"><div><div class="bn-s"><b class="bn-lb">타는 곳</b>${b.no && !sub ? ` · 정류장 번호 ${esc(b.no)}` : ''}</div>${b.ex ? `<div class="bn-s">${kn(exN(b.ex) + '번 출구')}로 들어가세요</div>` : ''}`
+        + `<div class="bn-s">${[sub && platform(s) ? `<b>${platform(s)}</b>` : '', s.nx ? `<b>${esc(sub ? k.stnName(s.nx) : s.nx)}</b> 방면` : ''].filter(Boolean).join(' · ')}${sub && (g.qo || g.qoA) ? `<br>${qoTx(g)}` : sub && s.door && S.legs.slice(i + 1).some(x => x.k === 'ride') ? `<br>빠른 환승: <b>${esc(s.door)}</b>` : ''}</div></div>${!c && show1 && k.taOk(s) ? RF : ''}</div>${show1 ? arrBox(g) : ''}`
         + (show1 && k.taOk(s) ? `<div class="bn-bs">${sub ? `<button type="button" data-bn="srt" data-i="${i}">실시간</button><button type="button" data-bn="stt" data-i="${i}">시간표</button>${smOk(b) ? smBtn(i, '노선도 미리보기') : ''}` : `<button type="button" data-bn="more" data-i="${i}">버스 도착정보 더보기 ${IC.go}</button>`}</div>` : '')
         + (c && !on ? `<div class="bn-bs"><button type="button" class="p" data-bn="on">탔어요</button></div>${nxHint(i)}` : '') + '</div></div>' });
-      const key = 'r' + i, op = S.op.has(key), lf = on ? g.leftMin || g.min : k.taRide(s), nx = g.nxI || 1;
-      O.push({ key, cur: on, h: `<div class="bn-r rd${on ? ' cur' : ''}${pst}" style="${st}">${on ? cpH(lf, 'ct') : ''}<div class="in">${on ? `<div class="bn-h"><b>${tag}${esc(g.off.q)}까지</b>${rvB(g.off)}</div><div class="bn-lf"><b>${g.leftN || n}개 ${unit(g)}</b> 남음 <span>${minTxt(lf)}</span></div>${g.qo || g.qoA ? `<div class="bn-s">${qoTx(g)}</div>` : ''}` : ''}<button type="button" class="bn-mv${op ? ' op' : ''}" data-bn="op" data-k="${key}">${on ? `남은 ${unit(g)} 보기` : `${n}개 ${unit(g)} 이동`} ${IC.dn}</button>`
-        + (op ? `<ol class="bn-ls">${g.stops.map((x, m) => m === 0 || m === n || (on && m < nx) ? '' : `<li class="${on && m < nx ? 'p' : on && m === nx ? 'n' : ''}">${esc(sub ? k.stnName(x.n) : x.n)}${on && m === nx ? ' <small>다음</small>' : ''}</li>`).join('')}</ol>` : on && g.stops[nx] ? `<div class="bn-s">다음 ${unit(g)}: <b>${esc(sub ? k.stnName(g.stops[nx].n) : g.stops[nx].n)}</b></div>` : '')
+      const key = 'r' + i, op = S.op.has(key), far = isFar(g), lf = on ? g.leftMin || g.min : far ? s.min : k.taRide(s), nx = g.nxI || 1;
+      O.push({ key, cur: on, h: `<div class="bn-r rd${on ? ' cur' : ''}${pst}" style="${st}">${on ? cpH(lf, 'ct') : ''}<div class="in">${on ? `<div class="bn-h"><b>${tag}${esc(g.off.q)}까지</b>${rvB(g.off)}</div><div class="bn-lf">${far ? `<b>약 ${minTxt(lf)}</b> 남음` : `<b>${g.leftN || n}개 ${unit(g)}</b> 남음 <span>${minTxt(lf)}</span>`}</div>${g.qo || g.qoA ? `<div class="bn-s">${qoTx(g)}</div>` : ''}` : ''}${far ? on ? '' : `<div class="bn-s">약 ${minTxt(s.min)} 이동</div>` : `<button type="button" class="bn-mv${op ? ' op' : ''}" data-bn="op" data-k="${key}">${on ? `남은 ${unit(g)} 보기` : `${n}개 ${unit(g)} 이동`} ${IC.dn}</button>`}`
+        + (op ? `<ol class="bn-ls">${g.stops.map((x, m) => m === 0 || m === n || (on && m < nx) ? '' : `<li class="${on && m < nx ? 'p' : on && m === nx ? 'n' : ''}">${esc(sub ? k.stnName(x.n) : x.n)}${on && m === nx ? ' <small>다음</small>' : ''}</li>`).join('')}</ol>` : on && !far && g.stops[nx] ? `<div class="bn-s">다음 ${unit(g)}: <b>${esc(sub ? k.stnName(g.stops[nx].n) : g.stops[nx].n)}</b></div>` : '')
         + (on ? `<div class="bn-bs">${sub && smOk(b) ? smBtn(i, '노선도') : ''}${g.auto && (!g.said.a1 || Date.now() - g.auto < 120000) ? '<button type="button" data-bn="nob">아직 안 탔어요</button>' : ''}<button type="button" class="p" data-bn="offb">내렸어요</button></div>${nxHint(i)}` : '') + '</div></div>' });
       pc = g.color; const nl = S.legs[i + 1]; if (!nl) { O.push({ key: 'e' + i, h: `<div class="bn-r st en up" style="${st}--pc:${g.color}"><span class="nd">${IC.walk}</span><div class="in"><div class="bn-h"><b>${esc(g.off.q)}</b>${rvB(g.off)}</div><div class="bn-s"><b class="bn-lb e">내리는 곳</b></div>${g.door ? `<div class="bn-s"><b>내리는 문: ${g.door}</b></div>` : ''}</div></div>` }); pc = ''; }
     });
@@ -752,7 +778,7 @@
     set(U.q('.hn'), S.fin ? '안내를 마쳤어요' : S.ph === 'on' ? esc(`내리는 곳 · ${g.off.q}`) + (nr ? ` · 다음 ${esc(nmSay(nr))}` : '') : g.k === 'walk' ? (g.rt && g.rt.near ? '인근 주소로 안내 중' : esc(`${g.to.q}까지 걷기`)) + (nr ? ` · 다음 ${esc(nmSay(nr))}` : '') : esc(`타는 곳 · ${g.board.q}`));
     set(U.q('.bn-ft > button'), S.walk || S.fin ? '닫기' : '안내 종료');
     const T = S.legs.map(x => Math.max(1.5, x.min)), sum = T.reduce((a, b) => a + b, 0); let fr = 0; if (g.k === 'walk') { const all = g.rt && g.rt.st === 'ok' ? g.rt.line.len : g.m || 1; fr = g.left != null ? 1 - Math.min(1, g.left / Math.max(1, all)) : 0; } else if (S.ph === 'on') fr = Math.min(1, g.prog / Math.max(1, g.line.len)); if (S.fin) fr = 1;
-    const p = U.q('.bn-pg'); set(p, S.legs.map((x, i) => `<span class="${x.k === 'walk' ? 'w' : ''}${x.dn ? ' d' : ''}" data-bn="seg" data-i="${i}" style="flex-grow:${T[i]};${x.k === 'ride' ? `--c:${x.color};--ci:${k.inkOn(x.color)}` : ''}"><i>${x.k === 'walk' ? IC.walk : x.t === 1 ? IC.sub : IC.bus}</i></span>`).join('') + `<em>${IC.arw}</em>`);
+    const p = U.q('.bn-pg'); set(p, S.legs.map((x, i) => `<span class="${x.k === 'walk' ? 'w' : ''}${x.dn ? ' d' : ''}" data-bn="seg" data-i="${i}" style="flex-grow:${T[i]};${x.k === 'ride' ? `--c:${x.color};--ci:${k.inkOn(x.color)}` : ''}"><i>${x.k === 'walk' ? IC.walk : rIc(x)}</i></span>`).join('') + `<em>${IC.arw}</em>`);
     const sp = p.children[S.i], em = p.lastChild; if (sp && em) em.style.left = `${Math.round(sp.offsetLeft + 12 + (sp.offsetWidth - 14) * fr)}px`;
   }
   // ---------- 🔊 안내 음량 (빙구네비 스피커 버튼과 같음): 누르면 음량 막대 + [음소거] · 4초 뒤나 바깥을 누르면 닫힘 · 음량은 빙구네비와 같이 씀 ----------
@@ -782,15 +808,15 @@
     else if (a === 'here') { const c = cur(); c.from = null; loadWalk(c); paint(); }
     else if (a === 'op') { const q = b.dataset.k; if (S.op.has(q)) S.op.delete(q); else S.op.add(q); paint(); }
     else if (a === 'rv') k.rview({ q: b.dataset.q, lat: +b.dataset.a, lng: +b.dataset.o });
-    else if (a === 'rf') { b.classList.remove('sp'); void b.offsetWidth; b.classList.add('sp'); if (U.as) asLoad(true); else { const n = S.legs.slice(S.i).find(x => x.k === 'ride' && k.taOk(x.s) && !(x === cur() && S.ph === 'on')); if (n && n !== cur()) k.taFetch(n.s, true).then(paint, () => {}); else arrivals(true); U.cd = 30; cdPaint(); } }
-    else if (a === 'rr') { if (g) { k.taFetch(g.s, true).then(paint, paint); if (g === cur()) { U.cd = 30; if (g.t === 2) k.busAt(g.s).then(B => { if (S && cur() === g) { g.buses = B; busDraw(); } }, () => {}); } paint(); } }
+    else if (a === 'rf') { b.classList.remove('sp'); void b.offsetWidth; b.classList.add('sp'); if (U.as) asLoad(true); else { S.legs.slice(S.i + 1).filter(x => x.k === 'ride' && k.taOk(x.s)).forEach(x => k.taFetch(x.s, true).then(paint, () => {})); /* (1210-472) 나중에 갈아탈 차도 같이 */ if (cur() && cur().k === 'ride' && S.ph !== 'on') arrivals(true); U.cd = 30; cdPaint(); } }
+
     else if (a === 'more') asOpen(g); else if (a === 'asx') asClose(); else if (a === 'no') k.lpBus(g.s, b.dataset.n, S.p, g.j); else if (a === 'srt') k.lpStep(S.p, g.j); else if (a === 'stt') k.subTt(g.s); else if (a === 'smap') k.subMap(smPos(g));
     else if (a === 'seg') { const i = +b.dataset.i; const s0 = S; if (i < S.i) yn(`${S.legs[i].k === 'walk' ? S.legs[i].to.q + '까지 걷기' : nmSay(S.legs[i]) + ' 타기'} 단계로 돌아갈까요?`).then(y => { if (!y || S !== s0 || i >= S.i) return; S.fin = false; S.aliT = 0; S.legs.forEach((x, n) => { if (n >= i) x.dn = false; }); go(i, true); }); }
     else if (a === 'chg') asChange(+b.dataset.x); else if (a === 'asno') { const r = (U.ad.R || U.ad.M || [])[+b.dataset.x]; if (r) k.lpRoute(U.ad.stop, r.r, U.ad.g.s); }
   }
   // ---------- 🚏 버스 도착정보 더보기 ----------
   function asOpen(g) { if (U.as) asClose(); const d = document.createElement('div'); d.className = 'bn-as'; U.ad = { g, stop: null, R: null }; U.as = d; U.ac = 30;
-    d.innerHTML = `<div class="bn-ai"><div class="bn-gr"><i></i></div><div class="bn-ah"><span><b>${esc(g.board.q)}</b><small>${[g.board.no, g.s.nx ? g.s.nx + ' 방면' : ''].filter(Boolean).map(esc).join(' | ')}</small></span><button type="button" data-bn="asx" aria-label="닫기">${IC.x}</button></div><div class="bn-al"><div class="sn">도착 정보 받는 중…</div></div>${U.q('.bn-rf').outerHTML}</div>`;
+    d.innerHTML = `<div class="bn-ai"><div class="bn-gr"><i></i></div><div class="bn-ah"><span><b>${esc(g.board.q)}</b><small>${[g.board.no, g.s.nx ? g.s.nx + ' 방면' : ''].filter(Boolean).map(esc).join(' | ')}</small></span><button type="button" data-bn="asx" aria-label="닫기">${IC.x}</button></div><div class="bn-al"><div class="sn">도착 정보 받는 중…</div></div>${RF}</div>`;
     const rf = d.querySelector('.bn-rf'); rf.hidden = false;
     U.el.appendChild(d); let y0 = null; const gr = d.querySelector('.bn-gr'), box = d.querySelector('.bn-ai'); gr.addEventListener('pointerdown', e => { y0 = e.clientY; gr.setPointerCapture(e.pointerId); }); gr.addEventListener('pointermove', e => { if (y0 != null) box.style.transform = `translateY(${Math.max(0, e.clientY - y0)}px)`; }); gr.addEventListener('pointerup', e => { if (y0 != null && e.clientY - y0 > 70) asClose(); else box.style.transform = ''; y0 = null; });
     clearInterval(U.at); U.at = setInterval(() => { if (!U.as) return; U.ac--; if (U.ac <= 0) asLoad(); cdPaint(); }, 1000); cdPaint(); asLoad(); }
