@@ -19547,7 +19547,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   async function bRkWait(ps, end) {
     let x = bRkGo(ps); const left = () => x.st === 'wait' || wkP.has(ps) || ps.some(p => !p.hid && liveOn(p) && !taReady(p));
     while (Date.now() < end && left()) { await kpWait(150); x = bRk.get(ps) || x; bRkFill(ps); }
-    if (x.st === 'wait') x.fin(0); else if (x.redo) x.redo();
+    if (x.st === 'wait') x.fin(0); else if (x.redo) x.redo(1);
   }
   const bRkHold = ps => { const x = bRk.get(ps); if (x) { x.hold = 1; if (x.st === 'wait') x.st = 'done'; } };
   // (1210-430) 위 3개 중 버스를 놓치게 된 것이 있어(5분 넘게 늦어짐) 위쪽 순서가 달라지면 저절로 다시 정함 · 카드를 손으로 펼쳤거나(hold) 안내 중이거나 방금 화면을 만졌으면 그대로
@@ -19559,11 +19559,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const ps = blRf.get(b.dataset.blrf), x = ps && bRk.get(ps); if (x && x.st === 'done') { let c = 0; for (const [p, m] of x.m) if (!p.hid && !m.end && bEst(p).end) { m.end = true; c = 1; } if (c) { window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); continue; } } /* (1210-434) 늦게 받은 도착정보로 운행 종료가 된 경로도 뺌 */ const wf = !!x && ps.some(p => !p.hid && (x.m.get(p) || {}).w && taReady(p)); if (!x || x.st !== 'done' || (gd && !wf) || Date.now() - x.at < (wf ? 2000 : 8000)) continue; /* (1210-474) wf: 계산 중이던 길의 예상이 나옴 */ /* (1210-462) 카드를 펼쳤어도(hold) 다시 정함: 펼친 카드는 펼친 채 자리만 옮김 */
       /* (1210-457) 지금 예상 시간으로 다시 셈: 빙구추천(맨 위)이 바뀌거나(점수 3점 넘게 나을 때만, 왔다 갔다 막기) 어느 카드든 예상이 정할 때보다 5분 넘게 달라졌으면 다시 정함. 도착정보를 못 받은(에러) 경로는 셈에서 뺌 */
       const cur = busSorted(ps, 'rec'), ok = p => taReady(p) && !p.steps.some(s => taOk(s) && (ta.arr.get(taSK(s)) || {}).err), C = cur.filter(ok); if (!C.length && !wf) continue;
-      const E = new Map(C.map(p => [p, bEst(p)])), now = busRec(C, p => E.get(p)), sc = p => bScore(p, E.get(p).m);
-      const moved = cur.some(p => taReady(p) && x.m.get(p) && Math.abs(bEst(p).m - x.m.get(p).m) >= 5), flip = !!now[0] && now[0] !== cur[0] && E.has(cur[0]) && (sc(now[0]) + 3 < sc(cur[0]) || E.get(cur[0]).end);
-      /* (1210-462) 숨겨 둔 경로(11~15위)가 보이는 것 중 가장 나쁜 것보다 3점 넘게 나아지면 다시 정함 → 10개 안으로 들어옴 */
-      const sw = !!(x.cut && x.cut.size) && (w => [...x.cut].some(p => ok(p) && !bEst(p).end && bScore(p, bEst(p).m) + 3 < w))(Math.max(...C.map(sc)));
-      if (wf || moved || flip || sw) { x.redo(); window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); } // (1210-474) 다시 받지 않고 카드에 보이는 예상으로 바로 (모두 다시 받느라 요청이 몰리고 '고르는 중'이 되던 것)
+      const moved = cur.some(p => taReady(p) && x.m.get(p) && Math.abs(bEst(p).m - x.m.get(p).m) >= 5);
+      /* (1210-483) 지금 예상으로 미리 세워 봐서(busOrd) 보이는 순서나 10개가 달라질 때만 다시 정함: 5분(5점) 넘게 차이 나는 카드끼리만 자리를 바꾸므로 1~2분 차이로는 안 움직임 · 도착정보를 못 받은 경로는 전에 정한 예상 그대로 */
+      let chg = !x.o; if (!chg) { const M = new Map(ps.map(p => [p, ok(p) ? bEst(p) : x.m.get(p) || bEst(p)])), T = busOrd(ps, M, x.o), see = (o, c, k) => o[k].filter(p => !p.hid && !(c && c.has(p))), c1 = busCut(ps, M, T.rec); chg = ['rec', 'time'].some(k => { const A = see(x.o, x.cut, k), B = see(T, c1, k); return A.length !== B.length || A.some((p, i) => p !== B[i]); }); }
+      if (wf || moved || chg) { x.redo(); window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); } // (1210-474) 다시 받지 않고 카드에 보이는 예상으로 바로 (모두 다시 받느라 요청이 몰리고 '고르는 중'이 되던 것)
     }
   }
   // (1210-462) 목록의 도착정보: 한꺼번에 말고 2초에 한 경로씩 1번부터 차례로 (15개면 한 바퀴 30초, 숨겨 둔 11~15위 포함)
@@ -19587,9 +19586,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const x0 = bRk.get(ps); if (x0 && (!re || x0.st === 'wait' || Date.now() - x0.at < re && re > 1)) return x0;
     if (!gjC.has(ps)) for (let i = ps.length; i--;) if (ps[i].add) ps.splice(i, 1); // 저장에 섞여 들어온 예전 [실시간 추가]
     const snap = () => new Map(ps.map(p => [p, bEst(p)])), S = [...new Map(ps.filter(p => !p.add).flatMap(p => p.steps).filter(taOk).map(s => [s.t === 2 ? taCK(s) : taSK(s), s])).values()], TS = ps.flatMap(p => p.steps).filter(ttOk);
-    const x = { st: 'wait', m: x0 ? x0.m : snap(), at: Date.now(), pr: null, hold: fs && x0 ? x0.hold : 0, cut: x0 ? x0.cut : null }; bRk.set(ps, x); if (!x0) try { x.cut = busCut(ps, x.m); } catch {}
-    x.redo = () => { x.m = snap(); try { gjPick(ps, x.m); } catch {} try { x.cut = busCut(ps, x.m); } catch {} x.at = Date.now(); };
-    const fin = x.fin = tell => { if (x.st !== 'wait') return; x.st = 'done'; x.redo(); if (tell) window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); };
+    const x = { st: 'wait', m: x0 ? x0.m : snap(), at: Date.now(), pr: null, hold: fs && x0 ? x0.hold : 0, cut: x0 ? x0.cut : null, o: x0 ? x0.o : null }; bRk.set(ps, x); if (!x0) try { x.cut = busCut(ps, x.m); } catch {}
+    x.redo = ex => { const o = ex ? null : x.o; x.m = snap(); try { gjPick(ps, x.m); } catch {} x.o = null; try { x.o = busOrd(ps, x.m, o); } catch {} try { x.cut = busCut(ps, x.m, x.o && x.o.rec); } catch {} x.at = Date.now(); }; // ex: 앞 순서를 안 보고 정확한 순서로 (처음 · 정렬 버튼 · ↻)
+    const fin = x.fin = tell => { if (x.st !== 'wait') return; x.st = 'done'; x.redo(!x0 || re === 1); if (tell) window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); };
     const fr = s => { const k = taSK(s), r = ta.arr.get(k); return r && Date.now() - r.at < TA_POLL && (!(s.t === 2 && s.qx) || ta.car.has(taCK(s))); };
     const gj = gjCan(ps); if (!fs && S.every(fr) && TS.every(s => ttM.has(ttK(s))) && !wkP.has(ps) && !(gj && !(gjC.has(ps) && gjC.get(ps).every(p => p.steps.filter(taOk).every(fr))))) { fin(0); return x; }
     if (fs) for (const p of ps) { const rk = ta.rid.get(p); if (rk) ta.live.set(rk, Date.now()); } // 5분 지나 쉬던 30초 갱신도 다시
@@ -19652,7 +19651,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const C = gjC.get(ps); if (!C || !C.length) return; const G = window.BusNav && BusNav.stat(), B = ps.filter(p => !p.add), E = p => M.get(p) || (M.set(p, bEst(p)), M.get(p));
     const ok = B.filter(p => !isAir(p) && !E(p).end), m0 = Math.min(...ok.map(p => E(p).m)), R = busRec(B, E), t3 = R[Math.min(2, R.length - 1)], lim = m0 + 15, sc = p => bScore(p, E(p).m);
     const real = p => { const e = taEta(p, 1); return !e.end && e.at.every(x => !x || x.k !== 'est'); }; // 갈아탈 버스가 실제로 오고 있을 때만 (배차로 어림한 것은 뺌)
-    const Y = ok.length && t3 ? C.filter(p => taReady(p) && p.walk < 30 && E(p).m <= lim && sc(p) < sc(t3) && real(p)).sort((x, y) => sc(x) - sc(y) || E(x).m - E(y).m).slice(0, 3) : [];
+    const ky = p => p.hid ? 0 : BUS_STAY; /* (1210-483) 이미 보이는 것은 5분 넘게 나빠져야 뺌 */
+    const Y = ok.length && t3 ? C.filter(p => taReady(p) && p.walk < 30 && E(p).m <= lim + ky(p) && sc(p) < sc(t3) + ky(p) && real(p)).sort((x, y) => sc(x) - ky(x) - sc(y) + ky(y) || E(x).m - E(y).m).slice(0, 3) : [];
     for (const p of C) p.hid = !Y.includes(p) && !pinOn(p) && !(G && !G.fin && G.sig === bnSig(p)); // 안내 중이거나 고정한 경로는 그대로
   }
   // 이름표: 빙구추천 · 최소시간 · 최소걷기 · 실시간 추가 (같으면 순서가 앞선 카드 하나에만)
@@ -19680,17 +19680,33 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const bScore = (p, m) => m + (p.walk || 0) * 2 + (p.tr || 0) * 15 + Math.max(0, (p.walk || 0) - 25, ...p.steps.filter(s => s.t === 3).map(s => s.min - 15)) * 0.6;
   // (1210-462) 보여 주는 경로는 10개: 순서를 정할 때마다 지금 예상(빙구추천 순서)으로 좋은 10개만 · 나머지는 숨겨 둠(cut) · [고정]·안내 중인 경로는 늘 보임
   const BUS_SHOW = 10;
-  function busCut(ps, M) {
+  function busCut(ps, M, O) { /* O: 정해 둔 빙구최적 순서 (1210-483) */
     const V = ps.filter(p => !p.hid); if (V.length <= BUS_SHOW) return null;
-    const G = window.BusNav && BusNav.stat(), keep = new Set(busRec(V, p => M.get(p) || bEst(p)).slice(0, BUS_SHOW)); for (const p of V) if (p.kr && (M.get(p) || {}).w) keep.add(p); /* (1210-477) 계산 중인 카카오추천은 안 숨김 */
+    const G = window.BusNav && BusNav.stat(), keep = new Set((O ? O.filter(p => !p.hid) : busRec(V, p => M.get(p) || bEst(p))).slice(0, BUS_SHOW)); for (const p of V) if (p.kr && (M.get(p) || {}).w) keep.add(p); /* (1210-477) 계산 중인 카카오추천은 안 숨김 */
     return new Set(V.filter(p => !keep.has(p) && !pinOn(p) && !(G && !G.fin && G.sig === bnSig(p))));
   }
   const busSorted0 = (ps, so) => {
-
+    { const o = (bRk.get(ps.all || ps) || {}).o; if (o) { const S = new Set(ps), L = o[so === 'time' ? 'time' : 'rec'].filter(p => S.has(p)); if (L.length === ps.length) return L; } } /* (1210-483) 정해 둔 순서 그대로 */
     const R = bRk.get(ps.all || ps), E = new Map(ps.map(p => [p, (R && R.m.get(p)) || bEst(p)])), m = p => E.get(p).m, bad = p => isAir(p) * 2 + E.get(p).end + (E.get(p).w && !E.get(p).k ? 0.5 : 0); // w: 계산 중인 길은 뒤로
     const L = [...ps].sort((x, y) => bad(x) - bad(y) || m(x) - m(y) || x.tr - y.tr); if (so === 'time' || !L.length) return L;
     return busRec(ps, p => E.get(p));
   };
+  // (1210-483) 순서 다시 정하기: 앞 순서(old)를 그대로 두고 예상(빙구최적은 점수)이 5 넘게 좋은 카드만 나쁜 카드 앞으로 올림 → 1~2분 차이로 자꾸 바뀌지 않게
+  //   계산 중이다가 예상이 나온 것 · 숨겨 두었다가 보이는 것 · 새로 들어온 것은 제자리에 바로 끼움. 끝난 경로 · 비행기 · 계산 중은 늘 뒤로 · old가 없으면 정확한 순서
+  const BUS_STAY = 5;
+  function busOrd(ps, M, old) {
+    const E = p => M.get(p) || bEst(p), m = p => E(p).m, bad = p => isAir(p) * 2 + E(p).end + (E(p).w && !E(p).k ? 0.5 : 0), tL = [...ps].sort((x, y) => bad(x) - bad(y) || m(x) - m(y) || x.tr - y.tr), b0 = tL.length ? bad(tL[0]) : 0, lim = tL.length ? m(tL[0]) + 15 : 0;
+    const nr = new Set(ps.filter(p => bad(p) === b0 && m(p) <= lim + (old && old.nr.has(p) ? BUS_STAY : 0))), o = { nr, w: new Set(ps.filter(p => E(p).w)), h: new Set(ps.filter(p => p.hid)) };
+    if (!old) return Object.assign(o, { rec: busRec(ps, E), time: tL });
+    const S = new Set(ps), nu = p => old.w.has(p) && !E(p).w || old.h.has(p) && !p.hid;
+    const mk = (A, g, v) => {
+      const lt = (x, y, d) => g(x) !== g(y) ? g(x) < g(y) : v(x) + d < v(y), L = [], put = (p, d) => { const i = L.findIndex(q => lt(p, q, d)); if (i < 0) L.push(p); else L.splice(i, 0, p); }, has = new Set(A);
+      for (const p of A) if (S.has(p) && !nu(p)) put(p, BUS_STAY);
+      ps.filter(p => !has.has(p) || nu(p)).sort((x, y) => lt(x, y, 0) ? -1 : lt(y, x, 0) ? 1 : 0).forEach(p => put(p, 0)); return L;
+    };
+    o.time = mk(old.time, bad, m); o.rec = mk(old.rec, p => bad(p) * 2 + (nr.has(p) ? 0 : 1), p => nr.has(p) ? bScore(p, m(p)) : m(p));
+    if (o.rec.length && E(o.rec[0]).w) { const i = o.rec.findIndex(p => !E(p).w && !E(p).end); if (i > 0) o.rec.unshift(o.rec.splice(i, 1)[0]); } return o;
+  }
   function busRec(ps, E) {
     const m = p => E(p).m, bad = p => isAir(p) * 2 + E(p).end + (E(p).w && !E(p).k ? 0.5 : 0), L = [...ps].sort((x, y) => bad(x) - bad(y) || m(x) - m(y) || x.tr - y.tr); if (!L.length) return L;
     const lim = m(L[0]) + 15, near = p => bad(p) === bad(L[0]) && m(p) <= lim;
@@ -21314,7 +21330,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-482'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-483'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
