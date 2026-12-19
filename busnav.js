@@ -404,7 +404,7 @@
     if (ok) { g.prog = Math.max(0, Math.min(L, L - d)); g.lp = g.prog; g.lt = now; g.ld = d; g.est = false; }
     else { g.prog = Math.min(L, (g.lp || 0) + (now - (g.lt || g.onAt)) / 1000 * L / Math.max(60, g.min * 60)); g.est = true; }
     g.snap = null; g.nxI = 1; g.leftN = 1; g.leftMin = Math.max(0.3, g.min * (1 - g.prog / Math.max(1, L)));
-    if (!V.a1 && L - g.prog < Math.min(L * 0.3, g.t === 4 ? 6000 : 3000) && now - g.onAt > 60000) { V.a1 = now; S.pre = true; alertBig(`곧 ${josa(g.off.q, '이에요', '예요')}`, '내릴 준비를 하세요', `잠시 후 ${josa(g.off.q, '이에요', '예요')}. 내릴 준비를 하세요`, 2, true); preNext(); }
+    if (!V.a1 && L - g.prog < Math.min(L * 0.3, g.t === 4 ? 6000 : 3000)) { V.a1 = now; S.pre = true; alertBig(`곧 ${josa(g.off.q, '이에요', '예요')}`, '내릴 준비를 하세요', `잠시 후 ${josa(g.off.q, '이에요', '예요')}. 내릴 준비를 하세요`, 2, true); preNext(); }
     if (!ok) { if (g.prog >= L - ARR && (g.ld == null || g.ld < 20000)) alight(); return; } // 땅속 역(수서 등)
     if (!fr) return; if (V.a1 && d < 400 && S.v < 2.2) S.slow += S.dtP || 1; else if (S.v > 4) S.slow = 0;
     if (S.slow >= 20) alight();
