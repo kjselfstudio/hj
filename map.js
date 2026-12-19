@@ -5512,7 +5512,7 @@
         if (!mapShown) { if (more()) setTimeout(go, 250); return; } // 검색 창을 닫는 사이 지도가 잠깐 쉬고 있을 수 있음
         if (kk.on && kk.map) { rtOpen(a, b); return; }
         kkPre(); if (!W || kk.busy) { if (more()) setTimeout(go, 250); return; } // (1210-470) 간략 지도가 잠깐 보이지 않게
-        kkOpen(W / 2, H / 2, { q: a.q, lat: a.lat, lng: a.lng, me: true }).then(() => { if (kk.on && kk.map) setTimeout(() => rtOpen(a, b), 300); });
+        kkOpen(W / 2, H / 2, { q: a.q, lat: a.lat, lng: a.lng, me: true }).then(() => { if (kk.on && kk.map) setTimeout(() => { rtOpen(a, b); if (!rt.on && more()) setTimeout(go, 250); }, 300); else if (more()) setTimeout(go, 250); }); // (1210-476) 지도가 막 열리는 중에 겹치면 다시
       };
       go();
     },

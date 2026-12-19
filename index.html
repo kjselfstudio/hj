@@ -2482,6 +2482,14 @@
   /* (1210-474) KTX · 고속버스 시간표 칸 · 이름표 · 계산 중 */
   .ttb { display: block; box-sizing: border-box; margin-top: 8px; padding: 8px 11px; border: 1.5px solid rgba(31,111,235,.28); border-radius: 11px; background: rgba(31,111,235,.07); color: var(--text); line-height: 1.45; } .bl-hd > span.ttb { display: block; }
   .ttb b { display: block; font-size: 16px; font-weight: 900; } .ttb i { display: block; font-style: normal; font-size: 14px; font-weight: 700; } .ttb small { display: block; font-size: 13px; font-weight: 700; color: var(--muted); }
+  /* (1210-476) KTX · 고속버스 하루 시간표 창 */
+  .ttb[data-fs] { cursor: pointer; } .ttb .tt-go { display: block; margin-top: 4px; text-decoration: none; font-size: 14px; font-weight: 900; color: #2f7bff; }
+  .tt-top { position: sticky; top: -6px; z-index: 2; margin: -6px -14px 0; padding: 4px 14px 8px; background: var(--ttbg, var(--panel)); border-bottom: 1px solid var(--line); } .tt-top .tp-sub { font-size: 14px; } .tt-top .tp-sub > b:first-child { font-size: 17px; font-weight: 900; }
+  .tt-sg { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; } .tt-sg::-webkit-scrollbar { display: none; } .tt-sg s { flex: none; width: 1px; margin: 6px 2px; background: var(--line); }
+  .tt-sg button { flex: none; height: 38px; padding: 0 13px; border: 1.5px solid var(--line); border-radius: 11px; background: none; color: var(--text); font: inherit; font-size: 14.5px; font-weight: 800; white-space: nowrap; } .tt-sg button.on { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  .tt-r { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1px 8px; padding: 10px 5px; border-bottom: 1px solid var(--line); } .tt-r b { font-size: 16.5px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; } .tt-r b i { font-style: normal; margin: 0 5px; opacity: .55; font-weight: 700; }
+  .tt-r span { font-size: 13px; font-weight: 700; color: var(--muted); word-break: keep-all; line-height: 1.3; } .tt-r em { font-style: normal; font-size: 14px; font-weight: 800; white-space: nowrap; } .tt-r small { grid-column: 1 / -1; font-size: 13px; font-weight: 800; } .tt-r small.k { color: #2f7bff; } .tt-r small.r { color: #16a34a; }
+  .tt-r.p { opacity: .42; } .tt-r.on-st { border: 2.5px solid var(--c); border-radius: 11px; }
   .bl-hd .r0 em.f4 { background: #1a4fa3; } .bl-hd .r0 em.f5 { background: #b42318; } .bl-hd .r0 em.f6 { background: #0f766e; } .bl-hd .r0 em.f7 { background: #475569; }
   .hj-vid { position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
   .hj-top { position: absolute; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px; background: rgba(16,38,63,.45); box-shadow: 0 2px 8px rgba(0,0,0,.18); } /* 반투명: 밑의 지도가 비쳐 보이게 */
@@ -4519,8 +4527,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-475" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-476" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-475" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-476" charset="utf-8" defer></script>
 </body>
 </html>
