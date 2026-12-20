@@ -473,6 +473,8 @@
   .osh-rt .rt-go { height: 48px; font-size: 16px; } .osh-rt .rt-go.pl { animation: rtGoPl .7s ease-in-out 3; } @keyframes rtGoPl { 50% { box-shadow: 0 0 0 6px rgba(31,111,235,.3); } } /* (1210-425) 둘 다 골랐을 때 눈에 띄게 */
 .osh-oah { display: flex; align-items: center; gap: 8px; padding: 12px 14px 4px; } .osh-oah b { flex: 1; font-size: 16px; font-weight: 900; } .osh-oah button { min-width: 64px; height: 38px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel2); color: var(--text); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
 .osh-oas { margin: 12px 14px 0; padding-bottom: 5px; border-bottom: 2px solid var(--accent); font-size: 15px; font-weight: 900; color: var(--accent); } .osh-oas.al { margin-top: 22px; } /* (1210-439) 오더 · 오더알림 묶음 이름 */
+  .osh-ph { display: flex; align-items: center; gap: 12px; width: calc(100% - 28px); margin: 8px 14px 6px; padding: 11px 14px; border: 1.5px solid var(--accent); border-radius: 14px; background: var(--panel2); color: var(--accent); font: inherit; text-align: left; cursor: pointer; } .osh-ph svg { flex: none; width: 28px; height: 28px; } .osh-ph b { display: block; font-size: 16px; font-weight: 900; } .osh-ph small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); line-height: 1.35; } .osh-ph:disabled { opacity: .7; }
+  .osh-h2 { display: flex; align-items: center; gap: 8px; } .osh-h2 span { flex: 1; min-width: 0; } .osh-h2 button { flex: none; height: 38px; padding: 0 14px; border: 0; border-radius: 11px; background: #2f7bff; color: #fff; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; } .osh-oa i.any { background: #68717c; } /* (1210-490) 사진에서 읽기 */
   .osh-oa { min-height: 54px; } .osh-oa i, .oa-da i { flex: none; font-style: normal; font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 7px; color: #fff; background: #12a150; } .osh-oa i.to, .oa-da i.to { background: #e5484d; } .osh-oa .t b { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.35; font-size: 15.5px; }
 .ask-card.oa-dt { max-width: 400px; max-height: 84vh; overflow-y: auto; padding: 12px 16px 14px; text-align: left; } .oa-dh { display: flex; align-items: center; gap: 8px; } .oa-dh b { flex: 1; min-width: 0; font-size: 17px; font-weight: 900; overflow-wrap: anywhere; } .oa-dh button { flex: none; width: 44px; height: 44px; margin-right: -8px; border: 0; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
 .oa-dd { display: flex; align-items: baseline; gap: 10px; margin-top: 2px; } .oa-dd b { font-size: 16.5px; font-weight: 800; } .oa-dd span { font-size: 21px; font-weight: 900; color: #e0314a; }
@@ -2272,6 +2274,8 @@
   .ask-bt .no { background: var(--panel2); color: var(--text); }
   .ask-bt .yes { background: #2f7bff; color: #fff; }
   .ask-bt .yes.red { background: var(--live); }
+  /* (1210-490) 이어서 안내할까요: 차에서 누르기 쉽게 크게 */
+  .ask-bg.rsm .ask-card { max-width: 480px; padding: 26px 22px 22px; } .ask-bg.rsm .ask-tt { font-size: 22px; } .ask-bg.rsm .ask-tx { margin-top: 10px; font-size: 17px; } .ask-bg.rsm .ask-bt { gap: 12px; margin-top: 24px; } .ask-bg.rsm .ask-bt button { padding: 20px 0; border-radius: 16px; font-size: 20px; }
   /* 내 위치·집 고르기 (바로보기 문장 맨 앞) */
   .ord-me { flex: 1; margin-top: 0; line-height: 1.6; text-align: center; white-space: nowrap; cursor: default; }
   .ord-me .go { margin-top: 6px; }
@@ -2780,6 +2784,7 @@
 .hj-pkl .m.tlps { color: #7ee0b8; opacity: 1; font-weight: 800; }
   .hj-pkl .tg { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-content: center; max-width: 150px; } /* 이름이 많아도 옆으로 (세로로 길어지지 않게) */
   .hj-pkre { align-self: center; height: 40px; padding: 0 18px; border: 0; border-radius: 10px; background: #fff; color: #111; font-family: inherit; font-size: 14px; font-weight: 800; }
+  .hj .hj-pkre { display: block; margin: 4px auto 8px; height: 46px; padding: 0 30px; border-radius: 12px; background: #fff; color: #111; font-size: 17px; text-align: center; } /* (1210-490) 가운데 크게 */
   .hj-pkb { flex: none; display: flex; gap: 8px; }
   .hj-pkb button { height: 50px; border: 0; border-radius: 13px; font-family: inherit; font-size: 17px; font-weight: 900; color: #fff; cursor: pointer; }
   .hj-pkx { flex: 1; background: #4a5568; }
@@ -3310,6 +3315,7 @@
     .hj-poi { right: 74px; top: calc(var(--e) + env(safe-area-inset-top)); width: 230px; } .hj-poi button { font-size: 15px; background: rgba(16,38,63,.74); } .hj-poi button .l2 b { font-size: 16px; } .hj-poi button .l3 { font-size: 13px; }
     .hj-jv, .hj-jv.kn { right: 74px; top: calc(var(--e) + env(safe-area-inset-top)); width: min(67vh, 450px); max-width: none; } /* (1210-454) 확대 그림 40% 크게 (예전 min(48vh, 320px)) */
     .hj-jvm, .hj-jvi { height: min(67vh, 290px); }
+    .hj-jvt { left: 9px; bottom: 9px; padding: 5px 14px; border-radius: 12px; font-size: 28px; } /* (1210-490) 확대 그림 안 거리 크게 */
     .hj-rl b { font-size: 18px; }
     .hj-msg { bottom: calc(82px + env(safe-area-inset-bottom)); max-width: 480px; } #hjNav.rl .hj-msg { bottom: auto; top: 14px; left: calc(50% + 33px); max-width: min(480px, calc(100vw - 730px)); } /* (1210-444) 차로 그림이 오른쪽 아래에 있는 동안은 위쪽 가운데 (안내 칸과 목록 · 확대 그림 사이) */
     /* 여는 칸들 */
@@ -4143,6 +4149,7 @@
     <div class="q-wrap"><input id="oshQ" type="search" placeholder="상호나 주소" autocomplete="off" enterkeyhint="search"><button type="button" class="mic" id="oshMic" title="말로 입력" hidden>🎤</button></div>
   </div>
   <div id="oshList"></div>
+  <input type="file" id="oshShot" accept="image/*" multiple hidden>
 </div>
 
 <!-- 🎥 블박: 뒤쪽 카메라 실시간 화면 + 녹화 (app.js 블박 부분이 채움) -->
@@ -4501,7 +4508,7 @@
       <li>🧭 네비 검색 창의 내 주변 <b>⚡ 충전소</b>: 지도 메뉴의 충전소(서울·인천·수원·광주 도심 급속 · 휴게소 충전소)를 카카오 지도에 가까운 순으로 핀을 찍어요 (⚡ 사용 가능/전체 또는 대수). 핀을 누르면 지도와 같은 <b>충전소 카드</b>(충전기 상태 · ☆ 즐겨찾기)가 떠요. 그 밖의 지역은 자료가 없어서 안 나와요.</li>
       <li>🧭 네비에서 내 주변을 누르면 <b>간략 지도를 거치지 않고</b> 바로 카카오 지도로 열려요.</li>
       <li>🧭 네비 검색 · 🗺 지도 검색 모두 내 주변 줄이 🚻 · 🏪 · 💊 · <b>⚡ 충전소</b>이고, 그 아래 <b>🗺 카카오 지도 열기</b>를 누르면 핀 없이 내 위치로 카카오 지도가 바로 열려요 (네비 검색에서는 위 메뉴 네비 그대로 · 길 안내 중이나 이미 카카오 지도를 보고 있을 때(위 메뉴 지도)는 안 보여요).</li>
-      <li>🧭 <b>길찾기</b>: 지도 검색 창의 검색바 아래 <b>출발지 · 도착지</b> 칸을 누르고 위 검색바로 찾아 고르세요 (📍 내 위치도 고를 수 있어요 · ⇅로 서로 바꾸기). <b>오더에서 가져오기</b>를 누르면 오더알림에 온 주소를 바로 넣을 수 있어요. 둘 다 고르고 <b>자동차 · 대중교통 · 도보</b> 중 하나를 누르면 그 길찾기 화면이 바로 나와요. 자동차는 추천·최단시간·최단거리(카카오)와 TMAP·네이버(이미 있는 칸과 같은 길이면 그 칸에 그림을 같이) 중 3개, <b>더 보기</b>로 무료도로·TMAP 최소시간·네이버 빠른길, 대중교통은 오더와 같은 바로조회(누르지 않아도 바로), 도보는 TMAP 보행자 길(추천·큰길 우선·최단·계단 없이 · 횡단보도·육교·계단 그림)과 <b>지도로 따라가기</b>(스카이뷰 · 경로선 · 내 위치 · 남은 거리 · 다음 안내)예요. TMAP이 안 되는 날(하루 한도)은 도보 길이 안 나와요.</li>
+      <li>🧭 <b>길찾기</b>: 지도 검색 창의 검색바 아래 <b>출발지 · 도착지</b> 칸을 누르고 위 검색바로 찾아 고르세요 (📍 내 위치도 고를 수 있어요 · ⇅로 서로 바꾸기). <b>오더에서 가져오기</b>를 누르면 오더 · 오더알림에 온 주소를 바로 넣을 수 있고, 그 안의 <b>사진에서 읽기</b>로 오더 화면 캡처나 주소가 적힌 사진에서 출발·도착을 읽어 넣을 수 있어요. 둘 다 고르고 <b>자동차 · 대중교통 · 도보</b> 중 하나를 누르면 그 길찾기 화면이 바로 나와요. 자동차는 추천·최단시간·최단거리(카카오)와 TMAP·네이버(이미 있는 칸과 같은 길이면 그 칸에 그림을 같이) 중 3개, <b>더 보기</b>로 무료도로·TMAP 최소시간·네이버 빠른길, 대중교통은 오더와 같은 바로조회(누르지 않아도 바로), 도보는 TMAP 보행자 길(추천·큰길 우선·최단·계단 없이 · 횡단보도·육교·계단 그림)과 <b>지도로 따라가기</b>(스카이뷰 · 경로선 · 내 위치 · 남은 거리 · 다음 안내)예요. TMAP이 안 되는 날(하루 한도)은 도보 길이 안 나와요.</li>
       <li>🗺 <b>빙구네비 TMAP · 네이버 추천</b>: 경로 고르기에 카카오 경로들과 함께 <b>TMAP 추천</b>과 <b>네이버 추천</b>도 나와요. 이미 있는 경로와 같은 길이면 그 카드에 카카오·TMAP·네이버 그림이 같이 붙어요. TMAP·네이버 추천을 고르면 다시 찾기·5분마다 새로 받기도 그것으로 해요(안 되면 카카오). 네이버 경로는 톨게이트 통행료도 같이 와요. 네이버는 한 달 무료 건수를 넘지 않게 한 달 50,000건이 되면 그 달은 쉬어요. 안내 중 <b>더 빠른 길</b>은 카카오와 TMAP의 시간 계산이 달라서, 출처가 다른 길끼리는 둘 다 카카오 시간으로 다시 계산해 실제로 빠를 때만 물어봐요. 경유지가 있으면 TMAP은 안 써요.</li>
       <li>네비 지도 오른쪽 아래 출처 줄(OpenFreeMap © …)은 펼쳐져 있으면 저절로 ⓘ로 접혀요. ⓘ를 눌러 펼치면 5초 뒤에 다시 접혀요.</li>
       <li>같은 단속카메라·보호구역은 5분 안에 다시 말하지 않아요 (안전운전에서 경로 안내로 넘어갈 때, 안내를 다시 시작할 때도 한 번만).</li>
@@ -4552,8 +4559,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-489" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-490" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-489" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-490" charset="utf-8" defer></script>
 </body>
 </html>

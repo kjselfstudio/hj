@@ -79,7 +79,7 @@
   function appAsk(o) {
     return new Promise(done => {
       const wrap = document.createElement('div');
-      wrap.className = 'ask-bg';
+      wrap.className = 'ask-bg' + (o.cls ? ' ' + o.cls : '');
       const inp = o.input != null;
       wrap.innerHTML = `<div class="ask-card" role="dialog" aria-modal="true">
         ${o.icon ? `<div class="ask-ic${o.danger ? ' red' : ''}">${o.icon}</div>` : ''}
@@ -8019,7 +8019,7 @@
   // progSel: 막대를 그릴 곳 (🔧 adb 창에서 읽을 때는 그 창 안)
   let progSel = '#ordMsg';
   function ordProg(t, pc, sub) {
-    const m = $(progSel);
+    const m = $(progSel); if (!m) return; // (1210-490) 읽는 동안 창을 닫았으면 그릴 곳이 없음
     let p = m.querySelector('.ocr-prog');
     if (!p) {
       m.hidden = false; m.classList.remove('err');
@@ -8299,6 +8299,24 @@
     ord.list = ord.list.map((o, i) => [o, i]).sort((a, b) => key(a[0]).localeCompare(key(b[0])) || a[1] - b[1]).map(x => x[0]);
   };
 
+  // (1210-490) 지도 검색 [사진에서 읽기]: 출발·도착 글자가 없는 사진(문자 · 메모 · 처음 보는 화면)은 주소처럼 생긴 줄만 위에서부터 모음
+  //   딱 두 곳이면 위 = 출발, 아래 = 도착으로 봄(g: 어림) · 한 곳이거나 셋 넘으면 { any: 주소 }로 주고 고르게 함. r0: 한쪽만 읽은 오더
+  function ordParseX(text, r0) {
+    const ls = String(text || '').split(/\r?\n|\s*(?:→|➡|▶|⇒|->|=>)\s*/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean), A = []; let li = -9;
+    ls.forEach((l, i) => {
+      if (A.length && li === i - 1) {
+        if (/^[^가-힣]{0,2}지번/.test(l)) { li = i; return; } /* 바로 위 도로명 주소의 지번 */
+        if (/^\d{1,5}(?:-\d{1,5})?(?=$|[\s,(])/.test(l) && !/\d$/.test(A[A.length - 1]) && !/[:：]/.test(l)) { A[A.length - 1] += ' ' + l; return; } /* 번지만 다음 줄로 넘어감 */
+      }
+      const a = ocrFix(l.replace(/^[^가-힣\d]+/, '').replace(/^(?:출발|도착|경유|상차|하차|배송|방문|현재)?\s*(?:지|주소|위치|장소|도로명|지번)+\s*[:：)\]]?\s+/, '').replace(/[\s,，.]+$/, ''));
+      if (ordIsAddr(a) && oaPure(a)) { A.push(a); li = i; }
+    });
+    const U = A.filter((a, i) => A.findIndex(b => oshKey(b) === oshKey(a)) === i), h = (r0 || []).find(o => o.from || o.to);
+    if (!U.length) return r0 || [];
+    if (U.length !== 2) return U.map(a => ({ any: a }));
+    const sw = h && (h.to && oshKey(h.to) === oshKey(U[0]) || h.from && oshKey(h.from) === oshKey(U[1]));
+    return [{ date: (h && h.date) || '', time: (h && h.time) || '', from: sw ? U[1] : U[0], to: sw ? U[0] : U[1], g: 1 }];
+  }
   // ---------- 📷 캡처 글자 읽기: 네이버 CLOVA OCR 먼저(ordCvShots, 1210-368 · 사용자가 바꿔 달라고 함) → 안 되면 휴대폰 안에서 PaddleOCR → Tesseract ----------
   // 스크립트 받기: 30초 안에 안 오면 그 받기를 정리하고 오류 (다음 업로드 때 멈춘 받기를 또 기다리지 않고 새로 받게)
   // 정리한 뒤에 늦게 도착해도 window에 남으므로 다음에 바로 씀
@@ -8740,7 +8758,7 @@
     return l.replace(/^(.*[가-힣\d])\s+((?:출발|도착)지)[^가-힣\d]*$/, '$1\n$2');
   }).join('\n')
     .replace(/(^|\n)([^\n가-힣]*(?:예\s*약[^\n가-힣]*)?(?:\d{4}\s*[-.\/]\s*\d{1,2}\s*[-.\/]\s*\d{1,2}|\d{1,2}\s*[.\/]\s*\d{1,2}|\d{1,2}\s*월\s*\d{1,2}\s*일)[ \t]*(?:\([^)\n]{1,3}\))?)\s*(오전|오후)?\s*(\d{1,2}\s*[:;：]\s*\d{2})(?!\d)/g, (_, n, d, ap, tm) => `${n}${d.trim()} ${ap ? ap + ' ' : ''}${tm}`);
-  async function ordCvShots(files) {
+  async function ordCvShots(files, any) { // any: 출발·도착 글자가 없어도 주소만 모음 (지도 검색 · 이때는 네이버가 읽은 사진을 폰에서 또 읽지 않음)
     const R = { found: [], rest: files.map((_, i) => i), n: 0, note: '' };
     if (!ocrPass() || cvCnt() >= CV_MAX || navigator.onLine === false) return R;
     R.rest = [];
@@ -8751,8 +8769,9 @@
         // 아주 긴 스크롤 캡처는 줄이면 글자가 뭉개져서 휴대폰 안에서 읽음 (cvRead가 긴 쪽을 2400으로 줄임)
         const b = await createImageBitmap(files[i]).catch(() => null), big = b ? Math.max(b.width, b.height) : 0; if (b) b.close();
         if (!b || 2400 / big < 0.55) { R.rest.push(i); continue; }
-        const r = ordParse(ordCvFix(await cvRead(files[i])));
-        if (r.some(o => o.from && o.to)) { R.found.push(...r); R.n++; } else R.rest.push(i);
+        const tx = ordCvFix(await cvRead(files[i])); let r = ordParse(tx); const full = r.some(o => o.from && o.to);
+        if (any && !full) r = ordParseX(tx, r);
+        if (full || any) { R.found.push(...r); R.n++; } else R.rest.push(i);
       } catch (e) {
         console.warn('CLOVA 오더', e);
         if (e.pass) { store.del('ocr.pass'); R.note = '네이버 글자 읽기 비밀번호가 바뀌어서 휴대폰 안에서 읽었어요. 편의 › OCR에서 새 비밀번호를 넣어 주세요.'; }
@@ -8764,13 +8783,10 @@
     return R;
   }
 
-  async function ordReadShots(files, pre = '') { // pre: 결과 뒤에 붙일 말 (못 연 사진)
-    if (!files.length || ocrBusy) return;
-    ocrBusySet(true);
-    ordProg('📂 읽을 준비 중', null);
-    try {
+  // (1210-490) 사진들 → { found: 오더들, how: 무엇으로 읽었는지, miss: 못 읽은 사진 · 알림 } (오더 업로드와 지도 검색 [사진에서 읽기]가 같이 씀)
+  async function ordShotsFound(files, any) {
       // (1210-368) 네이버 먼저 → 남은 사진만 아래 휴대폰 안에서 읽기로 (nos: 남은 사진이 처음 올린 것 중 몇 번째였는지)
-      const cv = await ordCvShots(files), nos = cv.rest.map(i => i + 1);
+      const cv = await ordCvShots(files, any), nos = cv.rest.map(i => i + 1);
       files = cv.rest.map(i => files[i]);
       // PaddleOCR → 안 되면(자료를 못 받음·시간 초과 등) 예전 방식 Tesseract
       // 중간 사진에서 안 되면 앞 사진 결과는 그대로 두고, 남은 사진만 Tesseract로 (done = PaddleOCR이 다 읽은 장 수)
@@ -8793,8 +8809,16 @@
         found = t.found;
       }
       const dev = found.length; found = [...cv.found, ...found];
-      const miss = (failed.length ? `<br>⚠ ${failed.map(k => nos[k - 1]).join('·')}번째 사진은 읽지 못했어요. 그 사진만 다시 올려 주세요.` : '') + (cv.note ? '<br>' + cv.note : '') + pre;
+      const miss = (failed.length ? `<br>⚠ ${failed.map(k => nos[k - 1]).join('·')}번째 사진은 읽지 못했어요. 그 사진만 다시 올려 주세요.` : '') + (cv.note ? '<br>' + cv.note : '');
       const how = cv.n ? (dev ? ' (네이버 + 휴대폰)' : ' (네이버)') : ' (휴대폰 안에서)'; // 무엇으로 읽었는지
+      return { found, how, miss };
+  }
+  async function ordReadShots(files, pre = '') { // pre: 결과 뒤에 붙일 말 (못 연 사진)
+    if (!files.length || ocrBusy) return;
+    ocrBusySet(true);
+    ordProg('📂 읽을 준비 중', null);
+    try {
+      const { found, how, miss: ms } = await ordShotsFound(files), miss = ms + pre;
       if (!found.length) { ordMsg('⚠ 캡처에서 출발·도착 주소를 찾지 못했어요. 오더 목록이나 탁송 예약 확정 화면을 캡처했는지 확인하거나 📋 붙여넣기를 써 주세요.' + miss, true); return; }
       // 업로드 버튼을 누를 때 '아니오'(바꾸기)를 골랐으면 지금 오더를 지우고 새로 읽은 것으로 (파일을 읽은 뒤에만 바꿈)
       if (ord.upMode === 'replace') { ord.list = []; ord.more.clear(); ord.busAsk.clear(); ord.slot = -1; ordUiSave(); slotPaint(); }
@@ -9492,12 +9516,20 @@
   const busInGj = s => s.y > 34.98 && s.y < 35.29 && s.x > 126.62 && s.x < 127.05;
   // (1210-455) 경기 좌석예약 버스('직행1007(예약)' 같은 노선: 미리 예약한 사람만 타는 출퇴근 운행)는 뺌. 그 구간에 예약 버스만 있으면 그대로
   const odYe = n => /예약/.test(String(n || '')); // (1210-472) '5100예약'처럼 괄호 없이 오는 이름도
+  // (1210-490) 'P9401(출근)' · '(퇴근)' 버스는 평일 출근(4:30~10시) · 퇴근(15:30~23:30) 때만 다님 → 그 밖의 때는 뺌 (2026-12-20 일요일 14시에 3번 경로로 나오던 것). 그 버스뿐이면 운행 종료로 봄(오는 차가 있으면 그대로)
+  function odCm(n) {
+    const w = /\(\s*(출|퇴)근|(출|퇴)근\s*\)?$/.exec(String(n || '')); if (!w) return false;
+    const d = new Date(), h = d.getHours() + d.getMinutes() / 60; if (holIs(d) || d.getDay() % 6 === 0) return true;
+    const am = h >= 4.5 && h < 10, pm = h >= 15.5 && h < 23.5; return !(/출퇴근/.test(n) ? am || pm : (w[1] || w[2]) === '출' ? am : pm);
+  }
+  const odCmOff = s => s.t === 2 && !!s.lanes && s.lanes.length > 0 && s.lanes.every(odCm);
   function odLn(s) { const L = s.lane || [], k = L.filter(l => !odYe(l.busNo || l.name)); return k.length ? k : L; }
-  function odYeCut(P) { // 전에 찾아 저장해 둔 경로에서도 예약 버스를 뺌 (버스 번호 · 종류 · 노선 · 배차를 같이)
+  function odYeCut(P, cm) { // 전에 찾아 저장해 둔 경로에서도 예약 버스를 뺌 (버스 번호 · 종류 · 노선 · 배차를 같이) · cm: 지금 안 다니는 출근 · 퇴근 버스도
+    const no = n => odYe(n) || !!cm && odCm(n);
     for (const p of P || []) for (const s of p.steps || []) {
-      if (s.t !== 2 || !s.lanes || !s.lanes.some(odYe) || s.lanes.every(odYe)) continue; const keep = s.lanes.map(n => !odYe(n));
+      if (s.t !== 2 || !s.lanes || !s.lanes.some(no) || s.lanes.every(no)) continue; const keep = s.lanes.map(n => !no(n));
       for (const q of ['ty', 'gk']) if (Array.isArray(s[q]) && s[q].length === keep.length) s[q] = s[q].filter((_, i) => keep[i]);
-      s.lanes = s.lanes.filter((_, i) => keep[i]); for (const q of ['bl', 'livs']) if (Array.isArray(s[q])) s[q] = s[q].filter(l => !odYe(l.no));
+      s.lanes = s.lanes.filter((_, i) => keep[i]); for (const q of ['bl', 'livs']) if (Array.isArray(s[q])) s[q] = s[q].filter(l => !no(l.no));
     }
     return P;
   }
@@ -10739,7 +10771,7 @@
       else if (k === 'pkvia') { hj.pkEdit = false; hj.viaIdx = null; if (hj.vias && hj.vias.length) { hj.vEdit = !hj.vEdit; hjPaint(); } else hjFindOpen(true); } // 경유지 넣기 (넣었으면 ✏ 경유 수정 창 열기·닫기)
       else if (k === 'vadd') { hj.pkEdit = false; hj.viaIdx = null; hjFindOpen(true); } // ＋ 경유 추가
       else if (k === 'vedone') { hj.vEdit = false; hjPaint(); }
-      else if (k === 'pkre') { if (hj.pk) { hj.pk.err = ''; hjPickLoad(); } }
+      else if (k === 'pkre') { if (hj.pk) { hj.pk = { list: [], sel: 0, busy: false, err: '', key: '' }; hjPickLoad(); } } // (1210-490) 찾는 중에도 누를 수 있음: 늦은 요청은 버리고 새로
       else if (k === 'pkkv') hjKakaoView();
       else if (k === 'pkmore') { if (hj.pk && hj.pk.more === 'err') hj.pk.more = ''; hjPickMore(); }
       else if (k === 'mute') hjVolOpen(); // (1210-354) 누르면 음량 막대 + [음소거] 칸
@@ -12286,12 +12318,27 @@
     hjMlP.catch(() => { hjMlP = null; });
     return hjMlP;
   }
+  // (1210-490) 경로 고르는 중(후보 경로가 나와 있음) · 경로 전체로 다시 맞추기 · 경로가 화면에서 다 사라졌으면 1.5초 뒤 다시 맞춤 (손을 대고 있으면 뗀 뒤에)
+  const hjPkOn = () => !!(hj.on && hj.picking && hj.pk && hj.pk.list.length);
+  const hjPkFit = () => { clearTimeout(hj.followT); hj.pk.fit = true; hjPickDraw(); };
+  function hjPkSee() {
+    if (!hjPkOn() || hj.find || hj.mp || hj.swapping) return;
+    if (hj.hand > 0) { hj.followT = setTimeout(hjPkSee, 700); return; }
+    let inn = false;
+    try {
+      const b = hj.el.querySelector('.hj-map'), W = b.clientWidth, H = b.clientHeight, P = hjPickPad(), B = hj.eng === 'ml' ? null : hj.map.getBounds();
+      const hit = p => { if (B) return B.contain(new window.kakao.maps.LatLng(p[1], p[0])); const q = hj.ml.project([p[0], p[1]]); return q.x > P.left - 20 && q.x < W - P.right + 20 && q.y > P.top - 20 && q.y < H - P.bottom + 20; };
+      inn = hj.pk.list.some(x => { const L = x.R.ll, g = Math.max(1, Math.floor(L.length / 1500)); for (let i = 0; i < L.length; i += g) if (hit(L[i])) return true; return false; });
+    } catch { inn = true; }
+    if (!inn) hjPkFit();
+  }
   // 손으로 지도를 움직이면 따라가기를 잠깐 멈춤 (15초 뒤 저절로 내 위치로)
   function hjFollowOff() {
     if (!hj.on) return;
     hj.follow = false; hjPaint(); clearTimeout(hj.followT);
+    if (hjPkOn()) { hj.followT = setTimeout(hjPkSee, 1500); return; } // (1210-490) 경로 고르는 중에는 내 위치로 안 돌아감 (잘못 건드리면 15초 뒤 먼 곳(차 있던 곳)으로 튀던 것)
     if (hj.find && hj.find.list.length || hj.mp) return; // 검색 결과를 보는 중·지도에서 찾는 중이면 내 위치로 돌아가지 않음
-    hj.followT = setTimeout(() => { hj.follow = true; hj.lvl = 0; hjCam(true); hjPaint(); }, 15000);
+    hj.followT = setTimeout(() => { if (hjPkOn()) return; hj.follow = true; hj.lvl = 0; hjCam(true); hjPaint(); }, 15000);
   }
   // 지도 글자 정리: 한글 이름 먼저. 가게·건물 아이콘(poi) · 길 이름 · 건물 번호는 뺌 (동네·도시 이름 · 도로 번호 방패는 남김)
   //   돌려주는 값: 맨 처음 글자 층 id
@@ -12883,10 +12930,32 @@
   const hjVsStyle = () => ({ version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#2b332b' } }] });
   // 카카오 단계(소수) → 지도 줌: 1단계 = 화면 1px에 0.25m
   const hjVsZ = (lv, lat) => Math.log2(78271.517 * Math.cos(lat * Math.PI / 180) * 8) - lv;
-  async function hjVsProbe(c) { // 사진 서버가 되는지 한 장 받아 봄 (안 되면 카카오 스카이뷰로)
+  async function hjVsProbe(c, N = 2) { // 사진 서버가 되는지 한 장 받아 봄 (안 되면 카카오 스카이뷰로) · (1210-490) 한 번 안 되면 잠깐 뒤 한 번 더
+    for (let i = 1; ; i++) { try { return await hjVsProbe1(c, i > 1 || N === 1); } catch (e) { if (i >= N) throw e; await kpWait(600); } }
+  }
+  // (1210-490) 브이월드를 못 받아 카카오 스카이뷰로 보는 중이면 1 · 2 · 4 · 8분 간격으로 다시 시험 → 되면 브이월드로 돌아감
+  //   지도를 새로 만드는 동안 잠깐 비므로, 회전이 700m 안이거나 차로 · 확대 그림이 떠 있거나 다른 창을 보는 동안은 미룸
+  function hjVsBusy() {
+    if (hj.swapping || hj.picking || hj.mp || hj.find || hj.plc || hj.away || hj.ending || !hj.follow || document.hidden || oshShown() || document.querySelector('.ask-bg')) return true;
+    const E = hj.el.classList, k = hjKgP(); if (E.contains('rl') || E.contains('jv')) return true;
+    return !!(k && k.cur && k.cur.d != null && k.cur.d < 700);
+  }
+  async function hjVsBack(now) {
+    if (!hj.vsFail || hj.vsBz || hjMapK() !== 'sky' || hjSkySrc() !== 'vw') { if (!hj.vsBz) hj.vsNx = 0; return; }
+    if (!hj.vsNx) { hj.vsNx = now + 60000 * Math.min(8, 2 ** (hj.vsN || 0)); return; }
+    if (now < hj.vsNx || hjVsBusy()) return;
+    hj.vsBz = true; hj.vsN = (hj.vsN || 0) + 1; hj.vsNx = 0;
+    try {
+      await hjVsProbe(hj.fix || hj.dest || hjLastPos(), 1);
+      if (!hj.on || !hj.vsFail || hjMapK() !== 'sky') return;
+      if (hjVsBusy()) { hj.vsNx = Date.now() + 15000; hj.vsN--; return; }
+      frzLog('브이월드 다시 됨 → 브이월드 스카이뷰로'); await hjMapSwap('sky');
+    } catch {} finally { hj.vsBz = false; }
+  }
+  async function hjVsProbe1(c, fresh) {
     const n = 2 ** 14, r = c.lat * Math.PI / 180, x = Math.floor((c.lng + 180) / 360 * n), y = Math.floor((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n);
-    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 7000);
-    try { const q = await fetch(HJ_VW.replace('{z}', 14).replace('{x}', x).replace('{y}', y), { signal: ac.signal }); if (!q.ok || !/image/.test(q.headers.get('content-type') || '')) throw new Error('vworld ' + q.status); }
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 5000);
+    try { const q = await fetch(HJ_VW.replace('{z}', 14).replace('{x}', x).replace('{y}', y), { signal: ac.signal, ...(fresh ? { cache: 'no-store' } : {}) }); if (!q.ok || !/image/.test(q.headers.get('content-type') || '')) throw new Error('vworld ' + q.status); }
     finally { clearTimeout(t); }
   }
   // (1210-365) 사진 선명도: 폰 화면은 2.6배 촘촘해서 256px 사진 조각이 늘어나 흐림
@@ -13104,7 +13173,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     // 👆 손가락(마우스)이 지도에 닿아 있는 동안은 따라가기 화면 맞춤을 쉼: 매 화면 지도를 다시 맞추면 끌기가 시작도 전에 취소됨
     const cv = m.getCanvasContainer();
     const fin = e => [...e.touches].filter(t => cv.contains(t.target)).length; // (1210-382) 지도에 닿은 손가락만 (버튼을 누른 손가락까지 세면 지도에서 손을 떼도 남았음)
-    const down = e => { hj.hand = e.touches ? fin(e) : 1; hj.handT = performance.now(); };
+    // (1210-490) 경로 고르는 중: 손가락이 미끄러져도 멀리 안 밀리게(관성 60px까지) · 두 번 누르기 확대 끔 (넓게 본 지도에서는 조금만 밀려도 수십 km)
+    let pkPan = false; const pan = () => { const p = !!hj.picking; if (p === pkPan) return; pkPan = p; try { m.dragPan.enable(p ? { maxSpeed: 300 } : {}); m.doubleClickZoom[p ? 'disable' : 'enable'](); const t = m.touchZoomRotate._tapDragZoom; if (t) t[p ? 'disable' : 'enable'](); } catch {} };
+    const down = e => { pan(); hj.hand = e.touches ? fin(e) : 1; hj.handT = performance.now(); };
     const up = e => { hj.hand = e.touches ? fin(e) : 0; hj.handT = performance.now(); };
     cv.addEventListener('touchmove', () => { hj.handT = performance.now(); }, { passive: true });
     cv.addEventListener('touchstart', down, { passive: true }); cv.addEventListener('touchend', up, { passive: true }); cv.addEventListener('touchcancel', up, { passive: true });
@@ -13712,6 +13783,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     return Math.max(11, Math.min(19.5, 20 - hjKkLv() + hj.zoffK));
   }
   function hjCam(force) {
+    if (hjPkOn()) { if (force && !hj.away) hjPkFit(); return; } // (1210-490) 경로 고르는 중에는 차 자리 대신 경로 전체
     const p = hj.pos; if (!p || hj.away) return; // (1210-356) 홈에 나와 있는 동안 지도는 쉼
     if (hj.eng === 'ml' && hj.ml) {
       const m = hj.ml, ll = [p.lng, p.lat];
@@ -14125,12 +14197,14 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const r = hj.r, k = r && hj.knNav && !hj.safe ? hjKgP() : null, L = hj.kgLn; if (!k || !L || !k.lnK || L.k !== k.lnK || k.lnD == null) return null;
     const P = String(L.k).split(':').slice(1).join(':').split(',').filter(Boolean).map(s => s.split('.').map(Number)), on = P.map((p, i) => p[1] > 0 ? i : -1).filter(i => i >= 0);
     if (on.length < 2) return null;
-    const sv = hjSv(), t = r.gs.find(x => x.s > sv + 3 && (hjSide(x.type) || hjIc(x.type) === 'u')), kc = k.cur;
+    // (1210-490) 회전은 이 차로 그림의 교차로(lj) 뒤에서 찾음: 앞 회전을 골라 거리가 음수로 나오던 것 · 그 사이에 옆길 · 지하차도 · 고가(14~17)로 들어가면 회전 쪽 차로를 미리 정하지 않음
+    const sv = hjSv(), lj = sv + Math.max(0, hjKgD(k, k.lnD) || 0), tn = x => hjSide(x.type) || hjIc(x.type) === 'u', t = r.gs.find(x => x.s > Math.max(sv + 3, lj - 60) && tn(x)), kc = k.cur;
+    const t1 = t && r.gs.find(x => x.s > sv + 3 && tn(x)), byp = !!t && r.gs.some(x => x.type >= 14 && x.type <= 17 && x.s > lj - 60 && x.s < t.s);
     let sd = '', gap = null, my = [];
     if (t) {
-      gap = kc && kc.d != null && kc.type === t.type && Math.abs(kc.d - (t.s - sv)) < 400 ? kc.d - k.lnD : t.s - sv - hjKgD(k, k.lnD);
+      gap = t === t1 && kc && kc.d != null && kc.type === t.type && Math.abs(kc.d - (t.s - sv)) < 400 ? kc.d - k.lnD : t.s - sv - hjKgD(k, k.lnD);
       const thru = !on.some(i => [1, 2, 6].includes(P[i][1]) && !P[i][2] && !P[i][3]); // 유턴 · 좌회전 · 우회전 차로면 그 교차로가 바로 회전할 곳
-      if (thru && gap > 30 && gap <= (hjLaneSide(t) ? 1000 : 500)) sd = hjSide(t.type) || 'L';
+      if (thru && !byp && gap > 30 && gap <= (hjLaneSide(t) ? 1000 : 500)) sd = hjSide(t.type) || 'L';
     }
     if (sd && !on.some(i => HJ_RLC[P[i][4]])) { const c = on.filter(i => !P[i][2]), a = c.length ? c : on; my = [sd === 'L' ? a[0] : a[a.length - 1]]; } // 버스 차로는 뺌
     const su = on.filter(i => P[i][5] > 0), kk = su.length > 0 && su.length < on.length, i = kk ? su : my;
@@ -15344,7 +15418,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     //   거기서 15m 안에 못 찾으면(두 쪽의 거리 재는 법이 조금 달라 먼 길에서는 어긋남) 아래 예전 방식으로. 자리는 늘 경로선에 정확히 내린 점
     if (hj.lite && f.kn && f.s != null && r.dist > 0) {
       const s = Math.max(0, Math.min(r.len, f.s * r.len / r.dist)), g = hjNear(r, x, y, hjIdx(r, s - 60), hjIdx(r, s + 60) + 1);
-      if (g && g.d <= 15 && Math.abs(g.s - hj.s) < 3300 && !(nw && f.hd != null && f.spd >= 5 && hjAng(hjAt(r, g.s).hd, f.hd) > 60)) { b = g; lt = true; }
+      // (1210-490) 유턴 앞처럼 같은 길을 되돌아오는 경로: 차 방향과 다르거나(60° 넘게) 있을 자리에서 60m 넘게 떨어진 쪽이면 아래 hjPass로 가림 (2026-12-20 11:58 유턴 앞 앞으로 119m → 뒤로 104m)
+      if (g && g.d <= 15 && Math.abs(g.s - hj.s) < 3300 && !(f.hd != null && f.spd >= 5 && hjAng(hjAt(r, g.s).hd, f.hd) > 60) && (nw || Math.abs(g.s - s0) <= 60)) { b = g; lt = true; }
     }
     if (!b) b = hjPass(r, f, x, y, hjIdx(r, hj.s - 300), hjIdx(r, hj.s + 3000) + 1, s0);
     if (!b || b.d > 40) { const g = hjPass(r, f, x, y, 0, r.n, s0); if (g && (!b || g.d < b.d)) b = g; }
@@ -15382,7 +15457,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     hj.lf = { lat: f.lat, lng: f.lng };
     // 📍 경유지를 지남 → 화면의 경유지 목록만 줄임 (안내는 카카오가)
     if (hj.via && !hj.off && (r.viaS != null && hj.s >= r.viaS - 40 || kmBetween(f.lat, f.lng, hj.via.lat, hj.via.lng) * 1000 < 40)) {
-      hj.vias = (hj.vias || []).slice(1); hjViaSync(); if (hj.viaIdx != null) hj.viaIdx = hj.viaIdx > 0 ? hj.viaIdx - 1 : null; if (hj.viaPend && hj.viasPrev) hj.viasPrev = hj.viasPrev.slice(1); r.viaSs = (r.viaSs || []).slice(1); r.viaS = r.viaSs.length ? r.viaSs[0] : null;
+      hj.vias = (hj.vias || []).slice(1); hjViaSync(); if (hj.resAt) hj.resAt = 1; /* (1210-490) 이어 갈 목록도 바로 다시 적음 */ if (hj.viaIdx != null) hj.viaIdx = hj.viaIdx > 0 ? hj.viaIdx - 1 : null; if (hj.viaPend && hj.viasPrev) hj.viasPrev = hj.viasPrev.slice(1); r.viaSs = (r.viaSs || []).slice(1); r.viaS = r.viaSs.length ? r.viaSs[0] : null;
       hjDraw();
       hjMsg(`📍 경유지 도착 · ${hj.vias.length ? '다음 경유지로' : '목적지로'} 계속 안내해요`, 4000);
     }
@@ -15461,6 +15536,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (!hj.on) return;
     if ((hj.viaIdx != null || hj.pkEdit) && !oshShown() && !hj.find && !hj.mp) { hj.viaIdx = null; hj.pkEdit = false; } // (1210-397) 고치다가 그만둠: 다음에 넣는 경유지가 그 자리를 덮지 않게
     const now = Date.now();
+    hjVsBack(now).catch(() => {});
     if (hj.lite) {
       try { hjEvAuto(now); } catch {}
       try { hjShieldTick(); } catch {}
@@ -15876,12 +15952,12 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (b.textContent !== t) b.textContent = t; b.hidden = !far;
     let x, y, w, h;
     if (land) { // 가로: 오른쪽 버튼 줄 왼쪽 · 아래 막대 바로 위 · 확대 그림 밑
-      const sd = box('.hj-side'), bt = box('.hj-bot'), jv = box('.hj-jv'), rn = box('.hj-rdnow'), rx = (sd ? sd.l : M.W - 50) - 12, by = (bt ? bt.t : M.H) - (far ? 40 : 12);
+      const sd = box('.hj-side'), bt = box('.hj-bot'), jv = box('.hj-jv'), rn = box('.hj-rdnow'), rx = (sd ? sd.l : M.W - 50) - 12, by = (bt ? bt.t : M.H) - 40; // (1210-490) 거리 글자가 있든 없든 같은 높이
       const x0 = Math.max(M.W / 2 + 46, rn && rn.b > by - 52 ? rn.r + 8 : 0);
       w = Math.max(18, Math.min(46, Math.floor((rx - x0 - 8) / n))); h = Math.round(Math.max(34, Math.min(52, w * 1.5, jv ? by - jv.b - 8 : 52)));
       x = rx - (n * w + 8); y = by - h;
     } else if (wd) { // (1210-444) 넓은 차 화면: 오른쪽 아래 빈 자리에 크게 (버튼 줄 왼쪽 · 내 차보다 오른쪽 · 확대 그림 아래). 예전(1210-439)은 맨 위 가운데
-      const sd = box('.hj-side'), jv = box('.hj-jv'), x0 = M.W / 2 + 60, x1 = (sd ? sd.l : M.W - 64) - 14, by = M.H - 14 - (far ? 40 : 0);
+      const sd = box('.hj-side'), jv = box('.hj-jv'), x0 = M.W / 2 + 60, x1 = (sd ? sd.l : M.W - 64) - 14, by = M.H - 54; // (1210-490) 거리 글자가 있든 없든 같은 높이
       w = Math.max(18, Math.min(70, Math.floor((x1 - x0 - 8) / n))); h = Math.round(Math.max(34, Math.min(76, w * 1.5, jv ? by - jv.b - 10 : 76)));
       x = x1 - (n * w + 8); y = by - h;
     } else { // 세로: 위 안내 칸 바로 아래 가운데
@@ -16242,6 +16318,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const noVia = !(hj.vias && hj.vias.length), ext = (ok, get, src) => noVia && ok ? get().then(rt => { const R = hjParse(null, d, rt); R.src = src; return R; }).catch(() => null) : Promise.resolve(null);
     const base = HJ_OPTS.map((o, oi) => o.more || (pk.long && o.id !== 'rec') ? -1 : oi).filter(i => i >= 0); // 무료 도로는 [더 보기]에서 (수도권 ↔ 호남은 추천만)
     const want = store.str('hj.opt', 'rec'), live = () => run === hj.run && hj.picking && hj.pk === pk;
+    // (1210-490) 10초가 지나도 못 찾으면 '인터넷이 느려요' + [다시 찾기] (2026-12-20 차 화면에서 '경로 찾는 중…'만 나오고 시작할 수 없던 것)
+    pk.slow = false; const tS = Date.now(); setTimeout(() => { if (live() && pk.busy) { pk.slow = true; frzLog('경로 찾기 10초 넘음 (계속 찾는 중)'); hjPaint(); } }, 10000);
     // (1210-270) 같은 지역(광주→광주 등) 안에서는 TMAP·네이버 추천 없이 카카오만
     const pL = hjLocal(f, d).then(l => { hj.local = l; hj.localD = d; return l; }, () => false);
     const pT = pL.then(l => l ? null : ext(tmOk('car'), () => tmCarRt(f, d, ah), 'tmap')), pN = pL.then(l => l ? null : ext(nvOk(), () => nvCarRt(f, d), 'naver'));
@@ -16256,17 +16334,24 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const some = (p, kn) => p.then(r => { if (!r.some(good)) throw new Error('없음'); return { r, kn }; });
     const list = [], got = new Set();
     const add = (res, ois, kn) => res.forEach((x, k) => { if (!good(x)) return; if (kn) got.add(ois[k]); else if (got.has(ois[k])) return; hjPkAddKk(list, x.value.j, ois[k]); });
-    const fst = await Promise.any([some(pW, false), some(pS, true)]).catch(() => null);
-    if (run !== hj.run || !hj.picking) return;
+    // (1210-490) 인터넷이 안 돼서 못 받은 것이면 될 때까지 다시 물음 (경로가 정말 없는 것 · 서버 거절은 다시 안 물음)
+    const net = r => r.some(x => x.status === 'rejected' && /응답이 없어요|인터넷 연결/.test(String(x.reason && x.reason.message)));
+    const pA = pW.then(async r => {
+      for (let n = 1; !r.some(good); n++) { if (!net(r) || n > 40 || !live() || !pk.busy) throw new Error('없음'); await kpWait(n < 5 ? 1500 : 4000); if (!live() || !pk.busy) throw new Error('없음'); r = await web(first); }
+      return { r, kn: false };
+    });
+    const fst = await Promise.any([some(pW, false), pA, some(pS, true)]).catch(() => null);
+    if (!live()) return;
+    if (pk.slow) frzLog(`경로 찾기 ${Math.round((Date.now() - tS) / 1000)}초 걸림 · ${fst ? '찾음' : '못 찾음'}`);
     if (fst) add(fst.r, first, fst.kn);
     else if (rest.length) { // 추천을 못 받으면 나머지라도
       add(await pWr, rest, false); if (!list.length) add(await knSettled(f, d, rest), rest, true);
-      if (run !== hj.run || !hj.picking) return;
+      if (!live()) return;
     }
     pk.busy = false;
     if (!list.length) {
       const e = [...await pW, ...await pS].map(x => x.status === 'rejected' ? '' : (r0(x) || {}).result_msg).find(Boolean) || (await pS).map(x => x.reason && x.reason.message).find(Boolean);
-      if (run !== hj.run || !hj.picking) return; pk.err = e || '경로를 찾지 못했어요'; hjPaint(); return;
+      if (!live()) return; pk.err = e || '경로를 찾지 못했어요'; hjPaint(); return;
     }
     pk.all = list; pk.more = ''; pk.list = null; pk.srcOn = false; pk.prep = true; pk.mPrep = pk.mK = pk.mX = false; pk.goX = null; pk.xWait = true; pk.kWait = !!rest.length; pk.bWait = pk.long;
     const show = () => { // 새 카드가 생겼을 때만 지도를 다시 맞춤 (같은 카드의 길만 바뀌면 그대로)
@@ -16284,7 +16369,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const x = list.find(y => y.np && y.by[X.src] === X); if (live() && x) { await hjPkWebX(x, X, list, f, d); if (live()) show(); }
     }).catch(() => {}))).then(() => { if (live()) { pk.xWait = list.some(x => x.np); show(); } });
     pk.prepP = (async () => {
-      const r1 = await pS; if (!live()) return;
+      let r1 = await pS; if (!live()) return;
+      if (pk.slow && !r1.some(good)) { r1 = await knSettled(f, d, first); if (!live()) return; } // (1210-490) 인터넷이 돌아온 뒤 한 번 더
       if (!fst || !fst.kn) { add(r1, first, true); show(); }
       if (!live()) return;
 
@@ -16300,7 +16386,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       if (left) await hjPkKn(list, f, d, pk);
     })().catch(() => {}).then(() => { if (live()) { pk.prep = pk.xWait = pk.kWait = pk.bWait = false; show(); } });
     if (hjMoreId(want)) hjPickMore(want, pS); // 지난번에 더 보기 경로(무료 도로 등)를 골랐으면 바로 더 받아 그것을 골라 둠 (1210-445: 카카오 웹이라 추천을 기다리지 않음)
-    await hjMapReady(); if (run !== hj.run || !hj.picking) return;
+    await hjMapReady(); if (!live()) return;
     pk.fit = true; hjPaint(); hjPickDraw();
     if (typeof incLoad === 'function') incLoad().then(() => { if (run === hj.run && hj.picking && hj.pk === pk) { pk.key = ''; hjPickDraw(); hjPaint(); } }, () => {}); // 아래 칸을 먼저 그려야 높이만큼 비우고 지도를 맞춤
   }
@@ -16553,7 +16639,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const pk = hj.pk, box = hj.el.querySelector('.hj-pkl'); if (!box) return;
     const go = hj.el.querySelector('.hj-pkgo');
     let html;
-    if (pk.busy) html = `<div class="hj-pkmsg">경로 찾는 중… (${pk.long ? '추천 · 빙구추천 · TMAP · 네이버' : '추천 · 최단 시간 · 최단 거리 · TMAP · 네이버'})</div>`;
+    if (pk.busy && pk.slow) html = '<div class="hj-pkmsg">인터넷이 느려요<br>계속 찾고 있어요. 찾는 대로 보여 드릴게요</div><button type="button" class="hj-pkre" data-hjb="pkre">다시 찾기</button>';
+    else if (pk.busy) html = `<div class="hj-pkmsg">경로 찾는 중… (${pk.long ? '추천 · 빙구추천 · TMAP · 네이버' : '추천 · 최단 시간 · 최단 거리 · TMAP · 네이버'})</div>`;
     else if (pk.err) html = `<div class="hj-pkmsg">⚠ ${esc(pk.err)}</div><button type="button" class="hj-pkre" data-hjb="pkre">다시 찾기</button>`;
     else if (!pk.list.length) html = `<div class="hj-pkmsg">${hj.fix ? '경로 찾는 중…' : '내 위치 찾는 중…'}</div>`;
     else {
@@ -17083,31 +17170,38 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   }
   $('#openSettings').addEventListener('click', () => { logPeek(); });
   // 안내 중이면 15초마다 목적지·경유지를 적어 둠 → 화면이 죽어서 앱이 다시 불러오면(window.__hjRec) 같은 목적지로 바로 다시 안내,
-  //   앱이 통째로 꺼졌다가 10분 안에 다시 켜면 같은 목적지로 경로 고르기까지. 안내를 끝내거나 도착하면 지움
+  //   (1210-490) 앱이 통째로 꺼졌다가(시동을 끔 · 튕김) 3시간 안에 다시 켜면 '이어서 안내할까요?'를 물어봄 → [이어 가기]면 바로 안내, [아니오]면 지움.
+  //   안내를 끝내거나 도착하면 지움 · 목적지 1km 안에서 꺼졌으면 안 물어봄 · 적어 둔 것은 안내가 다시 시작될 때까지 남김(또 꺼져도 다시 물어볼 수 있게)
+  const HJ_RES_MAX = 3 * 36e5;
   function hjResSave(now) {
     if (hj.r && hj.dest && !hj.arrived && !hj.safe && !hj.picking) {
-      if (now - (hj.resAt || 0) > 15000) { hj.resAt = now; store.set(HJ_RES, { d: hj.dest, v: hj.vias || [], t: now, ...(hj.kk ? { k: 1 } : {}) }); }
+      if (now - (hj.resAt || 0) > 15000) { hj.resAt = now; store.set(HJ_RES, { d: hj.dest, v: hj.vias || [], t: now, m: Math.max(0, Math.round(hj.r.len - hj.s)), ...(hj.kk ? { k: 1 } : {}) }); }
     } else if (hj.resAt && !hj.picking) { hj.resAt = 0; store.del(HJ_RES); }
   }
-  function hjResume() {
-    const R = store.get(HJ_RES, null); store.del(HJ_RES);
-    if (!R || !R.d || !isFinite(R.d.lat) || !isFinite(R.d.lng) || !(Date.now() - R.t < 600000) || hj.on || !knAp()) return;
-    const auto = !!window.__hjRec;
-    frzLog(auto ? '하던 안내 바로 이어 감' : '하던 안내 목적지로 경로 고르기');
+  async function hjResume() {
+    const R = store.get(HJ_RES, null), auto = !!window.__hjRec; if (!R) return;
+    const mi = Math.max(0, Math.round((Date.now() - R.t) / 60000)), V = Array.isArray(R.v) ? R.v : [];
+    if (!R.d || !isFinite(R.d.lat) || !isFinite(R.d.lng) || !(Date.now() - R.t < (auto ? 600000 : HJ_RES_MAX)) || (!auto && R.m != null && R.m < 1000 && !V.length)) { store.del(HJ_RES); return; }
+    if (hj.on || !knAp()) return;
+    if (!auto) {
+      const a = await appAsk({ cls: 'rsm', title: `${adSd(R.d.q || '') || '하던 목적지'}까지 이어서 안내할까요?`, text: `${mi < 1 ? '방금' : mi < 60 ? mi + '분 전' : `${Math.floor(mi / 60)}시간${mi % 60 ? ` ${mi % 60}분` : ''} 전`}에 안내가 끊겼어요.${V.length ? `\n남은 경유지 ${V.length}곳도 그대로 가요.` : ''}`, btns: [['no', '아니오'], ['go', '이어 가기']], outside: '' });
+      frzLog(`이어서 안내할지 물어봄 (${mi}분 전 안내) → ${a === 'go' ? '이어 가기' : a === 'no' ? '아니오' : '그냥 닫음'}`);
+      if (a === 'no') { store.del(HJ_RES); return; }
+      if (a !== 'go' || hj.on) return;
+    } else frzLog('하던 안내 바로 이어 감');
     hjStart(R.d);
-    if (!hj.on) return;
+    if (!hj.on) return; hj.resAt = 1;
     if (Array.isArray(R.v) && R.v.length) { hj.vias = R.v; hjViaSync(); }
-    vcToast(auto ? '화면이 멈춰서 다시 불러왔어요 · 하던 안내를 이어 가요' : '하던 안내의 목적지로 경로를 찾아요');
-    if (!auto) return;
+    vcToast(auto ? '화면이 멈춰서 다시 불러왔어요 · 하던 안내를 이어 가요' : '하던 안내를 이어 가요');
     const t0 = Date.now(), d = hj.dest;
     const wait = () => {
-      if (!hj.on || hj.dest !== d || !hj.picking || Date.now() - t0 > 90000) return; // 그새 직접 바꿨으면 그대로 둠
+      if (!hj.on || hj.dest !== d || !hj.picking || Date.now() - t0 > 300000 || (hj.pk && hj.pk.touched)) return; // 그새 직접 바꿨으면 그대로 둠
       const pk = hj.pk; if (pk && pk.list.length && !pk.busy && hjPkRdy(pk, pk.list[pk.sel])) { hjPickGo(); if (R.k) setTimeout(() => { if (hj.on && hj.dest === d) hjKkSet(true); }, 4000); return; }
       setTimeout(wait, 500);
     };
     setTimeout(wait, 500);
   }
-  setTimeout(() => { try { hjResume(); } catch {} }, 1500);
+  setTimeout(() => { hjResume().catch(() => {}); }, 1500);
   addEventListener('resize', () => { if (hj.on) requestAnimationFrame(() => { try { hjPaint(); } catch {} }); }); // 화면을 돌리면 바로 다시 (가로 전용 칸 등)
   function hjGps() {
     if (hj.watch != null || !navigator.geolocation) return;
@@ -18230,6 +18324,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // 🕐 지금 출발하면: 걷기 → 탈 것(도착 목록에서 그때 탈 수 있는 첫 차) → 타는 시간 → …
   //   at[j] = { reach: 그 정류장·역에 닿는 때, dep: 타는 때, k: 'real' 실시간 · 'tt' 시간표 · 'est' 예상 }
   //   np: [고정]한 카드도 보통 걸음으로 (순서를 정할 때)
+  // (1210-490) 오는 버스가 하나도 없고 배차가 2시간 넘는 버스면(하루 몇 번) 그 배차로 기다림을 셈 · 글자도 빨간 '배차 480분'과 같은 값으로
+  const taIvOf = (s, rec) => { const a = (rec && rec.iv) || s.iv || 0, b = s.t === 2 && rec && !rec.err && !(rec.arr || []).length ? busIvOf(s) : 0; return b >= 120 ? Math.max(a, b) : a; };
   function taEta(p, np) {
     const now = Date.now(), at = [], pin = !np && pinOn(p); let t = now, est = false, got = 0, end = false, first = true;
     p.steps.forEach((s, j) => {
@@ -18239,10 +18335,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       }
       if (s.t === 3 || !(s.t === 1 || s.t === 2)) { t += s.min * 60000; if (s.t !== 3) est = true; return; }
       const run = pin && first, pa = run ? pinGet(p).at : 0, wa = run ? pa + (t - now) : t; if (run) t = Math.max(now, pa + (t - now) / 2); // (1210-431) [고정]: 첫 정류장·역까지 뛰어감(걷기의 절반), 고정을 누른 때부터 · wa = 걸어서 닿는 때
-      const rec = ta.arr.get(taSK(s)), reach = t, iv = (rec && rec.iv) || s.iv || 0, w0 = p.steps[j - 1];
+      const rec = ta.arr.get(taSK(s)), reach = t, iv = taIvOf(s, rec), w0 = p.steps[j - 1];
       const ok = s.t === 2 && !run ? reach + Math.max(1, w0 && w0.t === 3 ? w0.min * 0.1 : 0) * 60000 : reach - 20000; // (1210-430) 버스는 걷는 시간의 10%(적어도 1분) 여유가 있어야 탈 수 있는 차로 (닿자마자 떠나는 차를 믿고 1등이 되던 것)
       let dep = null, k = 'est';
-      if (taNight(s) && !(rec && (rec.arr || []).length)) end = true;
+      if ((taNight(s) || odCmOff(s)) && !(rec && (rec.arr || []).length)) end = true;
       if (rec && !rec.err) {
         got++; if (taEnd(rec)) end = true;
         const L = taList(rec), c = L.find(a => a.t >= ok);
@@ -18292,9 +18388,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const rec = ta.arr.get(taSK(s));
     if (!rec) return '<span class="ta"><i>…</i></span>';
     if (rec.err) return '<span class="ta"><i>정보 없음</i></span>';
-    if (taEnd(rec)) return '<span class="ta"><b class="end">운행 종료</b></span>';
+    if (taEnd(rec) || odCmOff(s) && !(rec.arr || []).length) return `<span class="ta"><b class="end">${taEnd(rec) ? '운행 종료' : '지금 안 다녀요'}</b></span>`;
     // 줄 끝은 그 버스·지하철이 지금 정류장·역에 오는 시간만 (앞 구간 시간을 더하지 않음 · 노선 팝업과 같은 숫자, 1206-120)
-    const iv = rec.iv || s.iv || 0, { show } = taShow(rec, Date.now(), s.t === 2 ? 0 : iv);
+    const iv = taIvOf(s, rec), { show } = taShow(rec, Date.now(), s.t === 2 ? 0 : iv);
     if (s.t === 1) show.forEach(x => { if (x.k === 'real') x.tg = x.xp ? '급행' : s.xp ? '일반' : ''; }); // (1210-469) 급행 경로인데 일반 열차가 오면 알려 줌
     return taLines(show, (s.bl || []).length > 1, null, s.t === 2 ? iv : null);
   }  // 경로 위 한 줄: 🕐 지금 출발하면 14:32 도착 · 52분 [↻]  (운행 종료면 [🔀 경로 다시 찾기])
@@ -18492,14 +18588,31 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const GJ_TP = { 1: '급행', 2: '간선', 3: '지선', 4: '마을', 8: '출퇴근' };
   const gjId = v => { const m = String(v || '').match(/^KJB(\d+)$/); return m ? m[1] : ''; };
   const gjNo = v => taNo(v).replace(/^0+(?=\d)/, ''); // '01' = '1'
+  // (1210-490) 4개씩 · 0.07초 간격으로 차례로 (도착정보 · 버스 위치 먼저). 너무 잦다고(429) 막히면 잠깐 쉬고 두 번까지 다시, 그래도 막히면 1분 쉼 (2026-12-19 한꺼번에 물어 141번 막힘)
+  const gjW = []; let gjN = 0, gjAt = 0, gjStop = 0, gjOff = 0;
+  async function gjTurn(f, first) { if (gjN >= 4) await new Promise(ok => first ? gjW.unshift(ok) : gjW.push(ok)); else gjN++; try { return await f(); } finally { const n = gjW.shift(); if (n) n(); else gjN--; } }
   async function gjGet(op, q) {
-    const { r, j } = await fetchJson(`${GJ_API}${op}?serviceKey=${encodeURIComponent(taKey())}${q}&resultType=json`, {}, 12000);
+    const u = `${GJ_API}${op}?serviceKey=${encodeURIComponent(taKey())}${q}&resultType=json`; let r, j;
+    for (let i = 0; i < 3; i++) {
+      ({ r, j } = await gjTurn(async () => { const t = Date.now(); if (t < gjOff) throw new Error('광주 버스정보 쉼'); const at = Math.max(t, gjAt + 70, gjStop); gjAt = at; if (at > t) await kpWait(at - t); return fetchJson(u, {}, 12000); }, op === 'arriveInfo' || op === 'busLocationInfo'));
+      if (r.status !== 429) break; gjStop = Date.now() + 1500 * (i + 1); if (i === 2) gjOff = Date.now() + 60000;
+    }
     const R = j && j.RESPONSE; if (!r.ok || !R || !R.RESULT || R.RESULT.RESULT_CODE !== 'SUCCESS') throw new Error('광주 버스정보 오류');
     return R;
   }
   const gjItems = (R, k) => [].concat((R[k] && R[k].ITEM) || []);
   const gjCache = (ms, f) => { const M = new Map(); return k => { const o = M.get(k); if (o && Date.now() - o.at < ms) return o.p; const p = f(k); M.set(k, { p, at: Date.now() }); p.catch(() => M.delete(k)); return p; }; };
-  const gjLineStops = gjCache(864e5, lid => gjGet('lineStationInfo', `&LINE_ID=${encodeURIComponent(lid)}`).then(R => gjItems(R, 'BUSSTOP_LIST').sort((a, b) => +a.SEQ - +b.SEQ)));
+  // (1210-490) 노선마다 정류장 목록은 폰에 3일 저장해 두고 씀 (새로 못 받으면 지난 것이라도)
+  async function gjLsGet(lid) {
+    const c = window.caches ? await caches.open('hj-gj').catch(() => null) : null, k = `${location.origin}/_gj/${encodeURIComponent(lid)}`, h = c && await c.match(k).catch(() => null), o = h ? await h.json().catch(() => null) : null;
+    const has = !!o && isArr(o.L) && o.L.length > 1, d = has ? Date.now() - o.t : 0; if (has && d >= 0 && d < 3 * 864e5) return o.L;
+    try {
+      const L = gjItems(await gjGet('lineStationInfo', `&LINE_ID=${encodeURIComponent(lid)}`), 'BUSSTOP_LIST').sort((a, b) => +a.SEQ - +b.SEQ);
+      if (c && L.length > 1) c.put(k, new Response(JSON.stringify({ t: Date.now(), L }))).catch(() => {});
+      return L;
+    } catch (e) { if (has) return o.L; throw e; }
+  }
+  const gjLineStops = gjCache(864e5, lid => gjLsGet(lid));
   const gjBusLoc = gjCache(20000, lid => gjGet('busLocationInfo', `&LINE_ID=${encodeURIComponent(lid)}`).then(R => gjItems(R, 'BUSLOCATION_LIST')));
   const gjLines0 = gjCache(6 * 36e5, () => gjGet('lineInfo', '').then(R => { const L = gjItems(R, 'LINE_LIST'); if (L.length > 50) { gjLnM = { t: Date.now(), L }; store.set('gj.ln', gjLnM); } return L; }));
   let gjLnM = null; // (1210-479) 노선 이름표는 폰에 3일 저장해 두고 바로 씀 (6시간이 지났으면 뒤에서 새로 받음)
@@ -19556,6 +19669,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   function bRkFill(ps) { for (const p of ps) if (!p.hid) for (const s of p.steps) { if (ttOk(s)) ttGet(s); else if (taOk(s)) { if (!ta.arr.has(taSK(s))) { if (!ta.busy.has(taSK(s))) taFetch(s).catch(() => {}); } else if (s.t === 2 && s.qx && !ta.car.has(taCK(s)) && !carRun.has(taCK(s))) taCar(s); } } }
   // (1210-474) 목록을 보여 주기 전: 모든 길의 예상시간이 나올 때까지 (end 시각까지만) 기다린 뒤 순서를 정함
   async function bRkWait(ps, end) {
+    odYeCut(ps, true); /* (1210-490) 지금 안 다니는 출근 · 퇴근 버스 빼기 */
     let x = bRkGo(ps); const left = () => x.st === 'wait' || wkP.has(ps) || ps.some(p => !p.hid && liveOn(p) && !taReady(p));
     while (Date.now() < end && left()) { await kpWait(150); x = bRk.get(ps) || x; bRkFill(ps); }
     if (x.st === 'wait') x.fin(0); else if (x.redo) x.redo(1);
@@ -20761,7 +20875,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (rtShown()) h += rtBlock(); // 🧭 검색바 바로 아래 출발지·도착지 칸 (1206-210)
     const rtP = rtShown() && rtSt.pick; // 칸을 고르는 중: 📍 내 위치를 그 칸에, 내 주변·카카오 지도 열기는 숨김
     if (osh.oa && q.length < 2) { osh.items = items; $('#oshList').innerHTML = h + oshOaHtml(); return; } // (1210-425) 오더에서 가져오기
-    const oaB = q.length < 2 && (osh.hj || osh.map && !(state.mode === 'wx' || osh.wx)) && (oaApp() || oshOrds().length) ? row('oab', `<i class="osh-mpi">${OSH_OAI}</i>`, '오더에서 가져오기', rtP ? `오더 · 오더알림 주소를 ${rtWord(rtP)}로` : '오더 · 오더알림의 출발·도착 주소 고르기', '', 'mpick') : '';
+    const oaB = q.length < 2 && (osh.hj || osh.map && !(state.mode === 'wx' || osh.wx)) ? row('oab', `<i class="osh-mpi">${OSH_OAI}</i>`, '오더에서 가져오기', rtP ? `오더 · 오더알림 · 사진 속 주소를 ${rtWord(rtP)}로` : '오더 · 오더알림 · 사진에서 출발·도착 주소 넣기', '', 'mpick') : '';
     if (!osh.hj) h += oaB;
     const typing = (osh.hj || osh.map) && q.length >= 2; // (1210-269) 검색어를 넣는 동안: 검색 결과를 검색칸 바로 밑에 (지도에서 찾기·내 주변·카카오 지도 열기는 숨김)
     if (rtP) h += row('me', '📍', '내 위치', `지금 있는 곳을 ${rtWord(rtP)}로`, '', 'me');
@@ -20839,9 +20953,54 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
         + rows(R);
     }
     const no = t => `<div class="osh-none">${t}</div>`;
-    return '<div class="osh-oah"><b>오더에서 가져오기</b><button type="button" data-oqx>닫기</button></div>' + hd
+    return '<div class="osh-oah"><b>오더에서 가져오기</b><button type="button" data-oqx>닫기</button></div>' + oshShotHtml(rows) + hd
       + (n ? '<div class="osh-oas al">오더알림</div>' + h : !oaApp() ? (hd ? '' : no('가져올 오더가 없어요.')) : !oa.d ? no('오더알림을 불러오는 중…') : hd ? '' : no('가져올 주소가 없어요. [오더] 탭의 오더와 오더알림에 온 오더 중 날짜가 안 지난 것만 여기에 나와요.'));
   }
+  // ---------- (1210-490) 사진에서 읽기: 오더 업로드와 같은 읽기(네이버 CLOVA 먼저 · 오더 목록 · 예약 확정 · 상세배차정보 · 처음 보는 화면) → 출발·도착만 ----------
+  //   지도 검색에서 오더 하나를 읽었으면 출발지 · 도착지 칸을 바로 채움. 여러 개거나 네비 검색이면 줄로 보여 주고 고르게 함. [오더] 탭에는 넣지 않음
+  const OSH_PHI = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.500"/><circle cx="8.500" cy="9.800" r="1.700"/><path d="m4 17.500 4.800-4.300 3 2.600 3.700-3.800 5 5"/></svg>';
+  function oshShotHtml(rows) {
+    const S = osh.shot && Date.now() - osh.shot.t < 18e5 ? osh.shot : null, bz = osh.shotBz, M = osh.shotM;
+    let h = `<button type="button" class="osh-ph" data-oqp${bz ? ' disabled' : ''}>${OSH_PHI}<span><b>${bz ? '읽는 중…' : '사진에서 읽기'}</b><small>오더 화면 캡처나 주소가 적힌 사진에서 출발·도착만 읽어요</small></span></button>`
+      + `<div class="ord-msg${M && M.err && !bz ? ' err' : ''}" id="oshShotMsg"${bz || M ? '' : ' hidden'}>${bz ? '사진 읽는 중…' : M ? M.t : ''}</div>`;
+    if (!S || bz) return h;
+    h += '<div class="osh-oas">사진</div>' + S.L.map((o, i) => o.any ? rows([['any', '주소', o.any]])
+      : `<div class="osh-h osh-h2"><span>${esc([o.time || o.date ? ordWhenD(o) : '', [o.from, o.to].filter(Boolean).map(q => oshDong({ q })).join(' → ')].filter(Boolean).join(' · '))}</span>${o.from && o.to && rtShown() ? `<button type="button" data-oqb="${i}">둘 다 넣기</button>` : ''}</div>` + rows([['from', '출발', o.from], ['to', '도착', o.to]].filter(r => r[2]))).join('');
+    return h;
+  }
+  const oshShotSay = (t, err) => { osh.shotM = t ? { t, err } : null; if (oshShown() && osh.oa) oshPaint(); };
+  async function oshShotRead(files, bad) {
+    if (ocrBusy) return; const pre = bad.length ? `<br>⚠ 고른 사진 중 ${bad.join('·')}번째는 열지 못했어요. 갤러리에서 다시 골라 주세요.` : '';
+    if (!files.length) { oshShotSay('⚠ ' + PICK_BAD, true); return; }
+    ocrBusySet(true); progSel = '#oshShotMsg'; osh.shotBz = true; osh.shot = null; osh.shotM = null; let one = null;
+    if (oshShown() && osh.oa) { oshPaint(); $('#oshList').scrollTop = 0; }
+    try {
+      const { found, how, miss } = await ordShotsFound(files, true), L = [];
+      for (const o of found) if (!L.some(x => ['any', 'from', 'to'].every(k => (x[k] ? oshKey(x[k]) : '') === (o[k] ? oshKey(o[k]) : '')))) L.push(o);
+      if (!L.length) osh.shotM = { t: '⚠ 사진에서 주소를 찾지 못했어요. 주소가 잘 보이는 사진으로 다시 해 주세요.' + miss + pre, err: true };
+      else {
+        osh.shot = { t: Date.now(), L }; const both = L.filter(o => o.from && o.to);
+        if (L.length === 1 && both.length === 1 && rtShown()) one = both[0];
+        osh.shotM = { t: (L.some(o => o.g) ? `출발·도착 글자가 없어서 위에 있는 주소를 출발로 봤어요${how}. 반대면 ⇅를 눌러 주세요.` : L.some(o => o.any) ? `주소를 읽었어요${how}. 넣을 주소를 눌러 주세요.` : `출발·도착을 읽었어요${how}.`) + miss + pre };
+      }
+    } catch (e) { const t = String((e && e.message) || ''); osh.shotM = { t: '⚠ ' + (/[가-힣]/.test(t) ? esc(t) : '사진을 읽지 못했어요. 다른 사진으로 다시 해 주세요.') + pre, err: true }; }
+    finally { progSel = '#ordMsg'; osh.shotBz = false; ocrBusySet(false); }
+    if (oshShown() && osh.oa) { oshPaint(); if (one) oshShotBoth(one); }
+  }
+  // 출발지 · 도착지 칸을 둘 다 채움. 위치를 못 찾은 쪽이 있으면 창을 그대로 두고 그 칸을 고르는 중으로 (그 줄을 누르면 검색칸에서 고쳐 찾음)
+  async function oshShotBoth(o) {
+    const run = osh.run; osh.msg = '주소로 찾는 중…'; clearTimeout(osh.msgT); oshPaint();
+    const G = await Promise.all([o.from, o.to].map(q => ordGeocode(q).then(g => g && !g.chk ? { q: oaPure(q) || String(q).replace(/\s+/g, ' ').trim(), lat: +g.lat, lng: +g.lng } : null, () => null)));
+    osh.msg = ''; if (!oshShown() || !osh.oa || !rtShown() || run !== osh.run) return;
+    if (G[0]) rtSt.from = G[0]; if (G[1]) rtSt.to = G[1]; rtSave();
+    if (!G[0] || !G[1]) { rtSt.pick = G[0] ? 'to' : 'from'; rtTitle(); osh.shotM = { t: `⚠ ${!G[0] && !G[1] ? '출발지와 도착지' : rtWord(rtSt.pick)} 위치를 못 찾았어요. 아래 주소를 누르면 고쳐서 찾을 수 있어요.`, err: true }; oshPaint(); return; }
+    rtSt.pick = ''; osh.oa = false; $('#oshQ').value = ''; osh.vq = null; osh.list = null; rtTitle(); osh.rtNew = true;
+    oshMsg(o.g ? '위 주소를 출발, 아래 주소를 도착으로 넣었어요. 반대면 ⇅를 눌러 주세요' : '사진에서 읽은 출발지와 도착지를 넣었어요'); osh.rtNew = false; $('#oshList').scrollTop = 0;
+  }
+  $('#oshShot').addEventListener('change', async e => {
+    const inp = e.target; if (!inp.files.length || ocrBusy) { inp.value = ''; return; }
+    const { files, bad } = await pickLoad([...inp.files]); inp.value = ''; oshShotRead(files, bad);
+  });
   function oshOaPick(p) {
     if (!p || !p.q) return;
     const nm = oaPure(p.q) || String(p.q).replace(/\s+/g, ' ').trim(); // (1210-454) 칸에 넣는 이름: 괄호 · 덧붙은 글을 뺀 한 줄 주소 ('광주 북구 동림동 1161-5')
@@ -20993,6 +21152,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (nb && osh.hj) { oshClose(); hjNearMap(nb.dataset.near); return; }
     if (nb) { oshMapLeave(); oshClose(); if (window.MapView && MapView.near) MapView.near(nb.dataset.near); return; }
     if (e.target.closest('[data-oqx]')) { oshOaX(); return; }
+    if (e.target.closest('[data-oqp]')) { if (ocrBusy) vcToast('다른 사진을 읽는 중이에요. 잠시 뒤에 다시 눌러 주세요'); else $('#oshShot').click(); return; }
+    { const b = e.target.closest('[data-oqb]'); if (b) { const o = osh.shot && osh.shot.L[+b.dataset.oqb]; if (o) oshShotBoth(o); return; } }
     const oq = e.target.closest('[data-oq]'); if (oq) { oshOaPick(osh.oaL[+oq.dataset.oq]); return; }
     const r = e.target.closest('.osh-row'); if (!r) return;
     const k = r.dataset.k; if (k === 'oab') { oshOaOpen(); return; }
@@ -21343,7 +21504,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-489'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-490'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
