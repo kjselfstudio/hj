@@ -3793,6 +3793,7 @@
   // =====================================================================
   const RT_SV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
   const RT_IC = {
+    here: RT_SV + '<circle cx="10.5" cy="10.5" r="7.300"/><path d="m16 16 5 5"/><circle cx="10.5" cy="10.5" r="2.500" fill="currentColor" stroke="none"/></svg>',
     car: RT_SV + '<path d="M5 17H3.6a.6.6 0 0 1-.6-.6V13l2.1-5.1A1.5 1.5 0 0 1 6.5 7h11a1.5 1.5 0 0 1 1.4.9L21 13v3.4a.6.6 0 0 1-.6.6H19"/><path d="M3 13h18M9 17h6"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
     bus: RT_SV + '<rect x="5" y="3" width="14" height="15" rx="2.5"/><path d="M5 7h14M5 12h14M7.5 18v2.5M16.5 18v2.5"/><circle cx="8.5" cy="15" r=".8" fill="currentColor"/><circle cx="15.5" cy="15" r=".8" fill="currentColor"/></svg>',
     walk: RT_SV + '<circle cx="13.5" cy="4.5" r="2"/><path d="M13 8.5 10.5 10l-2 3.5M13 8.5l1.6 3.4 3 1.4M13 8.5l-1.6 6L9 21M11.4 14.5l3.3 2.4.8 4.1"/></svg>',
@@ -4043,7 +4044,7 @@
     if (rt.fol) { rtFolPaint(); return; }
     const nk = window.navKit, d = rt[rt.mode];
     const hd = `<div class="rt-hd"><div class="rt-ab"><span><i class="a">출발</i><em>${escH(rt.a.q)}</em></span><span><i class="b">도착</i><em>${escH(rt.b.q)}</em></span></div>`
-      + `<button data-rt="sw" title="출발·도착 바꾸기" aria-label="출발·도착 바꾸기">${RT_IC.sw}</button><button data-rt="ed">수정</button><button data-rt="x" aria-label="닫기">✕</button></div>`;
+      + `<button data-rt="here" title="현위치에서 새로 탐색" aria-label="현위치에서 새로 탐색">${RT_IC.here}</button><button data-rt="sw" title="출발·도착 바꾸기" aria-label="출발·도착 바꾸기">${RT_IC.sw}</button><button data-rt="ed">수정</button><button data-rt="x" aria-label="닫기">✕</button></div>`;
     const md = `<div class="rt-md">${[['car', '자동차'], ['bus', '대중교통'], ['walk', '도보']].map(([k, t]) => `<button data-rm="${k}" class="${rt.mode === k ? 'on' : ''}">${RT_IC[k]}<span>${t}</span></button>`).join('')}${rt.full ? '' : '<button data-rt="full" class="ls">목록 크게</button>'}</div>`;
     let bd = '', big = false;
     if (rt.mode === 'bus') {
@@ -4115,6 +4116,7 @@
     const k = b.dataset.rt, nk = window.navKit;
     if (k === 'x') rtX();
     else if (k === 'sw') { const a = rt.b, c = rt.a; if (nk && nk.rtSync) nk.rtSync(a, c); rtOpen(a, c); }
+    else if (k === 'here') { if (nk && nk.rtHere) nk.rtHere(rt.b, rt.mode); } // (1210-507)
     else if (k === 'ed') { if (nk && nk.rtSync) nk.rtSync(rt.a, rt.b); if (nk && nk.rtEdit) nk.rtEdit(); }
     else if (k === 're') { rt[rt.mode] = null; rtLoad(rt.mode); } else if (k === 'rn') { rt.busF = true; rt.bus = null; rtLoad('bus'); } // (1210-387) 저장된 경로 → 새로 찾기
     else if (k === 'more') { if (rt.car && rt.car.more === 'err') rt.car.more = ''; rtMore(); }
