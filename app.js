@@ -18764,6 +18764,33 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const xp = c => c && c.xp ? ' <small>급행</small>' : '', l = o.l, hm = m => `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, '0')}`;
     return `<span class="ta"><span class="l l1"><em>${o.k === 'tt' ? '' : '약 '}${taHm(o.dep)}</em>${xp(o.c)}</span>${o.k === 'tt' ? o.nx.map(c => `<span class="l"><i>${taHm(c.t)}</i>${xp(c)}</span>`).join('') : `${o.iv ? `<span class="l"><i>배차 ${o.iv}분</i></span>` : ''}${l && !l.u ? `<span class="l"><i>막차 ${hm(l.l)}</i></span>` : ''}`}</span>`;
   }
+  // ----- (1210-502) 정한 시각에 찾은 길이 모두 끊겼으면 카드 대신 안내 한 칸: 그날 막차 · 다음 첫차 -----
+  const whLive = ps => ps.filter(p => !p.hid && liveOn(p)), whOut = ps => { const S = whS.get(ps), Q = S ? whLive(ps) : []; return Q.length > 0 && ps.every(p => p.hid || liveOn(p)) && Q.every(p => (S.R.get(p) || {}).end); };
+  const whPre = S => S.md === 'arr' && Date.now() < S.b0.getTime() + 4 * 3600000; // 그날 첫차도 늦은 이른 도착 시각: 전날 막차로 감
+  async function whNext(ps, S) { // S.N = { last: { t 늦어도 떠날 때, ok 아직 안 지남, S }, first: { t 떠날 때, S }, done }
+    if (S.N) return; const N = S.N = {}, Q = whLive(ps), b = S.b0.getTime(), day = 864e5, H = 3600000;
+    const last = async () => { const pre = whPre(S); if (S.md !== 'dep' && !pre) return; const X = whMk('last', b + (pre ? -12 : 12) * H), R = await Promise.all(Q.map(p => whLoad(p, X).then(D => whCalc(p, X, D)).catch(() => null))), T = f => Math.max(0, ...R.filter(r => r && f(r)).map(r => r.t0)), ok = T(r => !r.end), gone = T(r => r.past); if (ok || gone) N.last = { t: ok || gone, ok: !!ok, S: X }; };
+    const first = async () => {
+      for (const b1 of S.md === 'arr' || S.md === 'dep' && S.t < b + 12 * H ? [b, b + day] : [b + day]) {
+        const X = whMk('dep', b1 + 4 * H), Z = await Promise.all(Q.map(p => whLoad(p, X).then(D => [p, D]).catch(() => null))); let z = null;
+        for (const h of [4, 8, 12, 16]) { for (const q of Z) if (q) { const r = whRun(q[0], q[1], X, b1 + h * H); if (!r.end && (!z || r.t < z.r.t)) z = { q, r }; } if (z) break; } if (!z) continue;
+        let t = z.r.t0; for (let k = 1; k <= 240; k++) { const r = whRun(z.q[0], z.q[1], X, z.r.t0 + k * WH_M); if (!r.end && r.t <= z.r.t) t = z.r.t0 + k * WH_M; } // 같은 때 닿는 가장 늦은 출발 (첫차를 기다리지 않게)
+        if (t > Date.now() && (S.md !== 'dep' || t > S.t)) { N.first = { t, S: X }; return; }
+      }
+    };
+    await Promise.all([last().catch(() => {}), first().catch(() => {})]); N.done = 1; if (whS.get(ps) === S) window.dispatchEvent(new CustomEvent('hjrank', { detail: ps }));
+  }
+  function whNo1(ps) {
+    const S = whS.get(ps); whNext(ps, S); const N = S.N, id = blRfId(ps), pre = whPre(S), past = !pre && whLive(ps).some(p => S.R.get(p).past), bt = (k, n) => `<button type="button" data-whn="${k}" data-f="${id}">${n}</button>`, B = [], P = [];
+    const tt = S.md === 'dep' ? '이 시각에는 다니는 대중교통이 없어요' : S.md === 'last' ? past ? '이날 막차가 모두 지났어요' : '이날은 다니는 대중교통이 없어요' : past ? '지금 떠나도 그 시각까지 못 가요' : pre ? '첫차를 타도 그 시각까지 못 가요' : '그 시각까지 도착하는 대중교통이 없어요';
+    if (N.last) { const w = `${whDn(N.last.t)} ${whTm(N.last.t)}`; P.push(N.last.ok ? `막차는 <strong>${w}</strong>까지 출발` : `막차(${w} 출발)는 지났어요`); if (N.last.ok) B.push(bt('last', '막차 보기')); }
+    if (S.md === 'arr' && past) B.push(bt('now', '지금 출발')); if (N.first) { P.push(`첫차는 <strong>${whDn(N.first.t)} ${whTm(N.first.t)}</strong> 출발`); B.push(bt('first', '첫차 보기')); } if (N.done && !B.length) B.push(bt('now', '지금 출발'));
+    return `<div class="bl-no"><b>${tt}</b><p>${P.join('<br>') || (N.done ? '' : '막차와 첫차를 찾는 중…')}</p>${B.length ? `<div class="bt">${B.join('')}</div>` : ''}</div>`;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-whn]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const ps = blRf.get(b.dataset.f), S = ps && whS.get(ps), k = b.dataset.whn; if (!S) return;
+    const q = S.N && S.N[k]; if (k === 'now') whSet(ps, null); else if (q) { const X = k === 'last' ? whMk('last', q.S.t) : whMk('dep', q.t); X.M = q.S.M; whSet(ps, X); } // 받아 둔 자료를 그대로 씀
+  }, true);
   // ----- 창: 출발 / 도착 / 막차 · 날짜 · 오전/오후 · 시 · 분 -----
   function whOpen(ps, b0) {
     dtpClose(true); const S = whS.get(ps), t = new Date(S && S.md !== 'last' ? S.t : Date.now()), d0 = new Date(); d0.setHours(0, 0, 0, 0); let md = S ? S.md : 'dep';
@@ -19890,12 +19917,12 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     return z ? `${R}<i class="o"></i><span class="gof${go ? ' n' : ''}"><small>내림</small><em>${esc(z.t === 1 ? stnName(z.to) : z.to || '')}</em></span>` : '';
   }
   function blCards(v, dest, o) { // o: 오더 화면 { k 구간, cap 처음 보일 개수(0 = 전부), ra [경로 다시 찾기] 속성 }
-    const WS = whS.get(v.paths); if (WS) whGo(v.paths);
+    const WS = whS.get(v.paths); if (WS) whGo(v.paths); const out = !!WS && whOut(v.paths);
     const rk0 = bRkGo(v.paths), ps = pinTop(busSorted(v.paths, v.so)), pn = blPins.size ? ps.findIndex(p => !pinOn(p)) < 0 ? ps.length : ps.findIndex(p => !pinOn(p)) : 0, rec = rk0.st === 'wait' ? null : busSorted(v.paths, 'rec')[0], G = window.BusNav && BusNav.stat(), tag = bTags(v.paths, ps, rec);
     if (!v.op) v.op = new Set(); // (1210-462) 저절로 펼치지 않음 · 펼친 카드는 하나만 (손으로 펼친 것)
-    const sort = ps.length > 1 ? `<span class="bl-so">${BUS_SORTS.map(([s, l]) => `<button type="button" class="${v.so === s ? 'on' : ''}" data-${o ? `bk="${esc(o.k)}" data-bsort` : 'ksort'}="${s}">${l}</button>`).join('')}</span>` : '', ra = o ? o.ra : 'data-pcb="kre"';
-    const sh = o && o.cap ? ps.filter((p, n) => n < o.cap || G && !G.fin && G.sig === bnSig(p)) : ps; // 안내 중인 경로는 늘 보이게
-    return `<div class="bl-l0">${ps.some(liveOn) ? `<button type="button" class="bl-dt${WS ? ' on' : ''}" data-bldt="${blRfId(v.paths)}" aria-label="시간 설정">${whLb(WS)}${CV_SVG}</button>` : `<span class="c">경로 ${ps.length}개</span>`}${sort}${!WS && ps.some(liveOn) ? `<button type="button" class="bl-rr${rk0.st === 'wait' ? ' spin' : ''}" data-blrf="${blRfId(v.paths)}" aria-label="지금 도착정보로 빙구추천 다시 고르기">${blI('↻')}</button>` : ''}</div>` + sh.map(p => { const n = ps.indexOf(p);
+    const sort = ps.length > 1 && !out ? `<span class="bl-so">${BUS_SORTS.map(([s, l]) => `<button type="button" class="${v.so === s ? 'on' : ''}" data-${o ? `bk="${esc(o.k)}" data-bsort` : 'ksort'}="${s}">${l}</button>`).join('')}</span>` : '', ra = o ? o.ra : 'data-pcb="kre"';
+    const sh = out ? ps.filter(p => G && !G.fin && G.sig === bnSig(p)) : o && o.cap ? ps.filter((p, n) => n < o.cap || G && !G.fin && G.sig === bnSig(p)) : ps; // 안내 중인 경로는 늘 보이게
+    return `<div class="bl-l0">${ps.some(liveOn) ? `<button type="button" class="bl-dt${WS ? ' on' : ''}" data-bldt="${blRfId(v.paths)}" aria-label="시간 설정">${whLb(WS)}${CV_SVG}</button>` : `<span class="c">경로 ${ps.length}개</span>`}${sort}${!WS && ps.some(liveOn) ? `<button type="button" class="bl-rr${rk0.st === 'wait' ? ' spin' : ''}" data-blrf="${blRfId(v.paths)}" aria-label="지금 도착정보로 빙구추천 다시 고르기">${blI('↻')}</button>` : ''}</div>` + (out ? whNo1(v.paths) : '') + sh.map(p => { const n = ps.indexOf(p);
       const i = v.paths.indexOf(p), op = v.op.has(i), on = liveOn(p), rk = on ? taRk(p) : '', e = on ? taEta(p) : null, go = G && !G.fin && G.sig === bnSig(p), st = p.steps.find(s => s.t !== 3), pin = n < pn;
       if (on) taKick(); // (1210-402) 접힌 카드도
       return `<section class="bl-card${op ? ' op' : ''}${go ? ' go' : ''}${pin ? ' pin' : ''}${!op && !go && st ? ' lgs' : ''}" data-bi="${i}"${on ? ` data-crk="${rk}"` : ''}${o ? ` data-bk="${esc(o.k)}"` : ''}><button type="button" class="bl-hd" data-bl="open" data-i="${i}" aria-expanded="${op}">${tag.get(p) || go ? `<span class="r0">${tag.get(p) || ''}${go ? '<em class="g">안내 중</em>' : ''}</span>` : ''}<span class="r1"><i class="no">${pin ? PIN_SVG : n + 1 - pn}</i><span class="tm"><b class="ex${!on ? '' : !taReady(p) ? ' cal' : /시간/.test(taExTxt(p, e)) ? ' lg' : ''}">${on ? exOf(p, e) : ''}</b><b class="mn">${fmtMin(p.min)}</b></span><span class="hbs">${st && taOk(st) ? `<span class="pnb" role="button" data-bl="pin" data-i="${i}" aria-pressed="${!!pin}" aria-label="${pin ? '고정 풀기' : '맨 위에 고정'}">${PIN_SVG}</span>` : ''}${op || go ? `<span class="cvw"><small class="o">펼치기</small><small class="c">접기</small>${CV_SVG}</span>` : ''}</span></span>${pin ? `<span class="bl-pn">${pinHtml(p)}</span>` : ''}`
@@ -20340,7 +20367,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       // (1210-390) 지도 길찾기와 같은 경로 카드 + [바로안내 시작]: 처음엔 3개, [다른 경로 더 보기]로 전부
       const v = blOrdV(k, s.data.paths, so, a, b), sv = s.data.saved, near = Math.hypot((a.lat - b.lat) * 111320, (a.lng - b.lng) * 91000) < 3000;
       body = re + blCards(v, dest, { k, cap: open ? 0 : 3, ra })
-        + (ps.length > 3 ? `<button class="ord-more" data-more="${esc(k)}">${open ? '접기 ▴' : `다른 경로 더 보기 ${ps.length - 3}개 ▾`}</button>` : '')
+        + (ps.length > 3 && !whOut(s.data.paths) ? `<button class="ord-more" data-more="${esc(k)}">${open ? '접기 ▴' : `다른 경로 더 보기 ${ps.length - 3}개 ▾`}</button>` : '')
         + (sv && !oldFmt ? `<div class="bl-sv"><small>${new Date(sv).getMonth() + 1}월 ${new Date(sv).getDate()}일에 찾은 경로예요. 도착 시간은 지금 시간이에요.</small><button type="button" class="btn small" ${ra}>새로 찾기</button></div>` : '')
         + `<div class="ord-links">${near ? `<div class="ord-ask">${ordWkBtn(a, b)}</div>` : ''}${link}</div>`;
     }
@@ -21960,7 +21987,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-501'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-502'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
