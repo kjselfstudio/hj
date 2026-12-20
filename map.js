@@ -5493,6 +5493,9 @@
     back() { if (!built) return false; if (rvClose()) return true; if (lmClose()) return true; if (rt.fol) { rtFolEnd(); return true; } if (rtX(true)) return true; if (kk.on) { kkClose(); return true; } return false; },
     // (2026-12-10) 맨 위가 다른 화면에서 연 길찾기·장소 카드인가 (휴대폰 뒤로 가기 → 그 화면으로)
     extTop: () => !!(built && kk.on && !(rv.el && !rv.el.hidden) && (rt.on ? rt.ext && !rt.fol && rt.full : kkC.pl && kkC.ext && kkC.ext === kkC.n)),
+    // (1210-491) 맨 위가 장소 카드인가 → 그 자리 · 카드만 닫기 (휴대폰 뒤로 가기)
+    cardTop: () => { const pc = built && kk.on && !rt.on && kkC.pl && kk.el && kk.el.querySelector('.kk-pc'); return pc && !pc.hidden ? { lat: +kkC.pl.lat, lng: +kkC.pl.lng } : null; },
+    cardX: () => kkPcHide(),
     // 지도 쪽을 모두 닫음 (그 전 화면으로 돌아갈 때)
     closeAll() { if (!built) return; rt.back = null; if (rt.fol) rtFolEnd(true); rtClose(); rvClose(); lmClose(); if (kk.on) kkClose(); else kkPcHide(); },
     routeOn: () => !!(built && rt.on), // 길찾기 화면이 떠 있나 (휴대폰 뒤로 가기: 길찾기 화면 → 지도 검색 창)
