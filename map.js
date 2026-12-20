@@ -3595,6 +3595,8 @@
   const carMem = new Map();
   const carKey = (a, b) => `${b.lat.toFixed(4)},${b.lng.toFixed(4)}|${(a.lat * 400 | 0)},${(a.lng * 330 | 0)}`;
   const carRank = x => x.rec.length >= 2 ? x.rec.length : 0;
+  // (1210-512) 목록 맨 위에 예상 택시비 하나만: 카카오 추천 길의 금액 → 없으면 금액이 온 첫 길 (회사가 준 값 그대로 · 심야 할증은 안 들어 있음)
+  const carTaxi = L => { const T = L.filter(x => x.taxi > 0), x = T.find(y => (y.src || []).includes('kakao') && (y.tag === '추천' || (y.tags || []).some(t => t === '추천' || t === CAR_TAG['추천']))) || T.find(y => (y.src || []).includes('kakao')) || T[0]; return x ? `<div class="car-tx" style="padding:10px 4px 0;font-size:15px">택시 <b>약 ${Number(x.taxi).toLocaleString()}원</b></div>` : ''; };
   // 경로 하나를 칸 목록에 보탬: 같은 길(시간·거리·통행료가 거의 같음)이면 그 칸에 그림·이름만. named: 카카오가 아닌 곳 이름도 붙임(더 보기)
   function carAdd(list, x, named) {
     const same = list.find(y => Math.abs(y.min - x.min) < 0.6 && Math.abs(y.km - x.km) < Math.max(0.3, x.km * 0.01) && y.toll === x.toll);
@@ -3602,8 +3604,8 @@
     if (same) {
       if ((named || x.src[0] === 'kakao') && !same.tags.includes(tag)) same.tags.push(tag);
       x.src.forEach(s => { if (!same.src.includes(s)) same.src.push(s); });
-      rec.forEach(s => { if (!same.rec.includes(s)) same.rec.push(s); });
-    } else list.push({ min: x.min, km: x.km, toll: x.toll, roads: x.roads || [], src: [...x.src], tags: [tag], rec: [...rec], ext: x.src[0] !== 'kakao' });
+      rec.forEach(s => { if (!same.rec.includes(s)) same.rec.push(s); }); same.taxi = same.taxi || x.taxi;
+    } else list.push({ min: x.min, km: x.km, toll: x.toll, taxi: x.taxi, roads: x.roads || [], src: [...x.src], tags: [tag], rec: [...rec], ext: x.src[0] !== 'kakao' });
   }
   const carSort = L => L.sort((x, y) => carRank(y) - carRank(x) || x.min - y.min);
   async function carCmp(nk, a, b) {
@@ -3644,7 +3646,7 @@
     const rs = n => String(n).replace(/\s*\(.*\)\s*$/, '').replace(/고속도로지선$/, '지선').replace(/고속화도로$/, '고속화').replace(/고속도로$/, '') || n;
     const more = L0.more === 'done' || !nk.rtCarX ? '' : L0.more === 'load' ? '<div class="pc-more wait">더 찾는 중… (무료 도로 · TMAP 최소 시간 · 네이버 빠른 길)</div>'
       : `<button type="button" class="pc-more" data-pcb="cmore">${L0.more === 'err' ? '⚠ 못 받았어요 · 다시 ' : ''}더 보기 <small>무료 도로 · TMAP 최소 시간 · 네이버 빠른 길${hid > 0 ? ` · 숨은 경로 ${hid}개` : ''}</small></button>`;
-    return `<div class="pc-cars">${L.map(x => {
+    return carTaxi(L0) + `<div class="pc-cars">${L.map(x => {
       const df = rm(x.min) - fast, rd = x.roads.map(rs).join(' → ');
       return `<div class="pc-car"><span class="t">${escH(fm(x.min))}${df >= 1 ? `<em>+${escH(fm(df))}</em>` : ''}</span>`
         + `<span class="tg">${on && nk.srcIc ? nk.srcIc(x.src) : ''}${carRank(x) ? `<i class="rc">${x.rec.length}사 추천</i>` : ''}${x.tags.map((t, i) => `<i${i || /^(추천|TMAP 추천|네이버 추천)$/.test(t) ? '' : ' class="o"'}>${escH(t)}</i>`).join('')}</span>`
@@ -4032,7 +4034,7 @@
     });
     const rm = m => Math.max(1, Math.round(m)), fast = Math.min(...rows.map(r => rm(r.x.min)));
     const rs = n => String(n).replace(/\s*\(.*\)\s*$/, '').replace(/고속도로지선$/, '지선').replace(/고속화도로$/, '고속화').replace(/고속도로$/, '') || n;
-    return `<div class="pc-cars rt-cars">${rows.map(r => {
+    return carTaxi(d.list) + `<div class="pc-cars rt-cars">${rows.map(r => {
       const x = r.x, df = rm(x.min) - fast, rd = (x.roads || []).map(rs).join(' → ');
       return `<button type="button" class="pc-car rt-car${r.ii.includes(d.sel) ? ' on' : ''}" data-rs="${r.i}"><span class="t">${escH(rtFm(x.min))}${df >= 1 ? `<em>+${escH(rtFm(df))}</em>` : ''}</span>`
         + `<span class="tg">${sic({ src: r.src })}${r.rec.length >= 2 ? `<i class="rc">${r.rec.length}사 추천</i>` : ''}${r.tags.map((t, i) => `<i${i || /^(추천|TMAP 추천|네이버 추천)$/.test(t) ? '' : ' class="o"'}>${escH(t)}</i>`).join('')}</span>`

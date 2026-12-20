@@ -10198,7 +10198,7 @@
       }
     }
     if (!roads.length) throw new Error('TMAP 경로 모양을 받지 못했어요');
-    return { result_code: 0, src: 'tmap', summary: { distance: p0.totalDistance || 0, duration: p0.totalTime || 0, fare: { toll: p0.totalFare || 0 } }, sections: [{ roads, guides }] };
+    return { result_code: 0, src: 'tmap', summary: { distance: p0.totalDistance || 0, duration: p0.totalTime || 0, fare: { toll: p0.totalFare || 0, taxi: p0.taxiFare || 0 } }, sections: [{ roads, guides }] };
   }
   // =====================================================================
   // 🟩 네이버 길찾기 (네이버 클라우드 Directions 5 · 2026-12-09 가입): 빙구네비 '네이버 추천' · 지도 길찾기 네이버 탭
@@ -10266,7 +10266,7 @@
       gap = 0;
     }
     const sm = t.summary || {};
-    return { result_code: 0, src: 'naver', summary: { distance: sm.distance || 0, duration: (sm.duration || 0) / 1000, fare: { toll: sm.tollFare || 0 } }, sections: [{ roads, guides }] };
+    return { result_code: 0, src: 'naver', summary: { distance: sm.distance || 0, duration: (sm.duration || 0) / 1000, fare: { toll: sm.tollFare || 0, taxi: sm.taxiFare || 0 } }, sections: [{ roads, guides }] };
   }
   // 🚶 TMAP 도보: 추천 · 큰길 우선 · 최단 · 계단 없이 (같은 경로는 한 칸에 이름을 같이). steps 모양은 rtWalk와 같음 + k(횡단보도 등)
   const TM_WALK_K = { 125: 'over', 126: 'under', 127: 'stair', 128: 'slope', 129: 'stair', 211: 'cross', 212: 'cross', 213: 'cross', 214: 'cross', 215: 'cross', 216: 'cross', 217: 'cross', 218: 'elev' };
@@ -10348,7 +10348,7 @@
     if (x && (x !== lx || y !== ly)) pts.push([+y.toFixed(6), +x.toFixed(6)]);
     // _rts: 회사별 받은 경로 그대로 (시간·통행료를 기본 엔진·네이버로 맞출 때 씀, rtFixMap)
     if (src !== 'kakao') rt.src = src; rt.direct = true;
-    return { tag, src: [src], min: rt.summary.duration / 60, km: rt.summary.distance / 1000, toll: (rt.summary.fare && rt.summary.fare.toll) || 0, roads: carRoads(rt).main, pts, _rts: { [src]: rt } };
+    return { tag, src: [src], min: rt.summary.duration / 60, km: rt.summary.distance / 1000, toll: (rt.summary.fare && rt.summary.fare.toll) || 0, taxi: (rt.summary.fare && +rt.summary.fare.taxi) || 0, roads: carRoads(rt).main, pts, _rts: { [src]: rt } }; // (1210-512) taxi: 회사가 준 예상 택시비 그대로 (앱 카카오내비 길에는 없음)
   }
   // 📱 앱에서는 카카오 길찾기를 카카오내비 SDK로 (1210-270 · REST와 같은 모양): ps [[priority, avoid]] → 종류마다 [route…] 또는 null. W: 경유지
   async function kkSdkRts(a, b, ps, W) {
@@ -10384,7 +10384,7 @@
       if (x.status !== 'fulfilled') continue;
       const T = x.value, same = list.find(y => rtSame(y, T) && rtSame(T, y));
       T.rec = [T.src[0]];
-      if (same) { same.src.push(T.src[0]); same.rec.push(T.src[0]); same._rts[T.src[0]] = T._rts[T.src[0]]; } else list.push(T);
+      if (same) { same.src.push(T.src[0]); same.rec.push(T.src[0]); same._rts[T.src[0]] = T._rts[T.src[0]]; same.taxi = same.taxi || T.taxi; } else list.push(T);
     }
     if (!list.length) throw R[0].reason;
     try { await rtFixMap(a, b, list); } catch {} // 🧭 시간은 기본 엔진 · 통행료는 네이버로 (2026-12-09)
@@ -18025,7 +18025,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const row = r => {
       const t = busLbl(s, r.no), c = busC(s, r.no), a = r.A[0], b = r.A[1];
       return `<span class="lp lpk" data-lpj="${j}" data-lpn="${esc(r.no)}" style="background:${c};color:${inkOn(c)}">${esc(/\d$/.test(t) ? t + '번' : t)} ›</span>`
-        + (a ? `<span class="f${cg2}"><b>${ab(a)}</b>${cgH(a)}${a.left ? ` <small>${a.left}정거장 전</small>` : ''}</span><span class="n">${b ? `다음 ${ab(b)}` : ''}</span>` : `<span class="f o">${Y.length ? '오는 차 없음' : ''}</span><span class="n"></span>`);
+        + (a ? `<span class="f${cg2}"><b>${ab(a)}</b>${cgH(a)}${a.left ? ` <small>${a.left}정거장 전</small>` : ''}</span><span class="n">${b ? `다음 ${ab(b)}` : ''}</span>` : `<span class="f o">${svDead(s, r.no) && !(rec && taEnd(rec)) ? '운행 종료' : Y.length ? '오는 차 없음' : ''}</span><span class="n"></span>`);
     };
     const msg = Y.length ? '' : !rec ? '도착 정보 받는 중…' : rec.err ? '도착 정보 없음' : taEnd(rec) ? '<b class="end">운행 종료</b>' : `오는 버스 없음 · 배차 ${iv ? `약 ${iv}분` : '모름'}`;
     return sh.map(row).join('') + (msg ? `<span class="brmg">${msg}</span>` : '') + (more > 0 || op && all.length > BR_MAX ? `<button type="button" class="brmo" data-brx="${j}">${op ? '접기' : `+${more}대`}</button>` : '');
@@ -18704,7 +18704,45 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   //   at[j] = { reach: 그 정류장·역에 닿는 때, dep: 타는 때, k: 'real' 실시간 · 'tt' 시간표 · 'est' 예상 }
   //   np: [고정]한 카드도 보통 걸음으로 (순서를 정할 때)
   // (1210-490) 오는 버스가 하나도 없고 배차가 2시간 넘는 버스면(하루 몇 번) 그 배차로 기다림을 셈 · 글자도 빨간 '배차 480분'과 같은 값으로
-  const taIvOf = (s, rec) => { const a = (rec && rec.iv) || s.iv || 0, b = s.t === 2 ? busIvOf(s) : 0; return b >= 120 && rec && !rec.err && !(rec.arr || []).length ? Math.max(a, b) : a || b || (s.t === 2 ? Math.min(...busLivs(s).map(x => x.iv).filter(x => x > 0), 999) % 999 : 0); }; // (1210-507) 도착정보에 배차가 없으면 배차 파일의 배차
+  // (1210-512) 버스의 첫차 · 막차로 다니는지 봄 (전에는 시계로만: 23시 30분 ~ 5시에 오는 차가 없을 때만 운행 종료. 2026-12-20 23:22 막차 22:00인 10번 · 10-1번이 '배차 50분'으로 1등)
+  //   타는 곳의 막차 = 기점 막차 + 기점에서 타는 곳까지(정류장 하나에 1.4분, 먼 길은 1km에 2분 · ivRun과 같음) + 10분. 노선마다 따로 · 첫차 · 막차를 모르는 노선은 예전처럼 시계로
+  //   저녁 8시 ~ 아침 7시에만 받음 (노선 정보는 7일 기억 · 정류장 목록은 막차 1시간 전부터 · 첫차 무렵에만)
+  const svM = new Map(), svHot = () => { const h = new Date().getHours(); return h >= 20 || h < 7; }, svL = s => (svM.get(taSK(s)) || {}).L || null;
+  function svWin(x, t) { // t가 드는(또는 다음) 운행: lo 기점 첫차 · go 타는 곳 첫차 · z 기점 막차 · hi 타는 곳 막차
+    const b = new Date(t), w = k => { const q = new Date(b); q.setHours(0, 0, 0, 0); q.setDate(q.getDate() + k); const o = +q; return { lo: o + x.f * 60000, go: o + (x.f + x.d) * 60000, z: o + x.l * 60000, hi: o + (x.l + x.d + 10) * 60000 }; };
+    for (const k of [-1, 0]) { const o = w(k); if (t <= o.hi) return o; } return w(1);
+  }
+  const svOn = (x, t) => svWin(x, t).lo - t < 90 * 60000; // 첫차가 1시간 30분 안이면 기다리는 것으로
+  function svGet(s, rec) {
+    const k = taSK(s), o = svM.get(k); if (o && Date.now() - o.at < 600000) return o.p;
+    const q = { at: Date.now(), L: o ? o.L : null }; if (svM.size > 300) svM.delete(svM.keys().next().value); svM.set(k, q);
+    q.p = (async () => {
+      const nd = taSeoulBus(s) ? null : await taTagoNode(s).catch(() => null), n = new Date(), m = n.getHours() * 60 + n.getMinutes();
+      q.L = await Promise.all(taLanes(s).map(async l => {
+        try {
+          const rt = await taLaneRt(s, l, rec, nd); if (!rt.rid) return null;
+          const i = await stRouteInfo(rt), f = whHm(i.f); let z = whHm(i.l), d = 60; if (f < 0 || z < 0 || f === z) return null; if (z < f) z += 1440;
+          if (m > z - 60 || m < f + 120 || m < z - 1440 + 120) try {
+            const L = await ggTurn(() => stRouteStops(rt)), b = stBoardHow(L, s, nd).i; let g = 0;
+            if (b >= 0) { for (let j = 1; j <= b; j++) { const e = stM(L[j - 1].y, L[j - 1].x, L[j].y, L[j].x); if (e > 0 && e < 60000) g += e; } d = Math.round(Math.max(b * 1.4, g / 500)); }
+          } catch {}
+          return { no: l.no, f, l: z, d, iv: +i.iv || 0 };
+        } catch { return null; }
+      }));
+      if (q.L.some(x => !x)) q.at -= 420000; return q.L; // 못 받은 노선이 있으면 3분 뒤 다시
+    })();
+    return q.p;
+  }
+  // 지금 운행이 끝났는지: 오는 차가 없고 모든 노선의 막차가 지났으면. e0 = 시계로 본 값 (서울은 '운행종료' 글자)
+  function svEnd(s, r) {
+    const e0 = r.e0 == null ? r.end : r.e0, L = svL(s), now = Date.now(); if ((r.arr || []).length) return false; if (!L || !L.length || (e0 && taSeoulBus(s))) return e0;
+    return L.every(x => !x ? e0 : !svOn(x, now) || (e0 && now > svWin(x, now).z));
+  }
+  const svDead = (s, no) => { const x = (svL(s) || []).find(y => y && gjNo(y.no) === gjNo(no)); return !!x && !svOn(x, Date.now()); };
+  const svIv = s => { const L = svL(s); if (!L || L.some(x => !x)) return 0; const n = Date.now(), A = L.filter(x => svOn(x, n)); return A.length && A.length < L.length ? Math.min(...A.map(x => x.iv).filter(v => v > 0), 999) % 999 : 0; }; // 일부만 끝났으면 아직 다니는 버스의 배차
+  // reach에 닿았을 때 탈 차의 시각 (A: 그때 다니는 노선들)
+  const svDep = (s, rec, A, reach) => { const W = busWt(s, rec), all = A.length === svL(s).length; return Math.min(...A.map(x => { if (!x) return reach + W; const w = svWin(x, reach); return reach < w.go ? w.go : Math.min(reach + (all ? W : x.iv * 60000 || W), w.hi); })); };
+  const taIvOf = (s, rec) => { const v = s.t === 2 ? svIv(s) : 0; if (v) return v; const a = (rec && rec.iv) || s.iv || 0, b = s.t === 2 ? busIvOf(s) : 0; return b >= 120 && rec && !rec.err && !(rec.arr || []).length ? Math.max(a, b) : a || b || (s.t === 2 ? Math.min(...busLivs(s).map(x => x.iv).filter(x => x > 0), 999) % 999 : 0); }; // (1210-507) 도착정보에 배차가 없으면 배차 파일의 배차
   const BUS_WT = 15, busWt = (s, rec) => (taIvOf(s, rec) || BUS_WT) * 60000; // (1210-507) 오는 차를 모르는 버스는 배차를 모두 기다리는 것으로 (절반으로 잡으면 막 지나갔을 때 뒤에 안내한 차까지 줄줄이 놓침) · 배차도 모르면 15분
   // 맨 처음 탈 버스가 오는 차도 배차도 모르는 길: 빙구추천 맨 위에는 안 올림
   const bRisk = p => { if (whS.has(p)) return false; const s = p.steps.find(x => x.t !== 3), rec = s && s.t === 2 && taOk(s) ? ta.arr.get(taSK(s)) : null; return !!rec && !rec.err && !(rec.arr || []).length && !taIvOf(s, rec); };
@@ -18725,9 +18763,12 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       let dep = null, k = 'est', sr = 0;
       if ((taNight(s) || odCmOff(s)) && !(rec && (rec.arr || []).length)) end = true;
       if (rec && !rec.err) {
-        got++; if (taEnd(rec)) end = true;
+        got++; const A = s.t === 2 && svL(s) ? svL(s).filter(x => !x || svOn(x, ok)) : null; // (1210-512) 그 정류장에 닿을 때 다니는 노선들
+        if (taEnd(rec) && !(A && A.some(x => x && svWin(x, ok).lo > now))) end = true; // 지금은 끝났어도 닿을 때 첫차가 다니면 됨
         const L = taList(rec), c = s.t === 1 ? subPick(s, ok, L) : L.find(a => a.t >= ok); if (s.t === 1) { sr = (c && c.r) || 0; if (!c && !subHeld(s)) subSel.delete(s); }
+        if (!c && s.t === 1 && rec.tt && rec.tt.m && rec.tt.m.length && ok > rec.tt.base + (Math.max(...rec.tt.m) + 2) * 60000) end = true; // (1210-512) 갈아탈 역에 닿으면 막차가 떠난 뒤 (시간표에 하루치가 다 있음. 2026-12-20 23:22 7호선 가산디지털단지 막차 23:37인데 0시 넘어 타는 길이 1등)
         if (c) { dep = c.t; k = c.k; }
+        else if (A) { if (A.length) dep = svDep(s, rec, A, reach); else { end = true; dep = reach + busWt(s, rec); } }
         else if (s.t === 2) dep = reach + busWt(s, rec); // (1210-507) 배차 전부 (전에는 절반이거나 마지막으로 본 차에서 배차씩 이어 셈) · (1210-495) 1시간 넘게 뒤에 탈 버스(열차에서 내린 뒤 등)는 지금 오는 버스와 상관없음 → 배차의 절반
         else if (iv && (L.length || rec.anc)) { let x = L.length ? L[L.length - 1].t : rec.anc; while (x < ok) x += iv * 60000; dep = x; }
       }
@@ -19049,7 +19090,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const jobs = [];
       if (!fresh || force) jobs.push((s.t === 2 ? (taSeoulBus(s) ? taSeoulBusGet(s) : taTagoBusGet(s)) : taSubGet(s))
         // anc: 마지막으로 본 차 시각 (지금 오는 차가 없다고 나와도 배차간격 '약'을 그 차에서 이어 셈)
-        .then(async v => { if (s.t === 2) { const q = taRouteIv(s, v).catch(() => 0), iv = await Promise.race([q, kpWait(1200).then(() => -1)]); /* (1210-470) 배차를 차례로 물어 늦으면 도착시간부터 보이고 배차는 오면 채움 */ if (iv > 0) v.iv = iv; else if (iv < 0) q.then(x => { const r = ta.arr.get(k); if (x && r && !r.err) { r.iv = x; taPaintSoon(); } }); } const ts = [...(v.arr || []), ...((o && o.arr) || [])].map(a => a.t); ta.arr.set(k, { ...v, anc: ts.length ? Math.max(...ts) : (o && o.anc) || 0, at: Date.now() }); if (s.t === 2) taTwin(s, k, v.arr || []); }, e => { if (o && !o.err && Date.now() - o.at < 180000) o.rt = Date.now(); else ta.arr.set(k, { err: e.message || 'x', at: Date.now() }); })); // (1210-430) 서버가 잠깐 답이 없으면 3분까지는 앞서 받은 도착시간 그대로 (예상시간이 비고 순서가 흔들리던 것)
+        .then(async v => { const sz = s.t === 2 && svHot() ? svGet(s, v).catch(() => null) : null, sw = sz && kpWait(1500); if (s.t === 2) { const q = taRouteIv(s, v).catch(() => 0), iv = await Promise.race([q, kpWait(1200).then(() => -1)]); /* (1210-470) 배차를 차례로 물어 늦으면 도착시간부터 보이고 배차는 오면 채움 */ if (iv > 0) v.iv = iv; else if (iv < 0) q.then(x => { const r = ta.arr.get(k); if (x && r && !r.err) { r.iv = x; taPaintSoon(); } }); } if (sz) { v.e0 = !!v.end; await Promise.race([sz, sw]); v.end = svEnd(s, v); sz.then(() => { const r = ta.arr.get(k); if (r && !r.err) { const e1 = svEnd(s, r); if (e1 !== r.end) { r.end = e1; taPaintSoon(); } } }); } const ts = [...(v.arr || []), ...((o && o.arr) || [])].map(a => a.t); ta.arr.set(k, { ...v, anc: ts.length ? Math.max(...ts) : (o && o.anc) || 0, at: Date.now() }); if (s.t === 2) taTwin(s, k, v.arr || []); }, e => { if (o && !o.err && Date.now() - o.at < 180000) o.rt = Date.now(); else ta.arr.set(k, { err: e.message || 'x', at: Date.now() }); })); // (1210-430) 서버가 잠깐 답이 없으면 3분까지는 앞서 받은 도착시간 그대로 (예상시간이 비고 순서가 흔들리던 것)
       await Promise.all(jobs);
     } finally { ta.busy.delete(k); ta.run.delete(k); taPaintSoon(); }
   }
@@ -19978,7 +20019,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     }).filter(Boolean).join('<s>›</s>');
   }
   // (1210-491) 접힌 카드 (네이버처럼 한눈에): 탈 것마다 한 줄 = 그림 · 번호 · 타는 곳 · (첫 차만) 탈 수 있는 차가 몇 분 뒤 + 좌석, 마지막 줄 = 내리는 곳
-  const blAt = (p, e) => { if (e && e.S) return whAt(e); if (!liveOn(p) || !taReady(p) || !taExTxt(p, e)) return ''; return `${taHm(upM(e.t))} 도착 · `; }; // (1210-503) 24시간 표기
+  const blAt = (p, e) => { if (e && e.S) return whAt(e); if (!liveOn(p) || !taReady(p)) return ''; if (!taExTxt(p, e)) { const x = e || taEta(p); return x.got && x.end ? '지금은 운행 끝 · ' : ''; } return `${taHm(upM(e.t))} 도착 · `; }; // (1210-503) 24시간 표기
   function blArr(s, at) { // 번호도 그 차의 번호로 (여러 대가 묶인 곳)
     const rec = ta.arr.get(taSK(s)), red = busIvRed(s); if (!rec || rec.err) return { h: red }; if (taEnd(rec)) return { h: '<small>운행 끝</small>' };
     const c = at && at.k !== 'est' && taList(rec).find(x => x.t === at.dep), iv = taIvOf(s, rec); if (!c) return { h: red || (s.t === 2 ? `<small>배차 ${iv ? iv + '분' : '모름'}</small>` : '') };
@@ -20151,7 +20192,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
             if (tm) h += `<div class="tp-sub">${tm}</div>`;
             if (!rec || rec.err) h += `<div class="tp-row">${rec ? '<span class="ta"><i>도착 정보 없음</i></span>' : '<span class="ta"><i>…</i></span>'}</div>`;
             else if (taEnd(rec)) h += '<div class="tp-row"><span class="ta"><b class="end">운행 종료</b></span></div>';
-            else { const arr = (rec.arr || []).filter(a => !many || gjNo(a.no) === gjNo(l.no)); const { show } = taShow({ ...rec, arr, anc: many ? 0 : rec.anc }, Date.now(), 0); shw = show; h += `<div class="tp-row"><span class="tp-l">🚏 ${esc(s.from)}</span>${taLines(show, false, null, I.ivt || I.iv || rec.iv || s.iv || 0)}</div>`; }
+            else { const arr = (rec.arr || []).filter(a => !many || gjNo(a.no) === gjNo(l.no)); const { show } = taShow({ ...rec, arr, anc: many ? 0 : rec.anc }, Date.now(), 0); shw = show; h += `<div class="tp-row"><span class="tp-l">🚏 ${esc(s.from)}</span>${!arr.length && svDead(s, l.no) ? '<span class="ta"><b class="end">운행 종료</b></span>' : taLines(show, false, null, I.ivt || I.iv || rec.iv || s.iv || 0)}</div>`; }
             if (l.stops && l.i0 >= 0 && l.bus) { // 🚌 탈 곳 앞 (버스가 어디쯤 오는지) · (1210-405) 넉넉히(위로 스크롤) · 기점 근처면 돌아오는 쪽 이어 붙임 · 지나간 버스 뺌
               const sp = stSpan(l.stops, l.i0, l.i0, 0, 60), part = sp.ix.map(i => l.stops[i]), bm = stBusIx(l.bus, sp, l.i0, false);
               pre = true; if (l.mv || s.fx) h += mvNote(l.stops[l.i0], s); h += `<div class="tp-h">🚌 탈 곳 앞 ${part.length - 1}정거장${bm.size ? '' : ' · 지금 오는 버스 없음'}</div>` + tpStops(part, c, (x, i) => i === part.length - 1 ? { cls: 'on-st', txt: '타는 곳' } : sp.ix[i] === 0 ? { cls: 'dim', txt: '기점' } : null, bm, shw ? busTx(shw) : null);
@@ -22064,7 +22105,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-511'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-512'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
