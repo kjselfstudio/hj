@@ -17898,7 +17898,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const taItems = j => { const it = j && j.response && j.response.body && j.response.body.items && j.response.body.items.item; return !it ? [] : Array.isArray(it) ? it : [it]; };
   const taNm = n => String(n || '').replace(/[\s.·()\-]/g, '').replace(/역$/, '');
   const taNo = n => String(n || '').replace(/\s|번$/g, '').toUpperCase();
-  const taSK = s => s.t === 2 ? `b|${s.sid || s.ars}|${s.x},${s.y}|${(s.bl || []).map(l => l.no).join(',')}` : `s|${s.from}|${s.lanes[0] || ''}|${s.wc}|${s.to || ''}`; // (1210-492) 지하철은 내리는 역까지 (가는 열차가 다름)
+  // (1210-496) 같은 정류장은 ODsay 길('207000123')이든 카카오 길('GGB207000123')이든 한 번호로: 따로 받아서 카드마다 111번이 6분 · 4분으로 다르던 것
+  const taSid = s => { const v = String(s.sid || ''), m = v.match(/^(?:GGB)?(2\d{8})$/) || v.match(/^(?:GGB)?(16\d{7})$/); if (m) return m[1]; const i = v.match(/^(?:ICB)?3(6\d{7})$/); return i ? '1' + i[1] : /^KJB\d+$/.test(v) ? v : taSeoulBus(s) ? 'S' + v : `${v || s.ars}@${s.x},${s.y}`; };
+  const taSK = s => s.t === 2 ? `b|${taSid(s)}|${(s.bl || []).map(l => l.no).sort().join(',')}` : `s|${s.from}|${s.lanes[0] || ''}|${s.wc}|${s.to || ''}`; // (1210-492) 지하철은 내리는 역까지 (가는 열차가 다름)
   const taOk = s => !!s.v2 && (s.t === 2 ? !!((s.sid || s.ars) && s.x) : s.t === 1 ? !!(s.wc && s.from) : false);
   const taSeoulBus = s => s.city === 1000 && /^\d{9}$/.test(s.sid || '');
   const taSeoulSub = s => /^수도권|^(\d)호선/.test(s.lanes[0] || '') || /서울/.test(s.lanes[0] || '');
@@ -17952,6 +17954,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (/^KJB\d+$/.test(s.sid || '')) return { c: 24, n: s.sid }; // (1210-429) 광주는 ODsay 정류장 ID가 그대로 TAGO·광주 BIS 번호 → 묻지 않음 (늦을 때 5초 걸리던 것)
     // (1210-464) 인천: 경기 버스정보에 인천 정류장도 인천 번호(16…)로 나옴 → TAGO 번호(ICB3…)로 바로 · TAGO에 묻지 않음 (TAGO 1.5초 · 경기 0.07초 · 인천 0.03초, 2026-12-18 잼)
     if (/^GGB16\d{7}$/.test(s.sid || '')) return { c: 23, n: 'ICB3' + s.sid.slice(4) };
+    // (1210-496) ODsay의 경기(2…) · 인천(16… · 36…) 번호도 같은 번호라 바로. 전에는 번호판 숫자가 다르면 이름으로 골라 다른 곳의 같은 이름 정류장을 잡기도 했음 (인천 완정사거리 168000561 → 300m 옆 368001615)
+    if (!ask && /^2\d{8}$/.test(s.sid || '')) return { c: 0, n: 'GGB' + s.sid };
+    if (/^[13]6\d{7}$/.test(s.sid || '')) return { c: 23, n: 'ICB3' + s.sid.slice(1) };
     const k = `${s.sid}|${s.ars}|${s.x},${s.y}`, m = store.get('ta.node', {}, v => v && typeof v === 'object');
     if (m[k] && m[k].c && m[k].n) return m[k];
     if (+s.y > 37.25 && +s.y < 37.8 && +s.x > 126.3 && +s.x < 126.8) try { // 인천 안: 경기 버스정보 근처 정류장에서 정류장 번호(없으면 이름 · 60m 안)로
@@ -17961,7 +17966,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     } catch {}
     const { j } = await fetchJson(`${TA_TAGO}BusSttnInfoInqireService/getCrdntPrxmtSttnList?serviceKey=${encodeURIComponent(taKey())}&gpsLati=${s.y}&gpsLong=${s.x}&numOfRows=30&pageNo=1&_type=json`, {}, 12000);
     const its = taItems(j), z = v => String(v || '').replace(/^0+/, '');
-    const hit = its.find(x => s.sid && x.nodeid === s.sid) || its.find(x => s.ars && z(x.nodeno) === z(s.ars)) || its.find(x => taNm(x.nodenm) === taNm(s.from));
+    const hit = its.find(x => s.sid && (x.nodeid === s.sid || x.nodeid === 'GGB' + s.sid)) || its.find(x => s.ars && z(x.nodeno) === z(s.ars)) || its.find(x => taNm(x.nodenm) === taNm(s.from));
     if (!hit) throw new Error('정류장 없음');
     const v = { c: +hit.citycode, n: String(hit.nodeid) }, ks = Object.keys(m);
     if (ks.length > 300) delete m[ks[0]];
@@ -18099,7 +18104,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     // (1210-463) 전에 경기 번호(GGB…)로 저장된 서울 정류장: 서울 정보 먼저 (서울 버스까지 나옴) · 경기 번호는 TAGO에 묻지 않고 바로 경기 정보
     if (/^GGB1[0-2]\d{7}$/.test(s.sid || '')) { try { return await taSeoulBusGet({ ...s, sid: s.sid.slice(3), city: 1000 }); } catch {} }
     if (/^GGB16\d{7}$/.test(s.sid || '')) { try { return await taICBusGet(s, s.sid.slice(3)); } catch {} } // (1210-464) 인천 정류장: 인천 버스정보 먼저
-    if (/^GGB\d/.test(s.sid || '')) { try { return await taGGBusGet(s, s.sid.slice(3)); } catch {} }
+    { const g = (String(s.sid || '').match(/^(?:GGB(\d+)|(2\d{8}))$/) || []).slice(1).find(Boolean); if (g) { try { return await taGGBusGet(s, g); } catch {} } } // (1210-496) ODsay의 경기 번호(2…)도 바로
     const nd = await taTagoNode(s, true);
     if (/^GGB\d/.test(nd.n)) { try { return await taGGBusGet(s, nd.n.slice(3)); } catch {} }
     if (+nd.c === 24 && gjId(nd.n)) { try { return await taGJBusGet(s, gjId(nd.n)); } catch {} }
@@ -18624,6 +18629,15 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const k = taSK(s), c = taCar(s, force); if (ta.busy.has(k)) return Promise.all([ta.run.get(k), c]);
     const p = taFetch0(s, force); if (ta.busy.has(k)) ta.run.set(k, p); return Promise.all([p, c]);
   }
+  // (1210-496) 묶음이 다른 카드('370' 과 '370 · 341 · 30-3')도 같은 정류장의 같은 버스면 방금 받은 시간으로 맞춤 (더 부르지 않음)
+  function taTwin(s, k, A) {
+    const h = `b|${taSid(s)}|`, my = new Set((s.bl || []).map(l => gjNo(l.no)));
+    for (const [k2, r] of ta.arr) {
+      if (k2 === k || !k2.startsWith(h) || r.err || !r.arr) continue;
+      const sh = new Set(k2.slice(h.length).split(',').map(gjNo).filter(n => my.has(n))), B = A.filter(a => sh.has(gjNo(a.no))); if (!sh.size) continue;
+      r.arr = r.arr.filter(a => !sh.has(gjNo(a.no))).concat(B); if (B.length) { r.end = false; r.anc = Math.max(r.anc || 0, ...B.map(a => a.t)); }
+    }
+  }
   async function taFetch0(s, force) {
     const k = taSK(s), o = ta.arr.get(k), now = Date.now();
     const fresh = o && now - Math.max(o.at, o.rt || 0) < (o.err ? 60000 : TA_POLL - 3000);
@@ -18633,7 +18647,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const jobs = [];
       if (!fresh || force) jobs.push((s.t === 2 ? (taSeoulBus(s) ? taSeoulBusGet(s) : taTagoBusGet(s)) : taSubGet(s))
         // anc: 마지막으로 본 차 시각 (지금 오는 차가 없다고 나와도 배차간격 '약'을 그 차에서 이어 셈)
-        .then(async v => { if (s.t === 2) { const q = taRouteIv(s, v).catch(() => 0), iv = await Promise.race([q, kpWait(1200).then(() => -1)]); /* (1210-470) 배차를 차례로 물어 늦으면 도착시간부터 보이고 배차는 오면 채움 */ if (iv > 0) v.iv = iv; else if (iv < 0) q.then(x => { const r = ta.arr.get(k); if (x && r && !r.err) { r.iv = x; taPaintSoon(); } }); } const ts = [...(v.arr || []), ...((o && o.arr) || [])].map(a => a.t); ta.arr.set(k, { ...v, anc: ts.length ? Math.max(...ts) : (o && o.anc) || 0, at: Date.now() }); }, e => { if (o && !o.err && Date.now() - o.at < 180000) o.rt = Date.now(); else ta.arr.set(k, { err: e.message || 'x', at: Date.now() }); })); // (1210-430) 서버가 잠깐 답이 없으면 3분까지는 앞서 받은 도착시간 그대로 (예상시간이 비고 순서가 흔들리던 것)
+        .then(async v => { if (s.t === 2) { const q = taRouteIv(s, v).catch(() => 0), iv = await Promise.race([q, kpWait(1200).then(() => -1)]); /* (1210-470) 배차를 차례로 물어 늦으면 도착시간부터 보이고 배차는 오면 채움 */ if (iv > 0) v.iv = iv; else if (iv < 0) q.then(x => { const r = ta.arr.get(k); if (x && r && !r.err) { r.iv = x; taPaintSoon(); } }); } const ts = [...(v.arr || []), ...((o && o.arr) || [])].map(a => a.t); ta.arr.set(k, { ...v, anc: ts.length ? Math.max(...ts) : (o && o.anc) || 0, at: Date.now() }); if (s.t === 2) taTwin(s, k, v.arr || []); }, e => { if (o && !o.err && Date.now() - o.at < 180000) o.rt = Date.now(); else ta.arr.set(k, { err: e.message || 'x', at: Date.now() }); })); // (1210-430) 서버가 잠깐 답이 없으면 3분까지는 앞서 받은 도착시간 그대로 (예상시간이 비고 순서가 흔들리던 것)
       await Promise.all(jobs);
     } finally { ta.busy.delete(k); ta.run.delete(k); taPaintSoon(); }
   }
@@ -21643,7 +21657,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-495'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-496'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
