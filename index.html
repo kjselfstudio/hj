@@ -96,6 +96,8 @@
 <!-- 휴게소 설정 파일: 앱보다 먼저 읽음. 1시간마다 새 주소로 불러서 GitHub에 올린 새 파일이 1시간 안에 반영됨 -->
 <script>document.write('<script src="rest-info.js?h=' + Math.floor(Date.now() / 3600000) + '"><\/script>');</script>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<!-- (1210-494) 글꼴: b 빙구글꼴 · p 핸드폰 글꼴. 글꼴 파일(hjfont/)은 앱 7.5부터 앱이 직접 줌 → 예전 앱 · 크롬은 아래 원래 글꼴 -->
+<script>try { if (window.__hjApp && window.__hjApp.v >= 32) document.documentElement.dataset.font = localStorage.getItem('ui.font') === 'p' ? 'p' : 'b'; } catch (e) {}</script>
 <style>
   /* ===== 테마 색 (다크 기본) ===== */
   :root, :root[data-theme="dark"] {
@@ -217,6 +219,10 @@
   input, textarea, select, [contenteditable], [contenteditable] * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; font-size: 15px; }
+  @font-face { font-family: "HJB"; src: url("hjfont/bingu.ttf"); font-display: block; }
+  @font-face { font-family: "HJP"; src: url("hjfont/phone.ttf"); font-display: block; }
+  :root[data-font="b"] body { font-family: "HJB", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+  :root[data-font="p"] body { font-family: "HJP", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
   button, input { font: inherit; color: inherit; }
   button { cursor: pointer; }
   [hidden] { display: none !important; }
@@ -4209,6 +4215,9 @@
   <h3>🎨 화면 테마</h3>
   <div class="seg" id="themeSeg"><button data-theme="auto">자동</button><button data-theme="dark">다크</button><button data-theme="light">라이트</button><button data-theme="cream">크림</button><button data-theme="mint">민트</button><button data-theme="pastel">파스텔</button><button data-theme="fantastic">판타스틱</button></div>
   <p style="margin-top:8px;font-size:12px">'자동'은 휴대폰의 다크/라이트 설정을 따라가요. 시작 화면도 밤·낮 그림으로 바뀌어요. 크림·민트·파스텔·판타스틱은 라이트 바탕에 색만 바뀌어요. 판타스틱은 무지개가 계속 움직여서 배터리를 조금 더 써요. 영상 화면은 항상 어둡게 보여요.</p>
+  <h3>글꼴</h3>
+  <div class="seg" id="fontSeg"><button data-fnt="b">빙구글꼴</button><button data-fnt="p">핸드폰 글꼴</button></div>
+  <p id="fontNote" style="margin-top:8px;font-size:12px"></p>
   <h3>🔠 지도 글자 크기</h3>
   <div class="seg" id="bigSeg"><button data-big="0">보통</button><button data-big="1">크게</button></div>
   <p style="margin-top:8px;font-size:12px">'크게'는 지도의 이름표·아이콘을 1.3배, 지도 위 버튼·범례를 1.2배로 키워요. 운전 중에 보기 편해요.</p>
@@ -4578,8 +4587,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-492" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-494" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-492" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-494" charset="utf-8" defer></script>
 </body>
 </html>
