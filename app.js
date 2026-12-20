@@ -7766,7 +7766,7 @@
   //   같은 주소(github.io)를 쓰는 다른 페이지 자료가 섞이지 않게 이 앱이 쓰는 이름만
   //   (1210-344) 메모·전광판(etc) · 로또·연금 내 번호(lo) · 축제(fe) · OTT(ot) · 카카오 안내(kn) · 지도 길찾기(mv) · 즐겨찾기 개수(fav) 등 추가. OCR 비밀번호(ocr.pass)는 일부러 안 넣음
   //   (1210-412) 지하철 내리는 문 기억(sub.door)도 넣음: 두 폰이 모은 역을 나눠 쓰게 (불러올 때는 덮어쓰지 않고 합침)
-  const BK_OK = /^(bb|bn|brf|bus|cctv|etc|ev|fav|fe|food|hj|jam|kb|kn|lo|mag|map|mj|mv|ord|order|ot|st|sub|ta|ui|usr|wx)(\.|$)/;
+  const BK_OK = /^(ap|bb|bn|brf|bus|cctv|etc|ev|fav|fe|food|hj|jam|kb|kn|lo|mag|map|mj|mv|ord|order|ot|st|sub|ta|ui|usr|wx)(\.|$)/;
   const BK_NO = /^(cctv\.index\.|ev\.region\.|ev\.hit1\.|hj\.zp\.|hj\.zpIdx$|hj\.zpG$|food\.fac\.|food\.rests$|food\.menus$|hol\.|its\.k$|ta\.node$|ta\.stn$|st\.ri$|jam\.par$|bb\.(kept|sent|lock)$|etc\.kcFx$|order\.odsayN$|order\.bus$|bn\.(res|geo|ts)$|hj\.(resume|err|frz)$|lo\.(ds|ll|pl|sx)$|fe\.c$|mj\.(c|kk|im|hr|fx)$|kb\.(c|po)$|ot\.(c|wks)$)|\.broken$/;
   const BK_LB = [['ord.favPlaces', '⭐ 네비 즐겨찾기'], ['ord.recentPlaces', '🕘 최근 검색'], ['cctv.stars', '📹 CCTV 즐겨찾기'], ['map.places', '📍 지도 내 장소'], ['wx.favs.v2', '🌤 날씨 즐겨찾기'], ['ev.favs', '⚡ 충전소 즐겨찾기'], ['food.favs', '🍜 휴게소 즐겨찾기'], ['order.list', '📦 오더'], ['etc.memo', '📝 메모'], ['lo.myl', '🎱 로또 내 번호'], ['lo.myp', '🎟 연금복권 내 번호'], ['etc.ledSets', '💡 전광판 저장'], ['etc.rgSlots', '오더순위 저장'], ['sub.door', '지하철 내리는 문 기억한 역']];
   // 내리는 문 기억 합치기: 이 폰에 있는 역은 그대로 · 이 폰이 '모름'(-1)인 역은 파일 쪽 값으로
@@ -22105,7 +22105,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-512'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-513'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -24372,11 +24372,13 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   ETC_IC.oa = '<path d="M12 4a5 5 0 0 0-5 5v3.5L5.3 16h13.4L17 12.5V9a5 5 0 0 0-5-5z"/><path d="M10 18.8a2.1 2.1 0 0 0 4 0"/><path d="M19.6 4.6a6.5 6.5 0 0 1 1.9 4.6M4.4 4.6a6.5 6.5 0 0 0-1.9 4.6"/>'; // (1210-339) 오더알림
   ETC_IC.rg = '<path d="M11 6h9.5M11 12h9.5M11 18h9.5"/><path d="M4.2 5.2L6 4v4.5M4 10.8a1.3 1.3 0 0 1 2.5.4c0 1-2.5 2.3-2.5 2.3h2.7M4 16.5h2.6L5.2 18a1.3 1.3 0 1 1-1.3 1.8"/>'; // (1210-349) 오더순위
   ETC_IC.tt = '<rect x="4" y="3.5" width="11" height="13" rx="3"/><path d="M4 10.500h11M7 13.600h.01M12 13.600h.01M6.500 16.500l-2 3.500M12 16.500l.8 1.500"/><circle cx="18" cy="17.500" r="3.800"/><path d="M18 15.700v1.900l1.200.8"/>'; // (1210-479) 시간표
+  ETC_IC.ap = '<path d="M4 20.500V6.500l8-3v17"/><path d="M12 9.500h8v11M2.500 20.500h19"/><path d="M7.500 8.700v.01M7.500 12.200v.01M7.500 15.700v.01M16 13v.01M16 16.500v.01"/>'; // (1210-513) 부동산
   const ETC_ITEMS = [
     ['oa', '오더알림', '배정·오더 알림 받기 · 받은 목록', '#d6453d'],
     ['rg', '오더순위 정하기', '지역을 1~5순위로 나누기 · 복사 · 저장 1~5', '#2f9e8f'],
     ['adb', 'adb', '다른 폰 무선 디버깅 · 7777 명령어', '#6b8fd6'],
     ['ocr', 'OCR', '사진 속 글자 읽기 · 복사 · 메모로 저장', '#1f9d55'],
+    ['ap', '부동산', '광주 아파트 실거래가 · 지도 · 단지 정보 · 즐겨찾기', '#b4552d'], // (1210-513)
     ['tt', '시간표', '기차 · 고속버스 · 시외버스 · 역과 터미널로 찾기', '#1f6feb'], // (1210-479)
     ['ott', 'OTT 순위', '넷플릭스·티빙·쿠팡플레이·디즈니+·웨이브 오늘 순위', '#e5383b'],
     ['mv', '영화 순위', '박스오피스 일별·주간·월별·연도별 (영화진흥위원회)', '#7a5af8'],
@@ -24421,11 +24423,19 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (ETC_APP[v] && !(v === 'lux' && 'AmbientLightSensor' in window) && appOnly(ETC_APP[v])) return false;
     etcView = v; etcDragEnd(null);
     try { if (v !== 'memo' && $('#maCfgSlot').firstChild && !$('#maCfg').hidden) maCfgClose(); } catch {} // (1210-350) 목록에서 연 알람 설정은 떠날 때 닫음
-    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#dscBox').hidden = v !== 'dsc'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#mzBox').hidden = v !== 'mj'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc'; $('#jtBox').hidden = v !== 'tt';
+    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#dscBox').hidden = v !== 'dsc'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#mzBox').hidden = v !== 'mj'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc'; $('#jtBox').hidden = v !== 'tt'; $('#apBox').hidden = v !== 'ap';
     try { if (v !== 'lux') luxStop(); else luxStart(); if (v !== 'tilt') tiltStop(); else tiltStart(); } catch {} // (1210-317) 센서는 그 화면에서만
     if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'dsc') dscPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen(); else if (v === 'lo') loOpen(); else if (v === 'fe') feOpen(); else if (v === 'mj') mzOpen(); else if (v === 'oa') oaOpen(); else if (v === 'rg') rgOpen(); else if (v === 'kc') kcOpen(kc.tab); else if (v === 'tt') jtOpen();
     if (v !== 'kc') kcMicStop();
     window.scrollTo(0, 0);
+    if (v === 'ap') apOpen();
+  }
+  // (1210-513) 부동산: 화면은 apt.js(처음 열 때 받음), 지나간 거래는 apt.txt
+  window.apKit = { esc, store, fetchJson, posNow: (ok, no) => posNow(ok, no), hist: () => histSync(), on: () => state.mode === 'etc' && etcView === 'ap' && !hjCovers(), go: p => hjStart(p), back: () => { if (!(window.apUI && window.apUI.back())) etcShow('list'); } };
+  function apOpen() {
+    if (window.apUI) { window.apUI.show(); return; }
+    $('#apBox').innerHTML = '<div class="ms-msg" style="padding:40px 16px;text-align:center">여는 중…</div>';
+    loadScript(`apt.js?v=${MAP_VER}`).then(() => { $('#apBox').innerHTML = ''; if (etcView === 'ap') window.apUI.show(); }).catch(() => { $('#apBox').innerHTML = '<div class="ms-msg" style="padding:40px 16px;text-align:center">부동산 파일(apt.js)을 받지 못했어요</div>'; });
   }
   function etcOpen() { etcShow(etcView); }
   // 🍽 맛집: 네이버 지도 즐겨찾기 공유 폴더 (map.js mjOpen과 같은 주소 · 폰은 네이버 지도 앱으로 바로, 앱이 없으면 웹 목록, 장소명순)
@@ -24550,6 +24560,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (k === 'oa') etcShow('oa');
     else if (k === 'rg') etcShow('rg');
     else if (k === 'tt') etcShow('tt');
+    else if (k === 'ap') etcShow('ap');
     else if (k === 'bb') { setMode('bb'); window.scrollTo(0, 0); } // (1210-325) 블박: 위 메뉴 대신 편의에서 (블박 화면에선 위 메뉴 [편의]가 켜져 있고, 누르면 편의로)
   });
 
@@ -27214,6 +27225,7 @@ function oaPaint() {
     if (etcView === 'dt') { dtBackGo(); return true; } // (1210-326) 작품·영화·축제·판매점 자세히 → 그 목록으로 한 단계만
     if (etcView === 'mj' && mzBack()) return true; // (1210-371) 맛집: 자세히 → 지도·목록 → 편의
     if (etcView === 'rg' && rg.sel.size) { rg.sel.clear(); rgPaint(); return true; } // (1210-349) 고른 지역부터 풀기
+    if (etcView === 'ap' && window.apUI && window.apUI.back()) return true; /* (1210-513) 부동산: 찾기 · 상세 먼저 닫음 */
     if (etcView === 'tt' && jtBack()) return true; /* (1210-479) 시간표: 고르던 것 먼저 닫음 */
     if (etcView === 'kc' && kcBack()) return true; // (1210-357) 계산 기록 먼저 닫음
     if (etcView === 'oa' && oaBack()) return true; // (1210-340) 오더알림 설정 창·고르기 먼저 닫음
