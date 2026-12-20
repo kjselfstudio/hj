@@ -18527,11 +18527,11 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   //   서울 올빼미버스 N + 숫자(N13 · N75, 23시대~6시) · 공항 심야 N4000 · 경기 심야 숫자 + N · 이름에 심야/올빼미(반딧불이01(심야))
   const NIGHT_BUS = [/^N\d/i, /^\d[\d-]*N$/i, /심야|올빼미/];
   const taNight = s => s.t === 2 && s.lanes.length > 0 && s.lanes.every(n => NIGHT_BUS.some(x => x.test(String(n).trim()))) && (h => h >= 6 && h < 23)(new Date().getHours());
-  const rideBus = (s, m) => Math.round(Math.min(s.min * 1.8, Math.max(s.min * 0.6, m + (rideWide(s) ? rideStops(s) : s.n || 0) * 0.4)));
+  const rideBus = (s, m) => Math.ceil(Math.min(s.min * 1.8, Math.max(s.min * 0.6, m + (rideWide(s) ? rideStops(s) : s.n || 0) * 0.4)));
   const taCK = s => taSK(s) + '>' + (s.qsid || s.qx || ''); // 차 시간은 내리는 곳까지 같아야 같은 것
   // 버스 타는 시간: 카카오 자동차(지금 막힘, carRide) + 정류장마다 24초
   function taRide(s) {
-    if (s.t === 1) { const c = subSel.get(s), q = (ta.arr.get(taSK(s)) || {}).tt; return Math.ceil(((c && c.r) || (q && q.r && (s.xp ? q.rx || q.rl : q.rl)) || s.min) - 0.5); } // (1210-499) 탈 열차의 시간표 시간
+    if (s.t === 1) { const c = subSel.get(s), q = (ta.arr.get(taSK(s)) || {}).tt; return Math.max(1, Math.ceil(((c && c.r) || (q && q.r && (s.xp ? q.rx || q.rl : q.rl)) || s.min) - 0.01)); } // (1210-499) 탈 열차의 시간표 시간 · (1210-504) 무조건 올림: 한 역 30초가 0분으로 나오던 것
     const c = s.t === 2 && ta.car.get(taCK(s));
     return c && c.min > 0 ? rideBus(s, c.min) : s.min;
   }
@@ -18744,12 +18744,12 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       if (s.t === 2) { if (o.r) whB.set(s, o.r); else whB.delete(s); }
       if (s.t > 3) { if (o.far) { whT.set(s, o.far); ttSel.set(s, c); } else ttSel.delete(s); }
     });
-    return { S, t0: r.t0, t: r.t, at: p.steps.map((s, j) => r.at[j] || { S: 1, none: 1 }), est: r.est, got: 1, end: r.end, past: r.past };
+    return { S, t0: r.t0, t: upM(r.t), at: p.steps.map((s, j) => r.at[j] || { S: 1, none: 1 }), est: r.est, got: 1, end: r.end, past: r.past };
   }
   const whEst = p => { const S = whS.get(p), r = S.R.get(p); return !r ? { m: p.min, end: false, w: true } : { m: Math.max(0, (S.md === 'dep' ? r.t - S.t : S.md === 'arr' ? S.t - r.t0 : S.b0.getTime() + 28 * 3600000 - r.t0) / WH_M), end: !!r.end, w: false }; }; // 순서: 출발 = 빨리 닿는 · 도착과 막차 = 늦게 떠나도 되는
-  const whDur = p => { const S = whS.get(p), r = S && S.R.get(p); return r && !r.end ? (r.t - r.t0) / WH_M : 0; };
+  const whDur = p => { const S = whS.get(p), r = S && S.R.get(p); return r && !r.end ? (upM(r.t) - r.t0) / WH_M : 0; };
   // ----- 글자 -----
-  const whTm = (t, pv) => { const d = new Date(t), h = d.getHours(), am = v => new Date(v).getHours() < 12 ? '오전' : '오후'; return `${pv != null && am(pv) === am(t) ? '' : am(t) + ' '}${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const whTm = t => taHm(t); // (1210-503) 24시간 표기
   const whDn = t => { const d = new Date(t), n = new Date(); d.setHours(0, 0, 0, 0); n.setHours(0, 0, 0, 0); const k = Math.round((d - n) / 864e5); return k === 0 ? '오늘' : k === 1 ? '내일' : `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`; };
   const whLb = S => !S ? '지금 출발' : S.md === 'last' ? `${whDn(S.b0)} 막차` : `${whDn(S.t)} ${taHm(S.t)} ${S.md === 'dep' ? '출발' : '도착'}`;
   const whNo = e => e.past ? e.S.md === 'last' ? '막차가 지났어요' : '지금 떠나도 늦어요' : e.S.md === 'last' ? '이날은 안 다녀요' : e.S.md === 'arr' ? '그때까지 못 가요' : '그 시각엔 안 다녀요';
@@ -18791,24 +18791,26 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const b = e.target.closest && e.target.closest('[data-whn]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const ps = blRf.get(b.dataset.f), S = ps && whS.get(ps), k = b.dataset.whn; if (!S) return;
     const q = S.N && S.N[k]; if (k === 'now') whSet(ps, null); else if (q) { const X = k === 'last' ? whMk('last', q.S.t) : whMk('dep', q.t); X.M = q.S.M; whSet(ps, X); } // 받아 둔 자료를 그대로 씀
   }, true);
-  // ----- 창: 출발 / 도착 / 막차 · 날짜 · 오전/오후 · 시 · 분 -----
+  // ----- 창: 출발 / 도착 / 막차 · 날짜 · 시(0 ~ 23) · 분 -----   (1210-503) 24시간으로: 오전 · 오후 12시가 헷갈려서
   function whOpen(ps, b0) {
     dtpClose(true); const S = whS.get(ps), t = new Date(S && S.md !== 'last' ? S.t : Date.now()), d0 = new Date(); d0.setHours(0, 0, 0, 0); let md = S ? S.md : 'dep';
     const el = document.createElement('div'); el.id = 'whBox'; el.className = 'dtp-ov wh';
     el.innerHTML = `<div class="dtp-bg" data-wh="x"></div><div class="dtp" role="dialog" aria-label="시간 설정"><div class="dtp-t">시간 설정<button type="button" class="wh-x" data-wh="x" aria-label="닫기">✕</button></div><div class="wh-tb">${[['dep', '출발'], ['arr', '도착'], ['last', '막차']].map(([k, n]) => `<button type="button" data-whm="${k}">${n}</button>`).join('')}</div>`
-      + '<div class="dtp-w"><div class="dtp-band"></div><div class="dtp-col" data-c="d"></div><div class="dtp-col" data-c="ap"></div><div class="dtp-col" data-c="h"></div><span class="dtp-cn">:</span><div class="dtp-col" data-c="m"></div></div><div class="wh-nt"></div><div class="dtp-b"><button type="button" data-wh="now">지금 출발</button><button type="button" class="ok" data-wh="ok">확인</button></div></div>';
+      + '<div class="dtp-w"><div class="dtp-band"></div><div class="dtp-col" data-c="d"></div><div class="dtp-col" data-c="h"></div><span class="dtp-cn">:</span><div class="dtp-col" data-c="m"></div></div><div class="wh-nt"></div><div class="dtp-b"><button type="button" data-wh="now">지금 출발</button><button type="button" class="ok" data-wh="ok">확인</button></div></div>';
     if (b0) { const g = getComputedStyle(b0); for (const k of ['--panel', '--panel2', '--text', '--muted', '--line']) el.style.setProperty(k, g.getPropertyValue(k)); } /* 누른 화면과 같은 색 (경로 화면은 늘 밝음) */
     document.body.appendChild(el); const c = k => el.querySelector(`[data-c="${k}"]`), days = Array.from({ length: 14 }, (_, i) => { const d = new Date(d0); d.setDate(d.getDate() + i); return d; }), dn = days.map((d, i) => `${i === 0 ? '오늘' : i === 1 ? '내일' : `${d.getMonth() + 1}월 ${d.getDate()}일`} (${'일월화수목금토'[d.getDay()]})`), mm = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
     const s0 = new Date(S ? S.md === 'last' ? S.b0 : S.t : d0); s0.setHours(0, 0, 0, 0); const di = Math.max(0, days.findIndex(d => +d === +s0));
-    const G = { d: dtpCol(c('d'), dn, di), ap: dtpCol(c('ap'), ['오전', '오후'], t.getHours() >= 12 ? 1 : 0), h: dtpCol(c('h'), Array.from({ length: 12 }, (_, i) => String(i + 1)), (t.getHours() % 12 || 12) - 1), m: dtpCol(c('m'), mm, t.getMinutes()) };
-    const tab = () => { el.classList.toggle('last', md === 'last'); el.querySelectorAll('[data-whm]').forEach(x => x.classList.toggle('on', x.dataset.whm === md)); el.querySelector('.wh-nt').textContent = md === 'dep' ? '그 시각에 떠나면 언제 도착하는지 보여 드려요' : md === 'arr' ? '그 시각까지 도착하려면 언제 떠나야 하는지 보여 드려요' : '경로마다 늦어도 언제 떠나야 하는지 보여 드려요. 버스 막차는 기점에서 떠나는 시각이에요'; }; tab();
+    const G = { d: dtpCol(c('d'), dn, di), h: dtpCol(c('h'), Array.from({ length: 24 }, (_, i) => String(i)), t.getHours()), m: dtpCol(c('m'), mm, t.getMinutes()) };
+    const at = () => { const d = new Date(days[Math.max(0, dn.indexOf(G.d()))]); d.setHours(+G.h(), +G.m(), 0, 0); return d.getTime(); }; // 돌림판이 가리키는 때
+    const tab = () => { el.classList.toggle('last', md === 'last'); el.querySelectorAll('[data-whm]').forEach(x => x.classList.toggle('on', x.dataset.whm === md)); const nt = el.querySelector('.wh-nt'), bad = md !== 'last' && at() < Date.now() - 3 * WH_M; nt.classList.toggle('bad', bad); el.querySelector('.ok').disabled = bad; /* 지난 시각이면 [확인]이 안 눌림 (3분까지는 봐줌) */ nt.textContent = bad ? '지난 시각이에요' + (+G.h() < 4 ? '. 오늘 밤 0시가 넘는 시각은 내일로 고르세요' : '') : md === 'dep' ? '그 시각에 떠나면 언제 도착하는지 보여 드려요' : md === 'arr' ? '그 시각까지 도착하려면 언제 떠나야 하는지 보여 드려요' : '경로마다 늦어도 언제 떠나야 하는지 보여 드려요. 버스 막차는 기점에서 떠나는 시각이에요'; }; requestAnimationFrame(() => requestAnimationFrame(tab)); el.addEventListener('scroll', tab, true); tab();
     el.addEventListener('click', e => {
       const q = e.target.closest('[data-whm]'); if (q) { md = q.dataset.whm; tab(); return; } const b = e.target.closest('[data-wh]'); if (!b) return; const k = b.dataset.wh;
-      const d = new Date(days[Math.max(0, dn.indexOf(G.d()))]), pm = G.ap() === '오후', hh = +G.h() % 12 + (pm ? 12 : 0), mi = +G.m(); dtpClose(); if (k === 'x') return; if (k === 'now') { if (whS.has(ps)) whSet(ps, null); return; }
-      if (md === 'last') d.setHours(+d === +d0 && new Date().getHours() < 2 ? 0 : 12, 0, 0, 0); else d.setHours(hh, mi, 0, 0); whSet(ps, whMk(md, d.getTime())); // 막차: 자정 ~ 2시에 '오늘'은 어제 저녁부터 이어진 막차
+      const d = new Date(days[Math.max(0, dn.indexOf(G.d()))]), t1 = at(); dtpClose(); if (k === 'x') return; if (k === 'now') { if (whS.has(ps)) whSet(ps, null); return; }
+      if (md === 'last') d.setHours(+d === +d0 && new Date().getHours() < 2 ? 0 : 12, 0, 0, 0); whSet(ps, whMk(md, md === 'last' ? d.getTime() : t1)); // 막차: 자정 ~ 2시에 '오늘'은 어제 저녁부터 이어진 막차
     }); histOverlay();
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-bldt]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const ps = blRf.get(b.dataset.bldt); if (ps) whOpen(ps, b); }, true);
+  const upM = t => Math.ceil(t / 60000 - 0.01) * 60000; // (1210-505) 도착 시각 · 전체 시간은 분으로 올림 (계산은 초까지 그대로, 적을 때만)
   const taHm = t => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const taMin = t => { const m = Math.round((t - Date.now()) / 60000); return m <= 0 ? '곧' : m + '분'; };
   // 줄 끝: 도착 3개를 한 줄에 하나씩 (실시간 진하게 · 시간표 보통 · 배차간격으로 채운 것은 '약') · 걸어가는 동안 지나갈 차는 줄 그음
@@ -18856,7 +18858,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const e = taEta(p), live = ta.live.get(rk), last = Math.max(0, ...p.steps.filter(taOk).map(s => (ta.arr.get(taSK(s)) || {}).at || 0));
     const age = last ? Math.round((Date.now() - last) / 60000) : null;
     // (1210-401) "지금 출발하면 12:35 (예상시간 50분) 도착" · 받은 때는 ↻ 아래 작게 "3분 전" ('↻로 새로' 글자 없앰)
-    const when = !e.got ? '도착정보 받는 중…' : `${pinOn(p) ? '뛰어가서 타면' : '지금 출발하면'} <b>${taHm(e.t)}</b> <span class="nw">(예상시간 ${fmtMin(Math.max(0, Math.round((e.t - Date.now()) / 60000)))})</span> 도착${e.est ? ' <small>(일부 예상)</small>' : ''}`;
+    const when = !e.got ? '도착정보 받는 중…' : `${pinOn(p) ? '뛰어가서 타면' : '지금 출발하면'} <b>${taHm(upM(e.t))}</b> <span class="nw">(예상시간 ${fmtMin(Math.max(0, Math.ceil((e.t - Date.now()) / 60000)))})</span> 도착${e.est ? ' <small>(일부 예상)</small>' : ''}`;
     const sub = age == null ? '' : `<small class="ag">${age < 1 ? '방금' : age + '분 전'}</small>`;
     const odc = ordKey('odsay') === DEFAULT_ODSAY_KEY ? ` · 오늘 ${odsayToday()}/${ODSAY_DAY}` : '';
     const again = e.end && re ? `<button class="btn small ta-re" ${re}>🔀 경로 다시 찾기${odc}</button>` : '';
@@ -18864,7 +18866,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   }
   // (1210-401) 카드 맨 위: 도착정보로 계산한 지금 출발 시 걸리는 시간 (못 받았거나 운행 끝이면 빈칸)
   //   (1210-427) '예상 52분'을 크고 파랗게, 원래 시간은 옆에 작은 회색으로 (빈칸이면 원래 시간이 크게 · 모양은 index.html .tm)
-  const taExTxt = (p, e) => { e = e || taEta(p); if (e.S) return e.got && !e.end ? `예상 ${fmtMin(whMin(e.t) - whMin(e.t0))}` : ''; return e && e.got && !e.end ? `예상 ${fmtMin(Math.max(0, Math.round((e.t - Date.now()) / 60000)))}` : ''; };
+  const taExTxt = (p, e) => { e = e || taEta(p); if (e.S) return e.got && !e.end ? `예상 ${fmtMin(whMin(e.t) - whMin(e.t0))}` : ''; return e && e.got && !e.end ? `예상 ${fmtMin(Math.max(0, Math.ceil((e.t - Date.now()) / 60000)))}` : ''; };
   // 받기: 정류장·역마다 (같은 것은 한 번에 하나만). force = ↻
   // (1210-427) 차 시간은 앱에서도 카카오 길찾기(웹)로 한꺼번에: 카카오내비 SDK는 여러 개를 보내도 하나씩 해서 13곳에 2~4초, 웹은 1초 안 (폰에서 잼). 안 되면 네이버
   //   W: 거쳐 갈 곳 [[위도, 경도]…] 5개까지. 돌려줌: 분
@@ -19902,7 +19904,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     }).filter(Boolean).join('<s>›</s>');
   }
   // (1210-491) 접힌 카드 (네이버처럼 한눈에): 탈 것마다 한 줄 = 그림 · 번호 · 타는 곳 · (첫 차만) 탈 수 있는 차가 몇 분 뒤 + 좌석, 마지막 줄 = 내리는 곳
-  const blAt = (p, e) => { if (e && e.S) return whAt(e); if (!liveOn(p) || !taReady(p) || !taExTxt(p, e)) return ''; const d = new Date(e.t), h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} 도착 · `; };
+  const blAt = (p, e) => { if (e && e.S) return whAt(e); if (!liveOn(p) || !taReady(p) || !taExTxt(p, e)) return ''; return `${taHm(upM(e.t))} 도착 · `; }; // (1210-503) 24시간 표기
   function blArr(s, at) { // 번호도 그 차의 번호로 (여러 대가 묶인 곳)
     const rec = ta.arr.get(taSK(s)), red = busIvRed(s); if (!rec || rec.err) return { h: red }; if (taEnd(rec)) return { h: '<small>운행 끝</small>' };
     const c = at && at.k !== 'est' && taList(rec).find(x => x.t === at.dep), iv = taIvOf(s, rec); if (!c) return { h: red || (s.t === 2 && iv ? `<small>배차 ${iv}분</small>` : '') };
@@ -21987,7 +21989,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-502'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-505'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

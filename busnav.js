@@ -681,7 +681,7 @@
   function paint() {
     if (!S) return; if (!U.shown) { band(); relist(); return; } if (document.hidden) return;
     const g = cur(), e = U.el, w = S.ph, t = S.fin ? '도착했어요' : g.k === 'walk' ? '도보 바로안내' : g.t === 1 ? '지하철 바로안내' : g.t === 2 ? '버스 바로안내' : `${g.name} 바로안내`, et = eta();
-    set(U.q('.tt b'), esc(t)); set(U.q('.tt small'), S.fin ? esc(S.b.q) : `${et ? clock(et) + ' 도착 예정' : ''}`);
+    set(U.q('.tt b'), esc(t)); set(U.q('.tt small'), S.fin ? esc(S.b.q) : `${et ? clock(Math.ceil(et / 60000 - 0.01) * 60000) + ' 도착 예정' : ''}`);
     { const [v1, v0] = kit().volIc(); set(U.q('.vo'), S.vo ? v1 : v0); U.q('.vo').classList.toggle('off', !S.vo); }
     const al = S.ban && Date.now() - S.ban.at < (S.ban.lv > 1 ? 15000 : 7000) ? S.ban : null, B = U.q('.bn-ban'); let h, c = '';
     const ic = g.k === 'walk' ? IC.walk : rIc(g), bn = (a, b, x = '', i = ic) => `<i>${i}</i><span><b>${a}</b>${b ? `<small>${b}</small>` : ''}</span>${x}`;
