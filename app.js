@@ -22106,7 +22106,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-515'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-516'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -24424,7 +24424,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   function etcShow(v) {
     if (ETC_APP[v] && !(v === 'lux' && 'AmbientLightSensor' in window) && appOnly(ETC_APP[v])) return false;
-    etcView = v; etcDragEnd(null);
+    etcView = v; etcDragEnd(null); if (v === 'list') { try { for (const k of Object.keys(FS)) fsOff(k); } catch {} } // (1210-516) 편의 목록으로 나가면 찾던 것을 지움
     try { if (v !== 'memo' && $('#maCfgSlot').firstChild && !$('#maCfg').hidden) maCfgClose(); } catch {} // (1210-350) 목록에서 연 알람 설정은 떠날 때 닫음
     $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#dscBox').hidden = v !== 'dsc'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#mzBox').hidden = v !== 'mj'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc'; $('#jtBox').hidden = v !== 'tt'; $('#apBox').hidden = v !== 'ap'; $('#fdBox').hidden = v !== 'fd';
     try { if (v !== 'lux') luxStop(); else luxStart(); if (v !== 'tilt') tiltStop(); else tiltStart(); } catch {} // (1210-317) 센서는 그 화면에서만
@@ -25667,7 +25667,7 @@ function oaPaint() {
   const rkCh = ch => ch === 'new' ? '<span class="rk-ch new">NEW</span>' : ch ? `<span class="rk-ch ${ch[0] === '+' ? 'up' : 'dn'}">${ch[0] === '+' ? '▲' : '▼'}${ch.slice(1)}</span>` : '<span class="rk-ch">—</span>'; // 순위 변동 (OTT · 영화)
   function otTabSee() { const w = $('#otTabs'), b = $('#otTabs .on'); if (b) { const r = b.getBoundingClientRect(), q = w.getBoundingClientRect(); w.scrollLeft += r.left - q.left - (q.width - r.width) / 2; } } // 고른 탭이 보이게
   function otPaint() {
-    if (etcView !== 'ott') return;
+    if (etcView !== 'ott' || fsOn('ott')) return;
     $('#otTabs').innerHTML = OT_P.map(([k, nm]) => `<button data-otp="${k}" class="${k === ot.p ? 'on' : ''}" style="--c:${otClr(nm)}">${k === 'all' || k === 'weekly' ? '' : '<i></i>'}${nm}</button>`).join('');
     const key = otKey(ot.p), e = ot.c[key], l = e && isArr(e.l) ? e.l : [], busy = ot.busy.has(key), err = ot.err[key];
     const nav = $('#otWkNav'), wi = ot.weeks.findIndex(x => x.k === ot.wk);
@@ -25715,6 +25715,7 @@ function oaPaint() {
   }
   function dtLink(u) { if (/^intent:/i.test(u)) { location.href = u; return; } if (/^tel:/i.test(u)) { location.href = u; return; } const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
   function dtShow(from, title) {
+    if (etcView !== 'dt') { fd.stk = []; fd.cur = null; } // (1210-516) 목록에서 새로 열면 들어온 길을 새로 셈
     dt.y = window.scrollY; dt.from = from; dt.run++;
     $('#dtTitle').textContent = title || '자세히';
     $('#dtBack').textContent = '← ' + ({ mv: '영화 순위', ott: 'OTT 순위', fd: '외국드라마', fe: '축제', lo: '로또/연금복권' }[from] || '편의');
@@ -25731,7 +25732,7 @@ function oaPaint() {
   // (1210-332) 포스터 크게 보기: 영화(KOBIS)는 원본 큰 그림(/thumb_x192/thn_ 뺀 주소)을 받아 다 오면 바꿈 · OTT는 그 그림 그대로
   function pzOpen(src) {
     const d = $('#pzDlg'), im = $('#pzImg'); if (!d || !im || !src) return;
-    const big = String(src).replace(/\/thumb_x\d+\/thn_/, '/');
+    const big = String(src).replace(/\/thumb_x\d+\/thn_/, '/').replace(/(image\.tmdb\.org\/t\/p\/)w342\//, '$1w780/');
     im.src = src; im.dataset.want = big !== src ? big : '';
     if (big !== src) { const p = new Image(); p.referrerPolicy = 'no-referrer'; p.onload = () => { if (d.open && im.dataset.want === big) im.src = big; }; p.src = big; }
     try { d.showModal(); } catch { d.setAttribute('open', ''); }
@@ -25739,7 +25740,7 @@ function oaPaint() {
   }
   $('#pzDlg').addEventListener('click', () => { const d = $('#pzDlg'); try { d.close(); } catch { d.removeAttribute('open'); } histOverlayClosed(); });
   $('#dtBody').addEventListener('click', e => { const im = e.target.closest('img.dt-po'); if (im && im.style.visibility !== 'hidden') pzOpen(im.currentSrc || im.src); });
-  function dtBackGo() { if (dt.from === 'fd' && fd.stk.length) { fdDetOpen(fd.stk.pop(), true); return; } /* (1210-514) 비슷한 드라마로 들어간 것은 하나씩 뒤로 */ const y = dt.y, f = dt.from, go = () => { if (etcView === f) window.scrollTo(0, y); }; etcShow(f); go(); requestAnimationFrame(go); setTimeout(go, 60); } // (1210-359) 뒤로 가기 키는 브라우저가 조금 뒤 맨 위로 돌려서 다시 맞춤
+  function dtBackGo() { if (fd.stk.length) { fdDetOpen(fd.stk.pop(), true); return; } /* (1210-514) 비슷한 드라마로 들어간 것은 하나씩 뒤로 */ const y = dt.y, f = dt.from, go = () => { if (etcView === f) window.scrollTo(0, y); }; etcShow(f); go(); requestAnimationFrame(go); setTimeout(go, 60); } // (1210-359) 뒤로 가기 키는 브라우저가 조금 뒤 맨 위로 돌려서 다시 맞춤
   $('#dtBox').addEventListener('click', e => {
     const b = e.target.closest('[data-dt],[data-dtu]'); if (!b) return;
     if (b.dataset.dt === 'back') dtBackGo();
@@ -25807,10 +25808,10 @@ function oaPaint() {
       + dtSec('관전 포인트', P.length ? `<ol class="ot-pts">${P.map((p, i) => `<li><span>${String(i + 1).padStart(2, '0')}</span><p>${esc(p)}</p></li>`).join('')}</ol>` : '')
       + dtSec('이런 분께', o.forWho ? dtP(o.forWho) : '')
       + dtSec('어디서 볼 수 있나요', o.where ? dtP(o.where) : '')
-      + dtSec('연출 · 출연', [o.dir.length ? `연출 ${esc(o.dir.join(', '))}` : '', o.act.length ? `출연 ${esc(o.act.slice(0, 10).join(', '))}` : ''].filter(Boolean).join('<br>'));
+      + dtSec('연출', esc(o.dir.join(', '))) + dtSec('출연 · 누르면 출연작품', o.act.length ? `<div class="mv-ppl">${o.act.slice(0, 16).map(n => `<button class="mv-p" data-fdn="${esc(n)}"><b>${esc(n)}</b></button>`).join('')}</div>` : '');
   }
   async function otDetOpen(row) {
-    const run = dtShow('ott', row.n || 'OTT 작품');
+    const run = dtShow('ott', row.n || 'OTT 작품'); fd.cur = { f: () => otDetOpen(row), n: row.n };
     if (otDet[row.id]) { otDetPaint(otDet[row.id], row); return; }
     $('#dtBody').innerHTML = dtTop(row.img, row.n || '', ['자세한 정보 받는 중…']);
     try {
@@ -25833,7 +25834,7 @@ function oaPaint() {
   const FD_P = [['CN', '중드', '#e0362c'], ['US', '미드', '#2f6bff'], ['JP', '일드', '#e0457b'], ['GB', '영드', '#6b4df5']];
   const FD_S = [['hot', '요즘 인기', '최근 넉 달 안에 방영한 것'], ['new', '새 드라마', '최근 1년 안에 시작한 것'], ['top', '별점 높은', '별점 순'], ['all', '역대 인기', '지금까지 모두']];
   const FD_W = [['8', '넷플릭스'], ['1883', '티빙'], ['337', '디즈니+'], ['356', '웨이브'], ['97', '왓챠'], ['1881', '쿠팡플레이'], ['350', '애플TV'], ['119', '프라임 비디오']];
-  const FD_G = { 10759: '액션 · 모험', 35: '코미디', 80: '범죄', 18: '드라마', 10751: '가족', 9648: '미스터리', 10765: 'SF · 판타지', 10766: '연속극', 10768: '전쟁 · 정치', 37: '서부', 99: '다큐', 16: '만화' };
+  const FD_G = { 10759: '액션 · 모험', 35: '코미디', 80: '범죄', 18: '드라마', 10751: '가족', 9648: '미스터리', 10765: 'SF · 판타지', 10766: '연속극', 10768: '전쟁 · 정치', 37: '서부', 99: '다큐', 16: '만화', 28: '액션', 12: '모험', 14: '판타지', 36: '역사', 27: '공포', 10402: '음악', 10749: '로맨스', 878: 'SF', 53: '스릴러', 10752: '전쟁', 10770: 'TV 영화', 10762: '어린이', 10764: '예능', 10767: '토크' };
   const FD_ST = { 'Returning Series': '방영 중', Ended: '완결', Canceled: '종영', 'In Production': '만드는 중', Planned: '나올 예정', Pilot: '시험 방영' };
   const FD_GO = { 8: 'https://www.netflix.com/search?q=', 1883: 'https://www.tving.com/search?keyword=', 356: 'https://www.wavve.com/search?searchWord=', 97: 'https://watcha.com/search?query=', 337: 'https://www.disneyplus.com/ko-kr/search?q=', 1881: 'https://www.coupangplay.com/query?src=page_search&keyword=', 350: 'https://tv.apple.com/kr/search?term=', 119: 'https://www.primevideo.com/search?phrase=' };
   const fd = { p: (v => FD_P.some(x => x[0] === v) ? v : 'CN')(store.str('fd.p', 'CN')), s: (v => FD_S.some(x => x[0] === v) ? v : 'hot')(store.str('fd.s', 'hot')), w: '', c: store.get('fd.c', {}, isObj), x: store.get('fd.x', {}, isObj), r: store.get('fd.r', {}, isObj), busy: new Set(), err: {}, det: {}, stk: [], cur: null, q: [], run: 0 };
@@ -25862,7 +25863,7 @@ function oaPaint() {
     try { const r = await fetch(`${FD_API}/${path}?api_key=${FD_KEY}&language=ko-KR${q || ''}`, { signal: ac.signal }); if (!r.ok) throw new Error(r.status === 429 ? '잠깐 뒤에 다시' : 'HTTP ' + r.status); return await r.json(); } finally { clearTimeout(tm); }
   }
   const fdErr = er => er && er.name === 'AbortError' ? '응답이 없어요' : er && er.name === 'TypeError' ? '연결 안 됨' : (er && er.message) || '받지 못했어요';
-  const fdRow = x => ({ id: x.id, n: fdZh(x) ? hjKo(fdNm(x.name || x.original_name)) : fdNm(x.name || x.original_name), on: x.original_name || '', y: String(x.first_air_date || '').slice(0, 4), g: (x.genre_ids || []).filter(g => FD_G[g]).slice(0, 3), img: x.poster_path || '', bd: x.backdrop_path || '', sc: +x.vote_average || 0, vc: +x.vote_count || 0 });
+  const fdRow = x => ({ id: x.id, n: fdZh(x) ? hjKo(fdNm(x.name || x.original_name)) : fdNm(x.name || x.original_name), ct: fdCt(x), on: x.original_name || '', y: String(x.first_air_date || '').slice(0, 4), g: (x.genre_ids || []).filter(g => FD_G[g]).slice(0, 3), img: x.poster_path || '', bd: x.backdrop_path || '', sc: +x.vote_average || 0, vc: +x.vote_count || 0 });
   async function fdLoad(more, force) {
     const key = fdKey(), [p, s, w] = key.split('.'), e = fd.c[key];
     if (!more && !force && e && isArr(e.l) && e.l.length && Date.now() - e.t < 6 * 3600e3 && otKst(e.t) === otKst(Date.now())) return;
@@ -25883,9 +25884,9 @@ function oaPaint() {
   const fdPf = wp => { const k = wp && wp.results && wp.results.KR || {}, S = new Map(); for (const x of [...(k.flatrate || []), ...(k.free || []), ...(k.ads || [])]) { const n = fdWn(x.provider_id, x.provider_name), id = x.provider_id === 1796 ? 8 : x.provider_id; if (!S.has(n)) S.set(n, [id, n, x.logo_path || '']); } return [...S.values()]; };
   function fdFill(ids) { for (const id of ids) { const x = fd.x[id]; if (!(x && Date.now() - x.t < 7 * 864e5) && !fd.q.includes(id)) fd.q.push(id); } while (fd.run < 4 && fd.q.length) { fd.run++; fdFill1(); } }
   async function fdFill1() {
-    while (fd.q.length && etcView === 'fd') {
+    while (fd.q.length && FS[etcView]) {
       const id = fd.q.shift();
-      try { const j = await fdGet('tv/' + id, '&append_to_response=watch/providers'); fd.x[id] = { t: Date.now(), s: +j.number_of_seasons || 0, e: +j.number_of_episodes || 0, st: FD_ST[j.status] || '', pf: fdPf(j['watch/providers']).map(v => v[1]) }; document.querySelectorAll(`#fdList [data-fdx="${id}"]`).forEach(el => { el.innerHTML = fdSub(id); }); } catch {}
+      try { const j = await fdGet('tv/' + id, '&append_to_response=watch/providers'); fd.x[id] = { t: Date.now(), s: +j.number_of_seasons || 0, e: +j.number_of_episodes || 0, st: FD_ST[j.status] || '', pf: fdPf(j['watch/providers']).map(v => v[1]) }; document.querySelectorAll(`.ot-list [data-fdx="${id}"]`).forEach(el => { el.innerHTML = fdSub(id); }); } catch {}
     }
     fd.run--; if (!fd.run) { const a = Object.entries(fd.x).sort((p, q) => q[1].t - p[1].t).slice(0, 300); fd.x = Object.fromEntries(a); store.set('fd.x', fd.x); }
   }
@@ -25894,7 +25895,7 @@ function oaPaint() {
   const fdStar = (v, c) => v ? `<span class="fd-st${c ? ' ' + c : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.800l2.800 5.900 6.400.800-4.700 4.500 1.200 6.400L12 17.300l-5.700 3.100 1.200-6.400L2.800 9.500l6.400-.800z"/></svg>${fdSc(v)}</span>` : '';
   const fdIm = (p, w, al) => p ? `<img src="${FD_IMG}${w}${esc(p)}" alt="${al ? esc(al) : ''}" loading="lazy">` : '';
   function fdPaint() {
-    if (etcView !== 'fd') return; const C = FD_P.find(x => x[0] === fd.p), key = fdKey(), e = fd.c[key], l = e && isArr(e.l) ? e.l : [], busy = fd.busy.has(key), err = fd.err[key], R = !fd.w && fd.r[key], P = R && R.p;
+    if (etcView !== 'fd' || fsOn('fd')) return; const C = FD_P.find(x => x[0] === fd.p), key = fdKey(), e = fd.c[key], l = e && isArr(e.l) ? e.l : [], busy = fd.busy.has(key), err = fd.err[key], R = !fd.w && fd.r[key], P = R && R.p;
     $('#fdBox').style.setProperty('--fc', C[2]);
     $('#fdTabs').innerHTML = FD_P.map(([k, nm, c]) => `<button data-fdp="${k}" class="${k === fd.p ? 'on' : ''}" style="--c:${c}" aria-pressed="${k === fd.p}">${nm}</button>`).join('');
     $('#fdSort').innerHTML = FD_S.map(([k, nm]) => `<button data-fds="${k}" class="${k === fd.s ? 'on' : ''}" aria-pressed="${k === fd.s}">${nm}</button>`).join('');
@@ -25908,7 +25909,62 @@ function oaPaint() {
     const m = $('#fdMsg'); m.hidden = !err; m.textContent = err ? `순위를 받지 못했어요 (${err})${l.length ? ' · 저장해 둔 순위를 보여 드려요' : ''}` : '';
     fdFill(l.slice(pod.length).map(o => o.id));
   }
-  function fdOpen() { fd.stk = []; fd.cur = null; fdPaint(); fdLoad(); }
+  function fdOpen() { fdPaint(); fdLoad(); }
+  // (1210-516) 찾기: 외국드라마 · OTT 순위 · 영화 순위가 같이 씀 (모두 TMDB). 제목 · 배우 이름
+  //   외국드라마 = 한국 것 · 예능 · 뉴스 · 다큐 · 만화 뺌 · OTT = 드라마 · 예능 · 영화 모두 · 영화 = 영화만
+  //   TMDB는 띄어쓰기를 가려서, 못 찾으면 한 칸씩 띄워 다시 봄 · 한자음으로 바꾼 제목(차각적생활)은 몰라서 이 폰에 받아 둔 외국드라마 목록에서도 찾음
+  const FD_N = { CN: '중드', US: '미드', JP: '일드', GB: '영드', TW: '대만', HK: '홍콩', TH: '태국', FR: '프랑스', ES: '스페인', DE: '독일', CA: '캐나다', AU: '호주', TR: '튀르키예', IN: '인도', IT: '이탈리아', SE: '스웨덴', DK: '덴마크', NO: '노르웨이', BR: '브라질', MX: '멕시코', PH: '필리핀', VN: '베트남', SG: '싱가포르', KR: '한국' };
+  const fdCt = (x, mv) => { const c = FD_N[(x.origin_country || [])[0]] || ''; return mv ? c.replace(/^중드$/, '중국').replace(/^미드$/, '미국').replace(/^일드$/, '일본').replace(/^영드$/, '영국') : c; }, fdSq = s => String(s || '').replace(/[\s:·~\-'".,!?]/g, '').toLowerCase();
+  const FS = { // 화면마다: 칸 · 찾는 동안 가릴 것 · 다시 그리기
+    fd: { box: '#fdBox', when: '#fdWhen', list: '#fdList', msg: '#fdMsg', hide: ['#fdTabs', '#fdSort', '#fdOtt'], open: () => fdOpen() },
+    ott: { box: '#ottBox', when: '#otWhen', list: '#otList', msg: '#otMsg', hide: ['#otTabs', '#otWkNav', '#otGen'], open: () => otOpen() },
+    mv: { box: '#mvBox', when: '#mvSub', list: '#mvList', msg: '#mvMsg', hide: ['#mvTabs', '#mvNav'], open: () => kbOpen() } };
+  const fsIn = v => $(FS[v].box + ' .fd-sch input');
+  function fsOn(v) { // 찾는 중이면 찾은 것을 그리고 true
+    const F = FS[v], on = !!F.sr; for (const s of F.hide) $(s).hidden = on; $(F.box + ' [data-fsq]').hidden = !fsIn(v).value; if (on) fsPaint(v); return on;
+  }
+  async function fsRun(v, q) {
+    const F = FS[v]; clearTimeout(F.t); q = q.trim(); if (!q) { const had = F.sr; F.sr = null; if (had) F.open(); else fsOn(v); return; }
+    if (F.sr && F.sr.q === q && !F.sr.err) return;
+    const S = F.sr = { q, l: [], m: [], ps: [], busy: true, err: '' }; fsOn(v);
+    const tv = v !== 'mv', mv = v !== 'fd', sq = fdSq(q), Q = (s, p) => '&include_adult=false&query=' + encodeURIComponent(s) + (p ? '&page=' + p : ''), rs = x => x && x.results || [];
+    try {
+      const two = async k => { const a = await fdGet('search/' + k, Q(q)); let r = rs(a); if (a.total_pages > 1) { try { r = r.concat(rs(await fdGet('search/' + k, Q(q, 2)))); } catch {} } return r; };
+      let [T, M, B] = await Promise.all([tv ? two('tv') : [], mv ? two('movie') : [], fdGet('search/person', Q(q)).then(rs)]);
+      if (!T.length && !M.length && !B.length && /^[가-힣0-9]{3,10}$/.test(q)) { // 붙여 쓴 것
+        const sp = [...q].slice(1).map((_, i) => q.slice(0, i + 1) + ' ' + q.slice(i + 1)), go = k => Promise.all(sp.map(s => fdGet('search/' + k, Q(s)).then(rs, () => []))).then(z => z.flat().filter(x => fdSq(x.name || x.title).includes(sq)));
+        [T, M] = await Promise.all([tv ? go('tv') : [], mv ? go('movie') : []]);
+      }
+      if (F.sr !== S) return;
+      const no = v === 'fd' ? [16, 10762, 10763, 10764, 10767, 99] : [10763], ids = new Set(), add = (L, o) => { const k = (o.t || '') + o.id; if (!ids.has(k)) { ids.add(k); L.push(o); } };
+      T.filter(x => !(x.genre_ids || []).some(g => no.includes(g)) && (v !== 'fd' || !(x.origin_country || []).includes('KR') && x.original_language !== 'ko')).map(fdRow).forEach(o => add(S.l, o));
+      M.filter(x => !x.adult).map(fdMv).forEach(o => add(S.m, o));
+      if (v === 'fd' && sq.length > 1) for (const e of Object.values(fd.c)) for (const o of e.l || []) if (fdSq(o.n).includes(sq)) add(S.l, o);
+      const pid = new Set(), pad = o => { if (!pid.has(o.id) && S.ps.length < 12) { pid.add(o.id); S.ps.push(o); } };
+      B.filter(x => !x.adult && x.known_for_department === 'Acting').forEach(x => { const zh = (x.known_for || []).some(fdZh); pad({ t: 'p', id: x.id, zh, n: zh ? hjKo(x.name, true) : x.name, img: x.profile_path || '' }); });
+      if (v === 'fd' && sq.length > 1) for (const j of Object.values(fd.det)) if (j.aggregate_credits && fdZh(j)) for (const c of j.aggregate_credits.cast || []) { const n = hjKo(c.name, true); if (fdSq(n).includes(sq)) pad({ t: 'p', id: c.id, zh: true, n, img: c.profile_path || '' }); }
+    } catch (er) { if (F.sr !== S) return; S.err = fdErr(er); }
+    S.busy = false; if (etcView === v) fsOn(v);
+  }
+  const fdPs = o => `<button data-fdo="p${o.id}">${o.img ? fdIm(o.img, 'w185') : '<em></em>'}<b>${esc(o.n)}</b>${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`; // 배우 동그라미
+  const fdCard = (o, mid) => `<li><button class="ot-card" data-fdo="${o.t || ''}${o.id}"><span class="ot-cim">${fdIm(o.img, 'w185')}</span><span class="ot-tx"><b>${esc(o.n)}</b><small>${esc([o.y, o.ct, o.g.map(g => FD_G[g]).filter((g, i, a) => g !== '드라마' || a.length === 1).slice(0, 2).join(', ')].filter(Boolean).join(' · '))}</small>${mid}</span><span class="fd-rt">${fdStar(o.sc)}</span></button></li>`;
+  function fsPaint(v) {
+    const F = FS[v], S = F.sr, nt = v === 'fd' ? '드라마' : '드라마 · 예능', two = S.l.length && S.m.length;
+    $(F.when).textContent = S.busy ? '찾는 중…' : S.err ? '' : [S.ps.length ? `배우 ${S.ps.length}명 (누르면 출연작품)` : '', S.l.length ? `${nt} ${S.l.length}편` : '', S.m.length ? `영화 ${S.m.length}편` : ''].filter(Boolean).join(' · ');
+    $(F.list).innerHTML = (S.ps.length ? `<li><div class="fd-hs ca">${S.ps.map(fdPs).join('')}</div></li>` : '') + (two ? `<li class="fd-sec">${nt}</li>` : '') + S.l.map(o => fdCard(o, `<span class="fd-sub" data-fdx="${o.id}">${fdSub(o.id)}</span>`)).join('') + (two ? '<li class="fd-sec">영화</li>' : '') + S.m.map(o => fdCard(o, '')).join('')
+      + (!S.busy && !S.err && !S.l.length && !S.m.length && !S.ps.length ? '<li class="ot-none">찾지 못했어요<br>띄어쓰기를 바꿔 보거나 제목 앞부분만 넣어 보세요</li>' : '');
+    const m = $(F.msg); m.hidden = !S.err; m.textContent = S.err ? `찾지 못했어요 (${S.err})` : ''; fdFill(S.l.map(o => o.id));
+  }
+  function fsOff(v) { const F = FS[v], had = !!F.sr || !!fsIn(v).value; clearTimeout(F.t); F.sr = null; fsIn(v).value = ''; return had; } // 찾기를 지움
+  for (const v of Object.keys(FS)) {
+    const F = FS[v];
+    fsIn(v).addEventListener('input', () => { const s = fsIn(v).value; clearTimeout(F.t); F.t = setTimeout(() => fsRun(v, s), s.trim() ? 500 : 0); $(F.box + ' [data-fsq]').hidden = !s; });
+    $(F.box + ' .fd-sch').addEventListener('submit', e => { e.preventDefault(); fsRun(v, fsIn(v).value); fsIn(v).blur(); });
+    $(F.box).addEventListener('click', e => {
+      if (e.target.closest('[data-fsq]')) { fsOff(v); F.open(); fsIn(v).focus(); return; }
+      const b = e.target.closest('[data-fdo]'); if (!b || !F.sr) return; const k = b.dataset.fdo, o = [...F.sr.ps, ...F.sr.l, ...F.sr.m].find(x => (x.t || '') + x.id === k); if (o) fdDetOpen(o);
+    });
+  }
   $('#fdBox').addEventListener('click', e => {
     const b = e.target.closest('[data-fd],[data-fdp],[data-fds],[data-fdw],[data-fid]'); if (!b) return; const d = b.dataset;
     if (d.fd === 'back') etcShow('list'); else if (d.fd === 'more') fdLoad(true); else if (d.fd === 're') fdLoad(false, true);
@@ -25918,34 +25974,77 @@ function oaPaint() {
 
   // 작품 자세히: 큰 그림 · 별점 · 볼 수 있는 곳 · 예고편 · 줄거리 · 시즌 · 출연 · 비슷한 드라마
   async function fdDetOpen(row, back) {
-    const y = etcView === 'fd' ? window.scrollY : dt.y; if (!back && etcView === 'dt' && fd.cur) fd.stk.push(fd.cur); else if (etcView === 'fd') fd.stk = []; fd.cur = row;
-    const run = dtShow('fd', row.n || '외국드라마'); dt.y = y; if (fd.stk.length) $('#dtBack').textContent = '← 뒤로';
-    if (fd.det[row.id]) { fdDetPaint(fd.det[row.id], row); return; }
+    const inn = etcView === 'dt', y = inn ? dt.y : window.scrollY, fr = inn ? dt.from : FS[etcView] ? etcView : 'fd'; if (!back && inn && fd.cur) { fd.cur.sy = window.scrollY; fd.stk.push(fd.cur); } row = back ? row : { ...row };
+    const sy = back ? row.sy || 0 : 0, to = run => { const see = () => { if (run === dt.run && etcView === 'dt') window.scrollTo(0, sy); }; if (sy) { see(); requestAnimationFrame(see); setTimeout(see, 60); } }; // 뒤로 오면 보던 자리로
+    if (row.f) { row.f(); dt.y = y; fd.cur = row; if (fd.stk.length) $('#dtBack').textContent = '← 뒤로'; to(dt.run); return; } // OTT · 영화 순위의 자세히로 되돌아감
+    const run = dtShow(fr, row.n || '자세히'), id = (row.t || '') + row.id; fd.cur = row; dt.y = y; if (fd.stk.length) $('#dtBack').textContent = '← 뒤로';
+    if (row.id && fd.det[id]) { (row.t === 'p' ? fdPerPaint : fdDetPaint)(fd.det[id], row); to(run); return; }
     $('#dtBody').innerHTML = dtTop(row.img ? FD_IMG + 'w342' + row.img : '', row.n || '', ['자세한 정보 받는 중…']);
+    if (row.t) { // 배우 · 영화
+      try {
+        const j = row.t === 'p' ? row.id ? await fdPer(row.id) : await fdFind(row.n, row.w, row.e) : fdMvFix(await fdGet('movie/' + row.id, '&append_to_response=watch/providers,videos,credits,recommendations,release_dates&include_video_language=ko,en,zh,ja,null')); row.id = j.id; fd.det[row.t + j.id] = j;
+        if (run === dt.run && etcView === 'dt') { if (row.t === 'p') fdPerPaint(j, row); else { $('#dtTitle').textContent = fdZh(j) ? hjKo(j.name) : j.name; fdDetPaint(j, row); } }
+      } catch (er) { if (run !== dt.run || etcView !== 'dt') return; const s = $('#dtBody small'); if (s) s.textContent = ''; dtMsg(er && er.no ? `${row.n}의 출연작품을 찾지 못했어요` : `자세한 정보를 받지 못했어요 (${fdErr(er)})`); }
+      return;
+    }
     try {
       const j = await fdGet('tv/' + row.id, '&append_to_response=watch/providers,videos,aggregate_credits,recommendations,content_ratings&include_video_language=ko,en,zh,ja,null'); fd.det[row.id] = j;
       if (run === dt.run && etcView === 'dt') { $('#dtTitle').textContent = fdZh(j) ? hjKo(fdNm(j.name)) : fdNm(j.name); fdDetPaint(j, row); }
     } catch (er) { if (run !== dt.run || etcView !== 'dt') return; const s = $('#dtBody small'); if (s) s.textContent = ''; dtMsg(`자세한 정보를 받지 못했어요 (${fdErr(er)})`); }
   }
+  const fdPer = async id => fd.det['p' + id] || (fd.det['p' + id] = await fdGet('person/' + id, '&append_to_response=combined_credits'));
+  // 이름만 아는 배우(OTT · 영화 순위): 같은 이름이 여럿이면 보던 작품에 나온 사람으로
+  async function fdFind(name, work, en) {
+    const r = (await fdGet('search/person', '&include_adult=false&query=' + encodeURIComponent(name))).results || [], sq = fdSq(name), ex = r.filter(x => fdSq(x.name) === sq || fdSq(x.original_name) === sq), L = (ex.length ? ex : r).filter(x => !x.adult).sort((a, b) => (b.known_for_department === 'Acting') - (a.known_for_department === 'Acting')).slice(0, 5), w = fdSq(work);
+    const no = () => { if (en) return fdFind(en, work); const e = new Error('없음'); e.no = true; throw e; }; if (!L.length) return no(); // 한글 표기가 다르면(젠데이아 콜먼) 영어 이름으로
+    const A = await Promise.all(L.map(x => fdPer(x.id))); if (ex.length && (A.length === 1 || !w)) return A[0];
+    return A.find(j => ((j.combined_credits || {}).cast || []).some(x => { const n = fdSq(x.title || x.name); return n === w || n.length > 2 && (n.startsWith(w) || w.startsWith(n)); })) || (ex.length ? A[0] : no()); // 이름이 똑같지 않으면 그 작품에 나온 사람만
+  }
+  // 영화 정보를 드라마와 같은 이름으로 (같은 화면에 그림)
+  function fdMvFix(j) {
+    const k = ((j.release_dates && j.release_dates.results || []).find(x => x.iso_3166_1 === 'KR') || {}).release_dates || [], c = j.credits || {};
+    return { ...j, mv: true, name: j.title || j.original_title || '', original_name: j.original_title, first_air_date: j.release_date, last_air_date: '', episode_run_time: [j.runtime], aggregate_credits: { cast: (c.cast || []).map(x => ({ ...x, roles: [{ character: x.character }] })) }, created_by: (c.crew || []).filter(x => x.job === 'Director').slice(0, 3), networks: [], content_ratings: { results: [{ iso_3166_1: 'KR', rating: (k.find(x => x.certification) || {}).certification || '' }] } };
+  }
+  const fdMv = x => { const n = x.title || x.original_title || ''; return { t: 'm', id: x.id, n: fdZh(x) ? hjKo(n) : n, y: String(x.release_date || '').slice(0, 4), dt: String(x.release_date || ''), g: (x.genre_ids || []).filter(g => FD_G[g]).slice(0, 3), img: x.poster_path || '', sc: +x.vote_average || 0, vc: +x.vote_count || 0, ct: fdCt(x, true) }; };
+  // 배우: 사진 · 생일 · 출연작품(드라마 / 영화 / 한국 예능, 최신순 / 인기순)
+  function fdPerPaint(j, row) {
+    const cn = row.zh || /China|Taiwan|Hong Kong|Macau|중국|대만|홍콩|마카오/.test(j.place_of_birth || ''), kn = (j.also_known_as || []).find(s => /^[가-힣·\s]+$/.test(s)) || '', n0 = cn ? hjKo(j.name, true) : j.name || '', n = /[가-힣]/.test(n0) ? n0 : kn || n0;
+    const self = /\bself\b|himself|herself|본인|narrator|\bhost\b/i, G = new Map();
+    for (const x of j.combined_credits && j.combined_credits.cast || []) {
+      const gi = x.genre_ids || [], mv = x.media_type === 'movie', kr = x.original_language === 'ko' || (x.origin_country || []).includes('KR'), vr = !mv && (gi.includes(10764) || gi.includes(10767));
+      if (x.adult || gi.includes(10763) || vr && !kr || !vr && self.test(x.character || '')) continue; const k = (mv ? 'm' : '') + x.id, role = vr && self.test(x.character || '') ? '' : fdZh(x) ? hjKo(x.character, true) : x.character || '';
+      if (G.has(k)) { const o = G.get(k); if (role && !o.role.includes(role)) o.role = [o.role, role].filter(Boolean).join(' / '); continue; } const o = mv ? fdMv(x) : fdRow(x); o.role = role; o.dt = String(x.first_air_date || x.release_date || ''); o.k = mv ? 'mv' : vr ? 'vr' : 'tv'; if (o.n) G.set(k, o); }
+    const A = [...G.values()], K = [['tv', '드라마'], ['mv', '영화'], ['vr', '예능']].map(([k, nm]) => [k, nm, A.filter(o => o.k === k)]).filter(x => x[0] !== 'vr' || x[2].length); row.ps = row.ps || 'new'; row.k = row.k || (dt.from === 'mv' && K[1][2].length ? 'mv' : K.slice().sort((a, b) => b[2].length - a[2].length)[0][0]); if (dt.from === 'fd' && !row.kt) { row.kt = 1; if (K[0][2].length) row.k = 'tv'; }
+    const L = K.find(x => x[0] === row.k)[2].sort((a, b) => row.ps === 'new' ? (b.dt || '0').localeCompare(a.dt || '0') : b.vc - a.vc), b = String(j.birthday || ''), kst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), to = j.deathday || kst, age = b.length === 10 ? +to.slice(0, 4) - +b.slice(0, 4) - (to.slice(5) < b.slice(5) ? 1 : 0) : 0, ymd = s => `${+s.slice(0, 4)}년 ${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일`;
+    $('#dtTitle').textContent = n; fd.rc = new Map(A.map(o => [(o.t || '') + o.id, o]));
+    $('#dtBody').innerHTML = `<div class="fd-per">${j.profile_path ? `<img class="dt-po" src="${FD_IMG}h632${esc(j.profile_path)}" alt="">` : '<span class="dt-po"></span>'}<div><b>${esc(n)}</b>${n !== j.name ? `<small>${esc(j.name)}</small>` : ''}${b.length === 10 ? `<small>${ymd(b)} ${j.deathday ? '출생' : `(${age}세)`}</small>` : ''}${j.deathday ? `<small>${ymd(j.deathday)} 세상을 떠남 (${age}세)</small>` : ''}${j.place_of_birth ? `<small>${esc(j.place_of_birth)}</small>` : ''}</div></div>`
+      + dtSec('소개', j.biography && /[가-힣]/.test(j.biography) ? `<div class="fd-bio">${dtP(j.biography)}</div>` : '')
+      + `<div class="fd-ptb" style="grid-template-columns:repeat(${K.length},1fr)">${K.map(([k, nm, l]) => `<button data-fdk="${k}" class="${row.k === k ? 'on' : ''}"${l.length ? '' : ' disabled'}>${nm} ${l.length}</button>`).join('')}</div><div class="fd-pst"><button data-fdk="new" class="${row.ps === 'new' ? 'on' : ''}">최신순</button><button data-fdk="pop" class="${row.ps === 'pop' ? 'on' : ''}">인기순</button></div>`
+      + `<ol class="ot-list">${L.map(o => fdCard(o, o.role ? `<small class="ot-pf">${esc(o.role)} 역</small>` : '')).join('') || '<li class="ot-none">출연작품이 아직 없어요</li>'}</ol>`;
+  }
   function fdDetPaint(j, row) {
-    const ko = fdZh(j) ? s => hjKo(s, true) : s => s || '', n = fdZh(j) ? hjKo(fdNm(j.name || j.original_name)) : fdNm(j.name || j.original_name), y0 = String(j.first_air_date || '').slice(0, 4), y1 = String(j.last_air_date || '').slice(0, 4), nat = ((FD_P.find(x => (j.origin_country || []).includes(x[0])) || [])[1]) || '', md = s => `${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일`, W = fdPf(j['watch/providers']);
+    const ko = fdZh(j) ? s => hjKo(s, true) : s => s || '', n = fdZh(j) ? hjKo(fdNm(j.name || j.original_name)) : fdNm(j.name || j.original_name), y0 = String(j.first_air_date || '').slice(0, 4), y1 = String(j.last_air_date || '').slice(0, 4), nat = j.mv ? ['영화', fdCt(j, true)].filter(Boolean).join(' · ') : ((FD_P.find(x => (j.origin_country || []).includes(x[0])) || [])[1]) || fdCt(j), md = s => `${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일`, W = fdPf(j['watch/providers']);
     const V = (j.videos && j.videos.results || []).filter(v => v.site === 'YouTube' && /Trailer|Teaser/.test(v.type)).map(v => [(v.iso_639_1 === 'ko' ? 4 : 0) + (v.type === 'Trailer' ? 2 : 0) + (v.official ? 1 : 0), v]).sort((a, b) => b[0] - a[0]).map(v => v[1])[0];
-    const C = (j.aggregate_credits && j.aggregate_credits.cast || []).slice(0, 12), S = (j.seasons || []).filter(s => s.season_number > 0 && s.episode_count), RC = (j.recommendations && j.recommendations.results || []).filter(x => x.poster_path && x.name).slice(0, 12).map(fdRow);
+    const C = (j.aggregate_credits && j.aggregate_credits.cast || []).slice(0, 20), S = (j.seasons || []).filter(s => s.season_number > 0 && s.episode_count), RC = (j.recommendations && j.recommendations.results || []).filter(x => x.poster_path && (x.name || x.title)).slice(0, 12).map(j.mv ? fdMv : fdRow);
     const kr = ((j.content_ratings && j.content_ratings.results || []).find(x => x.iso_3166_1 === 'KR') || {}).rating || '', age = /^\d+$/.test(kr) ? `${kr}세 이상` : /all/i.test(kr) ? '모든 나이' : '', nx = j.next_episode_to_air, tm = (j.episode_run_time || [])[0] || (j.last_episode_to_air || {}).runtime || 0, gs = (j.genres || []).map(g => FD_G[g.id]).filter(Boolean);
+    const P = C.map(c => ({ t: 'p', id: c.id, zh: fdZh(j), n: ko(c.name), s: ko(((c.roles || [])[0] || {}).character), img: c.profile_path || '' }));
     const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>', by = (j.created_by || []).map(x => ko(x.name)).join(', '), net = (j.networks || []).map(x => ko(x.name)).slice(0, 3).join(', ');
     $('#dtBody').innerHTML = `<div class="fd-hero${j.backdrop_path ? '' : ' no'}">${fdIm(j.backdrop_path, 'w780')}<div class="fd-hin">${j.poster_path ? `<img class="dt-po" src="${FD_IMG}w342${esc(j.poster_path)}" alt="">` : '<span class="dt-po"></span>'}<div><b>${esc(n)}</b>${j.original_name && j.original_name !== n ? `<small>${esc(j.original_name)}</small>` : ''}<small>${esc([nat, y0 && (y1 && y1 !== y0 ? `${y0}~${y1}` : y0), age].filter(Boolean).join(' · '))}</small>${gs.length ? `<span class="fd-gs">${gs.map(g => `<i>${esc(g)}</i>`).join('')}</span>` : ''}</div></div></div>`
-      + `<div class="ot-st fd-stt"><div><small>별점</small><b>${j.vote_average ? fdSc(j.vote_average) : '-'}</b><span>${(+j.vote_count || 0).toLocaleString()}명</span></div><div><small>시즌</small><b>${j.number_of_seasons || '-'}</b><span>${esc(FD_ST[j.status] || '')}</span></div><div><small>회차</small><b>${j.number_of_episodes || '-'}</b><span>${tm ? `한 회 ${tm}분` : '&nbsp;'}</span></div>${row.rk && !fd.stk.length ? `<div><small>${esc(FD_P.find(x => x[0] === fd.p)[1])}</small><b>${row.rk}위</b><span>${esc(FD_S.find(x => x[0] === fd.s)[1])}</span></div>` : ''}</div>`
+      + `<div class="ot-st fd-stt"><div><small>별점</small><b>${j.vote_average ? fdSc(j.vote_average) : '-'}</b><span>${(+j.vote_count || 0).toLocaleString()}명</span></div>${j.mv ? `<div><small>상영 시간</small><b>${tm || '-'}</b><span>분</span></div><div><small>개봉</small><b>${y0 || '-'}</b><span>${j.first_air_date ? md(j.first_air_date) : '&nbsp;'}</span></div>` : `<div><small>시즌</small><b>${j.number_of_seasons || '-'}</b><span>${esc(FD_ST[j.status] || '')}</span></div><div><small>회차</small><b>${j.number_of_episodes || '-'}</b><span>${tm ? `한 회 ${tm}분` : '&nbsp;'}</span></div>`}${row.rk && !fd.stk.length ? `<div><small>${esc(FD_P.find(x => x[0] === fd.p)[1])}</small><b>${row.rk}위</b><span>${esc(FD_S.find(x => x[0] === fd.s)[1])}</span></div>` : ''}</div>`
       + (nx && nx.air_date ? `<div class="fd-nx"><b>다음 회 ${md(nx.air_date)}</b> 시즌 ${nx.season_number} · ${nx.episode_number}회</div>` : '')
       + dtSec('한국에서 볼 수 있는 곳', W.length ? `<div class="fd-wh">${W.map(([id, nm, lg]) => { const u = FD_GO[id], in_ = `${lg ? fdIm(lg, 'w92') : ''}<span>${esc(nm)}</span>`; return u ? `<button data-dtu="${esc(u + encodeURIComponent(n))}">${in_}</button>` : `<div>${in_}</div>`; }).join('')}</div>` : '<span class="dt-dim">지금 한국에서 볼 수 있는 곳을 찾지 못했어요</span>')
       + (V ? `<button class="ot-tr" data-dtu="https://www.youtube.com/watch?v=${esc(V.key)}"><img src="https://i.ytimg.com/vi/${esc(V.key)}/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="ot-play">${PLAY}</span><span class="ot-trt"><b>예고편</b><small>${esc(V.name)}</small></span></button>` : '')
       + dtSec('줄거리', j.overview ? (j.tagline ? `<b>${esc(j.tagline)}</b><br>` : '') + dtP(j.overview) : '<span class="dt-dim">한국어 줄거리가 아직 없어요</span>')
       + dtSec('시즌', S.length > 1 ? `<div class="fd-hs">${S.slice().reverse().map(s => `<div>${s.poster_path ? fdIm(s.poster_path, 'w185') : '<em></em>'}<b>${/시즌|\d/.test(s.name || '') && !/[\u4e00-\u9fff]/.test(s.name) ? esc(s.name) : `시즌 ${s.season_number}`}</b><small>${esc([String(s.air_date || '').slice(0, 4), s.episode_count + '회'].filter(Boolean).join(' · '))}</small></div>`).join('')}</div>` : '')
-      + dtSec('출연', C.length ? `<div class="fd-hs ca">${C.map(c => { const r = (c.roles || [])[0] || {}; return `<div>${c.profile_path ? fdIm(c.profile_path, 'w185') : '<em></em>'}<b>${esc(ko(c.name))}</b><small>${esc(ko(r.character))}</small></div>`; }).join('')}</div>` : '')
-      + dtSec('만든 사람 · 방송', [by && `만든 사람 ${esc(by)}`, net && `방송 ${esc(net)}`].filter(Boolean).join('<br>'))
-      + dtSec('이 드라마를 좋아하면', RC.length ? `<div class="fd-hs">${RC.map(o => `<button data-fdr="${o.id}">${fdIm(o.img, 'w185')}<b>${esc(o.n)}</b><small>${esc([o.y, o.sc ? '별점 ' + fdSc(o.sc) : ''].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>` : '');
-    fd.rc = new Map(RC.map(o => [o.id, o]));
+      + dtSec('출연 · 누르면 출연작품', P.length ? `<div class="fd-hs ca">${P.map(fdPs).join('')}</div>` : '')
+      + dtSec(j.mv ? '감독' : '만든 사람 · 방송', [by && (j.mv ? esc(by) : `만든 사람 ${esc(by)}`), net && `방송 ${esc(net)}`].filter(Boolean).join('<br>'))
+      + dtSec(j.mv ? '이 영화를 좋아하면' : '이 드라마를 좋아하면', RC.length ? `<div class="fd-hs">${RC.map(o => `<button data-fdo="${o.t || ''}${o.id}">${fdIm(o.img, 'w185')}<b>${esc(o.n)}</b><small>${esc([o.y, o.sc ? '별점 ' + fdSc(o.sc) : ''].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>` : '');
+    fd.rc = new Map([...RC, ...P].map(o => [(o.t || '') + o.id, o]));
   }
-  $('#dtBody').addEventListener('click', e => { const b = e.target.closest('[data-fdr]'); if (b && fd.rc) { const o = fd.rc.get(+b.dataset.fdr); if (o) fdDetOpen(o); } });
+  $('#dtBody').addEventListener('click', e => { if (!FS[dt.from]) return; const bio = e.target.closest('.fd-bio'); if (bio) { bio.classList.toggle('all'); return; } const b = e.target.closest('[data-fdo],[data-fdk],[data-fdn]'); if (!b) return; const k = b.dataset.fdk;
+    if (b.dataset.fdn) { fdDetOpen({ t: 'p', id: 0, n: b.dataset.fdn, e: b.dataset.fde || '', w: $('#dtTitle').textContent }); return; } // OTT · 영화 순위: 이름으로 찾음
+    if (k) { const r = fd.cur; if (!r || r.t !== 'p') return; if (k === 'new' || k === 'pop') r.ps = k; else r.k = k; const y = window.scrollY; fdPerPaint(fd.det['p' + r.id], r); window.scrollTo(0, y); return; }
+    const o = fd.rc && fd.rc.get(b.dataset.fdo); if (o) fdDetOpen(o); });
 
   // ---------- (1210-325) 영화 순위: 영화진흥위원회 KOBIS ----------
   //   일별·주간·주말 = KOBIS 오픈API (키는 여기 그대로: 하루 3000번 · 사용자가 고름) · 크롬에서도 됨 (그 API는 다른 사이트에서 불러도 됨)
@@ -26069,7 +26168,7 @@ function oaPaint() {
     $$('#mvList [data-po]').forEach(s => { if (!s.firstChild) kb.poOb.observe(s); });
   }
   function kbPaint() {
-    if (etcView !== 'mv') return;
+    if (etcView !== 'mv' || fsOn('mv')) return;
     const p = kb.p, a = kbAt(p), k = p + ':' + a, e = kb.c[k], l = e && isArr(e.l) ? e.l : [], busy = kb.busy.has(k), err = kb.err[k];
     $('#mvTabs').innerHTML = KB_P.map(([x, nm]) => `<button data-kbp="${x}" class="${x === p ? 'on' : ''}">${nm}</button>`).join('');
     $('#mvWhen').textContent = kbLabel(p, a, e);
@@ -26129,12 +26228,12 @@ function oaPaint() {
       + (i.movieNm || o.n ? `<button class="ot-tr mv-tr" data-dtu="https://www.youtube.com/results?search_query=${tq}"><span class="ot-play">${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>'}</span><span class="ot-trt"><b>예고편 보기</b><small>유튜브에서 "${esc(i.movieNm || o.n)} 예고편"</small></span></button>` : '')
       + dtSec('줄거리', ex && ex.plot ? dtP(ex.plot) : exErr ? `<span class="dt-dim">${esc(exErr)}</span>` : ex ? '' : '<span class="dt-dim">받는 중…</span>')
       + dtSec('감독', dirs.length ? `<div class="mv-ppl">${dirs.map(n => `<span class="mv-p dir"><b>${esc(n)}</b></span>`).join('')}</div>` : '')
-      + dtSec('출연', acts2.length ? `<div class="mv-ppl">${acts2.map(x => `<span class="mv-p"><b>${esc(x.peopleNm)}</b>${x.cast ? `<small>${esc(x.cast)} 역</small>` : ''}</span>`).join('')}</div>` : '')
+      + dtSec('출연 · 누르면 출연작품', acts2.length ? `<div class="mv-ppl">${acts2.map(x => `<button class="mv-p" data-fdn="${esc(x.peopleNm)}" data-fde="${esc(x.peopleNmEn || '')}"><b>${esc(x.peopleNm)}</b>${x.cast ? `<small>${esc(x.cast)} 역</small>` : ''}</button>`).join('')}</div>` : '')
       + dtSec('배급 · 상태', [dist.length ? esc(dist.join(', ')) : '', i.prdtStatNm && i.prdtStatNm !== '개봉' ? esc(i.prdtStatNm) : ''].filter(Boolean).join(' · ')); // (1210-326) 'KOBIS 영화정보 페이지 열기' 버튼은 뺌
     void subs;
   }
   async function kbDetOpen(o) {
-    const run = dtShow('mv', o.n || '영화');
+    const run = dtShow('mv', o.n || '영화'); fd.cur = { f: () => kbDetOpen(o), n: o.n };
     if (!o.cd) { kbDetPaint(o, null, null, ''); dtMsg('⚠ 이 영화는 영화 코드가 없어 자세한 정보를 못 받아요'); return; }
     const c = kb.d[o.cd] || (kb.d[o.cd] = {});
     kbDetPaint(o, c.info, c.ex, c.exErr);
@@ -27349,6 +27448,7 @@ function oaPaint() {
     if (etcView === 'ed' && !$('#maCfg').hidden) { maCfgClose(); return true; } // (1210-338) 알람 설정 먼저
     if (etcView === 'ed' && !$('#maPick').hidden) { maPickHide(); return true; } // (1210-318) 알람 고르기 먼저 닫음
     if (etcView === 'dt') { dtBackGo(); return true; } // (1210-326) 작품·영화·축제·판매점 자세히 → 그 목록으로 한 단계만
+    if (FS[etcView] && fsOff(etcView)) { FS[etcView].open(); window.scrollTo(0, 0); return true; } // (1210-516) 외국드라마 · OTT · 영화: 찾기부터 닫음
     if (etcView === 'mj' && mzBack()) return true; // (1210-371) 맛집: 자세히 → 지도·목록 → 편의
     if (etcView === 'rg' && rg.sel.size) { rg.sel.clear(); rgPaint(); return true; } // (1210-349) 고른 지역부터 풀기
     if (etcView === 'ap' && window.apUI && window.apUI.back()) return true; /* (1210-513) 부동산: 찾기 · 상세 먼저 닫음 */
