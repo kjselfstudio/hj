@@ -9250,13 +9250,17 @@
     for (let i = 0; i < q.length; i += k) o.push(q[i]); if (q.length && o[o.length - 1] !== q[q.length - 1]) o.push(q[q.length - 1]);
     return o.map(x => [+(+x[1]).toFixed(5), +(+x[0]).toFixed(5)]).filter(x => x[0] > 30 && x[0] < 45 && x[1] > 120 && x[1] < 135);
   }
+  // (1210-510) 같은 역에서 지하철끼리 갈아타는 걷기는 초를 올림 (3분 20초 → 4분. 전에는 반올림이라 30초쯤 모자라 열차를 놓칠 수 있었고, 30초가 안 되면 없는 것으로 봤음). sc = 카카오 · 티맵이 준 초
+  const trIn = (S, i) => S[i].t === 3 && S[i].sc > 0 && S[i - 1] && S[i - 1].t === 1 && S[i + 1] && S[i + 1].t === 1;
+  const trCut = S => { for (let i = S.length - 1; i >= 0; i--) if (S[i].t === 3 && !(S[i].min > 0) && !trIn(S, i)) S.splice(i, 1); }; // 0분 걷기는 환승만 남김
+  const trUp = S => { let n = 0; S.forEach((s, i) => { if (!trIn(S, i)) return; const m = Math.max(1, Math.ceil(s.sc / 60 - 0.01)); n += m - s.min; s.min = m; }); S.forEach(s => { delete s.sc; }); return n; }; // → 늘어난 분
   function kpPath(r, a, b) {
     const P = r.properties || {}, steps = [];
     for (const st of r.steps || []) {
       const q = st.properties || {}, min = Math.round((+q.time || 0) / 60), m = +q.distance || 0;
       if (q.type === 'WALKING') {
         const pv = steps[steps.length - 1], ex = String(q.guidance || '').match(/(\d+)번\s*출구/); if (pv && pv.t === 1 && ex && !pv.en) pv.en = ex[1]; // 내려서 나가는 출구
-        if (min > 0) steps.push({ t: 3, min, m, from: '', to: '', n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0 });
+        if (+q.time > 0) steps.push({ t: 3, sc: +q.time, min, m, from: '', to: '', n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0 });
         continue;
       }
       const t = q.type === 'SUBWAY' ? 1 : q.type === 'BUS' ? 2 : 0; if (!t) return null;
@@ -9266,7 +9270,7 @@
       else { const N = [...new Set(V.map(v => String(v.name || '').trim()).filter(Boolean))]; s.lanes = N; s.ty = N.map(n => KP_TY[(V.find(v => String(v.name || '').trim() === n) || {}).type] || 0); s.sid = ''; s.city = 0; s.bl = N.map(no => ({ no, id: '' })); s.kp = 1; }
       steps.push(s);
     }
-    const rides = steps.filter(s => s.t !== 3); if (!rides.length) return null;
+    const rides = steps.filter(s => s.t !== 3); if (!rides.length) return null; trCut(steps);
     // 카카오는 처음(출발지 → 첫 정류장·역)과 끝(마지막 정류장·역 → 도착지) 걷기를 구간으로 주지 않고 전체 시간에만 넣음 → 곧은 거리로 걷기 구간을 채움 (모자란 시간보다 길면 줄임)
     const tot = Math.round((+P.totalTime || 0) / 60), gap = tot - steps.reduce((x, s) => x + s.min, 0), f = rides[0], l = rides[rides.length - 1];
     if (a && b && gap > 0) {
@@ -9275,7 +9279,7 @@
       const W = (min, d) => ({ t: 3, min, m: Math.round(d * 1.3), from: '', to: '', n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0 });
       if (w0 > 0) steps.unshift(W(w0, d0)); if (w1 > 0) steps.push(W(w1, d1));
     }
-    return { min: tot || steps.reduce((x, s) => x + s.min, 0), pay: (P.fare && +(P.fare.value || P.fare.min)) || 0, tr: Math.max(0, rides.length - 1), walk: steps.filter(s => s.t === 3).reduce((x, s) => x + s.min, 0), steps, far: false, mo: '', kk: 2 };
+    const up = trUp(steps); return { min: tot ? tot + up : steps.reduce((x, s) => x + s.min, 0), pay: (P.fare && +(P.fare.value || P.fare.min)) || 0, tr: Math.max(0, rides.length - 1), walk: steps.filter(s => s.t === 3).reduce((x, s) => x + s.min, 0), steps, far: false, mo: '', kk: 2 };
   }
   async function kpAsk(a, b) {
     if (!window.__hjApp || kpDayN() >= KP_DAY) return [];
@@ -9336,7 +9340,7 @@
     const steps = [], R = v => +(+v).toFixed(6);
     for (const g of it.legs || []) {
       const min = Math.round((+g.sectionTime || 0) / 60), m = Math.round(+g.distance || 0);
-      if (g.mode === 'WALK') { if (min > 0) steps.push({ t: 3, min, m, from: '', to: '', n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0 }); continue; }
+      if (g.mode === 'WALK') { if (+g.sectionTime > 0) steps.push({ t: 3, sc: +g.sectionTime, min, m, from: '', to: '', n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0 }); continue; }
       const A = g.start || {}, B = g.end || {}, rt = String(g.route || ''), t = g.mode === 'SUBWAY' ? 1 : g.mode === 'BUS' ? 2 : g.mode === 'TRAIN' ? 4 : g.mode === 'EXPRESSBUS' ? (/^시외/.test(rt) ? 6 : 5) : g.mode === 'AIRPLANE' ? 7 : 0;
       if (!t || !(+A.lat > 30) || !(+B.lat > 30)) return null; // 모르는 탈 것(배 등)이 든 길은 뺌
       const s = { t, min: Math.max(1, min), m, from: String(A.name || '').trim(), to: String(B.name || '').trim(), n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0, x: R(A.lon), y: R(A.lat), qx: R(B.lon), qy: R(B.lat) };
@@ -9353,8 +9357,8 @@
       }
       steps.push(s);
     }
-    const rides = steps.filter(s => s.t !== 3); if (!rides.length) return null;
-    return { min: Math.round((+it.totalTime || 0) / 60) || steps.reduce((x, s) => x + s.min, 0), pay: +(((it.fare || {}).regular || {}).totalFare) || 0, tr: rides.length - 1, walk: steps.filter(s => s.t === 3).reduce((x, s) => x + s.min, 0), steps, far: rides.some(s => s.t > 3), mo: '', kk: 2, tm: 1 }; // kk 2 = 정류장 번호 · 노선 ID를 우리가 찾아 채울 길 (카카오 길과 같은 방법)
+    const rides = steps.filter(s => s.t !== 3); if (!rides.length) return null; trCut(steps); const up = trUp(steps);
+    return { min: it.totalTime > 0 ? Math.round(it.totalTime / 60) + up : steps.reduce((x, s) => x + s.min, 0), pay: +(((it.fare || {}).regular || {}).totalFare) || 0, tr: rides.length - 1, walk: steps.filter(s => s.t === 3).reduce((x, s) => x + s.min, 0), steps, far: rides.some(s => s.t > 3), mo: '', kk: 2, tm: 1 }; // kk 2 = 정류장 번호 · 노선 ID를 우리가 찾아 채울 길 (카카오 길과 같은 방법)
   }
   // 같은 길: 탈 것 수 · 순서가 같고 지하철은 노선 · 타는 역 · 내리는 역이, 버스는 같은 번호가 하나라도 있고 타는 곳이나 내리는 곳이 같음
   const kpRides = p => p.steps.filter(s => s.t !== 3);
@@ -22037,7 +22041,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-509'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-510'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
