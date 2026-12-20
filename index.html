@@ -2554,7 +2554,7 @@
   @keyframes hjRec { 50% { opacity: .75; } }
   .hj-msg { position: absolute; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 6; max-width: 86%; padding: 9px 14px; border-radius: 12px; background: rgba(0,0,0,.82); font-size: 14px; font-weight: 700; line-height: 1.4; text-align: center; white-space: pre-line; }
   .hj-msg[hidden] { display: none; }
-  .hj-side { position: absolute; right: 10px; bottom: calc(118px + env(safe-area-inset-bottom)); z-index: 5; display: flex; flex-direction: column; gap: 10px; }
+  .hj-side { position: absolute; right: 10px; bottom: calc(138px + env(safe-area-inset-bottom)); z-index: 5; display: flex; flex-direction: column; gap: 10px; }
   .hj-side button { width: 54px; height: 54px; border-radius: 50%; border: 0; background: #fff; color: #111; font-size: 24px; box-shadow: 0 2px 10px rgba(0,0,0,.3); display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .hj-side button[hidden] { display: none; }
   .hj-side button.on { background: #e5484d; box-shadow: 0 0 0 3px rgba(229,72,77,.35), 0 2px 10px rgba(0,0,0,.3); }
@@ -2623,8 +2623,8 @@
   .hj .maplibregl-ctrl-bottom-right { bottom: calc(84px + env(safe-area-inset-bottom)); }
   .hj .maplibregl-ctrl-attrib { font-size: 10px; }
   .hj .map-sheet { z-index: 30; bottom: calc(86px + env(safe-area-inset-bottom)); }
-  /* 경로 앞쪽 📷 CCTV · 🍴 휴게소 · ⚡ 충전소: 왼쪽 아래 목록 + 누를 때마다 바뀌는 버튼 */
-  .hj-poiw { position: absolute; left: 10px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 5; }
+  /* 경로 앞쪽 📷 CCTV · 🍴 휴게소 · ⚡ 충전소: 누를 때마다 바뀌는 버튼. (1210-511) 세로는 오른쪽 맨 아래 (왼쪽 아래는 차로 그림 자리) · 가로와 넓은 차 화면은 예전대로 왼쪽 */
+  .hj-poiw { position: absolute; right: 10px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 5; }
   /* 앞쪽 목록: 오른쪽 위, 좁은 두 줄 칸 (이름 / 거리 · 도착 시각) */
   .hj-poi { position: absolute; right: 10px; top: calc(var(--hjt, 84px) + var(--lnh, 0px) + 18px + env(safe-area-inset-top)); z-index: 5; width: min(36%, 150px); display: flex; flex-direction: column; gap: 4px; }
   .hj-poi:empty { display: none; }
@@ -3231,6 +3231,8 @@
   .hj-rl canvas { display: block; border-radius: 4px; box-shadow: 0 3px 10px rgba(0,0,0,.5); }
   .hj-rl b { position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); padding: 1px 11px; border-radius: 12px; background: #fff; color: #10263f; font-size: 15px; font-weight: 900; line-height: 1.45; white-space: nowrap; font-variant-numeric: tabular-nums; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
   .hj-rl b[hidden] { display: none; }
+  #hjNav.rlb .hj-msg { bottom: calc(178px + env(safe-area-inset-bottom)); } #hjNav.rln .hj-rdnow { visibility: hidden; }
+  @media (orientation: portrait) and (max-width: 385px) { .hj-brand { font-size: 10px; letter-spacing: 0; white-space: nowrap; } } /* 좁은 폰: 한 줄로 (두 줄이면 아래 막대가 높아져 CCTV 버튼에 닿음) */
   #hjNav.rlp .hj-poi:not(.pomv) { max-height: var(--pomh) !important; }
   /* 세로: 차로 그림을 차 바로 아래 가운데에 맞춤 → 거리 글자는 그림 왼쪽 바깥에 따로 (글자 너비만큼 그림이 밀리지 않게) */
   .hj-ln.dn .hj-lnw { position: relative; }
@@ -3260,7 +3262,7 @@
     /* 가로: 키가 낮아 왼쪽 ＋/자동/－ 칸과 안내 칩이 겹쳐서, 칩을 그 칸 오른쪽으로 */
     .hj-chips { left: 62px; max-width: calc(55% - 72px); }
     /* 가로: 📷 CCTV 고르기 버튼을 🧭 주변 버튼 오른쪽으로 (세로로 쌓이면 겹침) */
-    .hj-poiw { left: 66px; }
+    .hj-poiw { left: 66px; right: auto; }
     .hj-side button.hj-me { height: 50px; border-radius: 12px; } .hj-me svg { width: 20px; height: 20px; } .hj-me small { font-size: 8.5px; }
     .hj-poi { top: calc(10px + env(safe-area-inset-top)); right: 66px; width: min(30%, 170px); }
     .hj-side { bottom: calc(80px + env(safe-area-inset-bottom)); gap: 6px; }
@@ -3289,7 +3291,7 @@
     .hj .map-sheet > .ms-list button { flex: 1 1 0; min-height: 40px; max-width: none; justify-content: center; }
     .hj .map-sheet > .ms-list button span, .hj .map-sheet > .ms-list button small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
-  @media (orientation: portrait) and (max-height: 760px) { .hj-side { gap: 7px; } .hj-side button { width: 48px; height: 48px; } .hj-side button.hj-me { height: 52px; } } /* (1210-354) 버튼이 하나 늘어 작은 화면은 조금 작게 */
+  @media (orientation: portrait) and (max-height: 760px) { .hj-side { gap: 5px; } .hj-side button { width: 48px; height: 48px; } .hj-side button.hj-me { height: 52px; } } /* (1210-354) 버튼이 하나 늘어 작은 화면은 조금 작게 */
   @media (orientation: landscape) and (max-height: 400px) { .hj-side { gap: 4px; } .hj-side button { width: 40px; height: 40px; } .hj-side button.hj-me { height: 44px; } }
   @media (orientation: landscape) and (max-height: 385px) { /* 키가 아주 낮은 화면: 위 안내 칸에 닿으니 예전 자리 그대로 */
     .hj-lft { top: 56%; bottom: auto; transform: translateY(-50%); }
@@ -3315,18 +3317,22 @@
     .hj-info .hi-here, .hj-info .hi-to { display: none; } .hj-info .hi.hi-wx { flex-direction: row; align-items: center; gap: 6px; padding: 0; border: 0; } .hj-info .hi.hi-wx[hidden] { display: none; } .hj-info .hi b { font-size: 15px; } .hj-info .hi-wx b i { font-size: 17px; }
     .hj-end { grid-column: 3; grid-row: 1 / 3; }
     .hj-bot .hj-msw, .hj-info:not([hidden]) + .hj-msw { position: absolute; left: calc(100% + 10px); bottom: 0; margin: 0; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
-    .hj-poiw { left: calc(var(--e) + var(--cw) + 78px); bottom: calc(22px + env(safe-area-inset-bottom)); }
+    .hj-poiw { left: calc(var(--e) + var(--cw) + 78px); right: auto; bottom: calc(22px + env(safe-area-inset-bottom)); }
     /* 왼쪽 가운데: ＋/－ · 내 주변 · 설정, 그 오른쪽에 알림 */
     .hj-lft { left: var(--e); top: calc(var(--hjt, 206px) + 24px + env(safe-area-inset-top)); transform: none; gap: 8px; }
     .hj-chips, #hjNav.jv .hj-chips, #hjNav.jv:has(.hj-jv.kn:not([hidden])) .hj-chips { left: 78px; top: calc(var(--hjt, 206px) + 24px + env(safe-area-inset-top)); max-width: 306px; }
     /* 오른쪽: 앞쪽 목록 · 확대 그림 (같은 자리, 그림이 뜨면 목록은 쉼) · 버튼 줄 */
     .hj-side { right: 10px; bottom: calc(var(--e) + env(safe-area-inset-bottom)); }
-    .hj-poi { right: 74px; top: calc(var(--e) + env(safe-area-inset-top)); width: 230px; } .hj-poi button { font-size: 15px; background: rgba(16,38,63,.74); } .hj-poi button .l2 b { font-size: 16px; } .hj-poi button .l3 { font-size: 13px; }
+    .hj-poi { right: 74px; top: calc(var(--e) + env(safe-area-inset-top)); width: 322px; gap: 6px; } .hj-poi button { font-size: 21px; padding: 6px 11px 7px; border-radius: 15px; background: rgba(16,38,63,.74); } .hj-poi button .l2 b { font-size: 22.5px; } .hj-poi button .l3 { font-size: 18px; }
+    /* (1210-511) 앞쪽 목록을 40% 크게 (예전 너비 230px · 글자 15px) */
+    .hj-poi button .l1, .hj-poi button .l2 { gap: 7px; } .hj-poi button em { font-size: 17px; padding: 1px 8px; border-radius: 8px; } .hj-poi button .lk { gap: 4px; margin: 3px 0 1px; } .hj-poi button .lk em { font-size: 15.5px; padding: 1px 7px; } .hj-poi button small { font-size: 17px; }
+    .hj-poi button .hj-oils { gap: 4px; } .hj-poi button .hj-oil { height: 21px; max-width: 81px; padding: 3px 6px; border-radius: 7px; } .hj-poi button em.hj-oilb, .hj-poi button em.hj-kf { font-size: 14.5px; padding: 3px 7px; border-radius: 7px; line-height: 21px; }
+    .hj-poi button .gp { gap: 11px; font-size: 18px; } .hj-poi button i .hj-oil { height: 17px; max-width: 48px; padding: 3px 4px; } .hj-poi button i .pmp { width: 22px; height: 22px; } .hj-poi .hj-none { font-size: 18px; padding: 8px 14px; border-radius: 14px; }
     .hj-jv, .hj-jv.kn { right: 74px; top: calc(var(--e) + env(safe-area-inset-top)); width: min(67vh, 450px); max-width: none; } /* (1210-454) 확대 그림 40% 크게 (예전 min(48vh, 320px)) */
     .hj-jvm, .hj-jvi { height: min(67vh, 290px); }
     .hj-jvt { left: 9px; bottom: 9px; padding: 5px 14px; border-radius: 12px; font-size: 28px; } /* (1210-490) 확대 그림 안 거리 크게 */
     .hj-rl b { font-size: 18px; }
-    .hj-msg { bottom: calc(82px + env(safe-area-inset-bottom)); max-width: 480px; } #hjNav.rl .hj-msg { bottom: auto; top: 14px; left: calc(50% + 33px); max-width: min(480px, calc(100vw - 730px)); } /* (1210-444) 차로 그림이 오른쪽 아래에 있는 동안은 위쪽 가운데 (안내 칸과 목록 · 확대 그림 사이) */
+    .hj-msg { bottom: calc(82px + env(safe-area-inset-bottom)); max-width: 480px; } #hjNav.rl .hj-msg { bottom: auto; top: 14px; left: calc(50% - 6px); max-width: min(480px, calc(100vw - 806px)); } /* (1210-444) 차로 그림이 오른쪽 아래에 있는 동안은 위쪽 가운데 (안내 칸과 목록 · 확대 그림 사이) */
     /* 여는 칸들 */
     .hj-pick { left: auto; right: var(--e); bottom: calc(var(--e) + env(safe-area-inset-bottom)); width: 430px; max-height: calc(100% - 28px); box-sizing: border-box; border-radius: 18px; padding-bottom: 10px; }
     .hj-vedit { left: var(--e); top: calc(var(--e) + env(safe-area-inset-top)); width: 400px; box-sizing: border-box; max-height: calc(100% - 28px); }
@@ -4598,8 +4604,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-510" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-511" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-510" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-511" charset="utf-8" defer></script>
 </body>
 </html>

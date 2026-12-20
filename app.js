@@ -12286,7 +12286,7 @@
     const E = hj.el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight; if (!w || !h || !E.width) return null;
     const q = s => { const e = hj.el.querySelector(s); if (!e || e.hidden) return null; const b = e.getBoundingClientRect(); return b.width && b.height ? [b.left - E.left, b.top - E.top, b.right - E.left, b.bottom - E.top].map(Math.round) : null; };
     const bt = q('.hj-bot'), tp = q('.hj-top'), cy = E.height * (0.5 + (hj.up ? hjCarK() : 0));
-    return { W: Math.round(E.width), H: Math.round(E.height), w, h, y0: tp ? Math.max(4, tp[1]) : 10, y1: Math.max(10, (bt && !hjWide() ? bt[1] : E.height) - 6 - h), ob: [tp, ...(hjWide() ? [bt, q('.hj-msw')] : []), q('.hj-side'), q('.hj-lft'), q('.hj-poiw'), [E.width / 2 - 24, cy - 28, E.width / 2 + 24, cy + 26].map(Math.round)].filter(Boolean) }; // 마지막 = 내 차
+    return { W: Math.round(E.width), H: Math.round(E.height), w, h, y0: tp ? Math.max(4, tp[1]) : 10, y1: Math.max(10, (bt && !hjWide() ? bt[1] : E.height) - 6 - h), ob: [tp, ...(hjWide() ? [bt, q('.hj-msw')] : []), q('.hj-side'), q('.hj-lft'), q('.hj-poiw'), q('.hj-rl'), [E.width / 2 - 24, cy - 28, E.width / 2 + 24, cy + 26].map(Math.round)].filter(Boolean) }; // 마지막 = 내 차
   }
   function hjPoiFree(g, l, t) { // 겹치지 않는 가장 가까운 자리
     const cx = v => Math.max(6, Math.min(g.W - g.w - 6, v)), cy = v => Math.max(g.y0, Math.min(g.y1, v)), X = [l], Y = [t]; let best = null, bd = 1e12;
@@ -12306,8 +12306,20 @@
     const [l, t] = hjPoiFree(g, p[0] * (g.W - g.w), p[1] * g.H);
     box.classList.add('pomv'); st.right = 'auto'; st.left = Math.round(l) + 'px'; st.top = Math.round(t) + 'px';
   }
-  window.addEventListener('resize', () => setTimeout(() => { if (hj.on) hjPoiPlace(); }, 120));
+  window.addEventListener('resize', () => { for (const t of [120, 1600]) setTimeout(() => { if (hj.on) { hjPoiFit(); hjPoiPlace(); } }, t); });
   if ($('#hjPoiHome')) $('#hjPoiHome').addEventListener('click', () => { hj.poiP = {}; store.set('hj.poiP', {}); try { hjPoiPlace(); } catch {} const b = $('#hjPoiHome'); b.textContent = '처음 자리로 돌렸어요'; setTimeout(() => { b.textContent = '처음 자리로'; }, 2000); });
+  // 목록 높이: 보일 칸 수까지. (1210-511) 오른쪽 버튼(세로) · 화면 아래(넓은 차 화면)에 닿지 않는 칸까지만 (옮겨 둔 목록은 그대로) · 화면 크기가 바뀌면 다시
+  function hjPoiFit() {
+    const el = hj.el, box = el && el.querySelector('.hj-poi'); if (!box || !hj.poiVis) return;
+    const kids = box.children, bot = i => kids[i].offsetTop + kids[i].offsetHeight - kids[0].offsetTop; let vis = hj.poiVis;
+    if (kids.length && !hjLand() && !box.classList.contains('pomv')) {
+      const t0 = box.getBoundingClientRect().top, sd = el.querySelector('.hj-side'), lim = (hjWide() ? el.getBoundingClientRect().bottom - 10 : (sd && sd.getBoundingClientRect().top) || 1e4) - 4 - t0;
+      vis = Math.min(vis, kids.length); while (vis > 1 && bot(vis - 1) > lim) vis--;
+    }
+    box.style.maxHeight = kids.length > vis ? (bot(vis - 1) + 1) + 'px' : '';
+    box.classList.toggle('more', kids.length > vis);
+    hjRlPom();
+  }
   function hjPoiPaint() {
     const el = hj.el; if (!el) return;
     const cb = el.querySelector('.hj-cat'), [ci, cn] = HJ_CATN[hj.cat];
@@ -12350,11 +12362,10 @@
       if (box.scrollTop > 2) for (const c of box.children) if (c.offsetTop + c.offsetHeight > box.scrollTop) { ak = c.dataset.hjp; ay = c.offsetTop - box.scrollTop; break; }
       box.innerHTML = html;
       const kids = box.children;
-      box.style.maxHeight = kids.length > vis ? (kids[vis - 1].offsetTop + kids[vis - 1].offsetHeight - kids[0].offsetTop + 1) + 'px' : '';
-      box.classList.toggle('more', kids.length > vis);
-      hjRlPom();
+      hj.poiVis = vis; hjPoiFit();
       if (ak) { const c = [...kids].find(k => k.dataset.hjp === ak); box.scrollTop = c ? c.offsetTop - ay : 0; } else if (!hj.poiAct) box.scrollTop = 0;
     }
+    if (!busy && hj.poiVis !== vis) { hj.poiVis = vis; hjPoiFit(); } // 화면을 돌려 보일 칸 수만 바뀌었을 때
     hjPoiPlace(); // (1210-382) 옮겨 둔 자리
     // 지도 아이콘: 바뀔 때만 다시
     const key = hj.eng + '|' + pins.map(x => x.key).join(',');
@@ -16061,7 +16072,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const HJ_RLB = '#1f6feb'; // 유도선 색이 없는 갈 차로
   function hjRlOff() {
     const E = hj.el, el = E && E.querySelector('.hj-rl'); if (!el || el.hidden) return;
-    el.hidden = true; hj.rlM = null; E.classList.remove('rl', 'rlp'); for (const p of ['--lnh', '--pomh']) E.style.removeProperty(p);
+    el.hidden = true; hj.rlM = null; E.classList.remove('rl', 'rlp', 'rlb', 'rln'); for (const p of ['--lnh', '--pomh']) E.style.removeProperty(p);
   }
   // (1210-454) 차로 그림을 카카오 작은 그림(42×53) 대신 선으로 직접 그림: 넓은 차 화면에서 크게 늘려도 또렷하게 · 고가 · 지하 · 버스 칸 글자도 앱 글씨로
   //   방향 번호(카카오 highlight): 1 유턴 · 2 좌회전 · 3 왼쪽 · 4 직진 · 5 오른쪽 · 6 우회전 = turnType 비트 1 · 2 · 4 · 8 · 16 · 32
@@ -16110,10 +16121,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const E = hj.el, el = E.querySelector('.hj-rl'), R = hjRlCut(L); if (!el) return; if (!R) return hjRlOff();
     const M = hjMb(), land = hjLand(), wd = hjWide(), n = R.l.length, st = el.style, o = E.getBoundingClientRect();
     const box = s => { const e = E.querySelector(s); if (!e || e.hidden) return null; const b = e.getBoundingClientRect(); return b.width && b.height ? { l: b.left - o.left, t: b.top - o.top, r: b.right - o.left, b: b.bottom - o.top } : null; };
-    // 위 칸과 다른 교차로의 차로일 때만 그림에 거리를 붙임 (같으면 위 칸 숫자와 겹침)
-    const cd = hj.bnD ? hj.bnD.cd : k.cur ? k.cur.d : null, b = el.querySelector('b'), far = k.s != null && !(cd != null && k.lnD >= cd - 200 && k.lnD <= cd + 30), t = far ? hjDistTxt(Math.max(0, ld)) + ' 앞' : ''; // (1210-396) 거리 칸은 그림 아래 8px 띄워 그림 밖에
+    // (1210-511) 거리를 늘 붙임 (예전: 위 칸 회전 200m 앞 ~ 30m 뒤면 같은 교차로로 보고 안 붙였음 → 그 사이 다른 교차로의 차로인데도 거리가 없었음). 정말 같은 교차로면(시내 60m · 고속도로 200m 앞까지) 위 칸과 같은 숫자 · 길을 막 벗어나 자리를 모를 때만 빈칸
+    const bm = hjBnSame(k.lnD), same = bm != null && k.lnD >= hj.bnD.cd - (hjHwy(ld) ? 200 : 60), b = el.querySelector('b'), far = k.s != null, t = far ? hjDistTxt(Math.max(0, same ? bm : ld)) + ' 앞' : ''; // (1210-396) 거리 칸은 그림 아래 8px 띄워 그림 밖에
     if (b.textContent !== t) b.textContent = t; b.hidden = !far;
-    let x, y, w, h;
+    let x, y, w, h, low = false, nm = false;
     if (land) { // 가로: 오른쪽 버튼 줄 왼쪽 · 아래 막대 바로 위 · 확대 그림 밑
       const sd = box('.hj-side'), bt = box('.hj-bot'), jv = box('.hj-jv'), rn = box('.hj-rdnow'), rx = (sd ? sd.l : M.W - 50) - 12, by = (bt ? bt.t : M.H) - 40; // (1210-490) 거리 글자가 있든 없든 같은 높이
       const x0 = Math.max(M.W / 2 + 46, rn && rn.b > by - 52 ? rn.r + 8 : 0);
@@ -16123,18 +16134,30 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const sd = box('.hj-side'), jv = box('.hj-jv'), x0 = M.W / 2 + 60, x1 = (sd ? sd.l : M.W - 64) - 14, by = M.H - 54; // (1210-490) 거리 글자가 있든 없든 같은 높이
       w = Math.max(18, Math.min(70, Math.floor((x1 - x0 - 8) / n))); h = Math.round(Math.max(34, Math.min(76, w * 1.5, jv ? by - jv.b - 10 : 76)));
       x = x1 - (n * w + 8); y = by - h;
-    } else { // 세로: 위 안내 칸 바로 아래 가운데
-      const tp = box('.hj-top'); w = Math.max(18, Math.min(46, Math.floor((M.W - 24 - 8) / n))); h = Math.round(Math.max(34, Math.min(48, w * 1.5)));
-      x = (M.W - n * w - 8) / 2; y = (tp ? tp.b : 90) + 8;
+    } else { // (1210-511) 세로: 왼쪽 아래 (아래 막대 위 · 오른쪽 CCTV 버튼 왼쪽 · 도로 이름 아래). 예전은 위 안내 칸 바로 아래 가운데라 앞쪽 목록 · 확대 그림이 밀려 내려갔음
+      const bt = box('.hj-bot'), by = (bt ? bt.t : M.H - 79) - 36, sd = box('.hj-side'), pw = box('.hj-poiw'), rn = box('.hj-rdnow');
+      // 아래에 창(더 빠른 길 · CCTV · 장소 등)이 떠 있으면 예전처럼 위에
+      low = !['.hj-pb', '.hj-fast', '.hj-lp', '.hj-plc', '.hj-mpb', '.map-sheet'].some(s => box(s));
+      if (low) {
+        const fit = (b, rx) => { w = Math.max(18, Math.min(46, Math.floor((rx - 18) / n))); h = Math.round(Math.max(34, Math.min(48, w * 1.5))); if (rn && rn.l < 18 + n * w + 4 && rn.b < b) h = Math.max(34, Math.min(h, Math.floor(b - rn.b - 4))); x = 10; y = b - h; }, hitN = () => rn && rn.l < 18 + n * w + 4 && rn.b > y && rn.t < y + h;
+        const r1 = (sd ? sd.l : M.W - 64) - 10; fit(by, Math.min(r1, (pw ? pw.l : r1 + 8) - 8));
+        if (w < 40 && pw) { const a = [w, h, x, y]; fit(pw.t - 4, r1); if (hitN()) [w, h, x, y] = a; } // 차로가 많으면 CCTV 버튼 위 줄에 넓게 (도로 이름에 안 닿을 때)
+        nm = hitN();
+      } else {
+        const tp = box('.hj-top'); w = Math.max(18, Math.min(46, Math.floor((M.W - 24 - 8) / n))); h = Math.round(Math.max(34, Math.min(48, w * 1.5)));
+        x = (M.W - n * w - 8) / 2; y = (tp ? tp.b : 90) + 8;
+      }
     }
+    E.classList.toggle('rlb', low); E.classList.toggle('rln', !!nm); // rlb: 아래 알림 글을 그 위로 · rln: 키가 낮아 도로 이름과 겹치면 이름을 쉼
     const pf = hjLnPref(); hjRlDraw(el.querySelector('canvas'), R, w, h, pf && pf.i);
     st.left = Math.round(x) + 'px'; st.top = Math.round(y) + 'px'; el.hidden = false;
-    // 세로: 그 아래 알림 · 앞쪽 목록 · 확대 그림을 차로 그림 높이만큼 내림 (확대 그림이 오른쪽 버튼에 닿으면 조금 작게)
-    const dn = land || wd ? 0 : h + (far ? 38 : 8); E.style.setProperty('--lnh', dn + 'px');
+    // 세로에서 위에 있을 때만: 그 아래 알림 · 앞쪽 목록 · 확대 그림을 차로 그림 높이만큼 내림 (확대 그림이 오른쪽 버튼에 닿으면 조금 작게)
+    const dn = land || wd || low ? 0 : h + (far ? 38 : 8); E.style.setProperty('--lnh', dn + 'px');
     const sd = land ? null : box('.hj-side'), jt = y + dn + (E.classList.contains('sky') ? 10 : 0);
 
     // 앞쪽 목록은 그동안 차로 그림(가로) · 오른쪽 버튼(세로)에 안 닿는 칸까지만 (밀어서 나머지를 봄 · 한 칸은 늘)
-    hj.rlM = land ? y - 16 : wd ? y - 26 : sd ? sd.t - jt - 4 : 999; hjRlPom();
+    hj.rlM = low ? null : land ? y - 16 : wd ? y - 26 : sd ? sd.t - jt - 4 : 999;
+    if (low) { E.classList.remove('rlp'); E.style.removeProperty('--pomh'); } else hjRlPom();
     E.classList.add('rl');
   }
   // (1210-385) 목록을 새로 그린 바로 뒤에도 셈 (예전: 1초마다만 셈 → 목록을 처음 켜면 잠깐 전부 나왔다가 줄어듦)
@@ -16187,7 +16210,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const w = el.offsetWidth, h = el.offsetHeight;
     if (mode === 'dn') { // 차 아래 (도로 이름 아래) · 가운데
       const x = M.W / 2 - w / 2, y = cy + 52, xl = x - 54, wl = w + 54; // 거리 글자는 그림 왼쪽 바깥 (약 50px)
-      if (y + h > floor || hit(xl, y, wl, h, box('.hj-poiw')) || hit(x, y, w, h, box('.hj-side')) || hit(xl, y, wl, h, box('.hj-lft')) || hit(xl, y, wl, h, box('.hj-poi'))) above();
+      if (y + h > floor || hit(xl, y - 4, wl, h + 8, box('.hj-rl')) || hit(xl, y, wl, h, box('.hj-poiw')) || hit(x, y, w, h, box('.hj-side')) || hit(xl, y, wl, h, box('.hj-lft')) || hit(xl, y, wl, h, box('.hj-poi'))) above();
       else { st.left = '50%'; st.top = Math.round(y) + 'px'; }
     } else { // 차 오른쪽 · 확대창과 겹치면 그 아래로
       const x = M.W / 2 + 46, jv = box('.hj-jv'); let y = cy - h / 2; // 차 아래 도로 이름표(너비 약 70px)와 닿지 않게
@@ -22041,7 +22064,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-510'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-511'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
