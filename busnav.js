@@ -110,8 +110,8 @@
     g.line = mkLine(pts); let lo = 0;
     g.at = g.stops.map((x, i) => { if (i === g.stops.length - 1) return g.line.len; const q = proj(g.line, x, lo, 1e12) || { s: lo }; lo = Math.max(lo, q.s); return lo; });
   }
-  const nm = g => g.t === 2 ? kit().busLbl(g.s, g.s.lanes[0] || '') : g.name; // (1210-409) '광역9707' · '마을788'
-  const nmSay = g => g.t === 2 ? g.s.lanes.slice(0, 2).map(x => kit().busLbl(g.s, x)).map(x => /\d$/.test(x) ? x + '번' : x).join(', ') : g.name;
+  const nm = g => g.t === 2 ? kit().busLbl(g.s, g.s.lanes[0] || '') : g.t === 1 ? kit().stepName(g.s) || g.name : g.name; /* (1210-499) 지하철은 탈 열차에 맞춰 급행이 붙고 떨어짐 */ // (1210-409) '광역9707' · '마을788'
+  const nmSay = g => g.t === 2 ? g.s.lanes.slice(0, 2).map(x => kit().busLbl(g.s, x)).map(x => /\d$/.test(x) ? x + '번' : x).join(', ') : nm(g);
   const unit = g => g.t === 1 || g.t === 4 ? '역' : g.t === 7 ? '공항' : g.t > 3 ? '터미널' : '정류장';
   const isFar = g => g.k === 'ride' && g.t > 3; // (1210-473) 열차 · 고속버스 · 시외버스: 사이 역을 모르므로 '몇 개 남음' 대신 시간으로
   const rIc = g => g.t === 1 || g.t === 4 ? IC.sub : IC.bus;
@@ -181,7 +181,7 @@
   const ARR = 10; // 도착 몇 m 앞에서 끝낼지
   function sayBoard(g) { S.hold = Date.now() + 6000; alertBig(`${nmSay(g)} 타세요`, `${g.board.q}${g.board.no ? ` (${g.board.no})` : ''} 도착`, `${stnTx(g.board)}에 도착했어요. ${rideTx(g)}`, 1); }
   function arrive() { const g = cur(); if (!g) return; g.dn = true; if (S.i >= S.legs.length - 1) fin(); else go(S.i + 1); }
-  function board(at0) { const g = cur(); if (!g || g.k !== 'ride' || S.ph === 'on') return; S.ph = 'on'; g.auto = at0 ? Date.now() : 0; g.nb = 0; g.onAt = g.lt = at0 || Date.now(); g.lp = g.prog = 0; g.leftMin = kit().taRide(g.s); g.lv = null; g.lvT = 0; g.tr = isFar(g) && kit().ttOn ? kit().ttOn(g.s, g.onAt) : null; g.sch = null; g.cpK = null; g.cpT = 0; g.endT = 0; schGo(g); S.slow = 0; S.legT = Date.now(); U.follow = true; swGo(g); const n = g.stops.length - 1;
+  function board(at0) { const g = cur(); if (!g || g.k !== 'ride' || S.ph === 'on') return; S.ph = 'on'; g.auto = at0 ? Date.now() : 0; g.nb = 0; g.onAt = g.lt = at0 || Date.now(); g.lp = g.prog = 0; if (g.t === 1 && kit().subOn) kit().subOn(g.s, g.onAt); g.leftMin = kit().taRide(g.s); g.lv = null; g.lvT = 0; g.tr = isFar(g) && kit().ttOn ? kit().ttOn(g.s, g.onAt) : null; g.sch = null; g.cpK = null; g.cpT = 0; g.endT = 0; schGo(g); S.slow = 0; S.legT = Date.now(); U.follow = true; swGo(g); const n = g.stops.length - 1;
     if (at0) alertBig(`${g.off.q}에서 내려요`, '열차 시각이 지나서 탄 것으로 했어요', `열차 시각이 지나서 탄 것으로 안내할게요. ${g.off.q}까지 ${n}개 역이에요. 아직 안 타셨으면 화면에서 눌러 주세요`, 1);
     else if (isFar(g)) alertBig(`${g.off.q}에서 내려요`, g.tr ? `${clock(g.tr.a)} 도착` : `약 ${minTxt(g.min)}`, g.tr ? `${g.off.q}에 ${clock(g.tr.a).replace(':', '시 ')}분에 도착해요` : `${g.off.q}까지 약 ${minTxt(g.min)} 걸려요`, 0);
     else alertBig(`${g.off.q}에서 내려요`, `${n}개 ${unit(g)} · ${minTxt(g.leftMin)}`, `${g.off.q}까지 ${n}${g.t === 1 ? '개 역' : '개 정류장'}이에요`, 0);
@@ -240,7 +240,7 @@
   function trainTk(g) {
     if (g.t !== 1 || !kit().taOk(g.s)) return false; const now = Date.now(), pv = S.legs[S.i - 1];
     const need = !pv ? 20000 : pv.xf ? Math.max(45000, (pv.min || 0) * 42000) : pv.k === 'ride' ? 45000 : 90000; // 승강장까지 걷는 시간: 그전에 떠나는 열차는 못 탐
-    const a = shows(g).find(x => x.k !== 'est' && x.t >= Math.max(g.wt + need, g.skip));
+    const at = Math.max(g.wt + need, g.skip), a = (kit().subPick && kit().subPick(g.s, at)) || shows(g).find(x => x.k !== 'est' && x.t >= at); // (1210-499) 내릴 역에 먼저 닿는 열차
     if (a && (!g.nt || now < g.nt - 120000 || (g.ntk === 'tt' && a.k === 'real' && now < g.nt) || Math.abs(a.t - g.nt) < 90000)) { g.nt = a.t; g.ntk = a.k; }
     if (!g.nt || now < g.nt + 40000) return false;
     const d = S.pos ? dist(S.pos, { lat: g.board.slat, lng: g.board.slng }) : 0;
@@ -412,7 +412,7 @@
   }
   function tkRide(g, fr) {
     if (isFar(g)) { tkFar(g, fr); return; }
-    const now = Date.now(), p = S.pos, L = g.line, last = g.stops.length - 1, spd = L.len / Math.max(60, g.min * 60); // 평균 m/s
+    const now = Date.now(), p = S.pos, L = g.line, last = g.stops.length - 1, spd = L.len / Math.max(60, (g.t === 1 ? kit().taRide(g.s) : g.min) * 60); // 평균 m/s
     let gps = false, q = null; const ok = gpsOk();
     if (ok) { q = proj(L, p, g.prog - 200, g.prog + Math.max(500, (now - (g.lt || now)) / 1000 * 40)); const w = proj(L, p); if (!q || (q.off > 120 && w.off < 60 && w.s > g.prog)) q = w; gps = q && q.off < (g.t === 1 ? 200 : 120); }
     if (gps) { g.prog = Math.max(g.prog - 30, q.s); g.lp = g.prog; g.lt = now; g.snap = q.off < 60 ? q : null; g.est = false; }
@@ -462,7 +462,7 @@
   }
   // ---------- 도착정보 ----------
   const first = g => { const s = shows(g); return s[0] || null; };
-  const xpTg = (g, a) => g.t === 1 && a && a.k === 'real' ? (a.xp ? '급행' : g.s.xp ? '일반' : '') : ''; // (1210-469) 오는 열차가 급행인지 (급행 경로면 일반도)
+  const xpTg = (g, a) => g.t === 1 && a && a.xp != null ? (a.xp ? '급행' : g.s.xp ? '일반' : '') : ''; // (1210-469) 오는 열차가 급행인지 (급행 경로면 일반도)
   function shows(g) { const k = kit(), rec = k.ta.arr.get(k.taSK(g.s)); if (!rec || rec.err || k.taEnd(rec)) return []; return k.taShow(rec, Date.now() - 20000, g.t === 2 ? 0 : rec.iv || g.s.iv || 0).show; } // (1210-427) 버스는 달리는 차만
   // ---------- (1210-454) 같은 정류장에 내리는 다른 버스: (기다릴 시간 + 타는 시간)이 탈 버스와 같거나 빠르면 같이 안내 ----------
   //   내리는 정류장이 똑같은 버스만 (몇백 m 떨어진 정류장에 서는 버스는 뺌) · 정류장 도착정보는 1분쯤마다 받고, 견주기는 그릴 때마다 · 같이 안내한 버스를 타면 묻지 않고 그 버스로
@@ -520,7 +520,7 @@
       if (g.k === 'walk') { t += 60000 * (i === S.i && g.left != null && !g.far ? g.left / pace(g) : g.rt && g.rt.st === 'ok' ? g.rt.min : g.min); return; }
       if (i === S.i && S.ph === 'on') { t += 60000 * (g.leftMin || g.min); return; }
       const rec = k.ta.arr.get(k.taSK(g.s)), L = rec && !rec.err ? k.taShow(rec, t, g.t === 2 ? 0 : rec.iv || g.s.iv || 0).show : [], iv = ((rec && rec.iv) || g.s.iv || 0) * (g.t === 2 && rec && !rec.err ? 2 : 1); // 달리는 버스가 없으면 배차간격 전부 (모르면 절반)
-      t = L.length && L[0].t > t ? L[0].t : t + iv * 30000; t += 60000 * k.taRide(g.s);
+      const pk = g.t === 1 && k.subPick ? k.subPick(g.s, t - 20000) : null; t = pk ? Math.max(t, pk.t) : L.length && L[0].t > t ? L[0].t : t + iv * 30000; t += 60000 * (pk && pk.r || k.taRide(g.s));
     });
     return t;
   }
@@ -731,7 +731,7 @@
     if (!rec) return `<div class="bn-ar"><div class="a1"${k.ta.busy.has(k.taSK(s)) ? '>도착 정보 받는 중…' : ' style="font-size:14px;color:var(--muted)">탈 때가 되면 도착 정보를 보여 드려요'}</div></div>`; if (rec.err) return '<div class="bn-ar"><div class="a1">도착 정보를 못 받았어요</div></div>'; if (k.taEnd(rec)) return '<div class="bn-ar"><div class="a1"><b>오늘 운행이 끝났어요</b></div></div>';
     const L = shows(g), many = s.lanes.length > 1, C = g.t === 2 ? coList(g) : []; if (C.length || (many && g.t === 2 && L.length)) { const h = busTxt(g, C); if (h) return h; } if (!L.length) return `<div class="bn-ar"><div class="a1">${g.t === 2 ? '지금 오는 버스가 없어요' : '지금 오는 차 정보가 없어요'}</div>${g.t === 2 && (rec.iv || s.iv) ? `<div class="a2">배차 약 ${rec.iv || s.iv}분</div>` : ''}</div>`;
     const ab = x => x.k === 'est' || x.k === 'pos' ? '약 ' : '', a = L[0], no = x => many && x.no && g.t === 2 ? `<i>${esc(x.no)}</i> ` : '', soon = a.t - Date.now() < 60000;
-    if (g.t === 1) return `<div class="bn-ar"><div class="a1"><i>${clock(a.t)}</i> <b>${soon ? '곧 도착' : ab(a) + k.taMin(a.t)}</b> <span>${a.no ? esc(a.no) + '행' : a.k === 'tt' ? '시간표' : ''}${xpTg(g, a) ? ' ' + xpTg(g, a) : ''}</span></div>${L.length > 1 ? `<div class="a2">다음 ${L.slice(1, 3).map(x => `${clock(x.t)}${x.no ? ' ' + esc(x.no) + '행' : ''}${xpTg(g, x) ? ' ' + xpTg(g, x) : ''}`).join(' · ')}</div>` : ''}</div>`;
+    if (g.t === 1) return `<div class="bn-ar"><div class="a1"><i>${clock(a.t)}</i> <b>${soon ? '곧 도착' : ab(a) + k.taMin(a.t)}</b> <span>${a.no ? esc(a.no) + '행' : a.k === 'tt' ? '시간표' : ''}${xpTg(g, a) ? ' ' + xpTg(g, a) : ''}</span></div>${L.length > 1 ? `<div class="a2">다음 ${L.slice(1, 3).map(x => `${clock(x.t)}${x.no ? ' ' + esc(x.no) + '행' : ''}${xpTg(g, x) ? ' ' + xpTg(g, x) : ''}`).join(' · ')}</div>` : ''}${(b => b ? `<div class="a2"><b>${clock(b.t)}${xpTg(g, b) ? ' ' + xpTg(g, b) : ' 열차'}</b>를 타면 더 빨리 도착해요</div>` : '')(L.slice(1).filter(x => x.r && a.r && x.t + x.r * 60000 < a.t + a.r * 60000 - 60000).sort((p, q) => p.t + p.r * 60000 - q.t - q.r * 60000)[0])}</div>`;
     return `<div class="bn-ar"><div class="a1">${no(a)}<b>${soon ? '곧 도착' : ab(a) + k.taMin(a.t) + ' 뒤 도착'}</b> <span>${a.left ? `· <span style="white-space:nowrap">${a.left}정류장 전</span>` : ''}${a.cg ? ` · <span style="white-space:nowrap">${esc(a.cg)}</span>` : ''}</span></div>${L.slice(1, 3).map((x, i) => `<div class="a2">${i ? '그다음' : '다음'} ${no(x)}${ab(x)}${k.taMin(x.t)}${x.left ? ` · <span style="white-space:nowrap">${x.left}정류장 전</span>` : ''}${x.cg ? ` · <span style="white-space:nowrap">${esc(x.cg)}</span>` : ''}</div>`).join('')}</div>`; /* (1210-398) 다음 차 · 그다음 차를 한 줄씩 */
   }
   // 지금 줄 맨 아래: 다음에 할 일 한 줄
