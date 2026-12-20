@@ -3323,7 +3323,7 @@
         const w = document.createElement('div'), e = document.createElement('div'); w.className = 'kk-nbw'; e.className = 'kk-fv'; w.appendChild(e);
         e.innerHTML = `<svg viewBox="0 0 24 24" fill="#f5b400" stroke="#fff" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true">${KK_STAR}</svg><b>${escH(p.q)}</b>`;
         e.addEventListener('click', ev => { ev.stopPropagation(); const pl = cPl(p); kk.follow = false; kkPin(pl); cSet(kkC, pl); });
-        return new K.CustomOverlay({ position: new K.LatLng(+p.lat, +p.lng), content: w, xAnchor: 0, yAnchor: 0, zIndex: 4, clickable: true, map: kk.map });
+        return new K.CustomOverlay({ position: new K.LatLng(+p.lat, +p.lng), content: w, xAnchor: 0, yAnchor: 0, zIndex: 4, clickable: false, map: kk.map });
       });
     }
     if (kkFv.ov.length) kkFavLay();
@@ -3422,7 +3422,9 @@
       kk.mpp1 = kkMpp() / 4; // 1단계 배율 (한 단계마다 2배)
       K.event.addListener(kk.map, 'dragstart', () => { kk.follow = false; }); // 손으로 옮기면 내 위치 따라가기는 멈춤 (◎로 다시)
       // 누른 곳: 핀 + 가장 가까운 장소 카드 (🛣 로드뷰 길을 켠 동안은 그 자리 로드뷰)
-      K.event.addListener(kk.map, 'click', e => kkOpt.rvl ? rvAt(e.latLng) : rt.on ? null : kkPick(e.latLng)); // 🧭 길찾기 화면에서는 장소 카드를 띄우지 않음
+      // (1210-519) clickable: true인 표시는 그 위에서 시작한 끌기를 막아 지도가 멈춤 → 모두 false로 하고, 표시를 누른 것은 여기서 지도 누름에서 뺌
+    { const bx = kk.map.getNode ? kk.map.getNode() : kk.map.el; if (bx && !bx._pin) { bx._pin = 1; bx.addEventListener('pointerdown', e => { kk.dnPin = !!e.target.closest('.kk-nb, .kk-fv'); }, true); } }
+    K.event.addListener(kk.map, 'click', e => kk.dnPin ? null : kkOpt.rvl ? rvAt(e.latLng) : rt.on ? null : kkPick(e.latLng)); // 🧭 길찾기 화면에서는 장소 카드를 띄우지 않음
       // 도 단위가 보일 만큼(1px ≈ 250m 이상, 눈금 20km쯤) 줄이면 우리 지도로 (그보다 가까이는 카카오에서 마음껏)
       K.event.addListener(kk.map, 'zoom_changed', () => { if (kk.kr && kk.map.getLevel() < KK_KR.lv - 1) { kk.kr = null; kkKrBtn(); } if (kk.on && !kk.lock && kk.mpp1 * Math.pow(2, kk.map.getLevel() - 1) >= KK_BACK_MPP) { kkClose(); return; } kkRedoZoom(); });
       kkLayer('sky', kkOpt.sky, true); kkLayer('tf', kkOpt.tf, true); // 켜 두었던 스카이뷰·교통
@@ -4691,7 +4693,7 @@
         kk.follow = false; kkPin(pl); cSet(kkC, pl);
       });
       const wr = document.createElement('div'); wr.className = 'kk-nbw'; wr.appendChild(e); // 크기 없는 틀 = 핀 자리
-      return new K.CustomOverlay({ position: new K.LatLng(+p.y, +p.x), content: wr, xAnchor: 0, yAnchor: 0, zIndex: 5, clickable: true, map: kk.map });
+      return new K.CustomOverlay({ position: new K.LatLng(+p.y, +p.x), content: wr, xAnchor: 0, yAnchor: 0, zIndex: 5, clickable: false, map: kk.map });
     });
     // 가장 가까운 3곳이 화면 밖이면 보이게 넓힘
     kkNbLayout();

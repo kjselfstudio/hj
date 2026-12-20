@@ -22106,7 +22106,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-517'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-519'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -26298,7 +26298,7 @@ function oaPaint() {
       const pos = new K.LatLng(p.lat, p.lng); bd.extend(pos);
       const d = document.createElement('button'); d.type = 'button'; d.className = 'pm-pin' + (p.cls ? ' ' + p.cls : ''); d.textContent = p.label;
       d.addEventListener('click', ev => { ev.stopPropagation(); onTap(p); });
-      new K.CustomOverlay({ map: m, position: pos, content: d, yAnchor: 1.15, clickable: true, ...(p.z ? { zIndex: p.z } : {}) });
+      new K.CustomOverlay({ map: m, position: pos, content: d, yAnchor: 1.15, clickable: false, /* (1210-519) true면 표시 위에서 끌 때 지도가 멈춤 */ ...(p.z ? { zIndex: p.z } : {}) });
     });
     try { const me = (opt && opt.me) || rtMyPos(); if (me) { const c = document.createElement('div'); c.className = 'pm-me'; new K.CustomOverlay({ map: m, position: new K.LatLng(me.lat, me.lng), content: c, yAnchor: .5, zIndex: 3 }); } } catch {}
     if (opt && opt.me && !opt.all) {
@@ -27214,7 +27214,9 @@ function oaPaint() {
     if (!mz.m) {
       $('#mzMap').innerHTML = '';
       mz.m = new K.Map($('#mzMap'), { center: new K.LatLng(L[0] ? L[0].lat : 35.16, L[0] ? L[0].lng : 126.85), level: 6 });
-      K.event.addListener(mz.m, 'idle', mzPins);
+      const tc = { n: 0, t: 0, h: 0 }, soon = () => { clearTimeout(tc.h); if (tc.n && Date.now() - tc.t < 4000) tc.h = setTimeout(soon, 120); else mzPins(); }; // (1210-519) 손가락이 닿은 동안에는 표시를 안 바꿈 (닿은 것을 지우면 끌기가 끊김)
+      for (const k of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) $('#mzMap').addEventListener(k, e => { tc.n = e.touches.length; tc.t = Date.now(); }, { passive: true, capture: true });
+      K.event.addListener(mz.m, 'idle', soon);
     } else mz.m.relayout();
     if (mz.me) { if (!mz.mMe) mz.mMe = new K.CustomOverlay({ map: mz.m, position: new K.LatLng(mz.me.lat, mz.me.lng), content: '<div class="pm-me"></div>', yAnchor: .5, zIndex: 2 }); else mz.mMe.setPosition(new K.LatLng(mz.me.lat, mz.me.lng)); }
     if (!same || !mz.mFit) { mz.mFit = true; mzFit(L); }
@@ -27242,7 +27244,7 @@ function oaPaint() {
       const el = document.createElement('button'); el.type = 'button'; el.className = 'mz-pin' + (g.sel ? ' on' : '') + (g.l.every(y => y.st && y.st.k === 'cl') ? ' cl' : ''); el.setAttribute('aria-label', n > 1 ? `맛집 ${n}곳` : x.n);
       el.innerHTML = `<span class="pp">${pic ? mzImg(pic, true) : `<span class="no">${mzArt(x.k, 26)}</span>`}${n > 1 ? `<b>${n}</b>` : ''}</span>${lb ? `<em>${esc(x.n)}</em>` : ''}`;
       const l = g.l; el.addEventListener('click', ev => { ev.stopPropagation(); mzPinTap(l); });
-      const o = new K.CustomOverlay({ map: mz.m, position: new K.LatLng(x.lat, x.lng), content: el, yAnchor: 1, zIndex: g.sel ? 9 : 3, clickable: true }); mz.ov.set(key, o);
+      const o = new K.CustomOverlay({ map: mz.m, position: new K.LatLng(x.lat, x.lng), content: el, yAnchor: 1, zIndex: g.sel ? 9 : 3, clickable: false }); mz.ov.set(key, o); // (1210-519) 가게 표시 위에서 끌어도 지도가 움직임
     }
     for (const [k, o] of mz.ov) if (!on.has(k)) { o.setMap(null); mz.ov.delete(k); }
   }

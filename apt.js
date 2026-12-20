@@ -144,10 +144,17 @@
     box.innerHTML = `<div id="apMap"></div><div class="ap-top"><div class="ap-hd"><button type="button" class="ap-ib" data-ap="back" aria-label="뒤로">${ic('back')}</button><button type="button" class="ap-sb" data-ap="find">${ic('find', 20)}<span>광주 아파트 찾기</span></button><button type="button" class="ap-ib" data-ap="me" aria-label="내 위치">${ic('me')}</button></div><div class="ap-fv" id="apFv"></div><div class="ap-ch" id="apCh"></div><div class="ap-msg" id="apMsg" hidden></div></div><div class="ap-sh" id="apSh" hidden></div><div class="ap-fd" id="apFd" hidden></div>`;
   }
   const msg = t => { const e = $('#apMsg'); if (e) { e.hidden = !t; e.textContent = t || ''; } };
-  let pT = 0; const paintSoon = () => { if (!pT) pT = setTimeout(() => { pT = 0; if (on()) paint(); }, 60); };
+  // (1210-518) 끌거나 굴리는 동안에는 새로 그리지 않음: 손가락이 닿은 것을 지우면 끌기가 그 자리에서 멈춤
+  let tn = 0, tt = 0, sT = 0, dn = null; const touching = () => tn > 0 && Date.now() - tt < 4000, busy = () => touching() || Date.now() - sT < 350;
+  for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) box.addEventListener(t, e => { tn = e.touches.length; tt = Date.now(); }, { passive: true, capture: true });
+  box.addEventListener('scroll', () => { sT = Date.now(); }, { passive: true, capture: true });
+  box.addEventListener('pointerdown', e => { dn = { x: e.clientX, y: e.clientY, pin: !!e.target.closest('.ap-pin, .ap-dot, .ap-gu') }; }, true);
+  const tap = (el, f) => el.addEventListener('click', e => { e.stopPropagation(); if (e.detail && dn && Math.hypot(e.clientX - dn.x, e.clientY - dn.y) > 10) return; f(); }); // 가격표를 잡고 끈 것은 누름이 아님
+  let pT = 0; const paintSoon = w => { if (!pT) pT = setTimeout(() => { pT = 0; if (!on()) return; if (busy()) paintSoon(200); else paint(); }, w || 60); };
+  let pP = 0; const pinSoon = () => { if (!touching()) pins(); else if (!pP) pP = setTimeout(() => { pP = 0; pinSoon(); }, 120); };
   function paint() {
     const f = $('#apFv'), h = favRow(), x = f.scrollLeft; if (f._h !== h) { f._h = h; f.innerHTML = h; f.scrollLeft = x; } f.hidden = !h;
-    const c = $('#apCh'), y = c.scrollLeft; c.innerHTML = BD.map(b => `<button type="button" data-ap="band" data-b="${b[0]}" class="${ap.band === b[0] ? 'on' : ''}" aria-pressed="${ap.band === b[0]}">${b[1]}</button>`).join(''); c.scrollLeft = y;
+    const c = $('#apCh'), y = c.scrollLeft, ch = BD.map(b => `<button type="button" data-ap="band" data-b="${b[0]}" class="${ap.band === b[0] ? 'on' : ''}" aria-pressed="${ap.band === b[0]}">${b[1]}</button>`).join(''); if (c._h !== ch) { c._h = ch; c.innerHTML = ch; c.scrollLeft = y; }
     pins(); if (ap.sel) sheet(true);
   }
   function pins() {
@@ -155,7 +162,7 @@
     const L = ap.L.filter(c => c.la > sw.getLat() && c.la < ne.getLat() && c.ln > sw.getLng() && c.ln < ne.getLng()).map(c => ({ c, x: pick(c, ap.band) })).filter(o => o.x || o.c === ap.sel).sort((a, b) => (b.c === ap.sel) - (a.c === ap.sel) || F.has(b.c.s) - F.has(a.c.s) || b.c.nt - a.c.nt);
     const far = lv >= FAR; if (far) for (const g of gus()) {
       const k = 'gu' + g.cd; seen.add(k); if (ap.ov.has(k)) continue; const el = document.createElement('button'); el.type = 'button'; el.className = 'ap-gu'; el.innerHTML = `<b>${GN[g.cd]}</b><small>아파트 ${g.n}곳</small>`;
-      el.addEventListener('click', e => { e.stopPropagation(); ap.m.setLevel(5); ap.m.setCenter(new (K().LatLng)(g.la, g.ln)); }); ap.ov.set(k, new (K().CustomOverlay)({ map: ap.m, position: new (K().LatLng)(g.la, g.ln), content: el, yAnchor: .5, zIndex: 3, clickable: true }));
+      tap(el, () => { ap.m.setLevel(5); ap.m.setCenter(new (K().LatLng)(g.la, g.ln)); }); ap.ov.set(k, new (K().CustomOverlay)({ map: ap.m, position: new (K().LatLng)(g.la, g.ln), content: el, yAnchor: .5, zIndex: 3, clickable: false }));
     }
     const hint = '지도를 확대하면 아파트가 나와요'; if (far && !ap.sel) msg(hint); else if ($('#apMsg').textContent === hint) msg('');
     let dots = 0;
@@ -166,8 +173,8 @@
       const t = x && x.T[0], k = [c.s, hit ? 'o' : nm ? 'n' : 'p', sel, F.has(c.s), t ? t.p + '.' + t.d : ''].join('|'); seen.add(k); if (ap.ov.has(k)) continue;
       const el = document.createElement('button'); el.type = 'button'; el.setAttribute('aria-label', c.n + (t ? ' ' + wonM(t.p) : ''));
       if (hit) el.className = 'ap-dot'; else { el.className = 'ap-pin' + (sel ? ' on' : '') + (F.has(c.s) ? ' fv' : '') + (t && t.d < old ? ' old' : ''); el.innerHTML = (nm ? `<small>${F.has(c.s) ? '★ ' : ''}${esc(c.n)}</small>` : '') + `<b>${t ? t.p < 10000 ? wonM(t.p) : won(t.p) : '거래 없음'}</b>`; }
-      el.addEventListener('click', e => { e.stopPropagation(); open(c, x ? x.g : 0); });
-      ap.ov.set(k, new (K().CustomOverlay)({ map: ap.m, position: new (K().LatLng)(c.la, c.ln), content: el, yAnchor: hit ? .5 : 1.12, zIndex: sel ? 9 : F.has(c.s) ? 6 : hit ? 2 : 4, clickable: true }));
+      tap(el, () => open(c, x ? x.g : 0)); // clickable: false = 가격표 위에서 끌어도 지도가 움직임
+      ap.ov.set(k, new (K().CustomOverlay)({ map: ap.m, position: new (K().LatLng)(c.la, c.ln), content: el, yAnchor: hit ? .5 : 1.12, zIndex: sel ? 9 : F.has(c.s) ? 6 : hit ? 2 : 4, clickable: false }));
     }
     for (const [k, o] of ap.ov) if (!seen.has(k)) { o.setMap(null); ap.ov.delete(k); }
     const n = L.length && !ap.sel && !far ? near() : null; if (n) live(n.cd, 'T');
@@ -189,7 +196,7 @@
     msg('');
     if (!ap.m) {
       ap.m = new (K().Map)($('#apMap'), { center: new (K().LatLng)(35.1595, 126.8526), level: 9 }); ap.m.setMaxLevel(10);
-      K().event.addListener(ap.m, 'idle', pins); K().event.addListener(ap.m, 'click', () => { if (ap.sel) close(); });
+      K().event.addListener(ap.m, 'idle', pinSoon); K().event.addListener(ap.m, 'click', () => { if (ap.sel && !(dn && dn.pin)) close(); });
     } else ap.m.relayout();
     if (ap.sel) close(); paint(); home(); me(0); for (const cd of new Set(favs().map(f => (ap.by.get(f.s) || {}).cd).filter(Boolean))) live(cd, 'T');
   }

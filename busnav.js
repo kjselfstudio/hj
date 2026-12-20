@@ -944,7 +944,7 @@
     d.innerHTML = `<div class="bn-ai"><div class="bn-gr"><i></i></div><div class="bn-ah"><span><b>${esc(g.board.q)}</b><small>${[g.board.no, g.s.nx ? g.s.nx + ' 방면' : ''].filter(Boolean).map(esc).join(' | ')}</small></span><button type="button" data-bn="asx" aria-label="닫기">${IC.x}</button></div><div class="bn-al"><div class="sn">도착 정보 받는 중…</div></div>${RF}</div>`;
     const rf = d.querySelector('.bn-rf'); rf.hidden = false;
     U.el.appendChild(d); let y0 = null; const gr = d.querySelector('.bn-gr'), box = d.querySelector('.bn-ai'); gr.addEventListener('pointerdown', e => { y0 = e.clientY; gr.setPointerCapture(e.pointerId); }); gr.addEventListener('pointermove', e => { if (y0 != null) box.style.transform = `translateY(${Math.max(0, e.clientY - y0)}px)`; }); gr.addEventListener('pointerup', e => { if (y0 != null && e.clientY - y0 > 70) asClose(); else box.style.transform = ''; y0 = null; });
-    clearInterval(U.at); U.at = setInterval(() => { if (!U.as) return; U.ac--; if (U.ac <= 0) asLoad(); cdPaint(); }, 1000); cdPaint(); asLoad(); }
+    clearInterval(U.at); U.at = setInterval(() => { if (!U.as || document.hidden) return; /* (1210-519) 앱이 가려진 동안에는 이 창을 새로 안 받음 */ U.ac--; if (U.ac <= 0) asLoad(); cdPaint(); }, 1000); cdPaint(); asLoad(); }
   function asClose() { if (!U.as) return; clearInterval(U.at); U.as.remove(); U.as = null; U.ad = null; }
   async function asLoad() {
     const d = U.ad, k = kit(); if (!d || d.busy) return; d.busy = true; U.ac = 30; cdPaint(); if (cur() === d.g && S.ph === 'wait') arrivals(true); // 뒤의 안내 화면과 시간이 어긋나지 않게 같이 새로
