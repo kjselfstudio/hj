@@ -22120,7 +22120,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-531'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-533'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -26991,8 +26991,9 @@ function oaPaint() {
   }
   const mzGet = id => mzAll().find(x => x.id === id) || mzPopAll().find(x => x.id === id);
   // ----- (1210-528) 동네 인기 맛집: 네이버 지역 검색 '리뷰 많은 순' (네이버 클라우드 NAVER API HUB · 키는 중계 서버에만 · 하루 25,000번) -----
-  //   내 위치의 구·동 이름(카카오) + 맛집·고기·국밥·한식·중식·일식·분식 7번 × 5곳 → 같은 가게 합치고 6km 밖은 뺌 · 차례는 검색마다 1등끼리, 2등끼리 … · 동마다 하루 저장
-  const MZ_PQ = ['맛집', '고기', '국밥', '한식', '중식', '일식', '분식'];
+  //   내 위치의 구·동 이름(카카오) + 맛집·술집·고기·회·해산물·국밥·탕·한식·양식·일식·중식·분식 12번 × 5곳 → 같은 가게 합치고 6km 밖은 뺌 · 차례는 검색마다 1등끼리, 2등끼리 … · 동마다 하루 저장
+  // (1210-533) 사용자가 정한 차례 10칸 · 두 말이 든 칸(회·해산물, 국밥·탕)은 두 번 물어 1등끼리 번갈아 한 칸으로
+  const MZ_PQ = [['맛집'], ['술집'], ['고기'], ['회', '해산물'], ['국밥', '탕'], ['한식'], ['양식'], ['일식'], ['중식'], ['분식']];
   Object.assign(mz, { pop: false, ps: 'pop', pb: false, pe: '', pkey: '', pdong: '', pll: null, pp: store.get('mj.pop', {}, isObj) });
   const mzSk = () => mz.pop ? mz.ps : mz.s;
   const mzSrc = () => mz.pop ? mzPopAll() : mzAll();
@@ -27032,7 +27033,7 @@ function oaPaint() {
     try {
       const p = mz.pat || mz.me || await new Promise((ok, no) => posNow(ok, () => no(new Error('내 위치를 몰라요'))));
       if (!mz.pat && !mz.me) { mz.me = p; mz.meT = Date.now(); }
-      const fresh = e => e && isArr(e.l) && new Date(e.t).toDateString() === new Date().toDateString();
+      const fresh = e => e && isArr(e.l) && e.v === 3 && new Date(e.t).toDateString() === new Date().toDateString(); // v 3 = 1210-533 차례로 받은 것
       if (!force && mz.pkey && mz.pll && kmBetween(mz.pll.lat, mz.pll.lng, p.lat, p.lng) < 1 && fresh(mz.pp[mz.pkey])) return;
       const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/local/geo/coord2regioncode.json?x=${p.lng.toFixed(5)}&y=${p.lat.toFixed(5)}`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 8000);
       const d = r.ok && j && ((j.documents || []).find(x => x.region_type === 'H') || (j.documents || [])[0]); if (!d) throw new Error('동 이름을 찾지 못했어요');
@@ -27040,18 +27041,19 @@ function oaPaint() {
       mz.pll = { lat: p.lat, lng: p.lng };
       if (!force && fresh(mz.pp[key])) { mz.pkey = key; mz.pdong = dong; return; }
       const H = { 'X-NCP-APIGW-API-KEY-ID': 'hjk_nvid', 'X-NCP-APIGW-API-KEY': 'hjk_nvsec' };
-      const R = await Promise.all(MZ_PQ.map(q => fetchJson(`https://naverapihub.apigw.ntruss.com/search/v1/local?query=${encodeURIComponent(key + ' ' + q)}&display=5&start=1&sort=comment&format=json`, { headers: H }, 12000)
+      const R = await Promise.all(MZ_PQ.flat().map(q => fetchJson(`https://naverapihub.apigw.ntruss.com/search/v1/local?query=${encodeURIComponent(key + ' ' + q)}&display=5&start=1&sort=comment&format=json`, { headers: H }, 12000)
         .then(({ r, j }) => r.ok && j && isArr(j.items) ? j.items : null, () => null)));
       if (!R.some(Boolean)) throw new Error('네이버 검색이 안 돼요');
       const seen = new Set(), l = [];
-      for (let i = 0; i < 5; i++) for (const a of R) {
+      let qi = 0; const S = MZ_PQ.map(g => { const A = g.map(() => R[qi++] || []), o = []; for (let i = 0; i < 5; i++) for (const a of A) if (a[i]) o.push(a[i]); return o; });
+      for (let i = 0; i < 10; i++) for (const a of S) {
         const x = a && a[i]; if (!x) continue;
         const n = mzUn(x.title), lat = +x.mapy / 1e7, lng = +x.mapx / 1e7, id = 'nv' + Math.round(lat * 1e5) + '_' + Math.round(lng * 1e5);
         if (!n || !lat || !lng || seen.has(id) || seen.has(n) || kmBetween(p.lat, p.lng, lat, lng) > 6) continue;
         seen.add(id); seen.add(n);
         l.push({ id, n, a: mzUn(x.roadAddress || x.address), lat, lng, c: '음식점 > ' + mzUn(x.category).replace(/^음식점>/, '').split('>').join(' > ') });
       }
-      mz.pp[key] = { t: Date.now(), l };
+      mz.pp[key] = { t: Date.now(), v: 3, l };
       const ks = Object.keys(mz.pp).sort((a, b) => mz.pp[b].t - mz.pp[a].t); ks.slice(8).forEach(k => delete mz.pp[k]);
       store.set('mj.pop', mz.pp); mz.pkey = key; mz.pdong = dong;
     } catch (e) { mz.pe = errTxt(e); }
