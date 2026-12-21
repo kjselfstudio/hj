@@ -22120,7 +22120,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-535'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-536'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -27045,7 +27045,7 @@ function oaPaint() {
     try {
       const p = mz.pat || mz.me || await new Promise((ok, no) => posNow(ok, () => no(new Error('내 위치를 몰라요'))));
       if (!mz.pat && !mz.me) { mz.me = p; mz.meT = Date.now(); }
-      const fresh = e => e && isArr(e.l) && e.v === 4 && new Date(e.t).toDateString() === new Date().toDateString(); // v 4 = 1210-534 그 동네 가게만 고른 것
+      const fresh = e => e && isArr(e.l) && e.v === 5 && new Date(e.t).toDateString() === new Date().toDateString(); // v 5 = 1210-536 칸마다 그 동네 가게만 먼저 골라 놓고 차례
       if (!force && mz.pkey && mz.pll && kmBetween(mz.pll.lat, mz.pll.lng, p.lat, p.lng) < 1 && fresh(mz.pp[mz.pkey])) return;
       const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/local/geo/coord2regioncode.json?x=${p.lng.toFixed(5)}&y=${p.lat.toFixed(5)}`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 8000);
       const d = r.ok && j && ((j.documents || []).find(x => x.region_type === 'H') || (j.documents || [])[0]); if (!d) throw new Error('동 이름을 찾지 못했어요');
@@ -27063,12 +27063,11 @@ function oaPaint() {
       let qi = 0; const S = MZ_PQ.map(g => { const A = g.map(() => qi++), o = []; for (const off of [0, N]) for (let i = 0; i < 5; i++) for (const k of A) { const a = R[off + k]; if (a && a[i]) o.push(a[i]); } return o; });
       const mk = x => { const n = mzUn(x.title), lat = +x.mapy / 1e7, lng = +x.mapx / 1e7; return n && lat && lng && !/목욕탕|사우나|찜질|세신|스파$/.test(n) && !/^(생활|쇼핑|유통|밀키트|숙박|의료|교육|여행|문화|스포츠|부동산|자동차)/.test(mzUn(x.category).replace(/^음식점>/, '')) ? { id: 'nv' + Math.round(lat * 1e5) + '_' + Math.round(lng * 1e5), n, a: mzUn(x.roadAddress || x.address), lat, lng, c: '음식점 > ' + mzUn(x.category).replace(/^음식점>/, '').split('>').join(' > '), km: kmBetween(p.lat, p.lng, lat, lng), in: (' ' + mzUn(x.address) + ' ').includes(' ' + bd + ' ') } : null; };
       const add = o => { seen.add(o.id); seen.add(o.n); const { km, in: _, ...z } = o; l.push(z); };
-      for (let i = 0; i < 20; i++) for (const a of S) {
-        const o = a[i] && mk(a[i]); if (!o || seen.has(o.id) || seen.has(o.n)) continue;
-        if (o.in && o.km < 5 || o.km < .8) add(o); else if (o.km < 3) far.push(o);
-      }
+      // (1210-536) 칸마다 그 동네 가게만 먼저 추린 뒤 차례로 (전에는 옆 동네 가게가 걸러지면 그 칸 차례가 날아가서, 신가동은 '맛집' 1등이 다 수완동이라 분식 1등이 맨 위로 갔음)
+      const F = S.map(a => { const g = []; for (const x of a) { const o = mk(x); if (!o) continue; if (o.in && o.km < 5 || o.km < .8) g.push(o); else if (o.km < 3) far.push(o); } return g; }), at = F.map(() => 0);
+      for (let r = 0; r < 20; r++) F.forEach((g, k) => { while (at[k] < g.length && (seen.has(g[at[k]].id) || seen.has(g[at[k]].n))) at[k]++; if (at[k] < g.length) add(g[at[k]++]); });
       if (l.length < 10) for (const o of far.sort((a, b) => a.km - b.km)) { if (l.length >= 10) break; if (!seen.has(o.id) && !seen.has(o.n)) add(o); }
-      mz.pp[key] = { t: Date.now(), v: 4, l };
+      mz.pp[key] = { t: Date.now(), v: 5, l };
       const ks = Object.keys(mz.pp).sort((a, b) => mz.pp[b].t - mz.pp[a].t); ks.slice(8).forEach(k => delete mz.pp[k]);
       store.set('mj.pop', mz.pp); mz.pkey = key; mz.pdong = mz.pat ? bd : dong;
     } catch (e) { mz.pe = errTxt(e); }
