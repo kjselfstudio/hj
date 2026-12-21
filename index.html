@@ -1893,6 +1893,9 @@
   .mz .mz-ch .pv { color: #d9480f; } .mz .mz-ch .pv.on { background: #f08c00; color: #fff; } .mz-pin.pv:not(.on) .pp { border-color: #f08c00; } .mz-pin.pv:not(.on)::after { border-top-color: #f08c00; }
   .mz-rk { display: inline-block; min-width: 22px; height: 22px; margin-right: 6px; padding: 0 5px; border-radius: 7px; background: #f08c00; color: #fff; font-size: 13px; line-height: 22px; text-align: center; vertical-align: 2px; }
   .mz-pvh { margin: 14px 2px 0; } .mz-pvh b { display: block; font-size: 20px; font-weight: 900; letter-spacing: -.4px; } .mz-pvh small { display: block; margin-top: 3px; font-size: 13.5px; color: var(--muted); }
+  .mz-pvh { display: flex; align-items: flex-end; gap: 8px; } .mz-pvh > div { flex: 1; min-width: 0; } .mz-pvh > span { display: flex; flex-direction: column; gap: 6px; } .mz .mz-pvh button { height: 34px; padding: 0 12px; border-radius: 17px; background: var(--panel); color: var(--text); box-shadow: var(--sh); font-size: 13.5px; font-weight: 800; white-space: nowrap; }
+  .mz-pvf { display: flex; gap: 8px; margin: 10px 2px 0; } .mz-pvf[hidden], .mz-here[hidden] { display: none; } .mz-pvf input { flex: 1; min-width: 0; height: 46px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--panel); color: var(--text); box-shadow: var(--sh); font: inherit; font-size: 16px; } .mz .mz-pvf button { height: 46px; padding: 0 18px; border-radius: 12px; background: #f08c00; color: #fff; font-size: 15px; font-weight: 900; }
+  .mz .mz-here { position: absolute; z-index: 6; left: 50%; top: 128px; transform: translateX(-50%); height: 42px; padding: 0 18px; border-radius: 21px; background: #f08c00; color: #fff; font-size: 15px; font-weight: 900; box-shadow: 0 3px 10px rgba(0,0,0,.3); white-space: nowrap; }
   /* (1210-527) 겹친 가게 고르는 창 */
   .mz-gp { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px 14px; background: rgba(0,0,0,.28); } .mz-gp[hidden] { display: none; }
   .mz-gw { width: 100%; max-width: 440px; max-height: 70vh; display: flex; flex-direction: column; border-radius: 20px; background: #fff; color: #15181c; box-shadow: 0 10px 30px rgba(0,0,0,.3); overflow: hidden; }
@@ -4677,8 +4680,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-530" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-531" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-530" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-531" charset="utf-8" defer></script>
 </body>
 </html>

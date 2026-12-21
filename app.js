@@ -22120,7 +22120,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-530'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-531'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -26996,18 +26996,42 @@ function oaPaint() {
   Object.assign(mz, { pop: false, ps: 'pop', pb: false, pe: '', pkey: '', pdong: '', pll: null, pp: store.get('mj.pop', {}, isObj) });
   const mzSk = () => mz.pop ? mz.ps : mz.s;
   const mzSrc = () => mz.pop ? mzPopAll() : mzAll();
-  const mzPvHead = () => `<div class="mz-pvh"><b>${esc(mz.pdong || '동네')} 인기 맛집</b><small>네이버 리뷰가 많은 순서예요 · 하루에 한 번 새로 받아요</small></div>`;
+  const mzPvHead = () => `<div class="mz-pvh"><div><b>${esc(mz.pdong || '동네')} 인기 맛집</b><small>${mz.pat ? '내가 고른 동네 · ' : ''}네이버 리뷰가 많은 순서예요 · 하루에 한 번 새로 받아요</small></div><span>${mz.pat ? '<button data-mz="pme">내 위치로</button>' : ''}<button data-mz="pch">동네 바꾸기</button></span></div>`;
+  // (1210-531) 동네 바꾸기: 동 이름(카카오 주소 → 안 되면 장소 검색)으로 그 동네 인기 맛집 · 지도를 옮기면 [여기 인기 맛집 찾기] · [내 위치로] 되돌림
+  function mzPvForm() {
+    let f = $('#mzPvF'); if (f) return f;
+    f = document.createElement('div'); f.id = 'mzPvF'; f.className = 'mz-pvf'; f.hidden = true;
+    f.innerHTML = '<input id="mzPvIn" type="search" placeholder="동 이름 (예: 상무동, 수원 인계동)" enterkeyhint="search" autocomplete="off"><button type="button" data-mz="pgo">찾기</button>';
+    $('#mzHero').after(f); f.querySelector('input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); mzPvGo(); } });
+    return f;
+  }
+  async function mzPvGo() {
+    const q = $('#mzPvIn').value.trim(); if (!q) { $('#mzPvIn').focus(); return; }
+    const H = { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }; let d = null;
+    try {
+      const a = await fetchJson(`https://dapi.kakao.com/v2/local/search/address.json?query=${encodeURIComponent(q)}&size=1`, H, 8000); d = a.r.ok && a.j && (a.j.documents || [])[0];
+      if (!d) { const k = await fetchJson(`https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(q)}&size=1`, H, 8000); d = k.r.ok && k.j && (k.j.documents || [])[0]; }
+    } catch {}
+    if (!d) { vcToast(`"${q}" 동네를 찾지 못했어요`); return; }
+    $('#mzPvIn').blur(); mz.pch = false; mz.mFit = false; mzPopLoad(false, { lat: +d.y, lng: +d.x });
+  }
+  function mzHereUp() {
+    if (!mz.m) return; let b = $('#mzHere');
+    if (!b) { b = document.createElement('button'); b.id = 'mzHere'; b.type = 'button'; b.className = 'mz-here'; b.hidden = true; b.textContent = '여기 인기 맛집 찾기'; $('#mzM').appendChild(b);
+      b.addEventListener('click', ev => { ev.stopPropagation(); const c = mz.m.getCenter(); b.hidden = true; mzPopLoad(false, { lat: c.getLat(), lng: c.getLng() }); }); }
+    const c = mz.m.getCenter(); b.hidden = !(mz.v === 'map' && mz.pop && !mz.pb && mz.pll && kmBetween(mz.pll.lat, mz.pll.lng, c.getLat(), c.getLng()) > 1.2);
+  }
   function mzPopAll() {
     const e = mz.pp[mz.pkey], me = mz.me, nw = mzNow(); if (!e || !isArr(e.l)) return [];
     return e.l.map((x, i) => { const k = mzKind(x, x.c); return { ...x, i, t: 0, m: '', pop: i + 1, k, st: mzSt(mzHrOf(x.id), nw), kn: mzKn(x, x.c, k), tel: (mz.hr[x.id] || {}).tel || '', km: me ? kmBetween(me.lat, me.lng, x.lat, x.lng) : null }; });
   }
-  function mzPopToggle() { mz.pop = !mz.pop; mz.k = ''; mz.o = false; mz.mFit = false; mzGrpEnd(); mzPaint(); if (mz.pop) mzPopLoad(); }
+  function mzPopToggle() { mz.pop = !mz.pop; mz.k = ''; mz.o = false; mz.mFit = false; mz.pch = false; mzGrpEnd(); mzPaint(); if (mz.pop) mzPopLoad(false, null); }
   const mzUn = s => String(s || '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
-  async function mzPopLoad(force) {
-    if (mz.pb) return; mz.pb = true; mz.pe = ''; mzPaint();
+  async function mzPopLoad(force, at) { // at: 고른 자리 · null = 내 위치 · 없으면 지금 쓰는 곳
+    if (mz.pb) return; if (at !== undefined) mz.pat = at; mz.pb = true; mz.pe = ''; mzPaint();
     try {
-      const p = mz.me || await new Promise((ok, no) => posNow(ok, () => no(new Error('내 위치를 몰라요'))));
-      if (!mz.me) { mz.me = p; mz.meT = Date.now(); }
+      const p = mz.pat || mz.me || await new Promise((ok, no) => posNow(ok, () => no(new Error('내 위치를 몰라요'))));
+      if (!mz.pat && !mz.me) { mz.me = p; mz.meT = Date.now(); }
       const fresh = e => e && isArr(e.l) && new Date(e.t).toDateString() === new Date().toDateString();
       if (!force && mz.pkey && mz.pll && kmBetween(mz.pll.lat, mz.pll.lng, p.lat, p.lng) < 1 && fresh(mz.pp[mz.pkey])) return;
       const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/local/geo/coord2regioncode.json?x=${p.lng.toFixed(5)}&y=${p.lat.toFixed(5)}`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 8000);
@@ -27140,7 +27164,7 @@ function oaPaint() {
     // 맨 위 큰 사진: 가장 가까운 곳 (위치를 모르면 최근에 저장한 곳)
     const O = L.filter(x => mzOpenK(x.st)), H = O.length ? O : L, h = mz.pop || q || !L.length ? null : mz.me ? H.reduce((a, b) => b.km < a.km ? b : a) : H.reduce((a, b) => b.t > a.t ? b : a), hp = h && mzPics(h.id)[0];
     $('#mzHero').innerHTML = mz.pop ? mzPvHead() : h ? `<div class="mz-he${hp ? '' : ' no'}" data-mzd="${esc(h.id)}" role="button" tabindex="0">${hp ? mzImg(hp) : `<span class="mz-ha">${mzArt(h.k, 110)}</span>`}<span class="mz-tg">${mzSv(MZ_I.pin, 17)}${mz.me ? O.length ? '지금 문 연 곳 중 가장 가까워요' : '여기서 가장 가까운 맛집이에요' : O.length ? '지금 문 연 맛집이에요' : '최근에 저장한 맛집이에요'}</span><div class="mz-ht"><b>${esc(h.n)}</b>${h.st ? mzStH(h) : ''}<small>${esc(h.kn)} · ${esc(mzAd(h))}</small>${h.m ? `<small class="mz-hm">${mzSv(MZ_I.pen, 13)}${esc(h.m)}</small>` : ''}</div>${mzGo(h, 'mz-hg', 19)}</div>` : '';
-    $('#mzChips').innerHTML = A.length || mz.pop ? ch : ''; $('#mzChips').scrollLeft = cx;
+    mzPvForm().hidden = !(mz.pop && mz.pch); $('#mzChips').innerHTML = A.length || mz.pop ? ch : ''; $('#mzChips').scrollLeft = cx;
     $('#mzSort').innerHTML = A.length ? (mz.pop ? ['pop', 'near', 'name'] : ['near', 'name', 'new']).map(k => `<button data-mzs="${k}" class="${k === mzSk() ? 'on' : ''}">${MZ_S[k][0]}</button>`).join('') : '';
     $('#mzList').innerHTML = L.map(mzRow).join('') || (h ? '' : `<div class="mz-no">${mz.pop && !q ? (mz.pb ? '동네 인기 맛집 찾는 중…' : mz.pe ? '' : '인기 맛집이 없어요') : mz.busy && !A.length ? '맛집 받는 중…' : q ? `"${esc(q)}" 맛집이 없어요` : mz.o ? '지금 문 연 곳이 없어요' : mz.err ? '' : '저장한 맛집이 아직 없어요'}</div>`);
   }
@@ -27248,7 +27272,7 @@ function oaPaint() {
   }
   function mzBack() { // 자세히 → 지도나 목록 → (찾기 닫기) → 편의 목록
     if (mzGrpEnd()) return true; // (1210-527) 겹친 가게 고르는 창 먼저
-    if (mz.v === 'det') mzShow(mz.from); else if (mz.v === 'map') mzShow('list'); else if (mz.find) { mz.find = false; mz.q = ''; $('#mzIn').value = ''; mzPaint(); } else if (mz.pop) mzPopToggle(); else return false; // (1210-528) 동네 인기 → 내 맛집
+    if (mz.v === 'det') mzShow(mz.from); else if (mz.v === 'map') mzShow('list'); else if (mz.find) { mz.find = false; mz.q = ''; $('#mzIn').value = ''; mzPaint(); } else if (mz.pop && mz.pch) { mz.pch = false; mzPaint(); } else if (mz.pop) mzPopToggle(); else return false; // (1210-528) 동네 인기 → 내 맛집
     return true;
   }
   // ----- 자세히 -----
@@ -27287,11 +27311,11 @@ function oaPaint() {
       const tc = { n: 0, t: 0, h: 0 }, soon = () => { clearTimeout(tc.h); if (tc.n && Date.now() - tc.t < 4000) tc.h = setTimeout(soon, 120); else mzPins(); }; // (1210-519) 손가락이 닿은 동안에는 표시를 안 바꿈 (닿은 것을 지우면 끌기가 끊김)
       for (const k of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) $('#mzMap').addEventListener(k, e => { tc.n = e.touches.length; tc.t = Date.now(); }, { passive: true, capture: true });
       K.event.addListener(mz.m, 'idle', soon);
-      K.event.addListener(mz.m, 'click', mzGrpEnd); // (1210-527) 지도를 누르면 겹친 가게 창 닫힘
+      K.event.addListener(mz.m, 'click', mzGrpEnd); K.event.addListener(mz.m, 'idle', mzHereUp); // (1210-527) 지도를 누르면 겹친 가게 창 닫힘
     } else mz.m.relayout();
     if (mz.me) { if (!mz.mMe) mz.mMe = new K.CustomOverlay({ map: mz.m, position: new K.LatLng(mz.me.lat, mz.me.lng), content: '<div class="pm-me"></div>', yAnchor: .5, zIndex: 2 }); else mz.mMe.setPosition(new K.LatLng(mz.me.lat, mz.me.lng)); }
     if (!same || !mz.mFit) { mz.mFit = true; mzFit(L); }
-    mzPins();
+    mzPins(); mzHereUp();
   }
   function mzFit(L) { // 가까운 곳이 있으면 4km 안만, 없으면 모두 보이게
     if (!L.length) return; const K = window.kakao.maps, bd = new K.LatLngBounds(), nr = mz.me ? L.filter(x => x.km < 4) : [];
@@ -27376,6 +27400,9 @@ function oaPaint() {
     else if (d.mz === 'list') mzShow('list');
     else if (d.mz === 're') mzLoad(true);
     else if (d.mz === 'pre') mzPopLoad(true);
+    else if (d.mz === 'pch') { mz.pch = !mz.pch; mzPaint(); if (mz.pch) setTimeout(() => $('#mzPvIn').focus(), 50); }
+    else if (d.mz === 'pgo') mzPvGo();
+    else if (d.mz === 'pme') { mz.pch = false; mz.mFit = false; mzPopLoad(false, null); }
     else if (d.mz === 'nvq' && x) dtLink('https://map.naver.com/p/search/' + encodeURIComponent(x.n + ' ' + mzAd(x)));
     else if (d.mz === 'find') { mz.find = !mz.find; if (!mz.find) { mz.q = ''; $('#mzIn').value = ''; } mzPaint(); if (mz.find) $('#mzIn').focus(); }
     else if (d.mz === 'nv' && x) dtLink(`https://m.place.naver.com/place/${encodeURIComponent(x.sid)}/home`);
