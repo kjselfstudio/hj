@@ -9490,9 +9490,21 @@
   const kpW = new WeakSet(); // 정류장을 찾는 중인 버스: 이 버스가 든 길은 '예상 계산 중' (한두 곳이 늦어도 나머지 길은 안 기다림)
   const kpLt = new WeakMap(), kpLtGo = ps => { const f = kpLt.get(ps); if (f) { kpLt.delete(ps); f(); } }; // 지나는 정류장 등은 목록을 보여 준 뒤에
   // (1210-460) 카카오 길을 합친 목록 (검색 중에 다 해서 한 번에 정렬해 보여 줌 · 카드가 나중에 끼어들지 않게). kq = 카카오를 물어본 목록
+  // (1210-520) 같은 역에서 지하철끼리 갈아타는 걷기를 카드마다 같게: 역 + 타고 온 노선 + 갈아탈 노선이 같으면 가장 긴 값을 씀
+  //   ODsay는 같은 역 환승을 0~3분으로 줄 때가 많고(0분이면 걷기 구간이 아예 없음) 카카오 · 티맵은 초까지 줌 (2026-12-21 가산디지털단지 1호선 → 7호선: ODsay 카드엔 안 보이고 카카오 카드엔 4분)
+  //   카카오 · 티맵이 준 값은 기억해 두고(xw.l, 300곳) ODsay 길만 나올 때도 씀. 늘어난 분은 그 길의 시간 · 걷기에도 더함
+  const xwK = (a, b) => kpN(a.to) + '|' + kpL(a.lanes[0]) + '|' + kpL(b.lanes[0]);
+  const xwEach = (p, f) => { const S = p.steps, T = []; for (let i = 0; i < S.length; i++) { if (S[i].t !== 1) continue; let j = i + 1; while (j < S.length && S[j].t === 3) j++; if (j < S.length && j - i <= 2 && S[j].t === 1 && kpN(S[i].to) && kpN(S[i].to) === kpN(S[j].from)) T.push([S[i], S[j], j - i === 2 ? S[i + 1] : null]); } T.forEach(x => f(...x)); };
+  function xwFix(P, K) {
+    const L = store.get('xw.l', {}) || {}, M = new Map(); let ch = 0;
+    for (const p of K || []) xwEach(p, (a, b, w) => { const k = xwK(a, b); if (w && w.min > 0 && L[k] !== w.min) { delete L[k]; L[k] = w.min; ch = 1; } });
+    if (ch) store.set('xw.l', Object.fromEntries(Object.entries(L).slice(-300)));
+    for (const p of P) xwEach(p, (a, b, w) => { const k = xwK(a, b); M.set(k, Math.max(M.get(k) || 0, w ? +w.min || 0 : 0, +L[k] || 0)); });
+    for (const p of P) xwEach(p, (a, b, w) => { const m = M.get(xwK(a, b)) || 0, c = w ? +w.min || 0 : 0; if (m <= c) return; if (w) w.min = m; else p.steps.splice(p.steps.indexOf(b), 0, { ...nlWk(0), min: m, m: 0 }); p.min += m - c; p.walk = (p.walk || 0) + m - c; });
+  }
   async function kpWith(a, b, O, K, F) { /* F: 카카오 길이 오자마자 시작해 둔 정류장 채우기 (1210-477) */
     const kp = await K; if (!kp.length) return null;
-    const paths = kpMerge(O, kp); paths.forEach(p => { p.kq = 1; });
+    const paths = kpMerge(O, kp); xwFix(paths, kp); paths.forEach(p => { p.kq = 1; });
     const later = F || await kpFill(paths); /* (1210-477) 안 기다림 · (1210-479) 광주도 */ const nw = Date.now() - 60000;
     kpLt.set(paths, () => Promise.resolve(later).then(later => later && later.length ? Promise.race([Promise.allSettled(later.map(f => f())), kpWait(20000)]).then(() => { try { const g = bmGet(a, b); if (O.length || paths.some(p => p.tm) || !g || g.t > nw) bmSet(a, b, paths); /* (1210-480) 방금 이 검색으로 저장한 것이면 채운 것으로 바꿈 */ } catch {} }) : 0)); // 뒤에서 채운 것도 저장 (ODsay가 막혀 카카오 길뿐이면 저장해 둔 것을 덮지 않음)
     return paths;
@@ -9509,6 +9521,7 @@
     try { O = await odsayAsk(a, b); if (O && O.paths) for (const p of O.paths) p.steps.forEach(kpGo); } catch (e) { oe = e; }
     if (O && O.near) return O;
     const paths = (await kpWith(a, b, O ? O.paths : [], K, F).catch(() => null)) || (O && O.paths);
+    if (paths && O && paths === O.paths) xwFix(paths, []); // (1210-520) 카카오 길이 안 왔어도 기억해 둔 환승 걷기를 씀
     if (!paths || !paths.length) throw oe || new Error('대중교통 경로가 없어요');
     await busIvFill(paths);
     return { paths, noOd: !O };
@@ -21392,6 +21405,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     oshMapRet = null;
     Object.assign(osh, { id: null, w: null, map: true, hj: false, list: null, err: '', vq: back ? back.vq : null, me: null, meSt: '', msg: '' }); osh.run++; osh.meRun++;
     rtSt.pick = pick === 'from' || pick === 'to' ? pick : ''; rtTitle(); // pick: 길찾기 [수정]이면 출발지 칸
+    $('#oshSheet').classList.toggle('ontop', !!rtSt.pick); // (1210-520) [수정]: 전체 화면 길찾기(z-index 60) 뒤에 깔려 안 보이던 것 → 그 위로. 칸을 골라도 저절로 안 찾고 아래 [자동차] [대중교통] [도보]로 찾음 · 뒤로 가기면 길찾기 화면 그대로
     $('#oshQ').value = back ? back.q : '';
     $('#oshSheet').classList.remove('hjx'); $('#oshSheet').classList.add('show'); $('#oshList').scrollTop = 0; histOverlay();
     oshSearch(true);
@@ -21431,7 +21445,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (!oshShown()) return; osh.oa = false;
     if (voiceNow && voiceNow.inp === $('#oshQ')) voiceCancel();
     clearTimeout(osh.t); osh.run++; osh.meRun++;
-    $('#oshSheet').classList.remove('show'); $('#oshQ').blur();
+    $('#oshSheet').classList.remove('show', 'ontop'); $('#oshQ').blur();
     if (!fromHist) histOverlayClosed();
   }
   // 글자로 후보 찾기 (치는 동안은 0.3초 쉬었다가). 🎤로 넣은 글자 그대로면 소리가 같은 글자도 같이
@@ -22106,7 +22120,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-519'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-520'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
