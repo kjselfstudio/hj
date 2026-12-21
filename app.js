@@ -9240,7 +9240,7 @@
   //   → 둘을 빙구 점수(bScore)로 줄 세워 위 10개만. ODsay를 다 써도(하루 30번) 카카오 길은 나옴
   //   카카오는 정류장·역 이름과 선 모양만 줌 → 버스는 타는 곳·내리는 곳 근처 정류장에서 이름으로 진짜 정류장(번호·ID)과 노선 ID, 지나는 정류장 위치를 찾아 채움 (도착정보 · 노선 창 · 바로안내)
   //   지하철은 역 이름 + 다음 역(nx)으로 방향을 잡음 (시간표 · 서울 실시간). 하루 1,000번까지 무료라 하루 500번 넘으면 부르지 않음
-  const KP_DAY = 500, KP_MAX = 15; // (1210-462) 15개까지 받아 두고, 보여 주는 것은 지금 예상으로 좋은 BUS_SHOW(10)개
+  const KP_DAY = 900, KP_MAX = 20; // (1210-521) 카카오 대중교통 하루 500 → 900번 (무료 1,000번 · 폰마다 따로 셈, 사용자는 거의 안 써서 친구 폰이 거의 다 씀) · (1210-462) 받아 두는 경로 수 · 보여 주는 것은 지금 예상으로 좋은 BUS_SHOW(10)개 · (1210-521) 15 → 20 (사용자: 보여 주는 수는 10개 그대로)
   const kpDayN = () => { const o = store.get('kp.day', {}, isObj); return o.d === ymdOf(new Date()) ? +o.n || 0 : 0; };
   const kpN = n => String(n || '').replace(/\(.*?\)/g, '').replace(/[\s.·]/g, '').replace(/역$/, '');
   const kpL = n => lineName(String(n || '')).replace(/[\s.·]/g, '');
@@ -9576,8 +9576,8 @@
       throw new Error(ODSAY_ERR[code] || (/exceed|limit|quota|초과/i.test(msg) ? '오늘 대중교통 조회를 다 썼어요. 전에 찾은 경로는 계속 볼 수 있고, 새 경로는 카카오맵 버튼으로 봐 주세요' : /apikey|auth|key/i.test(msg + code) ? 'ODsay 키가 맞지 않거나 이 주소(도메인)가 등록되지 않았어요' : 'ODsay 오류: ' + (msg || code)));
     }
     if (!r.ok || !j || !j.result) throw new Error('ODsay 응답이 이상해요 (' + r.status + ')');
-    // 고를 수 있게 넉넉히 10개까지
-    const paths = (j.result.path || []).slice(0, 10).map(p => {
+    // 고를 수 있게 넉넉히 20개까지 ((1210-521) 10 → 20: 한 번 부를 때 ODsay가 더 주면 버리지 않음 · 부르는 횟수는 같음)
+    const paths = (j.result.path || []).slice(0, 20).map(p => {
       const steps = (p.subPath || []).map(s => ({
         t: s.trafficType, min: s.sectionTime || 0, m: s.distance || 0, from: s.startName || '', to: s.endName || '', n: s.stationCount || 0, way: s.way || '',
         // 타는 곳 위치 (걷는 줄의 [네이버 도보] 목적지)
@@ -20305,7 +20305,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       if (wf || moved || chg) { x.redo(); window.dispatchEvent(new CustomEvent('hjrank', { detail: ps })); } // (1210-474) 다시 받지 않고 카드에 보이는 예상으로 바로 (모두 다시 받느라 요청이 몰리고 '고르는 중'이 되던 것)
     }
   }
-  // (1210-462) 목록의 도착정보: 한꺼번에 말고 2초에 한 경로씩 1번부터 차례로 (15개면 한 바퀴 30초, 숨겨 둔 11~15위 포함)
+  // (1210-462) 목록의 도착정보: 한꺼번에 말고 2초에 한 경로씩 1번부터 차례로 (20개면 한 바퀴 40초, 숨겨 둔 11~20위 포함 · 1210-521)
   //   같은 정류장은 30초 안에 다시 안 부름(taFetch) · 처음 본 지 5분 지나면 쉼([고정]은 계속) · 받을 때마다 순서를 다시 볼지 셈(bRkAuto)
   const blRotI = new WeakMap(), BL_ROT_AGE = 90000;
   setInterval(() => {
@@ -22120,7 +22120,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-520'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-521'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
