@@ -2570,7 +2570,7 @@
   .hj-top .hj-dt, .hj-top .hj-tx { text-shadow: 0 1px 2px rgba(0,0,0,.55); }
   .hj-ic { flex: none; width: 60px; height: 60px; border-radius: 13px; background: #1f6feb; display: grid; place-items: center; font-size: 40px; font-weight: 900; line-height: 1; }
   .hj-dt { flex: none; font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
-  .hj-dt:empty { display: none; }
+  .hj-dt:empty { display: none; } .hj-dt.gone { visibility: hidden; } .hj-jvt:empty { display: none; } /* (1210-554) 0m: 숫자만 숨김 */
   /* 경로 고르기: 위 칸 오른쪽 ✏ 도착지 수정 */
   /* 🧭 네비 검색의 내 주변을 카카오 지도로 볼 때: 위 메뉴는 네비 그대로, 교통|도구 줄과 '↩ 간략 지도' 줄은 숨김 */
   body.navnear #subSeg { display: none !important; }  body.navnear .mv-kk .kk-bar { display: none !important; }
@@ -3190,6 +3190,7 @@
   @keyframes hjSgFl { to { visibility: hidden; } }
   .hj-sgs em { font-style: normal; font-size: 15px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; min-width: 18px; }
   .hj-chip.bus { background: #1f6feb; color: #fff; }
+  .hj-chip.ex { background: #0b7a3e; color: #fff; border: 2px solid #fff; } /* (1210-554) 고속도로 나갈 곳: 초록 표지판 색 */
   .hj-chip.mr { background: #fff; color: #1a1a1a; }
   .hj-poi button em.hj-kf { font-size: 10.5px; font-weight: 900; padding: 2px 5px; border-radius: 5px; background: #e8edf3; color: #333; line-height: 15px; font-style: normal; }
   .hj-poi button em.hj-kf.ev { background: #0a8f3c; color: #fff; }
@@ -4682,8 +4683,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-552" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-554" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-552" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-554" charset="utf-8" defer></script>
 </body>
 </html>
