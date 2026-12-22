@@ -489,7 +489,7 @@
     const a = a0.q ? { q: a0.q, lat: a0.lat, lng: a0.lng } : { q: '내 위치', lat: a0.lat, lng: a0.lng, me: true }; let r = null; try { r = await k.fast(a, { q: S.b.q, lat: S.b.lat, lng: S.b.lng }, R, live); } catch {}
     if (!live()) return; nfX(); if (r) { r.at = t; r.ms = ms ? R.steps.find(s => s.t !== 3).t === 2 ? '버스' : '열차' : ''; nfShow(r, a); }
   }
-  function nfX() { const n = U.nf; if (!n) return; U.nf = null; clearInterval(n.T); n.el.classList.remove('on'); setTimeout(() => { n.el.remove(); kit().histSync(); }, 180); if (S) paint(); }
+  function nfX() { const n = U.nf; if (!n || !n.el) { U.nf = null; return; } U.nf = null; clearInterval(n.T); n.el.classList.remove('on'); setTimeout(() => { n.el.remove(); kit().histSync(); }, 180); if (S) paint(); }
   function nfRow(L) { // 탈 것 이름표: 7호선 → 103번
     const k = kit(); return L.map(s => { const no = (s.lanes || [])[0] || '', t = s.t === 2 ? k.busLbl(s, no) : s.t === 1 ? k.stepName(s) : k.stepName(s) || no, c = s.t === 2 ? k.busC(s, no) : k.stepColor(s); return `<em style="background:${c};color:${k.inkOn(c)}">${esc(s.t === 2 && /\d$/.test(t) ? t + '번' : t)}</em>`; }).join('→');
   }
@@ -642,7 +642,7 @@
     const A = app(); if (lv && A && A.bnAl && (ntfOn() || A.bnN)) A.bnAl({ t, s: s || '', lv, n: ntfOn() ? 1 : 0 }); // 알림을 끄면 진동만 (앱 6.9)
   }
   function status() { // [큰 글, 작은 글] : 안내 띠 · 알림창 · 목록 카드
-    if (!S) return ['', '']; const g = cur(); if (S.fin) return ['도착했어요', S.b.q]; if (S.miss) return ['내릴 곳을 지났어요', '눌러서 다시 찾기']; if (U.nf) return [U.nf.cut ? '갈 수 있는 경로가 있어요' : `${U.nf.g}분 먼저 도착하는 경로`, '화면에서 골라 주세요']; if (S.ask) return [S.ask.off ? '다른 길로 가고 있어요' : `${noSay(S.ask.no)} 타셨나요?`, '눌러서 답하기'];
+    if (!S) return ['', '']; const g = cur(); if (S.fin) return ['도착했어요', S.b.q]; if (S.miss) return ['내릴 곳을 지났어요', '눌러서 다시 찾기']; if (U.nf && U.nf.el) return [U.nf.cut ? '갈 수 있는 경로가 있어요' : U.nf.n > 1 || !(U.nf.g > 0) ? '더 먼저 도착하는 경로가 있어요' : `${U.nf.g}분 먼저 도착하는 경로`, '화면에서 골라 주세요']; if (S.ask) return [S.ask.off ? '다른 길로 가고 있어요' : `${noSay(S.ask.no)} 타셨나요?`, '눌러서 답하기'];
     if (g.k === 'walk' && g.hz && g.hz.st !== 'o') return [`${g.to.q}까지 걷기`, huTx(g.hz).filter(Boolean).join(' · ')]; // (1210-506)
     if (g.k === 'walk') return [`${g.to.q}까지 걷기`, g.left != null && !g.far ? `${mTxt(g.left)} · ${minTxt(g.left / pace(g))}` : '도보 바로안내'];
     if (S.ph === 'wait' && coList(g).length) { const A = coAll(g).slice(0, 3); return [`${A.map(o => o.n).join(' · ')} 타기 · ${g.board.q}`, A.map(o => `${o.n} ${o.a ? coMin(o.a) : '정보 없음'}`).join(' · ')]; }
@@ -928,7 +928,7 @@
     const a = b.dataset.bn, k = kit(), g = S.legs[+b.dataset.i];
     if (a === 'bk') back(); else if (a === 'end') { const s0 = S; if (S.walk || S.fin) endAll(); else yn('안내를 끝낼까요?', { yes: '끝내기', no: '계속 안내' }).then(y => { if (y && S === s0) endAll(); }); } else if (a === 'fin') endAll();
     else if (a === 'map') { U.cl = !U.cl; mapH(true); } else if (a === 'vo') volOpen(); else if (a === 'volm') { muteSet(S.vo); volKeep(); }
-    else if (a === 'up') { U.up = !U.up; lset('bn.up', U.up ? '1' : '0'); U.follow = true; U.cK = ''; nbClear(); nbShow(); rotSync(); cam(); kit().toast(U.up ? '진행 방향이 위로' : '북쪽이 위로'); } else if (a === 'zi' || a === 'zo') { if (U.map) { U.map.setZoom(U.map.getZoom() + (a === 'zi' ? 1 : -1)); U.cK = ''; } } else if (a === 'look') { if (!U.mb) { U.look = U.look === 'map' ? 'vw' : 'map'; lset('bn.look', U.look); nbClear(); mapKill(); rotSync(); mapOn(); } } else if (a === 'nb') nbRun(b.dataset.c); else if (a === 'nbx') { if (U.nb) nbRun(U.nb.c); else { U.nf = !U.nf; lset('bn.nbf', U.nf ? '1' : null); nbShow(); } } else if (a === 'ncx') U.q('.bn-nc').hidden = true;
+    else if (a === 'up') { U.up = !U.up; lset('bn.up', U.up ? '1' : '0'); U.follow = true; U.cK = ''; nbClear(); nbShow(); rotSync(); cam(); kit().toast(U.up ? '진행 방향이 위로' : '북쪽이 위로'); } else if (a === 'zi' || a === 'zo') { if (U.map) { U.map.setZoom(U.map.getZoom() + (a === 'zi' ? 1 : -1)); U.cK = ''; } } else if (a === 'look') { if (!U.mb) { U.look = U.look === 'map' ? 'vw' : 'map'; lset('bn.look', U.look); nbClear(); mapKill(); rotSync(); mapOn(); } } else if (a === 'nb') nbRun(b.dataset.c); else if (a === 'nbx') { if (U.nb) nbRun(U.nb.c); else { U.nbF = !U.nbF; lset('bn.nbf', U.nbF ? '1' : null); nbShow(); } /* (1210-545) 주변 찾기 접힘은 U.nbF: U.nf(더 빠른 길 알림)와 이름이 겹쳐 'undefined분 먼저 도착하는 경로'가 뜨던 것 */ } else if (a === 'ncx') U.q('.bn-nc').hidden = true;
     else if (a === 'loc') { U.follow = true; U.fk = U.cK = ''; nbClear(); nbShow(); cam(); } else if (a === 'on') board(); else if (a === 'nob') unboard(true); else if (a === 'offb') alight(); else if (a === 'arr') arrive(); else if (a === 'refind') refind(); else if (a === 'here2') reHere(); else if (a === 'odgo') odGo(); else if (a === 'asky') askDo(true); else if (a === 'askn') askDo(false);
     else if (a === 'here') { const c = cur(); c.from = null; loadWalk(c); paint(); }
     else if (a === 'op') { const q = b.dataset.k; if (S.op.has(q)) S.op.delete(q); else S.op.add(q); paint(); }
@@ -1143,7 +1143,7 @@
   // ---------- 주변 찾기 (걷는 중 · 기다리는 중): 지도 위 칩 → 가까운 곳을 지도에, 누르면 이름·거리·주소 ----------
   const NB = [['CS2', '편의점'], ['WC', '화장실'], ['CE7', '카페'], ['FD6', '음식점'], ['PM9', '약국'], ['BK9', '은행'], ['HP8', '병원']];
   const NBI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>';
-  function nbShow() { const el = U.q('.bn-nb'); if (!el) return; const ok = S && !S.fin && S.ph !== 'on', x = U.q('.bn-nx'); if (U.nf == null) U.nf = ls('bn.nbf', '0') === '1'; el.hidden = !ok || U.nf; x.hidden = !ok; x.classList.toggle('f', U.nf); set(x, U.nf ? NBI + '주변 찾기' : IC.x); x.setAttribute('aria-label', U.nf ? '주변 찾기 펼치기' : U.nb ? '찾은 곳 지우기' : '주변 찾기 접기'); if (!ok && U.nb) nbClear(); U.q('.bn-map').classList.toggle('nb', !!U.nb); el.querySelectorAll('button').forEach(b => b.classList.toggle('on', !!(U.nb && U.nb.c === b.dataset.c))); }
+  function nbShow() { const el = U.q('.bn-nb'); if (!el) return; const ok = S && !S.fin && S.ph !== 'on', x = U.q('.bn-nx'); if (U.nbF == null) U.nbF = ls('bn.nbf', '0') === '1'; el.hidden = !ok || U.nbF; x.hidden = !ok; x.classList.toggle('f', U.nbF); set(x, U.nbF ? NBI + '주변 찾기' : IC.x); x.setAttribute('aria-label', U.nbF ? '주변 찾기 펼치기' : U.nb ? '찾은 곳 지우기' : '주변 찾기 접기'); if (!ok && U.nb) nbClear(); U.q('.bn-map').classList.toggle('nb', !!U.nb); el.querySelectorAll('button').forEach(b => b.classList.toggle('on', !!(U.nb && U.nb.c === b.dataset.c))); }
   function nbClear() { if (U.nb) U.nb.mk.forEach(o => o.remove()); U.nb = null; const c = U.q('.bn-nc'); if (c) c.hidden = true; }
   async function nbRun(c) {
     if (U.nb && U.nb.c === c) { nbClear(); nbShow(); U.follow = true; U.fk = U.cK = ''; cam(); return; } const nm1 = NB.find(x => x[0] === c)[1], p = S.pos; nbClear();
