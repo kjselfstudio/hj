@@ -241,7 +241,7 @@
   function trainTk(g) {
     if (g.t !== 1 || !kit().taOk(g.s)) return false; const now = Date.now(), pv = S.legs[S.i - 1];
     const need = !pv ? 20000 : pv.xf ? Math.max(45000, (pv.min || 0) * 42000) : pv.k === 'ride' ? 45000 : 90000; // 승강장까지 걷는 시간: 그전에 떠나는 열차는 못 탐
-    const at = Math.max(g.wt + need, g.skip), a = (kit().subPick && kit().subPick(g.s, at)) || shows(g).find(x => x.k !== 'est' && x.t >= at); // (1210-499) 내릴 역에 먼저 닿는 열차
+    const at = Math.max(g.wt + need, g.skip), a = (kit().subPick && kit().subPick(g.s, at)) || shows(g).find(x => x.k !== 'est' && x.t - (g.t === 2 && kit().taEarly ? kit().taEarly(x) : 0) >= at); // (1210-499) 내릴 역에 먼저 닿는 열차
     if (a && (!g.nt || now < g.nt - 120000 || (g.ntk === 'tt' && a.k === 'real' && now < g.nt) || Math.abs(a.t - g.nt) < 90000)) { g.nt = a.t; g.ntk = a.k; }
     if (!g.nt || now < g.nt + 40000) return false;
     const d = S.pos ? dist(S.pos, { lat: g.board.slat, lng: g.board.slng }) : 0;
