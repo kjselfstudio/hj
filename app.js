@@ -19436,6 +19436,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
             const lf = me - i, t = Math.max(tPrev + 60000, now + Math.round(lf * rate) * 60000);
             tPrev = t; arr.push({ t, k: 'pos', left: lf, bid: String(y.BUS_ID), W: W(i) });
           });
+          // (1210-548) 광주 BIS는 회차 정류장에 서 있는 차를 빼고 그 뒤 차를 첫 차로 줌 (2026-12-22 16번 화훼단지 2155: 두 정류장 앞 매월동(동) 회차에 2264가 있는데 11정류장 전 2238만 '30분')
+          //   → 첫 차와 타는 곳 사이에 있는 차도 넣음 (정류장마다 1.5분 · 회차에서 쉬는 차일 수 있어 2분 더함, '약')
+          if (i0 >= 0 && me > i0 + 1) { const M = B.map(y => ({ y, i: ix(+y.SEQ) })).filter(o => o.i > i0 && o.i < me && String(o.y.BUS_ID) !== String(x.BUS_ID)); if (M.length) { M.forEach(({ y, i }) => arr.push({ t: now + (Math.round((me - i) * 1.5) + 2) * 60000, k: 'pos', left: me - i, bid: String(y.BUS_ID), W: W(i) })); arr.sort((a, b) => a.t - b.t); } }
         }
       } catch {}
       return { lid, no: String(x.SHORT_LINE_NAME || x.LINE_NAME || ''), tp: GJ_TP[x.LINE_KIND] || '', dest: String(x.DIR_END || ''), arr };
@@ -22336,7 +22339,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-547'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-548'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
