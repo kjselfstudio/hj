@@ -21776,11 +21776,11 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
       return `<div class="osh-h">${esc([ordWhenD(o), R.map(r => oshDong(r[3])).join(' → ')].join(' · '))}</div>` + rows(R);
     }).join('');
     for (const x of oaHist(oa.d)) {
-      const o = oaRead(x); if ((o.t || +x.rcv || 0) < +d0) continue;
+      const o = oaRead(x); if (o.sup || (o.t || +x.rcv || 0) < +d0) continue; // (1210-546) 배정된 오더가 뒤에 온 확인요청은 뺌
       const R = [['from', '출발', o.fr], ['to', '도착', o.to]].map(([w, l, s]) => [w, l, oaPure(s)]).filter(r => r[2]); if (!R.length) continue;
       if (R.length === 2 && L.some(y => y.from.q && y.to.q && (!y.date || !o.t || y.date === ymdDash(new Date(o.t))) && oshKey(y.from.addr || y.from.q) === oshKey(o.fr) && oshKey(y.to.addr || y.to.q) === oshKey(o.to))) continue; // 위 [오더]에 이미 있음
       n++;
-      h += `<div class="osh-h">${esc([o.dt, o.fr && o.to ? `${oaShort(o.fr)} → ${oaShort(o.to)}` : x.title || '', o.am ? o.am + '원' : ''].filter(Boolean).join(' · '))}</div>`
+      h += `<div class="osh-h">${esc([o.dt, o.fr && o.to ? `${oaShort(o.fr)} → ${oaShort(o.to)}` : oaTi(x, o), o.am ? o.am + '원' : ''].filter(Boolean).join(' · '))}</div>`
         + rows(R);
     }
     const no = t => `<div class="osh-none">${t}</div>`;
@@ -22335,7 +22335,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-545'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-546'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -25491,8 +25491,11 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // (1210-382) 새 오더(받은 지 6시간 안 + 글에 적힌 시각이 안 지남)는 모두 위쪽 큰 칸 + 축포 · 나머지는 지난 오더(적힌 시각이 지났으면 연하게)
   //   글 모양: 'MM-DD HH:MM (123,000원)' / '출발: …' / '도착: …' → 금액('원' 없이)과 광주가 아닌 쪽 지역을 크게. 못 읽으면 받은 글 그대로
   const OA_NEW = 6 * 3600e3;
+  // (1210-546) 오더확인요청(PC 매크로가 배정을 끄고 확인을 청함): 제목 '오더확인요청' · 글 첫 줄 = 업체명 → o.co, o.cf
+  //   배정된 오더(제목 = 업체명)가 같은 날짜·출발·도착으로 뒤에 오면 그 확인요청은 끝난 것(o.sup) → 지난 오더로
+  const OA_CF = /오더\s*확인\s*요청/, oaTi = (x, o) => (x.title || '알림') + (o && o.co ? ' · ' + o.co : '');
   function oaRead(x) {
-    const o = { t: 0, dt: '', am: '', fr: '', to: '', rest: [] }, rcv = +x.rcv || Date.now();
+    const o = { t: 0, dt: '', am: '', fr: '', to: '', rest: [], co: '', cf: OA_CF.test(String(x.title || '')) }, rcv = +x.rcv || Date.now();
     for (const l0 of String(x.body || '').split(/\r?\n/)) {
       let l = l0.trim(), m; if (!l) continue;
       if (!o.dt && (m = l.match(/^(\d{1,2})[-.\/](\d{1,2})\s+(\d{1,2}):(\d{2})(?!\d)/)) && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= 31 && +m[3] < 24 && +m[4] < 60) {
@@ -25503,9 +25506,12 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
         if (l) o.rest.push(l);
       } else if (!o.fr && (m = l.match(/^출발지?\s*[:：]\s*(.+)$/))) o.fr = m[1];
       else if (!o.to && (m = l.match(/^도착지?\s*[:：]\s*(.+)$/))) o.to = m[1];
+      else if (!o.dt && !o.co && !o.fr && !o.to && !o.rest.length) o.co = l; // 날짜 줄 앞의 첫 줄 = 업체명
       else o.rest.push(l);
     }
+    if (o.co && !o.dt) { o.rest.unshift(o.co); o.co = ''; }
     o.ok = !!(o.dt && o.fr && o.to);
+    if (o.cf && o.ok) { const z = s => String(s || '').replace(/\s/g, ''); o.sup = oaHist(oa.d).some(y => y !== x && (+y.rcv || 0) > rcv && !OA_CF.test(String(y.title || '')) && (q => q.ok && z(q.dt) === z(o.dt) && z(q.fr) === z(o.fr) && z(q.to) === z(o.to))(oaRead(y))); }
     return o;
   }
   // ---------- (1210-425) 전체 주소로 온 오더: 목록에는 짧게 '서울 강남' · '광주 서구' · 누르면 새 창에 전체 주소 ----------
@@ -25545,7 +25551,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   function oaDetail(k) { // 오더를 누르면: 전체 주소가 보이는 새 창. 닫기 = ✕ · 바깥 · 뒤로 가기
     const x = oaHist(oa.d).find(q => String(q.k) === k); if (!x) return; const o = oaRead(x), w = document.createElement('div'), A = [['from', '출발', o.fr], ['to', '도착', o.to]].filter(a => a[2]);
     w.className = 'ask-bg';
-    w.innerHTML = `<div class="ask-card oa-dt" role="dialog" aria-modal="true"><div class="oa-dh"><b>${esc(x.title || '오더')}</b><button type="button" data-x aria-label="닫기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`
+    w.innerHTML = `<div class="ask-card oa-dt" role="dialog" aria-modal="true"><div class="oa-dh"><b>${esc(oaTi(x, o))}</b><button type="button" data-x aria-label="닫기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`
       + (A.length ? `${o.dt || o.am ? `<div class="oa-dd">${o.dt ? `<b>${esc(o.dt)}</b>` : ''}${o.am ? `<span>${esc(o.am)}원</span>` : ''}</div>` : ''}${A.map(([c, l, s], i) => `<div class="oa-da"><i class="${c}">${l}</i><p>${esc(s)}</p><button type="button" data-cp="${i}">복사</button></div>`).join('')}${o.rest.length ? `<div class="oa-dr">${o.rest.map(esc).join('<br>')}</div>` : ''}` : `<div class="oa-dr">${esc(x.body || '')}</div>`)
       + `<div class="oa-df"><span>받은 때 ${oaWhen(+x.rcv || 0)}</span><em></em></div></div>`;
     let off = false, mt = 0; const key = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } }, close = () => { if (off) return; off = true; w.classList.remove('on'); document.removeEventListener('keydown', key, true); setTimeout(() => { w.remove(); histSync(); }, 180); };
@@ -25556,7 +25562,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     });
     document.addEventListener('keydown', key, true); document.body.appendChild(w); requestAnimationFrame(() => w.classList.add('on')); histSync();
   }
-  const oaPast = (o, now) => !!o.t && now > o.t, oaNew = (x, o, now) => now - (+x.rcv || 0) < OA_NEW && !oaPast(o, now);
+  const oaPast = (o, now) => !!o.sup || !!o.t && now > o.t, oaNew = (x, o, now) => now - (+x.rcv || 0) < OA_NEW && !oaPast(o, now);
   const oaHist = d => (d && Array.isArray(d.hist) ? d.hist : []).filter(x => x && x.k != null).slice().sort((a, b) => (+b.rcv || 0) - (+a.rcv || 0)); // 최신이 맨 위
   const oaSig = now => oaHist(oa.d).map(x => { const o = oaRead(x); return x.k + (oaNew(x, o, now) ? 'n' : oaPast(o, now) ? 'p' : '-'); }).join();
   function oaAge() { // '1시간 전' · '오전 11:00'
@@ -25583,10 +25589,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     // 사용자는 늘 광주에서 떠나거나 광주로 옴 → 광주가 아닌 쪽을 크게 (둘 다 다른 곳이거나 둘 다 광주면 둘 다). '경기 광주시'는 광주가 아님
     o = { ...o, fr: oaShort(o.fr), to: oaShort(o.to) }; // (1210-425) 전체 주소는 짧게
     const gj = [o.fr, o.to].map(s => /^광주(\s|$)/.test(s)), big = i => !gj[i] || gj[0] === gj[1], pl = (i, s) => big(i) ? `<span class="fr">${esc(s)}</span>` : esc(s);
-    if (top) return `<div class="oa-top" data-k="${esc(x.k)}" data-p="${p}"><canvas></canvas><div class="oa-tr"><h3>${esc(x.title || '알림')}</h3><span class="oa-nw">새 오더</span></div><div class="oa-tw"><p${o.ok ? '' : ' class="raw"'}>${o.ok ? `${esc(o.dt)}${am}<br>출발${big(0) ? `<span class="fr">${esc(o.fr)}</span>` : ` ${esc(o.fr)}`}<br>도착${big(1) ? `<span class="fr">${esc(o.to)}</span>` : ` ${esc(o.to)}`}${more}` : esc(x.body || '')}</p><div class="oa-wh" data-t="${+x.rcv || 0}"><b></b><span></span></div></div>${tg.length ? `<div class="oa-im">${tg.join('')}</div>` : ''}</div>`;
+    if (top) return `<div class="oa-top" data-k="${esc(x.k)}" data-p="${p}" data-cf="${o.cf ? 1 : 0}"><canvas></canvas><div class="oa-tr"><h3>${esc(oaTi(x, o))}</h3><span class="oa-nw">${o.cf ? '확인 요청' : '새 오더'}</span></div><div class="oa-tw"><p${o.ok ? '' : ' class="raw"'}>${o.ok ? `${esc(o.dt)}${am}<br>출발${big(0) ? `<span class="fr">${esc(o.fr)}</span>` : ` ${esc(o.fr)}`}<br>도착${big(1) ? `<span class="fr">${esc(o.to)}</span>` : ` ${esc(o.to)}`}${more}` : esc(x.body || '')}</p><div class="oa-wh" data-t="${+x.rcv || 0}"><b></b><span></span></div></div>${tg.length ? `<div class="oa-im">${tg.join('')}</div>` : ''}</div>`;
     if (!o.ok) tg.unshift(`<span>${oaWhen(x.rcv)}</span>`);
     const pk = oa.sel ? ` pick${oa.sel.has(String(x.k)) ? ' on' : ''}` : '';
-    return `<div class="oa-it${x.k === oa.hi ? ' hi' : ''}${oaPast(o, now) ? ' old' : ''}${pk}" data-k="${esc(x.k)}" style="--c:${OA_C[p - 1]}"><div class="oa-ih"><b>${esc(x.title || '알림')}</b></div>${o.ok ? `<div class="oa-ib ok">${esc(o.dt)}${am}<br>${pl(0, o.fr)} → ${pl(1, o.to)}${more}</div>` : x.body ? `<div class="oa-ib">${esc(x.body)}</div>` : ''}${tg.length ? `<div class="oa-im">${tg.join('')}</div>` : ''}</div>`;
+    return `<div class="oa-it${x.k === oa.hi ? ' hi' : ''}${oaPast(o, now) ? ' old' : ''}${pk}" data-k="${esc(x.k)}" style="--c:${OA_C[p - 1]}"><div class="oa-ih"><b>${esc(oaTi(x, o))}</b></div>${o.ok ? `<div class="oa-ib ok">${esc(o.dt)}${am}<br>${pl(0, o.fr)} → ${pl(1, o.to)}${more}</div>` : x.body ? `<div class="oa-ib">${esc(x.body)}</div>` : ''}${tg.length ? `<div class="oa-im">${tg.join('')}</div>` : ''}</div>`;
   }
   // (1210-382) 축포: 새 오더 칸 안에서만, 글자 뒤로 (글자 자리를 지날 땐 흐리게). 들어가면 칸마다 한 번 크게 → 그 뒤로 약 2초마다 작게 계속
   //   화면에 보이는 칸만 그림 (IntersectionObserver) · 터질 것이 없는 사이에는 그리기도 쉼 · 휴대폰이 뜨거우면 드물게
@@ -25647,7 +25653,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   function oaCfMount() { // 새 오더 칸을 다시 그릴 때마다 (들어갈 때 · 보는 중 새 오더가 왔을 때)
     const C = oaCf; cancelAnimationFrame(C.raf); clearTimeout(C.wake); if (C.io) C.io.disconnect();
     Object.assign(C, { raf: 0, last: 0, T: 0, nx: 0, tn: 0, Q: [], io: null });
-    C.K = [...$$('#oaTop .oa-top')].map(el => { const cv = el.querySelector('canvas'); return { el, cv, x: cv.getContext('2d'), P: [], Z: [], W: 0, H: 0, D: 1, vis: false, seen: false }; });
+    C.K = [...$$('#oaTop .oa-top:not([data-cf="1"])')].map(el => { /* (1210-546) 오더확인요청 칸은 축포 없음 */ const cv = el.querySelector('canvas'); return { el, cv, x: cv.getContext('2d'), P: [], Z: [], W: 0, H: 0, D: 1, vis: false, seen: false }; });
     if (!C.K.length || !window.IntersectionObserver) return;
     C.io = new IntersectionObserver(es => {
       let j = 0;
