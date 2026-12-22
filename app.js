@@ -18150,6 +18150,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     // (1210-496) ODsay의 경기(2…) · 인천(16… · 36…) 번호도 같은 번호라 바로. 전에는 번호판 숫자가 다르면 이름으로 골라 다른 곳의 같은 이름 정류장을 잡기도 했음 (인천 완정사거리 168000561 → 300m 옆 368001615)
     if (!ask && /^2\d{8}$/.test(s.sid || '')) return { c: 0, n: 'GGB' + s.sid };
     if (/^[13]6\d{7}$/.test(s.sid || '')) return { c: 23, n: 'ICB3' + s.sid.slice(1) };
+    // (1210-552) 카카오 길은 인천 정류장을 TAGO 번호(ICB3…)로 받음 → 그대로 인천 버스정보로. 전에는 TAGO에 근처 정류장을 다시 묻다가 못 찾으면 '정류장 없음' (2026-12-22 폰 수원역 → 인천터미널 남동인더스파크역 165000073 103 · 35)
+    if (/^ICB36\d{7}$/.test(s.sid || '')) return { c: 23, n: s.sid };
     const k = `${s.sid}|${s.ars}|${s.x},${s.y}`, m = store.get('ta.node', {}, v => v && typeof v === 'object');
     if (m[k] && m[k].c && m[k].n) return m[k];
     if (+s.y > 37.25 && +s.y < 37.8 && +s.x > 126.3 && +s.x < 126.8) try { // 인천 안: 경기 버스정보 근처 정류장에서 정류장 번호(없으면 이름 · 60m 안)로
@@ -22455,7 +22457,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-551'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-552'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
