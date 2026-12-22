@@ -19496,6 +19496,14 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // (1210-554) 기점에서 15정류장 안인 타는 곳: 종점에서 쉬는 차는 버스 위치 · 도착정보에 안 나옴 → 운행시간표 기점출발 칸으로 다음 차 (글자 '기점 19:18 출발')
   //   2026-12-22 광주 26번 19대: 기점을 시간표보다 1.2~2.5분 늦게 떠남 · 화훼단지(두 정류장 뒤)는 떠나고 2분 남짓 → 기점 칸 + 2분 + 정류장마다 1.1분 (카카오맵은 칸 + 3분)
   //   도착 목록에 이미 있는 차(떠났거나 기점에 서 있는 차)와 배차 반 안으로 겹치거나 그보다 이른 칸은 뺌 · 모두 3대까지 · 90분 안
+  // (1210-554) 회차에서 쉬는 차는 버스 위치에 안 나옴 (닿고 4분쯤 뒤 사라졌다가 떠나기 1분 전 다시 보임) → 지금부터 30분 안 회차 시간표 칸 가운데 보이는 차가 안 맡은 칸 = 쉬는 차가 떠날 칸
+  //   2026-12-22 16번 회차 칸 15개(14:49~19:16)에 모두 차가 떠났음 · 19:30 화훼단지: 2439가 19:22 회차에 닿아 숨어 있었는데 앱은 11정류장 전 차(약 30분)만 보여 줌 → 19:35 칸 + 2분 + 2정류장 = 19:40 (카카오맵 19:39)
+  //   S 회차 칸 · H 보이는 차가 맡은 칸 + 2분 · jl 회차를 막 떠난 차가 맡은 칸 · run 회차에서 타는 곳까지 분
+  function gjHid(lid, no, S, H, jl, m, run, now) {
+    if (!S) return []; const hv = [...H.values()].map(h => h[0] - GJ_LAG), f0 = hv.length ? Math.min(...hv) : Infinity;
+    return S.filter(y => y >= m - GJ_LAG - 0.5 && y <= m + 30 && y < f0 - 0.5 && (jl == null || y > jl + 0.5)).slice(0, 3)
+      .map(y => ({ t: now + Math.round(Math.max(0, y + GJ_LAG - m) + run) * 60000, k: 'pos', ch: 1, left: 0, no, rid: lid, cg: `회차에서 쉬는 차 · ${taHm(now + (y - m) * 60000)} 출발` }));
+  }
   function gjOrg(lid, no, me, A, now) {
     const T = GJ_TT && GJ_TT[lid], E = T && T.D[ivDay()], S = E && E[0] && E[0].length ? E[0] : null; if (!S || !(me >= 1) || me > 15) return A;
     const d0 = new Date(now), m = d0.getHours() * 60 + d0.getMinutes() + d0.getSeconds() / 60, last = A.reduce((x, a) => Math.max(x, a.t || 0), 0), out = [];
@@ -19522,7 +19530,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       if (a.qi == null || a.qi > tr || !Q.some(o => o.b === a.bid)) return true; const h = H.get(a.bid), w = h ? h[0] - m : 1e9; if (w > 90) return a.k === 'real';
       const g = Math.max(w, (tr - a.qi) * rate), t = now + Math.round(g + run) * 60000; a.t = a.k === 'real' ? Math.max(a.t, t) : t;
       a.hf = t; a.hd = now + g * 60000; a.hw = a.qi === tr; a.he = h[1] < h[0] ? now + Math.max(0, h[1] - m) * 60000 : 0; a.ts = h[1] < h[0] ? now + Math.round(Math.max(0, h[1] - m) + run) * 60000 : 0; return true; // (1210-554) ts: 회차에 닿자마자 다음 시간표 칸에 떠나면 타는 곳에 닿는 때 (카카오맵 '시간표'와 같은 셈) → 빙구 셈과 다르면 둘 다 보여 줌 // hf: 네이버로 다시 재도 이보다 이르지 않게 · hd: 회차를 떠나는 때 · hw: 지금 회차에 서 있음 (버스 창 · 카드에 '회차대기') · he: 늦게 와서 바로 떠나면
-    }).sort((a, b) => a.t - b.t);
+    }).concat(gjHid(lid, no, S1, H, jl, m, run, now)).sort((a, b) => a.t - b.t);
   }
   // (1210-549) 뒤차 이어 묻기 (2026-12-22 사용자 생각): 앞차가 지금 있는 정류장(X)에 그 노선 도착정보를 물으면 앞차 바로 뒤 차가 X까지 몇 분인지 나옴 → 앞차 시간 + 그 분 = 뒤차가 타는 곳에 닿는 때
   //   광주 16번 2265 화훼단지 → 신가중 33정류장: 세 번 이어 더한 62분 = 실제 62분 (구간마다 1~2분 안 · 카카오 차 시간 + 정류장마다 24초는 60분)
