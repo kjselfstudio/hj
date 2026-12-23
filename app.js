@@ -11085,7 +11085,7 @@
   hj.vShort = store.str('hj.vdet', 'full') === 'short';
   // 🔀 빠른 길 바꾸기 (2026-12-09): off 끔 · ask 물어보기 · auto 자동 · cheap 요금 안 늘면 자동 (예전 값 '1' 물어보기 · '0' 끔)
   hj.trf = store.str('hj.trf', '1') !== '0'; // (1210-300) 교통상황 켬(기본)·끔
-  hj.fps = (v => (['auto', '30', '20', 'max'].includes(v) ? v : 'auto'))(store.str('hj.fps', 'auto')); // (1210-301) 지도 프레임: 자동(기본) · 30 · 20 · 제한 없음
+  hj.fps = (v => (v === '60' || v === 'max' ? '60' : v === '20' ? '20' : '30'))(store.str('hj.fps', '30')); // (1210-301) 지도 프레임 · (1210-571) 30(기본) · 60 · 20 (전에 고른 '제한 없음'은 60, 자동은 30)
   hj.fastMode = (v => v === '0' ? 'off' : /^(off|ask|auto|cheap)$/.test(v) ? v : 'ask')(store.str('hj.fast', 'ask'));
   // 🧭 기본 엔진 (2026-12-09): 안내 중 다시 찾기 · 빠른 길 비교 기준 시간 · 경유지 경로를 맡는 회사 (처음 값 카카오)
   hj.rtEng = (v => /^(kakao|naver|tmap)$/.test(v) ? v : 'kakao')(store.str('hj.eng', 'kakao')); // (hj.eng는 지도 엔진 kk·ml)
@@ -13867,7 +13867,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // (1210-564) 지나온 경로선 지우기: 그려진 차 자리에서 HJ_TR_BACK m 뒤까지만 남기고 그 앞만 그림 · HJ_TR_STEP m 갈 때마다 선을 줄임 (카카오내비처럼)
   //   2026-12-23 사용자: 유턴해서 오는데 지나온 경로가 그대로 보여 헷갈림 (전에는 달리는 내내 출발점부터 목적지까지 다 그림)
   //   카카오 지도 · 스카이뷰는 선을 새로 만들지 않고 모양만 바꿈(setPath) · 오픈지도는 선 자료만 다시 넣음. 경로를 고를 때는 다 그림
-  const HJ_TR_BACK = 20, HJ_TR_STEP = 40;
+  //   (1210-571) 사용자: 차 바로 뒤에서 20~60m로 잘려 꼬리가 "혀 낼름거리듯" 보임 → 500m 남기고 200m마다 (잘리는 곳이 화면 밖)
+  const HJ_TR_BACK = 500, HJ_TR_STEP = 200;
   const hjTrCut = r => r && r === hj.r && !hj.picking && hj.tc && hj.tc.r === r ? hj.tc.s : 0;
   function hjTrail(s) {
     const r = hj.r; if (!r || hj.picking || s == null || !isFinite(s)) return;
@@ -14081,15 +14082,13 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     hj.ani = { r: onR ? r : null, s0, s1, p0: { lat: d.lat, lng: d.lng }, p1: { lat: p.lat, lng: p.lng }, hd1: p.hd || 0, t0: now, dur: force || hj.dr ? (hj.dr ? 1000 : 0) : gap, v: onR ? Math.max(0, vv) : 0 };
   }
   // (1210-301) 지도 프레임 제한: 안내·안전운전 중 지도는 화면이 바뀔 때마다(1초에 60번 이상) 다시 그림 → 덜 그리면 발열·배터리가 줆
-  //   hj.fps 'auto'(기본): 달릴 땐 1초 60번까지 · 휴대폰이 따뜻하면 1초에 30번 · 뜨거우면 20번 (발열 단계는 앱 3.2가 알려 줌: __hjApp.therm)
-  //          '30' · '20': 늘 그만큼만 · 'max': 제한 없음 (1210-300까지와 같음)
-  //   'max'가 아니면 3초 넘게 서 있을 때는 1초에 10번만 (신호 대기 · 주차 중)
-  //   돌려주는 값: 1초에 그릴 횟수 (0 = 제한 없음)
+  //   (1210-571) hj.fps '30'(기본) · '60' · '20': 달릴 때 1초에 그만큼까지 (사용자: 배터리가 다른 네비보다 많이 닳음 → 기본 30)
+  //   휴대폰이 따뜻하면 30번 · 뜨거우면 20번까지로 더 줄임 (발열 단계는 앱 3.2가 알려 줌: __hjApp.therm)
+  //   3초 넘게 서 있을 때는 1초에 10번만 (신호 대기 · 주차 중)
+  //   돌려주는 값: 1초에 그릴 횟수
   function hjFpsCap(now) {
-    const m = hj.fps;
-    if (m === 'max') return 0;
-    let cap = m === '30' ? 30 : m === '20' ? 20 : 0;
-    if (!cap) { const th = window.__hjApp && typeof window.__hjApp.therm === 'number' ? window.__hjApp.therm : 0; cap = th >= 3 ? 20 : th >= 2 ? 30 : 60; } // (1210-385) 자동은 1초 60번쯤까지
+    const th = window.__hjApp && typeof window.__hjApp.therm === 'number' ? window.__hjApp.therm : 0;
+    let cap = hj.fps === '60' ? 60 : hj.fps === '20' ? 20 : 30; if (th >= 3) cap = Math.min(cap, 20); else if (th >= 2) cap = Math.min(cap, 30);
     let v = null; try { v = hjNowV(); } catch {}
     const slow = hj.still || (v != null && v < 1);
     if (!slow || hj.zoA || hj.zg && hj.zgW != null && Math.abs(hj.zg.x - hj.zgW) > 0.01) hj.fStop = 0; /* (1210-385) 서면서 배율이 천천히 바뀌는 동안도 */ else if (!hj.fStop) hj.fStop = now; // ＋/－로 배율을 바꾸는 0.3초는 서 있어도 다 그림
@@ -14152,7 +14151,15 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       //   rfG: 화면이 부르는 간격(ms). 줄 때는 빨리 · 늘 때는 천천히 따라감 (밀려서 빠진 화면을 느린 화면으로 잘못 보지 않게)
       if (hj.rfT && ts > hj.rfT && ts - hj.rfT < 60) { const g = hj.rfG || 16.7, d = ts - hj.rfT; hj.rfG = g + (d - g) * (d < g ? 0.2 : 0.01); } hj.rfT = ts;
       const cap = hjFpsCap(now), rf = hj.rfG || 16.7, n = cap ? Math.floor(1000 / rf / cap + 0.3) : 1;
-      if (n > 1 && ts - (hj.fT || 0) < (n - 0.5) * rf) { if (!document.hidden) hj.raf = requestAnimationFrame(hjFrame); return; }
+      // (1210-571) 건너뛸 화면이 여럿 남았으면(섰을 때 1초 10장 등) 화면마다 깨지 않고 다음 그릴 때 한 칸 앞까지 잠깐 쉼 · 폰 시험: 선 채로 CPU 53% → 27%
+      //   쉬는 동안 hj.raf = -1 (다른 곳의 '!hj.raf면 시작'이 겹쳐 돌지 않게) · 그사이 누가 hjFrame을 바로 부르거나 끄면(hj.raf가 -1이 아님) 타이머는 아무것도 안 함
+      if (n > 1 && ts - (hj.fT || 0) < (n - 0.5) * rf) {
+        if (document.hidden) return;
+        const w = (n - 0.5) * rf - (ts - (hj.fT || 0)) - 1.5 * rf;
+        if (w > 4) { hj.raf = -1; clearTimeout(hj.rafTo); hj.rafTo = setTimeout(() => { if (hj.raf === -1) hj.raf = document.hidden ? 0 : requestAnimationFrame(hjFrame); }, w); }
+        else hj.raf = requestAnimationFrame(hjFrame);
+        return;
+      }
       hj.fT = ts;
     } else hj.fT = now;
     let lat, lng, want = A.hd1, s = null, sv = null;
@@ -22718,7 +22725,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-570'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-571'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
