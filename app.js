@@ -18256,7 +18256,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (/^[13]6\d{7}$/.test(s.sid || '')) return { c: 23, n: 'ICB3' + s.sid.slice(1) };
     // (1210-552) 카카오 길은 인천 정류장을 TAGO 번호(ICB3…)로 받음 → 그대로 인천 버스정보로. 전에는 TAGO에 근처 정류장을 다시 묻다가 못 찾으면 '정류장 없음' (2026-12-22 폰 수원역 → 인천터미널 남동인더스파크역 165000073 103 · 35)
     if (/^ICB36\d{7}$/.test(s.sid || '')) return { c: 23, n: s.sid };
-    const k = `${s.sid}|${s.ars}|${s.x},${s.y}`, m = store.get('ta.node', {}, v => v && typeof v === 'object');
+    const k = `2|${s.sid}|${s.ars}|${s.x},${s.y}`, m = store.get('ta.node', {}, v => v && typeof v === 'object'); // (1210-562) '2|' = 겹친 정류장을 다시 고르게 (전에 노선 없는 세종 복사본을 기억한 것)
     if (m[k] && m[k].c && m[k].n) return m[k];
     if (+s.y > 37.25 && +s.y < 37.8 && +s.x > 126.3 && +s.x < 126.8) try { // 인천 안: 경기 버스정보 근처 정류장에서 정류장 번호(없으면 이름 · 60m 안)로
       const L = await stNear(+s.y, +s.x, 1), d = v => String(v || '').replace(/\D/g, '').replace(/^0+/, ''), ic = o => (o.ids.find(i => i.src === 'gg' && /^16\d{7}$/.test(i.id)) || {}).id;
@@ -18265,8 +18265,17 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     } catch {}
     const { j } = await fetchJson(`${TA_TAGO}BusSttnInfoInqireService/getCrdntPrxmtSttnList?serviceKey=${encodeURIComponent(taKey())}&gpsLati=${s.y}&gpsLong=${s.x}&numOfRows=30&pageNo=1&_type=json`, {}, 12000);
     const its = taItems(j), z = v => String(v || '').replace(/^0+/, '');
-    const hit = its.find(x => s.sid && (x.nodeid === s.sid || x.nodeid === 'GGB' + s.sid)) || its.find(x => s.ars && z(x.nodeno) === z(s.ars)) || its.find(x => taNm(x.nodenm) === taNm(s.from));
+    let hit = its.find(x => s.sid && (x.nodeid === s.sid || x.nodeid === 'GGB' + s.sid)) || its.find(x => s.ars && z(x.nodeno) === z(s.ars)) || its.find(x => taNm(x.nodenm) === taNm(s.from));
     if (!hit) throw new Error('정류장 없음');
+    // (1210-562) TAGO는 한 정류장을 여러 도시 번호로 겹쳐 줌: 청주 정류장이 세종(12 · SJB…) · 보은(33320 · BEB…)으로도 1~2m 옆에 있고 그쪽엔 노선이 하나도 없음
+    //   2026-12-23 폰 K Car 청주 → 오송역: 카카오가 오창프라자를 세종 번호 SJB284000348로 줘서 A1 · B3가 '배차 모름' (청주 CJB284000348엔 B3 31분 도착 · A1 배차 205분)
+    //   → 같은 번호 · 이름이고 60m 안인 다른 도시 정류장이 있으면 탈 버스가 지나는 정류장(경유노선, 14일 기억)으로 · 못 정하면 노선이 있는 쪽
+    { const hy = +hit.gpslati, hx = +hit.gpslong, C = its.filter(x => x !== hit && String(x.citycode) !== String(hit.citycode) && ((z(x.nodeno) && z(x.nodeno) === z(hit.nodeno)) || taNm(x.nodenm) === taNm(hit.nodenm)) && stM(hy, hx, +x.gpslati, +x.gpslong) < 60);
+      if (C.length) try {
+        const want = new Set([...(s.bl || []).map(l => String(l.no)), ...(s.lanes || []).map(String)].map(taNo)), sc = async x => { const R = await xbVia(+x.citycode, String(x.nodeid)).catch(() => null); return !R ? -1 : R.filter(r => want.has(taNo(r.no))).length * 10 + (R.length ? 1 : 0); };
+        const S = await Promise.all([hit, ...C].map(sc)); let b = 0; S.forEach((v, i) => { if (v > S[b]) b = i; }); if (b) hit = C[b - 1];
+      } catch {}
+    }
     const v = { c: +hit.citycode, n: String(hit.nodeid) }, ks = Object.keys(m);
     if (ks.length > 300) delete m[ks[0]];
     m[k] = v; store.set('ta.node', m);
@@ -19027,6 +19036,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     for (const k of [-1, 0]) { const o = w(k); if (t <= o.hi) return o; } return w(1);
   }
   const svOn = (x, t) => svWin(x, t).lo - t < 90 * 60000; // 첫차가 1시간 30분 안이면 기다리는 것으로
+  const svLazy = (s, rec) => { if (svM.has(taSK(s))) return; svGet(s, rec).then(() => taPaintSoon(), () => {}); }; // (1210-562) 낮이어도 저녁 · 밤에 탈 버스는 첫차 · 막차를 받음 (한 번만)
   function svGet(s, rec) {
     const k = taSK(s), o = svM.get(k); if (o && Date.now() - o.at < 600000) return o.p;
     const q = { at: Date.now(), L: o ? o.L : null }; if (svM.size > 300) svM.delete(svM.keys().next().value); svM.set(k, q);
@@ -19090,6 +19100,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
         else if (iv && (L.length || rec.anc)) { let x = L.length ? L[L.length - 1].t : rec.anc; while (x < ok) x += iv * 60000; dep = x; }
       }
       if (dep == null) dep = reach + (s.t === 2 ? busWt(s, rec) : (iv || (rec && rec.err ? 10 : 0)) * 60000); // (1210-427) 달리는 버스가 하나도 없으면 배차간격을 다 기다리는 것으로 (아직 모를 때는 절반)
+      // (1210-562) 저녁 · 밤에 탈 버스: 노선의 첫차 · 막차(svL)는 저녁 8시 ~ 아침 7시에만 받아서, 낮에 찾은 긴 길(배차 96 · 192분을 이어 기다림)이 막차 뒤 '1:59 도착'으로 남았음
+      //   (2026-12-23 17시 폰 현대차 아산출고센터 → 천안아산역 610 → 621 → 2000) → 탈 때가 저녁 8시 ~ 아침 7시면 그 버스의 첫차 · 막차를 받아 다시 셈 · 받기 전에는 0:30 ~ 5시에 타는 버스(심야 버스 빼고)는 못 탐
+      if (s.t === 2 && rec && !rec.err && !svL(s)) { const dd = new Date(dep), h = dd.getHours(), hm = h * 60 + dd.getMinutes(); if (h >= 20 || h < 7) { svLazy(s, rec); if (hm >= 30 && hm < 300 && !(rec.arr || []).some(a => a.t >= dep - 120000) && !s.lanes.some(n => NIGHT_BUS.some(x => x.test(String(n).trim())))) end = true; } }
       if (k === 'est') est = true;
       at[j] = { reach, dep, k, first, wa }; first = false;
       t = dep + (sr || taRide(s)) * 60000;
@@ -22649,7 +22662,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-561'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-562'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
