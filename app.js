@@ -19358,8 +19358,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     let t = 0, hit = !!e.end;
     p.steps.forEach((s, j) => {
       const x = e.at[j]; if (!x || x.dep == null || x.reach == null) return;
-      if (x.dep - x.reach > 2 * 3600000 && new Date(x.dep).toDateString() !== day) { hit = true; if (!t) t = x.dep; }
-      if (e.end && !t && s.t === 2 && svL(s)) { const L = svL(s).filter(Boolean); if (L.length && !L.some(y => svOn(y, x.reach))) { const g = Math.min(...L.map(y => { const w = svWin(y, x.reach); return w.go > x.reach ? w.go : Infinity; })); if (isFinite(g)) t = g; } }
+      // (1210-568) 첫차를 아는 버스는 그 정류장 첫차(svWin go)를 먼저 씀: 전에는 막차가 끝난 610(아산)에서 '닿는 때 + 배차 4시간 반'을 첫차로 써서 '내일 3:31 첫차'였음 (2026-12-23 폰 수원중앙매매단지 → 아산출고센터)
+      const L = s.t === 2 && svL(s) ? svL(s).filter(Boolean) : [], g = L.length && !L.some(y => svOn(y, x.reach)) ? Math.min(...L.map(y => { const w = svWin(y, x.reach); return w.go > x.reach ? w.go : Infinity; })) : Infinity;
+      if (x.dep - x.reach > 2 * 3600000 && new Date(x.dep).toDateString() !== day) { hit = true; if (!t) t = isFinite(g) ? g : x.dep; }
+      if (e.end && !t && isFinite(g)) t = g;
     });
     return hit ? { t } : null;
   }
@@ -22716,7 +22718,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-567'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-569'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)

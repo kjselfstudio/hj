@@ -84,6 +84,7 @@
   .hp-tg { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 8px; background: var(--panel2); color: var(--muted); font-size: 12px; font-weight: 800; } .hp-tg.g { background: var(--lavs); color: var(--lav); }
   .hp-ac { display: flex; gap: 7px; margin-top: 11px; } .hp .hp-ac > * { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 42px; border-radius: 13px; background: var(--panel2); color: var(--text); font-size: 14px; font-weight: 800; white-space: nowrap; } .hp .hp-ac .go { flex: 1.3; background: var(--go); color: var(--goc); }
   .hp .hp-ac .sv { cursor: pointer; } .hp .hp-ac .sv.on svg { color: var(--star); } .hp .hp-ac .sv.on svg path { fill: currentColor; }
+  .hp .hp-oth { height: auto; min-height: 56px; padding: 9px 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--text); } .hp .hp-oth small { font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1.4; } .hp .hp-x { flex: none; height: 32px; padding: 0 12px; border-radius: 10px; background: var(--panel2); color: var(--muted); font-size: 13px; font-weight: 800; }
   .hp .hp-mr { width: 100%; height: 46px; border-radius: 14px; background: var(--panel); box-shadow: var(--sh); font-size: 14.5px; font-weight: 800; color: var(--muted); } .hp-nt { margin: 14px 4px 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
   .hp-dt { position: absolute; z-index: 8; inset: 0; display: flex; flex-direction: column; background: var(--bg); } .hp-ds { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 14px calc(26px + env(safe-area-inset-bottom)); }
   .hp-dbar { position: sticky; z-index: 3; top: 0; height: 0; } .hp-dbar > div { display: flex; justify-content: space-between; padding-top: 10px; pointer-events: none; } .hp-dbar button { pointer-events: auto; }
@@ -223,7 +224,7 @@
   const isOri = h => /한의원|한방병원/.test(h.dv || ''), isNur = h => /요양병원/.test((h.dv || '') + ' ' + (h.n || ''));
 
   async function load() {
-    const p = hp.p; if (!p) return; const my = ++hp.run; hp.er = ''; hp.L = []; hp.n = 40; paint();
+    const p = hp.p; if (!p) return; const my = ++hp.run; hp.er = ''; hp.L = []; hp.n = 40; hp.oth = false; hp.on = 40; paint();
     try {
       if (hp.mode === 'er') { await loadEr(p, my); return; } if (hp.mode === 'aed') { await loadAed(p, my); return; }
       if (hp.sb === 'HC' && !hp.find) { await loadHc(p, my); return; }
@@ -237,7 +238,7 @@
       hp.L = L.map(row2h).filter(h => h.id && isFinite(h.la) && isFinite(h.ln) && !seen.has(h.id) && seen.add(h.id) && (hp.find || (!isNur(h) && (ori || !isOri(h))))).map(h => (h.d = km(p.lat, p.lng, h.la, h.ln), h)).sort((a, b) => a.d - b.d);
       hp.at = Date.now(); paint(); pins();
       // 심평원 파일로 의사 · 전문의 수 · 우수기관 붙임 (보통 이미 받아 둠)
-      fP.then(Fs => { if (my !== hp.run || !Fs.length) return; for (const h of hp.L) { let r = null; for (const F of Fs) if ((r = hfMatch(F, h))) break; hfPut(h, r); } paint(); });
+      fP.then(Fs => { if (my !== hp.run || !Fs.length) return; for (const h of hp.L) { let r = null; for (const F of Fs) if ((r = hfMatch(F, h))) break; hfPut(h, r); } paint(); if (sbCd()) pins(); /* (1210-569) 과목으로 거른 것을 지도에도 */ });
     } catch (e) { if (my !== hp.run) return; hp.er = e.message === 'noauth' ? '병원 정보 사용 신청이 아직 안 된 것 같아요 (공공데이터포털)' : '병원 정보를 받지 못했어요'; paint(); }
   }
   // (1210-561) 건강검진 = 국민건강보험공단 검진기관 찾기(지역별: 시도 · 시군구 코드) → 가까운 순 · 진료시간 · 의사 수는 심평원 파일에서 (같은 이름 500m 안)
@@ -262,7 +263,7 @@
     const seen = new Set();
     hp.L = L.map(it => ({ id: 'hc' + it.hmcNo, n: it.hmcNm || '', a: String(it.locAddr || '').trim(), tel: it.hmcTelNo || '', etel: it.exmdrTelNo || '', dv: it.ykindnm || '', la: +it.cyVl, ln: +it.cxVl, W: [], k: 'hc' })).filter(h => h.n && h.la > 30 && h.ln > 120 && !/치과/.test(h.dv) && !isNur(h) && !seen.has(h.id) && seen.add(h.id)).map(h => (h.d = km(p.lat, p.lng, h.la, h.ln), h)).sort((a, b) => a.d - b.d); /* 치과의원 · 치과병원은 구강검진만이라 뺌 (광주 북구 227곳 중 가까운 곳이 치과로 덮임) · 요양병원도 다른 과목처럼 안 보임 */
     hp.at = Date.now(); paint(); pins();
-    fP.then(Fs => { if (my !== hp.run || !Fs.length) return; for (const h of hp.L) { let r = null; for (const F of Fs) if ((r = hfMatch(F, h))) break; hfPut(h, r); } paint(); });
+    fP.then(Fs => { if (my !== hp.run || !Fs.length) return; for (const h of hp.L) { let r = null; for (const F of Fs) if ((r = hfMatch(F, h))) break; hfPut(h, r); } paint(); if (sbCd()) pins(); /* (1210-569) 과목으로 거른 것을 지도에도 */ });
   }
   const hcOff = v => /^(1|Y)$/i.test(String(v == null ? '' : v).trim()); // 휴진 표시: 1 · Y
   // 검진기관별 정보의 진료시간 → W (평일 · 토요일만 옴)
@@ -320,15 +321,30 @@
     const ls = $('#hpLs'), p = hp.p;
     if (!p) { ls.innerHTML = `<div class="hp-msg">${hp.er ? esc(hp.er) : '내 위치를 찾는 중…'}</div>`; return; }
     if (hp.er) { ls.innerHTML = `<div class="hp-msg">${esc(hp.er)}</div>`; return; }
-    const L = hp.mode === 'h' ? hp.L.filter(passF) : hp.L, what = hp.mode === 'er' ? '응급실' : hp.mode === 'aed' ? '심장충격기' : hp.find ? `'${esc(hp.find)}'` : hp.sb ? esc(sbName()) : '병원';
+    const L0 = hp.mode === 'h' ? hp.L.filter(passF) : hp.L, L = L0.filter(subOk), O = L0.filter(h => !subOk(h)), what = hp.mode === 'er' ? '응급실' : hp.mode === 'aed' ? '심장충격기' : hp.find ? `'${esc(hp.find)}'` : hp.sb ? esc(sbName()) : '병원';
     if (hp.run && !hp.at && !hp.L.length) { ls.innerHTML = `<div class="hp-msg">${what} 찾는 중…</div>`; return; }
     if (!hp.L.length && !hp.at) { ls.innerHTML = ''; return; }
     // (1210-567) 몇 곳 줄: 왼쪽 = 무엇 몇 곳 · 가까운 순, 오른쪽 = 지금 진료 중(병원) · 빈 병상 있음(응급실)
     const okN = hp.mode === 'h' && !hp.f.has('now') ? L.filter(h => stat(h.W).k === 'ok').length : hp.mode === 'er' ? L.filter(h => h.bed > 0).length : 0;
     const head = `<div class="hp-cnt"><span><b>${what} ${L.length.toLocaleString()}곳</b> · 가까운 순</span>${okN ? `<span class="ok">${hp.mode === 'er' ? '빈 병상 있음' : '지금 진료 중'} ${okN.toLocaleString()}곳</span>` : ''}</div>`;
-    ls.innerHTML = head + `<div class="hp-ls">${L.slice(0, hp.n).map(rowH).join('') || `<div class="hp-msg">조건에 맞는 곳이 없어요</div>`}</div>` + (L.length > hp.n ? `<button type="button" class="hp-mr" data-hp="more">더 보기 (${L.length - hp.n}곳)</button>` : '')
+    ls.innerHTML = head + `<div class="hp-ls">${L.slice(0, hp.n).map(rowH).join('') || `<div class="hp-msg">조건에 맞는 곳이 없어요</div>`}</div>` + (L.length > hp.n ? `<button type="button" class="hp-mr" data-hp="more">더 보기 (${L.length - hp.n}곳)</button>` : '') + othH(O)
       + `<div class="hp-nt">${hp.mode === 'er' ? '출처: 국립중앙의료원 응급의료기관 정보(실시간 가용병상). 빈 병상은 병원이 올린 값이라 실제와 다를 수 있어요. 급하면 119.' : hp.mode === 'aed' ? '출처: 국립중앙의료원 자동심장충격기(AED) 정보. 놓인 건물의 문이 닫혀 있으면 못 쓸 수 있어요.' : hp.sb === 'HC' && !hp.find ? '출처: 국민건강보험공단 검진기관 찾기 · 검진기관별 정보, 건강보험심사평가원. 치과(구강검진만)는 뺐어요. 검진 종류와 예약은 가기 전에 전화로 확인해 보세요.' : '출처: 국립중앙의료원 전국 병·의원 찾기, 건강보험심사평가원. 진료시간은 병원이 올린 값이라 바뀌었을 수 있으니 가기 전에 전화해 보세요.'}</div>`;
   }
+  // (1210-569) 진료과목으로 찾으면 그 과목을 '적어 둔' 곳이 다 나와서 너무 많았음 (사용자 2026-12-23 · 광주 내과 200곳 넘음)
+  //   → 위에는 그 과목 전문의가 있거나(심평원 파일 7번 칸) 이름에 과목이 든 곳 · 종합병원 · 상급종합 · 심평원 파일에 없는 곳
+  //   전문의는 있는데 과목 칸이 빈 곳(광주 북구 우리연합의원 등, 광주시 의원 56곳)은 숨기지 않고 '과목 모름' 표시
+  //   나머지(일반의 · 다른 과 전문의 의원)는 맨 아래 [다른 의원 N곳 더 보기]로 접음
+  const SB_KW = { '01': /내과/, '05': /정형/, '13': /이비인후/, '11': /소아/, '14': /피부/, '12': /안과/, '06': /신경외과/, '10': /산부인|여성/, '15': /비뇨/, '04': /(^|[^형경흉성])외과/, '21': /재활/, '23': /가정의학/, '02': /신경과/, '03': /정신|신경정신|마음/, '09': /마취|통증/, '08': /성형/, '07': /흉부/, '16': /영상/, '24': /응급/, '20': /결핵/, '22': /핵의학/ };
+  const sbCd = () => { if (hp.find || hp.mode !== 'h' || !hp.sb) return ''; const s = [...SB, ...SBX].find(v => v[1] === hp.sb); return s && /^\d\d$/.test(s[2]) ? s[2] : ''; };
+  const sjHas = (f, c) => !!f && !!f.sj && f.sj.split('.').some(v => v.split(':')[0] === c);
+  const sjUnk = f => !!f && f.sd > 0 && !f.sj;
+  function subOk(h) {
+    const c = sbCd(), f = h.hf; if (!c || !f) return true;
+    return f.cl === '01' || f.cl === '11' || sjHas(f, c) || sjUnk(f) || (SB_KW[c] || /(?!)/).test(String(h.n || '').replace(/한방|한의/g, ''));
+  }
+  const othH = O => !O.length ? '' : !hp.oth ? `<button type="button" class="hp-mr hp-oth" data-hp="oth">다른 의원 ${O.length.toLocaleString()}곳 더 보기<small>${esc(sbName())} 전문의는 없지만 ${esc(sbName())}도 본다고 적은 곳 (일반의 · 다른 과 전문의)</small></button>`
+    : `<div class="hp-cnt"><span><b>다른 의원 ${O.length.toLocaleString()}곳</b> · ${esc(sbName())} 전문의 없음</span><button type="button" class="hp-x" data-hp="oth">접기</button></div><div class="hp-ls">${O.slice(0, hp.on).map(rowH).join('')}</div>`
+      + (O.length > hp.on ? `<button type="button" class="hp-mr" data-hp="omore">더 보기 (${O.length - hp.on}곳)</button>` : '');
   const flBtns = () => FL.map(([k, t, i]) => `<button type="button" data-hp="fl" data-k="${k}" class="${hp.f.has(k) ? 'on' : ''}" aria-pressed="${hp.f.has(k)}">${ic(i, 16)}${t}</button>`).join('');
   const telA = (t, lb) => t ? `<a href="tel:${esc(t.replace(/[^\d]/g, ''))}">${ic('tel', 17)}${lb || '전화'}</a>` : '';
   // (1210-567) 목록 카드의 [저장] = 즐겨찾기 넣기 · 빼기 (상세의 별과 같음)
@@ -338,7 +354,7 @@
     const d = kmTxt(h.d);
     if (h.k === 'aed') { const w = h.tm, now = new Date().getHours() * 100 + new Date().getMinutes(), okk = w && now >= w[0] && now < w[1]; return `<div class="hp-row">${rTop(h, esc(h.plc || h.a), d)}<div class="hp-st">${w ? pill(okk ? 'ok' : 'no', `${okk ? '지금 쓸 수 있는 시간' : '지금은 닫힌 시간일 수 있어요'} · 오늘 ${w[0] === 0 && w[1] >= 2400 ? '24시간' : hm(w[0]) + '~' + hm(w[1])}`) : pill('no', '오늘 이용 시간 모름')}</div><div class="hp-ac">${telA(h.tel)}<button type="button" class="go" data-hp="go" data-id="${esc(h.id)}">${ic('nav', 17)}길안내</button></div></div>`; }
     if (h.k === 'er') return `<div class="hp-row" role="button" tabindex="0" data-hp="open" data-id="${esc(h.id)}">${rTop(h, `${esc(h.dv)}${h.upd ? ` · ${h.upd} 기준` : ''}`, d)}<div class="hp-st">${h.bed == null ? pill('no', '빈 병상 정보 받는 중이거나 없음') : h.bed > 0 ? pill('ok', `응급실 빈 병상 ${h.bed}`) : pill('bad', `응급실 빈 병상 없음${h.bed < 0 ? ` (대기 ${-h.bed})` : ''}`)}</div><div class="hp-ac">${telA(h.etel || h.tel, '응급실 전화')}${svA(h)}<span class="go" data-hp="go" data-id="${esc(h.id)}">${ic('nav', 17)}길안내</span></div></div>`;
-    const s = stat(h.W), T = tags(h.W), sub = [esc(h.dv), h.sd ? `전문의 ${h.sd}명` : h.dr ? `의사 ${h.dr}명` : '', h.er ? '응급실' : '', h.hf && h.hf.ex ? '<span class="hp-ex">우수기관</span>' : ''].filter(Boolean).join(' · ');
+    const s = stat(h.W), T = tags(h.W), sub = [esc(h.dv), h.sd ? `전문의 ${h.sd}명${sbCd() && sjUnk(h.hf) ? ' (과목 모름)' : ''}` : h.dr ? `의사 ${h.dr}명` : '', h.er ? '응급실' : '', h.hf && h.hf.ex ? '<span class="hp-ex">우수기관</span>' : ''].filter(Boolean).join(' · ');
     return `<div class="hp-row" role="button" tabindex="0" data-hp="open" data-id="${esc(h.id)}">${rTop(h, sub, d)}<div class="hp-st">${pill(stCls(s), s.t)}${T.map(t => `<span class="hp-tg${t === '야간' ? ' g' : ''}">${t}</span>`).join('')}</div><div class="hp-ac">${telA(h.tel)}${svA(h)}<span class="go" data-hp="go" data-id="${esc(h.id)}">${ic('nav', 17)}길안내</span></div></div>`;
   }
 
@@ -348,7 +364,7 @@
   const PIN_KM = 2, PIN_MIN = 5, PIN_MAX = 40;
   function pins() {
     if (!hp.m || !K()) return; for (const o of hp.ov) o.setMap(null); hp.ov = []; if (hp.circ) { hp.circ.setMap(null); hp.circ = null; }
-    const all = hp.mode === 'h' ? hp.L.filter(passF) : hp.L, dk = h => h.d != null ? h.d : hp.p ? km(hp.p.lat, hp.p.lng, h.la, h.ln) : 0;
+    const all = (hp.mode === 'h' ? hp.L.filter(passF) : hp.L).filter(subOk), dk = /* (1210-569) 지도도 위 목록만 */ h => h.d != null ? h.d : hp.p ? km(hp.p.lat, hp.p.lng, h.la, h.ln) : 0;
     const near = all.filter(h => dk(h) <= PIN_KM), L = (near.length >= PIN_MIN ? near : all.slice(0, PIN_MIN)).slice(0, PIN_MAX), b = new (K().LatLngBounds)();
     for (const h of L) {
       const el = document.createElement('button'); el.type = 'button'; const ok = hp.mode === 'h' ? stat(h.W).k === 'ok' : hp.mode === 'er' ? h.bed > 0 : false;
@@ -361,7 +377,8 @@
       if (L.length) try { hp.circ = new (K().Circle)({ map: hp.m, center: ll, radius: PIN_KM * 1000, strokeWeight: 2, strokeColor: '#5cc4a5', strokeOpacity: .85, strokeStyle: 'shortdash', fillColor: '#6fcfb2', fillOpacity: .08 }); } catch {}
     }
     const rd = $('#hpRad'); if (rd) { rd.hidden = !L.length; rd.textContent = near.length >= PIN_MIN ? `${PIN_KM}km 안 ${near.length > L.length ? '가까운 ' : ''}${L.length}곳` : `가까운 ${L.length}곳`; }
-    hp.fitting = Date.now(); if (L.length) hp.m.setBounds(b, 30, 30, 30, 30); else if (hp.p) { hp.m.setLevel(5); hp.m.setCenter(new (K().LatLng)(hp.p.lat, hp.p.lng)); }
+    /* (1210-568) 카카오 setBounds는 여백 때문에 한 단계 넓게 잡을 때가 많음(폰에서 2km 원이 지도 폭의 1/3) → 한 단계 가깝게 해 보고 핀이 다 들어오면 그대로 */
+    hp.fitting = Date.now(); if (L.length) { hp.m.setBounds(b, 16, 16, 16, 16); try { const lv = hp.m.getLevel(); if (lv > 1) { hp.m.setLevel(lv - 1); const g = hp.m.getBounds(); if (!(g.contain(b.getSouthWest()) && g.contain(b.getNorthEast()))) hp.m.setLevel(lv); } } catch {} } else if (hp.p) { hp.m.setLevel(5); hp.m.setCenter(new (K().LatLng)(hp.p.lat, hp.p.lng)); }
     $('#hpHere').hidden = true;
   }
   async function mapInit() {
@@ -544,6 +561,7 @@
     else if (d.hp === 'pick') { hp.open = true; paint(); } else if (d.hp === 'all') { hp.sb = ''; hp.open = false; hp.etc = false; load(); }
     else if (d.hp === 'fl') { if (hp.f.has(d.k)) hp.f.delete(d.k); else hp.f.add(d.k); hp.n = 40; paint(); pins(); }
     else if (d.hp === 'more') { hp.n += 40; paint(); pins(); }
+    else if (d.hp === 'oth') { hp.oth = !hp.oth; hp.on = 40; paint(); } else if (d.hp === 'omore') { hp.on += 40; paint(); } /* (1210-569) 다른 의원 펼치기 · 접기 */
     else if (d.hp === 'sv') { const h = findH(d.id); if (!h) return; const sc = $('#hpSc'), y0 = b.getBoundingClientRect().top; favTog(h); paint(); const nb = sc.querySelector(`[data-hp="sv"][data-id="${CSS.escape(d.id)}"]`); if (nb) sc.scrollTop += nb.getBoundingClientRect().top - y0; } /* (1210-567) 목록 [저장]: 위 즐겨찾기 줄이 늘어도 누른 카드가 제자리에 */
     else if (d.hp === 'open') openD(findH(d.id)); else if (d.hp === 'fav') openD(findH(d.id));
     else if (d.hp === 'dx') closeD(); else if (d.hp === 'kk') kkOpen(hp.sel); else if (d.hp === 'kkx') kkEnd();
