@@ -1,4 +1,4 @@
-// 편의 › 병원 (웹 1210-558): 진료과목으로 가까운 병원 찾기 · 지금 진료 중 · 야간 · 토 · 일 · 공휴일 · 상세 · 응급실 빈 병상 · 심장충격기
+// 편의 › 병원 (웹 1210-558, 559): 진료과목으로 가까운 병원 찾기 · 지금 진료 중 · 야간 · 토 · 일 · 공휴일 · 상세 · 응급실 빈 병상 · 심장충격기 · 이름 후보 · 카카오맵 상세보기
 //   목록 = 국립중앙의료원 전국 병·의원 찾기 (시도 · 시군구 + 진료과목, 요일별 진료시간이 같이 옴) · 그 동네는 가까운 병원 주소로 정함
 //     (2026-12-23: 광주 시도 이름이 '전남광주통합특별시'로 바뀌어 '광주광역시'로 물으면 0건 → 공공데이터 주소를 그대로 씀)
 //   상세 = 국립중앙의료원 기본정보(진료과목 · 찾아가는 길) + 심평원(의사 · 전문의 수 · 점심 · 주차 · 응급 · 평가 · 장비 · 비급여, 느려서 뒤에 채움) + 카카오맵 장소
@@ -57,6 +57,9 @@
   .hp-in { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; border-radius: 16px; overflow: hidden; background: var(--line); box-shadow: var(--sh); } .hp-in > div { padding: 11px 14px; background: var(--panel); } .hp-in > .w { grid-column: 1 / -1; } .hp-in small { display: block; font-size: 13px; font-weight: 700; color: var(--muted); } .hp-in b { font-size: 15.5px; font-weight: 800; overflow-wrap: anywhere; } .hp-in a { text-decoration: underline; text-underline-offset: 3px; } .hp-in i { font-style: normal; font-size: 13px; color: var(--muted); font-weight: 700; }
   .hp-ev > div { display: flex; align-items: center; gap: 10px; } .hp-ev em { flex: none; min-width: 52px; padding: 3px 0; border-radius: 8px; text-align: center; font-style: normal; font-size: 13.5px; font-weight: 900; color: #fff; } .hp-ev .g1, .hp-ev .g2 { background: #13915f; } .hp-ev .g3 { background: #d99400; } .hp-ev .g4, .hp-ev .g5 { background: #d6342c; } .hp-ev .gx { background: #8a929c; }
   .hp details { margin-top: 10px; border-radius: 16px; background: var(--panel); box-shadow: var(--sh); } .hp summary { padding: 13px 15px; font-size: 15.5px; font-weight: 900; cursor: pointer; } .hp details > div { padding: 0 15px 13px; font-size: 14.5px; line-height: 1.6; } .hp-np > div { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); } .hp-np span { flex: 1; } .hp-np b { flex: none; font-variant-numeric: tabular-nums; }
+  .hp .hp-kk { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 100%; min-height: 50px; margin-top: 10px; padding: 5px 12px; border: 2px solid var(--hp); border-radius: 15px; background: var(--panel); color: var(--hp); } .hp .hp-kk b { font-size: 16px; font-weight: 900; } .hp .hp-kk small { color: var(--muted); font-size: 12.5px; font-weight: 700; }
+  .hp-kkw { position: absolute; z-index: 9; inset: 0; display: flex; flex-direction: column; background: var(--bg); } .hp-kkw .hp-hd { padding: 10px 12px; } .hp-kkw h3 { flex: 1; min-width: 0; margin: 0; font-size: 17px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hp-kkf { position: relative; flex: 1; margin: 0 8px 8px; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: var(--sh); } .hp-kkf p { position: absolute; inset: 40% 0 auto; margin: 0; text-align: center; color: #667; font-size: 15px; font-weight: 700; } .hp-kkf iframe { position: relative; display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+  .hp-ex { color: var(--hp); font-weight: 800; } .hp-sgw { position: relative; } .hp-sg { position: absolute; z-index: 6; left: 51px; right: 51px; top: 4px; border-radius: 14px; background: var(--panel); box-shadow: 0 4px 18px rgba(20,30,50,.22); overflow: hidden; } .hp .hp-sg button { display: block; width: 100%; padding: 10px 14px; text-align: left; } .hp .hp-sg button + button { border-top: 1px solid var(--line); } .hp-sg b { display: block; font-size: 15.5px; font-weight: 800; } .hp-sg b mark { background: none; color: var(--hp); } .hp-sg small { font-size: 12.5px; color: var(--muted); font-weight: 700; } .hp-sg p { margin: 0; padding: 11px 14px; font-size: 13.5px; color: var(--muted); font-weight: 700; }
   .hp-wait { margin-top: 10px; font-size: 13.5px; color: var(--muted); font-weight: 700; }
   @media (min-width: 700px) { .hp { width: 100vw; margin-left: calc(50% - 50vw); margin-right: 0; } .hp-sc, .hp-ds { padding-left: max(12px, calc(50vw - 330px)); padding-right: max(12px, calc(50vw - 330px)); } }`;
   document.head.appendChild(css);
@@ -129,29 +132,60 @@
   }
   // 이름으로 찾기 (그 시도 안)
   const nameList = (a, q) => mget(`nm${a.q0}|${q}`, 6e5, () => xget('B552657/HsptlAsembySearchService/getHsptlMdcncListInfoInqire', { Q0: a.q0, QN: q, numOfRows: 100 }, 15000));
-  // 심평원 의사 · 전문의 수 (목록에 붙임, 느리면 안 붙임)
-  function hiraNear(p, code) {
-    return mget(`hn${rk(p)}|${code}`, 18e5, async () => {
-      const q = { xPos: p.lng.toFixed(6), yPos: p.lat.toFixed(6), radius: 1500, numOfRows: 100 }; if (code[0] === 'c') q.clCd = code.slice(1); else if (code) q.dgsbjtCd = code;
-      return xget2('B551182/hospInfoServicev2/getHospBasisList', q, 25000, 1);
-    });
-  }
   const nz = s => String(s || '').replace(/의료법인|재단법인|사단법인|\(.*?\)|[\s·.,()-]/g, '');
   const sdr = x => (+x.mdeptSdrCnt || 0) + (+x.detySdrCnt || 0) + (+x.cmdcSdrCnt || 0);
+
+  // ---------- (1210-559) 심평원 파일: hosp/<지역>.txt ----------
+  //   심평원 '전국 병의원 및 약국 현황'(공공데이터포털 15051059, 분기마다)을 미리 시도별로 나눈 것 → 의사 · 전문의 수 · 점심 · 접수 · 주차 · 과목별 전문의 · 전문병원 · 우수기관을 기다림 없이
+  //   (심평원 API는 2~45초 · 자주 '바쁨'이라 폰에서 너무 느렸음 → API는 병원평가 · 비급여 · 의원 많이 본 질환만)
+  //   한 줄 = 0 요양기호(숫자 34자) | 1 이름 | 2 종별 | 3 위도 | 4 경도 | 5 의사 | 6 전문의 | 7 과목:전문의 | 8 전문병원 | 9 우수기관(평가:회) | 10 전화 | 11~21 주차 · 휴진 · 응급 · 점심 · 접수 | 22~35 일 · 월 … 토 시작 · 끝
+  const HF_VER = '2026-09';
+  const AREA = [[/^서울/, 'seoul'], [/^부산/, 'busan'], [/^대구/, 'daegu'], [/^인천/, 'incheon'], [/^(전남광주|광주|전라남|전남)/, 'gwangju'], [/^대전/, 'daejeon'], [/^울산/, 'ulsan'], [/^세종/, 'sejong'], [/^경기/, 'gyeonggi'], [/^강원/, 'gangwon'], [/^(충청북|충북)/, 'chungbuk'], [/^(충청남|충남)/, 'chungnam'], [/^(전북|전라북)/, 'jeonbuk'], [/^(경상북|경북)/, 'gyeongbuk'], [/^(경상남|경남)/, 'gyeongnam'], [/^제주/, 'jeju']];
+  const areaKey = q0 => { const a = AREA.find(v => v[0].test(q0 || '')); return a ? a[1] : ''; };
+  const hfFiles = new Map();
+  function hfLoad(key) {
+    if (!key) return Promise.resolve(null);
+    if (!hfFiles.has(key)) hfFiles.set(key, fetch(`hosp/${key}.txt?v=${HF_VER}`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(hfParse).catch(e => { hfFiles.delete(key); throw e; }));
+    return hfFiles.get(key);
+  }
+  function hfParse(t) {
+    const F = { C: {}, S: {}, R: [], byN: new Map() };
+    for (const l of t.split('\n')) {
+      if (!l) continue;
+      if (l[0] === '#') { const m = /^#([CS]) (.*)$/.exec(l); if (m) for (const kv of m[2].split(',')) { const i = kv.indexOf('='); if (i > 0) F[m[1]][kv.slice(0, i)] = kv.slice(i + 1); } continue; }
+      const c = l.split('|'), r = { y: c[0], n: c[1], cl: c[2], la: +c[3], ln: +c[4], dr: +c[5] || 0, sd: +c[6] || 0, sj: c[7] || '', sp: c[8] || '', ex: c[9] || '', tel: c[10] || '', x: c.length > 11 ? c.slice(11) : null };
+      F.R.push(r); const k = nz(r.n); if (!F.byN.has(k)) F.byN.set(k, []); F.byN.get(k).push(r);
+    }
+    for (const r of F.R) { r.dv = F.C[r.cl] || ''; r.S = F.S; } return F;
+  }
+  // 줄인 요양기호(숫자 34자) → 심평원 API에 쓰는 ykiho
+  const ykOf = s => { if (!/^\d{34}$/.test(s || '')) return ''; let i = 0; const g = [6, 2, 1, 1, 2, 6, 2, 1, 1, 2, 6, 2, 1, 1].map(n => s.slice(i, i += n)); return btoa(`$${g[0]}#${g[1]}#$${g[2]}#$${g[3]}#$${g[4]}$${g[5]}#${g[6]}#$${g[7]}#$${g[8]}#$${g[9]}$${g[10]}#${g[11]}#$${g[12]}#$${g[13]}#$83`); };
+  // 파일 진료시간 → W (22~35 = 일 시작 · 끝, 월 … 토)
+  const hfW = r => { const W = []; if (r && r.x) for (let i = 0; i < 7; i++) { const a = num(r.x[11 + i * 2]), b = num(r.x[12 + i * 2]); if (b) W[i === 0 ? 7 : i] = [a, b <= a ? b + 2400 : b]; } return W; };
+  // 그 병원의 파일 줄 (이름이 같고 500m 안)
+  function hfMatch(F, h) { const L = F && F.byN.get(nz(h.n)); if (!L) return null; let best = null, bd = .5; for (const r of L) { const d = km(h.la, h.ln, r.la, r.ln); if (d < bd) { bd = d; best = r; } } return best; }
+  function hfPut(h, r) { if (!r) return; h.hf = r; h.dr = r.dr; h.sd = r.sd; h.yk = h.yk || ykOf(r.y); if (!hasW(h.W)) h.W = hfW(r); if (!h.tel) h.tel = r.tel; }
+  const hfOf = keys => Promise.all([...new Set(keys)].map(k => hfLoad(k).catch(() => null))).then(L => L.filter(Boolean));
+  // 우수기관 '고혈압·당뇨병:3' → [이름, '3회 연속 우수']
+  const exOf = r => (r && r.ex ? r.ex.split('.') : []).map(v => { const i = v.lastIndexOf(':'), g = v.slice(i + 1); return [v.slice(0, i), g === '3' ? '3회 연속 우수' : g === '2' ? '2회 연속 우수' : '최근 우수']; });
+  // (1210-559) 한의원 · 한방병원은 [한의원]을 고를 때만 · 요양병원은 어디서도 안 보임 (이름으로 찾기는 그대로)
+  const isOri = h => /한의원|한방병원/.test(h.dv || ''), isNur = h => /요양병원/.test((h.dv || '') + ' ' + (h.n || ''));
 
   async function load() {
     const p = hp.p; if (!p) return; const my = ++hp.run; hp.er = ''; hp.L = []; hp.n = 40; paint();
     try {
       if (hp.mode === 'er') { await loadEr(p, my); return; } if (hp.mode === 'aed') { await loadAed(p, my); return; }
       const ar = await areas(p); if (my !== hp.run) return; if (!ar.length) throw new Error('none');
+      hp.ak = [...new Set(ar.map(a => areaKey(a.q0)).filter(Boolean))]; const fP = hfOf(hp.ak);
       let L;
       if (hp.find) L = (await Promise.all(ar.filter((a, i, s) => s.findIndex(b => b.q0 === a.q0) === i).map(a => nameList(a, hp.find)))).flat();
       else L = (await Promise.all(ar.map(a => areaList(a, hp.sb)))).flat();
       if (my !== hp.run) return;
-      const seen = new Set(); hp.L = L.map(row2h).filter(h => h.id && isFinite(h.la) && isFinite(h.ln) && !seen.has(h.id) && seen.add(h.id)).map(h => (h.d = km(p.lat, p.lng, h.la, h.ln), h)).sort((a, b) => a.d - b.d);
+      const seen = new Set(), ori = hp.sb === 'Z:G,E';
+      hp.L = L.map(row2h).filter(h => h.id && isFinite(h.la) && isFinite(h.ln) && !seen.has(h.id) && seen.add(h.id) && (hp.find || (!isNur(h) && (ori || !isOri(h))))).map(h => (h.d = km(p.lat, p.lng, h.la, h.ln), h)).sort((a, b) => a.d - b.d);
       hp.at = Date.now(); paint(); pins();
-      const s = [...SB, ...SBX].find(v => v[1] === hp.sb), hc = hp.find ? '' : s ? s[2] : '';
-      if (!hp.find) hiraNear(p, hc).then(H => { if (my !== hp.run) return; for (const h of hp.L) { const n = nz(h.n), x = H.find(y => nz(y.yadmNm) === n && Math.abs(+y.YPos - h.la) < .003 && Math.abs(+y.XPos - h.ln) < .003); if (x) { h.dr = +x.drTotCnt || 0; h.sd = sdr(x); h.yk = x.ykiho; } } paint(); }).catch(() => {});
+      // 심평원 파일로 의사 · 전문의 수 · 우수기관 붙임 (보통 이미 받아 둠)
+      fP.then(Fs => { if (my !== hp.run || !Fs.length) return; for (const h of hp.L) { let r = null; for (const F of Fs) if ((r = hfMatch(F, h))) break; hfPut(h, r); } paint(); });
     } catch (e) { if (my !== hp.run) return; hp.er = e.message === 'noauth' ? '병원 정보 사용 신청이 아직 안 된 것 같아요 (공공데이터포털)' : '병원 정보를 받지 못했어요'; paint(); }
   }
   // 응급실: 가까운 응급의료기관 + 실시간 가용병상(시도 단위)
@@ -181,10 +215,11 @@
   function fit() { const t = box.getBoundingClientRect().top + window.scrollY; box.style.height = Math.max(420, innerHeight - Math.round(t)) + 'px'; }
   function shell() {
     if ($('#hpSc')) return;
-    box.innerHTML = `<div class="hp-sc" id="hpSc"><div class="hp-hd"><button type="button" class="hp-ib" data-hp="back" aria-label="뒤로">${ic('back')}</button><input id="hpIn" type="search" enterkeyhint="search" autocomplete="off" placeholder="병원 이름으로 찾기"><button type="button" class="hp-ib" data-hp="me" aria-label="내 위치에서 다시 찾기">${ic('me')}</button></div>`
-      + `<div class="hp-fv" id="hpFv"></div><div class="hp-md" id="hpMd"></div><div id="hpTop"></div><div class="hp-mapw" id="hpMw"><div id="hpMap"></div><button type="button" class="hp-here" data-hp="here" id="hpHere" hidden>${ic('re', 16)}이 자리에서 다시 찾기</button></div><div id="hpLs"></div></div><div class="hp-dt" id="hpDt" hidden></div>`;
-    $('#hpIn').addEventListener('keydown', e => { if (e.key === 'Enter') { const v = e.target.value.trim(); e.target.blur(); hp.find = v; if (hp.mode !== 'h') hp.mode = 'h'; load(); } });
-    $('#hpIn').addEventListener('input', e => { if (!e.target.value.trim() && hp.find) { hp.find = ''; load(); } });
+    box.innerHTML = `<div class="hp-sc" id="hpSc"><div class="hp-hd"><button type="button" class="hp-ib" data-hp="back" aria-label="뒤로">${ic('back')}</button><input id="hpIn" type="search" enterkeyhint="search" autocomplete="off" placeholder="병원 이름으로 찾기"><button type="button" class="hp-ib" data-hp="me" aria-label="내 위치에서 다시 찾기">${ic('me')}</button></div><div class="hp-sgw"><div class="hp-sg" id="hpSg" hidden></div></div>`
+      + `<div class="hp-fv" id="hpFv"></div><div class="hp-md" id="hpMd"></div><div id="hpTop"></div><div class="hp-mapw" id="hpMw"><div id="hpMap"></div><button type="button" class="hp-here" data-hp="here" id="hpHere" hidden>${ic('re', 16)}이 자리에서 다시 찾기</button></div><div id="hpLs"></div></div><div class="hp-dt" id="hpDt" hidden></div><div class="hp-kkw" id="hpKk" hidden></div>`;
+    $('#hpIn').addEventListener('keydown', e => { if (e.key === 'Enter') { const v = e.target.value.trim(); e.target.blur(); sgHide(); hp.find = v; if (hp.mode !== 'h') hp.mode = 'h'; load(); } });
+    $('#hpIn').addEventListener('input', e => { const v = e.target.value.trim(); if (!v && hp.find) { hp.find = ''; load(); } sgShow(v); });
+    $('#hpIn').addEventListener('blur', () => setTimeout(sgHide, 250)); $('#hpIn').addEventListener('focus', e => sgShow(e.target.value.trim())); $('#hpSg').addEventListener('mousedown', e => e.preventDefault()); /* 후보를 누르는 동안 입력칸이 안 닫히게 */
   }
   const sbName = () => { const s = [...SB, ...SBX].find(v => v[1] === hp.sb); return s ? s[0] : ''; };
   function paint() {
@@ -212,7 +247,7 @@
     if (h.k === 'aed') { const w = h.tm, now = new Date().getHours() * 100 + new Date().getMinutes(), okk = w && now >= w[0] && now < w[1]; return `<div class="hp-row"><div class="hp-r1"><b>${esc(h.n)}</b><em>${d}</em></div><div class="hp-r2">${esc(h.plc || h.a)}</div><div class="hp-st">${w ? `<span class="${okk ? 'ok' : 'no'}">${okk ? '지금 쓸 수 있는 시간' : '지금은 닫힌 시간일 수 있어요'} · 오늘 ${w[0] === 0 && w[1] >= 2400 ? '24시간' : hm(w[0]) + '~' + hm(w[1])}</span>` : '<span class="no">오늘 이용 시간 모름</span>'}</div><div class="hp-ac">${telA(h.tel)}<button type="button" class="go" data-hp="go" data-id="${esc(h.id)}">${ic('nav', 17)}길안내</button></div></div>`; }
     if (h.k === 'er') return `<div class="hp-row" role="button" tabindex="0" data-hp="open" data-id="${esc(h.id)}"><div class="hp-r1"><b>${esc(h.n)}</b><em>${d}</em></div><div class="hp-r2">${esc(h.dv)}${h.upd ? ` · ${h.upd} 기준` : ''}</div><div class="hp-st">${h.bed == null ? '<span class="no">빈 병상 정보 받는 중이거나 없음</span>' : h.bed > 0 ? `<span class="ok">응급실 빈 병상 ${h.bed}</span>` : `<span class="bad">응급실 빈 병상 없음${h.bed < 0 ? ` (대기 ${-h.bed})` : ''}</span>`}</div><div class="hp-ac">${telA(h.etel || h.tel, '응급실 전화')}<span class="go" data-hp="go" data-id="${esc(h.id)}">${ic('nav', 17)}길안내</span></div></div>`;
     const s = stat(h.W), T = tags(h.W);
-    return `<div class="hp-row" role="button" tabindex="0" data-hp="open" data-id="${esc(h.id)}"><div class="hp-r1"><b>${isFav(h.id) ? '★ ' : ''}${esc(h.n)}</b><em>${d}</em></div><div class="hp-r2">${esc(h.dv)}${h.sd ? ` · 전문의 ${h.sd}명` : h.dr ? ` · 의사 ${h.dr}명` : ''}${h.er ? ' · 응급실' : ''}</div><div class="hp-st"><span class="${s.k === 'ok' ? 'ok' : 'no'}">${s.t}</span>${T.map(t => `<span class="hp-tg${t === '야간' ? ' g' : ''}">${t}</span>`).join('')}</div><div class="hp-ac">${telA(h.tel)}<span class="go" data-hp="go" data-id="${esc(h.id)}">${ic('nav', 17)}길안내</span></div></div>`;
+    return `<div class="hp-row" role="button" tabindex="0" data-hp="open" data-id="${esc(h.id)}"><div class="hp-r1"><b>${isFav(h.id) ? '★ ' : ''}${esc(h.n)}</b><em>${d}</em></div><div class="hp-r2">${esc(h.dv)}${h.sd ? ` · 전문의 ${h.sd}명` : h.dr ? ` · 의사 ${h.dr}명` : ''}${h.er ? ' · 응급실' : ''}${h.hf && h.hf.ex ? ' · <span class="hp-ex">우수기관</span>' : ''}</div><div class="hp-st"><span class="${s.k === 'ok' ? 'ok' : 'no'}">${s.t}</span>${T.map(t => `<span class="hp-tg${t === '야간' ? ' g' : ''}">${t}</span>`).join('')}</div><div class="hp-ac">${telA(h.tel)}<span class="go" data-hp="go" data-id="${esc(h.id)}">${ic('nav', 17)}길안내</span></div></div>`;
   }
 
   // ---------- 지도 ----------
@@ -251,63 +286,108 @@
     if (!h) return; hp.sel = h; const e = $('#hpDt'); e.hidden = false; drawD(); A.hist(); pins();
     let o = dtl.get(h.id); if (o) { if (o.yk === null) hira(h, o); return; } o = { H: {} }; dtl.set(h.id, o);
     if (h.k !== 'aed' && /^[A-Z]\d+$/.test(h.id)) xget('B552657/HsptlAsembySearchService/getHsptlBassInfoInqire', { HPID: h.id }, 12000).then(L => { o.b = L[0] || null; if (o.b && !hasW(h.W)) h.W = wk(o.b); drawD(); }).catch(() => { o.b = null; drawD(); });
-    // 카카오맵 장소 (이름 + 300m 안)
-    A.kk(`/v2/local/search/keyword.json?query=${encodeURIComponent(h.n)}&x=${h.ln.toFixed(6)}&y=${h.la.toFixed(6)}&radius=400&size=5&sort=distance`).then(({ j }) => { const D = (j && j.documents) || [], n = nz(h.n); const x = D.find(d => nz(d.place_name) === n) || D.find(d => nz(d.place_name).includes(n) || n.includes(nz(d.place_name))) || null; o.kid = x ? x.id : ''; drawD(); }).catch(() => { o.kid = ''; });
-    hira(h, o);
+    // 카카오맵 장소 (이름 + 400m 안) → [카카오맵] · [상세보기]
+    o.kp = A.kk(`/v2/local/search/keyword.json?query=${encodeURIComponent(h.n)}&x=${h.ln.toFixed(6)}&y=${h.la.toFixed(6)}&radius=400&size=5&sort=distance`).then(({ j }) => { const D = (j && j.documents) || [], n = nz(h.n); const x = D.find(d => nz(d.place_name) === n) || D.find(d => nz(d.place_name).includes(n) || n.includes(nz(d.place_name))) || null; o.kid = x ? x.id : ''; if (x && !h.a) h.a = x.road_address_name || x.address_name || ''; drawD(); }).catch(() => { o.kid = ''; });
+    // 심평원 파일 줄이 아직 없으면 (응급실 목록 · 즐겨찾기 등) 그 지역 파일에서 찾음
+    const fP = h.hf || h.k === 'aed' ? Promise.resolve() : hfOf([areaKey((h.a || '').split(/\s+/)[0]), ...(hp.ak || [])]).then(Fs => { for (const F of Fs) { const r = hfMatch(F, h); if (r) { hfPut(h, r); break; } } });
+    fP.then(() => { drawD(); hira(h, o); });
   }
-  // 심평원: 요양기관 기호(ykiho) → 상세 · 과목별 전문의 · 평가 · 전문병원 · 장비 · 교통 (못 받으면 o.yk = null → 다시 열 때 다시 물음 · 심평원에 없는 곳 = '')
+  // 심평원 API (느림 · 한 번에 하나씩): 병원평가 · 의원이면 많이 본 질환 5개 · 파일에 없는 곳만 기본 · 상세 · 과목
+  //   못 받으면 o.yk = null → 다시 열 때 다시 물음 · 심평원에 없는 곳 = ''
   function hira(h, o) {
     if (h.k === 'aed') return; o.yk = undefined; o.H = {};
     (async () => {
       let yk = h.yk;
       if (!yk) { const L = await xget2('B551182/hospInfoServicev2/getHospBasisList', { xPos: h.ln.toFixed(6), yPos: h.la.toFixed(6), radius: 150, numOfRows: 60 }, 25000); const n = nz(h.n); const x = L.find(y => nz(y.yadmNm) === n) || L.find(y => nz(y.yadmNm).includes(n) || n.includes(nz(y.yadmNm))); if (!x) { o.yk = ''; drawD(); return; } o.y = x; yk = x.ykiho; h.dr = h.dr || +x.drTotCnt || 0; h.sd = h.sd || sdr(x); }
-      o.yk = yk; drawD(); const M = 'B551182/MadmDtlInfoService2.8/', q = { ykiho: yk };
+      o.yk = yk; drawD(); const M = 'B551182/MadmDtlInfoService2.8/', q = { ykiho: yk }, f = h.hf;
       const job = (k, p, x) => xget2(p, { ...q, ...(x || {}) }).then(L => { o.H[k] = L; }).catch(() => { o.H[k] = null; }).finally(() => { if (hp.sel === h) drawD(); });
-      await Promise.all([job('dtl', M + 'getDtlInfo2.8'), job('sbj', M + 'getDgsbjtInfo2.8', { numOfRows: 60 }), job('asm', 'B551182/hospAsmInfoService1/getHospAsmInfo1', { numOfRows: 5 }), job('spcl', M + 'getSpclHospAsgFldList2.8', { numOfRows: 20 }), job('oft', M + 'getMedOftInfo2.8', { numOfRows: 60 }), job('trn', M + 'getTrnsprtInfo2.8', { numOfRows: 20 })]);
+      const J = [job('asm', 'B551182/hospAsmInfoService1/getHospAsmInfo1', { numOfRows: 5 })];
+      if (f ? f.cl === '31' : /^의원$/.test(h.dv || '')) J.push(job('top', 'B551182/hospDiagInfoService1/getClinicTop5List1', { numOfRows: 1 }));
+      if (!f) J.push(job('dtl', M + 'getDtlInfo2.8'), job('sbj', M + 'getDgsbjtInfo2.8', { numOfRows: 60 }), job('exl', 'B551182/exclInstHospAsmInfoService1/getExclInstHospAsmInfo1', { numOfRows: 30 }));
+      await Promise.all(J);
     })().catch(() => { o.yk = null; if (hp.sel === h) drawD(); });
   }
-  function closeD() { hp.sel = null; const e = $('#hpDt'); e.hidden = true; e.innerHTML = ''; pins(); }
+  function closeD() { kkEnd(); hp.sel = null; const e = $('#hpDt'); e.hidden = true; e.innerHTML = ''; pins(); }
   const kmLink = (h, kid) => /Android/i.test(navigator.userAgent) ? A.appUrl('kakaomap', 'net.daum.android.map', kid ? `place?id=${kid}` : `search?q=${encodeURIComponent(h.n)}&p=${h.la.toFixed(6)},${h.ln.toFixed(6)}`, kid ? `https://place.map.kakao.com/${kid}` : '') : kid ? `https://place.map.kakao.com/${kid}` : `https://map.kakao.com/link/search/${encodeURIComponent(h.n)}`;
-  const yn = v => v === 'Y' ? '운영' : v === 'N' ? '안 함' : '';
+  // 파일 줄 → API 상세와 같은 이름 (점심 · 접수 · 주차 · 휴진 · 응급)
+  const hfD = r => { const x = (r && r.x) || []; return { parkQty: x[0], parkXpnsYn: x[1], parkEtc: x[2], noTrmtSun: x[3], noTrmtHoli: x[4], emyDayYn: x[5], emyNgtYn: x[6], lunchWeek: x[7], lunchSat: x[8], rcvWeek: x[9], rcvSat: x[10] }; };
+  const hfSJ = r => r && r.sj ? r.sj.split('.').map(v => { const [c, n] = v.split(':'); return { dgsbjtCdNm: (r.S && r.S[c]) || c, dgsbjtPrSdrCnt: n }; }) : [];
   function drawD() {
-    const h = hp.sel, e = $('#hpDt'); if (!h || e.hidden) return; const o = dtl.get(h.id) || { H: {} }, b = o.b, H = o.H, D = (H.dtl || [])[0] || {}, sc = $('.hp-ds', e), y = sc ? sc.scrollTop : 0, np = e.querySelector('details.np[open]');
+    const h = hp.sel, e = $('#hpDt'); if (!h || e.hidden) return; const o = dtl.get(h.id) || { H: {} }, b = o.b, H = o.H, f = h.hf, D = f ? hfD(f) : (H.dtl || [])[0] || {}, sc = $('.hp-ds', e), y = sc ? sc.scrollTop : 0, np = e.querySelector('details.np[open]');
     let W = h.W; if (!hasW(W) && D.trmtMonStart) { W = []; ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach((d, i) => { const a = num(D[`trmt${d}Start`]), c = num(D[`trmt${d}End`]); if (a && c) W[i + 1] = [a, c <= a ? c + 2400 : c]; }); }
-    const s = stat(W), td = today(), fv = isFav(h.id), wait = h.k !== 'aed' && (o.yk === undefined || (o.yk && !('asm' in H))) ? '<div class="hp-wait">심평원 자료(의사 수 · 점심시간 · 주차 · 평가) 받는 중… 심평원 서버가 느려서 1분쯤 걸릴 수 있어요</div>' : o.yk === null ? '<div class="hp-wait">심평원 서버가 바빠서 의사 수 · 평가를 못 받았어요. 나중에 다시 열어 보세요</div>' : '';
+    const s = stat(W), td = today(), fv = isFav(h.id), wait = h.k !== 'aed' && (o.yk === undefined || (o.yk && !('asm' in H))) ? '<div class="hp-wait">병원평가 받는 중… 심평원 서버가 느려서 시간이 걸릴 수 있어요</div>' : o.yk === null ? '<div class="hp-wait">심평원 서버가 바빠서 병원평가를 못 받았어요. 나중에 다시 열어 보세요</div>' : '';
     let x = `<div class="hp-hd"><button type="button" class="hp-ib" data-hp="dx" aria-label="뒤로">${ic('back')}</button><h2>${esc(h.n)}<small>${esc(h.dv)}${h.d != null ? ` · ${kmTxt(h.d)}` : ''}</small></h2><button type="button" class="hp-ib st${fv ? ' on' : ''}" data-hp="star" aria-pressed="${fv}" aria-label="즐겨찾기">${ic('star', 24)}</button></div><div class="hp-ds">`;
     x += `<div class="hp-big"><b class="${s.k === 'ok' ? 'ok' : 'no'}">${s.t}</b>${tags(W).length ? `<small>${tags(W).join(' · ')} 진료</small>` : ''}<div class="hp-ac">${telA(h.tel)}<button type="button" class="go" data-hp="go" data-id="${esc(h.id)}">${ic('nav', 17)}길안내</button><a href="${esc(kmLink(h, o.kid))}"${/Android/i.test(navigator.userAgent) ? '' : ' target="_blank" rel="noopener"'}>${ic('map', 17)}카카오맵</a></div></div>`;
+    // (1210-559) 상세보기: 카카오맵 장소 화면을 앱 안 팝업으로 (부동산 KB 상세정보처럼)
+    x += `<button type="button" class="hp-kk" data-hp="kk"><b>상세보기</b><small>카카오맵 · 사진 · 후기 · 진료시간 안내</small></button>`;
     if (h.k === 'er' && h.bed != null) x += `<div class="hp-big"><b class="${h.bed > 0 ? 'ok' : 'no'}">응급실 빈 병상 ${h.bed > 0 ? h.bed : '없음'}</b><small>${h.upd ? h.upd + ' 기준 · ' : ''}병원이 올린 값이에요</small>${h.etel ? `<div class="hp-ac">${telA(h.etel, '응급실 전화')}</div>` : ''}</div>`;
     // 진료시간
     if (hasW(W)) { x += `<div class="hp-ct">진료시간</div><div class="hp-tb">` + [1, 2, 3, 4, 5, 6, 7, 8].map(d => `<div class="${d === td ? 'td' : ''}"><span>${DAYS[d]}${d === td ? ' (오늘)' : ''}</span><b>${W[d] ? `${hm(W[d][0])} ~ ${hm(W[d][1])}` : '<i>휴진</i>'}</b></div>`).join('')
       + (D.lunchWeek ? `<div><span>점심</span><b>${esc(D.lunchWeek)}${D.lunchSat && D.lunchSat !== D.lunchWeek ? ` <i>토 ${esc(D.lunchSat)}</i>` : ''}</b></div>` : '') + (D.rcvWeek ? `<div><span>접수</span><b>${esc(D.rcvWeek)}${D.rcvSat && D.rcvSat !== D.rcvWeek ? ` <i>토 ${esc(D.rcvSat)}</i>` : ''}</b></div>` : '') + '</div>'
-      + (D.noTrmtSun || D.noTrmtHoli ? `<div class="hp-nt">${esc([D.noTrmtSun, D.noTrmtHoli].filter(Boolean).join(' · '))}</div>` : ''); }
-    else x += `<div class="hp-ct">진료시간</div><div class="hp-msg">${b === undefined ? '받는 중…' : '올라온 진료시간이 없어요. 전화로 물어보세요'}</div>`;
-    // 진료과목 (심평원이 있으면 과목별 전문의 수)
-    const SJ = (H.sbj || []).filter(v => v.dgsbjtCdNm), bs = b && b.dgidIdName ? b.dgidIdName.split(',').map(v => v.trim()).filter(Boolean) : [];
-    if (SJ.length || bs.length) x += `<div class="hp-ct">진료과목${SJ.length ? '<small>숫자 = 전문의 수</small>' : ''}</div><div class="hp-cps">${SJ.length ? SJ.map(v => `<span>${esc(v.dgsbjtCdNm)}${+v.dgsbjtPrSdrCnt ? `<i>${+v.dgsbjtPrSdrCnt}</i>` : ''}</span>`).join('') : bs.map(v => `<span>${esc(v)}</span>`).join('')}</div>`;
+      + (D.noTrmtSun || D.noTrmtHoli ? `<div class="hp-nt">${esc([D.noTrmtSun && '일요일 ' + D.noTrmtSun, D.noTrmtHoli && '공휴일 ' + D.noTrmtHoli].filter(Boolean).join(' · '))}</div>` : ''); }
+    else x += `<div class="hp-ct">진료시간</div><div class="hp-msg">${b === undefined && !f ? '받는 중…' : '올라온 진료시간이 없어요. 전화로 물어보세요'}</div>`;
+    // 우수기관 (심평원 우수기관 평가)
+    const EX = f ? exOf(f) : (H.exl || []).filter(v => v.asmNm).map(v => [v.asmNm, v.asmGrd === '3' ? '3회 연속 우수' : v.asmGrd === '2' ? '2회 연속 우수' : '최근 우수']);
+    if (EX.length) x += `<div class="hp-ct">우수기관<small>건강보험심사평가원 평가</small></div><div class="hp-cps">${EX.map(([a, g]) => `<span>${esc(a)}<i>${g}</i></span>`).join('')}</div>`;
+    // 진료과목 (과목별 전문의 수)
+    const SJ = f ? hfSJ(f) : (H.sbj || []).filter(v => v.dgsbjtCdNm), bs = b && b.dgidIdName ? b.dgidIdName.split(',').map(v => v.trim()).filter(Boolean) : [];
+    const SJn = new Set(SJ.map(v => v.dgsbjtCdNm)), SJall = SJ.concat(bs.filter(v => !SJn.has(v)).map(v => ({ dgsbjtCdNm: v })));
+    if (SJall.length) x += `<div class="hp-ct">진료과목${SJ.length ? '<small>숫자 = 전문의 수</small>' : ''}</div><div class="hp-cps">${SJall.map(v => `<span>${esc(v.dgsbjtCdNm)}${+v.dgsbjtPrSdrCnt ? `<i>${+v.dgsbjtPrSdrCnt}</i>` : ''}</span>`).join('')}</div>`;
+    // 의원에서 많이 본 질환 (최근 1년, 가나다순)
+    const TP = (H.top || [])[0]; if (TP) { const T = [1, 2, 3, 4, 5].map(i => TP['mfrnIntrsIlnsCdNm' + i] || TP['mfrnIntrsIlnsNm' + i]).filter(Boolean).map(v => v.trim()); if (T.length) x += `<div class="hp-ct">많이 보는 질환<small>최근 1년 · 가나다순</small></div><div class="hp-cps">${T.map(v => `<span>${esc(v)}</span>`).join('')}</div>`; }
     // 병원 정보
     const I = [], add = (a, v, w) => { if (v) I.push(`<div${w ? ' class="w"' : ''}><small>${a}</small><b>${v}</b></div>`); }, Y = o.y || {};
-    add('의사', h.dr ? `${h.dr}명${h.sd ? ` <i>전문의 ${h.sd}명</i>` : ''}` : ''); add('주차', D.parkQty ? `${(+D.parkQty).toLocaleString()}대` + (D.parkXpnsYn === 'Y' ? ' <i>유료</i>' : D.parkXpnsYn === 'N' ? ' <i>무료</i>' : '') : D.parkXpnsYn ? (D.parkXpnsYn === 'Y' ? '있음' : '') : '');
+    add('의사', h.dr ? `${h.dr}명${h.sd ? ` <i>전문의 ${h.sd}명</i>` : ''}` : ''); add('주차', +D.parkQty ? `${(+D.parkQty).toLocaleString()}대` + (D.parkXpnsYn === 'Y' ? ' <i>유료</i>' : D.parkXpnsYn === 'N' ? ' <i>무료</i>' : '') : D.parkXpnsYn === 'Y' ? '있음 <i>유료</i>' : '');
     const emy = [D.emyDayYn === 'Y' && '주간', D.emyNgtYn === 'Y' && '야간'].filter(Boolean); add('응급실', emy.length ? `${emy.join(' · ')} 운영` : h.er || (b && b.dutyEryn === '1') ? '운영' : '');
     add('개설', Y.estbDd && Y.estbDd.length === 8 ? `${Y.estbDd.slice(0, 4)}년` : ''); if (I.length % 2) I[I.length - 1] = I[I.length - 1].replace('<div>', '<div class="w">');
-    add('주차 안내', esc(D.parkEtc || ''), 1); add('찾아가는 길', esc((b && b.dutyMapimg) || ''), 1); add('주소', esc(h.a), 1); if (h.tel) add('전화', `<a href="tel:${esc(h.tel.replace(/[^\d]/g, ''))}">${esc(h.tel)}</a>`, 1);
+    const SP = f ? (f.sp ? f.sp.split('.') : []) : []; if (SP.length) add('전문병원', esc(SP.join(' · ')), 1);
+    add('주차 안내', esc(D.parkEtc || ''), 1); add('찾아가는 길', esc((b && b.dutyMapimg) || ''), 1); add('주소', esc(h.a || (b && b.dutyAddr) || ''), 1); if (h.tel) add('전화', `<a href="tel:${esc(h.tel.replace(/[^\d]/g, ''))}">${esc(h.tel)}</a>`, 1);
     if (Y.hospUrl) add('누리집', `<a href="${esc(/^https?:/i.test(Y.hospUrl) ? Y.hospUrl : 'http://' + Y.hospUrl)}" target="_blank" rel="noopener">${esc(Y.hospUrl.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</a>`, 1);
     x += `<div class="hp-ct">병원 정보</div><div class="hp-in">${I.join('')}</div>` + wait;
     // 병원평가
     const AS = (H.asm || [])[0]; if (AS) { const G = Object.keys(AS).filter(k => /^asmGrd\d+$/.test(k) && AS[k]).map(k => [k.slice(6), AS[k]]); if (G.length) x += `<div class="hp-ct">병원평가<small>건강보험심사평가원 · 1등급이 가장 좋음</small></div><div class="hp-tb hp-ev">${G.map(([c, g]) => `<div><em class="${/^[1-5]$/.test(g) ? 'g' + g : 'gx'}">${/^[1-5]$/.test(g) ? g + '등급' : esc(g)}</em><b>${esc(ASM[c] || '평가 ' + c)}</b></div>`).join('')}</div>`; }
-    const SP = (H.spcl || []).map(v => v.srchCdNm || v.dgsbjtCdNm || v.spclHospAsgFldNm || '').filter(Boolean); if (SP.length) x += `<div class="hp-ct">전문병원 지정 분야</div><div class="hp-cps">${SP.map(v => `<span>${esc(v)}</span>`).join('')}</div>`;
-    const OF = (H.oft || []).filter(v => v.oftCdNm); if (OF.length) x += `<details><summary>의료장비 ${OF.length}가지</summary><div>${OF.map(v => `${esc(v.oftCdNm)} ${+v.oftCnt || ''}대`).join(' · ')}</div></details>`;
-    const TR = (H.trn || []).filter(v => v.trafNm || v.lineNo); if (TR.length) x += `<details><summary>대중교통</summary><div>${TR.map(v => esc([v.trafNm, v.lineNo, v.arivPlc && v.arivPlc + ' 하차', v.dir, v.dist && v.dist + (/\d$/.test(v.dist) ? 'm' : '')].filter(Boolean).join(' · '))).join('<br>')}</div></details>`;
     if (o.yk) x += `<details class="np"${np ? ' open' : ''}><summary>비급여 진료비</summary><div class="hp-np" id="hpNp">${npHtml(o)}</div></details>`;
-    x += `<div class="hp-nt">출처: 국립중앙의료원 병·의원 정보, 건강보험심사평가원 병원정보 · 의료기관별 상세정보 · 병원평가 · 비급여 진료비. 병원이 올린 값이라 지금과 다를 수 있어요.</div></div>`;
+    x += `<div class="hp-nt">출처: 국립중앙의료원 병·의원 정보, 건강보험심사평가원 전국 병의원 현황(${HF_VER}) · 병원평가 · 우수기관 · 비급여 진료비 · 병원진료정보. 병원이 올린 값이라 지금과 다를 수 있어요.</div></div>`;
     e.innerHTML = x; const s2 = $('.hp-ds', e); if (s2) s2.scrollTop = y;
     const d2 = e.querySelector('details.np'); if (d2) d2.addEventListener('toggle', () => { if (d2.open) npLoad(h, o); });
   }
+  // (1210-559) 카카오맵 상세보기 팝업: 틀(iframe) 안에 place.map.kakao.com · 뒤로/닫기 = 팝업만 닫힘 (부동산 KB 팝업과 같은 방식)
+  async function kkOpen(h) {
+    if (!h) return; const o = dtl.get(h.id) || {}; hp.kk = true; const e = $('#hpKk'); e.hidden = false; hp.kkH = history.length;
+    const head = `<div class="hp-hd"><button type="button" class="hp-ib" data-hp="kkx" aria-label="닫기">${ic('back')}</button><h3>${esc(h.n)}</h3></div>`;
+    e.innerHTML = head + `<div class="hp-kkf"><p>카카오맵에서 찾는 중이에요…</p></div>`;
+    if (o.kid === undefined && o.kp) await o.kp; if (!hp.kk) return;
+    if (!o.kid) { e.innerHTML = head + `<div class="hp-kkf"><p>카카오맵에서 이 병원을 못 찾았어요</p></div>`; return; }
+    e.innerHTML = head + `<div class="hp-kkf"><p>카카오맵을 여는 중이에요…</p><iframe src="https://place.map.kakao.com/${esc(o.kid)}" title="카카오맵 상세보기" referrerpolicy="no-referrer"></iframe></div>`; hp.kkH = history.length;
+  }
+  function kkEnd() { if (!hp.kk) return; hp.kk = false; const e = $('#hpKk'), n = history.length - (hp.kkH || history.length), fin = () => { if (!hp.kk) e.innerHTML = ''; }; e.hidden = true; if (n > 0 && n < 20 && window.__hjApp && window.__hjApp.v >= 33) { history.go(-n); setTimeout(fin, 600); } else fin(); }
+  { const prev = window.hjBack; window.hjBack = () => hp.kk ? (kkEnd(), true) : !!(prev && prev()); }
   function npHtml(o) {
     if (o.np === undefined) return '<div>여는 중…</div>'; if (!o.np) return '<div>비급여 진료비를 받지 못했어요</div>'; if (!o.np.length) return '<div>올라온 비급여 진료비가 없어요</div>';
     return o.np.slice(0, 80).map(v => `<div><span>${esc(v.npayKorNm || v.yadmNpayCdNm || '')}${v.yadmNpayCdNm && v.yadmNpayCdNm !== v.npayKorNm ? `<br><small>${esc(v.yadmNpayCdNm)}</small>` : ''}</span><b>${(+v.curAmt || 0).toLocaleString()}원</b></div>`).join('') + (o.np.length > 80 ? `<div><span>외 ${o.np.length - 80}가지</span></div>` : '');
   }
   function npLoad(h, o) { if (o.npRun || o.np !== undefined) return; o.npRun = 1; xget2('B551182/nonPaymentDamtInfoService/getNonPaymentItemHospDtlList', { ykiho: o.yk, numOfRows: 300 }, 40000).then(L => { o.np = L; }).catch(() => { o.np = null; }).finally(() => { o.npRun = 0; const n = $('#hpNp'); if (n && hp.sel === h) n.innerHTML = npHtml(o); }); }
-  const findH = id => hp.L.find(h => h.id === id) || (hp.sel && hp.sel.id === id ? hp.sel : null) || (() => { const f = favs().find(x => x.id === id); return f ? { id: f.id, n: f.n, la: f.la, ln: f.ln, dv: f.dv || '', a: f.a || '', tel: f.tel || '', W: [], d: hp.p ? km(hp.p.lat, hp.p.lng, f.la, f.ln) : null } : null; })();
+  // (1210-559) 이름 칠 때 아래에 병원 후보 (지도 찾기처럼): 그 지역 심평원 파일 이름에서 바로 · 앞이 같은 것 먼저, 그다음 가까운 순 · 8개
+  const sgHide = () => { hp.sgRun = (hp.sgRun || 0) + 1; const e = $('#hpSg'); if (e) { e.hidden = true; e.innerHTML = ''; } };
+  const mark = (n, v) => { const i = n.indexOf(v); return i < 0 ? esc(n) : esc(n.slice(0, i)) + '<mark>' + esc(v) + '</mark>' + esc(n.slice(i + v.length)); };
+  async function sgShow(v) {
+    const e = $('#hpSg'); if (!e) return; if (!v) { sgHide(); return; } const my = hp.sgRun = (hp.sgRun || 0) + 1;
+    let keys = hp.ak;
+    if (!keys || !keys.length) { if (!hp.p) return; try { keys = hp.ak = [...new Set((await areas(hp.p)).map(a => areaKey(a.q0)).filter(Boolean))]; } catch { return; } }
+    if (!keys.every(k => hfFiles.has(k))) { e.hidden = false; e.innerHTML = '<p>병원 목록 받는 중…</p>'; }
+    const Fs = await hfOf(keys); if (my !== hp.sgRun || $('#hpIn').value.trim() !== v) return;
+    const q = nz(v), p = hp.p, out = [];
+    if (q) for (const F of Fs) for (const r of F.R) { const i = nz(r.n).indexOf(q); if (i >= 0) out.push([r, i === 0 ? 0 : 1, p ? km(p.lat, p.lng, r.la, r.ln) : 0]); }
+    out.sort((a, b) => a[1] - b[1] || a[2] - b[2]); hp.sg = out.slice(0, 8).map(x => x[0]);
+    e.hidden = false;
+    e.innerHTML = hp.sg.length ? out.slice(0, 8).map((x, i) => `<button type="button" data-hp="sg" data-i="${i}"><b>${mark(x[0].n, v)}</b><small>${esc(x[0].dv)}${p ? ' · ' + kmTxt(x[2]) : ''}</small></button>`).join('') : Fs.length ? `<p>'${esc(v)}' 이름의 병원이 없어요</p>` : '<p>병원 목록을 받지 못했어요 · [찾기]를 누르면 국립중앙의료원에서 찾아요</p>';
+  }
+  // 파일 한 줄 → 화면에서 쓰는 병원 (목록에 같은 병원이 있으면 그것)
+  function recH(r) {
+    const L = hp.L.find(h => h.hf === r) || hp.L.find(h => nz(h.n) === nz(r.n) && km(h.la, h.ln, r.la, r.ln) < .5); if (L) return L;
+    const h = { id: 'y' + r.y, n: r.n, dv: r.dv, la: r.la, ln: r.ln, tel: '', a: '', W: [], d: hp.p ? km(hp.p.lat, hp.p.lng, r.la, r.ln) : null }; hfPut(h, r); return h;
+  }
+  const findH = id =>hp.L.find(h => h.id === id) || (hp.sel && hp.sel.id === id ? hp.sel : null) || (() => { const f = favs().find(x => x.id === id); return f ? { id: f.id, n: f.n, la: f.la, ln: f.ln, dv: f.dv || '', a: f.a || '', tel: f.tel || '', W: [], d: hp.p ? km(hp.p.lat, hp.p.lng, f.la, f.ln) : null } : null; })();
   const goTo = h => { if (h) A.go({ q: h.n, lat: h.la, lng: h.ln }); };
 
   box.addEventListener('click', e => {
@@ -322,9 +402,10 @@
     else if (d.hp === 'fl') { if (hp.f.has(d.k)) hp.f.delete(d.k); else hp.f.add(d.k); hp.n = 40; paint(); pins(); }
     else if (d.hp === 'more') { hp.n += 40; paint(); pins(); }
     else if (d.hp === 'open') openD(findH(d.id)); else if (d.hp === 'fav') openD(findH(d.id));
-    else if (d.hp === 'dx') closeD(); else if (d.hp === 'star' && hp.sel) { favTog(hp.sel); drawD(); paint(); }
+    else if (d.hp === 'dx') closeD(); else if (d.hp === 'kk') kkOpen(hp.sel); else if (d.hp === 'kkx') kkEnd();
+    else if (d.hp === 'sg') { const r = hp.sg && hp.sg[+d.i]; sgHide(); $('#hpIn').blur(); if (r) openD(recH(r)); } else if (d.hp === 'star' && hp.sel) { favTog(hp.sel); drawD(); paint(); }
   });
   window.addEventListener('resize', () => { if (on()) setTimeout(() => { if (on()) { fit(); if (hp.m) hp.m.relayout(); } }, 150); });
 
-  window.hpUI = { show, back: () => { if (hp.sel) { closeD(); return true; } if (hp.etc) { hp.etc = false; paint(); return true; } if (hp.open && hp.sb) { hp.open = false; paint(); return true; } return false; }, hp };
+  window.hpUI = { show, back: () => { if (hp.kk) { kkEnd(); return true; } if (hp.sel) { closeD(); return true; } if (hp.etc) { hp.etc = false; paint(); return true; } if (hp.open && hp.sb) { hp.open = false; paint(); return true; } return false; }, hp };
 })();
