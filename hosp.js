@@ -1,4 +1,4 @@
-// 편의 › 병원 (웹 1210-558, 559, 560): 진료과목으로 가까운 병원 찾기 · 지금 진료 중 · 야간 · 토 · 일 · 공휴일 · 상세 · 응급실 빈 병상 · 심장충격기 · 이름 후보 · 카카오맵 상세보기
+// 편의 › 병원 (웹 1210-558, 559, 560, 561 건강검진): 진료과목으로 가까운 병원 찾기 · 지금 진료 중 · 야간 · 토 · 일 · 공휴일 · 상세 · 응급실 빈 병상 · 심장충격기 · 이름 후보 · 카카오맵 상세보기
 //   목록 = 국립중앙의료원 전국 병·의원 찾기 (시도 · 시군구 + 진료과목, 요일별 진료시간이 같이 옴) · 그 동네는 가까운 병원 주소로 정함
 //     (2026-12-23: 광주 시도 이름이 '전남광주통합특별시'로 바뀌어 '광주광역시'로 물으면 0건 → 공공데이터 주소를 그대로 씀)
 //   상세 = 국립중앙의료원 기본정보(진료과목 · 찾아가는 길) + 심평원(의사 · 전문의 수 · 점심 · 주차 · 응급 · 평가 · 장비 · 비급여, 느려서 뒤에 채움) + 카카오맵 장소
@@ -11,8 +11,9 @@
   // 진료과목 (사용자가 정한 차례 · 3칸씩). 코드: D = 국립중앙의료원 진료과목, Z = 병원 종류(치과의원 N · 치과병원 M · 한의원 G · 한방병원 E), H = 심평원 진료과목 · 종별
   const SB = [['내과', 'D001', '01'], ['정형외과', 'D008', '05'], ['이비인후과', 'D013', '13'], ['소아청소년과', 'D002', '11'], ['피부과', 'D005', '14'], ['안과', 'D012', '12'],
     ['치과', 'Z:N,M', 'c51'], ['한의원', 'Z:G,E', 'c93'], ['신경외과', 'D009', '06'], ['산부인과', 'D011', '10'], ['비뇨의학과', 'D014', '15'], ['외과', 'D006', '04'],
-    ['재활의학과', 'D016', '21'], ['가정의학과', 'D022', '23'], ['신경과', 'D003', '02'], ['정신건강의학과', 'D004', '03'], ['마취통증의학과', 'D017', '09'], ['기타 진료과목', 'etc', '']];
-  const SBX = [['성형외과', 'D010', '08'], ['흉부외과', 'D007', '07'], ['영상의학과', 'D018', '16'], ['응급의학과', 'D024', '24'], ['결핵과', 'D015', '20'], ['핵의학과', 'D023', '22'], ['종합병원', 'Z:A', 'c11'], ['병원', 'Z:B', 'c21'], ['의원', 'Z:C', 'c31']];
+    ['재활의학과', 'D016', '21'], ['가정의학과', 'D022', '23'], ['신경과', 'D003', '02'], ['정신건강의학과', 'D004', '03'], ['건강검진', 'HC', ''], ['기타 진료과목', 'etc', '']];
+  // (1210-561) 마취통증의학과 자리에 [건강검진] (사용자 2026-12-23) · 마취통증의학과는 기타 진료과목으로
+  const SBX = [['마취통증의학과', 'D017', '09'], ['성형외과', 'D010', '08'], ['흉부외과', 'D007', '07'], ['영상의학과', 'D018', '16'], ['응급의학과', 'D024', '24'], ['결핵과', 'D015', '20'], ['핵의학과', 'D023', '22'], ['종합병원', 'Z:A', 'c11'], ['병원', 'Z:B', 'c21'], ['의원', 'Z:C', 'c31']];
   const FL = [['now', '현재 진료 중'], ['night', '야간 진료'], ['sat', '토요일 진료'], ['sun', '일요일 진료'], ['hol', '공휴일 진료']];
   const DAYS = ['', '월', '화', '수', '목', '금', '토', '일', '공휴일'];
   const IC = {
@@ -175,6 +176,7 @@
     const p = hp.p; if (!p) return; const my = ++hp.run; hp.er = ''; hp.L = []; hp.n = 40; paint();
     try {
       if (hp.mode === 'er') { await loadEr(p, my); return; } if (hp.mode === 'aed') { await loadAed(p, my); return; }
+      if (hp.sb === 'HC' && !hp.find) { await loadHc(p, my); return; }
       const ar = await areas(p); if (my !== hp.run) return; if (!ar.length) throw new Error('none');
       hp.ak = [...new Set(ar.map(a => areaKey(a.q0)).filter(Boolean))]; const fP = hfOf(hp.ak);
       let L;
@@ -188,6 +190,33 @@
       fP.then(Fs => { if (my !== hp.run || !Fs.length) return; for (const h of hp.L) { let r = null; for (const F of Fs) if ((r = hfMatch(F, h))) break; hfPut(h, r); } paint(); });
     } catch (e) { if (my !== hp.run) return; hp.er = e.message === 'noauth' ? '병원 정보 사용 신청이 아직 안 된 것 같아요 (공공데이터포털)' : '병원 정보를 받지 못했어요'; paint(); }
   }
+  // (1210-561) 건강검진 = 국민건강보험공단 검진기관 찾기(지역별: 시도 · 시군구 코드) → 가까운 순 · 진료시간 · 의사 수는 심평원 파일에서 (같은 이름 500m 안)
+  //   2026-12-23 폰 시험: 광주 북구 227곳 (종합병원 · 병원 · 의원 …) · 좌표 cxVl · cyVl · 상세(검진기관별 정보)는 ykiho = 검진기관번호
+  //   시도 · 시군구 코드는 공단 코드 조회(광주 = 12 전남광주통합특별시 · 북구 300 · '청주시 상당구'처럼 시 아래 구까지) · 30일 기억
+  const hcCodes = () => mget('hcC', 864e5, async () => {
+    const o = store.get('hp.hcc', null, v => v && Array.isArray(v.S) && Array.isArray(v.G)); if (o && o.S.length && Date.now() - o.t < 30 * 864e5) return o;
+    const [S, G] = await Promise.all([xget('B550928/CodeServices/getSiDoList', { numOfRows: 50 }), xget('B550928/CodeServices/getSiGunGuList', { numOfRows: 500 }, 15000)]);
+    const v = { t: Date.now(), S: S.map(x => [x.siDoCd, x.siDoNm]), G: G.map(x => [x.siDoCd, x.siGunGuCd, x.siGunGuNm]) }; if (v.S.length && v.G.length) store.set('hp.hcc', v); return v;
+  });
+  const sdK = s => { s = String(s || ''); if (/^광주/.test(s)) return '전남'; return s.replace(/^(충청|전라|경상)([남북])도?/, (m, a, b) => a[0] + b).slice(0, 2); }; // '충청북도' = '충북' · '전북특별자치도' = '전북'
+  async function loadHc(p, my) {
+    const [ar, C] = await Promise.all([areas(p), hcCodes()]); if (my !== hp.run) return; if (!ar.length) throw new Error('none');
+    hp.ak = [...new Set(ar.map(a => areaKey(a.q0)).filter(Boolean))]; const fP = hfOf(hp.ak), Q = [];
+    for (const a of ar) {
+      const s = C.S.find(x => x[1] === a.q0) || C.S.find(x => sdK(x[1]) === sdK(a.q0)); if (!s) continue;
+      const g = C.G.filter(x => x[0] === s[0]), m = a.q1 ? g.filter(x => x[2] === a.q1 || x[2].startsWith(a.q1 + ' ')) : g.length <= 1 ? g : [];
+      for (const x of m.slice(0, 6)) if (!Q.some(q => q[0] === x[0] && q[1] === x[1])) Q.push(x);
+    }
+    if (!Q.length) throw new Error('none');
+    const L = (await Promise.all(Q.slice(0, 8).map(x => mget(`hc${x[0]}|${x[1]}`, 18e5, () => xget('B550928/HmcSearchService/getRegnHmcList', { siDoCd: x[0], siGunGuCd: x[1], numOfRows: 1000 }, 20000))))).flat(); if (my !== hp.run) return;
+    const seen = new Set();
+    hp.L = L.map(it => ({ id: 'hc' + it.hmcNo, n: it.hmcNm || '', a: String(it.locAddr || '').trim(), tel: it.hmcTelNo || '', etel: it.exmdrTelNo || '', dv: it.ykindnm || '', la: +it.cyVl, ln: +it.cxVl, W: [], k: 'hc' })).filter(h => h.n && h.la > 30 && h.ln > 120 && !/치과/.test(h.dv) && !isNur(h) && !seen.has(h.id) && seen.add(h.id)).map(h => (h.d = km(p.lat, p.lng, h.la, h.ln), h)).sort((a, b) => a.d - b.d); /* 치과의원 · 치과병원은 구강검진만이라 뺌 (광주 북구 227곳 중 가까운 곳이 치과로 덮임) · 요양병원도 다른 과목처럼 안 보임 */
+    hp.at = Date.now(); paint(); pins();
+    fP.then(Fs => { if (my !== hp.run || !Fs.length) return; for (const h of hp.L) { let r = null; for (const F of Fs) if ((r = hfMatch(F, h))) break; hfPut(h, r); } paint(); });
+  }
+  const hcOff = v => /^(1|Y)$/i.test(String(v == null ? '' : v).trim()); // 휴진 표시: 1 · Y
+  // 검진기관별 정보의 진료시간 → W (평일 · 토요일만 옴)
+  const hcW = c => { const W = [], a = num(c.wkdayMcareFrTm), b = num(c.wkdayMcareToTm), s = num(c.satMcareFrTm), t = num(c.satMcareToTm); if (a && b) for (let d = 1; d <= 5; d++) W[d] = [a, b <= a ? b + 2400 : b]; if (!hcOff(c.satAllSusmdtYn) && s && t) W[6] = [s, t <= s ? t + 2400 : t]; return W; };
   // 응급실: 가까운 응급의료기관 + 실시간 가용병상(시도 단위)
   async function loadEr(p, my) {
     const L = await mget('er' + rk(p), 6e4, () => xget('B552657/ErmctInfoInqireService/getEgytLcinfoInqire', { WGS84_LON: p.lng.toFixed(6), WGS84_LAT: p.lat.toFixed(6), numOfRows: 40 })); if (my !== hp.run) return;
@@ -238,7 +267,7 @@
     if (!hp.L.length && !hp.at) { ls.innerHTML = ''; return; }
     const head = `<div class="hp-msg">가까운 순 · <b>${what}</b> ${L.length.toLocaleString()}곳${hp.f.size && hp.mode === 'h' ? ` <span>(거른 것 ${[...hp.f].map(f => FL.find(x => x[0] === f)[1]).join(' · ')})</span>` : ''}</div>`;
     ls.innerHTML = head + `<div class="hp-ls">${L.slice(0, hp.n).map(rowH).join('') || `<div class="hp-msg">조건에 맞는 곳이 없어요</div>`}</div>` + (L.length > hp.n ? `<button type="button" class="hp-mr" data-hp="more">더 보기 (${L.length - hp.n}곳)</button>` : '')
-      + `<div class="hp-nt">${hp.mode === 'er' ? '출처: 국립중앙의료원 응급의료기관 정보(실시간 가용병상). 빈 병상은 병원이 올린 값이라 실제와 다를 수 있어요. 급하면 119.' : hp.mode === 'aed' ? '출처: 국립중앙의료원 자동심장충격기(AED) 정보. 놓인 건물의 문이 닫혀 있으면 못 쓸 수 있어요.' : '출처: 국립중앙의료원 전국 병·의원 찾기, 건강보험심사평가원. 진료시간은 병원이 올린 값이라 바뀌었을 수 있으니 가기 전에 전화해 보세요.'}</div>`;
+      + `<div class="hp-nt">${hp.mode === 'er' ? '출처: 국립중앙의료원 응급의료기관 정보(실시간 가용병상). 빈 병상은 병원이 올린 값이라 실제와 다를 수 있어요. 급하면 119.' : hp.mode === 'aed' ? '출처: 국립중앙의료원 자동심장충격기(AED) 정보. 놓인 건물의 문이 닫혀 있으면 못 쓸 수 있어요.' : hp.sb === 'HC' && !hp.find ? '출처: 국민건강보험공단 검진기관 찾기 · 검진기관별 정보, 건강보험심사평가원. 치과(구강검진만)는 뺐어요. 검진 종류와 예약은 가기 전에 전화로 확인해 보세요.' : '출처: 국립중앙의료원 전국 병·의원 찾기, 건강보험심사평가원. 진료시간은 병원이 올린 값이라 바뀌었을 수 있으니 가기 전에 전화해 보세요.'}</div>`;
   }
   const flRow = () => `<div class="hp-fl">${FL.map(([k, t]) => `<button type="button" data-hp="fl" data-k="${k}" class="${hp.f.has(k) ? 'on' : ''}" aria-pressed="${hp.f.has(k)}">${t}</button>`).join('')}</div>`;
   const telA = (t, lb) => t ? `<a href="tel:${esc(t.replace(/[^\d]/g, ''))}">${ic('tel', 17)}${lb || '전화'}</a>` : '';
@@ -302,6 +331,7 @@
   function openD(h) {
     if (!h) return; hp.sel = h; const e = $('#hpDt'); e.hidden = false; drawD(); A.hist(); pins();
     let o = dtl.get(h.id); if (o) { if (o.yk === null) hira(h, o); return; } o = { H: {} }; dtl.set(h.id, o);
+    if (/^hc\d+$/.test(h.id)) xget('B550928/HmcSpecificInfoService/getWorkHourInfoDetail', { ykiho: h.id.slice(2) }, 12000).then(L => { o.hc = L[0] || null; if (o.hc && !hasW(h.W)) h.W = hcW(o.hc); drawD(); }).catch(() => { o.hc = null; drawD(); }); // (1210-561) 건강검진 기관: 접수 · 점심 · 예약 전화
     if (h.k !== 'aed' && /^[A-Z]\d+$/.test(h.id)) xget('B552657/HsptlAsembySearchService/getHsptlBassInfoInqire', { HPID: h.id }, 12000).then(L => { o.b = L[0] || null; if (o.b && !hasW(h.W)) h.W = wk(o.b); drawD(); }).catch(() => { o.b = null; drawD(); });
     // 카카오맵 장소 → [카카오맵] · [상세보기] (못 찾으면 o.kid = '' → 단추가 '카카오맵에 없음')
     o.kp = kkFind(h).then(x => { o.kid = x ? x.id : ''; if (x && !h.a) h.a = x.road_address_name || x.address_name || ''; drawD(); }).catch(() => { o.kid = ''; drawD(); });
@@ -343,6 +373,13 @@
       + (D.lunchWeek ? `<div><span>점심</span><b>${esc(D.lunchWeek)}${D.lunchSat && D.lunchSat !== D.lunchWeek ? ` <i>토 ${esc(D.lunchSat)}</i>` : ''}</b></div>` : '') + (D.rcvWeek ? `<div><span>접수</span><b>${esc(D.rcvWeek)}${D.rcvSat && D.rcvSat !== D.rcvWeek ? ` <i>토 ${esc(D.rcvSat)}</i>` : ''}</b></div>` : '') + '</div>'
       + (D.noTrmtSun || D.noTrmtHoli ? `<div class="hp-nt">${esc([D.noTrmtSun && '일요일 ' + D.noTrmtSun, D.noTrmtHoli && '공휴일 ' + D.noTrmtHoli].filter(Boolean).join(' · '))}</div>` : ''); }
     else x += `<div class="hp-ct">진료시간</div><div class="hp-msg">${b === undefined && !f ? '받는 중…' : '올라온 진료시간이 없어요. 전화로 물어보세요'}</div>`;
+    // (1210-561) 건강검진 (국민건강보험공단 검진기관별 정보)
+    if (/^hc\d+$/.test(h.id)) {
+      const c = o.hc, tt = (a, z) => num(a) && num(z) ? `${hm(num(a))} ~ ${hm(num(z))}` : '', R = [], r = (k, v) => { if (v) R.push(`<div><span>${k}</span><b>${v}</b></div>`); };
+      if (c) { r('평일', tt(c.wkdayMcareFrTm, c.wkdayMcareToTm)); r('토요일', hcOff(c.satAllSusmdtYn) ? '<i>휴진</i>' : tt(c.satMcareFrTm, c.satMcareToTm)); r('평일 접수', tt(c.wkdayRecvFrTm, c.wkdayRecvToTm)); r('토요일 접수', hcOff(c.satAllSusmdtYn) ? '' : tt(c.satRecvFrTm, c.satRecvToTm)); r('점심', tt(c.wkdayLunchFrTm, c.wkdayLunchToTm)); r('일요일', hcOff(c.dumAllSusmdtYn) ? '<i>휴진</i>' : ''); r('공휴일', hcOff(c.hldAllSusmdtYn) ? '<i>휴진</i>' : ''); }
+      const tl = [h.etel && telA(h.etel, '검진실 전화'), c && c.mcareRsvtTelNo1 && c.mcareRsvtTelNo1 !== String(h.tel || '').replace(/\D/g, '') && telA(c.mcareRsvtTelNo1, '예약 전화')].filter(Boolean);
+      x += `<div class="hp-ct">건강검진<small>국민건강보험공단 지정 검진기관</small></div>` + (R.length ? `<div class="hp-tb">${R.join('')}</div>` : `<div class="hp-msg">${c === undefined ? '받는 중…' : '올라온 검진 시간이 없어요. 전화로 물어보세요'}</div>`) + (tl.length ? `<div class="hp-ac">${tl.join('')}</div>` : '') + `<div class="hp-nt">검진 종류(일반 · 암 · 구강)와 예약은 전화로 확인해 보세요.</div>`;
+    }
     // 우수기관 (심평원 우수기관 평가)
     const EX = f ? exOf(f) : (H.exl || []).filter(v => v.asmNm).map(v => [v.asmNm, v.asmGrd === '3' ? '3회 연속 우수' : v.asmGrd === '2' ? '2회 연속 우수' : '최근 우수']);
     if (EX.length) x += `<div class="hp-ct">우수기관<small>건강보험심사평가원 평가</small></div><div class="hp-cps">${EX.map(([a, g]) => `<span>${esc(a)}<i>${g}</i></span>`).join('')}</div>`;

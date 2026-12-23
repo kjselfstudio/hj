@@ -18272,6 +18272,57 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     m[k] = v; store.set('ta.node', m);
     return v;
   }
+  // (1210-561) 경기 정류장에 서는 다른 도 버스(천안 130 · 999 · 아산 2000 …): 경기 버스정보는 경기 버스만 줘서 '배차 모름'이었음
+  //   → 그 정류장에 서는 노선(경기 버스정보)에 없는 번호만, TAGO에서 같은 자리(120m 안)의 다른 도시 정류장으로 도착 · 노선(배차)을 찾음
+  //   방향: 같은 번호가 두 정류장(건너편)에 있으면 내리는 곳(500m 안)을 그 뒤에 지나는 노선으로 · 모르면 가까운 것
+  //   2026-12-23 폰: 평택 유천2리(214001258 · 9)는 경기 버스정보에 1154만 · TAGO 천안(34010) 유천2리 CAB214001065(32m) 130 '8분' · 아산(34040) 신평9통 2000(300m)
+  //   경기 경계 전부(안성 · 평택 ↔ 천안 · 진천, 여주 ↔ 원주, 가평 ↔ 춘천, 포천 · 연천 ↔ 철원 …) · 친구가 천안 · 아산 · 청주도 가끔 다님 (그 도시 안 정류장은 전부터 TAGO)
+  const xbIn = c => /^31/.test(String(c)) || +c === 23; // 경기(31…) · 인천은 따로 봄
+  async function xbNodes(s) { // 같은 자리의 다른 도시 TAGO 정류장 [{ c, n, d }] (가까운 차례 · 6곳까지 · 30일 기억)
+    const k = (+s.y).toFixed(4) + ',' + (+s.x).toFixed(4), m = store.get('ta.xbn', {}, isObj), o = m[k]; if (o && isArr(o.L) && Date.now() - o.t < 30 * 864e5) return o.L;
+    const { j } = await fetchJson(`${TA_TAGO}BusSttnInfoInqireService/getCrdntPrxmtSttnList?serviceKey=${encodeURIComponent(taKey())}&gpsLati=${(+s.y).toFixed(6)}&gpsLong=${(+s.x).toFixed(6)}&numOfRows=30&pageNo=1&_type=json`, {}, 12000);
+    if (!(j && j.response && j.response.header && String(j.response.header.resultCode) === '00')) throw new Error('TAGO 오류');
+    const L = taItems(j).map(x => ({ c: +x.citycode, n: String(x.nodeid), d: Math.round(stM(+s.y, +s.x, +x.gpslati, +x.gpslong)) })).filter(x => x.c && !xbIn(x.c) && x.d <= 120).sort((a, b) => a.d - b.d).slice(0, 6);
+    const M2 = store.get('ta.xbn', {}, isObj), ks = Object.keys(M2); if (ks.length > 200) delete M2[ks[0]]; M2[k] = { t: Date.now(), L }; store.set('ta.xbn', M2); return L;
+  }
+  const xbViaC = new Map();
+  function xbVia(c, n) { // 그 정류장을 지나는 노선 [{ no, rid }] (14일 기억)
+    const k = c + '|' + n; if (xbViaC.has(k)) return xbViaC.get(k);
+    const q = (async () => {
+      const m = store.get('ta.xbv', {}, isObj), o = m[k]; if (o && isArr(o.L) && Date.now() - o.t < 14 * 864e5) return o.L;
+      const { j } = await fetchJson(`${TA_TAGO}BusSttnInfoInqireService/getSttnThrghRouteList?serviceKey=${encodeURIComponent(taKey())}&cityCode=${c}&nodeid=${encodeURIComponent(n)}&numOfRows=100&pageNo=1&_type=json`, {}, 12000);
+      if (!(j && j.response && j.response.header && String(j.response.header.resultCode) === '00')) throw new Error('TAGO 오류');
+      const L = taItems(j).map(x => ({ no: String(x.routeno), rid: String(x.routeid) })), M2 = store.get('ta.xbv', {}, isObj), ks = Object.keys(M2); if (ks.length > 300) delete M2[ks[0]]; M2[k] = { t: Date.now(), L }; store.set('ta.xbv', M2); return L;
+    })();
+    xbViaC.set(k, q); q.catch(() => xbViaC.delete(k)); return q;
+  }
+  const xbPkC = new Map();
+  function xbPick(s, sid) { // 경기 버스정보에 없는 번호 → [{ no: 길에 적힌 이름, c, n, rid }] (앱 켠 동안 10분)
+    const k = [sid, s.from, s.to || '', (+s.qy || 0).toFixed(4), gunLn(s).join('/')].join('|'), o = xbPkC.get(k); if (o && Date.now() - o.at < 6e5) return o.q;
+    const q = (async () => {
+      const V = new Set((await ggVia(sid)).map(v => taNo(v.no))), F = gunLn(s).filter(no => !V.has(taNo(no))); if (!F.length) return [];
+      const N = await xbNodes(s); if (!N.length) return [];
+      const C = (await Promise.all(N.map(async nd => (await xbVia(nd.c, nd.n).catch(() => [])).map(r => ({ ...nd, ...r }))))).flat(), out = [];
+      for (const no of F) {
+        const P = C.filter(r => taNo(r.no) === taNo(no)); if (!P.length) continue;
+        let p = P[0];
+        if (P.length > 1 && +s.qy) for (const r of P) { try { const L = await stRouteStops({ src: 'tago', c: r.c, rid: r.rid }), b = L.findIndex(y => y.id === r.n); if (b >= 0 && L.slice(b + 1).some(y => y.y && stM(+s.qy, +s.qx, y.y, y.x) < 500)) { p = r; break; } } catch {} }
+        out.push({ no, c: p.c, n: p.n, rid: p.rid });
+      }
+      return out;
+    })();
+    xbPkC.set(k, { at: Date.now(), q }); q.catch(() => xbPkC.delete(k)); return q;
+  }
+  async function xbArr(s, sid) { // 그 버스들의 도착 (TAGO 그 도시 정류장)
+    const P = await xbPick(s, sid); if (!P.length) return [];
+    const now = Date.now(), out = [];
+    await Promise.all([...new Set(P.map(p => p.c + '|' + p.n))].map(async cn => {
+      const [c, n] = cn.split('|'), Q = P.filter(p => p.c + '|' + p.n === cn);
+      const { j } = await fetchJson(`${TA_TAGO}ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList?serviceKey=${encodeURIComponent(taKey())}&cityCode=${c}&nodeId=${encodeURIComponent(n)}&numOfRows=100&pageNo=1&_type=json`, {}, 12000);
+      for (const x of taItems(j)) { const p = Q.find(p => String(x.routeid) === p.rid) || Q.find(p => taNo(x.routeno) === taNo(p.no)); if (p) out.push({ t: now + (+x.arrtime || 0) * 1000, k: 'real', no: p.no, rid: String(x.routeid || p.rid), left: +x.arrprevstationcnt || null, c: +c }); }
+    }));
+    return out;
+  }
   // 🚌 경기(정류장 ID가 GGB…): 경기도 버스도착정보 (TAGO는 경기 버스가 일부만 나옴). 안 되면 TAGO로
   async function taGGBusGet(s, sid) {
     // (1210-463) 같은 정류장은 25초 안에 다시 묻지 않음 (경로 여러 개가 같은 정류장에서 타면 한 번만 · 2026-12-18 경기 버스정보 하루 횟수 다 씀)
@@ -18294,6 +18345,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       await chFill(A, L, me, y => y, y => ggStnA(y.id).then(G => { const R = G.L.filter(z => String(z.routeId) === rid), z = R.find(z => +z.staOrder === y.sq) || R[0]; return z ? [1, 2].map(n => ({ bid: String(z['plateNo' + n] || ''), sec: ggSec(z, n), left: +z['locationNo' + n] || 0, cg: cgGG(z, n) })) : []; }), null, c => ({ no: String(x.routeName), rid, cg: c.cg || '' }));
       if (!cut) arr.push(...A.filter(a => !arr.includes(a)));
     })), kpWait(6000)]).catch(() => {}); cut = 1;
+    // (1210-561) 경기 버스정보에 없는 다른 도 버스(천안 130 …)는 TAGO 같은 자리 정류장으로 (6초 안)
+    arr.push(...await Promise.race([xbArr(s, sid).catch(() => []), kpWait(6000).then(() => [])]));
     const h = new Date().getHours(), late = h >= 23 && new Date().getMinutes() >= 30 || h < 5;
     return { arr, iv: s.iv, end: !arr.length && late };
   }
@@ -18473,7 +18526,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     { const dn = dyNo(gunPre(s, l.no)); if (dn) { let rid = ra && ra.dy ? ra.rid : ''; if (!rid) try { const L = await dyLines(), C = L.filter(x => x.n === dn); rid = (C[0] || L.find(x => x.n.split('-')[0] === dn) || {}).id || ''; } catch {} if (rid) return { src: 'dy', rid, no: l.no }; } } // (1210-539) 담양 버스
     { const hn = hsN(gunPre(s, l.no)); if (hn) { let rid = ra && ra.hs ? ra.rid : ''; if (!rid) try { const P = await hsPick(s, hn); rid = P.length ? P[0].id : ''; } catch {} return rid ? { src: 'hs', rid, no: l.no, hn: '화순' + hn } : { src: 'tago', rid: 'HS' + hn, c: 24, no: l.no, hn: '화순' + hn }; } } // (1210-540) 화순 버스: 화순 BIS 갈래 (오는 버스의 갈래 먼저) · 배차는 시간표
     { const gc = gunC(l.no); if (gc) { let rid = ra && +ra.c === gc ? ra.rid : ''; if (!rid) try { rid = await gunRid(gc, l.no); } catch {} if (rid) return { src: 'tago', rid, c: gc, no: l.no }; } } // (1210-538) 장성 · 나주 버스
-    if (nd && /^GGB\d/.test(nd.n)) { let rid = (ra && ra.rid) || String(l.id || '').replace(/^GGB/, ''); if (!rid) try { const x = (await ggVia(nd.n.replace(/^GGB/, ''))).find(y => gjNo(y.no) === gjNo(l.no)); if (x) rid = x.id; } catch {} /* (1210-507) 카카오 길은 지금 오는 버스가 없으면 노선 ID를 몰라 배차도 몰랐음 → 정류장에 서는 노선에서 번호로 */ return { src: /^1[0-2]\d{7}$/.test(rid) ? 'seoul' : 'gg', rid, no: l.no }; } // (1210-471) 서울 버스(100…)는 서울 정보로
+    if (nd && /^GGB\d/.test(nd.n)) { if (ra && +ra.c && !xbIn(ra.c)) return { src: 'tago', rid: ra.rid, c: +ra.c, no: l.no }; try { const p = (await xbPick(s, nd.n.slice(3))).find(p => taNo(p.no) === taNo(l.no)); if (p) return { src: 'tago', rid: p.rid, c: p.c, no: l.no }; } catch {} /* (1210-561) 경기 버스정보에 없는 다른 도 버스 = TAGO 그 도시 노선 (배차 · 첫차 · 막차) */ let rid = (ra && ra.rid) || String(l.id || '').replace(/^GGB/, ''); if (!rid) try { const x = (await ggVia(nd.n.replace(/^GGB/, ''))).find(y => gjNo(y.no) === gjNo(l.no)); if (x) rid = x.id; } catch {} /* (1210-507) 카카오 길은 지금 오는 버스가 없으면 노선 ID를 몰라 배차도 몰랐음 → 정류장에 서는 노선에서 번호로 */ return { src: /^1[0-2]\d{7}$/.test(rid) ? 'seoul' : 'gg', rid, no: l.no }; } // (1210-471) 서울 버스(100…)는 서울 정보로
     if (nd && gjId(nd.n)) { // 광주: 광주 BIS 노선 ID (도착에서 받은 것 · 없으면 번호로)
       let lid = ra && /^\d+$/.test(ra.rid) ? ra.rid : '';
       if (!lid) try { const x = (await gjLines()).find(y => gjNo(y.LINE_NAME) === gjNo(l.no)); if (x) lid = String(x.LINE_ID); } catch {}
@@ -19977,7 +20030,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     }
     const rid = rt.rid, c = rt.c;
     const { j } = await fetchJson(`${TA_TAGO}BusRouteInfoInqireService/getRouteAcctoThrghSttnList?serviceKey=${encodeURIComponent(taKey())}&cityCode=${c}&routeId=${encodeURIComponent(rid)}&numOfRows=400&pageNo=1&_type=json`, {}, 15000);
-    const L = taItems(j).sort((x, y) => +x.nodeord - +y.nodeord).map(y => ({ n: String(y.nodenm || ''), id: String(y.nodeid || ''), ars: String(y.nodeno || '') }));
+    const L = taItems(j).sort((x, y) => +x.nodeord - +y.nodeord).map(y => ({ n: String(y.nodenm || ''), id: String(y.nodeid || ''), ars: String(y.nodeno || ''), y: +y.gpslati || 0, x: +y.gpslong || 0 })); // (1210-561) 자리도 (다른 도 버스 방향 고르기)
     stStops.set(k, L);
     return L;
   }
@@ -22596,7 +22649,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-560'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-561'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
