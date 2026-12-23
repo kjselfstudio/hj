@@ -22716,7 +22716,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-566'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-567'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -25663,18 +25663,23 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const jtSee = () => state.mode === 'etc' && etcView === 'tt' && !document.hidden;
   function jtLive(f) { const r = jtS.r, W = r && r.w && !jtS.d ? r.w.filter(q => q[0] === 'e').slice(0, 3) : []; if (!W.length) return; Promise.all(W.map(q => ttLiveW(q, f).catch(() => {}))).then(() => { if (r === jtS.r && jtSee() && !jtS.pick) jtPaint(); }); }
   setInterval(() => { if (!jtSee() || jtS.pick || !jtS.r || !jtS.r.L) return; jtPaint(); jtLive(); }, 30000);
-  const jtSw = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.500h15M15 4.500l4 4-4 4M20 15.500H5M9 11.500l-4 4 4 4"/></svg>', jtSt = on => `<svg viewBox="0 0 24 24" aria-hidden="true" class="${on ? 'on' : ''}"><path d="M12 3.600l2.600 5.300 5.800.8-4.200 4.100 1 5.800-5.200-2.700-5.200 2.700 1-5.800-4.200-4.100 5.800-.8z"/></svg>`;
+  /* (1210-567) 시간표 파스텔: 기차 · 버스 그림, 차 종류마다 색 [바탕, 글자] */
+  const JT_IC = { t: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15.500V7a3.500 3.500 0 0 1 3.500-3.500h5A3.500 3.500 0 0 1 18 7v8.500a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M6 11h12M9 14.500h.01M15 14.500h.01M8.500 17.500L7 20.500M15.500 17.500l1.500 3"/></svg>', b: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.500" y="3.500" width="15" height="14" rx="3"/><path d="M4.500 10.500h15M8 14.500h.01M16 14.500h.01M7 17.500v3M17 17.500v3"/></svg>' };
+  const jtKc = g => { g = String(g || ''); return /KTX|SRT/.test(g) ? ['var(--jsky)', 'var(--jskyd)'] : /ITX|새마을/.test(g) ? ['var(--jlav)', 'var(--jlavd)'] : /무궁화|누리로|통근/.test(g) ? ['var(--jlem)', 'var(--jlemd)'] : /프리미엄/.test(g) ? ['var(--jpink)', 'var(--jpinkd)'] : /우등/.test(g) ? ['var(--jpeach)', 'var(--jpeachd)'] : ['var(--jmint)', 'var(--jmintd)']; };
+  const jtSw = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M8 4L4.500 7.500M8 4l3.500 3.500M16 20V4M16 20l-3.500-3.500M16 20l3.500-3.500"/></svg>', jtSt = on => `<svg viewBox="0 0 24 24" aria-hidden="true" class="${on ? 'on' : ''}"><path d="M12 3.600l2.600 5.300 5.800.8-4.200 4.100 1 5.800-5.200-2.700-5.200 2.700 1-5.800-4.200-4.100 5.800-.8z"/></svg>`;
   function jtPaint() {
     const el = $('#jtBody'); if (!el) return; const k = jtS.k, p = jtS[k], w = k === 't' ? '역' : ' 터미널', f = jtS.pick, me = [k, p[0], p[1]], fv = jtS.fv.some(x => jtSame(x, me));
     const box = (i, c) => `<button type="button" class="jt-b${f === c ? ' on' : ''}" data-jt="${c}"><small>${i ? '도착' : '출발'}${w}</small><b class="${p[i] ? '' : 'no'}">${esc(p[i] || '고르기')}</b></button>`;
-    let h = `<div class="jt-k"><button type="button" data-jk="t" class="${k === 't' ? 'on' : ''}">기차</button><button type="button" data-jk="b" class="${k === 'b' ? 'on' : ''}">고속·시외버스</button></div><div class="jt-ft">${box(0, 'f')}<button type="button" class="jt-sw" data-jt="sw" aria-label="출발과 도착 바꾸기">${jtSw}</button>${box(1, 'o')}</div>`;
+    let h = `<div class="jt-k"><button type="button" data-jk="t" class="${k === 't' ? 'on' : ''}"><i>${JT_IC.t}</i>기차</button><button type="button" data-jk="b" class="${k === 'b' ? 'on' : ''}"><i>${JT_IC.b}</i>고속·시외버스</button></div><div class="jt-ft">${box(0, 'f')}<button type="button" class="jt-sw" data-jt="sw" aria-label="출발과 도착 바꾸기">${jtSw}</button>${box(1, 'o')}</div>`;
     if (f) { el.innerHTML = h + `<div class="jt-in"><input id="jtIn" type="text" autocomplete="off" enterkeyhint="search" placeholder="${k === 't' ? '역' : '터미널'} 이름으로 찾기 (전국)"><button type="button" class="btn" data-jt="px">닫기</button></div><div id="jtRes"></div>`; $('#jtIn').value = jtS.q; jtRes(); return; }
     const R = [...jtS.fv.map(x => [x, 1]), ...jtS.rc.filter(x => !jtS.fv.some(y => jtSame(x, y))).map(x => [x, 0])];
     if (R.length) h += `<div class="jt-rt">${R.map(([x, s]) => `<button type="button" class="${jtSame(x, me) ? 'on' : ''}" data-jr="${esc(x.join('|'))}">${s ? jtSt(1) : ''}${esc(x[1])} → ${esc(x[2])}<small>${x[0] === 't' ? '기차' : '버스'}</small></button>`).join('')}</div>`;
     const r = jtS.r; if (!r) { el.innerHTML = h + `<div class="tp-none">출발과 도착을 고르면 시간표가 나와요</div>`; return; }
     if (r.same) { el.innerHTML = h + '<div class="tp-none">출발과 도착이 같아요</div>'; return; }
     const now = Date.now(), d = jtS.d, dt = jtDay(d), nD = k === 't' ? 31 : 3, dn = i => { const t = jtDay(i); return i < 3 ? ['오늘', '내일', '모레'][i] : `${t.getMonth() + 1}/${t.getDate()}(${'일월화수목금토'[t.getDay()]})`; };
-    h += `<div class="tt-sg jt-d">${Array.from({ length: nD }, (_, i) => `<button type="button" data-jd="${i}" class="${i === d ? 'on' : ''}">${dn(i)}</button>`).join('')}</div>`;
+    /* (1210-567) 날짜는 달력 칸처럼: 위에 오늘 · 내일 · 모레 · 요일, 아래에 날 · 토 · 일은 분홍 */
+    const dn2 = i => { const t = jtDay(i), w = t.getDay(); return `<small>${i < 3 ? ['오늘', '내일', '모레'][i] : '일월화수목금토'[w]}</small>${t.getDate()}`; }, su = i => { const w = jtDay(i).getDay(); return w === 0 || w === 6; };
+    h += `<div class="tt-sg jt-d">${Array.from({ length: nD }, (_, i) => `<button type="button" data-jd="${i}" class="${i === d ? 'on' : ''}${su(i) ? ' su' : ''}" aria-label="${dn(i)}">${dn2(i)}</button>`).join('')}</div>`;
     const v = k === 't' ? '열차' : '버스', kd = x => x.g.replace('심야', '') || v, L0 = r.L || [], G = [...new Set(L0.map(kd))], L = L0.filter(x => !jtS.g || kd(x) === jtS.g);
     if (G.length > 1) h += `<div class="tt-sg jt-g"><button type="button" data-jg="" class="${jtS.g ? '' : 'on'}">전체</button>${G.map(g => `<button type="button" data-jg="${esc(g)}" class="${jtS.g === g ? 'on' : ''}">${esc(g)}</button>`).join('')}</div>`;
     h += `<div class="jt-sm"><span><b>${dt.getMonth() + 1}월 ${dt.getDate()}일 (${'일월화수목금토'[dt.getDay()]})</b>${L.length ? `${L.length}대 · 첫차 ${taHm(L[0].t)} · 막차 ${taHm(L[L.length - 1].t)}` : ''}</span><button type="button" class="jt-s" data-jt="fv" aria-label="${fv ? '자주 보는 구간에서 빼기' : '자주 보는 구간에 넣기'}">${jtSt(fv)}</button></div>`;
@@ -25683,8 +25688,10 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (!L.length) { const z = { 인천공항T1: '인천공항T2', 인천공항T2: '인천공항T1' }, i = k === 'b' ? p.findIndex(n => z[n]) : -1; h += `<div class="tp-none">이 날 바로 가는 ${v}를 못 찾았어요<br><small>${k === 't' ? '갈아타는 길은 [지도] 길찾기에서 볼 수 있어요' : '자료에 없는 구간일 수 있어요 · 예매하는 곳에서 확인하세요'}</small>${i >= 0 ? `<br><button type="button" class="btn" data-jz="${i}">${z[p[i]]}에서 보기</button>` : ''}</div>`; }
     else {
       const row = (x, nx) => { const lv = d ? null : (r.w || []).filter(q => q[0] === 'e').map(q => ttLiveAt(q, x)).find(Boolean), run = lv && !lv.dn && lv.a > now - 60000 && x.t < now, m = Math.max(0, Math.ceil((x.t - now) / 60000));
-        return { run, h: `<div class="tt-r${nx ? ' on-st' : !d && x.t < now && !run ? ' p' : ''}"><b>${taHm(x.t)}<i>→</i>${taHm(x.a)}</b><span>${fmtMin(Math.round((x.a - x.t) / 60000))}${x.g ? ` · ${esc(x.g)}` : ''}</span><em>${x.c ? x.c.toLocaleString() + '원' : ''}</em>${nx ? `<small class="k">다음 ${v} · ${m ? fmtMin(m) + ' 뒤' : '곧'} 출발</small>` : ''}${run ? `<small class="r">달리는 중 · ${taHm(lv.a)} 도착 예정${lv.lo ? ` · ${esc(lv.lo)}${lv.b ? ` (${taHm(lv.b)} 위치)` : ''}` : ''}</small>` : ''}</div>` }; };
+        return { run, h: `<div class="tt-r${nx ? ' on-st' : !d && x.t < now && !run ? ' p' : ''}${run ? ' run' : ''}"><b>${taHm(x.t)}<i>→</i>${taHm(x.a)}</b><span>${x.g ? `<i class="jt-kd" style="--kb:${jtKc(x.g)[0]};--kc:${jtKc(x.g)[1]}">${esc(x.g)}</i>` : ''}${fmtMin(Math.round((x.a - x.t) / 60000))}</span><em>${x.c ? x.c.toLocaleString() + '원' : ''}</em>${nx ? `<small class="k">다음 ${v} · ${m ? fmtMin(m) + ' 뒤' : '곧'} 출발</small>` : ''}${run ? `<small class="r">달리는 중 · ${taHm(lv.a)} 도착 예정${lv.lo ? ` · ${esc(lv.lo)}${lv.b ? ` (${taHm(lv.b)} 위치)` : ''}` : ''}</small>` : ''}</div>` }; };
       const P = d ? [] : L.filter(x => x.t <= now).map(x => row(x)), F = d ? L : L.filter(x => x.t > now), rn = P.filter(x => x.run).length;
+      if (!d && F.length) { const x = F[0], m = Math.max(0, Math.ceil((x.t - now) / 60000)), kc = jtKc(x.g || v); /* (1210-567) 다음 차를 크게 */
+        h += `<div class="jt-nx"><small>다음 ${v} · ${m ? fmtMin(m) + ' 뒤' : '곧'} 출발</small><div class="tm"><b>${taHm(x.t)}</b><span class="ln"><i>${fmtMin(Math.round((x.a - x.t) / 60000))}</i></span><b>${taHm(x.a)}</b></div><div class="ft">${x.g ? `<span style="color:${kc[1]}">${esc(x.g)}</span>` : ''}${x.c ? `<span>${x.c.toLocaleString()}원</span>` : ''}</div></div>`; }
       h += '<div class="tt-l">'; if (P.length) h += `<button type="button" class="jt-o" data-jt="old">지난 ${v} ${P.length}대${rn ? ` · 달리는 중 ${rn}대` : ''} ${jtS.old ? '접기' : '보기'}</button>${jtS.old ? P.map(x => x.h).join('') : ''}`;
       h += F.length ? F.map((x, i) => row(x, !d && !i).h).join('') : `<div class="tp-none">오늘은 남은 ${v}가 없어요<br><button type="button" class="btn" data-jd="1">내일 보기</button></div>`; h += `</div><div class="tp-age">${r.sv ? '앱에 저장된 시간표예요 · ' : ''}${r.part ? '일부를 못 받아 빠진 차가 있을 수 있어요 · ' : ''}남은 자리와 바뀐 시각은 예매할 때 확인하세요</div>`;
     }
