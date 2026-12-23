@@ -3864,7 +3864,7 @@
       <button class="mode" data-mode="road" title="도로 (휴게소 · 충전소 · 교통 지도 · 정체 · 사고 · 도구)"><span class="full">도로</span></button>
       <button class="mode" data-mode="ord" title="오더 (오더 길찾기)"><span class="full">오더</span></button>
       <!-- (1210-325) [블박]은 [편의] 안으로 (블랙박스 줄) -->
-      <button class="mode" data-mode="etc" title="편의 (오더알림 · 오더순위 정하기 · 시간표 · adb · OCR · 부동산 · 병원 · OTT 순위 · 외국드라마 · 영화 순위 · 로또/연금복권 · 축제 · 맛집 · 메모/알람 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 계산기 · 각도계 · 블랙박스)"><span class="full">편의</span></button>
+      <button class="mode" data-mode="etc" title="편의 (오더알림 · 오더순위 정하기 · 시간표 · adb · OCR · 부동산 · 병원 · 과실비율 계산기 · OTT 순위 · 외국드라마 · 영화 순위 · 로또/연금복권 · 축제 · 맛집 · 메모/알람 · 위치 보내기 · 돋보기 · 거울 · LED 전광판 · 밝기 측정 · 계산기 · 각도계 · 블랙박스)"><span class="full">편의</span></button>
       <button class="mode" data-kkmap title="지도 (카카오 지도: 내 위치)"><span class="full">지도</span></button>
       <button class="mode" data-hjnav title="네비 (빙구네비: 검색해서 바로 길안내)"><span class="full">네비</span></button>
     </div>
@@ -4136,6 +4136,8 @@
     <div class="ap" id="apBox" hidden></div>
     <!-- (1210-558) 병원: hosp.js가 채움 -->
     <div class="hp" id="hpBox" hidden></div>
+    <!-- (1210-566) 과실비율 계산기: fault.js가 채움 -->
+    <div class="fr" id="frBox" hidden></div>
     <!-- (1210-371) 맛집: 네이버 지도에 저장한 폴더를 우리 화면으로 (목록 · 지도 · 자세히) -->
     <div class="mz" id="mzBox" hidden>
       <div id="mzL">
@@ -4685,8 +4687,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-565" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-566" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-565" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-566" charset="utf-8" defer></script>
 </body>
 </html>
