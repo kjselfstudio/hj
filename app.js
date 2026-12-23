@@ -22718,7 +22718,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-569'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-570'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -24808,7 +24808,19 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     carStk();
   }
   // 메인 화면에 올 때마다(render) 새 차. 처음 render가 이 코드보다 먼저 불려도 괜찮게 ready가 선 뒤에만
+  // (1210-570) 메인 화면이 가만히 있어도 폰 CPU를 150~200% 씀 (움직이는 동안은 웹 화면 전체를 매번 다시 그림)
+  //   메인에 오거나 누른 뒤 30초만 활발히 (차 10초마다 출발, 돼지 15초마다), 그 뒤(.calm)엔 차 60초마다 · 돼지는 차가 갈 때만 · 날씨 그림·차 들썩임 멈춤
+  const hwEl = $('#homeWx'); let hwLiveT = 0;
+  const hwCalm = () => hwEl.classList.contains('calm');
+  function hwWake() {
+    const was = hwCalm(); hwEl.classList.remove('calm');
+    clearTimeout(hwLiveT); hwLiveT = setTimeout(() => hwEl.classList.add('calm'), 30000);
+    if (was && !carTrip.on) { clearTimeout(carNew.t); carNew.t = setTimeout(carTrip, 3000); } /* 쉬던 중에 누르면 곧 다시 출발 */
+  }
+  hwEl.addEventListener('pointerdown', hwWake, true);
+  setInterval(() => { if (homeShown()) carEl.classList.toggle('hz'); }, 400); /* 비상등: 1초에 2.5번만 다시 그림 */
   function carNew() {
+    hwWake();
     carShape = carPick(CAR_SHAPES.length, carShape); carColor = carPick(CAR_COLORS.length, carColor); carI = carPick(CAR_STK.length, carI);
     carDraw(); carEl.classList.remove('fresh'); void carEl.offsetWidth; carEl.classList.add('fresh');
     // 메인에 오면 2초 뒤 도드람으로 (그 뒤는 carTrip이 10초마다 다시 예약)
@@ -24843,7 +24855,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   // 차가 도드람까지 달려감 (메인에 온 지 2초 뒤, 그 뒤 10초마다): 작아지며 건물 앞에 도착 → 돼지가 반김 → 사라졌다가 제자리로 (5.2초)
   function carTrip() {
     // 다음 출발 예약 (메인이 안 보일 때도 계속 돌다가, 보이면 그때 출발)
-    clearTimeout(carNew.t); carNew.t = setTimeout(carTrip, 10000);
+    clearTimeout(carNew.t); carNew.t = setTimeout(carTrip, hwCalm() ? 60000 : 10000); /* (1210-570) 쉴 때는 60초마다 */
     if (carTrip.on || !homeShown()) return;
     const svg = carEl.querySelector('svg'), c = svg.getBoundingClientRect(), d = ddEl.getBoundingClientRect(); if (!c.width || !d.width) return;
     const ox = c.left + c.width / 2, oy = c.top + c.height * 0.94; // 바퀴가 땅에 닿는 곳
@@ -24870,7 +24882,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   carEl.addEventListener('click', e => { e.stopPropagation(); carNext(); carEl.classList.remove('bump'); void carEl.offsetWidth; carEl.classList.add('bump'); });
   carEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); carEl.click(); } });
   setInterval(() => { if (homeShown() && !carTrip.on) carNext(); }, 20000);
-  setInterval(() => { if (homeShown() && !carTrip.on) ddAlive(); }, 15000);
+  setInterval(() => { if (homeShown() && !carTrip.on && !hwCalm()) ddAlive(); }, 15000); /* (1210-570) 쉴 때는 차가 도착할 때만 */
   ddEl.addEventListener('click', e => { e.stopPropagation(); ddAlive(); });
   // 메인 화면 날씨를 누르면: 날씨 탭으로 (위 = 수도권, 아래 = 광주, 가운데 카드 = 전국)
   //   카드의 [📋 기상청 경로 브리핑]: 전국 지도 + 경로 브리핑 창

@@ -844,7 +844,10 @@
   .hw-car .car-glare { fill: #fff; opacity: .1; }
   .hw-car .car-pl { fill: #fff; stroke: #3a4350; stroke-width: 1.4; }
   .hw-car .car-tl { fill: #b3202f; stroke: #7a1420; stroke-width: 1; }
-  .hw-car .car-hz { fill: #f59e0b; opacity: .3; animation: carHz .8s steps(1) infinite; filter: drop-shadow(0 0 4px #fbbf24); } /* 비상등은 늘 깜빡깜빡 */
+  .hw-car .car-hz { fill: #f59e0b; opacity: .3; filter: drop-shadow(0 0 4px #fbbf24); } /* 비상등은 늘 깜빡깜빡 · (1210-570) CSS 무한 애니메이션은 매 화면 다시 그려서(폰 CPU 크게 씀) app.js가 0.4초마다 .hz를 켜고 끔 */
+  .hw-car.hz .car-hz { opacity: 1; }
+  /* (1210-570) 메인 화면에 가만히 30초 있으면(.calm) 끝없이 도는 날씨 그림·차 들썩임을 멈춤. 누르면 다시 움직임 (app.js hwWake) */
+  #homeWx.calm .hw-fx, #homeWx.calm .hw-art *, #homeWx.calm .car-bob, #homeWx.calm .hw-place .upd { animation-play-state: paused !important; }
   .hw-car .car-plate { font-size: 9.5px; font-weight: 800; fill: #1d232b; text-anchor: middle; letter-spacing: .3px; }
   .hw-car .car-stk rect { fill: #fff7d6; stroke: #f5b301; stroke-width: 1.4; }
   .hw-car .car-stk text { font-weight: 800; fill: #1b1f26; text-anchor: middle; }
@@ -4724,8 +4727,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-569" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-570" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-569" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-570" charset="utf-8" defer></script>
 </body>
 </html>
