@@ -1,4 +1,4 @@
-// 편의 › 병원 (웹 1210-558, 559): 진료과목으로 가까운 병원 찾기 · 지금 진료 중 · 야간 · 토 · 일 · 공휴일 · 상세 · 응급실 빈 병상 · 심장충격기 · 이름 후보 · 카카오맵 상세보기
+// 편의 › 병원 (웹 1210-558, 559, 560): 진료과목으로 가까운 병원 찾기 · 지금 진료 중 · 야간 · 토 · 일 · 공휴일 · 상세 · 응급실 빈 병상 · 심장충격기 · 이름 후보 · 카카오맵 상세보기
 //   목록 = 국립중앙의료원 전국 병·의원 찾기 (시도 · 시군구 + 진료과목, 요일별 진료시간이 같이 옴) · 그 동네는 가까운 병원 주소로 정함
 //     (2026-12-23: 광주 시도 이름이 '전남광주통합특별시'로 바뀌어 '광주광역시'로 물으면 0건 → 공공데이터 주소를 그대로 씀)
 //   상세 = 국립중앙의료원 기본정보(진료과목 · 찾아가는 길) + 심평원(의사 · 전문의 수 · 점심 · 주차 · 응급 · 평가 · 장비 · 비급여, 느려서 뒤에 채움) + 카카오맵 장소
@@ -282,12 +282,29 @@
   // ---------- 상세 ----------
   const ASM = { '01': '급성기뇌졸중', '03': '혈액투석', '04': '의료급여 정신과', '05': '수술 감염 예방 항생제', '06': '관상동맥우회술', '07': '감기(상기도감염) 항생제 처방', '08': '주사제 처방', '09': '약 가짓수', '10': '요양병원', '12': '대장암', '13': '위암', '14': '유방암', '15': '폐암', '16': '천식', '17': '만성폐쇄성폐질환', '18': '폐렴', '19': '중환자실', '20': '신생아중환자실', '21': '마취', '22': '정신건강 입원', '23': '급성하기도감염 항생제 처방', '24': '고혈압·당뇨병' };
   const dtl = new Map(); // id → { b 기본, y 심평원 목록 한 줄, H: { dtl, sbj, asm, spcl, oft, trn, np }, kid }
+  // (1210-560) 카카오맵에서 이 병원 찾기: 2026-12-23 폰 광주 가까운 80곳 중 19곳 '못 찾았어요' →
+  //   ① 이름 끝만 다름(천주의성요한의원 ↔ 카카오 '천주의성요한병원') = 끝말(의원 · 병원 · 치과의원 …)과 앞의 시 · 도 이름을 떼고 200m 안
+  //   ② 검색어에서 앞의 '(사단법인)' 등을 뺌 ③ 보건소 '광주광역시' ↔ '전남광주통합특별시' (②의 시 · 도 떼기)
+  //   ④ 400m 안에 없으면 거리 없이 다시: 같은 이름 + 같은 전화(강문항외과 2.9km 어긋남) · 같은 이름 1km 안
+  //   나머지(작은 의원 15곳 쯤)는 개발자 검색(API)에는 없지만 카카오맵에는 있기도 함(문내과의원 = 카카오맵 10422558, API는 대전 · 세종 것만 줌)
+  //   → 상세보기가 카카오맵 모바일 검색 '광주 서구 문내과의원'(시 · 도 + 시 · 군 · 구 + 이름)을 같은 팝업에 엶 · 결과를 누르면 장소 화면
+  const kkQ = h => { const w = String(h.a || '').split(/\s+/), sd = (w[0] || '').replace(/^전남광주통합특별시$/, '광주').replace(/^(충|전|경)(청|라|상)([남북])도$/, '$1$3').replace(/(특별시|광역시|특별자치시|특별자치도|도)$/, ''), gu = /[시군구]$/.test(w[1] || '') ? w[1] + (/시$/.test(w[1]) && /구$/.test(w[2] || '') ? ' ' + w[2] : '') : ''; return [sd, gu, String(h.n || '').replace(/^\s*\(.*?\)\s*/, '')].filter(Boolean).join(' '); };
+  const kkRg = /^(서울특별시|서울시|[가-힣]{2}광역시|세종특별자치시|제주특별자치도|강원특별자치도|전북특별자치도|전남광주통합특별시|경기도|충청[남북]도|전라[남북]도|경상[남북]도)/;
+  const kkSt = s => nz(s).replace(kkRg, '').replace(/(치과의원|치과병원|한방병원|요양병원|의원|병원|의료원|클리닉)$/, '');
+  const kkTel = s => String(s || '').replace(/\D/g, '');
+  async function kkFind(h) {
+    const q = String(h.n || '').replace(/^\s*\(.*?\)\s*/, '').replace(/^(의료법인|재단법인|사단법인|사회복지법인)\s*/, '') || h.n, n = nz(h.n), st = kkSt(h.n), tel = kkTel(h.tel || (h.hf && h.hf.tel));
+    const same = d => { const m = nz(d.place_name); return m === n || m.includes(n) || n.includes(m); }, sameSt = d => st.length >= 2 && kkSt(d.place_name) === st; /* 이름 전체로 ('북구보건소 민원실' · '…병원 피부과'는 안 맞음) */
+    const ask = r => A.kk(`/v2/local/search/keyword.json?query=${encodeURIComponent(q)}&x=${h.ln.toFixed(6)}&y=${h.la.toFixed(6)}${r ? `&radius=${r}` : ''}&size=10&sort=distance`).then(({ j }) => (j && j.documents) || []);
+    const D = await ask(400), x = D.find(same) || D.find(d => sameSt(d) && +d.distance <= 200); if (x) return x;
+    const E = await ask(0); return E.find(d => (same(d) || sameSt(d)) && tel.length >= 9 && kkTel(d.phone) === tel) || E.find(d => same(d) && +d.distance <= 1000) || null;
+  }
   function openD(h) {
     if (!h) return; hp.sel = h; const e = $('#hpDt'); e.hidden = false; drawD(); A.hist(); pins();
     let o = dtl.get(h.id); if (o) { if (o.yk === null) hira(h, o); return; } o = { H: {} }; dtl.set(h.id, o);
     if (h.k !== 'aed' && /^[A-Z]\d+$/.test(h.id)) xget('B552657/HsptlAsembySearchService/getHsptlBassInfoInqire', { HPID: h.id }, 12000).then(L => { o.b = L[0] || null; if (o.b && !hasW(h.W)) h.W = wk(o.b); drawD(); }).catch(() => { o.b = null; drawD(); });
-    // 카카오맵 장소 (이름 + 400m 안) → [카카오맵] · [상세보기]
-    o.kp = A.kk(`/v2/local/search/keyword.json?query=${encodeURIComponent(h.n)}&x=${h.ln.toFixed(6)}&y=${h.la.toFixed(6)}&radius=400&size=5&sort=distance`).then(({ j }) => { const D = (j && j.documents) || [], n = nz(h.n); const x = D.find(d => nz(d.place_name) === n) || D.find(d => nz(d.place_name).includes(n) || n.includes(nz(d.place_name))) || null; o.kid = x ? x.id : ''; if (x && !h.a) h.a = x.road_address_name || x.address_name || ''; drawD(); }).catch(() => { o.kid = ''; });
+    // 카카오맵 장소 → [카카오맵] · [상세보기] (못 찾으면 o.kid = '' → 단추가 '카카오맵에 없음')
+    o.kp = kkFind(h).then(x => { o.kid = x ? x.id : ''; if (x && !h.a) h.a = x.road_address_name || x.address_name || ''; drawD(); }).catch(() => { o.kid = ''; drawD(); });
     // 심평원 파일 줄이 아직 없으면 (응급실 목록 · 즐겨찾기 등) 그 지역 파일에서 찾음
     const fP = h.hf || h.k === 'aed' ? Promise.resolve() : hfOf([areaKey((h.a || '').split(/\s+/)[0]), ...(hp.ak || [])]).then(Fs => { for (const F of Fs) { const r = hfMatch(F, h); if (r) { hfPut(h, r); break; } } });
     fP.then(() => { drawD(); hira(h, o); });
@@ -319,7 +336,7 @@
     let x = `<div class="hp-hd"><button type="button" class="hp-ib" data-hp="dx" aria-label="뒤로">${ic('back')}</button><h2>${esc(h.n)}<small>${esc(h.dv)}${h.d != null ? ` · ${kmTxt(h.d)}` : ''}</small></h2><button type="button" class="hp-ib st${fv ? ' on' : ''}" data-hp="star" aria-pressed="${fv}" aria-label="즐겨찾기">${ic('star', 24)}</button></div><div class="hp-ds">`;
     x += `<div class="hp-big"><b class="${s.k === 'ok' ? 'ok' : 'no'}">${s.t}</b>${tags(W).length ? `<small>${tags(W).join(' · ')} 진료</small>` : ''}<div class="hp-ac">${telA(h.tel)}<button type="button" class="go" data-hp="go" data-id="${esc(h.id)}">${ic('nav', 17)}길안내</button><a href="${esc(kmLink(h, o.kid))}"${/Android/i.test(navigator.userAgent) ? '' : ' target="_blank" rel="noopener"'}>${ic('map', 17)}카카오맵</a></div></div>`;
     // (1210-559) 상세보기: 카카오맵 장소 화면을 앱 안 팝업으로 (부동산 KB 상세정보처럼)
-    x += `<button type="button" class="hp-kk" data-hp="kk"><b>상세보기</b><small>카카오맵 · 사진 · 후기 · 진료시간 안내</small></button>`;
+    x += `<button type="button" class="hp-kk" data-hp="kk"><b>상세보기</b><small>${o.kid === '' ? '카카오맵 검색에서 병원을 눌러 보세요' /* (1210-560) */ : '카카오맵 · 사진 · 후기 · 진료시간 안내'}</small></button>`;
     if (h.k === 'er' && h.bed != null) x += `<div class="hp-big"><b class="${h.bed > 0 ? 'ok' : 'no'}">응급실 빈 병상 ${h.bed > 0 ? h.bed : '없음'}</b><small>${h.upd ? h.upd + ' 기준 · ' : ''}병원이 올린 값이에요</small>${h.etel ? `<div class="hp-ac">${telA(h.etel, '응급실 전화')}</div>` : ''}</div>`;
     // 진료시간
     if (hasW(W)) { x += `<div class="hp-ct">진료시간</div><div class="hp-tb">` + [1, 2, 3, 4, 5, 6, 7, 8].map(d => `<div class="${d === td ? 'td' : ''}"><span>${DAYS[d]}${d === td ? ' (오늘)' : ''}</span><b>${W[d] ? `${hm(W[d][0])} ~ ${hm(W[d][1])}` : '<i>휴진</i>'}</b></div>`).join('')
@@ -357,7 +374,7 @@
     const head = `<div class="hp-hd"><button type="button" class="hp-ib" data-hp="kkx" aria-label="닫기">${ic('back')}</button><h3>${esc(h.n)}</h3></div>`;
     e.innerHTML = head + `<div class="hp-kkf"><p>카카오맵에서 찾는 중이에요…</p></div>`;
     if (o.kid === undefined && o.kp) await o.kp; if (!hp.kk) return;
-    if (!o.kid) { e.innerHTML = head + `<div class="hp-kkf"><p>카카오맵에서 이 병원을 못 찾았어요</p></div>`; return; }
+    if (!o.kid) { e.innerHTML = head + `<div class="hp-kkf"><p>카카오맵 검색을 여는 중이에요…</p><iframe src="https://m.map.kakao.com/actions/searchView?q=${encodeURIComponent(kkQ(h))}" title="카카오맵 검색" referrerpolicy="no-referrer"></iframe></div>`; hp.kkH = history.length; return; }
     e.innerHTML = head + `<div class="hp-kkf"><p>카카오맵을 여는 중이에요…</p><iframe src="https://place.map.kakao.com/${esc(o.kid)}" title="카카오맵 상세보기" referrerpolicy="no-referrer"></iframe></div>`; hp.kkH = history.length;
   }
   function kkEnd() { if (!hp.kk) return; hp.kk = false; const e = $('#hpKk'), n = history.length - (hp.kkH || history.length), fin = () => { if (!hp.kk) e.innerHTML = ''; }; e.hidden = true; if (n > 0 && n < 20 && window.__hjApp && window.__hjApp.v >= 33) { history.go(-n); setTimeout(fin, 600); } else fin(); }

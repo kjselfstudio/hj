@@ -9393,9 +9393,23 @@
       }
       if (!add.some(p => kpSame(p, k))) add.push(k);
     }
-    const all = kpDedup(out.concat(add), out.length); if (all.length <= KP_MAX) return all;
+    const all = kpDedup(out.concat(add), out.length); kpIvShare(all); if (all.length <= KP_MAX) return all;
     const sc = p => bScore(p, p.min) + (p.far ? 1e4 : 0) - (p.kr || p.nl ? 1e5 : 0) - (pinOn(p) ? 1e6 : 0), keep = new Set(all.slice().sort((x, y) => sc(x) - sc(y)).slice(0, KP_MAX));
     return all.filter(p => keep.has(p));
+  }
+  // (1210-560) 배차를 모르는 버스 구간(카카오 길 · 경기 버스정보에 없는 평택 시내버스 등)은 같은 검색의 다른 길에서 같은 번호 버스(괄호 뗌)의 ODsay 배차를 빌림
+  //   타는 곳이 1.5km 안일 때만 (자리를 모르면 타는 정류장 이름이 같을 때만) · 여러 버스면 아는 것 중 짧은 배차
+  //   2026-12-23 폰 평택 오토캐슬 → 강서: 카카오 카드 3장 130 · 광역999 '배차 모름', ODsay 카드 '130(평택버스터미널방면)'은 배차 53분 (경기 버스정보 유천2리에는 1154만)
+  function kpIvShare(P) {
+    const k = n => String(n || '').replace(/\(.*?\)|\s/g, ''), M = [];
+    const near = (a, b) => a.y && b.y ? stM(+a.y, +a.x, +b.y, +b.x) <= 1500 : !!a.from && taNm(a.from) === taNm(b.from);
+    for (const p of P) for (const s of p.steps || []) if (s.t === 2 && +s.iv > 0 && s.lanes && s.lanes.length === 1) M.push({ no: k(s.lanes[0]), iv: +s.iv, s });
+    if (!M.length) return;
+    for (const p of P) for (const s of p.steps || []) {
+      if (s.t !== 2 || +s.iv > 0 || !s.lanes || !s.lanes.length) continue;
+      const V = s.lanes.map(no => { const m = M.filter(o => o.no === k(no) && near(s, o.s)); return m.length ? Math.min(...m.map(o => o.iv)) : 0; }).filter(v => v > 0);
+      if (V.length) { s.iv = Math.min(...V); s.ivB = 1; }
+    }
   }
   // 카카오에만 있는 길의 버스: 진짜 정류장(번호·ID) · 노선 ID · 지나는 정류장 위치 (같은 정류장은 한 번만 물음)
   const kpPick = (L, n, y, x) => { const c = L.filter(o => taNm(o.name) === taNm(n)), M = c.length ? c : L; let b = null, bd = 1e9; for (const o of M) { const d = stM(y, x, o.lat, o.lng); if (d < bd) { bd = d; b = o; } } return b && bd <= (c.length ? 300 : 40) ? b : null; };
@@ -22582,7 +22596,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-559'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-560'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
