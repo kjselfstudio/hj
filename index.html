@@ -1499,7 +1499,21 @@
   .oa-ring > span { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .oa-ring .ma-sw.on { background: #e5383b; }
   /* (1210-342) 오더알림 5단계 소리 설정 (메모 알람과 따로) */
-  .oa-sndb { margin-top: 8px; }
+  .oa-sndr { display: flex; gap: 8px; margin-top: 8px; align-items: stretch; }
+.oa-sndr .oa-sndb { flex: 1; min-width: 0; margin-top: 0; }
+.oa-sndr .oa-sndb .btn { height: 100%; }
+.oa-mute { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 76px; padding: 8px 10px; min-height: 0; }
+.oa-sndb[hidden] + .oa-mute { flex: 1; flex-direction: row; gap: 8px; }
+.oa-mute svg { width: 22px; height: 22px; }
+.oa-mute span { font-weight: 800; }
+.oa-mute small { color: var(--muted); font-size: 12px; font-weight: 500; }
+.oa-mute.on { background: #e5383b; border-color: #e5383b; color: #fff; }
+.oa-mute.on small { color: rgba(255,255,255,.85); }
+.oa-mbar { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; padding: 10px 12px; border-radius: 14px; background: rgba(229,56,59,.14); border: 1px solid rgba(229,56,59,.45); }
+.oa-mbar svg { width: 22px; height: 22px; color: #ff6b6e; flex: 0 0 auto; }
+.oa-mbar span { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.oa-mbar small { color: var(--muted); font-size: 12.5px; }
+.oa-mbar .btn { min-height: 34px; padding: 0 14px; }
   .oa-sndb .btn { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; min-height: 0; text-align: left; }
   .oa-sndb .btn span { font-weight: 800; }
   .oa-sndb .btn small { color: var(--muted); font-size: 12.5px; font-weight: 500; }
@@ -4026,7 +4040,8 @@
         </div>
         <div class="oa-ring"><span><b>5단계(배정)는 알람처럼 크게</b><small>메모 알람 소리 설정으로 울려요. 알림을 누르거나 [소리 끄기]로 멈춰요</small></span><button class="ma-sw" data-oa="ring" id="oaRing" role="switch" aria-checked="false" aria-label="5단계 크게 울리기"><i></i></button></div>
         <!-- (1210-342 · 앱 5.2) 5단계 크게 울리기 소리: 메모 알람과 따로 -->
-        <div class="oa-sndb" id="oaSndB" hidden><button type="button" class="btn" data-oa="snd"><span>5단계 소리 설정</span><small id="oaSndSum"></small></button></div>
+        <!-- (1210-573 · 앱 8.1) 무음: 켜면 어떤 단계든 소리·진동 없이 알림만 (5단계 크게 울리기도 안 함) -->
+        <div class="oa-sndr"><div class="oa-sndb" id="oaSndB" hidden><button type="button" class="btn" data-oa="snd"><span>5단계 소리 설정</span><small id="oaSndSum"></small></button></div><button type="button" class="btn oa-mute" data-oa="mute" id="oaMute" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg><span>무음</span><small>꺼짐</small></button></div>
         <div class="ma-pick ma-cfg oa-cfg" id="oaCfg" hidden>
           <div class="oa-cfh"><b>오더알림 5단계 소리</b><small>메모 알람과 따로예요</small></div>
           <div class="ma-row"><span>알람음</span><b id="ocSndN">휴대폰 기본 알람음</b><button type="button" class="btn" data-oc="snd">바꾸기</button></div>
@@ -4042,6 +4057,7 @@
         <div class="ms-act"><button class="btn" data-oa="test">시험 알림 (5단계)</button></div>
         </div>
         <div id="oaListV">
+        <div class="oa-mbar" id="oaMbar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg><span><b>무음 켜짐</b><small>오더알림이 소리 · 진동 없이 와요</small></span><button type="button" class="btn" data-oa="mute">끄기</button></div>
         <div id="oaTop"></div>
         <div class="oa-lh" id="oaLh"><b id="oaLhT">받은 오더</b><span id="oaN"></span><button class="btn" data-oa="sel" id="oaSel" hidden>선택 지우기</button><button class="btn danger" data-oa="clr" id="oaClr" hidden>전체 지우기</button></div>
         <div class="oa-lh oa-selh" id="oaSelH" hidden><b id="oaSelN">지울 오더를 누르세요</b><span></span><button class="btn" data-oa="selall" id="oaSelAll">모두</button><button class="btn" data-oa="selx">취소</button><button class="btn danger" data-oa="seldel" id="oaSelDel" disabled>지우기</button></div>
@@ -4727,8 +4743,8 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-571" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-573" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
-<script src="busnav.js?v=1210-571" charset="utf-8" defer></script>
+<script src="busnav.js?v=1210-573" charset="utf-8" defer></script>
 </body>
 </html>

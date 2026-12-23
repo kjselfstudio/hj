@@ -8091,13 +8091,17 @@
       // 예약 줄: 날짜·(오늘)을 빼고 남은 '시:분'
       // 글자 인식이 ':'를 숫자로 읽은 다섯 자리('11000'·'11500')는 앞 두 자리·뒤 두 자리로 (가운데 네 자리 10:00·15:00이 아니게)
       if (/예\s*약/.test(l)) {
-        const rem = l.replace(/\d{4}\s*[-./]\s*\d{1,2}\s*[-./]\s*\d{1,2}/, ' ').replace(/\([^)]*\)/g, ' ');
+        /* (1210-572) 연도 없는 '12-18(오늘)'도 날짜로: 월-일이 있으면 그것 먼저, 없을 때만 (오늘)·(내일)·(모레) · 시각을 '12-18'에서 찾지 않게 뺌 */
+        const md0 = /\d{4}\s*[-./]\s*\d{1,2}\s*[-./]\s*\d{1,2}/.test(l) ? null : l.match(/(?<![\d:;：])(\d{1,2})\s*[-\/]\s*(\d{1,2})(?!\d|\s*[:;：])/);
+        const md = md0 && +md0[1] >= 1 && +md0[1] <= 12 && +md0[2] >= 1 && +md0[2] <= 31 ? md0 : null;
+        const rem = (md ? l.replace(md[0], ' ') : l).replace(/\d{4}\s*[-./]\s*\d{1,2}\s*[-./]\s*\d{1,2}/, ' ').replace(/\([^)]*\)/g, ' ');
         const tm = rem.match(/(\d{1,2})\s*[:;：]\s*(\d{2})/) || rem.match(/(?<!\d)(\d{2})\d(\d{2})(?!\d)/) || rem.match(/(?<!\d)(\d{2})\D?(\d{2})(?!\d)/);
         const ok = tm && +tm[1] < 24 && +tm[2] < 60;
         // 날짜: '2026-12-05' 그대로, 없으면 (오늘)·(내일)·(모레)로
         const dm = l.match(/(\d{4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})/), wd = l.match(/오늘|내일|모레/);
         let date = '';
         if (dm && +dm[2] >= 1 && +dm[2] <= 12 && +dm[3] >= 1 && +dm[3] <= 31) date = `${dm[1]}-${dm[2].padStart(2, '0')}-${dm[3].padStart(2, '0')}`;
+        else if (md) { const n = Date.now(), y = new Date().getFullYear(), d = [y - 1, y, y + 1].map(q => new Date(q, md[1] - 1, +md[2])).sort((p, q) => Math.abs(p - n) - Math.abs(q - n))[0]; date = ymdDash(d); }
         else if (wd) { const t = new Date(); t.setDate(t.getDate() + ['오늘', '내일', '모레'].indexOf(wd[0])); date = ymdDash(t); }
         cur = { date, time: ok ? tm[1].padStart(2, '0') + ':' + tm[2] : '' }; out.push(cur); last = null; continue;
       }
@@ -22725,7 +22729,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-571'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-573'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -25928,10 +25932,11 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const o = { t: 0, dt: '', am: '', fr: '', to: '', rest: [], co: '', cf: OA_CF.test(String(x.title || '')) }, rcv = +x.rcv || Date.now();
     for (const l0 of String(x.body || '').split(/\r?\n/)) {
       let l = l0.trim(), m; if (!l) continue;
-      if (!o.dt && (m = l.match(/^(\d{1,2})[-.\/](\d{1,2})\s+(\d{1,2}):(\d{2})(?!\d)/)) && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= 31 && +m[3] < 24 && +m[4] < 60) {
+      /* (1210-572) 날짜 뒤 '(오늘)' · '(내일)' · '(화)' 같은 괄호 글은 건너뛰고 날짜로 셈 · 보이는 글에서도 뺌 (하루 지나면 틀린 말) */
+      if (!o.dt && (m = l.match(/^(\d{1,2})[-.\/](\d{1,2})(?:\s*\([^)\d]{1,6}\)\s*|\s+)(\d{1,2}):(\d{2})(?!\d)/)) && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= 31 && +m[3] < 24 && +m[4] < 60) {
         const y = new Date(rcv).getFullYear(), [, mo, da, hh, mi] = m; // 연도가 없어 받은 때와 가장 가까운 해로 (12월에 받은 01-02는 다음 해)
         o.t = [y - 1, y, y + 1].map(q => new Date(q, mo - 1, +da, +hh, +mi).getTime()).sort((p, q) => Math.abs(p - rcv) - Math.abs(q - rcv))[0];
-        o.dt = m[0]; l = l.slice(m[0].length).trim();
+        o.dt = m[0].replace(/\s*\([^)]*\)\s*/, ' '); l = l.slice(m[0].length).trim();
         const w = l.match(/\(\s*(\d[\d,]{3,})\s*원?\s*\)|(\d[\d,]{3,})\s*원/); if (w) { o.am = w[1] || w[2]; l = l.replace(w[0], ' ').trim(); }
         if (l) o.rest.push(l);
       } else if (!o.fr && (m = l.match(/^출발지?\s*[:：]\s*(.+)$/))) o.fr = m[1];
@@ -26110,6 +26115,8 @@ function oaPaint() {
     $('#oaTok').textContent = d.tok || (d.err ? '토큰 없음' : '받는 중…');
     $('#oaCopy').disabled = $('#oaShare').disabled = !d.tok;
     const sw = $('#oaRing'); sw.classList.toggle('on', !!d.ring5); sw.setAttribute('aria-checked', d.ring5 ? 'true' : 'false');
+    { /* (1210-573 · 앱 8.1) 무음 단추 · 받은 오더 위 띠 (앱 8.0까지는 안 보임) */ const mo = typeof (window.__hjApp || {}).oaMute === 'function', mu = mo && !!d.mute, mb = $('#oaMute');
+      mb.hidden = !mo; mb.classList.toggle('on', mu); mb.setAttribute('aria-pressed', mu ? 'true' : 'false'); mb.querySelector('small').textContent = mu ? '켜짐' : '꺼짐'; $('#oaMbar').hidden = !mu; }
     oaCfgPaint();
     const h = oaHist(d), now = Date.now(); oa.sig = oaSig(now);
     if (oa.sel) { const ks = new Set(h.map(x => String(x.k))); for (const k of [...oa.sel]) if (!ks.has(k)) oa.sel.delete(k); if (!h.length) oa.sel = null; }
@@ -26241,7 +26248,8 @@ function oaPaint() {
       else if (a === 'copy') navigator.clipboard.writeText(oa.d.tok).then(() => oaMsg('복사했어요'), () => oaMsg('복사하지 못했어요'));
       else if (a === 'share') navigator.share({ text: oa.d.tok }).catch(() => {});
       else if (a === 'ring') A.oaRing(!(oa.d && oa.d.ring5));
-      else if (a === 'test') { A.oaTest(); oaMsg('시험 알림을 띄웠어요 (휴대폰 안에서만)'); }
+      else if (a === 'mute') { if (typeof A.oaMute !== 'function') return; const on = !(oa.d && oa.d.mute); A.oaMute(on); oaMsg(on ? '무음을 켰어요 · 오더알림이 소리 · 진동 없이 와요' : '무음을 껐어요'); }
+      else if (a === 'test') { A.oaTest(); oaMsg(oa.d && oa.d.mute ? '시험 알림을 띄웠어요 (무음이라 소리 · 진동 없이)' : '시험 알림을 띄웠어요 (휴대폰 안에서만)'); }
       else if (a === 'clr') appAsk({ title: `받은 오더 ${((oa.d && oa.d.hist) || []).length}개를 모두 지울까요?`, text: '새 오더도 지워요', yes: '모두 지우기', danger: true }).then(y => { if (!y) return; try { A.oaClear(); } catch { return; } if (oa.d) oa.d = { ...oa.d, hist: [] }; oa.sel = null; oaPaint(); oaMsg('모두 지웠어요'); });
     } catch {}
   });
