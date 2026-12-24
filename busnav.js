@@ -242,7 +242,7 @@
     if (g.t !== 1 || !kit().taOk(g.s)) return false; const now = Date.now(), pv = S.legs[S.i - 1];
     const need = !pv ? 20000 : pv.xf ? Math.max(45000, (pv.min || 0) * 42000) : pv.k === 'ride' ? 45000 : 90000; // 승강장까지 걷는 시간: 그전에 떠나는 열차는 못 탐
     const at = Math.max(g.wt + need, g.skip), a = (kit().subPick && kit().subPick(g.s, at)) || shows(g).find(x => x.k !== 'est' && x.t - (g.t === 2 && kit().taEarly ? kit().taEarly(x) : 0) >= at); // (1210-499) 내릴 역에 먼저 닿는 열차
-    if (a && (!g.nt || now < g.nt - 120000 || (g.ntk === 'tt' && a.k === 'real' && now < g.nt) || Math.abs(a.t - g.nt) < 90000)) { g.nt = a.t; g.ntk = a.k; }
+    if (a && (!g.nt || now < g.nt - 120000 || (g.ntk === 'tt' && a.k === 'real' && now < g.nt) || Math.abs(a.t - g.nt) < 90000 || (a.k === 'real' && a.t > g.nt && a.t - g.nt < 180000 && now < g.nt + 40000))) { g.nt = a.t; g.ntk = a.k; } /* (1210-602) 실시간이 열차를 3분 안으로 늦추면 따라감 (2분 늦을 때 79초 일찍 탄 것으로 했음) */
     if (!g.nt || now < g.nt + 40000) return false;
     const d = S.pos ? dist(S.pos, { lat: g.board.slat, lng: g.board.slng }) : 0;
     const far = S.pos && d > 500 && S.posT > g.wt - 60000, miss = () => { g.skip = g.nt + 60000; g.nt = 0; return false; };
@@ -399,7 +399,7 @@
     if (trainTk(g)) return;
     if (fr && g.t === 2 && g.atT && gpsOk()) { if (S.v > 5 && g.left > 250 && proj(g.line, S.pos).off > 120) g.ow = (g.ow || 0) + 1; else if (S.v < 2) g.ow = 0; if (g.ow >= 5) swGo(g, true); } // 기다리다가 다른 쪽으로 차를 타고 감
     swTick(g); coSoon(g);
-    const a = first(g); if (a && a.k === 'real' && !a.old) { const m = (a.t - Date.now()) / 60000, key = Math.round(a.t / 300000); if (m <= 1.6 && m > -1 && !g.said['c' + key] && !g.said['c' + (key - 1)] && !g.said['c' + (key + 1)]) { g.said['c' + key] = 1; const n = g.t === 2 ? (/\d$/.test(a.no || '') ? a.no + '번' : a.no || nmSay(g)) : '열차'; alertBig(`${n} 곧 도착`, g.t === 2 ? '앞문으로 탈 준비를 하세요' : `${g.board.q} ${nmSay(g)}`, `${josa(n, '이', '가')} 곧 도착해요`, 1); } }
+    const a = first(g); if (a && a.k === 'real' && !a.old) { const m = (a.t - Date.now()) / 60000, key = Math.round(a.t / 300000), cq = 'c' + (a.no || '') + (a.bid ? '@' + a.bid : '') + '_'; if (m <= 1.6 && m > -1 && ![key - 1, key, key + 1].some(z => g.said[cq + z])) { g.said[cq + key] = 1; /* (1210-601) 버스 번호 · 차량마다 따로 (51번 뒤 3분 안에 오는 52번 알림이 빠졌음) */ const n = g.t === 2 ? (/\d$/.test(a.no || '') ? a.no + '번' : a.no || nmSay(g)) : '열차'; alertBig(`${n} 곧 도착`, g.t === 2 ? '앞문으로 탈 준비를 하세요' : `${g.board.q} ${nmSay(g)}`, `${josa(n, '이', '가')} 곧 도착해요`, 1); } }
   }
   // (1210-473) 열차 · 고속버스: 길 모양과 사이 역을 모르므로 내릴 역까지 곧은 거리로 (위치가 안 오면 걸리는 시간으로)
   function tkFar(g, fr) {
@@ -410,7 +410,7 @@
     g.leftMin = fa > now ? Math.max(0.3, (fa - now) / 60000) : Math.max(0.3, g.min * (1 - g.prog / Math.max(1, L))); // (1210-474) 탄 차의 시간표 도착 시각까지
     if (!V.a1 && L - g.prog < Math.min(L * 0.3, g.t === 4 ? 6000 : 3000)) { V.a1 = now; S.pre = true; alertBig(`곧 ${josa(g.off.q, '이에요', '예요')}`, '내릴 준비를 하세요', `잠시 후 ${josa(g.off.q, '이에요', '예요')}. 내릴 준비를 하세요`, 2, true); preNext(); }
     if (!ok) { if (g.prog >= L - ARR && (g.ld == null || g.ld < 20000)) alight(); return; } // 땅속 역(수서 등)
-    if (!fr) return; if (V.a1 && d < 400 && S.v < 2.2) S.slow += S.dtP || 1; else if (S.v > 4) S.slow = 0;
+    if (!fr) return; if (V.a1 && d < 400 && S.v < 2.2) S.slow += S.dtP > 5 ? 1 : S.dtP || 1; /* (1210-602) GPS가 끊긴 동안은 멈춘 시간으로 안 셈 */ else if (S.v > 4) S.slow = 0;
     if (S.slow >= 20) alight();
   }
   function tkRide(g, fr) {
@@ -444,7 +444,7 @@
     if (g.t === 1 && V.a2 && ok && !gps && d < 1500 && now - V.a2 > 20000) { alight(); return; } // (1210-407) '이번 역' 뒤 위치가 노선 밖 내릴 역 근처 = 역 밖으로 나옴
     if (!ok || !fr) return;
     if (g.t === 2 && !V.a2) { const w = proj(L, p); if (S.v > 5 && w.off > 300) g.ow = (g.ow || 0) + 1; else if (w.off < 120) g.ow = 0; if (g.ow >= 6) swGo(g, true); swTick(g); }
-    const lim = g.t === 1 ? 250 : 55, dt = S.dtP || 1;
+    const lim = g.t === 1 ? 250 : 55, dt = S.dtP > 5 ? 1 : S.dtP || 1; /* (1210-602) GPS가 5초 넘게 끊겼으면 1초만 (12초 한 번에 하차되던 것) */
     if (V.a2 && S.v < 2.2 && (d < lim || (q && q.off > 25 && d < 160))) S.slow += dt; else if (S.v > 4) S.slow = 0;
     if (S.slow >= (g.t === 1 ? 20 : 10)) { alight(); return; }
     if (V.a2 && !S.miss && g.near < 130 && d > 220 && S.v > 5) missed(g.off.q, u);
@@ -541,6 +541,7 @@
   // ---------- (1210-506) 걷는 동안: 서두르면 탈 수 있는 차 · 늦으면 탈 차 ----------
   //   여유 = 지금 걸음으로 닿고 1분(걷기의 10%) 넘게 남음 · 아슬아슬 = 30% 빨리 걸어야 탐 · 지하철은 출구에서 승강장까지 1분 반(서두르면 1분)을 더함
   //   g.hz 화면에 띄울 것 { st 'o' 여유 · 't' 아슬아슬 · 'm' 어려움, c 탈 차, d 늦으면 탈 차 } · g.hv 지켜보는 차 · g.hs 이미 말한 차
+  function huOld(n) { const k = kit(), r = k && k.ta && k.ta.arr.get(k.taSK(n.s)); return !!(r && (r.stale || (r.arr || []).some(a => a.old))); } /* (1210-602) TAGO 이전 응답(차마다 old)도 */ /* (1210-601) 도착정보를 못 받아 이전 것을 쓰는 중 */
   function huPool(n, from) { // from 뒤에 오는 차 (버스는 같은 곳에 내리는 다른 버스까지)
     const k = kit(), rec = k.ta.arr.get(k.taSK(n.s)); if (!rec || rec.err || k.taEnd(rec) || Date.now() - rec.at > 240000) return [];
     const L = k.taShow(rec, from + 20000, 0).show.map(x => ({ t: x.t, k: x.k, r: x.r, n: n.t === 1 ? (x.xp ? '급행' : '') : noSay(k.busLbl(n.s, x.no || n.s.lanes[0] || '')) }));
@@ -552,7 +553,7 @@
   const huTm = x => ((x.k === 'pos' && !x.ch) || x.k === 'est' ? '약 ' : '') + clock(x.t), huNm = (n, x) => n.t === 1 ? (x.n ? x.n + ' ' : '') + '열차' : /버스/.test(x.n) ? x.n : x.n + ' 버스';
   function hurry(g) {
     const n = S.legs[S.i + 1], now = Date.now(); g.hz = null;
-    if (g.xf || !n || n.k !== 'ride' || n.t > 2 || g.left == null || g.far || !g.rt || g.rt.st !== 'ok' || !S.pos || now - S.posT > 60000 || !kit().taOk(n.s)) return;
+    if (g.xf || !n || n.k !== 'ride' || n.t > 2 || g.left == null || g.far || !g.rt || g.rt.st !== 'ok' || !S.pos || now - S.posT > 60000 || !kit().taOk(n.s) || huOld(n)) return; /* (1210-601) 이전 정보로는 서두르기 · 놓침을 말하지 않음 */
     const sub = n.t === 1, w = g.left / pace(g) * 60000, fast = now + w * 0.77 + (sub ? 60000 : 10000), slow = now + Math.max(w + (sub ? 90000 : 60000), w * 1.1 + (sub ? 30000 : 0)), nr = sub ? 100000 : 240000; let V = g.hv;
     if (V) { const x = huPool(n, V.t - nr).filter(x => x.n === V.n && Math.abs(x.t - V.t) < nr).sort((p, q) => Math.abs(p.t - V.t) - Math.abs(q.t - V.t))[0]; if (x) { V.t = x.t; V.k = x.k; } } // 도착정보를 새로 받아 시각이 바뀌어도 같은 차
     const tg = V && V.st === 't', c = huPick(n, huPool(n, fast - (tg ? 10000 : 0))), miss = tg && !huEq(V, c) && V.t < fast - 10000;
@@ -660,7 +661,7 @@
     S = { p: o.p, a: o.a, b: o.b, legs: [], i: 0, ph: 'walk', walk: false, sig: kit().sig(o.p), pos: null, v: 0, posT: 0, t0: Date.now(), said: {}, op: new Set(), ban: null, fin: false, vo: ls('bn.vo', '1') === '1' };
     try { S.legs = mkLegs(o.p, o.a, o.b); for (let n = 0; n < o.i; n++) S.legs[n].dn = true; go(o.i, true); } catch { S = null; return; }
     if (o.ph === 'on' && cur().k === 'ride') { S.ph = 'on'; Object.assign(cur(), { onAt: o.on || Date.now(), prog: o.pr, lp: o.pr, lt: o.at, auto: o.au || 0, nt: o.nt || 0 }); schGo(cur()); }
-    S.fv = o.fv || null; if (o.no && o.no.length) S.nfN = new Set(o.no);
+    S.fv = o.fv || null; if (o.no && o.no.length) S.nfN = new Set(o.no); save(); /* (1210-601) 복원한 탑승 상태를 바로 저장 (go()가 대기로 먼저 저장해 두 번 연달아 꺼지면 탑승 · 진행거리가 사라졌음) */
     gpsOn(); lanes(); doors(); band(); kit().histSync();
   }
   // =====================================================================
