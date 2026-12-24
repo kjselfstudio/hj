@@ -167,10 +167,16 @@
   // 그 자리 둘레의 시도 · 시군구 (가까운 병원 주소 앞 두 낱말, 3km 안 · 많아야 4곳)
   const memo = new Map(), mget = (k, ms, f) => { const o = memo.get(k); if (o && Date.now() - o.t < ms && !o.er) return o.p; const q = { t: Date.now() }; q.p = f().catch(e => { q.er = 1; throw e; }); memo.set(k, q); return q.p; };
   const rk = p => `${p.lat.toFixed(3)},${p.lng.toFixed(3)}`;
+  //   (1210-603) 2026-12-24: 국립중앙의료원 위치 검색이 '전남광주통합특별시'(광주 · 전남)에서 0곳을 줌 (서울 · 인천 · 대전 등은 됨 · 이름 검색은 됨)
+  //   → 0곳이거나 실패하면 카카오 행정구역(가운데 + 동서남북 2.5km)으로 시도 · 시군구를 얻음
   function areas(p) {
     return mget('ar' + rk(p), 6e5, async () => {
-      const L = await xget('B552657/HsptlAsembySearchService/getHsptlMdcncLcinfoInqire', { WGS84_LON: p.lng.toFixed(6), WGS84_LAT: p.lat.toFixed(6), numOfRows: 80 });
+      let L = []; try { L = await xget('B552657/HsptlAsembySearchService/getHsptlMdcncLcinfoInqire', { WGS84_LON: p.lng.toFixed(6), WGS84_LAT: p.lat.toFixed(6), numOfRows: 80 }); } catch (e) { if (e.message === 'noauth') throw e; }
       const M = new Map(); for (const it of L) { const w = (it.dutyAddr || '').split(/\s+/), d = +it.distance; if (!w[0] || (M.size && d > 3)) continue; const q1 = /[시군구]$/.test(w[1] || '') ? w[1] : ''; const k = w[0] + '|' + q1; if (!M.has(k)) M.set(k, { q0: w[0], q1 }); if (M.size >= 4) break; }
+      if (!M.size && A.kk) {
+        const P = [[0, 0], [0.0225, 0], [-0.0225, 0], [0, 0.0275], [0, -0.0275]].map(([a, b]) => A.kk(`/v2/local/geo/coord2regioncode.json?x=${(p.lng + b).toFixed(5)}&y=${(p.lat + a).toFixed(5)}`).then(({ r, j }) => r.ok && j ? (j.documents || []).find(x => x.region_type === 'B') || null : null).catch(() => null));
+        for (const x of await Promise.all(P)) { if (!x || !x.region_1depth_name) continue; const w1 = String(x.region_2depth_name || '').split(/\s+/)[0], q1 = /[시군구]$/.test(w1) ? w1 : '', k = x.region_1depth_name + '|' + q1; if (!M.has(k)) M.set(k, { q0: x.region_1depth_name, q1 }); if (M.size >= 4) break; }
+      }
       return [...M.values()];
     });
   }
