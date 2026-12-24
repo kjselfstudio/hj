@@ -18347,6 +18347,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const TA_PROXY = 'https://hj-proxy.kjselfstudio.workers.dev';
   const TA_TAGO = 'https://apis.data.go.kr/1613000/';
   const SEOUL_SUB_KEY = 'hjk_seoul'; // 서울 열린데이터광장 '실시간 지하철' 인증키 (비어 있으면 서울 지하철도 시간표)
+  const SEOUL_SUB_KEY2 = 'hjk_seoul2'; /* (1210-603) 두 번째 실시간 지하철 키: 첫 키가 하루 1,000번(ERROR-337)을 넘은 날은 그날 내내 이것으로 (Cloudflare SEOUL_SUB_KEY2 · 앱에 없는 자리표라 중계 서버로) */
   const TA_POLL = 30000, TA_LIVE = 5 * 60000, TA_CAR = 3 * 60000;
   const ta = { arr: new Map(), car: new Map(), busy: new Set(), run: new Map(), live: new Map(), routes: new Map(), rid: new WeakMap(), n: 0 };
   const taKey = () => DEFAULT_EV_KEY; // 공공데이터포털 키 (TAGO · 서울시 버스도착정보 활용신청)
@@ -19016,7 +19017,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   //   방향은 '다음 역 방면'으로 맞춤 (예: 사당 → 강남은 2호선 외선 '방배방면'. ODsay 방향 값은 2호선에서 반대로 올 때가 있음)
   //   이 역이 종점인 열차(예: 사당에서 '사당행')는 못 타니 뺌
   //   (1210-492) 같은 역은 20초 동안 한 번만 물음 (환승역 · 여러 카드)
-  const ssM = new Map(), ssAsk = (q, rows) => { const o = ssM.get(q); if (o && Date.now() - o.at < 20000) return o.p; const p = fetchJson(`${TA_PROXY}/subway/${encodeURIComponent(SEOUL_SUB_KEY)}/json/realtimeStationArrival/0/${rows}/${encodeURIComponent(q)}`, {}, 12000).then(x => x.j); p.catch(() => ssM.delete(q)); ssM.set(q, { at: Date.now(), p }); return p; };
+  const ss337 = j => !!j && /ERROR-337/.test(String(j.code || (j.errorMessage && j.errorMessage.code) || '')), ss2On = () => store.str('ss.k2', '') === ymdOf(new Date());
+  const ssGo = (k, q, rows) => fetchJson(`${TA_PROXY}/subway/${encodeURIComponent(k)}/json/realtimeStationArrival/0/${rows}/${encodeURIComponent(q)}`, {}, 12000).then(x => x.j);
+  const ssM = new Map(), ssAsk = (q, rows) => { const o = ssM.get(q); if (o && Date.now() - o.at < 20000) return o.p; const p = (ss2On() ? ssGo(SEOUL_SUB_KEY2, q, rows) : ssGo(SEOUL_SUB_KEY, q, rows).then(j => { if (!ss337(j)) return j; return ssGo(SEOUL_SUB_KEY2, q, rows).then(j2 => { if (j2 && !ss337(j2) && !j2.status) { store.set('ss.k2', ymdOf(new Date())); hjErrLog('서울 지하철 첫 키 하루 한도 → 오늘은 두 번째 키'); } return j2 || j; }); })); p.catch(() => ssM.delete(q)); ssM.set(q, { at: Date.now(), p }); return p; };
   async function taSeoulSubGet(s, ud) {
     const id = taSeoulSubId(s.lanes[0] || ''); if (!id) return [];
     const q = taRn(s.from, id), rows = SEOUL_SUB_KEY === 'sample' ? 5 : 40; // (1210-492) 자료가 받는 이름으로
