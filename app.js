@@ -14010,6 +14010,14 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   //   카카오 지도 · 스카이뷰는 선을 새로 만들지 않고 모양만 바꿈(setPath) · 오픈지도는 선 자료만 다시 넣음. 경로를 고를 때는 다 그림
   //   (1210-571) 사용자: 차 바로 뒤에서 20~60m로 잘려 꼬리가 "혀 낼름거리듯" 보임 → 500m 남기고 200m마다 (잘리는 곳이 화면 밖)
   const HJ_TR_BACK = 500, HJ_TR_STEP = 200;
+  /* (1210-603) 달리는 중 바탕 경로선을 10km 조각으로 나눠 그림 (조각끼리 20m 겹쳐 이음매 안 보이게) · 줄일 때는 잘리는 곳이 걸친 조각만 고침 (전에는 목적지까지 선 전체를 다시 넣었음) */
+  const HJ_TR_CK = 10000;
+  function hjCk(a, b, on) {
+    if (!on || b - a <= HJ_TR_CK * 1.5) return [[a, b]];
+    const n = Math.ceil((b - a) / HJ_TR_CK), w = (b - a) / n, o = [];
+    for (let i = 0; i < n; i++) o.push([a + i * w, Math.min(b, a + (i + 1) * w + 20)]);
+    return o;
+  }
   const hjTrCut = r => r && r === hj.r && !hj.picking && hj.tc && hj.tc.r === r ? hj.tc.s : 0;
   function hjTrail(s) {
     const r = hj.r; if (!r || hj.picking || s == null || !isFinite(s)) return;
@@ -14024,7 +14032,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (r !== hj.r || hj.picking) return;
     if (hj.eng === 'ml' && hj.ml) { hjMlLines(r, true, [{ a: 0, b: r.n - 1, ts: 4 }], hj.trf ? r.runs.filter(g => g.ts !== 4) : [], hj.cgs && hj.cgs.r === r ? hj.cgs.l : [], r.zn || []); return; }
     const c = hjTrCut(r);
-    for (const x of hj.ovT || []) { const p = x.p(c); if (p) { x.o.setPath(p); if (x.hid) { x.o.setMap(hj.map); x.hid = false; } } else if (!x.hid) { x.o.setMap(null); x.hid = true; } }
+    for (const x of hj.ovT || []) { const s0 = Math.max(x.a, c); if (x.s0 === s0 && !x.hid) continue; if (x.hid && x.b - c <= 1) continue; x.s0 = s0; const p = x.p(c); if (p) { x.o.setPath(p); if (x.hid) { x.o.setMap(hj.map); x.hid = false; } } else if (!x.hid) { x.o.setMap(null); x.hid = true; } }
     hjArwKk();
   }
   function hjMlLines(r, drive, runs, jam, cgs, zns) { // 오픈지도 경로선 자료 (지나온 곳은 뺌)
@@ -14064,10 +14072,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     hj.ov.forEach(o => o.setMap(null)); hj.ov = []; hj.ovT = [];
     const LL = a => a.map(p => new K.LatLng(p[1], p[0])), P = LL(r.ll); // 그리는 선은 차가 움직이는 선과 같게 (편 선 + 둥근 꺾임)
     // (1210-564) 선마다 경로 위 구간(a~b m)을 기억해 두고 지나온 곳(c0 앞)은 빼고 그림 · 달리는 동안 hjTrPaint가 모양만 줄임
-    const c0 = drive ? hjTrCut(r) : 0, pl = (a, b, o) => { const mk = c => b - c <= 1 ? null : LL(hjLineS(r, Math.max(a, c), b)), p = mk(c0), x = new K.Polyline({ ...o, map: p ? hj.map : null, path: p || LL(hjLineS(r, a, b)) }); hj.ov.push(x); if (drive && r === hj.r) hj.ovT.push({ o: x, p: mk, hid: !p }); };
+    const c0 = drive ? hjTrCut(r) : 0, pl = (a, b, o) => { const mk = c => b - c <= 1 ? null : LL(hjLineS(r, Math.max(a, c), b)), p = mk(c0), x = new K.Polyline({ ...o, map: p ? hj.map : null, path: p || LL(hjLineS(r, a, b)) }); hj.ov.push(x); if (drive && r === hj.r) hj.ovT.push({ o: x, p: mk, hid: !p, a, b, s0: Math.max(a, c0) }); }, ck = drive && r === hj.r;
     for (const x of zns) pl(x.a, x.b, { strokeWeight: hjSw(27), strokeColor: '#ffd400', strokeOpacity: 0.75, zIndex: 0 }); // (1210-384) 어린이보호구역 (경로선 아래)
-    for (const g of runs) pl(r.cum[g.a], r.cum[g.b], { strokeWeight: hjSw(11), strokeColor: hjTsStk(g.ts, drive), strokeOpacity: 1, zIndex: 1 }); // 테두리
-    for (const g of runs) pl(r.cum[g.a], r.cum[g.b], { strokeWeight: hjSw(7), strokeColor: !drive && g.q ? '#ff8a00' : hjTsCol(g.ts, drive), strokeOpacity: 1, strokeStyle: !drive && g.q ? 'shortdash' : 'solid', zIndex: 2 });
+    for (const g of runs) for (const [a, b] of hjCk(r.cum[g.a], r.cum[g.b], ck)) pl(a, b, { strokeWeight: hjSw(11), strokeColor: hjTsStk(g.ts, drive), strokeOpacity: 1, zIndex: 1 }); // 테두리
+    for (const g of runs) for (const [a, b] of hjCk(r.cum[g.a], r.cum[g.b], ck)) pl(a, b, { strokeWeight: hjSw(7), strokeColor: !drive && g.q ? '#ff8a00' : hjTsCol(g.ts, drive), strokeOpacity: 1, strokeStyle: !drive && g.q ? 'shortdash' : 'solid', zIndex: 2 });
     for (const g of jam) { pl(r.cum[g.a], r.cum[g.b], { strokeWeight: hjSw(11), strokeColor: hjTsStk(g.ts, false), strokeOpacity: 1, zIndex: 1 }); pl(r.cum[g.a], r.cum[g.b], { strokeWeight: hjSw(7), strokeColor: hjTsCol(g.ts, false), strokeOpacity: 1, zIndex: 3 }); } // 막힘 구간 덧칠 (테두리 + 색)
     for (const x of cgs) { pl(x.a, x.b, { strokeWeight: hjSw(14), strokeColor: '#ffffff', strokeOpacity: 1, zIndex: 4 }); pl(x.a, x.b, { strokeWeight: hjSw(10.5), strokeColor: x.c, strokeOpacity: 1, zIndex: 5 }); } // 🎨 유도선 색 구간 (흰 테두리 · 1210-347: 화살표가 보이게 조금 굵게)
     hjArwKk(true);
@@ -15207,9 +15215,11 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const HJ_QKS = ['WC', 'CS2', 'PM9', 'PK6', ''];
   const HJ_QKN = { WC: ['🚻', '화장실'], CS2: ['🏪', '편의점'], PM9: ['💊', '약국'], PK6: ['🅿', '주차장'], '': ['🧭', '주변 끔'] };
   hj.qk = HJ_QKS.includes(store.str('hj.qk', '')) ? store.str('hj.qk', '') : '';
+  function hjQkFast() { const nm = hj.r && !hj.arrived && !hj.safe ? hjRdName(hj.r, hj.s) : '', p = hjKnP(); return nm ? HJ_HWRX.test(nm) : !!(p && typeof p.rn === 'string' && HJ_HWRX.test(p.rn)); }
   async function hjQkLoad(force) {
     if (!hj.on || !hj.qk || hj.picking) return;
     const me = hj.pos || hj.fix; if (!me) return;
+    if (hjQkFast()) { if (hj.qkS) hjQkClear(); if (force) hjMsg('고속도로 · 순환도로에서는 주변 검색을 쉬어요 · 나가면 다시 찾아요', 2500); return; } /* (1210-603) 고속도로 · 순환도로 · 도시고속화도로 위: 둘레 2km 곳은 거의 다 길 밖이라 못 감 → 찾지도 그리지도 않음 (내려오면 다음 위치에서 바로 다시) */
     const now = Date.now(), Q = hj.qkS;
     if (!force && Q && Q.code === hj.qk && (Q.busy ? now - Q.t < 15000 : now - Q.t < 60000 && kmBetween(Q.me.lat, Q.me.lng, me.lat, me.lng) < 0.5)) return;
     let c = { lat: me.lat, lng: me.lng };
@@ -22978,7 +22988,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-602'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-603'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
