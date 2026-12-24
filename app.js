@@ -7768,7 +7768,7 @@
   //   (1210-344) 메모·전광판(etc) · 로또·연금 내 번호(lo) · 축제(fe) · OTT(ot) · 카카오 안내(kn) · 지도 길찾기(mv) · 즐겨찾기 개수(fav) 등 추가. OCR 비밀번호(ocr.pass)는 일부러 안 넣음
   //   (1210-412) 지하철 내리는 문 기억(sub.door)도 넣음: 두 폰이 모은 역을 나눠 쓰게 (불러올 때는 덮어쓰지 않고 합침)
   const BK_OK = /^(ap|bb|bn|brf|bus|cctv|etc|ev|fav|fe|food|fv|hj|jam|kb|kn|lo|mag|map|mj|mv|ord|order|ot|st|sub|ta|ui|usr|wx)(\.|$)/;
-  const BK_NO = /^(cctv\.index\.|ev\.region\.|ev\.hit1\.|hj\.zp\.|hj\.zpIdx$|hj\.zpG$|food\.fac\.|food\.rests$|food\.menus$|hol\.|its\.k$|ta\.node$|ta\.stn$|st\.ri$|jam\.par$|bb\.(kept|sent|lock)$|etc\.kcFx$|order\.odsayN$|order\.bus$|bn\.(res|geo|ts)$|hj\.(resume|err|frz)$|lo\.(ds|ll|pl|sx)$|fe\.c$|mj\.(c|kk|im|hr|fx)$|kb\.(c|po)$|ot\.(c|wks)$)|\.broken$/;
+  const BK_NO = /^(cctv\.index\.|ev\.region\.|ev\.hit1\.|hj\.zp\.|hj\.zpIdx$|hj\.zpG$|food\.fac\.|food\.rests$|food\.menus$|hol\.|its\.k$|ta\.node$|ta\.stn$|st\.ri$|jam\.par$|bb\.(kept|sent|lock)$|etc\.kcFx$|order\.odsayN2?$|order\.od2$|order\.bus$|bn\.(res|geo|ts)$|hj\.(resume|err|frz)$|lo\.(ds|ll|pl|sx)$|fe\.c$|mj\.(c|kk|im|hr|fx)$|kb\.(c|po)$|ot\.(c|wks)$)|\.broken$/;
   const BK_LB = [['ord.favPlaces', '⭐ 네비 즐겨찾기'], ['ord.recentPlaces', '🕘 최근 검색'], ['cctv.stars', '📹 CCTV 즐겨찾기'], ['map.places', '📍 지도 내 장소'], ['wx.favs.v2', '🌤 날씨 즐겨찾기'], ['ev.favs', '⚡ 충전소 즐겨찾기'], ['food.favs', '🍜 휴게소 즐겨찾기'], ['order.list', '📦 오더'], ['etc.memo', '📝 메모'], ['lo.myl', '🎱 로또 내 번호'], ['lo.myp', '🎟 연금복권 내 번호'], ['etc.ledSets', '💡 전광판 저장'], ['etc.rgSlots', '오더순위 저장'], ['sub.door', '지하철 내리는 문 기억한 역']];
   // 내리는 문 기억 합치기: 이 폰에 있는 역은 그대로 · 이 폰이 '모름'(-1)인 역은 파일 쪽 값으로
   const bkDoorMix = v => { try { const F = JSON.parse(v), M = JSON.parse(localStorage.getItem('sub.door') || '{}'); if (!isObj(F) || !isObj(M)) return v; for (const k in F) if (!(k in M) || (+M[k] < 0 && +F[k] >= 0)) M[k] = F[k]; return JSON.stringify(M); } catch { return v; } };
@@ -8026,6 +8026,34 @@
   const BUS_AUTO_MAX = 25;
   const odsayToday = () => { const v = store.get('order.odsayN', null); return v && v.d === ymdOf(new Date()) ? v.n : 0; };
   const odsayCount = () => store.set('order.odsayN', { d: ymdOf(new Date()), n: odsayToday() + 1 });
+  /* (1210-581) ODsay 예비 키: 첫 키가 'Daily quota exceeded'(429)를 주거나 이 폰에서 하루 30번을 다 쓰면 그날은 예비 키로 다시 부름 · 다음 날은 다시 첫 키
+     예비 키는 그 키에 등록한 다른 주소의 중계 페이지(OD2_RELAY, 숨은 iframe)가 붙여서 부름 → 이 파일에는 없음 */
+  const OD2_RELAY = 'https://ajaaja96.github.io/', OD2_O = 'https://ajaaja96.github.io';
+  const od2On = () => store.get('order.od2', '') === ymdOf(new Date()), od2Set = () => store.set('order.od2', ymdOf(new Date()));
+  const od2Today = () => { const v = store.get('order.odsayN2', null); return v && v.d === ymdOf(new Date()) ? v.n : 0; };
+  const od2Count = () => store.set('order.odsayN2', { d: ymdOf(new Date()), n: od2Today() + 1 });
+  const od2W = new Map(); let od2F = null, od2Q = null, od2Ok = null, od2Id = 0;
+  addEventListener('message', e => { if (e.origin !== OD2_O || !e.data) return; if (e.data.hjOd === 0 && od2Ok) od2Ok(); if (e.data.hjOd === 2) { const f = od2W.get(e.data.id); if (f) { od2W.delete(e.data.id); f(e.data); } } });
+  function od2Frame() {
+    if (od2Q) return od2Q;
+    od2Q = new Promise((ok, no) => { od2Ok = ok; const f = document.createElement('iframe'); f.src = OD2_RELAY; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.style.cssText = 'position:fixed;width:1px;height:1px;left:-9px;top:-9px;border:0;opacity:0;pointer-events:none'; document.body.appendChild(f); od2F = f; setTimeout(() => no(new Error('예비 키 중계 페이지가 안 열려요')), 15000); });
+    od2Q.catch(() => { od2Q = null; if (od2F) { od2F.remove(); od2F = null; } });
+    return od2Q;
+  }
+  async function od2Fetch(u, ms = 20000) {
+    await od2Frame(); const id = ++od2Id;
+    return new Promise((ok, no) => {
+      const t = setTimeout(() => { od2W.delete(id); no(new Error('예비 키 응답이 늦어요')); }, ms);
+      od2W.set(id, d => { clearTimeout(t); if (!d.ok) return no(new Error(d.err || '예비 키 오류')); let j = null; try { j = JSON.parse(d.text); } catch {} ok({ r: { ok: (d.status || 200) < 400, status: d.status || 200 }, j }); });
+      od2F.contentWindow.postMessage({ hjOd: 1, id, u }, OD2_O);
+    });
+  }
+  const odQuota = j => { const e = j && j.error && (Array.isArray(j.error) ? j.error[0] : j.error); return !!e && (String(e.code) === '429' || /quota|exceed/i.test(e.msg || e.message || '')); };
+  async function odFetch(u, ms) { /* u: apiKey 뺀 ODsay 주소 */
+    const key = ordKey('odsay'); if (key !== DEFAULT_ODSAY_KEY) return fetchJson(`${u}&apiKey=${encodeURIComponent(key)}`, {}, ms);
+    if (!od2On() && odsayToday() < ODSAY_DAY) { odsayCount(); const x = await fetchJson(`${u}&apiKey=${encodeURIComponent(key)}`, {}, ms); if (!odQuota(x.j)) return x; hjErrLog('ODsay 첫 키 한도 → 오늘은 예비 키'); }
+    od2Set(); od2Count(); return od2Fetch(`${u}&apiKey=hjk_od2`, ms);
+  }
   const BUS_LS = 'order.bus', BUS_KEEP = 24 * 3600000;
   function busCacheGet(k) { const c = store.get(BUS_LS, {}); const v = c[k]; return v && Date.now() - v.t < BUS_KEEP ? v : null; }
   function busCacheSet(k, data) {
@@ -9628,9 +9656,8 @@
   }
   async function odsayAsk(a, b) {
     const key = ordKey('odsay');
-    if (key === DEFAULT_ODSAY_KEY && odsayToday() >= ODSAY_DAY) throw new Error(`오늘 대중교통 조회 ${ODSAY_DAY}번을 다 썼어요. 전에 찾은 경로는 계속 볼 수 있고, 새 경로는 카카오맵 버튼으로 봐 주세요`);
-    if (key === DEFAULT_ODSAY_KEY) odsayCount();
-    const { r, j } = await fetchJson(`https://api.odsay.com/v1/api/searchPubTransPathT?lang=0&SX=${a.lng}&SY=${a.lat}&EX=${b.lng}&EY=${b.lat}&apiKey=${encodeURIComponent(key)}`);
+    if (!key) throw new Error('ODsay 키가 없어요');
+    const { r, j } = await odFetch(`https://api.odsay.com/v1/api/searchPubTransPathT?lang=0&SX=${a.lng}&SY=${a.lat}&EX=${b.lng}&EY=${b.lat}`); /* (1210-581) 첫 키 한도면 예비 키로 */
     const er = j && j.error && (Array.isArray(j.error) ? j.error[0] : j.error);
     if (er) {
       const code = String(er.code ?? ''), msg = er.msg || er.message || '';
@@ -10183,7 +10210,7 @@
     holLoad: () => holLoad(),  // 올해·어제의 해 공휴일 받기 (한 번 받으면 30일 기억)
     busSort: () => busSort, // 네비에서 고른 정렬 (처음 값)
     busRe: (ps, old) => { if (isArr(ps)) bRkGo(ps, old || 1); }, // (1210-427) 대중교통 순서를 지금 예상시간으로 다시 (old: 정한 지 이만큼(ms) 지났을 때만)
-    odsayTxt: () => ordKey('odsay') === DEFAULT_ODSAY_KEY ? `오늘 조회 ${odsayToday()}/${ODSAY_DAY}` : '',
+    odsayTxt: () => ordKey('odsay') === DEFAULT_ODSAY_KEY ? `오늘 조회 ${odsayToday()}/${ODSAY_DAY}${od2On() ? ` · 예비 키 ${od2Today()}` : ''}` : '',
     fit: box => barsFit(box), // 한 줄에 안 들어가는 색 막대는 작게
     // 🧭 지도 길찾기 화면 (map.js, 1206-210)
     rtCar: (a, b) => rtCar(a, b),
@@ -19049,9 +19076,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   async function ttGap(s, n0, n1) {
     const c0 = ttC(n0); if (/^부천/.test(c0) && /^광주/.test(ttC(n1)) && +s.y > 37 && +s.qy < 36) return TT_SV;
     const K = ttK(s), o = store.get('order.ttGap', {}, isObj)[K]; if (o && isArr(o.m) && Date.now() - o.at < (o.m.length ? 30 : o.x ? 1 : 7) * 86400000) return o;
-    const key = ordKey('odsay'), df = key === DEFAULT_ODSAY_KEY; if (!key || !c0 || df && odsayToday() >= ODSAY_DAY - 8) return null;
+    const key = ordKey('odsay'), df = key === DEFAULT_ODSAY_KEY; if (!key || !c0 || df && (od2On() || odsayToday() >= ODSAY_DAY - 8)) return null; /* (1210-581) 예비 키는 길 찾기에만 */
     { const nw = Date.now(); ttGapT = ttGapT.filter(x => nw - x < 600000); if (ttGapT.length >= 2) return null; ttGapT.push(nw); } /* (1210-574) */
-    const ask = async u => { if (df) odsayCount(); const { j } = await fetchJson(`https://api.odsay.com/v1/api/${u}&apiKey=${encodeURIComponent(key)}`, {}, 9000); return (j && j.result) || null; };
+    const ask = async u => { const { j } = await odFetch(`https://api.odsay.com/v1/api/${u}`, 9000); return (j && j.result) || null; };
     const nr = (v, y, x, m) => +v.y > 30 && +y > 30 && kmBetween(+v.y, +v.x, +y, +x) < m, r = { k: 'od', at: Date.now(), m: [] };
     try {
       let od = s.od; if (!od) for (const v of (await ask(`${s.t === 5 ? 'express' : 'intercity'}BusTerminals?lang=0&terminalName=${encodeURIComponent(c0)}`)) || []) { const z = nr(v, s.y, s.x, 1.5) && (v.destinationTerminals || []).find(q => nr(q, s.qy, s.qx, 2.5)); if (z) { od = [v.stationID, z.stationID]; break; } }
@@ -20620,8 +20647,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const M = store.get('sub.door', {}, v => v && typeof v === 'object'), T = ['왼쪽', '오른쪽', '양쪽'], day = Math.floor(Date.now() / 864e5);
     if (!(id in M) && id in BN_TS.door) return T[BN_TS.door[id]];
     if (id in M && (+M[id] >= 0 || day + +M[id] < 30)) return T[M[id]] || '';
-    if (odsayToday() >= ODSAY_DAY - 6) return ''; odsayCount();
-    const { j } = await fetchJson(`https://api.odsay.com/v1/api/subwayStationInfo?lang=0&stationID=${id}&apiKey=${encodeURIComponent(ordKey('odsay'))}`, {}, 12000), u = j && j.result && j.result.useInfo; if (!u) return '';
+    if (od2On() || odsayToday() >= ODSAY_DAY - 6) return '';
+    const { j } = await odFetch(`https://api.odsay.com/v1/api/subwayStationInfo?lang=0&stationID=${id}`, 12000), u = j && j.result && j.result.useInfo; if (!u) return '';
     const v = u.offDoor == null || u.offDoor === '' ? -day : +u.offDoor, M2 = store.get('sub.door', {}, v => v && typeof v === 'object'); M2[id] = v; store.set('sub.door', M2); return T[v] || '';
   }
   const bnMv = f => window.MapView ? f() : loadMapFiles().then(f, () => vcToast('지도를 불러오지 못했어요'));
@@ -22779,7 +22806,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-580'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-581'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
