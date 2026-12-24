@@ -9552,18 +9552,20 @@
       const r = (async () => {
         const m = stM(+o.lat, +o.lng, +d.lat, +d.lng); if (m < 150) return { steps: [], min: 0 }; if (m <= 800) { const w = nlWk(m); return { steps: [w], min: w.min }; }
         const L = await kpAsk(o, d).catch(() => []), q = L.slice().sort((x, y) => x.min + kpRides(x).length * 5 - y.min - kpRides(y).length * 5)[0]; if (!q) return null;
-        await Promise.race([kpFill([q]).catch(() => {}), kpWait(6000)]); return { steps: q.steps, min: q.min };
+        await Promise.race([kpFill([q]).catch(() => {}), kpWait(2500)]); return { steps: q.steps, min: q.min }; /* (1210-575) 6초 → 2.5초: 못 찾은 정류장은 붙인 뒤 뒤에서 */
       })(); M.set(k, r); return r;
     };
     const R = [], go = Promise.allSettled(F.map(async p => {
       const T = kpRides(p), f = T[0], l = T[T.length - 1]; if (!(+f.y > 30) || !(+l.qy > 30)) return;
       const [A, Z] = await Promise.all([leg(a, { lat: f.y, lng: f.x }), leg({ lat: l.qy, lng: l.qx }, b)]); if (A && Z) R.push([p, A, Z]);
     }));
-    await Promise.race([go, kpWait(9000)]);
+    await Promise.race([go, kpWait(10000)]); /* (1210-575) 폰은 카카오 · 정류장 요청을 4개씩만 보내서 검색 직후엔 줄을 섬 (2026-12-24 폰 부평 → 오송: 13장 가운데 2장만 붙음) */ const B = [];
     for (const [p, A, Z] of R.splice(0)) { // 기다린 뒤 한꺼번에 (늦게 온 것은 안 바꿈: 목록을 보여 준 뒤 카드가 바뀌지 않게)
       const cp = S => JSON.parse(JSON.stringify(S)), sA = cp(A.steps), sZ = cp(Z.steps);
       p.steps = [...sA, ...p.steps, ...sZ]; p.min += A.min + Z.min; p.walk = p.steps.reduce((x, s) => x + (s.t === 3 ? s.min || 0 : 0), 0); p.tr = Math.max(0, kpRides(p).length - 1); p.fl = 1; p.mo = '';
+      [...sA, ...sZ].forEach(s => { if (s.t === 2 && s.kp && !s.sid) { kpW.add(s); B.push(s); } else kpGo(s); });
     }
+    if (B.length) kpFill([{ kk: 2, steps: B }]).catch(() => {}); /* (1210-575) 붙인 버스의 정류장 찾기는 목록을 보여 준 뒤에도 (찾으면 도착정보) */
   }
   async function ordBusAsk(a, b) {
     if (busInGj({ y: +a.lat, x: +a.lng }) || busInGj({ y: +b.lat, x: +b.lng })) { gjLines().catch(() => {}); sfLoad().catch(() => {}); } /* (1210-479) 광주 버스 이름표 · 정류장 파일 미리 */
@@ -9574,12 +9576,13 @@
       const k = await Promise.race([K0, kpWait(4000)]);
       if (k && k.no) { const P = await kpWith(a, b, [], tmTrAsk(a, b).catch(() => [])).catch(() => null); const Q = P && P.filter(p => !p.steps.some(s => s.no1)), V = Q && Q.length ? Q : P; if (V && V.length) { if (V !== P && kpLt.has(P)) kpLt.set(V, kpLt.get(P)); await busIvFill(V); return { paths: V }; } }
     }
-    try { O = await odsayAsk(a, b); if (O && O.paths) { await farLegs(O.paths, a, b).catch(() => {}); for (const p of O.paths) p.steps.forEach(kpGo); } } catch (e) { oe = e; } /* (1210-574) 먼 길 앞뒤 구간 */
+    let FL = null; /* (1210-575) 먼 길 앞뒤 구간은 카카오 길 합치기와 같이 (전에는 다 끝날 때까지 카카오를 세워 둠) · 목록을 보여 주기 전에 기다림 */
+    try { O = await odsayAsk(a, b); if (O && O.paths) { for (const p of O.paths) p.steps.forEach(kpGo); FL = farLegs(O.paths, a, b).catch(() => {}); } } catch (e) { oe = e; } /* (1210-574) 먼 길 앞뒤 구간 */
     if (O && O.near) return O;
     const paths = (await kpWith(a, b, O ? O.paths : [], K, F).catch(() => null)) || (O && O.paths);
     if (paths && O && paths === O.paths) xwFix(paths, []); // (1210-520) 카카오 길이 안 왔어도 기억해 둔 환승 걷기를 씀
     if (!paths || !paths.length) throw oe || new Error('대중교통 경로가 없어요');
-    await busIvFill(paths);
+    await FL; await busIvFill(paths); /* 붙인 버스의 배차도 */
     return { paths, noOd: !O };
   }
   // ---------- (1210-508) 바로안내 중 더 빠른 길 ----------
@@ -22771,7 +22774,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-574'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-575'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
