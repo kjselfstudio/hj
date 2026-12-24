@@ -9087,7 +9087,40 @@
   }
 
   // ---------- 🚗 자동차 시간: 카카오모빌리티 길찾기 (지금 교통 기준) ----------
+  /* (1210-588) TAGO(국토교통부 1613000): 서버가 '가용한 세션이 존재하지 않습니다 (30/30)'(resultCode 99)로 10번에 1번꼴 거절함 (2026-12-24 폰: 하나씩 12번 중 1번 · 한꺼번에 16번 중 1번 = 서버 전체가 붐빔)
+     한꺼번에 많이 보내면 느려짐(중간 1.7초 → 3.5초, 최대 10초 · 천안아산 길 한 번에 동시 18개였음)
+     (1210-589) TAGO 부르는 곳을 한 곳(tgGet)으로:
+       같은 주소를 부르는 중이면 그 결과를 나눠 씀 · 받은 뒤 10초 동안도 (같은 정류장 도착을 카드마다 따로 부르던 것)
+       차례: 도착 > 정류장 번호 > 노선 배차 > 노선 정류장 목록 (배차 때문에 도착이 기다리지 않게) · 동시에 6개, 99가 나면 30초 동안 3개
+       99면 0.8~1.6초 사이 아무 때나 한 번 더 (함께 막힌 요청이 1초 뒤 한꺼번에 다시 몰리지 않게) · 기다리는 동안 자리는 내줌 · 10초 안에 99가 5번 넘으면 다시 묻지 않음
+       제한시간은 대기열에 들어간 때부터 (대기 8초 + 10초 + 재시도 10초로 20초를 넘기던 것)
+       돌려주는 at = 받은 시각 (도착 시각 = at + 남은 초) · 도착이 끝내 안 되면 3분 안에 받은 것을 at과 함께 (99를 '버스 없음'으로 보지 않게) */
+  const TG_P = u => /ArvlInfo|BusLcInfo/.test(u) ? 0 : /SttnInfo/.test(u) ? 1 : /getRouteInfoIem|getRouteNoList/.test(u) ? 2 : 3;
+  let tgN = 0, tgLow = 0; const tgQ = [[], [], [], []], tgFly = new Map(), tgOk = new Map(), tgHit = [];
+  const tg99 = j => !!(j && j.response && j.response.header && String(j.response.header.resultCode) === '99'), tg00 = j => !!(j && j.response && j.response.header && String(j.response.header.resultCode) === '00');
+  const tgNext = () => { while (tgN < (Date.now() < tgLow ? 3 : 6)) { const q = tgQ.find(q => q.length); if (!q) return; tgN++; q.shift()(); } };
+  const tgSlot = (p, end) => new Promise((ok, no) => { let tm = 0; const go = () => { clearTimeout(tm); ok(); }; tgQ[p].push(go); tm = setTimeout(() => { const i = tgQ[p].indexOf(go); if (i >= 0) { tgQ[p].splice(i, 1); no(new Error('응답이 없어요')); } }, Math.max(0, end - Date.now())); tgNext(); });
+  async function tgOne(url, opt, p, end, fix) { await tgSlot(p, end); try { const o = await fetchJson(url, { ...opt, tg: 1 }, Math.max(1500, end - Date.now()), fix); return { ...o, at: Date.now() }; } finally { tgN--; tgNext(); } }
+  async function tgGet(url, opt, ms, fix) {
+    const p = TG_P(url), end = Date.now() + ms; let o = null, e = null;
+    try { o = await tgOne(url, opt, p, end, fix); } catch (x) { e = x; }
+    if (o && tg99(o.j)) {
+      const now = Date.now(); tgLow = now + 30000; tgHit.push(now); while (tgHit.length && now - tgHit[0] > 10000) tgHit.shift();
+      const w = 800 + Math.random() * 800;
+      if (tgHit.length <= 5 && end - now > w + 1500) { await new Promise(ok => setTimeout(ok, w)); try { const o2 = await tgOne(url, opt, p, end, fix); o = o2; if (tg99(o2.j)) tgLow = Date.now() + 30000; } catch (x) { e = x; } }
+    }
+    if (o && tg00(o.j)) { if (p === 0) { tgOk.set(url, o); if (tgOk.size > 100) tgOk.delete(tgOk.keys().next().value); } return o; }
+    const old = p === 0 && tgOk.get(url); if (old && Date.now() - old.at < 180000) return { ...old, old: 1 };
+    if (o) return o; throw e || new Error('TAGO 오류');
+  }
   async function fetchJson(url, opt = {}, ms = 15000, fix = null) { // fix: 글을 JSON으로 읽기 전에 고치는 함수
+    if (!opt.tg && /^https:\/\/apis\.data\.go\.kr\/1613000\//.test(String(url))) {
+      const u = String(url), c = tgFly.get(u); if (c && (c.p || Date.now() - c.t < 10000)) return c.v;
+      const v = tgGet(u, opt, ms, fix), x = { v, p: 1, t: 0 }; tgFly.set(u, x); if (tgFly.size > 200) tgFly.delete(tgFly.keys().next().value);
+      v.then(o => { x.p = 0; x.t = Date.now(); if (!tg00(o.j)) tgFly.delete(u); }, () => tgFly.delete(u));
+      return v;
+    }
+    if (opt.tg) { opt = { ...opt }; delete opt.tg; }
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
     try {
       const r = await fetch(url, { ...opt, signal: ac.signal });
@@ -18362,6 +18395,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (/^[13]6\d{7}$/.test(s.sid || '')) return { c: 23, n: 'ICB3' + s.sid.slice(1) };
     // (1210-552) 카카오 길은 인천 정류장을 TAGO 번호(ICB3…)로 받음 → 그대로 인천 버스정보로. 전에는 TAGO에 근처 정류장을 다시 묻다가 못 찾으면 '정류장 없음' (2026-12-22 폰 수원역 → 인천터미널 남동인더스파크역 165000073 103 · 35)
     if (/^ICB36\d{7}$/.test(s.sid || '')) return { c: 23, n: s.sid };
+    /* (1210-588) ODsay · 카카오 길이 준 TAGO 정류장 번호(ASB… 아산 · CAB… 천안 · CJB… 청주 · SJB… 세종 · NJB… 나주)는 정류장 파일에 있으면 그대로 (TAGO 근처 정류장 찾기가 길 한 번에 29번 = TAGO 호출의 45%였음)
+       같은 자리(60m) · 같은 이름의 다른 도시 정류장이 있어도 탈 버스 노선 번호가 같은 도시(NJB9917 · NJB2169)면 그대로, 아니면 전처럼 TAGO에서 탈 버스가 지나는 쪽을 고름 (1210-562) */
+    if (/^[A-Z]{3}\d+$/.test(s.sid || '') && sfM) try { const F = sfNear(+s.y, +s.x)[2], me = F.find(o => o.ids[0].n === s.sid); if (me && ((s.bl || []).some(l => String(l.id || '').slice(0, 3) === s.sid.slice(0, 3)) || !F.some(o => o !== me && +o.ids[0].c !== +me.ids[0].c && stM(me.lat, me.lng, o.lat, o.lng) < 60 && (taNm(o.name) === taNm(me.name) || (o.no && o.no === me.no))))) return { c: +me.ids[0].c, n: s.sid }; } catch {}
     const k = `2|${s.sid}|${s.ars}|${s.x},${s.y}`, m = store.get('ta.node', {}, v => v && typeof v === 'object'); // (1210-562) '2|' = 겹친 정류장을 다시 고르게 (전에 노선 없는 세종 복사본을 기억한 것)
     if (m[k] && m[k].c && m[k].n) return m[k];
     if (+s.y > 37.25 && +s.y < 37.8 && +s.x > 126.3 && +s.x < 126.8) try { // 인천 안: 경기 버스정보 근처 정류장에서 정류장 번호(없으면 이름 · 60m 안)로
@@ -18433,8 +18469,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const now = Date.now(), out = [];
     await Promise.all([...new Set(P.map(p => p.c + '|' + p.n))].map(async cn => {
       const [c, n] = cn.split('|'), Q = P.filter(p => p.c + '|' + p.n === cn);
-      const { j } = await fetchJson(`${TA_TAGO}ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList?serviceKey=${encodeURIComponent(taKey())}&cityCode=${c}&nodeId=${encodeURIComponent(n)}&numOfRows=100&pageNo=1&_type=json`, {}, 12000);
-      for (const x of taItems(j)) { const p = Q.find(p => String(x.routeid) === p.rid) || Q.find(p => taNo(x.routeno) === taNo(p.no)); if (p) out.push({ t: now + (+x.arrtime || 0) * 1000, k: 'real', no: p.no, rid: String(x.routeid || p.rid), left: +x.arrprevstationcnt || null, c: +c }); }
+      const { j, at } = await fetchJson(`${TA_TAGO}ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList?serviceKey=${encodeURIComponent(taKey())}&cityCode=${c}&nodeId=${encodeURIComponent(n)}&numOfRows=100&pageNo=1&_type=json`, {}, 12000);
+      if (!tg00(j)) throw new Error('TAGO 오류'); /* (1210-589) 99를 '버스 없음'으로 보지 않게 */
+      for (const x of taItems(j)) { const p = Q.find(p => String(x.routeid) === p.rid) || Q.find(p => taNo(x.routeno) === taNo(p.no)); if (p) out.push({ t: (at || now) + (+x.arrtime || 0) * 1000, k: 'real', no: p.no, rid: String(x.routeid || p.rid), left: +x.arrprevstationcnt || null, c: +c }); }
     }));
     return out;
   }
@@ -18547,8 +18584,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   }
   async function gunArr(s, c) {
     const n = await gunNode(s, c); if (!n) return [];
-    const { j } = await fetchJson(`${TA_TAGO}ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList?serviceKey=${encodeURIComponent(taKey())}&cityCode=${c}&nodeId=${encodeURIComponent(n)}&numOfRows=100&pageNo=1&_type=json`, {}, 12000);
-    const nos = new Set([...(s.bl || []).map(l => taNo(l.no)), ...s.lanes.map(taNo)]), now = Date.now();
+    const { j, at } = await fetchJson(`${TA_TAGO}ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList?serviceKey=${encodeURIComponent(taKey())}&cityCode=${c}&nodeId=${encodeURIComponent(n)}&numOfRows=100&pageNo=1&_type=json`, {}, 12000);
+    if (!tg00(j)) throw new Error('TAGO 오류'); /* (1210-589) 99를 '버스 없음'으로 보지 않게 */
+    const nos = new Set([...(s.bl || []).map(l => taNo(l.no)), ...s.lanes.map(taNo)]), now = at || Date.now();
     return taItems(j).filter(x => nos.has(taNo(x.routeno))).map(x => ({ t: now + (+x.arrtime || 0) * 1000, k: 'real', no: String(x.routeno), rid: String(x.routeid || ''), left: +x.arrprevstationcnt || null, c }));
   }
   async function gunRid(c, no) { // 오는 버스가 없을 때 노선 ID (번호로 · 14일 기억)
@@ -18738,10 +18776,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (/^GGB\d/.test(nd.n)) { try { return await taGGBusGet(s, nd.n.slice(3)); } catch {} }
     if (+nd.c === 24 && gjId(nd.n)) { try { return await taGJBusGet(s, gjId(nd.n)); } catch {} }
     if (+nd.c === 23 && icId(nd.n)) { try { return await taICBusGet(s, icId(nd.n)); } catch { try { await kpWait(1500); return await taICBusGet(s, icId(nd.n)); } catch {} } } // (1210-551) 못 받으면 한 번 더
-    const { j } = await fetchJson(`${TA_TAGO}ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList?serviceKey=${encodeURIComponent(taKey())}&cityCode=${nd.c}&nodeId=${encodeURIComponent(nd.n)}&numOfRows=100&pageNo=1&_type=json`, {}, 12000);
+    const { j, at } = await fetchJson(`${TA_TAGO}ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList?serviceKey=${encodeURIComponent(taKey())}&cityCode=${nd.c}&nodeId=${encodeURIComponent(nd.n)}&numOfRows=100&pageNo=1&_type=json`, {}, 12000);
     if (!(j && j.response && j.response.header && j.response.header.resultCode === '00')) throw new Error('TAGO 오류');
     const nos = new Set([...(s.bl || []).map(l => taNo(l.no)), ...s.lanes.map(taNo)]), ids = new Set((s.bl || []).map(l => l.id).filter(Boolean));
-    const now = Date.now();
+    const now = at || Date.now(); /* (1210-589) 받은 시각 기준 (응답이 5~10초 늦으면 도착이 그만큼 이르게 보였음) */
     const arr = taItems(j).filter(x => ids.has(String(x.routeid)) || nos.has(taNo(x.routeno)))
       .map(x => ({ t: now + (+x.arrtime || 0) * 1000, k: 'real', no: String(x.routeno), rid: String(x.routeid || ''), left: +x.arrprevstationcnt || null }));
     // 밤늦게 · 새벽에 탈 버스가 하나도 안 오면 운행이 끝난 것으로
@@ -19988,11 +20026,11 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   async function stTago(lat, lng) {
     const url = `${TA_TAGO}BusSttnInfoInqireService/getCrdntPrxmtSttnList?serviceKey=${encodeURIComponent(taKey())}&gpsLati=${lat.toFixed(6)}&gpsLong=${lng.toFixed(6)}&numOfRows=60&pageNo=1&_type=json`;
     let err = null;
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < 2; k++) {
       if (k) await new Promise(r => setTimeout(r, 600));
       try {
         const { j } = await fetchJson(url, {}, 9000), hd = j && j.response && j.response.header;
-        if (!hd || hd.resultCode !== '00') { err = new Error('tago ' + (hd ? hd.resultCode : 'bad')); continue; }
+        if (!hd || hd.resultCode !== '00') { err = new Error('tago ' + (hd ? hd.resultCode : 'bad')); if (hd) break; continue; } /* (1210-589) 99 재시도는 tgGet 한 곳에서만 (여기서 또 3번 하면 최대 6번이었음) */
         const it = taItems(j);
         if (!it.length && k === 0) { err = null; continue; }
         return it.map(x => ({ name: String(x.nodenm || ''), lat: +x.gpslati, lng: +x.gpslong, no: String(x.nodeno || ''), ids: [{ src: 'tago', c: +x.citycode, n: String(x.nodeid || '') }] }));
@@ -20022,7 +20060,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // ---------- (1210-477) 서울 · 경기 · 인천 정류장 파일 stops.txt (국토교통부 '전국 버스정류장 위치정보' 2026-11-09 · 57,781곳): 카카오 길의 정류장 번호를 인터넷에 묻지 않고 바로 찾음 ----------
   //   한 줄 = 0.01도 칸 '위도칸,경도칸|s|g(서울|경기) + 위도 끝 3자리 + 경도 끝 3자리 + 정류장 ID;짧은 번호;이름|…'. 파일에 없거나 못 받으면 전처럼 물음 · 앱을 열고 5초 뒤 미리 받음
   let sfM = null, sfP = null, sfNo = 0;
-  const sfLoad = () => sfP || (sfP = (Date.now() < sfNo ? Promise.reject(new Error('stops')) : fetch('stops.txt?v=584').then(r => { if (!r.ok) throw new Error('stops'); return r.text(); })).then(t => { const M = new Map(); for (const l of t.split('\n')) { const i = l.indexOf('|'); if (i > 0) M.set(l.slice(0, i), l.slice(i + 1)); } if (M.size < 3000) throw new Error('stops'); return (sfM = M); }).catch(e => { sfP = null; if (Date.now() >= sfNo) sfNo = Date.now() + 60000; throw e; }));
+  const sfLoad = () => sfP || (sfP = (Date.now() < sfNo ? Promise.reject(new Error('stops')) : fetch('stops.txt?v=588').then(r => { if (!r.ok) throw new Error('stops'); return r.text(); })).then(t => { const M = new Map(); for (const l of t.split('\n')) { const i = l.indexOf('|'); if (i > 0) M.set(l.slice(0, i), l.slice(i + 1)); } if (M.size < 3000) throw new Error('stops'); return (sfM = M); }).catch(e => { sfP = null; if (Date.now() >= sfNo) sfNo = Date.now() + 60000; throw e; }));
   const sfOk = async () => sfM || (await Promise.race([sfLoad().catch(() => null), kpWait(1500)])) || null;
   function sfNear(lat, lng) { // 700m 안 → [서울, 경기, 광주] (stSeoul · stGG · stTago와 같은 모양) · (1210-479) k = 광주(광주 BIS 정류장 4,405곳)
     const S = [], G = [], K = [], y0 = Math.round(lat * 1e5), x0 = Math.round(lng * 1e5), cy = Math.floor(y0 / 1000), cx = Math.floor(x0 / 1000);
@@ -20100,9 +20138,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
         if (+id.c === 24 && gjId(id.n)) { // 광주: 광주 BIS (다음·다다음 차까지). 안 되면 TAGO로
           try { for (const g of await gjArr(gjId(id.n))) put('j' + g.lid, { no: g.no, rid: g.lid, src: 'gj', tp: g.tp, dest: g.dest }).arr.push(...g.arr); return; } catch {}
         }
-        const { j } = await fetchJson(`${TA_TAGO}ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList?serviceKey=${encodeURIComponent(taKey())}&cityCode=${id.c}&nodeId=${encodeURIComponent(id.n)}&numOfRows=100&pageNo=1&_type=json`, {}, 12000);
+        const { j, at } = await fetchJson(`${TA_TAGO}ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList?serviceKey=${encodeURIComponent(taKey())}&cityCode=${id.c}&nodeId=${encodeURIComponent(id.n)}&numOfRows=100&pageNo=1&_type=json`, {}, 12000);
         if (!(j && j.response && j.response.header && j.response.header.resultCode === '00')) throw new Error(ST_AFAIL);
-        for (const x of taItems(j)) put('t' + x.routeid, { no: String(x.routeno || ''), rid: String(x.routeid || ''), src: 'tago', c: id.c, tp: String(x.routetp || '') }).arr.push({ t: now + (+x.arrtime || 0) * 1000, k: 'real', left: +x.arrprevstationcnt || null });
+        for (const x of taItems(j)) put('t' + x.routeid, { no: String(x.routeno || ''), rid: String(x.routeid || ''), src: 'tago', c: id.c, tp: String(x.routetp || '') }).arr.push({ t: (at || now) + (+x.arrtime || 0) * 1000, k: 'real', left: +x.arrprevstationcnt || null }); /* (1210-589) 받은 시각 기준 */
       }
     };
     const res = await Promise.allSettled(stop.ids.map(one));
@@ -20199,9 +20237,11 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       stStops.set(k, L); return L;
     }
     const rid = rt.rid, c = rt.c;
+    { const M = store.get('st.rs', {}, isObj), o = M[k]; if (o && isArr(o.L) && o.L.length && Date.now() - o.t < 14 * 864e5) { const L = o.L.map(q => ({ n: q[0], id: q[1], ars: q[2], y: q[3], x: q[4] })); stStops.set(k, L); return L; } } /* (1210-589) TAGO 노선 정류장 목록은 14일 저장 (전에는 앱을 끄면 다시 받았음) · 60노선까지 */
     const { j } = await fetchJson(`${TA_TAGO}BusRouteInfoInqireService/getRouteAcctoThrghSttnList?serviceKey=${encodeURIComponent(taKey())}&cityCode=${c}&routeId=${encodeURIComponent(rid)}&numOfRows=400&pageNo=1&_type=json`, {}, 15000);
     const L = taItems(j).sort((x, y) => +x.nodeord - +y.nodeord).map(y => ({ n: String(y.nodenm || ''), id: String(y.nodeid || ''), ars: String(y.nodeno || ''), y: +y.gpslati || 0, x: +y.gpslong || 0 })); // (1210-561) 자리도 (다른 도 버스 방향 고르기)
     stStops.set(k, L);
+    if (L.length) { const M = store.get('st.rs', {}, isObj), ks = Object.keys(M); if (ks.length >= 60) delete M[ks[0]]; M[k] = { t: Date.now(), L: L.map(y => [y.n, y.id, y.ars, y.y, y.x]) }; store.set('st.rs', M); }
     return L;
   }
   // 🚌 노선 버스 위치 (1206-119) → [{ i: 정류장 목록 칸, at: 그 정류장에 있음(아니면 막 지남), no: 차 번호, cg: 혼잡 }]
@@ -22827,7 +22867,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-587'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-589'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
