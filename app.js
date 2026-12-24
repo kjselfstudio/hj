@@ -5148,7 +5148,7 @@
   const trk = { pts: [], watch: null, denied: false, dir: null, road: '', at: 0, seg: null, mv: 0, vec: null, vecAt: 0 };
   const TRK_KEEP = 600000;
   function trkStart() {
-    if (!navigator.geolocation || trk.watch != null || trk.denied || document.hidden || state.mode === 'bb') return; // 블박 중엔 쉼 (블박이 따로 GPS를 씀)
+    if (!navigator.geolocation || trk.watch != null || trk.denied || document.hidden || state.mode === 'bb' || state.mode === 'etc') return; /* 블박 중엔 쉼 (블박이 따로 GPS를 씀) · (1210-594) 편의(메모 · 계산기 등)에서도 쉼 */
     trk.watch = navigator.geolocation.watchPosition(p => trkPush(p.coords), e => {
       // 권한을 거절하면 그만 받음 (📍 내 주변 버튼에서 다시 허용하면 다시 시작)
       if (e.code === 1) { trk.denied = true; trkStop(); }
@@ -6676,15 +6676,17 @@
   // 파일 쓰기: 작업 스레드(worker)에서 바로 쓰기 → 쓰는 즉시 파일에 들어가서 앱이 갑자기 꺼져도 그때까지 영상이 남음
   // (못 쓰는 브라우저면 보통 쓰기: 파일을 닫을 때 한꺼번에 저장됨)
   let bbWkUrl = null;
-  const BB_WK = `let h=null,at=0;onmessage=async e=>{const m=e.data;try{if(m.op==='open'){const r=await navigator.storage.getDirectory();const d=await r.getDirectoryHandle('bb',{create:true});const f=await d.getFileHandle(m.name,{create:true});h=await f.createSyncAccessHandle();at=h.getSize();}else if(m.op==='write'){at+=h.write(new Uint8Array(m.buf),{at});h.flush();}else if(m.op==='close'){if(h){h.flush();h.close();h=null;}}postMessage({id:m.id});}catch(err){postMessage({id:m.id,err:String(err&&err.message||err)});}};`;
+  const BB_WK = `let h=null,at=0;onmessage=async e=>{const m=e.data;try{if(m.op==='open'){const r=await navigator.storage.getDirectory();const d=await r.getDirectoryHandle('bb',{create:true});const f=await d.getFileHandle(m.name,{create:true});h=await f.createSyncAccessHandle();at=h.getSize();}else if(m.op==='write'){const u=new Uint8Array(m.buf),n=h.write(u,{at});at+=n;h.flush();if(n!==u.byteLength)throw new Error('일부만 저장됨 '+n+'/'+u.byteLength);}else if(m.op==='close'){if(h){h.flush();h.close();h=null;}}postMessage({id:m.id});}catch(err){postMessage({id:m.id,err:String(err&&err.message||err)});}};`;
   async function bbWriter(name) {
     let w = null;
     try {
       if (!bbWkUrl) bbWkUrl = URL.createObjectURL(new Blob([BB_WK], { type: 'text/javascript' }));
       w = new Worker(bbWkUrl);
-      let id = 0; const wait = new Map();
+      let id = 0, dead = null; const wait = new Map();
       w.onmessage = e => { const p = wait.get(e.data.id); if (!p) return; wait.delete(e.data.id); if (e.data.err) p[1](new Error(e.data.err)); else p[0](); };
-      const call = (m, tr) => new Promise((ok, no) => { m.id = ++id; wait.set(m.id, [ok, no]); w.postMessage(m, tr || []); });
+      /* (1210-594) 작업 스레드가 오류로 멈추면 기다리던 쓰기를 모두 실패로 (전에는 끝없이 기다려 녹화 끄기도 멈췄음) */
+      w.onerror = w.onmessageerror = e => { dead = new Error('저장 작업이 멈췄어요' + (e && e.message ? ' (' + e.message + ')' : '')); for (const p of wait.values()) p[1](dead); wait.clear(); };
+      const call = (m, tr) => new Promise((ok, no) => { if (dead) return no(dead); m.id = ++id; wait.set(m.id, [ok, no]); w.postMessage(m, tr || []); });
       await call({ op: 'open', name });
       const wk = w;
       return { write: async blob => { const buf = await blob.arrayBuffer(); await call({ op: 'write', buf }, [buf]); }, close: async () => { try { await call({ op: 'close' }); } finally { wk.terminate(); } } };
@@ -6796,14 +6798,19 @@
   }
   const bbMicApply = () => { if (bb.stream) bb.stream.getAudioTracks().forEach(t => { t.enabled = bb.mic; }); };
   // 10분짜리 파일 하나 시작
+  /* (1210-594) gen: 녹화를 끌 때마다 1 늘림 → 새 파일을 여는 사이에 끄면 연 파일을 닫고 지움 (전에는 10분 교체 중에 끄면 새 녹화가 다시 시작됐음) · 돌려주는 값 null = 그사이 꺼짐 */
   async function bbSegStart() {
+    const gen = bb.gen || 0;
     const s = bb.stream; if (!s) throw new Error('카메라가 꺼져 있어요');
     const m = bbMime(s); if (!m) throw new Error('이 브라우저는 영상 녹화를 지원하지 않아요.');
     bb.ext = m.ext;
-    const name = `bb-${bbStamp(new Date())}.${m.ext}`;
+    let name = `bb-${bbStamp(new Date())}.${m.ext}`;
+    /* (1210-594) 같은 초에 끄고 다시 켜면 같은 이름 파일에 이어 써서 영상이 깨짐 → 이름이 있으면 1초씩 뒤로 */
+    try { const d = await bbDir(); for (let i = 1; i < 10 && (bb.active.has(name) || await d.getFileHandle(name).then(() => true, () => false)); i++) name = `bb-${bbStamp(new Date(Date.now() + i * 1000))}.${m.ext}`; } catch {}
     bb.active.add(name);
     let out;
     try { out = await bbWriter(name); } catch (e) { bb.active.delete(name); throw e; }
+    if (gen !== (bb.gen || 0)) { bb.active.delete(name); out.close().catch(() => {}).then(async () => { try { await (await bbDir()).removeEntry(name); } catch {} }); return null; }
     // 글자 넣기를 켰으면 글자를 새긴 그림판을 녹화 (못 하면 카메라 그대로)
     let ov = null, rec;
     try {
@@ -6811,10 +6818,12 @@
       // 1080p 약 3Mbps (10분 약 230MB) / 720p 약 1.3Mbps (10분 약 100MB) + 소리 64kbps
       rec = new MediaRecorder(ov ? ov.stream : s, { mimeType: m.type, videoBitsPerSecond: bbRes() === 1080 ? 3000000 : 1300000, audioBitsPerSecond: 64000 });
     } catch (e) { if (ov) ov.stop(); bb.active.delete(name); out.close().catch(() => {}); throw e; }
-    const seg = { name, rec, ov: !!ov, q: Promise.resolve(), t0: Date.now() };
+    const seg = { name, rec, ov: !!ov, q: Promise.resolve(), t0: Date.now(), n: 0 };
     // 한 번이라도 못 쓰면 그 파일은 더 쓰지 않고 bbSaveFail이 처리 (중간이 빠진 mp4는 그 뒤로 재생이 안 됨)
-    rec.ondataavailable = e => { if (e.data && e.data.size) seg.q = seg.q.then(() => { if (!seg.err) return out.write(e.data); }).catch(err => { if (seg.err) return; seg.err = err; bbSaveFail(seg, err); }); };
-    seg.done = new Promise(res => { rec.onstop = () => { if (ov) ov.stop(); seg.q = seg.q.then(() => out.close()).catch(() => {}).then(() => { bb.active.delete(name); res(); }); }; });
+    /* (1210-594) 저장이 60조각(약 1분) 넘게 밀리면 저장 실패로 보고 새 파일로 (전에는 끝없이 쌓여 메모리가 늘었음) */
+    rec.ondataavailable = e => { if (!e.data || !e.data.size || seg.err) return; if (++seg.n > 60) { seg.err = new Error('저장이 밀려 있어요 (저장공간이 느려요)'); bbSaveFail(seg, seg.err); return; } seg.q = seg.q.then(() => { if (!seg.err) return out.write(e.data); }).then(() => { seg.n--; }, err => { seg.n--; if (seg.err) return; seg.err = err; bbSaveFail(seg, err); }); };
+    /* (1210-594) 파일을 닫다가 안 되면 알림 (전에는 그냥 넘어가 저장 실패를 몰랐음) */
+    seg.done = new Promise(res => { rec.onstop = () => { if (ov) ov.stop(); seg.q = seg.q.then(() => out.close()).catch(err => { if (seg.err) return; bbMsg('⚠ 영상 파일을 마무리하지 못했어요 (끝부분이 빠졌을 수 있어요)\n' + bbErrText(err), 8000); try { frzLog('블박 파일 닫기 실패 ' + name + ' · ' + bbErrText(err)); } catch {} }).then(() => { bb.active.delete(name); res(); }); }; });
     rec.start(1000); // 받는 대로 파일에 씀 (webm은 1초마다, mp4는 브라우저가 약 5초마다 내줌 → 앱이 갑자기 꺼져도 마지막 몇 초만 잃음)
     bb.seg = seg;
     // 미리보기 사진: 녹화 3초 뒤 화면 한 장을 작게 저장 (글자 새긴 그림판이 있으면 그것, 없으면 카메라 화면)
@@ -6826,7 +6835,7 @@
   // 10분마다: 새 파일을 먼저 시작하고 나서 이전 파일을 닫음 (끊기는 틈 없이)
   async function bbRotate() {
     const old = bb.seg; if (!old) return;
-    try { await bbSegStart(); }
+    try { if (!(await bbSegStart())) return; }
     catch (e) { bbMsg('⚠ 새 파일을 만들지 못했어요. 10초 뒤 다시 해요.\n' + bbErrText(e), 8000); bb.timer = setTimeout(bbRotate, 10000); return; }
     if (old.rec.state !== 'inactive') old.rec.stop();
     old.done.then(() => bbPrune());
@@ -6836,7 +6845,7 @@
     bb.busy = true; bbPaint();
     try {
       if (!(await bbCam())) return;
-      await bbSegStart();
+      if (!(await bbSegStart())) return;
       bb.want = true; bb.t0 = Date.now(); bb.touch = Date.now(); bb.saveErr = false;
       clearInterval(bb.tick); bb.tick = setInterval(bbPaint, 1000);
       bbMsg('');
@@ -6860,7 +6869,7 @@
       bbMsg('⚠ 영상을 저장하지 못했어요\n' + why + '\n오래된 영상을 지우고 새 파일로 다시 녹화해요…');
       await seg.done; await bbPrune(); await bbPrune(4); // 평소(10분 영상 2개)보다 넉넉히 4개만큼 빈자리
       if (!bbLive() || !bb.want || bb.seg || document.hidden) return; // 그사이 나갔거나 앱을 내림 (돌아오면 bbOpen이 다시 녹화)
-      await bbSegStart();
+      if (!(await bbSegStart())) return;
       bb.saveErr = false;
       bbMsg('✓ 새 파일로 다시 녹화하고 있어요', 6000);
       bbSay('다시 녹화합니다');
@@ -6889,6 +6898,7 @@
   // keepWant: 앱을 내려서 잠깐 멈추는 것 (돌아오면 다시 녹화)
   async function bbRecStop(keepWant) {
     clearTimeout(bb.timer); bb.timer = null; clearInterval(bb.tick); bb.tick = null;
+    bb.gen = (bb.gen || 0) + 1; /* (1210-594) 여는 중인 새 파일은 버리게 */
     if (!keepWant) bb.want = false;
     const seg = bb.seg; bb.seg = null;
     bbPaint();
@@ -9094,12 +9104,22 @@
        차례: 도착 > 정류장 번호 > 노선 배차 > 노선 정류장 목록 (배차 때문에 도착이 기다리지 않게) · 동시에 6개, 99가 나면 30초 동안 3개
        99면 0.8~1.6초 사이 아무 때나 한 번 더 (함께 막힌 요청이 1초 뒤 한꺼번에 다시 몰리지 않게) · 기다리는 동안 자리는 내줌 · 10초 안에 99가 5번 넘으면 다시 묻지 않음
        제한시간은 대기열에 들어간 때부터 (대기 8초 + 10초 + 재시도 10초로 20초를 넘기던 것)
-       돌려주는 at = 받은 시각 (도착 시각 = at + 남은 초) · 도착이 끝내 안 되면 3분 안에 받은 것을 at과 함께 (99를 '버스 없음'으로 보지 않게) */
+       돌려주는 at = 받은 시각 (도착 시각 = at + 남은 초) · 도착이 끝내 안 되면 60초 안에 받은 것을 at · old와 함께 (99를 '버스 없음'으로 보지 않게 · 590부터 60초, 그 전엔 3분) */
   const TG_P = u => /ArvlInfo|BusLcInfo/.test(u) ? 0 : /SttnInfo/.test(u) ? 1 : /getRouteInfoIem|getRouteNoList/.test(u) ? 2 : 3;
   let tgN = 0, tgLow = 0; const tgQ = [[], [], [], []], tgFly = new Map(), tgOk = new Map(), tgHit = [];
   const tg99 = j => !!(j && j.response && j.response.header && String(j.response.header.resultCode) === '99'), tg00 = j => !!(j && j.response && j.response.header && String(j.response.header.resultCode) === '00');
   /* (1210-590) 동시 개수를 단계로: 평소 6 · 99가 나면 30초 동안 3 · 10초 안에 99 3번이면 2 · 6번이면 1 */
   const tgCap = () => { const now = Date.now(); while (tgHit.length && now - tgHit[0] > 10000) tgHit.shift(); return tgHit.length >= 6 ? 1 : tgHit.length >= 3 ? 2 : now < tgLow ? 3 : 6; };
+  const tgWait = (v, ms) => new Promise((ok, no) => { const tm = setTimeout(() => no(new Error('응답이 없어요')), Math.max(0, ms)); v.then(o => { clearTimeout(tm); ok(o); }, e => { clearTimeout(tm); no(e); }); });
+  /* (1210-592) 앱이 켜진 동안 쌓이던 기억(다른 도시 정류장 경유 노선 · 노선 정류장 목록)에 기한과 개수: ms가 지나면 다시 받고, n개를 넘으면 오래된 것부터 지움 */
+  class TtlMap extends Map {
+    constructor(ms, n) { super(); this.ms = ms; this.n = n; this.T = new Map(); }
+    set(k, v) { super.delete(k); super.set(k, v); this.T.set(k, Date.now()); while (super.size > this.n) this.delete(super.keys().next().value); return this; }
+    has(k) { if (!super.has(k)) return false; if (Date.now() - (this.T.get(k) || 0) > this.ms) { this.delete(k); return false; } return true; }
+    get(k) { return this.has(k) ? super.get(k) : undefined; }
+    delete(k) { this.T.delete(k); return super.delete(k); }
+    clear() { this.T.clear(); super.clear(); }
+  }
   const tgNext = () => { while (tgN < tgCap()) { const q = tgQ.find(q => q.length); if (!q) return; tgN++; q.shift()(); } };
   const tgSlot = (p, end) => new Promise((ok, no) => { let tm = 0; const go = () => { clearTimeout(tm); ok(); }; tgQ[p].push(go); tm = setTimeout(() => { const i = tgQ[p].indexOf(go); if (i >= 0) { tgQ[p].splice(i, 1); no(new Error('응답이 없어요')); } }, Math.max(0, end - Date.now())); tgNext(); });
   /* (1210-590) 99를 먼저 보고 동시 개수를 줄인 다음 자리를 내줌 (전에는 자리를 먼저 내줘서 99 뒤에도 기다리던 요청이 더 나갔음) · 남은 시간이 0.8초가 안 되면 시작 안 함 (전에는 최소 1.5초를 더 줘서 제한시간을 넘겼음) */
@@ -9125,7 +9145,7 @@
   }
   async function fetchJson(url, opt = {}, ms = 15000, fix = null) { // fix: 글을 JSON으로 읽기 전에 고치는 함수
     if (!opt.tg && /^https:\/\/apis\.data\.go\.kr\/1613000\//.test(String(url))) {
-      const u = String(url), c = tgFly.get(u); if (!opt.nc && c && (c.p || Date.now() - c.t < 10000)) return c.v; /* (1210-590) nc: 나눠 쓰기 건너뛰고 서버에 다시 */
+      const u = String(url), c = tgFly.get(u); if (!opt.nc && c && (c.p || Date.now() - c.t < 10000)) return c.p ? tgWait(c.v, ms) : c.v; /* (1210-590) nc: 나눠 쓰기 건너뛰고 서버에 다시 · (1210-592) 가고 있는 요청을 나눠 쓸 때도 자기 제한시간까지만 기다림 */
       const v = tgGet(u, opt, ms, fix), x = { v, p: 1, t: 0 }; tgFly.set(u, x); if (tgFly.size > 200) tgFly.delete(tgFly.keys().next().value);
       /* (1210-591) 지울 땐 지금 등록된 것이 자기일 때만 (nc로 새로 넣은 요청을 옛 요청이 지우던 것) · 이전 정보(old)는 나눠 쓰기에 남기지 않음 (60초가 69초까지 늘던 것) */
       v.then(o => { x.p = 0; x.t = Date.now(); if (tgFly.get(u) === x && (!tg00(o.j) || o.old)) tgFly.delete(u); }, () => { if (tgFly.get(u) === x) tgFly.delete(u); });
@@ -14195,9 +14215,11 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   //   돌려주는 값: 1초에 그릴 횟수
   function hjFpsCap(now) {
     const m = hj.fps;
-    if (m === 'max') return 0;
-    let cap = m === '30' ? 30 : m === '20' ? 20 : 0;
-    if (!cap) { const th = window.__hjApp && typeof window.__hjApp.therm === 'number' ? window.__hjApp.therm : 0; cap = th >= 3 ? 20 : th >= 2 ? 30 : 60; } // (1210-385) 자동은 1초 60번쯤까지
+    /* (1210-594) 발열은 모든 설정에: 따뜻하면 30번 · 뜨거우면 20번까지 (전에는 자동일 때만 · 제한 없음은 서 있을 때 10번도 그대로 안 함) */
+    const th = window.__hjApp && typeof window.__hjApp.therm === 'number' ? window.__hjApp.therm : 0, hot = th >= 3 ? 20 : th >= 2 ? 30 : 0;
+    if (m === 'max') return hot;
+    let cap = m === '30' ? 30 : m === '20' ? 20 : 60; /* (1210-385) 자동은 1초 60번쯤까지 */
+    if (hot) cap = Math.min(cap, hot);
     let v = null; try { v = hjNowV(); } catch {}
     const slow = hj.still || (v != null && v < 1);
     if (!slow || hj.zoA || hj.zg && hj.zgW != null && Math.abs(hj.zg.x - hj.zgW) > 0.01) hj.fStop = 0; /* (1210-385) 서면서 배율이 천천히 바뀌는 동안도 */ else if (!hj.fStop) hj.fStop = now; // ＋/－로 배율을 바꾸는 0.3초는 서 있어도 다 그림
@@ -18249,7 +18271,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const BR_MAX = 5, brOp = new WeakSet();
   const brOn = s => s.t === 2 && taOk(s) && s.lanes.length > 1;
   function busGrp(s) { // 탈 버스마다 { no, A: [그 버스의 오는 차들] } (1210-472 바로안내도 같이 씀)
-    const rec = ta.arr.get(taSK(s)), ok = rec && !rec.err && !taEnd(rec), L = ok ? taList(rec).filter(a => a.k !== 'tt') : [], id = v => String(v || '').replace(/^\D+/, '');
+    const rec = ta.arr.get(taSK(s)), ok = rec && !rec.err && !taEnd(rec), L = ok ? taList(rec).filter(a => a.k !== 'tt' && a.t > Date.now() - 20000) : [] /* (1210-594) 지난 차는 20초까지 (정류장 화면 · 버스 안내와 같게) */, id = v => String(v || '').replace(/^\D+/, '');
     const R = s.lanes.filter((n, q) => s.lanes.indexOf(n) === q).map(no => ({ no, A: [] }));
     const of = a => R.find(r => taNo(r.no) === taNo(a.no)) || (a.rid && R.find(r => (s.bl || []).some(l => l.no === r.no && id(l.id) && id(l.id) === id(a.rid)))) || R.find(r => gjNo(r.no) === gjNo(a.no));
     for (const a of L) { const r = of(a); if (r) r.A.push(a); }
@@ -18448,7 +18470,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const L = taItems(j).map(x => ({ c: +x.citycode, n: String(x.nodeid), d: Math.round(stM(+s.y, +s.x, +x.gpslati, +x.gpslong)) })).filter(x => x.c && !xbIn(x.c) && x.d <= 120).sort((a, b) => a.d - b.d).slice(0, 6);
     const M2 = store.get('ta.xbn', {}, isObj), ks = Object.keys(M2); if (ks.length > 200) delete M2[ks[0]]; M2[k] = { t: Date.now(), L }; store.set('ta.xbn', M2); return L;
   }
-  const xbViaC = new Map();
+  const xbViaC = new TtlMap(30 * 60000, 100); /* (1210-592) 30분 · 100곳 */
   function xbVia(c, n) { // 그 정류장을 지나는 노선 [{ no, rid }] (14일 기억)
     const k = c + '|' + n; if (xbViaC.has(k)) return xbViaC.get(k);
     const q = (async () => {
@@ -18483,7 +18505,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const [c, n] = cn.split('|'), Q = P.filter(p => p.c + '|' + p.n === cn);
       const { j, at, old } = await fetchJson(`${TA_TAGO}ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList?serviceKey=${encodeURIComponent(taKey())}&cityCode=${c}&nodeId=${encodeURIComponent(n)}&numOfRows=100&pageNo=1&_type=json`, {}, 12000);
       if (!tg00(j)) throw new Error('TAGO 오류'); /* (1210-589) 99를 '버스 없음'으로 보지 않게 */
-      for (const x of taItems(j)) { const p = Q.find(p => String(x.routeid) === p.rid) || Q.find(p => taNo(x.routeno) === taNo(p.no)), t = (at || now) + (+x.arrtime || 0) * 1000; if (p && !(old && t < Date.now())) out.push({ t, k: 'real', ...(old ? { old: 1 } : {}), no: p.no, rid: String(x.routeid || p.rid), left: +x.arrprevstationcnt || null, c: +c }); }
+      for (const x of taItems(j)) { const p = Q.find(p => String(x.routeid) === p.rid) || Q.find(p => taNo(x.routeno) === taNo(p.no)), t = (at || now) + (+x.arrtime || 0) * 1000; if (p && !(old && t < Date.now())) out.push({ t, k: 'real', tgo: 1, ...(old ? { old: 1 } : {}), no: p.no, rid: String(x.routeid || p.rid), left: +x.arrprevstationcnt || null, c: +c }); }
     }));
     return out;
   }
@@ -18599,7 +18621,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const { j, at, old } = await fetchJson(`${TA_TAGO}ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList?serviceKey=${encodeURIComponent(taKey())}&cityCode=${c}&nodeId=${encodeURIComponent(n)}&numOfRows=100&pageNo=1&_type=json`, {}, 12000);
     if (!tg00(j)) throw new Error('TAGO 오류'); /* (1210-589) 99를 '버스 없음'으로 보지 않게 */
     const nos = new Set([...(s.bl || []).map(l => taNo(l.no)), ...s.lanes.map(taNo)]), now = at || Date.now();
-    return taItems(j).filter(x => nos.has(taNo(x.routeno))).map(x => ({ t: now + (+x.arrtime || 0) * 1000, k: 'real', ...(old ? { old: 1 } : {}), no: String(x.routeno), rid: String(x.routeid || ''), left: +x.arrprevstationcnt || null, c })).filter(a => !old || a.t >= Date.now()); /* (1210-591) 이전 정보면 표시 · 지난 차는 뺌 */
+    return taItems(j).filter(x => nos.has(taNo(x.routeno))).map(x => ({ t: now + (+x.arrtime || 0) * 1000, k: 'real', tgo: 1, ...(old ? { old: 1 } : {}), no: String(x.routeno), rid: String(x.routeid || ''), left: +x.arrprevstationcnt || null, c })).filter(a => !old || a.t >= Date.now()); /* (1210-591) 이전 정보면 표시 · 지난 차는 뺌 */
   }
   async function gunRid(c, no) { // 오는 버스가 없을 때 노선 ID (번호로 · 14일 기억)
     const k = c + '|' + taNo(no), m = store.get('ta.gunr', {}, isObj), o = m[k]; if (o && Date.now() - o.t < 14 * 864e5) return o.r;
@@ -18793,10 +18815,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const nos = new Set([...(s.bl || []).map(l => taNo(l.no)), ...s.lanes.map(taNo)]), ids = new Set((s.bl || []).map(l => l.id).filter(Boolean));
     const now = at || Date.now(); /* (1210-589) 받은 시각 기준 (응답이 5~10초 늦으면 도착이 그만큼 이르게 보였음) */
     const arr = taItems(j).filter(x => ids.has(String(x.routeid)) || nos.has(taNo(x.routeno)))
-      .map(x => ({ t: now + (+x.arrtime || 0) * 1000, k: 'real', ...(old ? { old: 1 } : {}), no: String(x.routeno), rid: String(x.routeid || ''), left: +x.arrprevstationcnt || null })).filter(a => !old || a.t >= Date.now()); /* (1210-591) 이전 정보면 표시 · 지난 차는 뺌 */
+      .map(x => ({ t: now + (+x.arrtime || 0) * 1000, k: 'real', tgo: 1, ...(old ? { old: 1 } : {}), no: String(x.routeno), rid: String(x.routeid || ''), left: +x.arrprevstationcnt || null })).filter(a => !old || a.t >= Date.now()); /* (1210-591) 이전 정보면 표시 · 지난 차는 뺌 */
     // 밤늦게 · 새벽에 탈 버스가 하나도 안 오면 운행이 끝난 것으로
     const h = new Date().getHours(), late = h >= 23 && new Date().getMinutes() >= 30 || h < 5;
-    return { arr, iv: s.iv, end: !arr.length && late };
+    return { arr, iv: s.iv, end: !arr.length && late && !old }; /* (1210-592) TAGO가 막혀 이전 정보를 쓴 때는 운행 종료로 보지 않음 */
   }
   // 🚇 TAGO 역 찾기: 이름이 같은 역 중 노선(호선 번호 · 지역)이 맞는 것 (30일 기억)
   const TA_REG = [['광주', 'MTRGJ'], ['인천', 'MTRIC'], ['대구', 'MTRDG'], ['부산', 'MTRBS'], ['대전', 'MTRDJ']];
@@ -19696,7 +19718,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const jobs = [];
       if (!fresh || force) jobs.push((s.t === 2 ? apBus(s, () => taSeoulBus(s) ? taSeoulBusGet(s) : taTagoBusGet(s)) : taSubGet(s))
         // anc: 마지막으로 본 차 시각 (지금 오는 차가 없다고 나와도 배차간격 '약'을 그 차에서 이어 셈)
-        .then(async v => { const sz = s.t === 2 && svHot() ? svGet(s, v).catch(() => null) : null, sw = sz && kpWait(1500); if (s.t === 2 && !v.ap) { const q = taRouteIv(s, v).catch(() => 0), iv = await Promise.race([q, kpWait(1200).then(() => -1)]); /* (1210-470) 배차를 차례로 물어 늦으면 도착시간부터 보이고 배차는 오면 채움 */ if (iv > 0) v.iv = iv; else if (iv < 0) { v.ivP = 1; Promise.race([q, kpWait(20000).then(() => 0)]).then(x => { v.ivP = 0; if (x) v.iv = x; const r = ta.arr.get(k); if (r && !r.err && r !== v) { r.ivP = 0; if (x) r.iv = x; } taPaintSoon(); }); } /* (1210-556) 배차가 1.2초 뒤 · 저장하기 전에 오면 저장할 v에 ivP가 남아 '배차 확인 중'이 안 사라졌음(2026-12-23 폰 의정부 직행8409 · 56) → v도 고치고, 20초가 넘으면 '모름'으로 */ /* (1210-547) 배차를 아직 받는 중이면 '배차 확인 중' (경기 노선 정보는 차례로 물어 처음엔 늦음: 2026-12-22 폰 의정부 10-3이 '배차 모름'이었다가 다시 열면 22분) */ } if (s.t === 2 && !(v.arr || []).length && !v.end && await Promise.race([taOffHours(s, v).catch(() => false), kpWait(2500).then(() => false)])) v.end = true; /* (1210-543) */ if (sz) { v.e0 = !!v.end; await Promise.race([sz, sw]); v.end = svEnd(s, v); sz.then(() => { const r = ta.arr.get(k); if (r && !r.err) { const e1 = svEnd(s, r); if (e1 !== r.end) { r.end = e1; taPaintSoon(); } } }); } const ts = [...(v.arr || []), ...((o && o.arr) || [])].map(a => a.t); ta.arr.set(k, { ...v, anc: ts.length ? Math.max(...ts) : (o && o.anc) || 0, at: Date.now() }); if (s.t === 2) taTwin(s, k, v.arr || []); }, e => { if (o && !o.err && Date.now() - o.at < 180000) o.rt = Date.now(); else ta.arr.set(k, { err: e.message || 'x', at: Date.now() }); })); // (1210-430) 서버가 잠깐 답이 없으면 3분까지는 앞서 받은 도착시간 그대로 (예상시간이 비고 순서가 흔들리던 것)
+        .then(async v => { const sz = s.t === 2 && svHot() ? svGet(s, v).catch(() => null) : null, sw = sz && kpWait(1500); if (s.t === 2 && !v.ap) { const q = taRouteIv(s, v).catch(() => 0), iv = await Promise.race([q, kpWait(100).then(() => -1)]); /* (1210-594) 1.2초 → 0.1초: 저장된 배차는 바로 · 늦으면 도착시간부터 보이고 '배차 확인 중' */ /* (1210-470) 배차를 차례로 물어 늦으면 도착시간부터 보이고 배차는 오면 채움 */ if (iv > 0) v.iv = iv; else if (iv < 0) { v.ivP = 1; Promise.race([q, kpWait(20000).then(() => 0)]).then(x => { v.ivP = 0; if (x) v.iv = x; const r = ta.arr.get(k); if (r && !r.err && r !== v) { r.ivP = 0; if (x) r.iv = x; } taPaintSoon(); }); } /* (1210-556) 배차가 1.2초 뒤 · 저장하기 전에 오면 저장할 v에 ivP가 남아 '배차 확인 중'이 안 사라졌음(2026-12-23 폰 의정부 직행8409 · 56) → v도 고치고, 20초가 넘으면 '모름'으로 */ /* (1210-547) 배차를 아직 받는 중이면 '배차 확인 중' (경기 노선 정보는 차례로 물어 처음엔 늦음: 2026-12-22 폰 의정부 10-3이 '배차 모름'이었다가 다시 열면 22분) */ } if (s.t === 2 && !(v.arr || []).length && !v.end && await Promise.race([taOffHours(s, v).catch(() => false), kpWait(2500).then(() => false)])) v.end = true; /* (1210-543) */ if (sz) { v.e0 = !!v.end; await Promise.race([sz, sw]); v.end = svEnd(s, v); sz.then(() => { const r = ta.arr.get(k); if (r && !r.err) { const e1 = svEnd(s, r); if (e1 !== r.end) { r.end = e1; taPaintSoon(); } } }); } const ts = [...(v.arr || []), ...((o && o.arr) || [])].map(a => a.t); ta.arr.set(k, { ...v, anc: ts.length ? Math.max(...ts) : (o && o.anc) || 0, at: Date.now() }); if (s.t === 2) taTwin(s, k, v.arr || []); }, e => { const now = Date.now(), lim = o && (o.arr || []).some(a => a.tgo) ? 60000 : 180000; if (o && !o.err && now - o.at < lim) { o.rt = now; o.arr = (o.arr || []).filter(a => a.k !== 'real' || a.t >= now).map(a => a.k === 'real' && !a.old ? { ...a, old: 1 } : a); } else ta.arr.set(k, { err: e.message || 'x', at: Date.now() }); } /* (1210-594) 앞서 받은 것을 그대로 둘 땐 '잠시 전 정보'로 · 지난 차는 뺌 · TAGO는 60초(다른 곳은 3분) */)); // (1210-430) 서버가 잠깐 답이 없으면 3분까지는 앞서 받은 도착시간 그대로 (예상시간이 비고 순서가 흔들리던 것)
       await Promise.all(jobs);
     } finally { ta.busy.delete(k); ta.run.delete(k); taPaintSoon(); }
   }
@@ -20170,7 +20192,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     return L.sort((x, y) => ((x.arr[0] && x.arr[0].t) || 9e15) - ((y.arr[0] && y.arr[0].t) || 9e15) || String(x.no).localeCompare(String(y.no), 'ko', { numeric: true }));
   }
   // 노선 정보 { a 기점, b 종점(방향), f 첫차, l 막차, iv 배차(분) } · 7일 기억 / 정류장 목록은 앱을 켜 둔 동안만 기억
-  const stStops = new Map();
+  const stStops = new TtlMap(30 * 60000, 100); /* (1210-592) 30분 · 100노선 (TAGO 노선은 폰에 14일 저장돼 있어 다시 받지 않음) */
   async function stRouteInfo(rt) { if (/^HS/.test(rt.rid || '')) { const h = hsFix(rt.hn || rt.no) || { iv: 0, f: '', l: '', tx: '' }; return { a: '화순', b: '광주', f: h.f, l: h.l, iv: h.iv, ivd: '', ivt: h.tx }; } const [v] = await Promise.all([stRouteInfo0(rt), ivOk || store.str('busiv') ? null : Promise.race([ivLoad(), new Promise(ok => setTimeout(ok, 3000))])]) /* (1210-590) 저장된 배차 파일이 있으면 안 기다림 */, f = hsFix(rt.hn || rt.no) || (rt.src === 'gj' ? gjIvFix(rt.rid, '', rt.d0) : icIvFix(rt.rid, rt.no, rt.d0)); return f ? { ...v, iv: f.iv, ivd: f.d, ivt: f.tx || '', ...(f.f && !v.f ? { f: f.f, l: f.l } : {}) } : v; } // (1210-436 · 446 · 539 화순) 배차를 직접 넣은 버스 (광주 · 인천)
   // (1210-470) 경기 노선 정보는 6개씩 · 1초에 16번까지 차례로 · 너무 잦다고(429) 막히면 쉬었다가 (길 찾기 한 번에 103개를 한꺼번에 물어 53개가 막히던 것)
   const riRun = new Map(), ggW = []; let ggN = 0;
@@ -20844,12 +20866,12 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const v = {
       stop, routes: null, at: { q: stop.name, lat: stop.lat, lng: stop.lng }, got: 0,
       title: () => `🚏 ${esc(stop.name)}`,
-      // 못 받았거나 빈 목록이면 바로 포기하지 않고 1.5초·3초 뒤 두 번 더 (그 사이 다른 창으로 가면 그만)
+      // 못 받았으면 바로 포기하지 않고 1.5초·3초 뒤 두 번 더 (그 사이 다른 창으로 가면 그만) · (1210-594) 제대로 받은 빈 목록은 바로 끝 (같은 답을 4.5초 기다렸음)
       load: async () => {
         let err = null;
         for (let k = 0; k < 3; k++) {
           if (k) { await new Promise(r => setTimeout(r, 1500 * k)); if (tp.cur !== v) break; }
-          try { const R = await stArr(stop); v.routes = R; v.got = Date.now(); err = null; if (R.length) return; } catch (e) { err = e; }
+          try { const R = await stArr(stop); v.routes = R; v.got = Date.now(); err = null; return; } catch (e) { err = e; }
         }
         if (err && !v.routes) throw err;
       },
@@ -22789,6 +22811,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const btns = $$('.mode');
     const before = btns.map(b => b.getBoundingClientRect());
     state.mode = m;
+    if (m === 'etc') trkStop(); else trkStart(); /* (1210-594) 가는 방향 GPS는 편의에선 쉼 */
     render();
     histSync(); // 뒤로 가기 기록 맞추기
     // 버튼 순서는 그대로. 고른 버튼이 메뉴 줄 밖에 걸쳐 있으면 그만큼만 밀어서 보이게
@@ -22880,7 +22903,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-591'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-594'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -24541,7 +24564,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     for (const n of WX_CITIES[layer] || []) { const c = WC[n]; const g = wxGrid(c[0], c[1]); grids.set(gkey(g), g); } // 도시만 (경로 비·눈 띠는 뺐음)
     const daily = wx.time.startsWith('d');
     for (const g of grids.values()) (daily ? wxVil(g) : wxUltra(g)).then(mapWeatherPaint, fail);
-    if (!daily) for (const n of WX_CITIES[layer] || []) { const c = WC[n]; wxUltra(wxGrid(c[0], c[1])).catch(() => {}); }
+
   }
   function wxSchedule() { // 켜 둔 동안 10분마다 확인 (발표가 바뀌었을 때만 새로 받음)
     clearTimeout(wx.timer);
@@ -28079,7 +28102,7 @@ function oaPaint() {
     return { t: Date.now(), v: 2, l: l.slice(0, 10).map(d => [d.image_url.replace(/^http:/, 'https:'), d.thumbnail_url.replace(/^http:/, 'https:')]) };
   }
   // (1210-385) 맛집 화면을 떠나거나 네비가 덮으면 하던 것만 끝내고 멈춤 (다시 열면 빠진 것부터 이어 받음). 저장은 3초에 한 번 모아서
-  const mzSee = () => state.mode === 'etc' && etcView === 'mj' && !hjCovers(), mzSvK = new Set(); let mzSvT = 0;
+  const mzSee = () => state.mode === 'etc' && etcView === 'mj' && !hjCovers() && !document.hidden, mzSvK = new Set(); let mzSvT = 0; /* (1210-594) 다른 앱으로 가면 새로 받지 않음 */
   const mzSave = () => { clearTimeout(mzSvT); mzSvT = 0; for (const k of mzSvK) store.set('mj.' + k, mz[k]); mzSvK.clear(); };
   const mzPut = (k, id, v) => { mz[k][id] = v; mzSvK.add(k); if (!mzSvT) mzSvT = setTimeout(mzSave, 3000); };
   document.addEventListener('visibilitychange', () => { if (document.hidden && mzSvT) mzSave(); });
@@ -28090,7 +28113,7 @@ function oaPaint() {
       const A = mzAll().sort(MZ_S.near[1]);
       if (tmOk('poi')) for (const x of A) if (old(mz.hr[x.id], 3)) jobs.push(['hr', async () => mzPut('hr', x.id, await mzHrGet(x))]); // 영업시간부터
       for (const x of A) { const i = mz.im[x.id]; if (old(i, i && !i.l.length ? 3 : 30) || i.v !== 2) imj.push(['im', async () => mzPut('im', x.id, await mzImGet(x))]); const c = mz.kk[x.id]; if (old(c, c && !c.cat ? 3 : 30)) jobs.push(['kk', async () => mzPut('kk', x.id, await mzKkGet(x))]); }
-      const bad = { hr: 0, im: 0, kk: 0 }, run = async () => { while (jobs.length && mzSee()) { const [k, f] = jobs.shift(); if (bad[k] > 2) continue; try { await f(); mzPaintSoon(); } catch { bad[k]++; } } }; // 잇달아 안 되면(인터넷 끊김) 그만 · 다음에 열 때 다시
+      const bad = { hr: 0, im: 0, kk: 0 }, run = async () => { while (jobs.length && mzSee()) { const [k, f] = jobs.shift(); if (bad[k] > 2) continue; try { await f(); bad[k] = 0; mzPaintSoon(); } catch { bad[k]++; } } }; /* (1210-594) 되면 0으로: '잇달아' 3번 안 될 때만 그만 (전에는 띄엄띄엄 3번에도 그만) */ // 잇달아 안 되면(인터넷 끊김) 그만 · 다음에 열 때 다시
       if (jobs.length) await Promise.all([run(), run(), run()]);
       jobs.push(...imj); if (jobs.length) await Promise.all([run(), run(), run()]); // 사진은 전화번호를 받은 뒤에
     } finally { mz.bg = false; if (mzSvT) mzSave(); }
@@ -28393,11 +28416,11 @@ function oaPaint() {
   function memoStore() {
     const t = $('#memoT').value.trim(), b = $('#memoB').value.replace(/\s+$/, '');
     if (!t && !b.trim()) { memoMsg(''); $('#memoAt').textContent = '제목이나 내용을 써 주세요'; return false; }
-    const list = memoAll(), now = Date.now();
+    const list = memoAll(), now = Date.now(), id0 = memo.id;
     const i = memo.id ? list.findIndex(x => x.id === memo.id) : -1;
     if (i >= 0) list[i] = { ...list[i], t, b, at: now };
     else { memo.id = 'm' + now.toString(36) + Math.random().toString(36).slice(2, 6); list.push({ id: memo.id, t, b, at: now, c: now }); }
-    memoSave(list);
+    if (!memoSave(list)) { memo.id = id0; memoMsg(''); $('#memoAt').textContent = '저장공간이 모자라 저장하지 못했어요 · 쓴 내용은 그대로 있어요'; return false; } /* (1210-594) 전에는 저장이 안 돼도 '저장했어요' */
     memo.t0 = $('#memoT').value; memo.b0 = $('#memoB').value;
     maRetext(memo.id, t, b); // (1210-318) 알람이 걸려 있으면 알림에 나올 제목·내용도 새로
     return true;
@@ -28431,8 +28454,8 @@ function oaPaint() {
     }
     else if (a === 'del' && memo.id) {
       if (!(await appAsk({ title: '이 메모를 지울까요?', text: '지운 메모는 되살릴 수 없어요.', yes: '지우기', no: '그대로 두기', danger: true }))) return;
-      maOff(memo.id); // (1210-318) 지운 메모의 알람도 끔
-      memoSave(memoAll().filter(x => x.id !== memo.id)); memo.id = null; memo.t0 = memo.b0 = '';
+      if (!memoSave(memoAll().filter(x => x.id !== memo.id))) { $('#memoAt').textContent = '저장공간이 모자라 지우지 못했어요'; return; } /* (1210-594) */
+      maOff(memo.id); /* (1210-318) 지운 메모의 알람도 끔 */ memo.id = null; memo.t0 = memo.b0 = '';
       etcShow('memo'); memoMsg('지웠어요');
     }
   });
@@ -29459,3 +29482,4 @@ void main() {
     setTimeout(() => { if (state.key) showBanner(''); }, 6000);
   }
 })();
+System.Collections.Hashtable

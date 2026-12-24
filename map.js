@@ -1916,7 +1916,7 @@
     if (!navigator.geolocation) return toast('이 기기에서는 위치를 쓸 수 없어요');
     if (me) { go(); locStart(); return; }
     toast('내 위치 찾는 중…');
-    navigator.geolocation.getCurrentPosition(p => { setMe(p); go(); locStart(); },
+    navigator.geolocation.getCurrentPosition(p => { setMe(p); if (!mapShown) return; go(); locStart(); }, /* (1210-594) 위치가 늦게 와서 지도를 닫은 뒤면 GPS를 다시 켜지 않음 */
       e => toast(e.code === 1 ? '위치 권한이 꺼져 있어요 (크롬 설정에서 허용)' : '위치를 찾지 못했어요'), GEO);
   }
   // 누른 자리의 CCTV 아이콘(우선) 또는 IC·JC (점과 이름 둘레를 넉넉히)
@@ -2623,7 +2623,7 @@
     if (meOk()) return put();
     if (!navigator.geolocation) return toast('이 기기에서는 위치를 쓸 수 없어요');
     toast('내 위치 찾는 중…');
-    navigator.geolocation.getCurrentPosition(p => { setMe(p); locStart(); put(); },
+    navigator.geolocation.getCurrentPosition(p => { setMe(p); if (mapShown) locStart(); put(); }, /* (1210-594) */
       e => toast(e.code === 1 ? '위치 권한이 꺼져 있어요 (크롬 설정에서 허용)' : '위치를 찾지 못했어요'), GEO);
   }
   function dsShow() {
@@ -5633,3 +5633,4 @@
     dataReady() { if (built) idleBuild(); }, // 다른 지도 자료가 뒤에서 도착하면 한가할 때 미리 그려 둠
   };
 })();
+System.Collections.Hashtable
