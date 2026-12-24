@@ -18672,6 +18672,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     // (1210-563) 카카오 길은 지금 오는 차가 없으면 TAGO 노선 ID를 몰라 배차도 몰랐음 (경기는 1210-507에서 고침) → 그 정류장 경유노선에서 번호로 (같은 번호 먼저, 없으면 'B3(단)'처럼 괄호 뗀 번호)
     //   2026-12-23 폰 청주 오창프라자 A1 · B3 '배차 모름' (A1 배차 205분 · B3 29분)
     if (!rid && nd && nd.c && nd.n) try { const R = await xbVia(+nd.c, nd.n), x = R.find(y => y.no === String(l.no)) || R.find(y => taNo(y.no) === taNo(l.no)); if (x) rid = x.rid; } catch {}
+    if (!rid && nd && +nd.c === 36040) try { const x = (await njLines()).find(y => taNo(y.n) === taNo(l.no)); if (x) rid = 'NJB' + x.id; } catch {} /* (1210-586) 나주 정류장: 오는 차가 없고 TAGO도 막히면(30/30) 나주 BIS 노선 이름으로 (413 · 셔틀1 '배차 모름') */
     return { src: 'tago', rid, c: nd ? nd.c : 0, no: l.no };
   }
   // 경로 줄 끝 '약'에 쓸 배차: 노선 정보의 배차 (노선 팝업과 같게 · 노선이 여럿이면 가장 짧은 것). 서울은 도착정보의 배차가 곧 노선 배차
@@ -22826,7 +22827,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-585'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-586'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
