@@ -221,7 +221,8 @@
   // 파일 진료시간 → W (22~35 = 일 시작 · 끝, 월 … 토)
   const hfW = r => { const W = []; if (r && r.x) for (let i = 0; i < 7; i++) { const a = num(r.x[11 + i * 2]), b = num(r.x[12 + i * 2]); if (b) W[i === 0 ? 7 : i] = [a, b <= a ? b + 2400 : b]; } return W; };
   // 그 병원의 파일 줄 (이름이 같고 500m 안)
-  function hfMatch(F, h) { const L = F && F.byN.get(nz(h.n)); if (!L) return null; let best = null, bd = .5; for (const r of L) { const d = km(h.la, h.ln, r.la, r.ln); if (d < bd) { bd = d; best = r; } } return best; }
+  /* (1210-604) 500m 안에 없으면 이름과 전화번호가 같은 줄 (파일은 분기마다라 그사이 옮긴 의원: 광주 57곳 중 33곳 · 소망의원 790m 등) */
+  function hfMatch(F, h) { const L = F && F.byN.get(nz(h.n)); if (!L) return null; let best = null, bd = .5; for (const r of L) { const d = km(h.la, h.ln, r.la, r.ln); if (d < bd) { bd = d; best = r; } } if (!best) { const t = String(h.tel || '').replace(/\D/g, ''); if (t.length >= 8) best = L.find(r => String(r.tel || '').replace(/\D/g, '') === t) || null; } return best; }
   function hfPut(h, r) { if (!r) return; h.hf = r; h.dr = r.dr; h.sd = r.sd; h.yk = h.yk || ykOf(r.y); if (!hasW(h.W)) h.W = hfW(r); if (!h.tel) h.tel = r.tel; }
   const hfOf = keys => Promise.all([...new Set(keys)].map(k => hfLoad(k).catch(() => null))).then(L => L.filter(Boolean));
   // 우수기관 '고혈압·당뇨병:3' → [이름, '3회 연속 우수']
