@@ -20160,11 +20160,12 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const x = (await gjLines()).find(y => String(y.LINE_ID) === String(rt.rid)); if (!x) throw new Error('노선 정보 없음');
       v = { a: String(x.DIR_DOWN_NAME || ''), b: String(x.DIR_UP_NAME || ''), f: stHm(x.FIRST_RUN_TIME), l: stHm(x.LAST_RUN_TIME), iv: +x.RUN_INTERVAL || 0 };
     } else {
-      const rid = rt.rid, c = rt.c;
-      const { j } = await fetchJson(`${TA_TAGO}BusRouteInfoInqireService/getRouteInfoIem?serviceKey=${encodeURIComponent(taKey())}&cityCode=${c}&routeId=${encodeURIComponent(rid)}&_type=json`, {}, 12000);
-      const x = taItems(j)[0]; if (!x) throw new Error('노선 정보 없음');
+      const rid = rt.rid, c = rt.c, nj = +c === 36040 || /^NJB/.test(rid); let x;
+      try { const { j } = await fetchJson(`${TA_TAGO}BusRouteInfoInqireService/getRouteInfoIem?serviceKey=${encodeURIComponent(taKey())}&cityCode=${c}&routeId=${encodeURIComponent(rid)}&_type=json`, {}, 12000); x = taItems(j)[0]; } catch (e) { if (!nj) throw e; }
+      if (!x && !nj) throw new Error('노선 정보 없음'); x = x || {}; /* (1210-585) 나주는 TAGO가 막혀도(가용한 세션 없음 30/30) 나주 BIS로 채움 */
       v = { a: String(x.startnodenm || ''), b: String(x.endnodenm || ''), f: stHm(x.startvehicletime), l: stHm(x.endvehicletime), iv: +x.intervaltime || 0 };
       if (+c === 36040 || /^NJB/.test(rid)) try { const id = String(rid).replace(/^NJB/, ''), [n, w] = await Promise.all([njLines().then(L => L.find(y => y.id === id)).catch(() => null), v.iv ? null : njIv(id).catch(() => null)]); if (w && w.iv) Object.assign(v, { iv: w.iv, ivt: w.r, ivd: '나주 BIS' }); if (n) { if (!v.f && n.f) { v.f = stHm(n.f); v.l = stHm(n.l); } if (!v.a) { v.a = n.a; v.b = n.b; } } } catch {} /* (1210-582 · 583) 나주: 배차 · 첫차 · 막차를 나주 BIS로 */
+      if (nj && !v.a && !v.iv && !v.f) throw new Error('노선 정보 없음');
     }
     v.d = day; const M2 = store.get('st.ri', {}, x => x && typeof x === 'object'), ks = Object.keys(M2); if (ks.length > 500) delete M2[ks[0]]; // 저장하기 직전 것에 더함 (전에는 묻기 전 것을 써서, 동시에 받은 노선들이 서로 지워 다음에 또 물었음)
     M2[mk] = v; store.set('st.ri', M2);
@@ -22825,7 +22826,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-584'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-585'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
