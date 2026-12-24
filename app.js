@@ -9545,13 +9545,13 @@
   // (1210-574) ODsay 먼 길(KTX · 고속 · 시외버스)은 역 → 역 · 터미널 → 터미널만 줌 → 출발지 → 타는 역, 내리는 역 → 도착지를 카카오 대중교통으로 이어 붙임
   //   2026-12-24 아침 시험: 9:09 부평역에서 '수서 9:20 KTX'가 1등 (부평 → 수서가 빠져 탈 수 없는 열차) · 시외버스 카드는 청주 터미널에서 끝남
   //   같은 역 · 터미널은 한 번만 물음 · 150m 안은 그대로 · 800m 안은 걷기 · 카카오가 길을 못 주면 그 카드는 예전대로 · 9초 안에 못 받은 것도 예전대로
-  async function farLegs(P, a, b) {
-    const F = P.filter(p => p.far && !p.fl && p.steps.length && p.steps.every(s => s.t >= 3) && p.steps.some(s => s.t > 3)); if (!F.length) return;
+  async function farLegs(P, a, b, asked) { /* asked: 카카오에 물은 것이 다 오면 (1210-576) */
+    const F = P.filter(p => p.far && !p.fl && p.steps.length && p.steps.every(s => s.t >= 3) && p.steps.some(s => s.t > 3)), AK = []; if (!F.length) { if (asked) asked(); return; }
     const M = new Map(), leg = (o, d) => {
       const k = (+o.lat).toFixed(4) + ',' + (+o.lng).toFixed(4) + '>' + (+d.lat).toFixed(4) + ',' + (+d.lng).toFixed(4); if (M.has(k)) return M.get(k);
       const r = (async () => {
         const m = stM(+o.lat, +o.lng, +d.lat, +d.lng); if (m < 150) return { steps: [], min: 0 }; if (m <= 800) { const w = nlWk(m); return { steps: [w], min: w.min }; }
-        const L = await kpAsk(o, d).catch(() => []), q = L.slice().sort((x, y) => x.min + kpRides(x).length * 5 - y.min - kpRides(y).length * 5)[0]; if (!q) return null;
+        const k0 = kpAsk(o, d).catch(() => []); AK.push(k0); const L = await k0, q = L.slice().sort((x, y) => x.min + kpRides(x).length * 5 - y.min - kpRides(y).length * 5)[0]; if (!q) return null;
         await Promise.race([kpFill([q]).catch(() => {}), kpWait(2500)]); return { steps: q.steps, min: q.min }; /* (1210-575) 6초 → 2.5초: 못 찾은 정류장은 붙인 뒤 뒤에서 */
       })(); M.set(k, r); return r;
     };
@@ -9559,6 +9559,7 @@
       const T = kpRides(p), f = T[0], l = T[T.length - 1]; if (!(+f.y > 30) || !(+l.qy > 30)) return;
       const [A, Z] = await Promise.all([leg(a, { lat: f.y, lng: f.x }), leg({ lat: l.qy, lng: l.qx }, b)]); if (A && Z) R.push([p, A, Z]);
     }));
+    if (asked) Promise.allSettled(AK).then(asked);
     await Promise.race([go, kpWait(10000)]); /* (1210-575) 폰은 카카오 · 정류장 요청을 4개씩만 보내서 검색 직후엔 줄을 섬 (2026-12-24 폰 부평 → 오송: 13장 가운데 2장만 붙음) */ const B = [];
     for (const [p, A, Z] of R.splice(0)) { // 기다린 뒤 한꺼번에 (늦게 온 것은 안 바꿈: 목록을 보여 준 뒤 카드가 바뀌지 않게)
       const cp = S => JSON.parse(JSON.stringify(S)), sA = cp(A.steps), sZ = cp(Z.steps);
@@ -9570,14 +9571,16 @@
   async function ordBusAsk(a, b) {
     if (busInGj({ y: +a.lat, x: +a.lng }) || busInGj({ y: +b.lat, x: +b.lng })) { gjLines().catch(() => {}); sfLoad().catch(() => {}); } /* (1210-479) 광주 버스 이름표 · 정류장 파일 미리 */
     const K0 = kpAsk(a, b).catch(() => []), N = K0.then(L => L.length ? Promise.race([nlMake(a, b, L), kpWait(4500).then(() => [])]) : []).catch(() => []), K = K0.then(async L => { const M = await N; return M.length ? L.concat(M) : L; }); // (1210-501) N: 카카오가 안 준 노선의 길
-    const pf = L => { if (!L.length) return null; L.forEach(p => p.steps.forEach(s => { if (s.t === 1) kpGo(s); })); L.forEach(p => p.steps.forEach(s => { if (s.t === 2 && s.kp && !s.sid) kpW.add(s); })); return kpFill(L); }, F = Promise.all([K0.then(pf), N.then(pf)]).then(([x, y]) => x && y ? x.concat(y) : x || y).catch(() => null);
+    const far = kmBetween(+a.lat, +a.lng, +b.lat, +b.lng) >= TM_KM; let gate = null, gOk = () => {}; if (far) { gate = new Promise(r => { gOk = r; }); setTimeout(gOk, 5000); } /* (1210-576) 먼 길: 카카오 길의 정류장 찾기는 ODsay 먼 길 앞뒤 구간을 카카오에 물은 뒤에 (폰은 요청을 4개씩만 보내 앞뒤 구간 답이 8~9초 늦게 옴 · 2026-12-24 폰 부평 → 오송) */
+    const pf0 = L => { if (!L.length) return null; L.forEach(p => p.steps.forEach(s => { if (s.t === 1) kpGo(s); })); L.forEach(p => p.steps.forEach(s => { if (s.t === 2 && s.kp && !s.sid) kpW.add(s); })); return kpFill(L); }, pf = L => gate ? gate.then(() => pf0(L)) : pf0(L), F = Promise.all([K0.then(pf), N.then(pf)]).then(([x, y]) => x && y ? x.concat(y) : x || y).catch(() => null);
     let O = null, oe = null;
     if (kmBetween(+a.lat, +a.lng, +b.lat, +b.lng) >= TM_KM && tmTrOk()) { // (1210-473) 먼 길: 카카오부터 보고, '길 없음'이면 티맵. 티맵이 주면 ODsay는 안 부름
       const k = await Promise.race([K0, kpWait(4000)]);
-      if (k && k.no) { const P = await kpWith(a, b, [], tmTrAsk(a, b).catch(() => [])).catch(() => null); const Q = P && P.filter(p => !p.steps.some(s => s.no1)), V = Q && Q.length ? Q : P; if (V && V.length) { if (V !== P && kpLt.has(P)) kpLt.set(V, kpLt.get(P)); await busIvFill(V); return { paths: V }; } }
+      if (k && k.no) { gOk(); const P = await kpWith(a, b, [], tmTrAsk(a, b).catch(() => [])).catch(() => null); const Q = P && P.filter(p => !p.steps.some(s => s.no1)), V = Q && Q.length ? Q : P; if (V && V.length) { if (V !== P && kpLt.has(P)) kpLt.set(V, kpLt.get(P)); await busIvFill(V); return { paths: V }; } }
     }
     let FL = null; /* (1210-575) 먼 길 앞뒤 구간은 카카오 길 합치기와 같이 (전에는 다 끝날 때까지 카카오를 세워 둠) · 목록을 보여 주기 전에 기다림 */
-    try { O = await odsayAsk(a, b); if (O && O.paths) { for (const p of O.paths) p.steps.forEach(kpGo); FL = farLegs(O.paths, a, b).catch(() => {}); } } catch (e) { oe = e; } /* (1210-574) 먼 길 앞뒤 구간 */
+    try { O = await odsayAsk(a, b); if (O && O.paths) { for (const p of O.paths) p.steps.forEach(kpGo); FL = farLegs(O.paths, a, b, gOk).catch(() => { gOk(); }); } } catch (e) { oe = e; } /* (1210-574) 먼 길 앞뒤 구간 */
+    if (!FL) gOk();
     if (O && O.near) return O;
     const paths = (await kpWith(a, b, O ? O.paths : [], K, F).catch(() => null)) || (O && O.paths);
     if (paths && O && paths === O.paths) xwFix(paths, []); // (1210-520) 카카오 길이 안 왔어도 기억해 둔 환승 걷기를 씀
@@ -22774,7 +22777,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-575'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-576'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
