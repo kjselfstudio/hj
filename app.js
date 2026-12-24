@@ -9518,9 +9518,11 @@
     // (1210-463) 서울 정류장(정류장 ID 100~129…)이면 경기 버스도 서울 정보로: 경기 번호로 두면 TAGO에 서울 정류장이 없어 '정류장 없음'이 됐음 (2026-12-18 강동구청역 25164, 112-5)
     const sS = I('seoul'), sIn = !!(sS && sS.st && /^1[0-2]\d{7}$/.test(sS.st) && s.lanes.every(no => E(no).some(r => r.src === 'seoul')));
     const e0 = E(s.lanes[0]), md = sS && (sIn || e0.some(r => r.src === 'seoul' && /^100/.test(r.rid))) ? 'seoul' : e0.some(r => r.src === 'gg') && I('gg') ? 'gg' : '';
-    const q = md === 'seoul' ? { sid: I('seoul').st, city: 1000 } : md === 'gg' ? { sid: 'GGB' + I('gg').id, city: 0 } : kpSid(a);
+    /* (1210-584) 같은 자리에 두 도시 정류장(천안 CAB · 아산 ASB, 청주 CJB · 세종 SJB)이 합쳐져 있으면 이 버스가 오는 도시 번호로 (전에는 첫 번호만 써서 다른 도시 버스는 도착 · 배차가 안 나옴) */
+    const tc = ((s.lanes.map(E).find(x => x.some(r => r.src === 'tago')) || []).find(r => r.src === 'tago') || {}).c, tq = tc != null && a.ids.find(i => i.src === 'tago' && +i.c === +tc);
+    const q = md === 'seoul' ? { sid: I('seoul').st, city: 1000 } : md === 'gg' ? { sid: 'GGB' + I('gg').id, city: 0 } : tq ? { sid: tq.n, city: +tq.c || 0 } : kpSid(a);
     s.sid = q.sid; s.city = q.city; s.ars = a.no || ''; s.x = a.lng; s.y = a.lat;
-    s.bl = s.lanes.map(no => { const L = E(no), e = (md && L.find(r => r.src === md)) || L[0]; return { no, id: e ? String(e.rid || '') : '' }; });
+    s.bl = s.lanes.map(no => { const L = E(no), e = (md && L.find(r => r.src === md)) || (tq && L.find(r => r.src === 'tago' && +r.c === +tq.c)) || L[0]; return { no, id: e ? String(e.rid || '') : '' }; });
     const e = R.find(r => r.rid && s.bl.some(l => l.id === String(r.rid))); if (!e) return;
     later.push(async () => { await goB(); try { /* 노선 정류장 목록에서 타는 곳 ~ 내리는 곳 (서울 · TAGO 노선은 위치가 없어서 그대로) */
       const L = await stRouteStops({ src: e.src, rid: e.rid, c: e.c, no: e.no }), i9 = L.length > 1 ? stBoardIdx(L, s, null) : -1; if (i9 < 0) return; let i0 = i9;
@@ -20019,20 +20021,20 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // ---------- (1210-477) 서울 · 경기 · 인천 정류장 파일 stops.txt (국토교통부 '전국 버스정류장 위치정보' 2026-11-09 · 57,781곳): 카카오 길의 정류장 번호를 인터넷에 묻지 않고 바로 찾음 ----------
   //   한 줄 = 0.01도 칸 '위도칸,경도칸|s|g(서울|경기) + 위도 끝 3자리 + 경도 끝 3자리 + 정류장 ID;짧은 번호;이름|…'. 파일에 없거나 못 받으면 전처럼 물음 · 앱을 열고 5초 뒤 미리 받음
   let sfM = null, sfP = null, sfNo = 0;
-  const sfLoad = () => sfP || (sfP = (Date.now() < sfNo ? Promise.reject(new Error('stops')) : fetch('stops.txt?v=2612').then(r => { if (!r.ok) throw new Error('stops'); return r.text(); })).then(t => { const M = new Map(); for (const l of t.split('\n')) { const i = l.indexOf('|'); if (i > 0) M.set(l.slice(0, i), l.slice(i + 1)); } if (M.size < 3000) throw new Error('stops'); return (sfM = M); }).catch(e => { sfP = null; if (Date.now() >= sfNo) sfNo = Date.now() + 60000; throw e; }));
+  const sfLoad = () => sfP || (sfP = (Date.now() < sfNo ? Promise.reject(new Error('stops')) : fetch('stops.txt?v=584').then(r => { if (!r.ok) throw new Error('stops'); return r.text(); })).then(t => { const M = new Map(); for (const l of t.split('\n')) { const i = l.indexOf('|'); if (i > 0) M.set(l.slice(0, i), l.slice(i + 1)); } if (M.size < 3000) throw new Error('stops'); return (sfM = M); }).catch(e => { sfP = null; if (Date.now() >= sfNo) sfNo = Date.now() + 60000; throw e; }));
   const sfOk = async () => sfM || (await Promise.race([sfLoad().catch(() => null), kpWait(1500)])) || null;
   function sfNear(lat, lng) { // 700m 안 → [서울, 경기, 광주] (stSeoul · stGG · stTago와 같은 모양) · (1210-479) k = 광주(광주 BIS 정류장 4,405곳)
     const S = [], G = [], K = [], y0 = Math.round(lat * 1e5), x0 = Math.round(lng * 1e5), cy = Math.floor(y0 / 1000), cx = Math.floor(x0 / 1000);
     for (let i = cy - 1; i <= cy + 1; i++) for (let j = cx - 1; j <= cx + 1; j++) for (const v of (sfM.get(i + ',' + j) || '').split('|')) {
       if (v.length < 9) continue; const la = (i * 1000 + +v.slice(1, 4)) / 1e5, lo = (j * 1000 + +v.slice(4, 7)) / 1e5; if (stM(lat, lng, la, lo) > 700) continue;
-      const [id, no, ...nm] = v.slice(7).split(';'), o = { name: nm.join(';'), lat: la, lng: lo, no, sf: 1 }; if (v[0] === 's') S.push({ ...o, ids: [{ src: 'seoul', ars: no, st: id }] }); else if (v[0] === 'k') K.push({ ...o, ids: [{ src: 'tago', c: 24, n: 'KJB' + id }] }); else G.push({ ...o, ids: [{ src: 'gg', id }] });
+      const [id, no, ...nm] = v.slice(7).split(';'), o = { name: nm.join(';'), lat: la, lng: lo, no, sf: 1 }; if (v[0] === 's') S.push({ ...o, ids: [{ src: 'seoul', ars: no, st: id }] }); else if (v[0] === 'k') K.push({ ...o, ids: [{ src: 'tago', c: 24, n: 'KJB' + id }] }); else if (v[0] === 't') { const q = id.indexOf(':'); K.push({ ...o, ids: [{ src: 'tago', c: +id.slice(0, q), n: id.slice(q + 1) }] }); } /* (1210-584) t = 천안 · 아산 · 청주 · 세종 (TAGO 번호 '도시:정류장') */ else G.push({ ...o, ids: [{ src: 'gg', id }] });
     }
     for (const g of G) { const s = S.find(x => x.ids[0].st === g.ids[0].id); if (s) { const i = g.ids[0]; g.ids.unshift(s.ids[0]); s.ids.push(i); } } // 서울 정류장은 경기 자료에도 같은 번호로 있는데 이름이 다름(천호역(중) / 천호역) → 번호로 이음. 카카오는 경기 쪽 이름을 씀
     return [S, G, K];
   }
   setTimeout(() => { sfLoad().catch(() => {}); }, 5000);
   async function stNear(lat, lng, fast) { /* fast 2: 정류장 파일로 (1210-477) */ // fast: 수도권이면 TAGO(1~5초 걸림)를 빼고 서울·경기 것만 (1210-460 카카오 길 채우기)
-    const seoul = stSeoulBox(lat, lng), gg = stGGBox(lat, lng), F = fast === 2 && sfM && (seoul || gg || busInGj({ y: lat, x: lng })) ? sfNear(lat, lng) : null;
+    const seoul = stSeoulBox(lat, lng), gg = stGGBox(lat, lng), F0 = fast === 2 && sfM ? sfNear(lat, lng) : null, F = F0 && (seoul || gg || busInGj({ y: lat, x: lng }) || F0[2].some(o => +o.ids[0].c !== 24)) ? F0 : null; /* (1210-584) 천안 · 아산 · 청주 · 세종도 파일로 (TAGO는 정류장 하나에 4초쯤 · 4초 넘으면 못 찾아 '예상 계산 중'에서 멈췄음) */
     const [T, S, G] = await Promise.allSettled([F ? F[2] : fast && (seoul || gg) ? Promise.resolve([]) : stTago(lat, lng), F ? F[0] : seoul ? stSeoul(lat, lng) : Promise.resolve([]), F ? F[1] : gg ? stGG(lat, lng) : Promise.resolve([])]);
     const tv = T.status === 'fulfilled' ? T.value : [], sv = S.status === 'fulfilled' ? S.value : [], gv = G.status === 'fulfilled' ? G.value : [];
     const FAIL = '정류장 조회에 실패했어요 · 잠시 뒤 다시 눌러 주세요';
@@ -20042,7 +20044,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     for (const s of L) {
       if (!isFinite(s.lat) || !isFinite(s.lng) || !s.name) continue;
       s.m = stM(lat, lng, s.lat, s.lng);
-      const o = out.filter(x => taNm(x.name) === taNm(s.name) && stM(x.lat, x.lng, s.lat, s.lng) < 25 && !(fast && x.ids.some(i => s.ids.some(j => j.src === i.src)))).sort((x, y) => fast ? stM(x.lat, x.lng, s.lat, s.lng) - stM(y.lat, y.lng, s.lat, s.lng) : 0)[0]; /* (1210-478) 카카오 길: 같은 곳의 자료끼리는 안 합침 (좁은 길 양쪽의 이름이 같은 정류장이 하나가 되어 반대 방향 번호를 쓰던 것) */
+      const o = out.filter(x => taNm(x.name) === taNm(s.name) && stM(x.lat, x.lng, s.lat, s.lng) < 25 && !(fast && x.ids.some(i => s.ids.some(j => j.src === i.src && (j.src !== 'tago' || +j.c === +i.c))))).sort((x, y) => fast ? stM(x.lat, x.lng, s.lat, s.lng) - stM(y.lat, y.lng, s.lat, s.lng) : 0)[0]; /* (1210-478) 카카오 길: 같은 곳의 자료끼리는 안 합침 (좁은 길 양쪽의 이름이 같은 정류장이 하나가 되어 반대 방향 번호를 쓰던 것) */
       if (o) { o.ids.push(...s.ids); if (!o.no && s.no) o.no = s.no; } else out.push(s);
     }
     out.sort((x, y) => x.m - y.m);
@@ -22823,7 +22825,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-583'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-584'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -27815,7 +27817,7 @@ function oaPaint() {
       //   음식점이 아닌 곳(사우나·반찬가게·정육점·밀키트 …)은 빼고, 지번 주소가 그 동(법정동)이거나 고른 자리에서 800m 안인 가게만 씀 · 그래도 10곳이 안 되면 3km 안에서 가까운 순으로 채움
       const Q = MZ_PQ.flat(), ask = (q, s, pre = key) => fetchJson(`https://naverapihub.apigw.ntruss.com/search/v1/local?query=${encodeURIComponent(pre + ' ' + q)}&display=5&start=1&sort=${s}&format=json`, { headers: H }, 12000)
         .then(({ r, j }) => r.ok && j && isArr(j.items) ? j.items : null, () => null);
-      const R = await Promise.all([...Q.map(q => ask(q, 'comment')), ...Q.map(q => ask(q, 'random'))]);
+      const JQ = [...Q.map(q => [q, 'comment']), ...Q.map(q => [q, 'random'])], R = []; for (let i = 0; i < JQ.length; i += 10) { if (i) await new Promise(ok => setTimeout(ok, 1100)); R.push(...await Promise.all(JQ.slice(i, i + 10).map(([q, s]) => ask(q, s)))); } /* (1210-584) 네이버 검색 API: 2027-01-25부터 초당 20건까지 → 10건씩 1초 넘게 띄워서 (전에는 22건을 한꺼번에) */
       if (!R.some(Boolean)) throw new Error('네이버 검색이 안 돼요');
       const seen = new Set(), l = [], far = [], N = Q.length;
       let qi = 0; const S = MZ_PQ.map(g => { const A = g.map(() => qi++), o = []; for (const off of [0, N]) for (let i = 0; i < 5; i++) for (const k of A) { const a = R[off + k]; if (a && a[i]) o.push(a[i]); } return o; });
