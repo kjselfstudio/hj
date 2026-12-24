@@ -20876,6 +20876,11 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   }
   const blIv = (s, at) => { const rec = s.t === 2 && taOk(s) ? ta.arr.get(taSK(s)) : null, red = rec && rec.ap ? '' : busIvRed(s); if (rec && rec.ap) return '';
     /* (1210-574) 갈아탈 버스가 실제로 오고 있으면(도착정보) 배차가 20분 넘을 때 그 차의 시각도: 2026-12-24 하남산단 196-2 배차 80분인데 언제 오는지 없었음 */ if (rec && !rec.err && at && at.k !== 'est' && at.dep && !taEnd(rec)) { const v = taIvOf(s, rec); if (v >= 20 || red) return `<b>${taHm(at.dep)}</b><small>오는 차${v ? ` · 배차 ${v}분` : ''}</small>`; return v ? `<small>배차 ${v}분</small>` : `<b>${taHm(at.dep)}</b><small>오는 차</small>`; } /* (1210-578) 자주 오는 버스가 실제로 오고 있을 때 칸이 비어 있었음 (2026-12-24 부천 → 구리 60-1 택시복지센터이음길: 배차 9분, 12:01 오는 차) */ if (!rec || !at || at.k !== 'est' || taEnd(rec)) return red; { const L = svL(s) || [], T = L.filter(x => x && x.tt); if (!T.length && tt3Has(s)) svLazy(s, rec); else if (T.length && T.length === L.length) { const now = Date.now(), t = Math.min(...T.map(x => tt3Dep(x, at.reach || now) || 9e15)); if (t < 9e15) return t - now > 6 * 3600000 && new Date(t).getDate() !== new Date(now).getDate() ? '<small>오늘 운행 끝</small>' : `<b>${taHm(t)}</b><small>시간표</small>`; } } /* (1210-598) 갈아탈 시간표 버스(천안 · 아산 · 청주): 닿은 뒤 탈 차의 시각 · 오늘 더 없으면 '오늘 운행 끝' (2026-12-24 폰 천안아산역 → 현대 아산공장: 하루 1번인 611이 '배차 모름', 613이 '배차 720분') */ const lz = svLast(s); if (lz) return `<em class="ivr">${esc(lz)}</em>`; if (red) return red; const v = taIvOf(s, rec); return v >= busIvMax() ? `<em class="ivr">배차 ${v}분</em>` : `<small>배차 ${v ? v + '분' : rec.ivP ? '확인 중' : '모름'}</small>`; }; // (1210-507) 나중에 갈아탈 버스: 배차로 어림한 것임을 보이게
+  /* (1210-599) 보이는 그대로 같은 카드는 하나만: 급행 길이라도 실제로 탈 차(subSel)가 일반이면 일반 길과 똑같음 (2026-12-24 폰 테크베이 M2 → 남양주시청: 경의중앙선 급행 · 일반 두 카드가 글자 · 도착 20:34까지 같았음) · 탈 것 · 노선 · 급행 표시 · 타는 곳 · 내리는 곳 · 도착 시각이 다 같을 때만 · 고정한 것 · 안내 중인 것은 늘 남김 */
+  const blSig = p => { const e = liveOn(p) && taReady(p) ? taEta(p) : null; return kpRides(p).map(s => s.t + ':' + (s.t === 1 ? kpL(s.lanes[0]) + xpNm(s) : s.t === 2 ? s.lanes.map(taNo).sort().join('/') : '') + ':' + kpN(s.from) + '>' + kpN(s.to)).join('|') + '@' + (e && e.t ? Math.round(e.t / 60000) : 'x' + pMin(p)); };
+  function blUq(L, G) {
+    const S = new Set(); return L.filter(p => { if (pinOn(p) || G && !G.fin && G.sig === bnSig(p)) return true; let g; try { g = blSig(p); } catch { return true; } if (S.has(g)) return false; S.add(g); return true; });
+  }
   function blLegs(p, e, go) {
     let n = 0, z = null;
     const R = p.steps.map((s, j) => {
@@ -20886,7 +20891,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   }
   function blCards(v, dest, o) { // o: 오더 화면 { k 구간, cap 처음 보일 개수(0 = 전부), ra [경로 다시 찾기] 속성 }
     const WS = whS.get(v.paths); if (WS) whGo(v.paths); const out = !!WS && whOut(v.paths);
-    const rk0 = bRkGo(v.paths), ps = pinTop(busSorted(v.paths, v.so)), pn = blPins.size ? ps.findIndex(p => !pinOn(p)) < 0 ? ps.length : ps.findIndex(p => !pinOn(p)) : 0, rec = rk0.st === 'wait' ? null : busSorted(v.paths, 'rec')[0], G = window.BusNav && BusNav.stat(), tag = bTags(v.paths, ps, rec);
+    const rk0 = bRkGo(v.paths), ps = blUq(pinTop(busSorted(v.paths, v.so)), window.BusNav && BusNav.stat()), pn = blPins.size ? ps.findIndex(p => !pinOn(p)) < 0 ? ps.length : ps.findIndex(p => !pinOn(p)) : 0, rec = rk0.st === 'wait' ? null : busSorted(v.paths, 'rec')[0], G = window.BusNav && BusNav.stat(), tag = bTags(v.paths, ps, rec);
     if (!v.op) v.op = new Set(); // (1210-462) 저절로 펼치지 않음 · 펼친 카드는 하나만 (손으로 펼친 것)
     const sort = ps.length > 1 && !out ? `<span class="bl-so">${BUS_SORTS.map(([s, l]) => `<button type="button" class="${v.so === s ? 'on' : ''}" data-${o ? `bk="${esc(o.k)}" data-bsort` : 'ksort'}="${s}">${l}</button>`).join('')}</span>` : '', ra = o ? o.ra : 'data-pcb="kre"';
     const sh = out ? ps.filter(p => G && !G.fin && G.sig === bnSig(p)) : o && o.cap ? ps.filter((p, n) => n < o.cap || G && !G.fin && G.sig === bnSig(p)) : ps; // 안내 중인 경로는 늘 보이게
@@ -22970,7 +22975,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-598'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-599'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
