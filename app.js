@@ -18618,19 +18618,21 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // (1210-539) 담양 버스(담양311 · 322 …): 담양군 버스정보(BIS) 열린 API (열쇠 없음 · http라 중계 서버 /dy/ 로) → 실시간 도착 · 노선 정류장 · 버스 위치. 광주 안 정류장도 담양 번호로 있음
   //   2026-12-21 잼: 대인광장 180 도착 322-1 · 311 노선(159) 정류장 · 버스 2대 위치 · 담양 버스 91노선 · 정류장 1,710곳 · 배차는 안 줌 → 달리는 버스 수로 어림(ivRun)
   const DY = TA_PROXY + '/dy/', dyNo = no => { const n = taNo(no); return /^담양./.test(n) ? n.slice(2) : ''; };
-  /* (1210-582) 나주 버스(997 · 998 · 999 · 160 · 161 · 600 · 601 …): TAGO 나주(36040)는 실시간은 주지만 배차 · 첫차 · 막차가 비어 '배차 모름'이었음
-     → 나주시 버스정보(BIS) 열린 API (열쇠 없음 · http라 중계 서버 /nj/ 로). 노선 ID · 정류장 ID가 TAGO와 같음 (NJB9917 = 9917 · NJB2169 = 2169)
-     배차는 '40~65'처럼 범위로 줌 → 카드에는 가운데 값, 노선 팝업에는 범위 그대로. 2026-12-24 폰: 쌍암공원 → 효천역 '997외 배차 모름' */
-  const NJ = TA_PROXY + '/nj/', njGet = async p => { const { j } = await fetchJson(NJ + p, {}, 12000); if (!j || typeof j !== 'object') throw new Error('나주 버스정보 오류'); return j; };
+  /* (1210-582 · 583) 나주 버스(997 · 998 · 999 · 160 · 161 · 600 · 601 …): TAGO 나주(36040)는 실시간은 주지만 배차 · 첫차 · 막차가 비어 '배차 모름'이었음
+     → 나주시 버스정보(BIS) 누리집 주소를 중계 서버 /nj/ 로 (열쇠 없음): lineSearchList(노선 목록 · 첫차 · 막차, 3일 기억) · lineView?LINE_ID(배차 MIN~MAX, 7일 기억)
+     노선 ID가 TAGO와 같음 (NJB9917 = 9917). 배차는 '40~65'처럼 범위 → 카드에는 가운데 값, 노선 팝업에는 범위 그대로. 2026-12-24 폰: 쌍암공원 → 효천역 '997외 배차 모름'
+     (582는 열린 API http://121.147.206.212 를 썼는데 IP 주소라 Cloudflare가 막음 · 1003) */
+  const NJ = TA_PROXY + '/nj/', njGet = async p => { const { j } = await fetchJson(NJ + p, {}, 12000); if (!j || !isArr(j.list)) throw new Error('나주 버스정보 오류'); return j.list; };
   async function njLines() {
-    const o = store.get('nj.ln', {}, isObj); if (isArr(o.L) && o.L.length && Date.now() - o.t < 3 * 864e5) return o.L;
-    const L = [].concat((await njGet('lineApi')).LINE_LIST || []).map(x => { const m = String(x.RUN_INTERVAL || '').match(/(\d+)\s*~\s*(\d*)/), a = m ? +m[1] : 0, b = m && m[2] ? +m[2] : a, ok = a >= 3; return { id: String(x.LINE_ID), n: String(x.LINE_NAME || ''), a: String(x.DIR_DOWN_NAME || ''), b: String(x.DIR_UP_NAME || ''), f: String(x.FIRST_TIME || ''), l: String(x.LAST_TIME || ''), iv: ok ? Math.round((a + b) / 2) : 0, r: ok ? (b !== a ? `${a}~${b}` : String(a)) : '' }; }).filter(x => x.id && x.n);
-    if (L.length) store.set('nj.ln', { t: Date.now(), L }); return L;
+    const o = store.get('nj.ln2', {}, isObj); if (isArr(o.L) && o.L.length && Date.now() - o.t < 3 * 864e5) return o.L;
+    const L = (await njGet('lineSearchList')).map(x => ({ id: String(x.LINE_ID), n: String(x.LINE_NAME || ''), a: String(x.DIR_START || ''), b: String(x.DIR_END || ''), f: String(x.FIRST_TIME || ''), l: String(x.LAST_TIME || '') })).filter(x => x.id && x.n);
+    if (L.length) store.set('nj.ln2', { t: Date.now(), L }); return L;
   }
-  async function njArr(s, nid) { /* TAGO 나주에 오는 차가 없을 때 나주 BIS 도착 */
-    const id = String(nid || '').replace(/^NJB/, ''); if (!/^\d+$/.test(id)) return [];
-    const j = await njGet('arriveApi?BUSSTOP_ID=' + id), nos = new Set([...(s.bl || []).map(l => taNo(l.no)), ...s.lanes.map(taNo)]), now = Date.now();
-    return [].concat(j.ARRIVE_LIST || []).filter(x => nos.has(taNo(x.LINE_NAME))).map(x => ({ t: now + (+x.REMAIN_MIN || 0) * 60000, k: 'real', no: String(x.LINE_NAME), rid: 'NJB' + x.LINE_ID, left: +x.REMAIN_STOP || null }));
+  async function njIv(id) { /* { iv: 가운데 값, r: '40~65' } */
+    const M = store.get('nj.iv', {}, isObj), o = M[id]; if (o && Date.now() - o.t < 7 * 864e5) return o;
+    const x = (await njGet('lineView?LINE_ID=' + encodeURIComponent(id)))[0] || {}, a = +x.MIN_INTERVAL || 0, b = +x.MAX_INTERVAL || a, ok = a >= 3;
+    const v = { iv: ok ? Math.round((a + Math.max(a, b)) / 2) : 0, r: ok ? (b > a ? `${a}~${b}` : String(a)) : '', t: Date.now() };
+    const M2 = store.get('nj.iv', {}, isObj), ks = Object.keys(M2); if (ks.length > 80) delete M2[ks[0]]; M2[id] = v; store.set('nj.iv', M2); return v;
   }
   const dyGet = async p => { const { j } = await fetchJson(DY + p, {}, 12000); if (!j || !j.RESULT || j.RESULT.RESULT_CODE !== 'SUCCESS' && !/존재하지/.test(j.RESULT.RESULT_MSG)) throw new Error('담양 버스정보 오류'); return j; }; // 오는 버스가 없으면 ERROR · '정보가 존재하지 않습니다' → 빈 것
   async function dyLines() { const o = store.get('dy.ln', {}, isObj); if (isArr(o.L) && o.L.length && Date.now() - o.t < 3 * 864e5) return o.L; const L = (await dyGet('lineInfo')).LINE_LIST.map(x => ({ id: String(x.LINE_ID), n: taNo(x.LINE_NAME), a: String(x.DIR_UP_NAME || ''), b: String(x.DIR_DOWN_NAME || ''), f: String(x.FIRST_RUN_TIME || ''), l: String(x.LAST_RUN_TIME || '') })); store.set('dy.ln', { t: Date.now(), L }); return L; }
@@ -18739,7 +18741,6 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const now = Date.now();
     const arr = taItems(j).filter(x => ids.has(String(x.routeid)) || nos.has(taNo(x.routeno)))
       .map(x => ({ t: now + (+x.arrtime || 0) * 1000, k: 'real', no: String(x.routeno), rid: String(x.routeid || ''), left: +x.arrprevstationcnt || null }));
-    if (!arr.length && +nd.c === 36040) try { arr.push(...await Promise.race([njArr(s, nd.n), new Promise(ok => setTimeout(() => ok([]), 6000))])); } catch {} /* (1210-582) 나주 정류장: TAGO에 오는 차가 없으면 나주 BIS */
     // 밤늦게 · 새벽에 탈 버스가 하나도 안 오면 운행이 끝난 것으로
     const h = new Date().getHours(), late = h >= 23 && new Date().getMinutes() >= 30 || h < 5;
     return { arr, iv: s.iv, end: !arr.length && late };
@@ -20161,7 +20162,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const { j } = await fetchJson(`${TA_TAGO}BusRouteInfoInqireService/getRouteInfoIem?serviceKey=${encodeURIComponent(taKey())}&cityCode=${c}&routeId=${encodeURIComponent(rid)}&_type=json`, {}, 12000);
       const x = taItems(j)[0]; if (!x) throw new Error('노선 정보 없음');
       v = { a: String(x.startnodenm || ''), b: String(x.endnodenm || ''), f: stHm(x.startvehicletime), l: stHm(x.endvehicletime), iv: +x.intervaltime || 0 };
-      if (+c === 36040 || /^NJB/.test(rid)) try { const n = (await njLines()).find(y => y.id === String(rid).replace(/^NJB/, '')); if (n) { if (n.iv && !v.iv) Object.assign(v, { iv: n.iv, ivt: n.r, ivd: '나주 BIS' }); if (!v.f && n.f) { v.f = stHm(n.f); v.l = stHm(n.l); } if (!v.a) { v.a = n.a; v.b = n.b; } } } catch {} /* (1210-582) 나주: 배차 · 첫차 · 막차를 나주 BIS로 */
+      if (+c === 36040 || /^NJB/.test(rid)) try { const id = String(rid).replace(/^NJB/, ''), [n, w] = await Promise.all([njLines().then(L => L.find(y => y.id === id)).catch(() => null), v.iv ? null : njIv(id).catch(() => null)]); if (w && w.iv) Object.assign(v, { iv: w.iv, ivt: w.r, ivd: '나주 BIS' }); if (n) { if (!v.f && n.f) { v.f = stHm(n.f); v.l = stHm(n.l); } if (!v.a) { v.a = n.a; v.b = n.b; } } } catch {} /* (1210-582 · 583) 나주: 배차 · 첫차 · 막차를 나주 BIS로 */
     }
     v.d = day; const M2 = store.get('st.ri', {}, x => x && typeof x === 'object'), ks = Object.keys(M2); if (ks.length > 500) delete M2[ks[0]]; // 저장하기 직전 것에 더함 (전에는 묻기 전 것을 써서, 동시에 받은 노선들이 서로 지워 다음에 또 물었음)
     M2[mk] = v; store.set('st.ri', M2);
@@ -22822,7 +22823,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-582'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-583'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
