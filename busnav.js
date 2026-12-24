@@ -166,7 +166,7 @@
     while (S.legs[i] && S.legs[i].xf) i++; // 같은 역 환승 걷기는 다음 열차 기다리기와 같이 보여 줌
     const g = S.legs[i];
     if (!g) { fin(); return; }
-    S.i = i; S.ph = g.k === 'walk' ? 'walk' : 'wait'; S.legT = Date.now(); S.ban = null; S.slow = 0; S.fast = 0; S.miss = false; S.ask = null;
+    S.i = i; S.ph = g.k === 'walk' ? 'walk' : 'wait'; S.pre = false; /* (1210-595) 내리기 전 표시를 풀어야 걷는 동안 다음 버스를 45초마다 받음 */ S.legT = Date.now(); S.ban = null; S.slow = 0; S.fast = 0; S.miss = false; S.ask = null;
     Object.assign(g, { sw: null, swH: null, swT: 0, atT: 0, ow: 0, noAsk: false, prog: 0, lo: null, dn: false, near: 1e9, onAt: 0, said: {}, exA: 0, outd: 0, nt: 0, ntk: '', skip: 0, wt: Date.now(), auto: 0, nb: 0, hz: null, hv: null, hs: null, hm: null });
     U.follow = true;
     if (g.k === 'walk') { g.rt = null; g.arr = false; loadWalk(g); if (S.pos && dist(S.pos, g.to) < 15) { arrive(); return; } }
@@ -1168,4 +1168,3 @@
   };
   setTimeout(() => { resume(); if (!S && app()) app().bn({ on: false }); }, 1800); // 이어 갈 안내가 없으면 앱의 알림도 끔
 })();
-System.Collections.HashtableSystem.Collections.Hashtable

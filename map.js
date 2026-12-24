@@ -5633,4 +5633,3 @@
     dataReady() { if (built) idleBuild(); }, // 다른 지도 자료가 뒤에서 도착하면 한가할 때 미리 그려 둠
   };
 })();
-System.Collections.HashtableSystem.Collections.Hashtable
