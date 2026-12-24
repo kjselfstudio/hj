@@ -74,7 +74,7 @@
     if (!K) return '';
     if (!plfM) { plfM = new Map(); for (const l of PLF.split(';')) { const p = l.split('|'), k = p[0].replace('*', ''), num = p[0].endsWith('*'); for (const g of p.slice(1)) { const [f, N] = g.split('='), [fl, nb] = f.split('_'); for (const q of N.split(',')) plfM.set(k + q, { f: fl.split('/'), n: num ? (nb || '1/2').split('/') : [] }); } } }
     const o = plfM.get(K + String(s.from).replace(/\(.*\)/, '').replace(/\s/g, '').replace(/역$/, '')); if (!o) return '';
-    const d = s.wc === 1 ? 0 : s.wc === 2 ? 1 : -1, f = o.f.length < 2 ? o.f[0] : d < 0 ? '' : o.f[d], no = d < 0 ? '' : o.n[d] || '';
+    const d = s.wg ? -1 : s.wc === 1 ? 0 : s.wc === 2 ? 1 : -1, /* (1210-600) 카카오 길은 방향 어림이라 빠른 환승 칸을 고르지 않음 */ f = o.f.length < 2 ? o.f[0] : d < 0 ? '' : o.f[d], no = d < 0 ? '' : o.n[d] || '';
     return [f ? `${+f < 0 ? '지하' : '지상'} ${Math.abs(+f)}층` : '', no ? `${no}번 승강장` : ''].filter(Boolean).join(' · ');
   }
   // (1210-394) 물어보기는 앱 창으로 (예전: 크롬 확인창). 창이 떠 있는 동안 또 누르면 안 엶
