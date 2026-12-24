@@ -1455,6 +1455,7 @@
   });
 
   // ---------- CCTV 경로 화면 ----------
+  let routeWait = false; /* (1210-595) CCTV 목록을 받는 중 · 앱을 내려 취소되면 돌아올 때 다시 받음 (처음 받을 땐 저장된 목록이 없어 '불러오는 중…'에 멈췄음) */
   async function renderRoute() {
     const r = route();
     $('#incWrap').innerHTML = ''; renderRouteIncidents(r); // 사고 요약 줄 + 사고 카드 (광주까지 전체)
@@ -1464,14 +1465,15 @@
     const segs = segsOf(r, cctvDir); // 하행: 산월IC → 제2순환도로 → 엠플러스광주
     $('#routeInfo').innerHTML = `<b>${esc(up ? '광주 → ' + place : place + ' → 광주')}</b> · ${(up ? [...segs].reverse() : segs).map(s => esc(roadName(s.road))).join(' → ')} <span style="opacity:.7">(${up ? '상행' : '하행'})</span>`;
     routeCams = [];
-    camsBox.innerHTML = `<div class="none">CCTV 목록 불러오는 중…</div>`;
+    camsBox.innerHTML = `<div class="none">CCTV 목록 불러오는 중…</div>`; routeWait = true;
     let all, gj = null;
     try {
       // 순환도로 CCTV 목록은 못 받아도 고속도로 CCTV는 그대로 보여 줌
       [all, gj] = await Promise.all([loadIndex('ex', { signal }), segs.some(s => s.gj) ? loadIndex('gj', { signal }).catch(e => { if (isAbort(e)) throw e; return null; }) : null]);
     }
-    catch (e) { if (isAbort(e) || !current('route', n)) return; camsBox.innerHTML = `<div class="none">⚠ ${esc(e.message)}</div>`; return; }
+    catch (e) { if (isAbort(e) || !current('route', n)) return; routeWait = false; camsBox.innerHTML = `<div class="none">⚠ ${esc(e.message)}</div>`; return; }
     if (!current('route', n)) return;
+    routeWait = false;
     const seen = new Set(), list = [];
     // 상행이면 광주 쪽부터: 노선 순서와 노선 안 CCTV 순서를 모두 뒤집음 (◀ ▶도 이 순서)
     let groups = camsForRoute(r, all, segs, gj);
@@ -1972,6 +1974,8 @@
     const code = j.resultCode || (j.response && j.response.header && j.response.header.resultCode);
     if (code && code !== '00') throw new Error(j.resultMsg || `충전소 오류 ${code}`);
     const body = j.response ? j.response.body : j;
+    /* (1210-595) 결과 코드도 개수도 목록도 없는 응답({} 등)은 '바뀐 충전기 0대'가 아니라 오류 (전에는 방금 확인한 것처럼 갱신 시각만 바뀌었음) */
+    if (!code && !(body && typeof body === 'object' && ('totalCount' in body || 'items' in body))) throw new Error('충전소 응답 형식이 달라요');
     let items = body && body.items; items = items && (items.item || items);
     return items == null ? [] : isArr(items) ? items : [items];
   }
@@ -7827,7 +7831,10 @@
     if (!Object.keys(data).length && !ph) { bkMsg('⚠ 파일 안에 설정이 없어요'); return; }
     const at = finite(j.at) ? new Date(j.at) : null, when = at ? `${at.getMonth() + 1}월 ${at.getDate()}일 ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : '';
     if (!(await appAsk({ title: '지금 폰의 설정을 이걸로 바꿀까요?', text: `${when ? when + '에 ' : ''}저장한 설정이에요${j.ver ? ` (버전 ${j.ver})` : ''}.\n\n${bkSum(data, ph).replace(/ · /g, '\n')}${ph ? bkOld().replace(' · ', '\n\n') : ''}\n\n설정·즐겨찾기·최근 검색이 바뀌어요.\n(파일에 없는 설정은 그대로 둬요)`, yes: '바꾸기', no: '그만두기' }))) { bkMsg('불러오기를 그만뒀어요'); return; }
-    let n = 0; for (const k in data) { try { localStorage.setItem(k, k === 'sub.door' ? bkDoorMix(data[k]) : data[k]); n++; } catch {} }
+    /* (1210-595) 하나라도 못 쓰면 쓴 것을 모두 원래대로 되돌리고 알람 · 새로고침도 안 함 (전에는 메모만 빠진 채 알람은 되살아나 서로 안 맞을 수 있었음) */
+    const prev = {}; for (const k in data) prev[k] = localStorage.getItem(k);
+    let n = 0, fail = false; for (const k in data) { try { localStorage.setItem(k, k === 'sub.door' ? bkDoorMix(data[k]) : data[k]); n++; } catch { fail = true; break; } }
+    if (fail) { for (const k in prev) { try { if (prev[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, prev[k]); } catch {} } bkMsg('⚠ 저장공간이 모자라 불러오지 못했어요 · 지금 설정은 그대로예요'); return; }
     let bad = ''; // 앱 쪽: 알람을 다시 맞추고 소리·오더알림 설정을 되돌림
     if (ph && bkApp()) { let r = null; try { r = await window.__hjApp.bkPut(ph); } catch {} if (!r || r.ok === false) bad = '⚠ 메모 알람·오더알림 설정은 못 불러왔어요. 한 번 더 불러와 주세요'; }
     else if (ph) bad = '⚠ 메모 알람·오더알림 설정은 앱 5.4를 설치한 뒤 다시 불러와 주세요';
@@ -8341,7 +8348,8 @@
     return r.map(o => ({ ...o, from: ocrFix(o.from), to: ocrFix(o.to) }));
   }
   // 같은 오더인지: 출·도가 같고, 시각이 같거나 한쪽이 시각을 모를 때 (같은 길을 다른 시각에 두 번 가는 오더는 따로)
-  const sameTime = (x, o) => !x.time || !o.time || (x.time === o.time && ordDay(x) === ordDay(o));
+  /* (1210-595) 날짜가 다르면 늘 다른 오더 · 같은 날에서만 한쪽이 시각을 모르면 같은 오더로 (전에는 시각이 없으면 날짜도 안 봐서 25일 '시각 미정' 오더가 24일 9시 오더에 묻혀 빠졌음) */
+  const sameTime = (x, o) => ordDay(x) === ordDay(o) && (!x.time || !o.time || x.time === o.time);
   // 읽은 오더를 목록에 더함 (같은 오더는 한 번만). 예약 시각이 있으면 시각 순으로
   function ordImport(found) {
     let n = 0;
@@ -17347,7 +17355,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     for (const d of ad.status === 'fulfilled' ? ad.value : []) { const road = d.road_address && d.road_address.address_name; out.push({ q: road || d.address_name, sub: road && d.address && d.address.address_name !== road ? '지번 ' + d.address.address_name : '', cat: '주소', lat: +d.y, lng: +d.x }); }
     (generic ? nl.concat(kl) : kl.concat(nl)).forEach(d => out.push(pl(d)));
     const seen = new Set();
-    F.list = out.filter(x => { const k = x.q + '|' + x.lat.toFixed(4); if (!isFinite(x.lat) || !isFinite(x.lng) || seen.has(k)) return false; seen.add(k); return true; })
+    F.list = out.filter(x => { const k = x.q + '|' + (+x.lat).toFixed(4) + '|' + (+x.lng).toFixed(4); /* (1210-595) 경도도: 이름 · 위도만 같은 먼 곳이 빠졌음 */ if (!isFinite(x.lat) || !isFinite(x.lng) || seen.has(k)) return false; seen.add(k); return true; })
       .slice(0, 15).map(x => ({ ...x, km: me ? kmBetween(me.lat, me.lng, x.lat, x.lng) : null }));
     if (!F.list.length) F.err = `'${q}' 검색 결과가 없어요`;
     hjFindPaint(); hjFindPins(true);
@@ -22898,12 +22906,12 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (state.mode === 'inc' || state.mode === 'jam' || mapOn() || state.mode === 'food') return;
     // 오래 열어둔 탭으로 돌아오면 목록 유효기간 확인
     const mem = state.index.ex;
-    if (mem && Date.now() - mem.t > INDEX_TTL && !isMenuView() && !isHome()) renderRoute();
+    if (!isMenuView() && !isHome() && ((routeWait && state.mode === 'cctv') || (mem && Date.now() - mem.t > INDEX_TTL))) renderRoute(); /* (1210-595) 받다가 취소된 목록도 */
     if (player.cam) playOne(player.list, player.id); else observeFeed();
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-594'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-595'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -28446,7 +28454,7 @@ function oaPaint() {
       const pick = !$('#maPick').hidden && maApp(), p = pick ? maPickRead() : null;
       if (!memoStore()) return;
       let say = '저장했어요';
-      if (p && p.at > Date.now() + 30000) { maSetAt(p.at, p); say = `저장했어요 · 알람 ${maShort(p)}`; }
+      if (p && p.at > Date.now() + 30000) say = (await maSetAt(p.at, p)) ? `저장했어요 · 알람 ${maShort(p)}` : '저장했어요 · 알람은 맞추지 못했어요'; /* (1210-595) 알람이 실제로 걸렸을 때만 '알람 15:00' */
       else if (pick && maP.mode === 'rep' && !p.rep) say = '저장했어요 · 요일을 고르지 않아 알람은 맞추지 않았어요';
       else if (p && p.at) say = '저장했어요 · 알람은 이미 지난 시각이라 맞추지 않았어요';
       maPickHide();
@@ -28649,17 +28657,20 @@ function oaPaint() {
     setTimeout(() => { try { $('#maPick').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch {} }, 30);
   }
   async function maSetAt(at, o) {
-    if (!memo.id || !maApp()) return;
+    /* (1210-595) 돌려주는 값: 알람을 실제로 맞췄으면 true (저장 버튼이 이것을 보고 '알람 15:00'을 씀) */
+    if (!memo.id || !maApp()) return false;
     const rep = (o && o.rep) & 127, tm = o && o.tm != null ? o.tm : maTmOf(at), hol = !!(o && o.hol && rep);
-    if (rep && maV() < 17) { $('#memoAt').textContent = '요일 반복 알람은 빙구네비 앱 4.8부터 돼요. 새 앱을 설치해 주세요'; return; } // (1210-337)
-    if (!(at > Date.now() + 30000)) { maWhenPaint(); return; }
+    if (rep && maV() < 17) { $('#memoAt').textContent = '요일 반복 알람은 빙구네비 앱 4.8부터 돼요. 새 앱을 설치해 주세요'; return false; } /* (1210-337) */
+    if (!(at > Date.now() + 30000)) { maWhenPaint(); return false; }
     const t = $('#memoT').value.trim(), b = $('#memoB').value.replace(/\s+$/, '');
-    try { window.__hjApp.maSet({ id: memo.id, at, t, b, rep, tm, hol, on: true }); } catch { return; }
+    try { const r = window.__hjApp.maSet({ id: memo.id, at, t, b, rep, tm, hol, on: true }); if (r && typeof r.then === 'function') { const x = await r; if (x === false || (x && x.ok === false)) return false; } else if (r === false) return false; } catch { return false; }
     ma.m.set(memo.id, { id: memo.id, at, n: 0, rep, tm, hol, on: true });
     maPickHide(); maPaint();
-    $('#memoAt').textContent = (+window.__hjApp.v || 0) < 16 ? '이 앱은 메모 알람이 안 걸려요. 빙구네비 앱 4.7을 설치해 주세요' : `알람: ${rep ? `${maShort({ rep, tm, hol })} · 다음 ${maLabel(at)}` : maLabel(at)}`; // (1210-336) 앱 4.6까지는 제목이 메시지 종류를 덮어써 알람이 안 걸렸음
-    if (!ma.notif && await appAsk({ title: '알림이 꺼져 있어요', text: '빙구네비 알림이 꺼져 있으면 알람이 울리지 않아요. 알림 설정을 열까요?', yes: '설정 열기', no: '나중에' })) { try { window.__hjApp.notifPerm(); } catch {} return; }
-    if (ma.diag && ma.diag.exact === false) { $('#memoAt').textContent += MA_LATE; maHow('exact'); } // (1210-347) 알람은 이미 맞췄고, 정확한 알람을 켜는 법만 보여 줌
+    $('#memoAt').textContent = (+window.__hjApp.v || 0) < 16 ? '이 앱은 메모 알람이 안 걸려요. 빙구네비 앱 4.7을 설치해 주세요' : `알람: ${rep ? `${maShort({ rep, tm, hol })} · 다음 ${maLabel(at)}` : maLabel(at)}`; /* (1210-336) 앱 4.6까지는 제목이 메시지 종류를 덮어써 알람이 안 걸렸음 */
+    if ((+window.__hjApp.v || 0) < 16) return false;
+    if (!ma.notif && await appAsk({ title: '알림이 꺼져 있어요', text: '빙구네비 알림이 꺼져 있으면 알람이 울리지 않아요. 알림 설정을 열까요?', yes: '설정 열기', no: '나중에' })) { try { window.__hjApp.notifPerm(); } catch {} return true; }
+    if (ma.diag && ma.diag.exact === false) { $('#memoAt').textContent += MA_LATE; maHow('exact'); } /* (1210-347) 알람은 이미 맞췄고, 정확한 알람을 켜는 법만 보여 줌 */
+    return true;
   }
   // (1210-347 · 앱 5.7) 정확한 알람 · 배터리는 앱이 저절로 켜지 않고 사용자가 설정에서 직접 켬 → 켜는 법 + [설정 열기]. 돌아오면 켜졌는지 다시 봄
   const MA_HOW = {
@@ -29482,4 +29493,4 @@ void main() {
     setTimeout(() => { if (state.key) showBanner(''); }, 6000);
   }
 })();
-System.Collections.Hashtable
+System.Collections.HashtableSystem.Collections.Hashtable

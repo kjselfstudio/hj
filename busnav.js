@@ -274,15 +274,16 @@
   }
   // ---------- 도보 경로 ----------
   async function loadWalk(g) {
-    const s0 = S, me = S.pos, f = g.from, near = me && (!f || f.me || f.lat == null || dist(me, f) < (S.i || S.walk ? 400 : 1500)), a = near || !f || f.lat == null ? me : f;
+    const s0 = S, wq = g.wq = (g.wq || 0) + 1, me = S.pos, f = g.from, /* (1210-595) wq: 다시 찾을 때마다 번호 · 늦게 온 옛 위치 기준 길이 새 길을 덮지 않게 */ near = me && (!f || f.me || f.lat == null || dist(me, f) < (S.i || S.walk ? 400 : 1500)), a = near || !f || f.lat == null ? me : f;
     if (!a) { g.wait = true; paint(); return; } // 위치가 오면 다시
     g.wait = false; g.far = !near && !!me; g.rt = { st: 'load' }; g.arr0 = Date.now();
     try {
       const px = g.px; g.px = null; const L = px && (a === f || proj(mkLine(px.pts), a).off < 60) ? [px] : await kit().walk({ q: '내 위치', lat: a.lat, lng: a.lng }, { q: g.to.q, lat: g.to.lat, lng: g.to.lng }), x = L[0];
-      if (S !== s0 || !x) return;
+      if (S !== s0 || !x || g.wq !== wq) return;
       g.rt = { st: 'ok', line: mkLine(x.pts), steps: x.steps, min: x.min, m: x.m, P: x.pts, near: x.near || null, a0: { lat: a.lat, lng: a.lng } }; /* near: 목적지까지 걷는 길이 없어 바로 옆 길까지 안내 { m 목적지까지 남는 거리, q 주소 } */ const C = [0]; for (let i = 1; i < x.pts.length; i++) C.push(C[i - 1] + dist({ lat: x.pts[i - 1][0], lng: x.pts[i - 1][1] }, { lat: x.pts[i][0], lng: x.pts[i][1] }));
       g.rt.steps = x.steps.map(q => ({ ...q, s: C[q.i] || 0 })); g.pd = null; g.in = false; g.offN = 0; g.said = {};
-    } catch (e) { if (S !== s0) return; g.rt = { st: 'err', err: e.message || '도보 경로를 못 받았어요', t: Date.now() }; }
+    } catch (e) { if (S !== s0 || g.wq !== wq) return; g.rt = { st: 'err', err: e.message || '도보 경로를 못 받았어요', t: Date.now() }; }
+    if (g.wq !== wq) return;
     if (cur() === g) { drawMap(); if (S.pos) tick(); else paint(); }
   }
   // ---------- 위치 ----------
@@ -1167,4 +1168,4 @@
   };
   setTimeout(() => { resume(); if (!S && app()) app().bn({ on: false }); }, 1800); // 이어 갈 안내가 없으면 앱의 알림도 끔
 })();
-System.Collections.Hashtable
+System.Collections.HashtableSystem.Collections.Hashtable

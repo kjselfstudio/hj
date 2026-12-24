@@ -1499,7 +1499,7 @@
   const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let places = (() => { try { const a = JSON.parse(localStorage.getItem(PL_KEY) || '[]'); return Array.isArray(a) ? a.filter(p => p && isFinite(p.lat) && isFinite(p.lng)) : []; } catch { return []; } })();
   let plEl = null, pcEl = null, plRes = null, plMsg = '', plBusy = false, pcPlace = null;
-  const plSave = () => { try { localStorage.setItem(PL_KEY, JSON.stringify(places)); } catch {} };
+  const plSave = () => { try { localStorage.setItem(PL_KEY, JSON.stringify(places)); return true; } catch { return false; } }; /* (1210-595) 저장됐는지 돌려줌 */
   // 처음부터 넣어 두는 장소: 폰마다 한 번만 넣음 (지우거나 이름을 바꿔도 다시 생기지 않음). rad = 📡 누르면 이 반경(km)으로
   const PL_SEED = [
     { id: 's-anyang', name: '안양역', addr: '경기 안양시 만안구 만안로 244', lat: 37.401857, lng: 126.922644, rad: 50 },
@@ -1655,19 +1655,19 @@
     if (name == null) return;
     name = name.trim().slice(0, 30) || r.name;
     const p = { id: 'p' + Date.now().toString(36), name, addr: r.addr, lat: +r.lat.toFixed(6), lng: +r.lng.toFixed(6) };
-    places.push(p); plSave(); placeSync();
+    places.push(p); if (!plSave()) { places.pop(); return toast('⚠ 저장공간이 모자라 추가하지 못했어요'); } placeSync(); /* (1210-595) 전에는 저장이 안 돼도 '추가했어요' */
     plRes = null; plMsg = ''; plEl.querySelector('input').value = ''; plRender();
     toast(`📍 ${name} 추가했어요`);
   }
   async function plRename(p) {
     const name = await ask({ icon: '✏️', title: '이름 바꾸기', input: p.name });
     if (name == null || !name.trim()) return;
-    p.name = name.trim().slice(0, 30); plSave(); placeSync(); plRender();
+    const old = p.name; p.name = name.trim().slice(0, 30); if (!plSave()) { p.name = old; return toast('⚠ 저장공간이 모자라 이름을 바꾸지 못했어요'); } placeSync(); plRender();
     if (pcPlace === p) plCard(p);
   }
   async function plDel(p) {
     if (!(await ask({ icon: '🗑️', danger: true, title: `"${p.name}"을(를) 지울까요?` }))) return;
-    places = places.filter(q => q !== p); plSave(); placeSync(); plRender();
+    const keep = places; places = places.filter(q => q !== p); if (!plSave()) { places = keep; return toast('⚠ 저장공간이 모자라 지우지 못했어요'); } placeSync(); plRender();
     if (pcPlace === p) plCard(null);
     toast(`📍 ${p.name} 지웠어요`);
   }
@@ -5633,4 +5633,4 @@
     dataReady() { if (built) idleBuild(); }, // 다른 지도 자료가 뒤에서 도착하면 한가할 때 미리 그려 둠
   };
 })();
-System.Collections.Hashtable
+System.Collections.HashtableSystem.Collections.Hashtable
