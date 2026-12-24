@@ -9416,7 +9416,7 @@
     }
   }
   // 카카오에만 있는 길의 버스: 진짜 정류장(번호·ID) · 노선 ID · 지나는 정류장 위치 (같은 정류장은 한 번만 물음)
-  const kpPick = (L, n, y, x) => { const c = L.filter(o => taNm(o.name) === taNm(n)), M = c.length ? c : L; let b = null, bd = 1e9; for (const o of M) { const d = stM(y, x, o.lat, o.lng); if (d < bd) { bd = d; b = o; } } return b && bd <= (c.length ? 300 : 40) ? b : null; };
+  const kpPick = (L, n, y, x) => { const pn = v => taNm(String(v || '').replace(/\([^)]*\)/g, '')); let c = L.filter(o => taNm(o.name) === taNm(n)); if (!c.length && /\(/.test(n || '')) c = L.filter(o => pn(o.name) === pn(n)); /* (1210-577) 이름이 똑같은 곳이 없으면 괄호를 떼고: 카카오 '잠실광역환승센터(지하)' = 정류장 '잠실광역환승센터' (2026-12-24 안산 → 포천 3006 정류장을 못 찾아 배차 · 도착정보가 비었음) */ const M = c.length ? c : L; let b = null, bd = 1e9; for (const o of M) { const d = stM(y, x, o.lat, o.lng); if (d < bd) { bd = d; b = o; } } return b && bd <= (c.length ? 300 : 40) ? b : null; };
   const kpSid = o => { const S = o.ids.find(i => i.src === 'seoul'), T = o.ids.find(i => i.src === 'tago'), G = o.ids.find(i => i.src === 'gg'); return S && S.st ? { sid: S.st, city: 1000 } : T ? { sid: T.n, city: +T.c || 0 } : G ? { sid: 'GGB' + G.id, city: 0 } : null; };
   // (1210-473) 티맵은 광주 버스 · 정류장을 옛날 이름으로 줌 ('좌석02' = 지금 1001번 · '일곡38' = 38번 · '한국은행' = 시청역2번출구, 길 양쪽에 있음)
   //   → 이름은 안 믿고, 광주 BIS의 모든 노선(127개, 하루 한 번만 받음)에서 타는 곳 → 내리는 곳 순서로 지나는 버스와 진짜 정류장을 자리로 찾음 (반대편 정류장도 안 고르게 됨)
@@ -18160,7 +18160,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   };
   const busIvRed = (s, no) => { const v = s.t === 2 ? busIvOf(s) : 0; if (!v || v < busIvMax()) return ''; const L = busLivs(s), x = no ? L.find(l => l.no === no) : L.find(l => l.iv === v); return `<em class="ivr">배차 ${(x && (x.tx || x.iv)) || v}분</em>`; };
   // 버스 구간의 배차: 노선마다 배차를 다 알면 그중 가장 짧은 것 (자주 오는 버스를 타면 되니까), 아니면 ODsay 구간 배차
-  function busIvOf(s) { const L = busLivs(s); return L.length && L.every(x => x.iv > 0) ? Math.min(...L.map(x => x.iv)) : (+s.iv || 0); }
+  function busIvOf(s) { const L = busLivs(s); if (L.length && L.every(x => x.iv > 0)) return Math.min(...L.map(x => x.iv)); const v = +s.iv || 0; if (!(s.lanes && s.lanes.length > 1)) return v; const r = ta.arr.get(taSK(s)), C = [v, ...L.map(x => +x.iv || 0), r && !r.err ? +r.iv || 0 : 0].filter(x => x > 0); return C.length ? Math.min(...C) : 0; } /* (1210-577) 여러 버스가 서는 곳: 아는 노선 배차 · 그 정류장 도착정보 배차 가운데 가장 짧은 것 (2026-12-24 이천시청 283/21-9/250/286이 250 하나의 배차 480분으로 빨갛게 보였음) */
 
   // 버스 번호 옆 '배차 70분' (40분↑ 주황 · 60분↑ 빨강). 여러 버스 구간이면 긴 버스만 번호와 함께
   function busIvBadge(s) {
@@ -22777,7 +22777,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-576'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-577'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
