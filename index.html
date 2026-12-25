@@ -3507,6 +3507,10 @@
   :is(.ord-rt, .tax) .ta b { color: #16a34a; font-weight: 800; font-size: 12.5px; }
   :is(.ord-rt, .tax) .ta em { font-style: normal; font-weight: 800; color: var(--text); font-size: 12.5px; }
   :is(.ord-rt, .tax) .ta .l1 b, :is(.ord-rt, .tax) .ta .l1 em { font-size: 14.5px; }
+/* (1210-607) 뛰면 탑승가능 (주황) · 탈 차 (파랑) · 못 탐 (흐리게) */
+em.ta-run, :is(.ord-rt, .tax) .ta .l em.ta-run, :is(.ord-rt, .tax) .ta .l1 em.ta-run { display: inline-block; margin: 0 4px; padding: 0 6px; border-radius: 6px; background: #fff1e0; color: #d9480f; font-style: normal; font-weight: 800; font-size: 12px; line-height: 1.6; white-space: nowrap; vertical-align: baseline; }
+:is(.ord-rt, .tax) .ta .l.ta-no { opacity: .45; }
+small.ta-ride { margin-left: 4px; color: #1c7ed6; font-weight: 800; }
   :is(.ord-rt, .tax) .ta i { font-style: normal; color: var(--muted); }
   :is(.ord-rt, .tax) .ta s { color: var(--muted); opacity: .75; font-size: 12px; }
   :is(.ord-rt, .tax) .ta u { text-decoration: none; font-size: 10.5px; opacity: .8; margin-left: 1px; }
@@ -4743,7 +4747,7 @@
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-606" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-607" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
 <script src="busnav.js?v=1210-602" charset="utf-8" defer></script>
 </body>
