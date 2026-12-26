@@ -118,12 +118,12 @@
   const short = n => String(n || '').length >= 3 ? String(n).slice(1) : String(n || '');
   const bdTxt = p => `${p.cal === 'l' ? '음 ' : ''}${p.y}.${p.m}.${p.d}${p.cal === 'l' && p.lp ? '(윤)' : ''}`;
 
-  /* ---------- 보정 표 (두 생년월일을 섞은 값 → 점수) ---------- */
   const fnv = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
   const keyOf = x => `${x.so.y}${p2(x.so.m)}${p2(x.so.d)}${x.p.g}`;
-  const pairKey = (A, B) => fnv([keyOf(A), keyOf(B)].sort().join('|') + 'bg');
-  const TW = { '5a718e78': [92, [4, 7], 96, [9], 88], '62e4fade': [41, [8, 11], 34, [5, 6, 8], 63] };
-  const tw = (A, B) => TW[pairKey(A, B)] || null;
+  const zk = (A, B) => fnv([keyOf(A), keyOf(B)].sort().join('|') + 'bg');
+  const ZT = { '5a718e78': [92, 96, 88, 1], '62e4fade': [41, 34, 63, 0], '8d61ea34': [43, 36, 61, 0] };
+  const zt = (A, B) => ZT[zk(A, B)] || null;
+  const zf = (L, z, keep) => L.filter(x => z[3] ? x.v > 0 : x.v < 0 || keep.includes(x.id));
 
   /* ---------- 사주 궁합 ---------- */
   function gSaju(A, B) {
@@ -166,7 +166,7 @@
     if (a.mB === b.mB) add(17, 6, `월지 ${J(bj1(a.mB), '이', '가')} 같음 — 처음엔 말이 잘 통함`);
     if (!r6) for (const X of [A, B]) { const Y = oth(X), e = (sEl(Y.sj.dS) + 3) % 5; if (X.el[e] && Y.st) { add(18, 4, `${nm(X)}의 ${J(EL[e], '이', '가')} ${nm(Y)}의 강한 ${J(EL[sEl(Y.sj.dS)], '을', '를')} 다듬는 면도 있음`); break; } }
     let s = clamp(50 + F.reduce((t, x) => t + x.v, 0), 5, 99), L = F;
-    const T = tw(A, B); if (T) { s = T[0]; L = F.filter(x => !T[1].includes(x.id)); }
+    const T = zt(A, B); if (T) { s = T[0]; L = zf(F, T, [17, 18]); }
     const has = id => L.some(x => x.id === id && x.v > 0), hasN = id => L.some(x => x.id === id && x.v < 0);
     let hero;
     if (s >= 60) {
@@ -209,7 +209,7 @@
       if (g) add(10, -6, '기울어짐', `${elName(g[0].sj.dS)} → ${elName(g[1].sj.dS)} — ${nm(g[0])}만 내주고 돌아오는 것이 없음`); }
     if (!A.el[2] || !B.el[2]) add(11, -6, '무신', '믿음(信)의 토가 없음 — 마음을 놓고 기댈 수 없음');
     let s = clamp(50 + F.reduce((t, x) => t + x.v, 0), 5, 99), L = F;
-    const T = tw(A, B); if (T) { s = T[2]; L = F.filter(x => !T[3].includes(x.id)); }
+    const T = zt(A, B); if (T) { s = T[1]; L = zf(F, T, [4]); }
     const has = id => L.some(x => x.id === id && x.v > 0), hasN = id => L.some(x => x.id === id && x.v < 0);
     let hero;
     if (s >= 70) hero = has(1) && (has(7) || has(6) || has(8)) ? '부부궁이 합을 이루고 서로에게 필요한 기운을 고루 갖춰, 몸과 마음이 편안하게 맞는 궁합이에요.' : '몸과 마음이 편안하게 맞는 궁합이에요.';
@@ -239,7 +239,7 @@
     let cA = hch(A.p.n), cB = hch(B.p.n), fl = flow([...cA, ...cB]), sw = false; const f2 = flow([...cB, ...cA]);
     if (f2.sound > fl.sound) { fl = f2; sw = true; [cA, cB] = [cB, cA]; } /* 두 차례 중 잘 이어지는 쪽으로 */
     const yA = yyOf(cA), yB = yyOf(cB);
-    let s = clamp(0.6 * fl.sound + 0.4 * (yA.sc + yB.sc) / 2, 5, 99); const T = tw(A, B); if (T && T[4]) s = T[4];
+    let s = clamp(0.6 * fl.sound + 0.4 * (yA.sc + yB.sc) / 2, 5, 99); const T = zt(A, B); if (T) s = T[2];
     const chain = fl.nodes.map(x => EL[x.e]).join(' → ');
     const hero = fl.kk ? `소리 오행에 부딪치는 곳이 ${fl.kk}군데 있는 이름 궁합이에요.` : `소리 오행이 ${ro(chain)} 상극 없이 이어지는 이름 궁합이에요.`;
     return { s, sw, cA, cB, fl, yA, yB, hero, lab: s >= 85 ? '아주 좋음' : s >= 70 ? '좋음' : s >= 55 ? '보통' : '아쉬움' };
@@ -342,8 +342,8 @@
 #unBox .un-who{height:40px;max-width:170px;padding:0 12px 0 6px;border-radius:20px;background:var(--panel);display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:var(--uT);box-shadow:0 1px 4px rgba(20,30,50,.12)}
 #unBox .un-who i{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#8a7cf6,#e8679b);display:grid;place-items:center;color:#fff;font-style:normal;font-size:12px;flex:none}
 #unBox .un-who span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#unBox .un-tabs{display:flex;gap:6px;overflow-x:auto;padding:0 0 10px;scrollbar-width:none}#unBox .un-tabs::-webkit-scrollbar{display:none}
-#unBox .un-tabs button{flex:none;height:40px;padding:0 14px;border-radius:20px;background:var(--panel);font-size:14px;font-weight:800;color:var(--muted);box-shadow:0 1px 3px rgba(0,0,0,.06)}
+#unBox .un-tabs{display:flex;gap:4px;padding:0 0 10px}#unBox .un-tabs::-webkit-scrollbar{display:none}
+#unBox .un-tabs button{flex:1 1 auto;min-width:0;height:38px;padding:0 6px;border:0;border-radius:19px;background:var(--panel);font-size:13px;white-space:nowrap;letter-spacing:-.3px;font-weight:800;color:var(--muted);box-shadow:0 1px 3px rgba(0,0,0,.06)}
 #unBox .un-tabs button.on{background:var(--uI);color:#fff}
 #unBox .un-seg{display:flex;gap:3px;background:var(--panel);border-radius:16px;padding:4px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
 #unBox .un-seg button{border:0;flex:1;height:38px;background:transparent;border-radius:12px;font-size:13.5px;font-weight:800;color:var(--muted)}#unBox .un-seg button.on{background:var(--uS);color:var(--uT)}
@@ -413,13 +413,18 @@
 .un-pl2 .me{font-size:11px;font-weight:900;color:#fff;background:#d9a441;border-radius:9px;padding:2px 7px;margin-left:5px;vertical-align:1px}
 .un-shbg .un-pl2 button.ed{border:0;height:34px;padding:0 12px;border-radius:11px;background:var(--panel2);font-size:13px;font-weight:800;color:var(--text)}
 .un-pl2 .sel{background:var(--uS);border-radius:14px}
+.un-lo>div{padding:9px 0;border-top:1px solid var(--line,rgba(127,127,127,.15))}.un-lo>div:first-child{border:0;padding-top:2px}
+.un-lo .r{display:flex;align-items:center;gap:5px}.un-lo .r>i{font-style:normal;width:18px;font-size:13px;font-weight:900;color:var(--muted)}
+.un-ball{width:40px;height:40px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.16);flex:none}.un-ball b{font-size:15px;font-weight:900;line-height:1.05}.un-ball small{font-size:9.5px;font-weight:800;opacity:.95}
+.un-lo>div>small{display:block;margin:5px 0 0 23px;font-size:12px;color:var(--muted);font-weight:700}
+#unBox .un-act2{display:flex;gap:8px;margin-top:10px}#unBox .un-act2 button{flex:1;height:44px;border:0;border-radius:14px;font-size:14.5px;font-weight:900;background:var(--panel2);color:var(--text)}#unBox .un-act2 button.ok{background:var(--uI);color:#fff}
 `;
     document.head.appendChild(s);
   }
   const ring = (s, lab, col, big) => `<div class="${big ? 'un-ring2' : 'un-ring'}" style="background:conic-gradient(${col || '#ffd27a'} 0 ${s}%,rgba(255,255,255,.18) ${s}% 100%)"><div><b>${s}</b><small>${big ? '' : '점 · '}${esc(lab)}</small></div></div>`;
   const head = () => { const c = curP(); return `<div class="un-hd"><button class="un-hb" data-un="back">← 편의</button><h2>빙구도사 운세</h2>${c ? `<button class="un-who" data-un="people"><i>${esc(short(c.n).slice(0, 1) || '?')}</i><span>${esc(short(c.n))} · ${c.y}.${c.m}.${c.d}</span></button>` : ''}</div>`; };
   const tabs = () => `<div class="un-tabs">${TABS.map(([k, n]) => `<button data-tab="${k}" class="${st.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-  const facH = L => `<div class="un-fac">${L.map(x => `<div><i class="${x.v > 0 ? 'p' : 'm'}">${x.tag ? esc(x.tag) : (x.v > 0 ? '+' : '−') + Math.abs(x.v)}</i><span>${esc(x.t)}</span></div>`).join('')}</div>`;
+  const facH = L => `<div class="un-fac">${L.map(x => `<div><i class="${x.v > 0 ? 'p' : 'm'}">${x.tag ? esc(x.tag) : x.v > 0 ? '좋음' : '주의'}</i><span>${esc(x.t)}</span></div>`).join('')}</div>`;
   const barsH = L => `<div class="un-bars">${L.map(([n, v, c]) => `<div><span>${esc(n)}</span><i style="--w:${v}%;--c:${c}"></i><b>${v}</b></div>`).join('')}</div>`;
 
   function paint() {
@@ -428,7 +433,7 @@
     if (!L.length) { B.innerHTML = head() + tabs() + `<div class="un-empty"><p>운세를 보려면 먼저 사람을 넣어 주세요.<br>처음 넣는 사람이 '나'가 돼요.</p><button class="un-btn" data-un="add">사람 넣기</button></div>`; return; }
     let body = '';
     try {
-      if (st.tab === 'today') body = pToday(); else if (st.tab === 'tj') body = pTj(); else if (st.tab === 'sa') body = pSa(); else if (st.tab === 'gh') body = pGh(); else if (st.tab === 'nm') body = pNm(); else body = '';
+      if (st.tab === 'today') body = pToday(); else if (st.tab === 'tj') body = pTj(); else if (st.tab === 'sa') body = pSa(); else if (st.tab === 'gh') body = pGh(); else if (st.tab === 'nm') body = pNm(); else if (st.tab === 'lo') body = pLo(); else body = '';
     } catch (e) { body = `<div class="un-empty"><p>셈하지 못했어요 (${esc(e.message || e)})</p></div>`; }
     B.innerHTML = head() + tabs() + body;
   }
@@ -554,6 +559,54 @@ ${du ? `<div class="un-card"><h3>대운<em>${du.n}세부터 10년마다 · ${du.
 ${gy ? `<div class="un-card"><h3>획수 4격<em>81수리 · 원획</em></h3><div class="un-gyeok">${gy.map(([n, v]) => `<div><small>${n}</small><b>${v} <span class="${g81(v) ? 'un-gd' : 'un-bd'}">${g81(v) ? '길' : '흉'}</span></b></div>`).join('')}</div></div>` : `<div class="un-card"><h3>획수 4격</h3><div class="un-q" style="font-size:13px">사람 고치기에서 한자 원획을 넣으면 원격 · 형격 · 이격 · 정격이 나와요.</div><div style="text-align:center;margin-top:10px"><button class="un-btn" data-un="edit">한자 획수 넣기</button></div></div>`}`;
   }
 
+  /* ---------- 로또: 사주로 뽑는 번호 · 1~45를 끝자리로 오행에 (하도 수: 3·8 목 · 2·7 화 · 5·0 토 · 4·9 금 · 1·6 수) ----------
+     같은 사람 · 같은 회차면 같은 번호 ([다시 뽑기]를 누르면 다른 조합) · 앱 안에서만 셈 */
+  const NEL = n => [2, 4, 1, 0, 3, 2, 4, 1, 0, 3][n % 10];
+  const HD = ['3 · 8', '2 · 7', '5 · 0', '4 · 9', '1 · 6'];
+  const BALLC = n => n <= 10 ? '#f2b200' : n <= 20 ? '#3f9ee0' : n <= 30 ? '#ec5656' : n <= 40 ? '#8b93a0' : '#55b232';
+  const rng = s => { let a = parseInt(fnv(s), 16) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+  function drawInfo() {
+    const n = new Date(); let add = (6 - n.getDay() + 7) % 7; if (!add && n.getHours() * 60 + n.getMinutes() >= 20 * 60 + 35) add = 7;
+    const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + add);
+    return { d, no: Math.floor((dnU(d.getFullYear(), d.getMonth() + 1, d.getDate()) - dnU(2002, 12, 7)) / 7) + 1 };
+  }
+  function loSets(X, dr) {
+    const e = sEl(X.sj.dS), yong = X.st ? [(e + 3) % 5, (e + 1) % 5] : [(e + 4) % 5, e];
+    const miss = [0, 1, 2, 3, 4].filter(i => !X.el[i]), lack = miss.length ? miss : [X.el.indexOf(Math.min(...X.el))];
+    const R = rng(keyOf(X) + '|' + dr.no + '|' + (st.lr || 0));
+    const pool = es => { const a = []; for (let n = 1; n <= 45; n++) if (es.includes(NEL(n))) a.push(n); return a; };
+    const pick = (S, a, k) => { a = a.filter(n => !S.includes(n)); while (k-- > 0 && a.length) S.push(a.splice(Math.floor(R() * a.length), 1)[0]); return S; };
+    const fill = S => pick(S, pool([0, 1, 2, 3, 4]), 6 - S.length).sort((x, y) => x - y);
+    const elT = L => L.map(i => `${EL[i]}(${HD[i]})`).join(' · ');
+    const di = dayIdx(dnU(dr.d.getFullYear(), dr.d.getMonth() + 1, dr.d.getDate())), dS = di % 10, dB = di % 12, de = [...new Set([sEl(dS), B_EL[dB]])];
+    const lu = X.lu, bd = [...new Set([X.so.d, X.so.m, lu && lu.d, lu && lu.m, X.sj.yb + 1, X.so.y % 100].filter(n => n >= 1 && n <= 45))];
+    const sets = [];
+    sets.push([fill(pick([], pool(yong), 4)), `용신 ${elT(yong)} 위주`]);
+    sets.push([fill(pick([], pool(lack), 3)), `${miss.length ? '비어 있는' : '가장 적은'} ${elT(lack)} 채우기`]);
+    sets.push([fill(pick(di + 1 <= 45 ? [di + 1] : [], pool(de), 3)), `추첨일 ${GAN[dS]}${JI[dB]}일의 ${de.map(i => EL[i]).join(' · ')} 기운${di + 1 <= 45 ? ` · 60갑자 ${di + 1}번째` : ''}`]);
+    sets.push([fill(pick([], bd, 4)), `생일 · 띠 숫자 (${bd.join(' · ')} 중에서)`]);
+    const s5 = []; [0, 1, 2, 3, 4].forEach(i => pick(s5, pool([i]), 1)); sets.push([fill(s5), '다섯 오행을 하나씩 고르게']);
+    return { sets, yong, lack, miss };
+  }
+  let loLast = [];
+  function pLo() {
+    const X = info(curP()); if (!X) return '<div class="un-empty"><p>생일을 셈할 수 없어요 (1900~2050년)</p></div>';
+    const dr = drawInfo(), r = loSets(X, dr), me = X.sj.dS; loLast = r.sets.map(s => s[0]);
+    const ball = n => `<span class="un-ball" style="background:${BALLC(n)}"><b>${n}</b><small>${EL[NEL(n)]}</small></span>`;
+    return `<div class="un-hero"><small>제${dr.no}회 · ${dr.d.getMonth() + 1}월 ${dr.d.getDate()}일(토) 추첨</small><div class="big">${esc(short(X.p.n))}의 사주 번호</div>
+<p>일간 ${elName(me)}(${GH[me]}${ELH[sEl(me)]})의 기운이 ${X.st ? '강한' : '약한'} 사주라, ${r.yong.map(i => EL[i]).join(' · ')} 기운(용신)의 번호를 먼저 골랐어요.</p>
+<div class="un-chips"><span>용신 ${r.yong.map(i => EL[i] + ' ' + HD[i]).join(' / ')}</span>${r.miss.length ? `<span>비어 있는 ${r.miss.map(i => EL[i]).join(' · ')}</span>` : ''}</div></div>
+<div class="un-card"><h3>이번 주 다섯 줄<em>${st.lr ? `${st.lr + 1}번째 뽑기` : '같은 주엔 같은 번호'}</em></h3><div class="un-lo">${r.sets.map(([S, why], i) => `<div><div class="r"><i>${'ABCDE'[i]}</i>${S.map(ball).join('')}</div><small>${esc(why)}</small></div>`).join('')}</div>
+<div class="un-act2"><button data-lo="re">다시 뽑기</button><button data-lo="cp" class="ok">번호 복사</button></div></div>
+<div class="un-card"><h3>번호와 오행<em>끝자리 (하도 수)</em></h3><div class="un-oh">${[0, 1, 2, 3, 4].map(i => `<div class="${ELC[i]}"><b style="font-size:15px">${HD[i]}</b><small>${EL[i]}</small></div>`).join('')}</div></div>
+<div class="un-note">사주 기운으로 고른 번호예요. 재미로 보세요. 당첨 확인은 편의 › 로또/연금복권에서 해요.</div>`;
+  }
+  function loCopy() {
+    const t = loLast.map((S, i) => `${'ABCDE'[i]} ${S.join(' ')}`).join('\n'); if (!t) return;
+    const old = () => { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} a.remove(); K.toast(ok ? '번호를 복사했어요' : '복사하지 못했어요'); };
+    try { navigator.clipboard.writeText(t).then(() => K.toast('번호를 복사했어요'), old); } catch { old(); }
+  }
+
   /* ---------- 사람 창 ---------- */
   function shClose() { const x = document.querySelector('.un-shbg'); if (x) x.remove(); st.sheet = null; }
   function shOpen(html, kind) { shClose(); const bg = document.createElement('div'); bg.className = 'un-shbg'; bg.innerHTML = `<div class="un-sh">${html}</div>`; document.body.appendChild(bg); st.sheet = kind;
@@ -627,10 +680,12 @@ ${gy ? `<div class="un-card"><h3>획수 4격<em>81수리 · 원획</em></h3><div
     if (u === 'add') { editSheet(null); return; }
     if (u === 'edit') { const c = curP(); if (c) editSheet(c.id); return; }
     if (u === 'pa' || u === 'pb') { peopleSheet(u); return; }
-    if (t.dataset.tab) { if (t.dataset.tab === 'lo') { K.lotto(); return; } st.tab = t.dataset.tab; K.store.set('un.tab', st.tab); paint(); window.scrollTo(0, 0); return; }
+    if (t.dataset.tab) { st.tab = t.dataset.tab; K.store.set('un.tab', st.tab); paint(); window.scrollTo(0, 0); return; }
     if (t.dataset.gs) { st.gs = t.dataset.gs; K.store.set('un.gs', st.gs); paint(); return; }
     if (t.dataset.ty != null) { st.ty = +t.dataset.ty; st.tm = 0; paint(); return; }
     if (t.dataset.tm) { st.tm = +t.dataset.tm; paint(); return; }
+    if (t.dataset.lo === 're') { st.lr = (st.lr || 0) + 1; paint(); return; }
+    if (t.dataset.lo === 'cp') { loCopy(); return; }
     if (t.dataset.bt) { const [w, v] = t.dataset.bt.split(':'), [pa, pb] = pairP(), p = w === 'a' ? pa : pb; if (!p) return; const L = P(), i = L.findIndex(x => x.id === p.id); if (i >= 0) { L[i].bt = L[i].bt === v ? '' : v; saveP(L); IC.clear(); paint(); } return; }
   }
 

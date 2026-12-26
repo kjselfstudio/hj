@@ -25336,6 +25336,8 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ['rg', '오더순위 정하기', '지역을 1~5순위로 나누기 · 복사 · 저장 1~5', '#2f9e8f'],
     ['adb', 'adb', '다른 폰 무선 디버깅 · 7777 명령어', '#6b8fd6'],
     ['ocr', 'OCR', '사진 속 글자 읽기 · 복사 · 메모로 저장', '#1f9d55'],
+    ['un', '운세/궁합', '오늘의 운세 · 토정비결 · 사주 · 궁합 · 이름 · 로또 추천', '#5b47c4'], /* (1210-611) */
+    ['lo', '로또/연금복권', '당첨번호 · 빙구도사 추천 번호 · 1등 판매점 · 용지 QR 확인', '#e8a300'], /* (1210-611) 운세/궁합 다음으로 */
     ['ap', '부동산', '광주 아파트 실거래가 · 지도 · 단지 정보 · 즐겨찾기', '#b4552d'], // (1210-513)
     ['hp', '병원', '진료과목 · 이름 찾기 · 지금 진료 중 · 야간 · 주말 · 응급실 빈 병상 · 심장충격기', '#12896b'], // (1210-558 · 559)
     ['fr', '과실비율 계산기', '사고 유형 224가지 · 기본 과실 · 사정 체크하면 바로 계산 (손해보험협회 기준)', '#3b4cca'], /* (1210-566) */
@@ -25343,8 +25345,6 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ['ott', 'OTT 순위', '넷플릭스·티빙·쿠팡플레이·디즈니+·웨이브 오늘 순위', '#e5383b'],
     ['fd', '외국드라마', '중드 · 미드 · 일드 · 영드 순위 · 볼 수 있는 곳', '#e0457b'], // (1210-514)
     ['mv', '영화 순위', '박스오피스 일별·주간·월별·연도별 (영화진흥위원회)', '#7a5af8'],
-    ['lo', '로또/연금복권', '당첨번호 · 빙구도사 추천 번호 · 1등 판매점 · 용지 QR 확인', '#e8a300'],
-    ['un', '운세', '오늘의 운세 · 토정비결 · 사주 · 궁합 · 이름 · 로또 추천', '#5b47c4'], /* (1210-611) */
     ['fe', '축제', '전국 축제 · 진행 중 · 이번 주 · 지도 (한국관광공사)', '#e0457b'],
     ['mj', '맛집', '내가 저장한 맛집 · 영업시간 · 가까운 순 · 지도 · 길안내', '#e5484d'],
     ['memo', '일정/알람', '달력 · 음력 · D-day · 일정 알람 · 메모 · 음양 변환 · 날짜 셈', '#7c6cf0'], /* (1210-610) 메모/알람 → 일정/알람 (메모 · 알람은 안의 하위 메뉴) */
@@ -25361,6 +25361,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const etcSvg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ETC_IC[k]}</svg>`;
   // (1210-358) 내가 정한 순서(etc.ord, 설정 백업에 들어감). 나중에 생긴 메뉴는 기본 순서에서 바로 앞에 있던 메뉴 뒤에 끼움
   function etcItems() {
+    if (store.str('etc.ord611') !== '1') { store.set('etc.ord', []); store.set('etc.ord611', '1'); } /* (1210-611) 두 칸으로 바꾸며 새 기본 순서로 한 번 맞춤 (그 뒤 바꾼 순서는 그대로) */
     const L = []; for (const k of store.get('etc.ord', [], isArr)) { const x = ETC_ITEMS.find(v => v[0] === k); if (x && !L.includes(x)) L.push(x); }
     if (!L.length) return ETC_ITEMS;
     ETC_ITEMS.forEach((x, i) => { if (!L.includes(x)) L.splice(i ? L.indexOf(ETC_ITEMS[i - 1]) + 1 : 0, 0, x); });
@@ -25383,8 +25384,6 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   function etcShow(v) {
     if (ETC_APP[v] && !(v === 'lux' && 'AmbientLightSensor' in window) && appOnly(ETC_APP[v])) return false;
-    if (v === 'list' && etcView === 'lo' && loFrom === 'un') v = 'un'; /* (1210-611) 운세에서 연 로또 → 운세로 돌아감 */
-    if (v !== 'lo') loFrom = '';
     etcView = v; etcDragEnd(null); if (v === 'list') { try { for (const k of Object.keys(FS)) fsOff(k); } catch {} } // (1210-516) 편의 목록으로 나가면 찾던 것을 지움
     try { if (v !== 'memo' && $('#maCfgSlot').firstChild && !$('#maCfg').hidden) maCfgClose(); } catch {} // (1210-350) 목록에서 연 알람 설정은 떠날 때 닫음
     $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#dscBox').hidden = v !== 'dsc'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#mzBox').hidden = v !== 'mj'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc'; $('#jtBox').hidden = v !== 'tt'; $('#apBox').hidden = v !== 'ap'; $('#hpBox').hidden = v !== 'hp'; $('#frBox').hidden = v !== 'fr'; $('#fdBox').hidden = v !== 'fd'; $('#fvBox').hidden = v !== 'fv'; $('#calBox').hidden = v !== 'cal'; $('#unBox').hidden = v !== 'un';
@@ -25433,9 +25432,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   const calTag = c => { const p = String(c.d || '').split('-'); return '일정 ' + (Array.isArray(c.lu) ? `음력 ${c.lu[2] ? '윤' : ''}${c.lu[0]}.${c.lu[1]}` : `${+p[1]}/${+p[2]}`) + ({ w: ' 매주', m: ' 매달', y: ' 매년' }[c.rep] || ''); };
   // (1210-611) 운세: 화면은 unse.js · 토정비결 글은 unse-tj.js · 음력 표는 cal.js (처음 열 때 받음). 사람 정보는 이 폰(un.p)에만
-  let loFrom = '';
   window.unKit = { esc, store, ask: o => appAsk(o), toast: t => vcToast(t), back: () => etcShow('list'),
-    lotto: () => { if (etcShow('lo') !== false) loFrom = 'un'; },
     loadCal: () => window.calLun ? Promise.resolve() : loadScript(`cal.js?v=${MAP_VER}`), loadTj: () => window.UN_TJ ? Promise.resolve() : loadScript(`unse-tj.js?v=${MAP_VER}`) };
   function unOpen() {
     if (window.unUI) { window.unUI.show(); return; }

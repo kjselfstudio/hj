@@ -1207,8 +1207,8 @@
   /* (1210-314) 위 메뉴 [기타]: 그림 + 이름 + 한 줄 설명 목록 · 📝 메모 */
   body.etc-mode #favs, body.etc-mode #route, body.etc-mode #player, body.etc-mode #feed, body.etc-mode #menuTools, body.etc-mode #bg { display: none !important; }
   #etc { padding: 12px 12px 24px; }
-  .etc-list { display: flex; flex-direction: column; gap: 8px; }
-  .etc-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .etc-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } /* (1210-611) 두 칸 · 제목만 */
+  .etc-row { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
   .etc-row:active { transform: scale(.985); }
   /* (1210-358) 길게 눌러 순서 바꾸기 */
   .etc-row { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
@@ -1216,12 +1216,12 @@
   .etc-list.sorting .etc-row.drag { position: relative; z-index: 3; transition: box-shadow .15s; border-color: var(--c); box-shadow: 0 12px 26px -8px rgba(0,0,0,.5), 0 0 0 1px var(--c); }
   .etc-list.sorting .etc-row.drag.drop { transition: transform .16s ease-out; }
   .etc-rst { grid-column: 1 / -1; align-self: center; justify-self: center; min-height: 44px; margin-top: 4px; padding: 0 20px; border: 1px solid var(--line); border-radius: 22px; background: transparent; color: var(--text); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; }
-  .etc-ic { flex: 0 0 44px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
-  .etc-ic svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .etc-ic { flex: 0 0 40px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+  .etc-ic svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .etc-tx { display: flex; flex-direction: column; min-width: 0; }
-  .etc-tx b { font-size: 17px; font-weight: 800; }
-  .etc-tx small { margin-top: 2px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .etc-row .etc-n { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+  .etc-tx b { font-size: 16px; font-weight: 800; line-height: 1.25; }
+  .etc-tx small { display: none; }
+  .etc-row .etc-n { position: absolute; top: 5px; right: 8px; font-size: 11px; color: var(--muted); }
   @media (orientation: landscape) { .etc-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .memo-hd { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
   .memo-hd b { flex: 1; text-align: center; font-size: 17px; font-weight: 800; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
