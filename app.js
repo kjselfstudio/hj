@@ -23044,7 +23044,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-610'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-611'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -25330,6 +25330,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   ETC_IC.hp = '<rect x="3.500" y="3.500" width="17" height="17" rx="4"/><path d="M12 7.500v9M7.500 12h9"/>'; // (1210-558) 병원
   ETC_IC.fd = '<circle cx="12" cy="12" r="9"/><path d="M3.500 9.500h17M3.500 14.500h17M12 3c-3.200 3-3.200 15 0 18M12 3c3.200 3 3.200 15 0 18"/>'; // (1210-514) 외국드라마
   ETC_IC.fr = '<path d="M12 3.500v17M7.500 20.500h9M4.500 7h15M12 5.200l-7.500 1.800M12 5.200l7.500 1.800"/><path d="M4.500 7L2 13.500a2.500 2.500 0 0 0 5 0zM19.500 7L17 13.500a2.500 2.500 0 0 0 5 0z"/>'; /* (1210-566) 과실비율 계산기: 저울 */
+  ETC_IC.un = '<circle cx="12" cy="12" r="9"/><path d="M12 3a4.500 4.500 0 0 1 0 9 4.500 4.500 0 0 0 0 9"/><circle cx="12" cy="7.500" r="1.100" fill="currentColor" stroke="none"/><circle cx="12" cy="16.500" r="1.100"/>'; /* (1210-611) 운세: 태극 */
   const ETC_ITEMS = [
     ['oa', '오더알림', '배정·오더 알림 받기 · 받은 목록', '#d6453d'],
     ['rg', '오더순위 정하기', '지역을 1~5순위로 나누기 · 복사 · 저장 1~5', '#2f9e8f'],
@@ -25343,6 +25344,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ['fd', '외국드라마', '중드 · 미드 · 일드 · 영드 순위 · 볼 수 있는 곳', '#e0457b'], // (1210-514)
     ['mv', '영화 순위', '박스오피스 일별·주간·월별·연도별 (영화진흥위원회)', '#7a5af8'],
     ['lo', '로또/연금복권', '당첨번호 · 빙구도사 추천 번호 · 1등 판매점 · 용지 QR 확인', '#e8a300'],
+    ['un', '운세', '오늘의 운세 · 토정비결 · 사주 · 궁합 · 이름 · 로또 추천', '#5b47c4'], /* (1210-611) */
     ['fe', '축제', '전국 축제 · 진행 중 · 이번 주 · 지도 (한국관광공사)', '#e0457b'],
     ['mj', '맛집', '내가 저장한 맛집 · 영업시간 · 가까운 순 · 지도 · 길안내', '#e5484d'],
     ['memo', '일정/알람', '달력 · 음력 · D-day · 일정 알람 · 메모 · 음양 변환 · 날짜 셈', '#7c6cf0'], /* (1210-610) 메모/알람 → 일정/알람 (메모 · 알람은 안의 하위 메뉴) */
@@ -25381,15 +25383,18 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   function etcShow(v) {
     if (ETC_APP[v] && !(v === 'lux' && 'AmbientLightSensor' in window) && appOnly(ETC_APP[v])) return false;
+    if (v === 'list' && etcView === 'lo' && loFrom === 'un') v = 'un'; /* (1210-611) 운세에서 연 로또 → 운세로 돌아감 */
+    if (v !== 'lo') loFrom = '';
     etcView = v; etcDragEnd(null); if (v === 'list') { try { for (const k of Object.keys(FS)) fsOff(k); } catch {} } // (1210-516) 편의 목록으로 나가면 찾던 것을 지움
     try { if (v !== 'memo' && $('#maCfgSlot').firstChild && !$('#maCfg').hidden) maCfgClose(); } catch {} // (1210-350) 목록에서 연 알람 설정은 떠날 때 닫음
-    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#dscBox').hidden = v !== 'dsc'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#mzBox').hidden = v !== 'mj'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc'; $('#jtBox').hidden = v !== 'tt'; $('#apBox').hidden = v !== 'ap'; $('#hpBox').hidden = v !== 'hp'; $('#frBox').hidden = v !== 'fr'; $('#fdBox').hidden = v !== 'fd'; $('#fvBox').hidden = v !== 'fv'; $('#calBox').hidden = v !== 'cal';
+    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#dscBox').hidden = v !== 'dsc'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#mzBox').hidden = v !== 'mj'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc'; $('#jtBox').hidden = v !== 'tt'; $('#apBox').hidden = v !== 'ap'; $('#hpBox').hidden = v !== 'hp'; $('#frBox').hidden = v !== 'fr'; $('#fdBox').hidden = v !== 'fd'; $('#fvBox').hidden = v !== 'fv'; $('#calBox').hidden = v !== 'cal'; $('#unBox').hidden = v !== 'un';
+    if (v !== 'un' && window.unUI) window.unUI.hide();
     try { if (v !== 'lux') luxStop(); else luxStart(); if (v !== 'tilt') tiltStop(); else tiltStart(); } catch {} // (1210-317) 센서는 그 화면에서만
     if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'dsc') dscPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen(); else if (v === 'lo') loOpen(); else if (v === 'fe') feOpen(); else if (v === 'mj') mzOpen(); else if (v === 'oa') oaOpen(); else if (v === 'rg') rgOpen(); else if (v === 'kc') kcOpen(kc.tab); else if (v === 'tt') jtOpen();
     if (v !== 'kc') kcMicStop();
     window.scrollTo(0, 0);
     if (v === 'cal') { const id = calPend; calPend = null; calOpen(id); } /* (1210-610) */
-    if (v === 'ap') apOpen(); else if (v === 'hp') hpOpen(); else if (v === 'fr') frOpen(); else if (v === 'fd') fdOpen(); else if (v === 'fv') fvPaint(true);
+    if (v === 'ap') apOpen(); else if (v === 'hp') hpOpen(); else if (v === 'fr') frOpen(); else if (v === 'fd') fdOpen(); else if (v === 'fv') fvPaint(true); else if (v === 'un') unOpen();
   }
   // (1210-513) 부동산: 화면은 apt.js(처음 열 때 받음), 지나간 거래는 apt.txt
   window.apKit = { esc, store, fetchJson, posNow: (ok, no) => posNow(ok, no), hist: () => histSync(), on: () => state.mode === 'etc' && etcView === 'ap' && !hjCovers(), go: p => hjStart(p), back: () => { if (!(window.apUI && window.apUI.back())) etcShow('list'); } };
@@ -25427,6 +25432,16 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (window.calUI) go(); else loadScript(`cal.js?v=${MAP_VER}`).then(go).catch(() => {});
   }
   const calTag = c => { const p = String(c.d || '').split('-'); return '일정 ' + (Array.isArray(c.lu) ? `음력 ${c.lu[2] ? '윤' : ''}${c.lu[0]}.${c.lu[1]}` : `${+p[1]}/${+p[2]}`) + ({ w: ' 매주', m: ' 매달', y: ' 매년' }[c.rep] || ''); };
+  // (1210-611) 운세: 화면은 unse.js · 토정비결 글은 unse-tj.js · 음력 표는 cal.js (처음 열 때 받음). 사람 정보는 이 폰(un.p)에만
+  let loFrom = '';
+  window.unKit = { esc, store, ask: o => appAsk(o), toast: t => vcToast(t), back: () => etcShow('list'),
+    lotto: () => { if (etcShow('lo') !== false) loFrom = 'un'; },
+    loadCal: () => window.calLun ? Promise.resolve() : loadScript(`cal.js?v=${MAP_VER}`), loadTj: () => window.UN_TJ ? Promise.resolve() : loadScript(`unse-tj.js?v=${MAP_VER}`) };
+  function unOpen() {
+    if (window.unUI) { window.unUI.show(); return; }
+    $('#unBox').innerHTML = '<div class="ms-msg" style="padding:40px 16px;text-align:center">여는 중…</div>';
+    loadScript(`unse.js?v=${MAP_VER}`).then(() => { if (etcView === 'un') window.unUI.show(); }).catch(() => { $('#unBox').innerHTML = '<div class="ms-msg" style="padding:40px 16px;text-align:center">운세 파일(unse.js)을 받지 못했어요</div>'; });
+  }
   window.frKit = { esc, store, ver: () => MAP_VER, on: () => state.mode === 'etc' && etcView === 'fr' && !hjCovers(), back: () => { if (!(window.frUI && window.frUI.back())) etcShow('list'); } };
   function frOpen() {
     if (window.frUI) { window.frUI.show(); return; }
@@ -25552,6 +25567,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (k === 'ott') etcShow('ott');
     else if (k === 'mv') etcShow('mv');
     else if (k === 'lo') etcShow('lo');
+    else if (k === 'un') etcShow('un'); /* (1210-611) */
     else if (k === 'fe') etcShow('fe');
     else if (k === 'oa') etcShow('oa');
     else if (k === 'rg') etcShow('rg');
@@ -28641,6 +28657,7 @@ function oaPaint() {
     if (etcView === 'kc' && kcBack()) return true; // (1210-357) 계산 기록 먼저 닫음
     if (etcView === 'oa' && oaBack()) return true; // (1210-340) 오더알림 설정 창·고르기 먼저 닫음
     if (etcView === 'cal' && window.calUI && window.calUI.back()) return true; /* (1210-610) 일정 창 · 날짜 바꾸기 먼저 닫음 */
+    if (etcView === 'un' && window.unUI && window.unUI.back()) return true; /* (1210-611) 운세: 사람 창 먼저 닫음 */
     if (etcView === 'ed') memoClose(); else etcShow(etcView === 'memo' ? 'cal' : 'list'); /* (1210-610) 메모 · 알람 → 달력 → 편의 */
     return true;
   }

@@ -35,6 +35,7 @@
   const gz = y => GAN[(y + 6) % 10] + JI[(y + 8) % 12];
   const tti = y => TTI[(y + 8) % 12];
   const son = L => !!L && (L.d % 10 === 9 || L.d % 10 === 0); /* 손 없는 날: 음력 9 · 10 · 19 · 20 · 29 · 30일 */
+  window.calLun = { toLun, toSol, lunLen, lunLeap }; /* (1210-611) 운세(unse.js)도 같은 음력 표를 씀 */
 
   /* ---------- 날짜 글 ---------- */
   const p2 = n => String(n).padStart(2, '0');
