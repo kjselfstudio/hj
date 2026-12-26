@@ -1249,6 +1249,7 @@
   .ma-pop-sh { width: 100%; max-width: 560px; max-height: 92dvh; overflow: auto; background: var(--bg); border-radius: 24px 24px 0 0; padding: 14px 14px calc(16px + env(safe-area-inset-bottom, 0px)); }
   .ma-pop-hd { display: flex; align-items: baseline; gap: 8px; padding: 2px 4px 10px; } .ma-pop-hd b { font-size: 17px; flex: none; } .ma-pop-hd small { min-width: 0; color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ma-pop .ma-pick { margin-top: 0; }
+.ma-q.ev3 { grid-template-columns: repeat(3, 1fr); } /* (1210-612) 일정 알람: 일정 기준 빠른 단추 여섯 개 */
   .ma-q { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .ma-q button { padding: 10px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; }
   .ma-dt { display: flex; gap: 8px; margin-top: 10px; }
@@ -4036,7 +4037,7 @@ small.ta-ride { margin-left: 4px; color: #1c7ed6; font-weight: 800; }
         <div class="ma-dt"><input type="date" id="maD" aria-label="알람 날짜"><input type="time" id="maT" aria-label="알람 시각"></div>
         <div class="ma-when" id="maWhen"></div>
         <div class="ma-b"><button type="button" class="btn danger" data-ma="off" id="maOff">알람 끄기</button><button type="button" class="btn" data-ma="x">취소</button><button type="button" class="btn primary" data-ma="ok">맞추기</button></div>
-        <p class="ma-note">그 시각에 알람 소리와 함께 메모 제목이 떠요. 알림을 누르거나 [확인]을 누르지 않으면 10분 뒤 다시 울려요(1시간까지). 요일마다 반복은 확인하면 다음 요일로 넘어가요.</p>
+        <p class="ma-note" id="maNote">그 시각에 알람 소리와 함께 메모 제목이 떠요. 알림을 누르거나 [확인]을 누르지 않으면 10분 뒤 다시 울려요(1시간까지). 요일마다 반복은 확인하면 다음 요일로 넘어가요.</p>
       </div>
       <div class="memo-act"><button class="btn danger" data-memo="del" id="memoDel">삭제</button><span class="memo-at" id="memoAt"></span></div>
     </div>
@@ -4759,7 +4760,7 @@ small.ta-ride { margin-left: 4px; color: #1c7ed6; font-weight: 800; }
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-611" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-612" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
 <script src="busnav.js?v=1210-602" charset="utf-8" defer></script>
 </body>

@@ -1,5 +1,5 @@
 /* (1210-611) 빙구도사 운세: 오늘의 운세 · 토정비결 · 사주 · 궁합(사주 · 이름 · 속궁합 · 혈액형 · 견주기) · 이름 · 로또
-   사람(이름 · 성별 · 생일 · 시 · 혈액형 · 한자 획수)은 이 폰 저장소(un.p)에만 둠
+   사람(이름 · 성별 · 생일 · 시 · 혈액형 · 이름 한자 · 원획)은 이 폰 저장소(un.p)에만 둠
    음력 ↔ 양력: cal.js 음력 표(window.calLun) · 연주 · 월주 · 대운: 태양 황경을 셈한 절입 시각(몇 분 오차)
    토정비결 글: unse-tj.js (mcp-tojeong 144괘 원문, MIT) · 작괘: 상 (나이+태세수)%8 · 중 (당년 생월 날수+월건수)%6 · 하 (생일+일진수)%3 */
 (function () {
@@ -409,6 +409,13 @@
 .un-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.un-row select{flex:1;min-width:0}
 .un-sg2{display:flex;gap:4px;background:var(--panel2);border-radius:13px;padding:3px}.un-shbg .un-sg2 button{border:0;flex:1;height:38px;background:transparent;border-radius:10px;font-size:14px;font-weight:800;color:var(--muted)}.un-shbg .un-sg2 button.on{background:var(--panel);color:var(--uT);box-shadow:0 1px 4px rgba(20,30,60,.16)}
 .un-hj{display:flex;gap:6px;flex-wrap:wrap}.un-hj span{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px;font-weight:800}.un-hj input{width:56px;text-align:center}
+.un-hj small{font-size:13px;font-weight:900;color:var(--muted)}.un-hjb{border:0;width:56px;height:48px;border-radius:12px;background:var(--uS);color:var(--uT);font-size:13.5px;font-weight:900;font-family:inherit}.un-hjb.on{font-size:28px;font-weight:600;background:var(--panel2);color:var(--text);box-shadow:inset 0 0 0 1.5px var(--uI2)}
+.un-hjpk{position:fixed;inset:0;z-index:960;background:rgba(10,10,30,.35);display:flex;align-items:flex-end;justify-content:center}.un-hjpk .un-sh{max-height:84vh;padding-top:0}.un-hjpk h3{position:sticky;top:0;z-index:1;background:var(--panel);margin:0;padding:16px 0 8px}
+.un-hjq{position:sticky;top:52px;z-index:1;width:100%;box-sizing:border-box;height:44px;border-radius:12px;border:1.5px solid var(--line,rgba(127,127,127,.25));background:var(--panel2);color:var(--text);font-size:15px;padding:0 12px;font-family:inherit;box-shadow:0 8px 8px -6px var(--panel)}
+.un-hjg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.un-hjg button{border:1.5px solid var(--line,rgba(127,127,127,.2));background:var(--panel);color:var(--text);border-radius:14px;padding:8px 4px 7px;display:flex;flex-direction:column;align-items:center;gap:1px;font-family:inherit}.un-hjg button.on{border-color:var(--uI2);background:var(--uS)}
+.un-hjg b{font-size:32px;font-weight:500;line-height:1.2}.un-hjg span{font-size:13px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.un-hjg small{font-size:11.5px;font-weight:700;color:var(--muted)}
+.un-hjsep{margin:18px 0 0;font-size:13px;font-weight:900;color:var(--muted)}.un-hjcur{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;font-weight:800}.un-hjcur b{font-size:26px;font-weight:600}.un-hjcur .un-hb{margin-left:auto;height:34px}
+.un-hjm{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px}.un-hjm>div{background:var(--panel2);border-radius:14px;padding:10px 6px;text-align:center;display:flex;flex-direction:column;gap:2px}.un-hjm b{font-size:32px;font-weight:500;line-height:1.2}.un-hjm span{font-size:13px;font-weight:800}.un-hjm small{font-size:12px;color:var(--muted);font-weight:700}
 .un-act{display:flex;gap:8px;margin-top:18px}.un-shbg .un-act button{border:0;flex:1;height:48px;border-radius:14px;font-size:15px;font-weight:900;background:var(--panel2);color:var(--text)}.un-shbg .un-act button.ok{background:var(--uI);color:#fff}.un-shbg .un-act button.del{flex:none;padding:0 16px;color:#d6453d}
 .un-pl2>div{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--line,rgba(127,127,127,.15))}.un-pl2>div:first-child{border:0}
 .un-pl2 .av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;flex:none}
@@ -555,19 +562,24 @@ ${du ? `<div class="un-card"><h3>대운<em>${du.n}세부터 10년마다 · ${du.
   function pNm() {
     const p = curP(), X = info(p); const C = hch(p && p.n);
     if (!C.length) return '<div class="un-empty"><p>이름이 한글이어야 풀 수 있어요</p></div>';
-    const fl = flow(C), yy = yyOf(C), hj = Array.isArray(p.hj) && p.hj.length === [...p.n].length && p.hj.every(x => x > 0) ? p.hj : null;
+    const ix = [...p.n].map((c, i) => c >= '가' && c <= '힣' ? i : -1).filter(i => i >= 0), at = (a, f) => ix.map(i => Array.isArray(a) && a[i] != null ? a[i] : f); /* (1210-612) 한글 글자 자리만 (띄어쓰기가 있어도 C와 맞음) */
+    const fl = flow(C), yy = yyOf(C), hj = Array.isArray(p.hj) && ix.every(i => p.hj[i] > 0) ? at(p.hj, 0) : null;
     let gy = null;
     if (hj && hj.length >= 2) { const s = hj[0], gv = hj.slice(1), sum = a => a.reduce((x, y) => x + y, 0); gy = [['원격 · 초년운', sum(gv)], ['형격 · 청년운', s + gv[0]], ['이격 · 중년운', s + gv[gv.length - 1]], ['정격 · 총운', sum(hj)]]; }
     const gok = gy ? gy.filter(x => g81(x[1])).length : 0;
     let sc = gy ? 0.5 * fl.sound + 0.2 * yy.sc + 0.3 * (gok / 4 * 100) : 0.6 * fl.sound + 0.4 * yy.sc; sc = clamp(sc, 5, 99);
     const fill = X ? [...new Set(C.map(x => x.e))].filter(e => !X.el[e]) : [];
-    return `<div class="un-hero" style="text-align:center"><small>이름 풀이 · 한자 획수를 넣으면 4격까지</small>
-<div class="un-row" style="justify-content:center;margin-top:10px">${C.map((x, i) => `<div class="un-tl ${ELC[x.e]}" style="width:60px;height:64px"><b style="font-size:24px">${esc(x.c)}</b><small>${EL[x.e]} · ${hj ? hj[i] + '획' : x.n + '획'}</small></div>`).join('')}</div>
+    /* (1210-612) 고른 한자: hc 한자 · hm 뜻 · he 부수 오행 (사람 고치기에서 고름) */
+    const hc0 = at(p.hc, ''), hc = hc0.some(Boolean) ? hc0 : null, hm = at(p.hm, ''), he = at(p.he, -1), hw0 = at(p.hj, 0), hw = i => (hw0[i] > 0 ? hw0[i] : 0);
+    const hEls = hc ? [...new Set(hc.map((c, i) => c && he[i] >= 0 ? +he[i] : -1).filter(e => e >= 0))] : [], hFill = X ? hEls.filter(e => !X.el[e]) : [];
+    const hCard = hc ? `<div class="un-card"><h3>이름 한자<em>뜻 · 원획 · 부수 오행</em></h3><div class="un-hjm">${C.map((x, i) => hc[i] ? `<div><b>${esc(hc[i])}</b><span>${esc(hm[i] || '')} ${esc(x.c)}</span><small>${hw(i) ? hw(i) + '획' : ''}${he[i] >= 0 ? `${hw(i) ? ' · ' : ''}${EL[he[i]]}(${ELH[he[i]]})` : ''}</small></div>` : '').join('')}</div>${hFill.length ? `<div class="un-q" style="font-size:13px;margin-top:10px">한자 부수의 ${J(hFill.map(e => EL[e]).join(' · '), '이', '가')} 사주에 모자란 기운을 채워 줘요.</div>` : hEls.length ? `<div class="un-q" style="font-size:13px;margin-top:10px">한자 부수 오행 · ${hEls.map(e => EL[e]).join(' · ')}</div>` : ''}</div>` : '';
+    return `<div class="un-hero" style="text-align:center"><small>이름 풀이 · 한자를 고르면 4격까지</small>
+<div class="un-row" style="justify-content:center;margin-top:10px">${C.map((x, i) => `<div class="un-tl ${ELC[x.e]}" style="width:60px;height:64px"><b style="font-size:24px${hc && hc[i] ? ';font-weight:600' : ''}">${hc && hc[i] ? esc(hc[i]) : esc(x.c)}</b><small>${hc && hc[i] ? esc(x.c) : EL[x.e]} · ${hj ? hj[i] : hw(i) || x.n}획</small></div>`).join('')}</div>
 <div class="sc" style="justify-content:center"><b>${sc}</b><span>점 · ${sc >= 85 ? '아주 좋은 이름' : sc >= 70 ? '좋은 이름' : sc >= 55 ? '보통' : '아쉬운 이름'}</span></div>
 <div class="un-chips" style="justify-content:center"><span>${fl.kk ? `소리 오행 상극 ${fl.kk}곳` : '소리 오행 상생'}</span>${gy ? `<span>획수 4격 중 ${gok}개 길</span>` : ''}${fill.length ? `<span>사주에 모자란 ${J(fill.map(e => EL[e]).join(' · '), '을', '를')} 채움</span>` : ''}</div></div>
-<div class="un-card"><h3>소리 오행<em>첫소리</em></h3><div class="un-br">${fl.nodes.map((x, i) => (i ? `<div class="ar${fl.arr[i - 1].g ? '' : ' k'}"><em>${fl.arr[i - 1].t}</em></div>` : '') + `<div class="nd"><i class="${ELC[x.e]}">${EL[x.e]}</i><small>${esc(x.cs.join(' · '))}</small></div>`).join('')}</div></div>
+${hCard}<div class="un-card"><h3>소리 오행<em>첫소리</em></h3><div class="un-br">${fl.nodes.map((x, i) => (i ? `<div class="ar${fl.arr[i - 1].g ? '' : ' k'}"><em>${fl.arr[i - 1].t}</em></div>` : '') + `<div class="nd"><i class="${ELC[x.e]}">${EL[x.e]}</i><small>${esc(x.cs.join(' · '))}</small></div>`).join('')}</div></div>
 <div class="un-card"><h3>음양<em>획수 홀짝 (한글 획)</em></h3><div class="un-yy" style="grid-template-columns:1fr"><div><small>${C.map(x => x.n).join(' · ')}획</small><p>${C.map(x => `<i class="${x.n % 2 ? 'ya' : 'um'}">${x.n % 2 ? '양' : '음'}</i>`).join('')}</p><b>${!yy.u ? '모두 양 · 추진력' : !yy.y ? '모두 음 · 차분함' : `양 ${yy.y} · 음 ${yy.u} · 고르게 섞임`}</b></div></div></div>
-${gy ? `<div class="un-card"><h3>획수 4격<em>81수리 · 원획</em></h3><div class="un-gyeok">${gy.map(([n, v]) => `<div><small>${n}</small><b>${v} <span class="${g81(v) ? 'un-gd' : 'un-bd'}">${g81(v) ? '길' : '흉'}</span></b></div>`).join('')}</div></div>` : `<div class="un-card"><h3>획수 4격</h3><div class="un-q" style="font-size:13px">사람 고치기에서 한자 원획을 넣으면 원격 · 형격 · 이격 · 정격이 나와요.</div><div style="text-align:center;margin-top:10px"><button class="un-btn" data-un="edit">한자 획수 넣기</button></div></div>`}`;
+${gy ? `<div class="un-card"><h3>획수 4격<em>81수리 · 원획</em></h3><div class="un-gyeok">${gy.map(([n, v]) => `<div><small>${n}</small><b>${v} <span class="${g81(v) ? 'un-gd' : 'un-bd'}">${g81(v) ? '길' : '흉'}</span></b></div>`).join('')}</div></div>` : `<div class="un-card"><h3>획수 4격</h3><div class="un-q" style="font-size:13px">사람 고치기에서 이름 한자를 고르면 원획이 들어가서 원격 · 형격 · 이격 · 정격이 나와요.</div><div style="text-align:center;margin-top:10px"><button class="un-btn" data-un="edit">이름 한자 고르기</button></div></div>`}`;
   }
 
   /* ---------- 로또: 사주로 뽑는 번호 · 1~45를 끝자리로 오행에 (하도 수: 3·8 목 · 2·7 화 · 5·0 토 · 4·9 금 · 1·6 수) ----------
@@ -657,7 +669,7 @@ ${gy ? `<div class="un-card"><h3>획수 4격<em>81수리 · 원획</em></h3><div
   }
   const YR = []; for (let y = 2050; y >= 1900; y--) YR.push(y);
   function editSheet(id) {
-    const p = id ? byId(id) : null, d = p || { n: '', g: '', cal: 's', y: 1980, m: 1, d: 1, lp: false, t: -1, bt: '', hj: null };
+    const p = id ? byId(id) : null, d = p || { n: '', g: '', cal: 's', y: 1980, m: 1, d: 1, lp: false, t: -1, bt: '', hj: null, hc: null };
     st.ed = JSON.parse(JSON.stringify(d)); st.edId = id || null;
     const opt = (a, v, f) => a.map(x => `<option value="${x}"${x === v ? ' selected' : ''}>${f ? f(x) : x}</option>`).join('');
     const hrs = [-1]; for (let h = 0; h < 24; h++) hrs.push(h);
@@ -670,17 +682,78 @@ ${gy ? `<div class="un-card"><h3>획수 4격<em>81수리 · 원획</em></h3><div
 <label id="unElpL" style="display:${d.cal === 'l' ? 'flex' : 'none'};align-items:center;gap:6px"><input type="checkbox" id="unElp"${d.lp ? ' checked' : ''}> 윤달</label>
 <label>태어난 시</label><div class="un-row"><select id="unEh">${opt(hrs, d.t >= 0 ? Math.floor(d.t / 60) : -1, x => x < 0 ? '모름' : x + '시')}</select><select id="unEmi">${opt([0, 10, 20, 30, 40, 50], d.t >= 0 ? d.t % 60 - d.t % 10 : 0, x => p2(x) + '분')}</select></div>
 <label>혈액형</label><div class="un-sg2" id="unEb">${['', 'A', 'B', 'O', 'AB'].map(x => `<button data-b="${x}" class="${(d.bt || '') === x ? 'on' : ''}">${x || '모름'}</button>`).join('')}</div>
-<label>한자 원획 (선택 · 이름 4격용)</label><div class="un-hj" id="unEhj">${hjInputs(chars, d.hj)}</div>
+<label>이름 한자 (선택 · 고르면 원획이 들어가요 · 4격용)</label><div class="un-hj" id="unEhj">${hjInputs(chars, d.hj, d.hc)}</div>
 <p id="unEmsg" style="color:#e8679b;font-weight:800;font-size:13.5px;margin:12px 0 0;text-align:center"></p><div class="un-act">${p ? '<button class="del" data-sh="del">지우기</button>' : ''}${p && p.id !== meId() ? '<button data-sh="me">나로 정하기</button>' : ''}<button class="ok" data-sh="save">저장</button></div>`, 'edit');
   }
-  const hjInputs = (chars, hj) => chars.length ? chars.map((c, i) => `<span>${esc(c)}<input type="number" min="1" max="40" inputmode="numeric" data-hj="${i}" value="${hj && hj[i] ? hj[i] : ''}" placeholder="획"></span>`).join('') : '<small style="color:var(--muted)">이름을 먼저 넣어 주세요</small>';
+  const hjInputs = (chars, hj, hc) => chars.length ? chars.map((c, i) => !(c >= '가' && c <= '힣') ? '' : `<span><small>${esc(c)}</small><button type="button" class="un-hjb${hc && hc[i] ? ' on' : ''}" data-hjp="${i}">${hc && hc[i] ? esc(hc[i]) : '한자'}</button><input type="number" min="1" max="40" inputmode="numeric" data-hj="${i}" value="${hj && hj[i] ? hj[i] : ''}" placeholder="획"></span>`).join('') : '<small style="color:var(--muted)">이름을 먼저 넣어 주세요</small>';
+
+  /* ---------- (1210-612) 이름 한자 고르기: hanja.txt (소리마다 인명용·흔한 한자 → ~ 뒤 그 밖) · 한자|원획|부수 오행|뜻
+     고르면 한자 · 원획 · 뜻 · 부수 오행을 사람 정보(hc · hj · hm · he)에 같이 저장 → 이름 풀이는 목록 없이도 그림 */
+  let HJ = null, HJp = null;
+  const hjLoad = () => HJ ? Promise.resolve(HJ) : HJp || (HJp = fetch(`hanja.txt?v=${K.ver ? K.ver() : '0'}`).then(r => { if (!r.ok) throw new Error('hanja ' + r.status); return r.text(); }).then(t => {
+    const m = new Map();
+    t.split('\n').forEach(l => { l = l.replace(/\r$/, ''); if (!l || l[0] === '#') return; const f = l.split('\t'); let o = 0;
+      m.set(f[0], f.slice(1).map(x => { if (x === '~') { o = 1; return null; } const a = x.split('|'); return a.length < 4 ? null : { c: a[0], w: +a[1], e: a[2] === '' ? -1 : +a[2], h: a[3], o }; }).filter(Boolean)); });
+    if (!m.size) throw new Error('hanja empty'); return (HJ = m);
+  }).catch(e => { HJp = null; throw e; }));
+  /* 두음: 소리가 ㅇ으로 시작하면 ㄹ · ㄴ 소리 한자도(李 리 → 이), ㄴ이면 ㄹ 소리 한자도(羅 라 → 나) 뒤에 붙임 */
+  const hjSyl = (cho, s) => String.fromCharCode(0xAC00 + cho * 588 + (s.charCodeAt(0) - 0xAC00) % 588);
+  /* 첫 글자(성)는 흔한 성씨 한자를 맨 앞에 (많은 순) */
+  const HJ_SUR = '金李朴崔鄭姜趙尹張林韓吳徐申權黃安宋柳全洪高文孫梁裵白曺許劉南沈盧丁河郭成車朱禹具辛任羅田閔兪陳池嚴蔡元千方孔康玄咸卞廉楊邊呂秋魯都蘇愼石宣薛馬吉周延房魏表明奇潘王琴玉陸印孟諸卓秦太睦桂皮', HJ_SURI = new Map([...HJ_SUR].map((c, i) => [c, i]));
+  function hjCands(s, first) {
+    const k = s.charCodeAt(0) - 0xAC00; if (!HJ || k < 0 || k > 11171) return [];
+    const cho = Math.floor(k / 588), Y = [2, 3, 6, 7, 12, 17, 20].includes(Math.floor(k % 588 / 28)), L = [s]; /* Y: ㅑㅒㅕㅖㅛㅠㅣ 앞 */
+    if (cho === 11 && Y) L.push(hjSyl(5, s), hjSyl(2, s)); else if (cho === 2 && !Y) L.push(hjSyl(5, s)); /* 리 → 이 · 녀 → 여 · 라 → 나 */
+    const seen = new Set(), A = [], B = [];
+    L.forEach(r => (HJ.get(r) || []).forEach(x => { if (seen.has(x.c)) return; seen.add(x.c); (x.o ? B : A).push(x); }));
+    if (first) { const S = A.filter(x => HJ_SURI.has(x.c)).sort((a, b) => HJ_SURI.get(a.c) - HJ_SURI.get(b.c)); return S.concat(A.filter(x => !HJ_SURI.has(x.c)), B); }
+    return A.concat(B);
+  }
+  const hun = x => (x.h || '').split('·')[0];
+  function hjPick(bg, i) {
+    const d = st.ed, s = d ? [...d.n][i] : ''; if (!s) return;
+    hjClose(bg, true);
+    const w = document.createElement('div'); w.className = 'un-hjpk'; w.dataset.i = i;
+    w.innerHTML = `<div class="un-sh"><h3>${esc(s)} · 한자 고르기<button class="un-hb" data-hjx="close">닫기</button></h3><input type="search" class="un-hjq" placeholder="뜻으로 찾기 (예: 어질, 구슬)" enterkeyhint="search"><div class="un-hjl"><div class="un-q" style="text-align:center;margin-top:16px">한자 목록을 받는 중…</div></div></div>`;
+    bg.appendChild(w);
+    hjLoad().then(() => { if (w.isConnected) hjList(w); }).catch(() => { const l = w.querySelector('.un-hjl'); if (l) l.innerHTML = '<div class="un-q" style="text-align:center;margin-top:16px">한자 목록(hanja.txt)을 받지 못했어요.<br>아래 획수 칸에 직접 넣어 주세요.</div>'; });
+  }
+  function hjList(w) {
+    const d = st.ed; if (!d) return; const i = +w.dataset.i, s = [...d.n][i], cur = (d.hc || [])[i] || '';
+    const q = (w.querySelector('.un-hjq').value || '').trim(), C = hjCands(s, i === 0), F = q ? C.filter(x => x.c === q || x.h.split(/[·\s]+/).some(h => h.startsWith(q))) : C; /* 뜻 낱말 앞부분으로 찾음 (끊어질 ≠ 어질) */
+    const one = x => `<button type="button" class="${x.c === cur ? 'on' : ''}" data-hjc="${esc(x.c)}" data-w="${x.w}" data-e="${x.e}" data-h="${esc(hun(x))}"><b>${esc(x.c)}</b><span>${esc(hun(x) || '뜻 모름')} ${esc(s)}</span><small>${x.w}획${x.e >= 0 ? ' · ' + EL[x.e] : ''}</small></button>`;
+    const a = F.filter(x => !x.o), b = F.filter(x => x.o);
+    w.querySelector('.un-hjl').innerHTML = (cur ? `<div class="un-hjcur">고른 한자 <b>${esc(cur)}</b><button class="un-hb" data-hjx="clear">한자 빼기</button></div>` : '')
+      + (F.length ? `<div class="un-hjg">${a.map(one).join('')}</div>${b.length ? `<div class="un-hjsep">그 밖의 한자</div><div class="un-hjg">${b.map(one).join('')}</div>` : ''}`
+        : `<div class="un-q" style="text-align:center;margin-top:16px">${q ? '그 뜻의 한자가 없어요' : '이 소리의 한자가 목록에 없어요.<br>아래 획수 칸에 직접 넣어 주세요.'}</div>`);
+  }
+  function hjClose(bg, keep) {
+    const w = bg.querySelector('.un-hjpk'); if (w) w.remove(); if (keep) return;
+    const h = bg.querySelector('#unEhj'); if (h && st.ed) h.innerHTML = hjInputs([...st.ed.n], st.ed.hj, st.ed.hc);
+  }
+  function hjClick(t, bg) {
+    const d = st.ed; if (!d) return;
+    if (t.dataset.hjp != null) { hjPick(bg, +t.dataset.hjp); return; }
+    const w = bg.querySelector('.un-hjpk'); if (!w) return;
+    if (t.dataset.hjx === 'close') { hjClose(bg); return; }
+    const i = +w.dataset.i, n = [...d.n].length, fit = (a, f) => { const r = Array.isArray(a) ? a.slice(0, n) : []; while (r.length < n) r.push(f); return r; };
+    d.hc = fit(d.hc, ''); d.hm = fit(d.hm, ''); d.he = fit(d.he, -1); d.hj = fit(d.hj, 0);
+    if (t.dataset.hjx === 'clear') { d.hc[i] = ''; d.hm[i] = ''; d.he[i] = -1; d.hj[i] = 0; }
+    else if (t.dataset.hjc) { d.hc[i] = t.dataset.hjc; d.hj[i] = +t.dataset.w || 0; d.hm[i] = t.dataset.h || ''; d.he[i] = +t.dataset.e; }
+    hjClose(bg);
+  }
   function onSheetIn(e, bg) {
     const t = e.target, d = st.ed; if (!d) return;
-    if (t.id === 'unEn') { d.n = t.value.trim(); if (e.type === 'input') { const w = bg.querySelector('#unEhj'); if (w) w.innerHTML = hjInputs([...d.n], d.hj); } }
+    if (t.classList.contains('un-hjq')) { if (e.type === 'input') hjList(t.closest('.un-hjpk')); return; }
+    if (t.id === 'unEn') { const o = [...(d.n || '')], nv = t.value.trim(), c = [...nv];
+      [['hc', ''], ['hm', ''], ['he', -1], ['hj', 0]].forEach(([k, f]) => { if (Array.isArray(d[k])) d[k] = c.map((x, i) => x === o[i] && d[k][i] != null ? d[k][i] : f); }); /* 바뀐 글자 자리의 한자 · 획은 비움 */
+      d.n = nv; if (e.type === 'input') { const w = bg.querySelector('#unEhj'); if (w) w.innerHTML = hjInputs([...d.n], d.hj, d.hc); } }
     if (t.dataset.hj != null) { const a = Array.isArray(d.hj) ? d.hj.slice() : []; a[+t.dataset.hj] = +t.value || 0; d.hj = a; }
   }
   async function onSheet(e, bg) {
     const q = s => bg.querySelector(s);
+    if (e.target.classList && e.target.classList.contains('un-hjpk')) { hjClose(bg); return; } /* (1210-612) 한자 고르기 밖을 누르면 닫음 */
+    const hx = e.target.closest('[data-hjx],[data-hjc],[data-hjp]'); if (hx) { hjClick(hx, bg); return; }
     const pick = e.target.closest('[data-pick]'), ed = e.target.closest('[data-ed]');
     if (ed) { e.stopPropagation(); editSheet(ed.dataset.ed); return; }
     if (pick) { const id = pick.dataset.pick, slot = pick.dataset.slot;
@@ -700,6 +773,7 @@ ${gy ? `<div class="un-card"><h3>획수 4격<em>81수리 · 원획</em></h3><div
       d.n = (q('#unEn').value || '').trim(); d.y = +q('#unEy').value; d.m = +q('#unEm').value; d.d = +q('#unEd').value; d.lp = d.cal === 'l' && q('#unElp').checked;
       const hh = +q('#unEh').value; d.t = hh < 0 ? -1 : hh * 60 + (+q('#unEmi').value);
       if (Array.isArray(d.hj)) { d.hj = [...d.n].map((_, i) => +d.hj[i] || 0); if (!d.hj.some(x => x)) d.hj = null; }
+      if (Array.isArray(d.hc)) { const hm = d.hm || [], he = d.he || []; d.hc = [...d.n].map((_, i) => d.hc[i] || ''); d.hm = d.hc.map((c, i) => c ? hm[i] || '' : ''); d.he = d.hc.map((c, i) => c && he[i] >= 0 ? +he[i] : -1); if (!d.hc.some(Boolean)) d.hc = d.hm = d.he = null; } /* (1210-612) */
       const warn = m => { q('#unEmsg').textContent = m; };
       if (!d.n) { warn('이름을 넣어 주세요'); return; }
       if (d.g !== 'm' && d.g !== 'f') { warn('성별을 골라 주세요'); return; }
@@ -732,7 +806,7 @@ ${gy ? `<div class="un-card"><h3>획수 4격<em>81수리 · 원획</em></h3><div
   window.unUI = {
     show() { const B = box(); if (!B) return; if (!bound) { B.addEventListener('click', onClick); bound = true; }
       const go = () => paint(); if (window.calLun) go(); else { B.innerHTML = '<div class="un-empty"><p>여는 중…</p></div>'; K.loadCal().then(go).catch(() => { B.innerHTML = '<div class="un-empty"><p>음력 표(cal.js)를 받지 못했어요</p></div>'; }); } },
-    back() { if (st.sheet) { shClose(); return true; } return false; },
+    back() { const pk = document.querySelector('.un-hjpk'); if (pk) { hjClose(pk.parentNode); return true; } if (st.sheet) { shClose(); return true; } return false; }, /* (1210-612) 한자 고르기 먼저 닫음 */
     hide() { shClose(); }
   };
 })();

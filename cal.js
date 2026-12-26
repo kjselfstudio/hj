@@ -400,6 +400,7 @@ ${ddHtml}<button class="cl-fab" data-cl="new">${IC.plus}일정</button>`;
     for (let k = 0; k < 8; k++) { const o = nextOcc({ cal: c }, d); if (!o) break; const at = occBase(c, o) - c.al * 60000; if (at > now + 30000) return `다음 알람 ${K.maLabel(at)}`; d = addD(o, 1); }
     return '이미 지난 시각 · 다시 맞춰 주세요';
   }
+  function alRow() { const e = S.ed, b = document.querySelector('#clEd .cl-alb span'); if (!e || !b || !(e.ao || e.ar)) return; const c = edCal(), w = alNextTxt(c); b.innerHTML = `<b>${esc(alTxt(c))}</b>${w ? `<small>${esc(w)}</small>` : ''}`; }
   function alPop() { /* 메모 알람 창을 팝업으로 */
     edRead(); const e = S.ed, c = edCal();
     if (!edDate()) { e.msg = '날짜를 먼저 골라 주세요'; paintEd(); return; }
@@ -408,7 +409,7 @@ ${ddHtml}<button class="cl-fab" data-cl="new">${IC.plus}일정</button>`;
     const defAt = base - (c.tm >= 0 ? 10 : 0) * 60000, dd = new Date(defAt);
     const def = e.rep === 'w' ? { at: defAt, rep: 1 << dd.getDay(), tm: dd.getHours() * 60 + dd.getMinutes(), hol: false } : { at: defAt };
     K.maPop({
-      title: e.t.trim(), cur, def,
+      title: e.t.trim(), cur, def, ev: { at: base, d0: new Date(o.getFullYear(), o.getMonth(), o.getDate()).getTime(), allDay: !(c.tm >= 0), once: !e.rep }, /* (1210-612) 일정 기준 빠른 단추 · once 반복 없는 일정 */
       done: p => {
         const x = S.ed; if (!x) return; x.msg = '';
         if (!p) { x.ao = false; x.ar = null; x.al = -1; return; }
@@ -537,7 +538,7 @@ ${L ? `<div class="cl-bt"><button class="p" data-cv="mkev2">음력 매년 일정
       else if (k === 'lm') { e2.lp = /L$/.test(T.value); e2.lm = parseInt(T.value, 10); }
       else if (k === 'ld') e2.ld = +T.value;
       else if (k === 'all') { e2.allDay = T.checked; if (!e2.ar) { e2.al = e2.allDay ? 0 : 10; } }
-      else if (k === 'tm') { const [h, m] = T.value.split(':').map(Number); if (isFinite(h)) e2.tm = h * 60 + (m || 0); return; }
+      else if (k === 'tm') { const [h, m] = T.value.split(':').map(Number); if (isFinite(h)) e2.tm = h * 60 + (m || 0); alRow(); return; } /* (1210-612) 시각을 바꾸면 알람 줄만 다시 씀 */
       e2.msg = ''; paintEd(); return;
     }
     const k = T.dataset.cv; if (!k) return;

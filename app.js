@@ -23044,7 +23044,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-611'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-612'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -25433,7 +25433,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   }
   const calTag = c => { const p = String(c.d || '').split('-'); return '일정 ' + (Array.isArray(c.lu) ? `음력 ${c.lu[2] ? '윤' : ''}${c.lu[0]}.${c.lu[1]}` : `${+p[1]}/${+p[2]}`) + ({ w: ' 매주', m: ' 매달', y: ' 매년' }[c.rep] || ''); };
   // (1210-611) 운세: 화면은 unse.js · 토정비결 글은 unse-tj.js · 음력 표는 cal.js (처음 열 때 받음). 사람 정보는 이 폰(un.p)에만
-  window.unKit = { esc, store, ask: o => appAsk(o), toast: t => vcToast(t), back: () => etcShow('list'),
+  window.unKit = { esc, store, ask: o => appAsk(o), toast: t => vcToast(t), back: () => etcShow('list'), ver: () => MAP_VER, /* (1210-612) hanja.txt?v= */
     loadCal: () => window.calLun ? Promise.resolve() : loadScript(`cal.js?v=${MAP_VER}`), loadTj: () => window.UN_TJ ? Promise.resolve() : loadScript(`unse-tj.js?v=${MAP_VER}`) };
   function unOpen() {
     if (window.unUI) { window.unUI.show(); return; }
@@ -28550,11 +28550,22 @@ function oaPaint() {
   function maPickHide() { $('#maPick').hidden = true; if (!$('#maCfg').hidden) maCfgClose(); if (maFor) maPopDone(); } /* (1210-338) 알람 설정이 고르기 창 안으로 옮김 → 같이 닫음 (미리 듣기도 멈춤) · (1210-611) 일정에서 연 팝업이면 제자리로 */
   /* (1210-611) 일정 창 [알람 맞추기] → 메모 알람 고르기 창(#maPick)을 그대로 팝업(#maPop, 달력 밖 body)으로 옮겨 띄움.
      고른 값은 일정 창으로 돌려주고(done), 알람은 일정을 저장할 때 cal.js가 맞춤. 닫으면 #maPick은 메모 쓰기 화면으로 돌아감 */
-  var maFor = null;
+  var maFor = null, maQ0 = null, maNt0 = null;
+  /* (1210-612) 일정 알람 빠른 단추는 일정 기준: 시간 일정은 일정 시각에서 몇 분 앞(e분) · 종일 일정은 그날(또는 며칠 전) 몇 시(d날h시) */
+  const MA_EVQ = [['e0', '일정 시각'], ['e10', '10분 전'], ['e30', '30분 전'], ['e60', '1시간 전'], ['e120', '2시간 전'], ['e1440', '하루 전']];
+  const MA_EVQD = [['d0h7', '당일 아침 7시'], ['d0h8', '당일 아침 8시'], ['d1h9', '하루 전 아침 9시'], ['d1h20', '하루 전 저녁 8시']];
+  function maEvAt(v) { const ev = maFor && maFor.ev; if (!ev) return 0; if (v[0] === 'e') return ev.at - +v.slice(1) * 60000; const m = v.match(/^d(\d+)h(\d+)$/); if (!m) return 0; const d = new Date(ev.d0); d.setDate(d.getDate() - +m[1]); d.setHours(+m[2], 0, 0, 0); return d.getTime(); }
+  function maEvRel(at) {
+    const ev = maFor.ev;
+    if (ev.allDay) { const a = new Date(at); a.setHours(0, 0, 0, 0); const n = Math.round((ev.d0 - a.getTime()) / 864e5); return !n ? '일정 당일' : n === 1 ? '일정 하루 전' : n > 0 ? `일정 ${n}일 전` : `일정 ${-n}일 뒤`; }
+    const m = Math.round((ev.at - at) / 60000), a = Math.abs(m); if (!m) return '일정 시각';
+    return `일정 ${[Math.floor(a / 1440) ? Math.floor(a / 1440) + '일' : '', Math.floor(a % 1440 / 60) ? Math.floor(a % 1440 / 60) + '시간' : '', a % 60 ? a % 60 + '분' : ''].filter(Boolean).join(' ')} ${m > 0 ? '전' : '뒤'}`;
+  }
   function maPopDone() {
     const f = maFor; maFor = null;
     const p = $('#maPick'), home = $('#memoEd'), act = home ? home.querySelector('.memo-act') : null;
     if (home) home.insertBefore(p, act); p.hidden = true;
+    const q = $('#maQ'); if (maQ0 != null) { q.innerHTML = maQ0; q.classList.remove('ev3'); } const nt = $('#maNote'); if (nt && maNt0 != null) nt.textContent = maNt0; /* (1210-612) 메모 알람 단추 · 글로 되돌림 */
     const w = $('#maPop'); if (w) w.hidden = true;
     try { if (f && f.close) f.close(); } catch {}
   }
@@ -28569,6 +28580,9 @@ function oaPaint() {
     }
     w.querySelector('.ma-pop-hd small').textContent = o.title || '';
     maFor = o; w.firstChild.appendChild($('#maPick'));
+    { const q = $('#maQ'), nt = $('#maNote'); if (maQ0 == null) maQ0 = q.innerHTML; if (nt && maNt0 == null) maNt0 = nt.textContent;
+      if (o.ev) { q.innerHTML = (o.ev.allDay ? MA_EVQD : MA_EVQ).map(([k, t]) => `<button type="button" data-maq="${k}">${t}</button>`).join(''); q.classList.toggle('ev3', !o.ev.allDay); }
+      if (nt) nt.textContent = maNt0.replace('메모 제목이', '일정 이름이'); } /* (1210-612) */
     const v = o.cur, r = v && v.rep ? v : !v && o.def.rep ? o.def : null;
     const d = new Date(v && !v.rep && v.at ? v.at : o.def.at);
     $('#maD').value = maYmd(d); $('#maT').value = maHm(d);
@@ -28842,6 +28856,7 @@ function oaPaint() {
     const left = at - Date.now(), bad = left < 30000;
     w.classList.toggle('bad', bad);
     if (bad) { w.textContent = '이미 지난 시각이에요'; return; }
+    if (maFor && maFor.ev) { w.textContent = `${maLabel(at)} · ${maEvRel(at)}`; return; } /* (1210-612) 일정 알람은 일정에서 얼마나 앞인지 */
     const mm = Math.round(left / 60000), dd = Math.floor(mm / 1440), hh = Math.floor(mm % 1440 / 60), m2 = mm % 60;
     w.textContent = `${maLabel(at)} · ${[dd ? dd + '일' : '', hh ? hh + '시간' : '', m2 || (!dd && !hh) ? m2 + '분' : ''].filter(Boolean).join(' ')} 뒤`;
   }
@@ -28912,7 +28927,9 @@ function oaPaint() {
     const q = e.target.closest('[data-maq]');
     if (q) {
       const v = q.dataset.maq; let at;
-      if (v === 'm7') { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(7, 0, 0, 0); at = d.getTime(); }
+      if (/^[ed]\d/.test(v)) { at = maEvAt(v); /* (1210-612) 일정 기준 · 반복 없는 일정에서 지난 시각이면 닫지 않고 알려 줌 */
+        if (maFor && maFor.ev && maFor.ev.once && !(at > Date.now() + 30000)) { const d = new Date(at); maP.mode = 'once'; maModePaint(); $('#maD').value = maYmd(d); $('#maT').value = maHm(d); maWhenPaint(); return; } }
+      else if (v === 'm7') { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(7, 0, 0, 0); at = d.getTime(); }
       else { at = Date.now() + +v * 60000; at = Math.ceil(at / 60000) * 60000; }
       if (maFor) { maPopPick({ at, rep: 0, tm: maTmOf(at), hol: false }); return; } /* (1210-611) 일정 팝업 */
       maSetAt(at); return;
