@@ -94,14 +94,27 @@
   const repTxt = c => c.rep === 'w' ? '매주' : c.rep === 'm' ? '매달' : c.rep === 'y' ? (Array.isArray(c.lu) ? '매년 (음력)' : '매년') : '';
   const AL_DAY = [[-1, '없음'], [0, '당일 아침 8시'], [1440, '하루 전'], [4320, '사흘 전'], [10080, '일주일 전']];
   const AL_TM = [[-1, '없음'], [0, '정시'], [10, '10분 전'], [30, '30분 전'], [60, '1시간 전'], [1440, '하루 전']];
-  const alTxt = c => { if (!(c.al >= 0)) return ''; const x = (c.tm >= 0 ? AL_TM : AL_DAY).find(v => v[0] === c.al); return x ? x[1] : `${c.al}분 전`; };
+  /* (1210-611) 알람은 메모 알람 창(팝업)으로 고름: al = 일정 시작(종일은 아침 8시)보다 몇 분 앞(음수면 뒤) · ao 알람 있음(예전 일정은 al >= 0) · ar 요일 반복 {rep, tm, hol} */
+  const hasAl = c => !!c && (c.ar ? true : c.ao != null ? !!c.ao : c.al >= 0);
+  const durTxt = n => { const d = Math.floor(n / 1440), h = Math.floor(n % 1440 / 60), mi = n % 60; return n === 1440 ? '하루' : [d ? d + '일' : '', h ? h + '시간' : '', mi ? mi + '분' : ''].filter(Boolean).join(' '); };
+  const alTxt = c => {
+    if (!hasAl(c)) return '';
+    if (c.ar) { try { return K.maShort({ rep: c.ar.rep, tm: c.ar.tm, hol: !!c.ar.hol }); } catch { return '요일 반복'; } }
+    if (c.tm >= 0) { const v = Math.abs(c.al), neat = v % 5 === 0 && (v <= 60 || v % 60 === 0); return c.al === 0 ? '정시' : !neat ? '시각 지정' : c.al > 0 ? `${durTxt(c.al)} 전` : `${durTxt(-c.al)} 뒤`; }
+    const x = 480 - c.al, dd = Math.floor(x / 1440), t = (x % 1440 + 1440) % 1440;
+    return `${dd === 0 ? '당일' : dd < 0 ? (dd === -1 ? '하루 전' : `${-dd}일 전`) : `${dd}일 뒤`} ${hmTxt(t)}`;
+  };
 
   // 알람 맞추기 → 'ok' · 'noapp' · 'off' · 'past' · 'fail'
   function arm(m) {
     const c = m.cal;
-    if (!(c.al >= 0)) { K.maOff(m.id); return 'off'; }
+    if (!hasAl(c)) { K.maOff(m.id); return 'off'; }
     if (!K.maApp()) return 'noapp';
     const now = Date.now(), b = pd(c.d);
+    if (c.ar) { /* (1210-611) 요일 반복으로 고른 알람 */
+      const at = K.maNext(c.ar.rep, c.ar.tm, !!c.ar.hol, now);
+      return at && K.maSet(m, { at, rep: c.ar.rep, tm: c.ar.tm, hol: !!c.ar.hol }) ? 'ok' : 'fail';
+    }
     if (c.rep === 'w') { /* 매주: 앱의 요일 반복 알람 (공휴일에도 울림) */
       const w = ((b.getDay() * 1440 + baseMin(c) - c.al) % 10080 + 10080) % 10080, rep = 1 << Math.floor(w / 1440), tm = w % 1440;
       const at = K.maNext(rep, tm, false, Math.max(now, alAt(m, b) - 60000)); /* maNext는 from + 1초보다 뒤만 줌 → 첫 주 알람이 빠지지 않게 1분 앞에서 */
@@ -120,7 +133,7 @@
     if (!K.maApp()) return 0;
     const now = Date.now(); let n = 0;
     for (const m of evs()) {
-      const c = m.cal; if (!(c.al >= 0) || !c.rep || c.rep === 'w') continue;
+      const c = m.cal; if (!hasAl(c) || c.ar || !c.rep || c.rep === 'w') continue;
       const a = K.maOf(m.id); if (a && (a.on === false || a.n || a.at > now - 3 * 3600e3)) continue;
       if (arm(m) === 'ok') n++;
     }
@@ -208,6 +221,10 @@
 @keyframes clF{from{opacity:0}}@keyframes clU{from{transform:translateY(40px);opacity:.4}}
 .cl-sh{width:100%;max-width:560px;max-height:92dvh;overflow:auto;background:var(--panel);border-radius:26px 26px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom,0px));animation:clU .22s cubic-bezier(.2,1,.4,1)}
 .cl-gb{width:42px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 10px}
+.cl-alb{display:flex;align-items:center;gap:12px;width:100%;margin:2px 0 6px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--panel2,var(--panel));color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.cl-alb>svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.cl-alb>svg:last-child{width:18px;height:18px;opacity:.5}
+.cl-alb span{flex:1;min-width:0;display:flex;flex-direction:column}.cl-alb b{font-size:15.5px;font-weight:800}.cl-alb small{font-size:12.5px;color:var(--muted);margin-top:2px}
+.cl-alb.on{border-color:#e0a100;background:color-mix(in srgb,#e0a100 13%,var(--panel))}.cl-alb.on>svg:first-child{color:#c98f00}
 .cl-sh h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;font-size:18px;font-weight:900}
 #calBox .cl-sh h3 button,.cl-sh h3 button{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;color:var(--muted)}
 .cl-ti{width:100%;box-sizing:border-box;font:inherit;font-size:18px;font-weight:800;color:var(--text);background:transparent;border:0;border-bottom:2px solid var(--cl);padding:9px 2px;margin-bottom:12px;outline:none}
@@ -309,7 +326,7 @@
     const itHtml = its.length ? its.map(x => {
       if (x.k === 'e') {
         const c = x.m.cal, a = K.maOf(x.m.id), first = String(x.m.b || '').split('\n').map(s => s.trim()).find(Boolean) || '';
-        const tags = [repTxt(c), Array.isArray(c.lu) ? `음력 ${c.lu[2] ? '윤' : ''}${c.lu[0]}.${c.lu[1]}` : '', c.al >= 0 ? `${IC.bell}${alTxt(c)}${a && a.on === false ? ' (꺼짐)' : ''}` : '', c.dd ? 'D-day' : '', first ? esc(first.slice(0, 30)) : ''].filter(Boolean);
+        const tags = [repTxt(c), Array.isArray(c.lu) ? `음력 ${c.lu[2] ? '윤' : ''}${c.lu[0]}.${c.lu[1]}` : '', hasAl(c) ? `${IC.bell}${alTxt(c)}${a && a.on === false ? ' (꺼짐)' : ''}` : '', c.dd ? 'D-day' : '', first ? esc(first.slice(0, 30)) : ''].filter(Boolean);
         return `<button class="cl-it" data-ev="${esc(x.m.id)}"><i class="br" style="background:${clr(x.m)}"></i><span class="tm">${c.tm >= 0 ? `${p2(Math.floor(c.tm / 60))}:${p2(c.tm % 60)}` : '종일'}${c.rep ? `<small>${repTxt(c).replace(' (음력)', '')}</small>` : ''}</span><span class="tx"><b>${esc(x.m.t || first || '제목 없음')}</b>${tags.length ? `<span>${tags.join(' · ')}</span>` : ''}</span></button>`;
       }
       const a = x.a, off = a.on === false, first = String(x.m.b || '').split('\n').map(s => s.trim()).find(Boolean) || '';
@@ -330,8 +347,8 @@ ${ddHtml}<button class="cl-fab" data-cl="new">${IC.plus}일정</button>`;
     if (id && (!m || !m.cal)) return false;
     const c = m ? m.cal : null, b = c ? pd(c.d) : d || S.sel || day0();
     const L = toLun(b);
-    S.ed = m ? { id: m.id, t: m.t || '', b: m.b || '', lun: Array.isArray(c.lu), sd: b, ly: L ? L.y : b.getFullYear(), lm: c.lu ? c.lu[0] : L ? L.m : 1, ld: c.lu ? c.lu[1] : L ? L.d : 1, lp: c.lu ? !!c.lu[2] : !!(L && L.lp), allDay: !(c.tm >= 0), tm: c.tm >= 0 ? c.tm : 540, rep: c.rep || '', al: c.al >= 0 ? c.al : -1, dd: !!c.dd, c: c.c | 0, msg: '' }
-      : { id: null, t: '', b: '', lun: false, sd: b, ly: L ? L.y : b.getFullYear(), lm: L ? L.m : 1, ld: L ? L.d : 1, lp: !!(L && L.lp), allDay: true, tm: 540, rep: '', al: -1, dd: false, c: 1, msg: '' };
+    S.ed = m ? { id: m.id, t: m.t || '', b: m.b || '', lun: Array.isArray(c.lu), sd: b, ly: L ? L.y : b.getFullYear(), lm: c.lu ? c.lu[0] : L ? L.m : 1, ld: c.lu ? c.lu[1] : L ? L.d : 1, lp: c.lu ? !!c.lu[2] : !!(L && L.lp), allDay: !(c.tm >= 0), tm: c.tm >= 0 ? c.tm : 540, rep: c.rep || '', al: typeof c.al === 'number' ? c.al : -1, ao: hasAl(c) && !c.ar, ar: c.ar ? { ...c.ar } : null, dd: !!c.dd, c: c.c | 0, msg: '' }
+      : { id: null, t: '', b: '', lun: false, sd: b, ly: L ? L.y : b.getFullYear(), lm: L ? L.m : 1, ld: L ? L.d : 1, lp: !!(L && L.lp), allDay: true, tm: 540, rep: '', al: -1, ao: false, ar: null, dd: false, c: 1, msg: '' };
     paintEd(true); return true;
   }
   function edDate() { /* 지금 고른 날 (양력 Date) 또는 null */
@@ -348,8 +365,7 @@ ${ddHtml}<button class="cl-fab" data-cl="new">${IC.plus}일정</button>`;
     const dateV = e.lun ? `<select data-ce="ly">${yOpt()}</select><select data-ce="lm">${mOpt()}</select><select data-ce="ld">${dOpt()}</select>` : `<input type="date" data-ce="sd" value="${ymd(e.sd)}" min="1900-01-31" max="2050-12-31">`;
     const sub = sd ? (e.lun ? `양력 ${fmtD(sd, true)}` : L ? `음력 ${fmtL(L, true)}${son(L) ? ' · 손 없는 날' : ''}` : '') : '그런 날이 없어요';
     const reps = [['', '안 함'], ['w', '매주'], ...(e.lun ? [] : [['m', '매달']]), ['y', e.lun ? '매년 (음력)' : '매년']];
-    const als = e.allDay ? AL_DAY : AL_TM;
-    if (!als.some(v => v[0] === e.al)) e.al = -1;
+    const alOn = !!(e.ao || e.ar), alC = edCal(), alW = alOn ? alNextTxt(alC) : '';
     const scroll = first ? 0 : (dim.firstChild ? dim.firstChild.scrollTop : 0);
     dim.innerHTML = `<div class="cl-sh" role="dialog" aria-label="일정"><div class="cl-gb"></div><h3>${e.id ? '일정 고치기' : '새 일정'}<button data-ce="x" aria-label="닫기">${IC.x}</button></h3>
 <input class="cl-ti" data-ce="t" maxlength="80" placeholder="무슨 일정인가요?" value="${esc(e.t)}" autocomplete="off" enterkeyhint="done">
@@ -357,24 +373,58 @@ ${ddHtml}<button class="cl-fab" data-cl="new">${IC.plus}일정</button>`;
 <div class="cl-row">${IC.cal}<span class="k">날짜</span><span class="v">${dateV}</span></div><div class="cl-sub">${esc(sub)}</div>
 <div class="cl-row">${IC.clk}<span class="k">시간</span><span class="v"><span class="cl-chk"><input type="checkbox" data-ce="all"${e.allDay ? ' checked' : ''}>종일</span>${e.allDay ? '' : `<input type="time" data-ce="tm" value="${p2(Math.floor(e.tm / 60))}:${p2(e.tm % 60)}">`}</span></div>
 <div class="cl-lb">반복</div><div class="cl-ch">${reps.map(([k, n]) => `<button data-cr="${k}" class="${e.rep === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-<div class="cl-lb">알람</div><div class="cl-ch">${als.map(([k, n]) => `<button data-ca="${k}" class="${e.al === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+<div class="cl-lb">알람</div><button type="button" class="cl-alb${alOn ? ' on' : ''}" data-ce="al">${IC.bell}<span><b>${alOn ? esc(alTxt(alC)) : '알람 맞추기'}</b>${alW ? `<small>${esc(alW)}</small>` : ''}</span>${IC.r}</button>
 <div class="cl-row" style="border:0;padding-top:14px">${IC.dd}<span class="k" style="flex:1">D-day로 보기</span><button class="cl-sw${e.dd ? ' on' : ''}" data-ce="dd" role="switch" aria-checked="${e.dd}" aria-label="D-day로 보기"></button></div>
 <div class="cl-lb" style="margin-top:2px">색</div><div class="cl-cs">${C.map((c, i) => `<button data-cc="${i}" class="${e.c === i ? 'on' : ''}" style="background:${c};color:${c}" aria-label="색 ${i + 1}"></button>`).join('')}</div>
 <textarea class="cl-ta" data-ce="b" placeholder="메모 (주소 · 연락처 등)">${esc(e.b)}</textarea>
 <div class="cl-msg">${esc(e.msg || '')}</div>
 <div class="cl-bt">${e.id ? '<button class="d" data-ce="del">지우기</button>' : ''}<button class="p" data-ce="save">저장</button></div>
-<div class="cl-nt">${IC.memo}<span>저장하면 메모 목록에도 들어가요.${e.al >= 0 ? (K.maApp() ? ' 알람은 메모 알람과 같은 소리로 울려요.' : ' 알람은 빙구네비 앱에서만 울려요.') : ''}</span></div></div>`;
+<div class="cl-nt">${IC.memo}<span>저장하면 메모 목록에도 들어가요.${alOn ? (K.maApp() ? ' 알람은 메모 알람과 같은 소리로 울려요.' : ' 알람은 빙구네비 앱에서만 울려요.') : ''}</span></div></div>`;
     if (!first && dim.firstChild) dim.firstChild.scrollTop = scroll;
     if (first && !e.id) setTimeout(() => { const t = dim.querySelector('[data-ce="t"]'); if (t) t.focus(); }, 60);
   }
   function edClose() { const d = document.getElementById('clEd'); if (d) d.remove(); S.ed = null; }
+  /* (1210-611) 지금 일정 창의 값 → cal 칸 (저장 · 알람 글 · 팝업 기본값에 같이 씀) */
+  function edCal() {
+    const e = S.ed, sd = edDate() || e.sd, on = !!(e.ao || e.ar);
+    const cal = { d: ymd(sd), rep: e.rep, tm: e.allDay ? -1 : e.tm, al: on && !e.ar ? e.al : -1, ao: on ? 1 : 0, dd: e.dd, c: e.c };
+    if (on && e.ar) cal.ar = { rep: e.ar.rep, tm: e.ar.tm, hol: !!e.ar.hol };
+    if (e.lun) cal.lu = [e.lm, Math.min(e.ld, lunLen(e.ly, e.lm, e.lp)), e.lp ? 1 : 0];
+    return cal;
+  }
+  const occBase = (c, o) => new Date(o.getFullYear(), o.getMonth(), o.getDate(), 0, baseMin(c)).getTime();
+  function alNextTxt(c) { /* 다음에 울릴 때 */
+    const now = Date.now();
+    if (c.ar) { const at = K.maNext(c.ar.rep, c.ar.tm, !!c.ar.hol, now); return at ? `다음 알람 ${K.maLabel(at)}` : ''; }
+    let d = day0();
+    for (let k = 0; k < 8; k++) { const o = nextOcc({ cal: c }, d); if (!o) break; const at = occBase(c, o) - c.al * 60000; if (at > now + 30000) return `다음 알람 ${K.maLabel(at)}`; d = addD(o, 1); }
+    return '이미 지난 시각 · 다시 맞춰 주세요';
+  }
+  function alPop() { /* 메모 알람 창을 팝업으로 */
+    edRead(); const e = S.ed, c = edCal();
+    if (!edDate()) { e.msg = '날짜를 먼저 골라 주세요'; paintEd(); return; }
+    const o = nextOcc({ cal: c }, day0()) || pd(c.d), base = occBase(c, o);
+    const cur = e.ar ? { ...e.ar } : e.ao ? { at: base - e.al * 60000, rep: 0 } : null;
+    const defAt = base - (c.tm >= 0 ? 10 : 0) * 60000, dd = new Date(defAt);
+    const def = e.rep === 'w' ? { at: defAt, rep: 1 << dd.getDay(), tm: dd.getHours() * 60 + dd.getMinutes(), hol: false } : { at: defAt };
+    K.maPop({
+      title: e.t.trim(), cur, def,
+      done: p => {
+        const x = S.ed; if (!x) return; x.msg = '';
+        if (!p) { x.ao = false; x.ar = null; x.al = -1; return; }
+        if (p.rep) { x.ar = { rep: p.rep, tm: p.tm, hol: !!p.hol }; x.ao = true; return; }
+        const c2 = edCal(), o2 = nextOcc({ cal: c2 }, day0(new Date(p.at))) || nextOcc({ cal: c2 }, day0()) || pd(c2.d);
+        x.al = Math.round((occBase(c2, o2) - p.at) / 60000); x.ao = true; x.ar = null;
+      },
+      close: () => { if (S.ed) paintEd(); }
+    });
+  }
   function edRead() { const e = S.ed, dim = document.getElementById('clEd'); if (!e || !dim) return; const t = dim.querySelector('[data-ce="t"]'), b = dim.querySelector('[data-ce="b"]'); if (t) e.t = t.value; if (b) e.b = b.value; }
   async function edSave() {
     edRead(); const e = S.ed, sd = edDate();
     if (!e.t.trim()) { e.msg = '일정 이름을 써 주세요'; paintEd(); return; }
     if (!sd) { e.msg = '그런 날이 없어요. 날짜를 다시 골라 주세요'; paintEd(); return; }
-    const cal = { d: ymd(sd), rep: e.rep, tm: e.allDay ? -1 : e.tm, al: e.al, dd: e.dd, c: e.c };
-    if (e.lun) cal.lu = [e.lm, Math.min(e.ld, lunLen(e.ly, e.lm, e.lp)), e.lp ? 1 : 0];
+    const cal = edCal();
     const list = K.memoAll(), now = Date.now();
     let m;
     if (e.id) { const i = list.findIndex(x => x.id === e.id); if (i < 0) { e.msg = '이 일정을 찾지 못했어요'; paintEd(); return; } m = list[i] = { ...list[i], t: e.t.trim(), b: e.b.replace(/\s+$/, ''), at: now, cal }; }
@@ -447,6 +497,7 @@ ${L ? `<div class="cl-bt"><button class="p" data-cv="mkev2">음력 매년 일정
       if (k === 'x') edClose();
       else if (k === 'sol' || k === 'lun') { edRead(); const sd = edDate() || S.ed.sd; S.ed.lun = k === 'lun'; const L = toLun(sd); S.ed.sd = sd; if (L) { S.ed.ly = L.y; S.ed.lm = L.m; S.ed.ld = L.d; S.ed.lp = L.lp; } if (S.ed.lun && S.ed.rep === 'm') S.ed.rep = 'y'; paintEd(); }
       else if (k === 'dd') { edRead(); S.ed.dd = !S.ed.dd; paintEd(); }
+      else if (k === 'al') alPop(); /* (1210-611) */
       else if (k === 'save') edSave();
       else if (k === 'del') edDel();
       return;
@@ -461,7 +512,7 @@ ${L ? `<div class="cl-bt"><button class="p" data-cv="mkev2">음력 매년 일정
       S.v = 'cal'; paintCal();
       const sd = toSol(ly, lm, Math.min(ld, lunLen(ly, lm, lp)), lp);
       const base = nxt ? nxt[1] : sd || t, L = toLun(base);
-      S.ed = { id: null, t: '', b: '', lun: true, sd: base, ly: L ? L.y : ly, lm, ld, lp: false, allDay: true, tm: 540, rep: 'y', al: cv.dataset.cv === 'mkdd' ? -1 : 1440, dd: true, c: 2, msg: '' };
+      S.ed = { id: null, t: '', b: '', lun: true, sd: base, ly: L ? L.y : ly, lm, ld, lp: false, allDay: true, tm: 540, rep: 'y', al: cv.dataset.cv === 'mkdd' ? -1 : 1440, ao: cv.dataset.cv !== 'mkdd', ar: null, dd: true, c: 2, msg: '' };
       paintEd(true); return;
     }
     const b = T.closest('[data-cl]'); if (!b) return;
@@ -485,7 +536,7 @@ ${L ? `<div class="cl-bt"><button class="p" data-cv="mkev2">음력 매년 일정
       else if (k === 'ly') { e2.ly = +T.value; if (e2.lp && lunLeap(e2.ly) !== e2.lm) e2.lp = false; }
       else if (k === 'lm') { e2.lp = /L$/.test(T.value); e2.lm = parseInt(T.value, 10); }
       else if (k === 'ld') e2.ld = +T.value;
-      else if (k === 'all') { e2.allDay = T.checked; e2.al = -1; }
+      else if (k === 'all') { e2.allDay = T.checked; if (!e2.ar) { e2.al = e2.allDay ? 0 : 10; } }
       else if (k === 'tm') { const [h, m] = T.value.split(':').map(Number); if (isFinite(h)) e2.tm = h * 60 + (m || 0); return; }
       e2.msg = ''; paintEd(); return;
     }

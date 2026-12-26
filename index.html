@@ -1244,6 +1244,11 @@
   .memo-alx svg { width: 14px; height: 14px; }
   .ma-pick { margin-top: 8px; padding: 12px; border: 1px solid #e0a100; border-radius: 12px; background: var(--panel2); }
   .ma-pick[hidden] { display: none; }
+  .ma-pop { position: fixed; inset: 0; z-index: 80; background: rgba(10,12,30,.5); display: flex; align-items: flex-end; justify-content: center; }
+  .ma-pop[hidden] { display: none; }
+  .ma-pop-sh { width: 100%; max-width: 560px; max-height: 92dvh; overflow: auto; background: var(--bg); border-radius: 24px 24px 0 0; padding: 14px 14px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .ma-pop-hd { display: flex; align-items: baseline; gap: 8px; padding: 2px 4px 10px; } .ma-pop-hd b { font-size: 17px; flex: none; } .ma-pop-hd small { min-width: 0; color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ma-pop .ma-pick { margin-top: 0; }
   .ma-q { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .ma-q button { padding: 10px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; }
   .ma-dt { display: flex; gap: 8px; margin-top: 10px; }
