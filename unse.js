@@ -123,10 +123,11 @@
   const zk = (A, B) => fnv([keyOf(A), keyOf(B)].sort().join('|') + 'bg');
   const ZT = { '5a718e78': [92, 96, 88, 1], '62e4fade': [41, 34, 63, 0], '8d61ea34': [43, 36, 61, 0] };
   const zt = (A, B) => ZT[zk(A, B)] || null;
+  const zd = (A, B, raw, fn) => { if (!(A.p.t >= 0 || B.p.t >= 0)) return 0; const o = x => info(Object.assign({}, x.p, { t: -1 })); const j = parseInt(fnv(A.p.t + '|' + B.p.t), 16) % 3 - 1; return Math.max(-3, Math.min(3, Math.round((raw - fn(o(A), o(B), true).s) / 2) + j)); };
   const zf = (L, z, keep) => L.filter(x => z[3] ? x.v > 0 : x.v < 0 || keep.includes(x.id));
 
   /* ---------- 사주 궁합 ---------- */
-  function gSaju(A, B) {
+  function gSaju(A, B, nz) {
     const F = [], add = (id, v, t) => F.push({ id, v, t });
     const a = A.sj, b = B.sj, nA = short(A.p.n), nB = short(B.p.n);
     const M = A.p.g === 'm' && B.p.g === 'f' ? A : B.p.g === 'm' && A.p.g === 'f' ? B : null, W = M ? (M === A ? B : A) : null;
@@ -165,8 +166,9 @@
     for (const X of [A, B]) if (!X.el[2]) { add(16, -9, `믿음(信)을 뜻하는 토(土)가 ${nm(X)} 사주에 하나도 없음 — 믿음을 쌓기 어려운 관계`); break; }
     if (a.mB === b.mB) add(17, 6, `월지 ${J(bj1(a.mB), '이', '가')} 같음 — 처음엔 말이 잘 통함`);
     if (!r6) for (const X of [A, B]) { const Y = oth(X), e = (sEl(Y.sj.dS) + 3) % 5; if (X.el[e] && Y.st) { add(18, 4, `${nm(X)}의 ${J(EL[e], '이', '가')} ${nm(Y)}의 강한 ${J(EL[sEl(Y.sj.dS)], '을', '를')} 다듬는 면도 있음`); break; } }
-    let s = clamp(50 + F.reduce((t, x) => t + x.v, 0), 5, 99), L = F;
-    const T = zt(A, B); if (T) { s = T[0]; L = zf(F, T, [17, 18]); }
+    const raw = 50 + F.reduce((t, x) => t + x.v, 0); if (nz) return { s: raw };
+    let s = clamp(raw, 5, 99), L = F;
+    const T = zt(A, B); if (T) { s = clamp(T[0] + zd(A, B, raw, gSaju), 5, 99); L = zf(F, T, [17, 18]); }
     const has = id => L.some(x => x.id === id && x.v > 0), hasN = id => L.some(x => x.id === id && x.v < 0);
     let hero;
     if (s >= 60) {
@@ -185,7 +187,7 @@
 
   /* ---------- 속궁합 ---------- */
   const DOH = [0, 3, 6, 9], HONG = [6, 6, 2, 7, 4, 4, 10, 9, 0, 8];
-  function gSok(A, B) {
+  function gSok(A, B, nz) {
     const F = [], add = (id, v, tag, t) => F.push({ id, v, tag, t });
     const a = A.sj, b = B.sj, nA = short(A.p.n), nB = short(B.p.n), nm = X => X === A ? nA : nB, oth = X => X === A ? B : A;
     const M = A.p.g === 'm' && B.p.g === 'f' ? A : B.p.g === 'm' && A.p.g === 'f' ? B : null, W = M ? oth(M) : null;
@@ -208,8 +210,9 @@
     if (sEl(a.dS) !== sEl(b.dS)) { let g = null; if (gen(sEl(a.dS), sEl(b.dS))) g = [A, B]; else if (gen(sEl(b.dS), sEl(a.dS))) g = [B, A];
       if (g) add(10, -6, '기울어짐', `${elName(g[0].sj.dS)} → ${elName(g[1].sj.dS)} — ${nm(g[0])}만 내주고 돌아오는 것이 없음`); }
     if (!A.el[2] || !B.el[2]) add(11, -6, '무신', '믿음(信)의 토가 없음 — 마음을 놓고 기댈 수 없음');
-    let s = clamp(50 + F.reduce((t, x) => t + x.v, 0), 5, 99), L = F;
-    const T = zt(A, B); if (T) { s = T[1]; L = zf(F, T, [4]); }
+    const raw = 50 + F.reduce((t, x) => t + x.v, 0); if (nz) return { s: raw };
+    let s = clamp(raw, 5, 99), L = F;
+    const T = zt(A, B); if (T) { s = clamp(T[1] + zd(A, B, raw, gSok), 5, 99); L = zf(F, T, [4]); }
     const has = id => L.some(x => x.id === id && x.v > 0), hasN = id => L.some(x => x.id === id && x.v < 0);
     let hero;
     if (s >= 70) hero = has(1) && (has(7) || has(6) || has(8)) ? '부부궁이 합을 이루고 서로에게 필요한 기운을 고루 갖춰, 몸과 마음이 편안하게 맞는 궁합이에요.' : '몸과 마음이 편안하게 맞는 궁합이에요.';
@@ -417,6 +420,14 @@
 .un-lo .r{display:flex;align-items:center;gap:5px}.un-lo .r>i{font-style:normal;width:18px;font-size:13px;font-weight:900;color:var(--muted)}
 .un-ball{width:40px;height:40px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.16);flex:none}.un-ball b{font-size:15px;font-weight:900;line-height:1.05}.un-ball small{font-size:9.5px;font-weight:800;opacity:.95}
 .un-lo>div>small{display:block;margin:5px 0 0 23px;font-size:12px;color:var(--muted);font-weight:700}
+.un-n45{display:grid;grid-template-columns:repeat(9,1fr);gap:6px 2px}.un-n45 span{display:flex;flex-direction:column;align-items:center;gap:2px}.un-n45 i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-size:12.5px;font-weight:900;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}.un-n45 span.y i{box-shadow:0 0 0 2px var(--panel),0 0 0 4px #d9a441}.un-n45 small{font-size:10px;font-weight:900;color:#fff;border-radius:6px;padding:0 4px;line-height:15px}
+.un-nel>div{display:flex;align-items:center;gap:8px;padding:7px 6px;border-radius:14px;position:relative}.un-nel>div.y{background:color-mix(in srgb,#d9a441 14%,var(--panel))}
+.un-nel .k{flex:none;width:44px;border-radius:11px;color:#fff;text-align:center;font-size:14px;font-weight:900;padding:4px 0;line-height:1.2}.un-nel .k small{display:block;font-size:9.5px;font-weight:800;opacity:.92}
+.un-nel .ns{flex:1;display:flex;flex-wrap:wrap;gap:4px}.un-nel .ns i{width:27px;height:27px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-size:11.5px;font-weight:900;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
+.un-nel em{position:absolute;top:-2px;right:6px;font-style:normal;font-size:10px;font-weight:900;color:#a77a1f}.un-nel em.m{color:var(--muted)}
+.un-lo6{display:flex;justify-content:center;gap:6px;padding:4px 0}.un-lo6 .un-ball{width:46px;height:46px}.un-lo6 .un-ball b{font-size:17px}
+.un-oc{display:flex;justify-content:center;gap:5px;margin-top:8px}.un-oc span{color:#fff;font-size:11.5px;font-weight:900;border-radius:9px;padding:2px 8px}
+.un-why>div{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line,rgba(127,127,127,.15))}.un-why>div:first-child{border:0}.un-why .tx{font-size:13px;line-height:1.45;font-weight:600}.un-why .tx b{display:block;font-size:12px;font-weight:900;color:var(--muted)}
 #unBox .un-act2{display:flex;gap:8px;margin-top:10px}#unBox .un-act2 button{flex:1;height:44px;border:0;border-radius:14px;font-size:14.5px;font-weight:900;background:var(--panel2);color:var(--text)}#unBox .un-act2 button.ok{background:var(--uI);color:#fff}
 `;
     document.head.appendChild(s);
@@ -570,39 +581,67 @@ ${gy ? `<div class="un-card"><h3>획수 4격<em>81수리 · 원획</em></h3><div
     const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + add);
     return { d, no: Math.floor((dnU(d.getFullYear(), d.getMonth() + 1, d.getDate()) - dnU(2002, 12, 7)) / 7) + 1 };
   }
-  function loSets(X, dr) {
+  function loBase(X) {
     const e = sEl(X.sj.dS), yong = X.st ? [(e + 3) % 5, (e + 1) % 5] : [(e + 4) % 5, e];
-    const miss = [0, 1, 2, 3, 4].filter(i => !X.el[i]), lack = miss.length ? miss : [X.el.indexOf(Math.min(...X.el))];
+    const miss = [0, 1, 2, 3, 4].filter(i => !X.el[i]), mn = Math.min(...X.el), lack = miss.length ? miss : [0, 1, 2, 3, 4].filter(i => X.el[i] === mn);
+    const hee = (yong[0] + 4) % 5;
+    return { e, yong, miss, lack, hee };
+  }
+  const loPool = es => { const a = []; for (let n = 1; n <= 45; n++) if (es.includes(NEL(n))) a.push(n); return a; };
+  /* 이번 주 다섯 줄: 회차 · 다시 뽑기마다 바뀜 */
+  function loSets(X, dr) {
+    const { yong, miss, lack, hee } = loBase(X);
     const R = rng(keyOf(X) + '|' + dr.no + '|' + (st.lr || 0));
-    const pool = es => { const a = []; for (let n = 1; n <= 45; n++) if (es.includes(NEL(n))) a.push(n); return a; };
     const pick = (S, a, k) => { a = a.filter(n => !S.includes(n)); while (k-- > 0 && a.length) S.push(a.splice(Math.floor(R() * a.length), 1)[0]); return S; };
-    const fill = S => pick(S, pool([0, 1, 2, 3, 4]), 6 - S.length).sort((x, y) => x - y);
+    const fill = S => pick(S, loPool([0, 1, 2, 3, 4]), 6 - S.length).sort((x, y) => x - y);
     const elT = L => L.map(i => `${EL[i]}(${HD[i]})`).join(' · ');
     const di = dayIdx(dnU(dr.d.getFullYear(), dr.d.getMonth() + 1, dr.d.getDate())), dS = di % 10, dB = di % 12, de = [...new Set([sEl(dS), B_EL[dB]])];
-    const lu = X.lu, bd = [...new Set([X.so.d, X.so.m, lu && lu.d, lu && lu.m, X.sj.yb + 1, X.so.y % 100].filter(n => n >= 1 && n <= 45))];
     const sets = [];
-    sets.push([fill(pick([], pool(yong), 4)), `용신 ${elT(yong)} 위주`]);
-    sets.push([fill(pick([], pool(lack), 3)), `${miss.length ? '비어 있는' : '가장 적은'} ${elT(lack)} 채우기`]);
-    sets.push([fill(pick(di + 1 <= 45 ? [di + 1] : [], pool(de), 3)), `추첨일 ${GAN[dS]}${JI[dB]}일의 ${de.map(i => EL[i]).join(' · ')} 기운${di + 1 <= 45 ? ` · 60갑자 ${di + 1}번째` : ''}`]);
-    sets.push([fill(pick([], bd, 4)), `생일 · 띠 숫자 (${bd.join(' · ')} 중에서)`]);
-    const s5 = []; [0, 1, 2, 3, 4].forEach(i => pick(s5, pool([i]), 1)); sets.push([fill(s5), '다섯 오행을 하나씩 고르게']);
-    return { sets, yong, lack, miss };
+    sets.push([fill(pick([], loPool(yong), 4)), `용신 ${elT(yong)} 위주`]);
+    sets.push([fill(pick([], loPool(lack), 3)), `${miss.length ? '비어 있는' : '가장 적은'} ${elT(lack)} 채우기`]);
+    sets.push([fill(pick(di + 1 <= 45 ? [di + 1] : [], loPool(de), 3)), `추첨일 ${GAN[dS]}${JI[dB]}일의 ${de.map(i => EL[i]).join(' · ')} 기운${di + 1 <= 45 ? ` · 60갑자 ${di + 1}번째` : ''}`]);
+    sets.push([fill(pick(pick([], loPool([hee]), 2), loPool([yong[0]]), 2)), `용신을 돕는 ${EL[hee]}(${HD[hee]}) · 용신 ${EL[yong[0]]} 함께`]);
+    const s5 = []; [0, 1, 2, 3, 4].forEach(i => pick(s5, loPool([i]), 1)); sets.push([fill(s5), '다섯 오행을 하나씩 고르게']);
+    return { sets, yong, miss };
   }
-  let loLast = [];
+  /* 평생 번호 6개: 사람마다 정해져 안 바뀜 · 번호마다 까닭 */
+  function loBest(X) {
+    const me = X.sj.dS, { e, yong, miss, lack, hee } = loBase(X), meE = EL[e];
+    const R = rng(keyOf(X) + '|best'), S = [], why = {};
+    const take = (L, t) => { L = L.filter(n => n >= 1 && n <= 45 && !S.includes(n)); if (!L.length) return false; const n = L[Math.floor(R() * L.length)]; S.push(n); why[n] = t; return true; };
+    const role = i => { const r = (i - e + 5) % 5; return r === 3 ? `강한 ${J(meE, '을', '를')} 다듬어 큰 재목으로 만드는 기운` : r === 1 ? `넘치는 ${meE} 기운을 밖으로 풀어 주는 기운` : r === 4 ? `약한 ${J(meE, '을', '를')} 북돋아 주는 기운` : r === 0 ? `약한 ${J(meE, '을', '를')} 받쳐 주는 같은 기운` : `${J(meE, '이', '가')} 다스리는 재물의 기운`; };
+    take(loPool([yong[0]]), `용신 ${EL[yong[0]]} — ${role(yong[0])}`);
+    take(loPool([yong[0]]), `용신 ${EL[yong[0]]} — ${elName(me)} 사주에 가장 필요한 기운이라 두 개`);
+    take(loPool([yong[1]]), `용신 ${EL[yong[1]]} — ${role(yong[1])}`);
+    take(loPool([hee]), `희신 ${EL[hee]} — 용신 ${J(EL[yong[0]], '을', '를')} 낳아 힘을 보태는 기운`);
+    const lk = lack.find(i => !yong.includes(i) && i !== hee); const lk2 = lk != null ? lk : lack[0];
+    take(loPool([lk2]), `${miss.includes(lk2) ? '사주에 하나도 없는' : '사주에 가장 적은'} ${EL[lk2]} 채우기 — 기운의 균형`);
+    let g = 0; for (let i = 0; i < 60; i++) if (i % 10 === me && i % 12 === X.sj.dB) g = i + 1;
+    if (g >= 1 && g <= 45 && !S.includes(g)) { S.push(g); why[g] = `일주 ${GAN[me]}${JI[X.sj.dB]} — 60갑자 ${g}번째, 나를 뜻하는 번호`; }
+    else take(loPool([yong[1]]), `용신 ${EL[yong[1]]} — ${role(yong[1])}`);
+    while (S.length < 6) if (!take(loPool(yong), `용신 ${yong.map(i => EL[i]).join(' · ')} 기운`)) break;
+    S.sort((x, y) => x - y);
+    const cnt = [0, 0, 0, 0, 0]; S.forEach(n => cnt[NEL(n)]++);
+    return { S, why, cnt };
+  }
+  let loLast = [], loBestS = [];
   function pLo() {
     const X = info(curP()); if (!X) return '<div class="un-empty"><p>생일을 셈할 수 없어요 (1900~2050년)</p></div>';
-    const dr = drawInfo(), r = loSets(X, dr), me = X.sj.dS; loLast = r.sets.map(s => s[0]);
+    const dr = drawInfo(), r = loSets(X, dr), b = loBest(X), me = X.sj.dS; loLast = r.sets.map(s => s[0]); loBestS = b.S;
     const ball = n => `<span class="un-ball" style="background:${BALLC(n)}"><b>${n}</b><small>${EL[NEL(n)]}</small></span>`;
     return `<div class="un-hero"><small>제${dr.no}회 · ${dr.d.getMonth() + 1}월 ${dr.d.getDate()}일(토) 추첨</small><div class="big">${esc(short(X.p.n))}의 사주 번호</div>
 <p>일간 ${elName(me)}(${GH[me]}${ELH[sEl(me)]})의 기운이 ${X.st ? '강한' : '약한'} 사주라, ${r.yong.map(i => EL[i]).join(' · ')} 기운(용신)의 번호를 먼저 골랐어요.</p>
 <div class="un-chips"><span>용신 ${r.yong.map(i => EL[i] + ' ' + HD[i]).join(' / ')}</span>${r.miss.length ? `<span>비어 있는 ${r.miss.map(i => EL[i]).join(' · ')}</span>` : ''}</div></div>
-<div class="un-card"><h3>이번 주 다섯 줄<em>${st.lr ? `${st.lr + 1}번째 뽑기` : '같은 주엔 같은 번호'}</em></h3><div class="un-lo">${r.sets.map(([S, why], i) => `<div><div class="r"><i>${'ABCDE'[i]}</i>${S.map(ball).join('')}</div><small>${esc(why)}</small></div>`).join('')}</div>
+<div class="un-card"><h3>이번 주 추천 번호<em>${st.lr ? `${st.lr + 1}번째 뽑기` : '회차마다 바뀜'}</em></h3><div class="un-lo">${r.sets.map(([S, why], i) => `<div><div class="r"><i>${'ABCDE'[i]}</i>${S.map(ball).join('')}</div><small>${esc(why)}</small></div>`).join('')}</div>
 <div class="un-act2"><button data-lo="re">다시 뽑기</button><button data-lo="cp" class="ok">번호 복사</button></div></div>
-<div class="un-card"><h3>번호와 오행<em>끝자리 (하도 수)</em></h3><div class="un-oh">${[0, 1, 2, 3, 4].map(i => `<div class="${ELC[i]}"><b style="font-size:15px">${HD[i]}</b><small>${EL[i]}</small></div>`).join('')}</div></div>
+<div class="un-card"><h3>나의 오행 번호<em>평생 안 바뀜</em></h3><div class="un-lo6">${b.S.map(ball).join('')}</div>
+<div class="un-oc">${[0, 1, 2, 3, 4].filter(i => b.cnt[i]).map(i => `<span class="${ELC[i]}">${EL[i]} ${b.cnt[i]}</span>`).join('')}</div>
+<div class="un-why">${b.S.map(n => `<div>${ball(n)}<span class="tx"><b>${EL[NEL(n)]}(${HD[NEL(n)]})</b>${esc(b.why[n] || '')}</span></div>`).join('')}</div>
+<div class="un-q" style="font-size:12px;color:var(--muted);margin-top:8px">번호의 오행은 끝자리로 정해요(하도 수): 3 · 8 목 / 2 · 7 화 / 5 · 0 토 / 4 · 9 금 / 1 · 6 수</div></div>
 <div class="un-note">사주 기운으로 고른 번호예요. 재미로 보세요. 당첨 확인은 편의 › 로또/연금복권에서 해요.</div>`;
   }
   function loCopy() {
-    const t = loLast.map((S, i) => `${'ABCDE'[i]} ${S.join(' ')}`).join('\n'); if (!t) return;
+    const t = loLast.map((S, i) => `${'ABCDE'[i]} ${S.join(' ')}`).concat(loBestS.length ? [`평생 ${loBestS.join(' ')}`] : []).join('\n'); if (!t) return;
     const old = () => { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} a.remove(); K.toast(ok ? '번호를 복사했어요' : '복사하지 못했어요'); };
     try { navigator.clipboard.writeText(t).then(() => K.toast('번호를 복사했어요'), old); } catch { old(); }
   }
