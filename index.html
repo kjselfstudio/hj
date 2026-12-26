@@ -3511,6 +3511,11 @@
 em.ta-run, :is(.ord-rt, .tax) .ta .l em.ta-run, :is(.ord-rt, .tax) .ta .l1 em.ta-run { display: inline-block; margin: 0 4px; padding: 0 6px; border-radius: 6px; background: #fff1e0; color: #d9480f; font-style: normal; font-weight: 800; font-size: 12px; line-height: 1.6; white-space: nowrap; vertical-align: baseline; }
 :is(.ord-rt, .tax) .ta .l.ta-no { opacity: .45; }
 small.ta-ride { margin-left: 4px; color: #1c7ed6; font-weight: 800; }
+/* (1210-608) 카드 알림: 배차 긴 차를 몇 분 여유로 갈아탐 (빨강) · 경춘선 상봉에서 타면 빠름 (파랑) */
+.bl-hd .r2 .trk, .bl-hd .r2 .sbk { display: block; width: fit-content; margin-top: 3px; padding: 1px 7px; border-radius: 6px; font-style: normal; font-weight: 800; font-size: 12.5px; line-height: 1.6; }
+.bl-hd .r2 .trk { background: #fdecec; color: #d6202a; } .bl-hd .r2 .sbk { background: #e7f1fd; color: #1c6fc9; }
+.bl-hd .r2 .trk[hidden], .bl-hd .r2 .sbk[hidden] { display: none; }
+.ta-sbn { display: block; margin: 1px 0 3px; color: #1c6fc9; font-weight: 800; font-size: 12.5px; }
   :is(.ord-rt, .tax) .ta i { font-style: normal; color: var(--muted); }
   :is(.ord-rt, .tax) .ta s { color: var(--muted); opacity: .75; font-size: 12px; }
   :is(.ord-rt, .tax) .ta u { text-decoration: none; font-size: 10.5px; opacity: .8; margin-left: 1px; }
@@ -4747,7 +4752,7 @@ small.ta-ride { margin-left: 4px; color: #1c7ed6; font-weight: 800; }
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-607" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-608" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
 <script src="busnav.js?v=1210-602" charset="utf-8" defer></script>
 </body>
