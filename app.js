@@ -9491,7 +9491,7 @@
   /* (1210-608) 버스에서 내려 바로 지하철을 타면 내리는 곳은 그 역으로 봄: 장한평역에서 721은 '군자역7번출구', 370 · 303은 '군자역.용마초등학교'에 내려 같은 길이 두 장이었음 (2026-12-26 시험 9차 장안평 → 봉담) */
   const kpSig = p => { const R = []; for (const s of kpRides(p)) { const v = R[R.length - 1], l = s.t === 1 ? kpLx(s) : ''; if (s.t === 1 && v && v.t === 1 && v.l === kpL(s.lanes[0]) && kpN(v.to) === kpN(s.from)) { v.to = s.to; continue; } R.push({ t: s.t, l, from: s.from, to: s.to }); } R.forEach((r, i) => { const b = R[i + 1]; if (r.t === 2 && b && b.t === 1) r.tk = '@' + kpN(b.from); }); return R.map(r => r.t + ':' + r.l + ':' + kpN(r.from) + '>' + (r.tk || kpN(r.to))).join('|'); };
   /* (1210-606) 처음이나 끝 걷기가 1시간 넘으면 카드에 알림 (2026-12-25 시험 5차 송산그린시티 전망대: 정류장이 4.6km 밖이라 걷기 4시간 25분짜리 길만 나왔음) */
-  const kpFarW = p => { const S = p.steps || [], a = S[0] && S[0].t === 3 ? S[0].min : 0, b = S.length > 1 && S[S.length - 1].t === 3 ? S[S.length - 1].min : 0, m = Math.max(a, b); return m >= 60 ? m : 0; };
+  const kpFarW = p => { const S = p.steps || [], a = S[0] && S[0].t === 3 ? S[0] : null, b = S.length > 1 && S[S.length - 1].t === 3 ? S[S.length - 1] : null, far = w => !!w && (w.min >= 60 || w.min >= 30 && w.min0 > 0 && w.min >= w.min0 * 2); return Math.max(far(a) ? a.min : 0, far(b) ? b.min : 0); }; /* (1210-609) 물길 · 철길을 돌아가서 처음 셈(직선)보다 2배 넘게 걷는 30분 넘는 길도 (아라오토밸리 → 아라뱃길 건너 정류장: 직선 1.2km, 걸으면 4.3km) */
   const kpBusOv = (p, q) => { const A = kpRides(p).filter(s => s.t === 2), B = kpRides(q).filter(s => s.t === 2); return A.length === B.length && A.every((s, i) => { const S = new Set(s.lanes.map(kpBn)); return B[i].lanes.some(n => S.has(kpBn(n))); }); };
   /* (1210-608) 버스 번호가 하나도 안 겹쳐도 타는 정류장이 같으면 같은 길 → 한 장으로, 버스 번호는 모두 모음 (먼저 오는 차를 탐) */
   const kpBoard = (p, q) => { const A = kpRides(p).filter(s => s.t === 2), B = kpRides(q).filter(s => s.t === 2); return A.length === B.length && A.every((s, i) => kpStop(s.from, B[i].from, s.x, s.y, B[i].x, B[i].y, s.sid, B[i].sid)); };
@@ -9706,8 +9706,8 @@
     try { O = await odsayAsk(a, b); if (O && O.paths) { for (const p of O.paths) p.steps.forEach(kpGo); FL = farLegs(O.paths, a, b, gOk).catch(() => { gOk(); }); } } catch (e) { oe = e; } /* (1210-574) 먼 길 앞뒤 구간 */
     if (!FL) gOk();
     if (O && O.near) { const k = await Promise.race([K, kpWait(8000).then(() => [])]).catch(() => []); if (!k || !k.length) return O; O = null; } /* (1210-600) ODsay가 '가까움'(-98)이어도 카카오 길이 있으면 그 길을 보임 (하천 · 철길 · 자동차전용도로로 막힌 곳) · 카카오도 없을 때만 가까움 */
-    const paths = (await kpWith(a, b, O ? O.paths : [], K, F).catch(() => null)) || (O && O.paths);
-    if (paths && O && paths === O.paths) xwFix(paths, []); // (1210-520) 카카오 길이 안 왔어도 기억해 둔 환승 걷기를 씀
+    let paths = (await kpWith(a, b, O ? O.paths : [], K, F).catch(() => null)) || (O && O.paths);
+    if (paths && O && paths === O.paths) { xwFix(paths, []); /* (1210-520) 카카오 길이 안 왔어도 기억해 둔 환승 걷기를 씀 */ paths = O.paths = kpMerge(paths, []); } /* (1210-609) 카카오 길이 없어도 같은 정류장에서 타는 카드는 하나로 (전에는 카카오 길이 와야만 합침) */
     if (!paths || !paths.length) throw oe || new Error('대중교통 경로가 없어요');
     await FL; ivShare(paths); await busIvFill(paths); /* 붙인 버스의 배차도 */
     return { paths, noOd: !O };
@@ -19375,7 +19375,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     return (c.t - now > 6 * 3600000 && new Date(c.t).getDate() !== b.getDate() ? '오늘 운행 끝 · 첫차 ' : '다음 차 ') + no + when;
   }
   const svDep = (s, rec, A, reach, ok = reach) => { const W = busWt(s, rec), all = A.length === svL(s).length; return Math.min(...A.map(x => { if (!x) return reach + W; if (x.tt) { const t = tt3Dep(x, ok); if (t) return t; } const w = svWin(x, ok); if (ok <= w.go) return w.go; /* (1210-595) 첫차도 타는 여유를 두고 */ const la = w.hi - 600000, v = x.iv * 60000; if (x.dk && v > 0 && ok > la - v) return ok <= la ? la : w.hi; /* (1210-605) 막차 한 배차 안이면 막차 때 (배차를 다 기다리면 막차보다 늦게 탄다고 셈했음) */ return Math.min(reach + (all ? W : x.iv * 60000 || W), w.hi); })); };
-  const taIvOf = (s, rec) => { const v = s.t === 2 ? svIv(s) : 0; if (v) return v; const a = (rec && rec.iv) || s.iv || 0, b = s.t === 2 ? busIvOf(s) : 0; return b >= 120 && rec && !rec.err && !(rec.arr || []).length ? Math.max(a, b) : a || b || (s.t === 2 ? Math.min(...busLivs(s).map(x => x.iv).filter(x => x > 0), 999) % 999 : 0); }; // (1210-507) 도착정보에 배차가 없으면 배차 파일의 배차
+  const taIvOf = (s, rec) => { const v = s.t === 2 ? svIv(s) : 0; if (v) return v; const a = rec && rec.iv && s.iv >= 60 && s.iv >= rec.iv * 3 ? s.iv : (rec && rec.iv) || s.iv || 0, b = s.t === 2 ? busIvOf(s) : 0; /* (1210-609) 노선 정보 배차와 ODsay 배차가 3배 넘게 다르면 긴 쪽 (마을27-7: 노선 정보 15분 · ODsay 100분 → 15분만 기다리는 것으로 셈해 1등이 됐음) */ return b >= 120 && rec && !rec.err && !(rec.arr || []).length ? Math.max(a, b) : a || b || (s.t === 2 ? Math.min(...busLivs(s).map(x => x.iv).filter(x => x > 0), 999) % 999 : 0); }; // (1210-507) 도착정보에 배차가 없으면 배차 파일의 배차
   const BUS_WT = 15, busWt = (s, rec) => (taIvOf(s, rec) || BUS_WT) * 60000; // (1210-507) 오는 차를 모르는 버스는 배차를 모두 기다리는 것으로 (절반으로 잡으면 막 지나갔을 때 뒤에 안내한 차까지 줄줄이 놓침) · 배차도 모르면 15분
   // 맨 처음 탈 버스가 오는 차도 배차도 모르는 길: 빙구추천 맨 위에는 안 올림
   /* (1210-605) 맨 처음 버스만이 아니라 30분 넘게 타는 버스(시외 · 광역)가 오는 차도 배차도 모르면 (2026-12-25 시험 4차 주엽 → 평택: 서울남부터미널 8131 '배차 모름'인 길이 빙구추천 1등) */
@@ -21360,7 +21360,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const R = bRk.get(ps), G = window.BusNav && BusNav.stat(), end = p => !!(R && (R.m.get(p) || {}).end), V0 = ps.filter(p => !p.hid && !(R && bCutOf(R, so) && bCutOf(R, so).has(p) && !pinOn(p) && !(G && !G.fin && G.sig === bnSig(p))));
     // (1210-544) 탈 버스가 그 정류장에서 내리는 곳으로 안 가는 길(노선 정류장 순서로 확인)은 뺌 · 모두 그렇거나 안내 중 · [고정]이면 남김
     const nob = p => p.steps.some(s => s.nob), V = V0.some(nob) && !V0.every(nob) ? V0.filter(p => !nob(p) || pinOn(p) || G && !G.fin && G.sig === bnSig(p)) : V0;
-    const L = V.some(end) && !V.every(end) ? V.filter(p => !end(p) || pinOn(p) || G && !G.fin && G.sig === bnSig(p)) : V;
+    const L1 = V.some(end) && !V.every(end) ? V.filter(p => !end(p) || pinOn(p) || G && !G.fin && G.sig === bnSig(p)) : V;
+    /* (1210-609) 가장 빠른 길보다 2배 넘게 걸리고 2시간 넘게 늦는 길은 뺌 (다음 날 새벽 도착 · 배차 250분 버스 등) · 계산 중 · [고정] · 안내 중은 남김 */
+    const Em = p => R && R.m.get(p), ok = p => { const e = Em(p); return !!e && !e.w && !e.end; }, mm = L1.filter(ok).map(p => Em(p).m), m0 = mm.length ? Math.min(...mm) : 0;
+    const L = m0 > 0 ? L1.filter(p => !(ok(p) && Em(p).m > m0 * 2 && Em(p).m > m0 + 120) || pinOn(p) || G && !G.fin && G.sig === bnSig(p)) : L1;
     return busSorted0(L.length < ps.length ? Object.assign(L, { all: ps }) : ps, so);
   };
   // 사이 구간 맨 위 [🚌 대중교통 | 🚗 차량] (gi: 앞 오더 id, 내 위치 줄은 'me')
@@ -23023,7 +23026,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-608'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-609'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
