@@ -9316,7 +9316,7 @@
   window.addEventListener('hjwalk', () => { if (state.mode === 'ord') ordPaintSoon(); });
   async function ordBus0(a, b, fresh) { // fresh: [새로 찾기]
     // (1210-409) 저장해 둔 경로(광주 버스 종류가 없던 때 것)도 광주 BIS 종류를 붙여서 (3초 안에 못 받으면 그대로)
-    const h = bmGet(a, b), old = async x => { x.paths = x.paths.filter(p => !p.add); odYeCut(x.paths); kpRef(a, b, x); if (x.paths.some(p => p.steps.some(s => s.t === 2 && s.lanes && s.lanes.length && !s.gk && busInGj(s)))) try { await busIvFill(x.paths); } catch {} return { paths: x.paths, saved: x.t }; };
+    const h = bmGet(a, b), old = async x => { x.paths = x.paths.filter(p => !p.add); try { x.paths = kpMerge(x.paths, []); } catch {} /* (1210-609) 저장해 둔 길도 같은 길 합치기 · 요금 고치기를 다시 (예전에 저장한 두 장이 그대로 나왔음) */ odYeCut(x.paths); kpRef(a, b, x); if (x.paths.some(p => p.steps.some(s => s.t === 2 && s.lanes && s.lanes.length && !s.gk && busInGj(s)))) try { await busIvFill(x.paths); } catch {} return { paths: x.paths, saved: x.t }; };
     const put = S => old({ paths: JSON.parse(JSON.stringify(S.paths)), t: S.t }); // 앱에 넣어 둔 경로
     if (bnTsK >= 0 && !fresh && Date.now() - bnTsAt < 60000) { const S = BN_SETS[bnTsK]; if (a.lat === S.a.lat && b.lat === S.b.lat) { bnTsK = -1; return h && h.paths.length > S.paths.length ? old(h) : put(S); } }
     const td = h && ymdOf(new Date(h.t)) === ymdOf(new Date());
@@ -9496,6 +9496,8 @@
   /* (1210-608) 버스 번호가 하나도 안 겹쳐도 타는 정류장이 같으면 같은 길 → 한 장으로, 버스 번호는 모두 모음 (먼저 오는 차를 탐) */
   const kpBoard = (p, q) => { const A = kpRides(p).filter(s => s.t === 2), B = kpRides(q).filter(s => s.t === 2); return A.length === B.length && A.every((s, i) => kpStop(s.from, B[i].from, s.x, s.y, B[i].x, B[i].y, s.sid, B[i].sid)); };
   const kpUnion = (keep, drop) => { const B = kpRides(drop); kpRides(keep).forEach((s, i) => { const b = B[i]; if (s.t !== 2 || !b || b.t !== 2) return; const L = new Set(s.lanes.map(kpBn)); for (const n of b.lanes) if (!L.has(kpBn(n))) { s.lanes = [...s.lanes, n]; L.add(kpBn(n)); } if (b.bl && b.bl.length) { const H = new Set((s.bl || []).map(l => l.no + '#' + (l.id || ''))); s.bl = [...(s.bl || []), ...b.bl.filter(l => !H.has(l.no + '#' + (l.id || '')))]; } }); };
+  /* (1210-609) 같은 번호 버스를 이름이 조금 다른 가까운 정류장(250m 안, 이름 하나가 다른 이름을 품음)에서 타는 길도 같은 길 (2026-12-26 시험 12차 삼능 → 소태역: 51 내려 '남광주역' · '남광주역1번출구'(159m)에서 둘 다 50번, 같은 17:42 도착 카드 두 장) */
+  const kpNearSame = (p, q) => { const A = kpRides(p), B = kpRides(q); if (A.length !== B.length) return false; return A.every((a, i) => { const b = B[i]; if (a.t !== b.t) return false; if (a.t !== 2) return (a.t !== 1 || kpLx(a) === kpLx(b)) && kpN(a.from) === kpN(b.from) && kpN(a.to) === kpN(b.to); const na = A[i + 1], nb = B[i + 1], to = na && nb && na.t === 1 && nb.t === 1 ? kpN(na.from) === kpN(nb.from) : kpStop(a.to, b.to, a.qx, a.qy, b.qx, b.qy, a.qsid, b.qsid); return to && kpStop(a.from, b.from, a.x, a.y, b.x, b.y, a.sid, b.sid); }); };
   function kpDedup(L, nO) {
     const G = new Map(L.map(p => [p, kpSig(p)])), at = new Map(L.map((p, i) => [p, i])), K = [];
     for (const p of L) {
@@ -9506,6 +9508,12 @@
     }
     const k = new Set(K); return L.filter(p => !G.get(p) || k.has(p));
   }
+  /* (1210-609) 광주 요금: ODsay는 228번처럼 환승 할인이 안 되는 버스가 후보에 끼면 그 구간을 다른 번호로 타도 2,500원으로 줌 (2026-12-26 시험 12차 삼능 → 소태역 51 → 11 · 228)
+     → 같은 검색에서 광주 시내 길(환승 1번까지) 가장 싼 요금보다 비싼데, 구간마다 싼 길에서도 탄 번호가 있으면 그 요금으로 (228만 타는 길은 그대로) */
+  const kpPayGj = L => { const gj = p => { const R = kpRides(p); return R.length > 0 && R.every(s => s.t === 2 ? (s.bl || []).length > 0 && s.bl.every(l => /^KJB/.test(String(l.id || ''))) : s.t === 1 && /광주/.test(String((s.lanes && s.lanes[0]) || ''))); };
+    const G = L.filter(p => +p.tr <= 1 && +p.pay > 0 && gj(p)); if (G.length < 2) return; const base = Math.min(...G.map(p => +p.pay)), C = new Set();
+    for (const p of G) if (+p.pay === base) for (const s of kpRides(p)) if (s.t === 2) s.lanes.forEach(n => C.add(kpBn(n)));
+    for (const p of G) if (+p.pay > base && +p.pay <= base * 2 && kpRides(p).every(s => s.t !== 2 || s.lanes.some(n => C.has(kpBn(n))))) p.pay = base; };
   function kpMerge(O, K) {
     const out = O.slice(), add = [];
     for (const k of K.slice().sort((x, y) => x.min - y.min)) { // 빠른 것부터: 급행 길이 일반 길보다 먼저 맞춰짐
@@ -9517,7 +9525,7 @@
       }
       if (!add.some(p => kpSame(p, k))) add.push(k);
     }
-    const all = kpDedup(out.concat(add), out.length); kpIvShare(all); if (all.length <= KP_MAX) return all;
+    const all = kpDedup(out.concat(add), out.length); kpIvShare(all); try { kpPayGj(all); } catch {} if (all.length <= KP_MAX) return all;
     const sc = p => bScore(p, p.min) + (p.far ? 1e4 : 0) - (p.kr || p.nl ? 1e5 : 0) - (pinOn(p) ? 1e6 : 0), keep = new Set(all.slice().sort((x, y) => sc(x) - sc(y)).slice(0, KP_MAX));
     return all.filter(p => keep.has(p));
   }
@@ -21274,7 +21282,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const C = [...R.values()].sort((x, y) => x.c - y.c).slice(0, 8).map(g => {
       const { A, Z } = g, w1 = km(O, A.L[g.q].p), w2 = km(A.L[g.t].p, Z.L[g.v].p), w3 = km(Z.L[g.e].p, D);
       const steps = [wk(0, 0, w1), bs(g.AA, g.q, g.t), ...(w2 > 0.005 ? [wk(0, 0, w2)] : []), bs(g.ZZ, g.v, g.e), wk(0, 0, w3)], W = steps.filter(s => s.t === 3).reduce((x, s) => x + s.min, 0);
-      return { min: steps.reduce((x, s) => x + s.min, 0), pay: gjPay(ps, [...g.AA, ...g.ZZ].map(l => l.no)), tr: 1, walk: W, steps, far: false, mo: '', add: 1, hid: true };
+      return { min: steps.reduce((x, s) => x + s.min, 0), pay: ((f => Math.max(f(g.AA), f(g.ZZ)))(A => Math.min(...A.map(l => gjPay(ps, [l.no])).filter(v => v > 0), 1e9) % 1e9) || gjPay(ps, [...g.AA, ...g.ZZ].map(l => l.no))) /* (1210-609) 구간마다 후보 중 가장 싼 번호로 (전에는 후보 전부 중 가장 비싼 번호: 11 · 228 → 2,500원) */, tr: 1, walk: W, steps, far: false, mo: '', add: 1, hid: true };
     });
     await busIvFill(C); for (const p of C) for (const s of p.steps) if (s.livs) { const v = s.livs.map(x => x.iv).filter(x => x > 0); s.iv = v.length ? Math.min(...v) : 0; }
     return C;
@@ -21366,7 +21374,15 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     /* (1210-609) 가장 빠른 길보다 2배 넘게 걸리고 2시간 넘게 늦는 길은 뺌 (다음 날 새벽 도착 · 배차 250분 버스 등) · 계산 중 · [고정] · 안내 중은 남김 */
     const Em = p => R && R.m.get(p), ok = p => { const e = Em(p); return !!e && !e.w && !e.end; }, mm = L1.filter(ok).map(p => Em(p).m), m0 = mm.length ? Math.min(...mm) : 0;
     const L = m0 > 0 ? L1.filter(p => !(ok(p) && Em(p).m > m0 * 2 && Em(p).m > m0 + 120) || pinOn(p) || G && !G.fin && G.sig === bnSig(p)) : L1;
-    return busSorted0(L.length < ps.length ? Object.assign(L, { all: ps }) : ps, so);
+    /* (1210-609) 지하철 · 기차 길이 같고 마지막 버스만 다른 카드(내리는 역 · 타는 정류장 · 번호가 다름)는 예상 가장 빠른 것 하나만 · 그보다 걷기 5분 넘게 적고 15분 안 늦는 것은 남김 · 계산 중 · [고정] · 안내 중은 남김
+       (2026-12-26 시험 12차 광교 → 의정부 1~5번이 다 신분당 → 7호선 → 1호선 도봉산 뒤 가능역 · 녹양역 버스만 달랐음, 별내 → 라성 정왕역 33 · 20-1, 세곡 → 운정 야당 · 운정 · 탄현) */
+    const tk = p => { const A = kpRides(p), z = A[A.length - 1], y = A[A.length - 2]; if (A.length < 2 || !z || z.t !== 2 || !y || y.t === 2) return ''; return A.slice(0, -1).map((s, i, a) => s.t + ':' + (s.t === 1 ? kpLx(s) : s.t === 2 ? '' : kpL(s.lanes && s.lanes[0])) + ':' + kpN(s.from) + (i < a.length - 1 ? '>' + kpN(s.to) : '')).join('|'); };
+    const TB = new Map(); for (const p of L) { const k = tk(p); if (!k || !ok(p)) continue; const b = TB.get(k); if (!b || Em(p).m < Em(b).m) TB.set(k, p); }
+    const L2 = TB.size ? L.filter(p => { const k = tk(p), b = k && TB.get(k); return !b || b === p || !ok(p) || pinOn(p) || G && !G.fin && G.sig === bnSig(p) || p.walk <= b.walk - 5 && Em(p).m <= Em(b).m + 15; }) : L;
+    /* (1210-609) 가까운 정류장(이름 비슷 · 250m 안)에서 같은 번호 버스를 타는 길은 도착정보로 예상이 나온 뒤 빠른 것 하나만 (정류장마다 오는 버스가 달라 미리 합치면 빠른 쪽이 빠질 수 있음) */
+    const NB = new Map(); for (const p of L2) { if (!ok(p)) continue; const r = [...NB.keys()].find(q => kpBusOv(q, p) && kpNearSame(q, p)); if (!r) NB.set(p, p); else if (Em(p).m < Em(NB.get(r)).m) NB.set(r, p); }
+    const NW = new Set(NB.values()), L3 = L2.filter(p => !ok(p) || NW.has(p) || pinOn(p) || G && !G.fin && G.sig === bnSig(p));
+    return busSorted0(L3.length < ps.length ? Object.assign(L3, { all: ps }) : ps, so);
   };
   // 사이 구간 맨 위 [🚌 대중교통 | 🚗 차량] (gi: 앞 오더 id, 내 위치 줄은 'me')
   const gapSeg = (gi, car) => `<span class="ord-seg gm"><span class="${car ? '' : 'on'}" data-gm="bus" data-gi="${esc(gi)}">🚌 대중교통</span><span class="${car ? 'on' : ''}" data-gm="car" data-gi="${esc(gi)}">🚗 차량</span></span>`;
