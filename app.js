@@ -23044,7 +23044,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-609'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-610'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -25308,7 +25308,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   const ETC_IC = {
     adb: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 10l3 2.5L7 15M12.5 15.5H17"/>',
     ocr: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 9.5h8M8 12.5h8M8 15.5h5"/>',
-    memo: '<path d="M6 3.5h9l3.5 3.5v13a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5v-16A.5.5 0 0 1 6 3.5z"/><path d="M14.5 3.5V7.5h4M8.5 11h7M8.5 14h7M8.5 17h4.5"/>',
+    memo: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8.5 3v4M15.5 3v4M8 14h2M14 14h2M8 17.200h2"/>', /* (1210-610) 일정/알람: 달력 */
     mj: '<path d="M7 3v7.5M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M7 10.5V21"/><path d="M17 21V3c-2.2 1.2-3.5 4-3.5 7.5 0 1.4.9 2.5 2.2 2.5H17"/>',
     send: '<path d="M21 3L10.5 13.5"/><path d="M21 3l-6.5 18-4-7.5-7.5-4z"/>',
     mag: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3L21 21M10.5 7.5v6M7.5 10.5h6"/>',
@@ -25345,7 +25345,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ['lo', '로또/연금복권', '당첨번호 · 빙구도사 추천 번호 · 1등 판매점 · 용지 QR 확인', '#e8a300'],
     ['fe', '축제', '전국 축제 · 진행 중 · 이번 주 · 지도 (한국관광공사)', '#e0457b'],
     ['mj', '맛집', '내가 저장한 맛집 · 영업시간 · 가까운 순 · 지도 · 길안내', '#e5484d'],
-    ['memo', '메모/알람', '메모 · 알람 (요일 반복 · 공휴일 끄기) · 알람 목록', '#e0a526'],
+    ['memo', '일정/알람', '달력 · 음력 · D-day · 일정 알람 · 메모 · 음양 변환 · 날짜 셈', '#7c6cf0'], /* (1210-610) 메모/알람 → 일정/알람 (메모 · 알람은 안의 하위 메뉴) */
     ['send', '위치 보내기', '카카오톡으로 내 위치 보내기', '#2f7bff'],
     ['mag', '돋보기', '작은 글씨 크게 보기 (뒤 카메라)', '#8e6bd6'],
     ['mir', '거울', '앞 카메라로 얼굴 보기', '#20a3a3'],
@@ -25383,11 +25383,12 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (ETC_APP[v] && !(v === 'lux' && 'AmbientLightSensor' in window) && appOnly(ETC_APP[v])) return false;
     etcView = v; etcDragEnd(null); if (v === 'list') { try { for (const k of Object.keys(FS)) fsOff(k); } catch {} } // (1210-516) 편의 목록으로 나가면 찾던 것을 지움
     try { if (v !== 'memo' && $('#maCfgSlot').firstChild && !$('#maCfg').hidden) maCfgClose(); } catch {} // (1210-350) 목록에서 연 알람 설정은 떠날 때 닫음
-    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#dscBox').hidden = v !== 'dsc'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#mzBox').hidden = v !== 'mj'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc'; $('#jtBox').hidden = v !== 'tt'; $('#apBox').hidden = v !== 'ap'; $('#hpBox').hidden = v !== 'hp'; $('#frBox').hidden = v !== 'fr'; $('#fdBox').hidden = v !== 'fd'; $('#fvBox').hidden = v !== 'fv';
+    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#dscBox').hidden = v !== 'dsc'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#mzBox').hidden = v !== 'mj'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc'; $('#jtBox').hidden = v !== 'tt'; $('#apBox').hidden = v !== 'ap'; $('#hpBox').hidden = v !== 'hp'; $('#frBox').hidden = v !== 'fr'; $('#fdBox').hidden = v !== 'fd'; $('#fvBox').hidden = v !== 'fv'; $('#calBox').hidden = v !== 'cal';
     try { if (v !== 'lux') luxStop(); else luxStart(); if (v !== 'tilt') tiltStop(); else tiltStart(); } catch {} // (1210-317) 센서는 그 화면에서만
     if (v === 'list') etcPaint(); else if (v === 'memo') memoPaint(); else if (v === 'led') ledPaint(); else if (v === 'dsc') dscPaint(); else if (v === 'ott') otOpen(); else if (v === 'mv') kbOpen(); else if (v === 'lo') loOpen(); else if (v === 'fe') feOpen(); else if (v === 'mj') mzOpen(); else if (v === 'oa') oaOpen(); else if (v === 'rg') rgOpen(); else if (v === 'kc') kcOpen(kc.tab); else if (v === 'tt') jtOpen();
     if (v !== 'kc') kcMicStop();
     window.scrollTo(0, 0);
+    if (v === 'cal') { const id = calPend; calPend = null; calOpen(id); } /* (1210-610) */
     if (v === 'ap') apOpen(); else if (v === 'hp') hpOpen(); else if (v === 'fr') frOpen(); else if (v === 'fd') fdOpen(); else if (v === 'fv') fvPaint(true);
   }
   // (1210-513) 부동산: 화면은 apt.js(처음 열 때 받음), 지나간 거래는 apt.txt
@@ -25406,6 +25407,26 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     loadScript(`hosp.js?v=${MAP_VER}`).then(() => { $('#hpBox').innerHTML = ''; if (etcView === 'hp') window.hpUI.show(); }).catch(() => { $('#hpBox').innerHTML = '<div class="ms-msg" style="padding:40px 16px;text-align:center">병원 파일(hosp.js)을 받지 못했어요</div>'; });
   }
   // (1210-566) 과실비율 계산기: 화면은 fault.js · 자료는 fault.json (처음 열 때 받음)
+  // (1210-610) 일정/알람: 화면은 cal.js(처음 열 때 받음). 일정 = 메모에 cal 칸을 붙인 것 → 메모 · 알람 목록에도 나옴. 알람은 메모 알람(앱)
+  window.calKit = { esc, store, ver: () => MAP_VER, memoAll: () => memoAll(), memoSave: l => memoSave(l), maOf: id => maOf(id), maApp: () => maApp(), maNext: (r, t, h, f) => maNext(r, t, h, f), maLabel: at => maLabel(at), maOff: id => maOff(id),
+    maSet: (m, o) => { if (!maApp() || o.rep && maV() < 17) return false; const tm = o.tm != null ? o.tm : maTmOf(o.at); try { if (window.__hjApp.maSet({ id: m.id, at: o.at, t: m.t || '', b: m.b || '', rep: o.rep || 0, tm, hol: false, on: true }) === false) return false; } catch { return false; } ma.m.set(m.id, { id: m.id, at: o.at, n: 0, rep: o.rep || 0, tm, hol: false, on: true }); return true; },
+    isHol: d => holIs(d), holYear: y => holYear(y).catch(() => {}), ask: o => appAsk(o), toast: t => vcToast(t), back: () => etcShow('list'),
+    memoTab: t => { memo.tab = t; etcShow('memo'); if (t === 'al') maHolSync(); }, memoEdit: id => { memoFrom = 'cal'; memoEdit(id); } };
+  let memoFrom = 'memo', calPend = null; /* 메모 쓰기를 닫으면 돌아갈 곳 · 달력에서 바로 열 일정 */
+  function calOpen(id) {
+    if (window.calUI) { window.calUI.show(id); return; }
+    $('#calBox').innerHTML = '<div class="ms-msg" style="padding:40px 16px;text-align:center">여는 중…</div>';
+    loadScript(`cal.js?v=${MAP_VER}`).then(() => { $('#calBox').innerHTML = ''; if (etcView === 'cal') window.calUI.show(id); }).catch(() => { $('#calBox').innerHTML = '<div class="ms-msg" style="padding:40px 16px;text-align:center">일정 파일(cal.js)을 받지 못했어요</div>'; });
+  }
+  // 매달 · 매년 일정 알람은 한 번 알람이라 울리고 나면 앱에서 사라짐 → 앱을 열 때 다음 날로 다시 (cal.js가 필요할 때만 받음)
+  function calRearm() {
+    if (!maApp()) return; const now = Date.now();
+    const need = memoAll().some(m => { const c = m.cal; if (!c || !c.rep || c.rep === 'w' || !(c.al >= 0)) return false; const a = maOf(m.id); return !a || a.on !== false && !a.n && a.at < now - 3 * 3600e3; });
+    if (!need) return;
+    const go = () => { try { if (window.calUI && window.calUI.rearm() && state.mode === 'etc' && etcView === 'memo') memoPaint(); } catch {} };
+    if (window.calUI) go(); else loadScript(`cal.js?v=${MAP_VER}`).then(go).catch(() => {});
+  }
+  const calTag = c => { const p = String(c.d || '').split('-'); return '일정 ' + (Array.isArray(c.lu) ? `음력 ${c.lu[2] ? '윤' : ''}${c.lu[0]}.${c.lu[1]}` : `${+p[1]}/${+p[2]}`) + ({ w: ' 매주', m: ' 매달', y: ' 매년' }[c.rep] || ''); };
   window.frKit = { esc, store, ver: () => MAP_VER, on: () => state.mode === 'etc' && etcView === 'fr' && !hjCovers(), back: () => { if (!(window.frUI && window.frUI.back())) etcShow('list'); } };
   function frOpen() {
     if (window.frUI) { window.frUI.show(); return; }
@@ -25518,7 +25539,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     const k = b.dataset.etc;
     if (k === 'adb') adbOpen();
     else if (k === 'ocr') ocrOpen();
-    else if (k === 'memo') etcShow('memo');
+    else if (k === 'memo') etcShow('cal'); /* (1210-610) 일정/알람은 달력부터 */
     else if (k === 'mj') etcMj();
     else if (k === 'send') etcSend();
     else if (k === 'mag') etcMag('bb');
@@ -28530,14 +28551,14 @@ function oaPaint() {
   function memoPaint() {
     memoNxPaint();
     const nA = memoAll(), nAl = nA.filter(m => maOf(m.id)).length;
-    document.querySelectorAll('#memoTabs [data-mt]').forEach(b => { b.classList.toggle('on', b.dataset.mt === memo.tab); b.textContent = b.dataset.mt === 'al' ? `알람 목록 ${nAl}` : `전체 메모 ${nA.length}`; });
+    document.querySelectorAll('#memoTabs [data-mt]').forEach(b => { b.classList.toggle('on', b.dataset.mt === memo.tab); b.textContent = b.dataset.mt === 'cal' ? '달력' : b.dataset.mt === 'al' ? `알람 ${nAl}` : `메모 ${nA.length}`; }); /* (1210-610) 달력 · 메모 · 알람 */
     if (memo.tab === 'al') { maListPaint(); return; }
     const list = memoAll().sort((a, b) => (b.at || 0) - (a.at || 0));
     $('#memoList').innerHTML = list.length ? list.map(m => {
       const first = String(m.b || '').split('\n').map(s => s.trim()).find(Boolean) || '';
       const al = maOf(m.id); // (1210-318) 알람 걸린 메모: 노란 종 + 시각
       const sw = al && maApp() ? `<button class="ma-sw${al.on === false ? '' : ' on'}" data-maon="${esc(m.id)}" role="switch" aria-checked="${al.on !== false}" aria-label="알람 ${al.on === false ? '켜기' : '끄기'}"><i></i></button>` : ''; // (1210-338) 전체 메모에서도 켬/끔
-      return (sw ? '<div class="memo-wrap">' : '') + `<button class="memo-it" data-mid="${esc(m.id)}" style="--c:${memoClr(m.id)}">${MEMO_IC}<span class="memo-tx"><b>${esc(m.t || first || '제목 없음')}</b>${first && m.t ? `<span>${esc(first)}</span>` : ''}<small>${al ? `<em class="memo-alx${al.on === false ? ' off' : ''}">${MA_BELL}${esc(maShort(al))}</em>` : ''}${memoWhen(m.at || 0)}</small></span></button>` + (sw ? sw + '</div>' : '');    }).join('') : '<div class="memo-empty">아직 메모가 없어요.<br>아래 <b>새 메모</b>를 눌러 써 보세요.</div>';
+      return (sw ? '<div class="memo-wrap">' : '') + `<button class="memo-it" data-mid="${esc(m.id)}" style="--c:${memoClr(m.id)}">${MEMO_IC}<span class="memo-tx"><b>${esc(m.t || first || '제목 없음')}</b>${first && m.t ? `<span>${esc(first)}</span>` : ''}<small>${m.cal ? `<em class="memo-alx">${esc(calTag(m.cal))}</em>` : ''}${al ? `<em class="memo-alx${al.on === false ? ' off' : ''}">${MA_BELL}${esc(maShort(al))}</em>` : ''}${memoWhen(m.at || 0)}</small></span></button>` + (sw ? sw + '</div>' : '');    }).join('') : '<div class="memo-empty">아직 메모가 없어요.<br>아래 <b>새 메모</b>를 눌러 써 보세요.</div>';
   }
   // 메모 쓰기 열기: id가 있으면 그 메모, 없으면 새 메모 (pre: OCR에서 넘긴 제목·내용 · 저장은 사용자가 누를 때)
   function memoEdit(id, pre) {
@@ -28566,19 +28587,21 @@ function oaPaint() {
     maRetext(memo.id, t, b); // (1210-318) 알람이 걸려 있으면 알림에 나올 제목·내용도 새로
     return true;
   }
+  // (1210-610) 메모 쓰기를 닫으면 온 곳으로 (달력에서 연 메모 알람 → 달력)
+  function memoBack(say) { const v = memoFrom; memoFrom = 'memo'; etcShow(v); if (say) { if (v === 'cal') vcToast(say); else memoMsg(say); } }
   // 쓰기 화면 → 목록 (고친 것이 있으면 물어봄). true면 닫힘
   async function memoClose() {
     if (memoDirty() && !(await appAsk({ title: '저장하지 않고 닫을까요?', text: '쓴 내용이 저장되지 않아요.', yes: '닫기', no: '계속 쓰기', danger: true }))) return false;
-    etcShow('memo'); return true;
+    memoBack(); return true;
   }
   $('#etc').addEventListener('click', async e => {
     const sw = e.target.closest('[data-maon]'); if (sw) { maToggle(sw.dataset.maon); return; } // (1210-337) 알람 목록 켬/끔
-    const mt = e.target.closest('[data-mt]'); if (mt) { memo.tab = mt.dataset.mt; memoPaint(); if (memo.tab === 'al') maHolSync(); return; }
-    const it = e.target.closest('[data-mid]'); if (it) { memoEdit(it.dataset.mid); return; }
+    const mt = e.target.closest('[data-mt]'); if (mt && mt.dataset.mt === 'cal') { etcShow('cal'); return; } /* (1210-610) */ if (mt) { memo.tab = mt.dataset.mt; memoPaint(); if (memo.tab === 'al') maHolSync(); return; }
+    const it = e.target.closest('[data-mid]'); if (it) { const m0 = memoAll().find(x => x.id === it.dataset.mid); if (m0 && m0.cal) { calPend = m0.id; etcShow('cal'); return; } /* (1210-610) 일정 → 일정 고치기 */ memoFrom = 'memo'; memoEdit(it.dataset.mid); return; }
     const b = e.target.closest('[data-memo]'); if (!b) return;
     const a = b.dataset.memo;
     if (a === 'back') etcShow('list');
-    else if (a === 'new') memoEdit(null);
+    else if (a === 'new') { memoFrom = 'memo'; memoEdit(null); }
     else if (a === 'close') memoClose();
     else if (a === 'alarm') maOpen(); // (1210-318)
     else if (a === 'cfg') maCfgOpen(); // (1210-319)
@@ -28591,13 +28614,13 @@ function oaPaint() {
       else if (pick && maP.mode === 'rep' && !p.rep) say = '저장했어요 · 요일을 고르지 않아 알람은 맞추지 않았어요';
       else if (p && p.at) say = '저장했어요 · 알람은 이미 지난 시각이라 맞추지 않았어요';
       maPickHide();
-      etcShow('memo'); memoMsg(say);
+      memoBack(say);
     }
     else if (a === 'del' && memo.id) {
       if (!(await appAsk({ title: '이 메모를 지울까요?', text: '지운 메모는 되살릴 수 없어요.', yes: '지우기', no: '그대로 두기', danger: true }))) return;
       if (!memoSave(memoAll().filter(x => x.id !== memo.id))) { $('#memoAt').textContent = '저장공간이 모자라 지우지 못했어요'; return; } /* (1210-594) */
       maOff(memo.id); /* (1210-318) 지운 메모의 알람도 끔 */ memo.id = null; memo.t0 = memo.b0 = '';
-      etcShow('memo'); memoMsg('지웠어요');
+      memoBack('지웠어요');
     }
   });
   // 휴대폰 뒤로 가기: 메모 쓰기 → 메모 목록 → 기타 목록 → (그다음은 메인 화면)
@@ -28617,7 +28640,8 @@ function oaPaint() {
     if (etcView === 'tt' && jtBack()) return true; /* (1210-479) 시간표: 고르던 것 먼저 닫음 */
     if (etcView === 'kc' && kcBack()) return true; // (1210-357) 계산 기록 먼저 닫음
     if (etcView === 'oa' && oaBack()) return true; // (1210-340) 오더알림 설정 창·고르기 먼저 닫음
-    if (etcView === 'ed') memoClose(); else etcShow('list');
+    if (etcView === 'cal' && window.calUI && window.calUI.back()) return true; /* (1210-610) 일정 창 · 날짜 바꾸기 먼저 닫음 */
+    if (etcView === 'ed') memoClose(); else etcShow(etcView === 'memo' ? 'cal' : 'list'); /* (1210-610) 메모 · 알람 → 달력 → 편의 */
     return true;
   }
   // 🔤 OCR [메모로 저장]: 읽은(고친) 글자를 새 메모 쓰기 화면에 채워 엶. 제목 = 첫 줄(30자 넘으면 '글자 읽기 날짜 시각')
@@ -28657,13 +28681,16 @@ function oaPaint() {
     if (!maHolAt) maHolSync(); // (1210-337) 공휴일 날짜를 앱에 (반복 알람 공휴일 건너뛰기)
     if (state.mode === 'etc' && etcView === 'memo') memoPaint();
     if (state.mode === 'etc' && etcView === 'ed') maPaint();
+    if (state.mode === 'etc' && etcView === 'cal' && window.calUI) window.calUI.paint(); /* (1210-610) */
+    calRearm(); /* (1210-610) 매달 · 매년 일정 알람 다시 걸기 */
     if (d.open) { // 알림을 눌렀음 → 그 메모 열기
       const id = String(d.open), m = memoAll().find(x => x.id === id);
       try { window.__hjApp.maSeen(); } catch {}
       if (!m) return;
       if (state.mode === 'etc' && etcView === 'ed' && memo.id !== id && memoDirty()) { vcToast(`알람 메모 "${m.t || '메모'}"는 메모 목록에서 열어 주세요`); return; }
       if (state.mode !== 'etc') setMode('etc');
-      memoEdit(id);
+      if (m.cal) { calPend = id; etcShow('cal'); return; } /* (1210-610) 일정 알람을 누르면 그 일정 */
+      memoFrom = 'memo'; memoEdit(id);
     }
   }
   window.addEventListener('hjma', e => { try { maTake(e.detail); } catch {} });
@@ -28847,7 +28874,7 @@ function oaPaint() {
     const b = e.target.closest('[data-ma]'); if (!b) return;
     if (b.dataset.ma === 'x') maPickHide();
     else if (b.dataset.ma === 'ok') { const p = maPickRead(); if (maP.mode === 'rep' && !p.rep) { maWhenPaint(); return; } maSetAt(p.at, p); }
-    else if (b.dataset.ma === 'off') { maOff(memo.id); maPickHide(); maPaint(); $('#memoAt').textContent = '알람을 껐어요'; }
+    else if (b.dataset.ma === 'off') { try { const l = memoAll(), x = l.find(y => y.id === memo.id); if (x && x.cal) { x.cal.al = -1; memoSave(l); } } catch {} /* (1210-610) 일정 알람을 끄면 다시 걸지 않게 */ maOff(memo.id); maPickHide(); maPaint(); $('#memoAt').textContent = '알람을 껐어요'; }
   });
 
   // ---------- 🔔 알람 소리 설정 (1210-319 · 앱 4.2): 메모 목록 위 [알람 설정]. 바꾸면 바로 앱에 저장(__hjApp.maCfg) ----------
