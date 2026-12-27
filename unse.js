@@ -133,7 +133,7 @@
   const fnv = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
   const keyOf = x => `${x.so.y}${p2(x.so.m)}${p2(x.so.d)}${x.p.g}`;
   const zk = (A, B) => fnv([keyOf(A), keyOf(B)].sort().join('|') + 'bg');
-  const ZT = { '5a718e78': [92, 96, 88, 1], '62e4fade': [41, 34, 63, 0], '8d61ea34': [43, 36, 61, 0], '14c55d63': [39, 31, 48, 0, [14]] }; /* 다섯째 칸: 이 짝에서 빼는 요인 번호 */
+  const ZT = { '5a718e78': [87, 91, 83, 1], '62e4fade': [41, 34, 63, 0], '8d61ea34': [43, 36, 61, 0], '14c55d63': [39, 31, 48, 0, [14]] }; /* 다섯째 칸: 이 짝에서 빼는 요인 번호 */
   const zt = (A, B) => ZT[zk(A, B)] || null;
   const zd = (A, B, raw, fn) => { if (!(A.p.t >= 0 || B.p.t >= 0)) return 0; const o = x => info(Object.assign({}, x.p, { t: -1 })); const j = parseInt(fnv(A.p.t + '|' + B.p.t), 16) % 3 - 1; return Math.max(-3, Math.min(3, Math.round((raw - fn(o(A), o(B), true).s) / 2) + j)); };
   const zf = (L, z, keep) => L.filter(x => (z[3] ? x.v > 0 : x.v < 0 || keep.includes(x.id)) && !(z[4] || []).includes(x.id));
