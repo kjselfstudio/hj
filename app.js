@@ -13320,7 +13320,8 @@
   async function hjVsProbe(c, N = 2) { // 사진 서버가 되는지 한 장 받아 봄 (안 되면 카카오 스카이뷰로) · (1210-490) 한 번 안 되면 잠깐 뒤 한 번 더
     for (let i = 1; ; i++) { try { return await hjVsProbe1(c, i > 1 || N === 1); } catch (e) { if (i >= N) throw e; await kpWait(600); } }
   }
-  // (1210-490) 브이월드를 못 받아 카카오 스카이뷰로 보는 중이면 1 · 2 · 4 · 8분 간격으로 다시 시험 → 되면 브이월드로 돌아감
+  // (1210-490) 브이월드를 못 받아 카카오 스카이뷰로 보는 중이면 다시 시험 → 되면 브이월드로 돌아감
+  //   (1210-613) 1 · 2 · 4 · 8분 → 10초마다 · 두 번 연달아 되어야 돌아감 · 돌아간 뒤 3분 안에 또 끊기면 그때부터는 1분마다 (자주 오가지 않게)
   //   지도를 새로 만드는 동안 잠깐 비므로, 회전이 700m 안이거나 차로 · 확대 그림이 떠 있거나 다른 창을 보는 동안은 미룸
   function hjVsBusy() {
     if (hj.swapping || hj.picking || hj.mp || hj.find || hj.plc || hj.away || hj.ending || !hj.follow || document.hidden || oshShown() || document.querySelector('.ask-bg')) return true;
@@ -13328,16 +13329,21 @@
     return !!(k && k.cur && k.cur.d != null && k.cur.d < 700);
   }
   async function hjVsBack(now) {
-    if (!hj.vsFail || hj.vsBz || hjMapK() !== 'sky' || hjSkySrc() !== 'vw') { if (!hj.vsBz) hj.vsNx = 0; return; }
-    if (!hj.vsNx) { hj.vsNx = now + 60000 * Math.min(8, 2 ** (hj.vsN || 0)); return; }
+    if (!hj.vsFail || hj.vsBz || hjMapK() !== 'sky' || hjSkySrc() !== 'vw') {
+      if (!hj.vsBz) { hj.vsNx = 0; hj.vsOkN = 0; }
+      if (!hj.vsFail && hj.vsSlow && hj.vsBkAt && now - hj.vsBkAt > 180000) hj.vsSlow = false; /* 돌아가서 3분 넘게 잘 되면 다시 10초마다 */
+      return;
+    }
+    if (!hj.vsNx) { hj.vsNx = now + (hj.vsSlow ? 60000 : 10000); return; }
     if (now < hj.vsNx || hjVsBusy()) return;
-    hj.vsBz = true; hj.vsN = (hj.vsN || 0) + 1; hj.vsNx = 0;
+    hj.vsBz = true; hj.vsNx = 0;
     try {
       await hjVsProbe(hj.fix || hj.dest || hjLastPos(), 1);
       if (!hj.on || !hj.vsFail || hjMapK() !== 'sky') return;
-      if (hjVsBusy()) { hj.vsNx = Date.now() + 15000; hj.vsN--; return; }
-      frzLog('브이월드 다시 됨 → 브이월드 스카이뷰로'); await hjMapSwap('sky');
-    } catch {} finally { hj.vsBz = false; }
+      hj.vsOkN = (hj.vsOkN || 0) + 1; if (hj.vsOkN < 2) return; /* 한 번 된 것으로는 안 돌아감 (10초 뒤 한 번 더) */
+      if (hjVsBusy()) { hj.vsNx = Date.now() + 15000; return; } /* 회전 앞 등: 15초 뒤 다시 보고 되면 바로 돌아감 */
+      hj.vsOkN = 0; hj.vsBkAt = Date.now(); frzLog('브이월드 다시 됨 → 브이월드 스카이뷰로'); await hjMapSwap('sky');
+    } catch { hj.vsOkN = 0; } finally { hj.vsBz = false; }
   }
   async function hjVsProbe1(c, fresh) {
     const n = 2 ** 14, r = c.lat * Math.PI / 180, x = Math.floor((c.lng + 180) / 360 * n), y = Math.floor((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n);
@@ -13461,7 +13467,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       const st = e && e.error && e.error.status; if (!st || st === 404 || hj.ml !== m) return;
       const now = Date.now(); hj.vsEr = (hj.vsEr || []).filter(t => now - t < 60000); hj.vsEr.push(now);
       if (hj.vsEr.length < 12 || now - hj.vsOk < 10000 || hj.swapping || !hj.on || hj.mp) return;
-      frzLog(`브이월드 사진 거절 (${st}) → 카카오 스카이뷰로`); hj.vsFail = hj.vsKeep = true; hjMapSwap('sky');
+      frzLog(`브이월드 사진 거절 (${st}) → 카카오 스카이뷰로`); hj.vsFail = hj.vsKeep = true; if (hj.vsBkAt && now - hj.vsBkAt < 180000) hj.vsSlow = true; /* (1210-613) 돌아간 지 3분 안에 또 끊김 → 1분마다 */ hjMapSwap('sky');
     });
   }
   // 경로선 굵기·이름(⭐ 즐겨찾기 · 도로 이름)을 카카오 스카이뷰와 같게
@@ -13954,7 +13960,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
         hj.vs = true;
         try { await hjMlInit(); hj.eng = 'ml'; hj.el.classList.add('sky', 'vs'); hjPaint(); return 'ml'; }
         catch (e) {
-          hj.vs = false; hj.vsFail = true; try { frzLog('브이월드 스카이뷰 못 엶: ' + (e && e.message || e)); } catch {}
+          hj.vs = false; hj.vsFail = true; if (hj.vsBkAt && Date.now() - hj.vsBkAt < 180000) hj.vsSlow = true; /* (1210-613) */ try { frzLog('브이월드 스카이뷰 못 엶: ' + (e && e.message || e)); } catch {}
           if (hj.ml) { try { hj.ml.remove(); } catch {} hj.ml = null; }
           const bx = hj.el.querySelector('.hj-map'); bx.innerHTML = ''; bx.className = 'hj-map'; bx.removeAttribute('style');
         }
@@ -14260,7 +14266,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   //   3초 넘게 서 있을 때는 1초에 10번만 (신호 대기 · 주차 중)
   //   돌려주는 값: 1초에 그릴 횟수
   function hjFpsCap(now) {
-    const m = hj.fps;
+    const m = hj.eng === 'kk' && hj.sky ? '20' : hj.fps; /* (1210-613) 카카오 스카이뷰(브이월드가 끊겨 넘어왔을 때 · 직접 고른 때)는 늘 20 · 저장한 설정(hj.fps)은 그대로 → 브이월드로 돌아오면 고른 대로 */
     /* (1210-594) 발열은 모든 설정에: 따뜻하면 30번 · 뜨거우면 20번까지 (전에는 자동일 때만 · 제한 없음은 서 있을 때 10번도 그대로 안 함) */
     const th = window.__hjApp && typeof window.__hjApp.therm === 'number' ? window.__hjApp.therm : 0, hot = th >= 3 ? 20 : th >= 2 ? 30 : 0;
     if (m === 'max') return hot;
@@ -18353,7 +18359,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     let dirTxt = ''; // (1210-396) '다음 역 · 다음 정류장'은 카드에서 뺌 (바로안내의 ○○ 방면은 그대로)
     // 지하철: 빠른 환승 위치 (뒤에 갈아탈 것이 있을 때만), 내린 뒤 걷는 줄이 없으면 나갈 출구도 여기에
     if (s.t === 1) {
-      const so = sxTag(s, steps, j); // (1210-444) 역 밖으로 나가는 구간은 빠른 하차, 갈아타는 구간은 빠른 환승
+      const so = sxTag(s, steps, j, dest); // (1210-444) 역 밖으로 나가는 구간은 빠른 하차, 갈아타는 구간은 빠른 환승
       if (so) dirTxt += so; else if (s.door && steps.slice(j + 1).some(x => x.t !== 3)) dirTxt += `빠른 환승 <b>${esc(s.door)}</b> · `;
       if (s.en && !(steps[j + 1] && steps[j + 1].t === 3)) dirTxt += `나가는 출구 <b>${esc(s.en)}${/번/.test(s.en) ? '' : '번'}</b> · `;
     }
@@ -20796,9 +20802,14 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const L = sxL(s.lanes[0]), st = xfA(sxN(s.to)), L2 = sxL(n.lanes[0]); let A = xfT.get(L + '|' + st + '|' + L2); if (!A) return '';
     { const K = A.filter(x => x.k); if (K.length) A = K; } // (1210-462) 끝에 '|k' = 카카오지하철에서 읽은 줄(T = 그 방향 다음 역) · 있으면 국토교통부 줄보다 먼저 (수인분당 등 옛 종착역으로 적힌 곳이 달랐음)
     const nx = xfA(sxN(n.nx || (n.ps || [])[1] || '')), B = A.filter(x => !x.n2 || !nx || x.n2 === nx); if (B.length) A = B;
+    else if (nx && sxT) { /* (1210-613) 급행처럼 바로 다음 역을 건너뛰면(수원 → 수원시청, 매교 건너뜀) 갈아탄 노선의 방향(이웃 역 쪽)으로 맞춤 */ const R2 = sxRec(L2, n.from), k2 = R2 && sxFrom(R2, nx), B2 = k2 ? A.filter(x => x.n2 && k2.split('/').includes(xfA(sxN(x.n2)))) : []; if (B2.length) A = B2; }
     const R = sxT && sxRec(L, s.to), ps = s.ps || [], pv = xfA(sxN(ps.length > 1 ? ps[ps.length - 2] : s.from)), fr = R && pv && sxFrom(R, pv);
     if (fr) { /* 1: 가는 쪽 종착역 · -1: 온 쪽 종착역 · 0: 종착역 빈칸·모름 (자료에 빈칸인 줄이 있음 → 온 쪽 줄을 빼고 남은 것) */ const side = x => x.T === st ? 1 : !x.T ? 0 : (k => !k ? 0 : k !== fr ? 1 : -1)(sxFrom(R, x.T)), C = A.filter(x => side(x) > 0); if (C.length) A = C; else { const Z = A.filter(x => side(x) === 0); if (Z.length && Z.length < A.length) A = Z; } }
-    const D = [...new Set(A.map(x => x.d))]; return D.length === 1 ? D[0] : '';
+    const D = [...new Set(A.map(x => x.d))]; if (D.length === 1) return D[0];
+    /* (1210-613) 문이 여럿이면: 종착역(방향) 묶음마다 문을 모아 모든 묶음에 다 있는 문만 (3개까지) · 신도림 2호선 → 1호선은 문래 묶음 4-1 · 4-2, 도림천 묶음 4-2 · 7-3 → 4-2 (전에는 빈칸) */
+    const G = new Map(); A.forEach(x => { const S = G.get(x.T || '') || new Set(); String(x.d).split(/,\s*/).forEach(v => v && S.add(v)); G.set(x.T || '', S); });
+    let I = null; for (const S of G.values()) I = I ? new Set([...I].filter(v => S.has(v))) : new Set(S);
+    const r = [...(I || [])].sort((a, b) => { const p = a.split('-'), q = b.split('-'); return (+p[0] - +q[0]) || (+p[1] - +q[1]); }); return r.length && r.length <= 3 ? r.join(', ') : '';
   }
   async function xfFill(P) {
     const need = []; for (const p of P || []) p.steps.forEach((s, j) => { if (s.t !== 1 || s.door || !s.lanes || !s.lanes.length) return; const n = p.steps.slice(j + 1).find(x => x.t !== 3); if (n && n.t === 1 && n.lanes && n.lanes.length && xfA(sxN(n.from)) === xfA(sxN(s.to))) need.push([s, n]); });
@@ -20835,7 +20846,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
       if (L === '2호선' && (pv === '도림천' || pv === '용답')) return o; // 2호선 지선은 신도림·성수에서 다른 승강장에 섬
       const fr = sxFrom(R, pv); if (!fr) return o;
       const to = Object.keys(R.W).filter(k => k !== fr); if (to.length !== 1) return o;
-      const V = R.W[to[0]]; if (!ex) { if (V.length === 1 && V[0][0][0] === '0') o.out = V[0][1].replace(/,/g, ', '); else if (V.length) o.all = V.map(x => [x[0].join('·'), x[1].replace(/,/g, ', ')]); return o; } // (1210-454) 나갈 출구를 모르면 출구 묶음마다 (all)
+      const V = R.W[to[0]]; if (!ex) { if (V.length && V.every(x => x[1] === V[0][1])) o.out = V[0][1].replace(/,/g, ', '); /* (1210-613) 출구를 몰라도 어느 출구든 문이 같으면 그 문 (마석 6-1 · 신검단중앙 3-4, 6-4) */ else if (V.length) o.all = V.map(x => [x[0].join('·'), x[1].replace(/,/g, ', ')]); return o; } // (1210-454) 나갈 출구를 모르면 출구 묶음마다 (all)
       const h = V.find(x => x[0].includes(ex)) || V.find(x => x[0].includes(ex.split('-')[0])) || (V.length === 1 && V[0][0][0] === '0' ? V[0] : null);
       if (h) o.out = h[1].replace(/,/g, ', '); return o;
     };
@@ -20844,7 +20855,30 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   // 이 역에서 밖으로 나가는지 (바로 다음에 같은 역에서 지하철로 갈아타면 빠른 환승을 씀)
   const sxOut = (steps, j) => { const n = steps.slice(j + 1).find(x => x.t !== 3); return !n || n.t !== 1 || sxN(n.from) !== sxN(steps[j].to); };
   const sxTxt = s => { const x = sxInfo(s); return x && x.out ? `빠른 하차 <b>${esc(x.out)}</b> · ` : ''; };
-  const sxTag = (s, steps, j) => { if (s.t !== 1 || !s.en || !sxOut(steps, j)) return ''; if (sxT) return sxTxt(s); sxLoad(); sxW.set(++sxSeq, s); return `<span data-sx="${sxSeq}"></span>`; };
+  const sxTag = (s, steps, j, dest) => {
+    if (s.t !== 1 || !sxOut(steps, j)) return '';
+    if (!s.en) { /* (1210-613) ODsay가 나갈 출구를 안 줘도 빠른 하차 (전에는 펼친 카드에 안 나왔음 · 14차 시험 나가는 곳 69곳 중 18곳) */
+      if (s.door) return ''; /* ODsay가 준 빠른 환승 문은 그대로 (이수 → 총신대입구처럼 걸어서 갈아타는 곳) */
+      const n = steps.slice(j + 1).find(x => x.t !== 3), P = n ? (+n.y > 30 && +n.x > 120 ? { lat: +n.y, lng: +n.x } : null) : dest && +dest.lat > 30 && +dest.lng > 120 ? { lat: +dest.lat, lng: +dest.lng } : null, k = sxQk(s, P);
+      if (sxQc.has(k)) return sxQc.get(k);
+      if (!sxQp.has(k)) { sxQp.add(k); sxQ(k, s, P).finally(() => sxQp.delete(k)); }
+      return `<span data-sxq="${esc(k)}"></span>`;
+    }
+    if (sxT) return sxTxt(s); sxLoad(); sxW.set(++sxSeq, s); return `<span data-sx="${sxSeq}"></span>`;
+  };
+  // (1210-613) 출구를 모를 때: 어느 출구든 문이 같으면 그 문 · 다르면 걸어갈 곳(다음 정류장 · 도착지)에서 가까운 출구로 (바로안내 subOut과 같은 셈) · 한 번 찾은 것은 기억
+  const sxQc = new Map(), sxQp = new Set();
+  const sxQk = (s, P) => [sxN(s.to), (s.lanes || []).join('/'), sxN((s.ps || []).length > 1 ? s.ps[s.ps.length - 2] : s.from), P ? (+P.lat).toFixed(4) + ',' + (+P.lng).toFixed(4) : ''].join('|');
+  async function sxQ(k, s, P) {
+    let h = '';
+    try {
+      await sxLoad(); const x = sxInfo(s) || {};
+      if (x.out) h = `빠른 하차 <b>${esc(x.out)}</b> · `;
+      else if (x.all && P) { const e = await sxNear(s, P), y = e ? sxInfo({ ...s, en: e }) || {} : {}; if (y.out) h = `빠른 하차(${esc(e)}번 출구) <b>${esc(y.out)}</b> · `; }
+    } catch {}
+    if (sxT) sxQc.set(k, h);
+    document.querySelectorAll('[data-sxq]').forEach(e => { if (e.dataset.sxq === k) e.outerHTML = h; });
+  }
 
   // (1210-454) 나갈 출구를 모를 때(ODsay가 출구를 안 줌): 카카오 장소에서 '○○역 N번출구'를 찾아 걸어갈 곳(P)에서 가장 가까운 출구 번호 (역마다 한 번 받아 기억)
   const sxNr = new Map();
@@ -20852,8 +20886,17 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const n = sxN(s.to); if (!n || !P || !finite(+P.lat) || !finite(+P.lng) || !finite(+s.qy) || !finite(+s.qx)) return '';
     let E = sxNr.get(n);
     if (!E) {
-      const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(n + '역 출구')}&x=${(+s.qx).toFixed(6)}&y=${(+s.qy).toFixed(6)}&radius=700&size=15`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 8000); if (!r.ok) return '';
-      E = ((j && j.documents) || []).map(d => { const m = String(d.place_name || '').replace(/\s|\(.*?\)/g, '').match(/^(.+?)역(?:\d*호선|[가-힣]*선)?(\d+)번출구$/); return m && sxN(m[1]) === n && finite(+d.y) ? { no: m[2], lat: +d.y, lng: +d.x } : null; }).filter(Boolean); sxNr.set(n, E);
+      const H = { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, U = (t, z) => `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(t)}&x=${(+s.qx).toFixed(6)}&y=${(+s.qy).toFixed(6)}&radius=700&size=${z}`;
+      const pick = j => ((j && j.documents) || []).map(d => { const m = String(d.place_name || '').replace(/\s|\(.*?\)/g, '').match(/^(.+?)역(?:\d*호선|[가-힣]*선)?(\d+)번출구$/); return m && sxN(m[1]) === n && finite(+d.y) ? { no: m[2], lat: +d.y, lng: +d.x } : null; }).filter(Boolean);
+      const { r, j } = await fetchJson(U(n + '역 출구', 15), H, 8000); if (!r.ok) return '';
+      E = pick(j);
+      /* (1210-613) 카카오는 '가천대역 출구'로 찾으면 출구가 거의 안 나옴(아파트 · 가게만) → 역 자료(subdoor.txt)의 출구 번호마다 '가천대역 1번출구'로 찾음 (역마다 한 번 · 14곳까지) */
+      if (E.length < 2 && sxT) {
+        const R = (s.lanes || []).map(l => sxRec(sxL(l), s.to)).find(Boolean), X = R ? [...new Set(Object.values(R.W).flatMap(V => V.flatMap(v => v[0])))].filter(x => /^\d+$/.test(x) && x !== '0' && !E.some(e => e.no === x)).slice(0, 14) : [];
+        const F = await Promise.all(X.map(no => fetchJson(U(`${n}역 ${no}번출구`, 5), H, 8000).then(({ r, j }) => r.ok ? pick(j).filter(e => e.no === no).slice(0, 1) : [], () => [])));
+        E = [...E, ...F.flat()];
+      }
+      sxNr.set(n, E);
     }
     let b = null; for (const e of E) { const d = kmBetween(e.lat, e.lng, +P.lat, +P.lng); if (!b || d < b.d) b = { no: e.no, d }; } return b ? b.no : '';
   }
@@ -23044,7 +23087,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-612'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-613'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
