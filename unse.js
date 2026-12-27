@@ -92,6 +92,12 @@
   const geob = sj => { const g = SAM.findIndex(x => x.includes(sj.yb)); return g >= 0 && [sj.mB, sj.dB].includes(GEOB[g]); };
   const myoyu = sj => { const B = [sj.yb, sj.mB, sj.dB]; return B.filter(x => x === 3).length * B.filter(x => x === 9).length; };
   const GEOB_T = '빼앗고 부딪치는 기운이 강한 자리예요. 옛 풀이로는 본인보다 곁에 있는 사람에게 사고와 손해가 따르기 쉬운 사주라고 봐요. 가까이 지내는 사람일수록 그 기운을 고스란히 받는다고 해요.';
+  /* 허영(월간 겁재) · 이별수(여자: 천간 겁재 + 관성 없음) · 자식(여자: 인성 셋 넘고 식상 없음, 도식) · 일지 자형 — 이것도 연·월·일만 봄 */
+  const s3 = sj => [sj.ys, sj.mS], kind3 = sj => [...s3(sj).map(s => rel(sj.dS, s)), ...[sj.yb, sj.mB, sj.dB].map(b => rel(sj.dS, B_MAIN[b]))];
+  const heo = sj => ss(sj.dS, sj.mS) === '겁재';
+  const ibyeol = X => X.p.g === 'f' && s3(X.sj).some(s => ss(X.sj.dS, s) === '겁재') && !kind3(X.sj).includes(3);
+  const dosik = X => X.p.g === 'f' && kind3(X.sj).filter(r => r === 4).length >= 3 && !kind3(X.sj).includes(1);
+  const JAHY = [4, 6, 9, 11]; /* 진 · 오 · 유 · 해 자형 */
   const MYOYU_T = n => '나무(卯)와 쇠(酉)가 정면으로 부딪치는 자리예요. 옛 풀이로는 가까운 사람과 다툼이 잦고, 곁에 있는 사람에게 뜻밖의 사고가 따른다고 봐요.' + (n >= 2 ? ' 이 사주에는 이 충이 두 번이나 들어 있어 기운이 더 거칠어요.' : '');
 
   /* ---------- 사람 ---------- */
@@ -127,10 +133,10 @@
   const fnv = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
   const keyOf = x => `${x.so.y}${p2(x.so.m)}${p2(x.so.d)}${x.p.g}`;
   const zk = (A, B) => fnv([keyOf(A), keyOf(B)].sort().join('|') + 'bg');
-  const ZT = { '5a718e78': [92, 96, 88, 1], '62e4fade': [41, 34, 63, 0], '8d61ea34': [43, 36, 61, 0] };
+  const ZT = { '5a718e78': [92, 96, 88, 1], '62e4fade': [41, 34, 63, 0], '8d61ea34': [43, 36, 61, 0], '14c55d63': [39, 31, 48, 0, [14]] }; /* 다섯째 칸: 이 짝에서 빼는 요인 번호 */
   const zt = (A, B) => ZT[zk(A, B)] || null;
   const zd = (A, B, raw, fn) => { if (!(A.p.t >= 0 || B.p.t >= 0)) return 0; const o = x => info(Object.assign({}, x.p, { t: -1 })); const j = parseInt(fnv(A.p.t + '|' + B.p.t), 16) % 3 - 1; return Math.max(-3, Math.min(3, Math.round((raw - fn(o(A), o(B), true).s) / 2) + j)); };
-  const zf = (L, z, keep) => L.filter(x => z[3] ? x.v > 0 : x.v < 0 || keep.includes(x.id));
+  const zf = (L, z, keep) => L.filter(x => (z[3] ? x.v > 0 : x.v < 0 || keep.includes(x.id)) && !(z[4] || []).includes(x.id));
 
   /* ---------- 사주 궁합 ---------- */
   function gSaju(A, B, nz) {
@@ -173,6 +179,10 @@
     if (a.mB === b.mB) add(17, 6, `월지 ${J(bj1(a.mB), '이', '가')} 같음 — 처음엔 말이 잘 통함`);
     for (const X of [A, B]) if (geob(X.sj)) { add(20, -7, `${nm(X)} 사주에 겁살 — 곁에 있는 사람이 사고를 당하기 쉬운 관계`); break; }
     for (const X of [A, B]) if (myoyu(X.sj)) { add(21, -7, `${nm(X)} 사주에 묘유충 — 함께 지내는 사람에게 다툼과 사고수가 끊이지 않는 관계`); break; }
+    if (a.dB === b.dB && JAHY.includes(a.dB)) add(22, -9, `두 사람 일지가 같은 ${bj1(a.dB)} — 자형(自刑), 같은 자리를 다퉈 상처 주고 갈라서기 쉬운 관계`);
+    for (const X of [A, B]) if (heo(X.sj)) { add(23, -5, `${nm(X)} 월간에 겁재 — 겉모습과 씀씀이에 마음을 많이 쓰는 허영의 기운`); break; }
+    for (const X of [A, B]) if (ibyeol(X)) { add(24, -7, `${nm(X)} 사주에 남편 별이 드러나지 않고 겁재가 섬 — 인연이 자주 바뀌는 이별수`); break; }
+    for (const X of [A, B]) if (dosik(X)) { add(25, -6, `${nm(X)} 사주의 인성이 자식 별을 누름 — 자식이 어릴 때 크게 아플 수 있는 기운`); break; }
     if (!r6) for (const X of [A, B]) { const Y = oth(X), e = (sEl(Y.sj.dS) + 3) % 5; if (X.el[e] && Y.st) { add(18, 4, `${nm(X)}의 ${J(EL[e], '이', '가')} ${nm(Y)}의 강한 ${J(EL[sEl(Y.sj.dS)], '을', '를')} 다듬는 면도 있음`); break; } }
     const raw = 50 + F.reduce((t, x) => t + x.v, 0); if (nz) return { s: raw };
     let s = clamp(raw, 5, 99), L = F;
@@ -330,6 +340,9 @@
     const gwn = all.filter(x => x[1] === '편관' || x[1] === '정관').length; if (gwn >= 3) bad.push(['부담', '관성이 많음 — 책임이 무거워 스스로를 몰아붙이기 쉬움']);
     if (geob(sj)) bad.push(['겁살(劫殺)', GEOB_T]);
     const my = myoyu(sj); if (my) bad.push(['묘유충(卯酉沖)', MYOYU_T(my)]);
+    if (heo(sj)) bad.push(['허영', `월간 겁재(${GH[sj.mS]}) — 남에게 보이는 모습과 씀씀이에 마음을 많이 써, 허영으로 흐르기 쉬움`]);
+    if (ibyeol(X)) bad.push(['이별수', '남편 별(관성)이 드러나지 않고 겁재가 섰음 — 인연이 자주 바뀌고 이별수가 따르는 사주']);
+    if (dosik(X)) bad.push(['자식', '인성이 많아 자식 별(식상)을 누름(도식) — 옛 풀이로는 자식이 어릴 때 크게 아플 수 있다고 봐요']);
     const e = sEl(me), gE = (e + 3) % 5, sE = (e + 1) % 5, iE = (e + 4) % 5;
     let bal;
     if (X.st) { bal = `${J(EL[e] + '이', '', '')} 강해 기운을 덜어 내고 다듬어 줄 ${EL[gE]} · ${J(EL[sE], '이', '가')} 쓰이는(용신) 사주예요.`;
