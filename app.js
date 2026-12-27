@@ -20861,7 +20861,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     if (s.t !== 1 || !sxOut(steps, j)) return '';
     if (!s.en) { /* (1210-613) ODsay가 나갈 출구를 안 줘도 빠른 하차 (전에는 펼친 카드에 안 나왔음 · 14차 시험 나가는 곳 69곳 중 18곳) */
       if (s.door) return ''; /* ODsay가 준 빠른 환승 문은 그대로 (이수 → 총신대입구처럼 걸어서 갈아타는 곳) */
-      const n = steps.slice(j + 1).find(x => x.t !== 3), P = n ? (+n.y > 30 && +n.x > 120 ? { lat: +n.y, lng: +n.x } : null) : dest && +dest.lat > 30 && +dest.lng > 120 ? { lat: +dest.lat, lng: +dest.lng } : null, k = sxQk(s, P);
+      const n = steps.slice(j + 1).find(x => x.t !== 3), P = n ? (+n.y > 30 && +n.x > 120 ? { lat: +n.y, lng: +n.x } : null) : (D => D && +D.lat > 30 && +D.lng > 120 ? { lat: +D.lat, lng: +D.lng } : null)(dest && dest.pt ? dest.pt : dest) /* 카드의 dest는 { name, pt: { lat, lng } } */, k = sxQk(s, P);
       if (sxQc.has(k)) return sxQc.get(k);
       if (!sxQp.has(k)) { sxQp.add(k); sxQ(k, s, P).finally(() => sxQp.delete(k)); }
       return `<span data-sxq="${esc(k)}"></span>`;
@@ -23089,7 +23089,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-613'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-614'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
