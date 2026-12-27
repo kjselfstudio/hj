@@ -8046,7 +8046,7 @@
   /* (1210-581) ODsay 예비 키: 첫 키가 'Daily quota exceeded'(429)를 주거나 이 폰에서 하루 30번을 다 쓰면 그날은 예비 키로 다시 부름 · 다음 날은 다시 첫 키
      예비 키는 그 키에 등록한 다른 주소의 중계 페이지(OD2_RELAY, 숨은 iframe)가 붙여서 부름 → 이 파일에는 없음 */
   const OD2_RELAY = 'https://ajaaja96.github.io/', OD2_O = 'https://ajaaja96.github.io';
-  const od2On = () => store.get('order.od2', '') === ymdOf(new Date()), od2Set = () => store.set('order.od2', ymdOf(new Date()));
+  const od2On = () => store.str('order.od2', '') === ymdOf(new Date()) /* (1210-613) 글자로 읽음: store.get은 '20261227'을 숫자로 바꿔 늘 달라서, 첫 키 한도 뒤에도 검색마다 첫 키를 한 번씩 다시 불렀음 */, od2Set = () => store.set('order.od2', ymdOf(new Date()));
   const od2Today = () => { const v = store.get('order.odsayN2', null); return v && v.d === ymdOf(new Date()) ? v.n : 0; };
   const od2Count = () => store.set('order.odsayN2', { d: ymdOf(new Date()), n: od2Today() + 1 });
   const od2W = new Map(); let od2F = null, od2Q = null, od2Ok = null, od2Id = 0;
@@ -9782,7 +9782,7 @@
         ...(s.trafficType === 1 ? (() => {
           const no = v => v != null && /\d/.test(String(v)) ? String(v).trim() : '';
           const xy = (x, y) => isFinite(+x) && isFinite(+y) && +x && +y ? { x: +(+x).toFixed(6), y: +(+y).toFixed(6) } : null;
-          return { ex: no(s.startExitNo), exP: no(s.startExitNo) ? xy(s.startExitX, s.startExitY) : null, en: no(s.endExitNo), enP: no(s.endExitNo) ? xy(s.endExitX, s.endExitY) : null, door: no(s.door) };
+          return { ex: no(s.startExitNo), exP: no(s.startExitNo) ? xy(s.startExitX, s.startExitY) : null, en: no(s.endExitNo), enP: no(s.endExitNo) ? xy(s.endExitX, s.endExitY) : null, door: (v => /[1-9]/.test(v) ? v : '')(no(s.door)) }; /* (1210-613) ODsay가 모를 때 주는 '0-0'은 빈칸 */
         })() : {}),
         lanes: [...new Set(odLn(s).map(l => l.busNo || l.name).filter(Boolean))],
         // (1210-399) 버스 종류(ODsay type: 11 간선 · 12 지선 · 13 순환 · 14 광역 · 4 직행좌석 · 15 급행 · 3 마을 · 5 공항 …) → 수도권은 실제 버스 색으로
@@ -19389,7 +19389,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     return (c.t - now > 6 * 3600000 && new Date(c.t).getDate() !== b.getDate() ? '오늘 운행 끝 · 첫차 ' : '다음 차 ') + no + when;
   }
   const svDep = (s, rec, A, reach, ok = reach) => { const W = busWt(s, rec), all = A.length === svL(s).length; return Math.min(...A.map(x => { if (!x) return reach + W; if (x.tt) { const t = tt3Dep(x, ok); if (t) return t; } const w = svWin(x, ok); if (ok <= w.go) return w.go; /* (1210-595) 첫차도 타는 여유를 두고 */ const la = w.hi - 600000, v = x.iv * 60000; if (x.dk && v > 0 && ok > la - v) return ok <= la ? la : w.hi; /* (1210-605) 막차 한 배차 안이면 막차 때 (배차를 다 기다리면 막차보다 늦게 탄다고 셈했음) */ return Math.min(reach + (all ? W : x.iv * 60000 || W), w.hi); })); };
-  const taIvOf = (s, rec) => { const v = s.t === 2 ? svIv(s) : 0; if (v) return v; const a = (rec && rec.iv) || s.iv || 0, b = s.t === 2 ? busIvOf(s) : 0; return b >= 120 && rec && !rec.err && !(rec.arr || []).length ? Math.max(a, b) : a || b || (s.t === 2 ? Math.min(...busLivs(s).map(x => x.iv).filter(x => x > 0), 999) % 999 : 0); }; // (1210-507) 도착정보에 배차가 없으면 배차 파일의 배차
+  /* (1210-613) 배차 순서: 노선 정보 → 도착정보 배차 → 우리 배차 파일(bus-iv.txt · 광주 BIS) → ODsay(틀릴 때가 많아 우리 자료가 없을 때만) → 달리는 버스로 어림 · 도착정보에 배차가 없으면 ODsay 값을 그대로 넣어 두므로 ODsay와 같은 값은 도착정보 배차로 안 봄 */
+  const taIvOf = (s, rec) => { const v = s.t === 2 ? svIv(s) : 0; if (v) return v; const o = +s.iv || 0; if (s.t !== 2) return (rec && rec.iv) || o; const ri = rec && !rec.err && +rec.iv > 0 && +rec.iv !== o ? +rec.iv : 0, L = busLivs(s), f = L.length && L.every(x => x.iv > 0) ? Math.min(...L.map(x => x.iv)) : 0; if (ri && f) return s.lanes && s.lanes.length > 1 ? Math.min(ri, f) : ri; return ri || f || busIvOf(s) || o || Math.min(...L.map(x => x.iv).filter(x => x > 0), 999) % 999; }; // (1210-507) 도착정보에 배차가 없으면 배차 파일의 배차
   const BUS_WT = 15, busWt = (s, rec) => (taIvOf(s, rec) || BUS_WT) * 60000; // (1210-507) 오는 차를 모르는 버스는 배차를 모두 기다리는 것으로 (절반으로 잡으면 막 지나갔을 때 뒤에 안내한 차까지 줄줄이 놓침) · 배차도 모르면 15분
   // 맨 처음 탈 버스가 오는 차도 배차도 모르는 길: 빙구추천 맨 위에는 안 올림
   /* (1210-605) 맨 처음 버스만이 아니라 30분 넘게 타는 버스(시외 · 광역)가 오는 차도 배차도 모르면 (2026-12-25 시험 4차 주엽 → 평택: 서울남부터미널 8131 '배차 모름'인 길이 빙구추천 1등) */
@@ -20811,11 +20812,12 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     let I = null; for (const S of G.values()) I = I ? new Set([...I].filter(v => S.has(v))) : new Set(S);
     const r = [...(I || [])].sort((a, b) => { const p = a.split('-'), q = b.split('-'); return (+p[0] - +q[0]) || (+p[1] - +q[1]); }); return r.length && r.length <= 3 ? r.join(', ') : '';
   }
+  /* (1210-613) 빠른 환승은 우리 파일(xfer.txt 카카오지하철 → 국토교통부)을 먼저: ODsay는 틀릴 때가 많음('0-0' · 수원 1호선 → 수인분당 6-1, 파일은 5-4) → 파일에 있으면 ODsay 문을 바꿈(s.odDoor에 남김) · 파일에 없을 때만 ODsay */
   async function xfFill(P) {
-    const need = []; for (const p of P || []) p.steps.forEach((s, j) => { if (s.t !== 1 || s.door || !s.lanes || !s.lanes.length) return; const n = p.steps.slice(j + 1).find(x => x.t !== 3); if (n && n.t === 1 && n.lanes && n.lanes.length && xfA(sxN(n.from)) === xfA(sxN(s.to))) need.push([s, n]); });
+    const need = []; for (const p of P || []) p.steps.forEach((s, j) => { if (s.t === 1 && s.door && !/[1-9]/.test(s.door)) s.door = ''; /* (1210-613) 저장된 경로의 '0-0'도 빈칸 */ if (s.t !== 1 || !s.lanes || !s.lanes.length) return; const n = p.steps.slice(j + 1).find(x => x.t !== 3); if (n && n.t === 1 && n.lanes && n.lanes.length && xfA(sxN(n.from)) === xfA(sxN(s.to))) need.push([s, n]); });
     if (!need.length) return;
     await Promise.race([Promise.all([xfLoad(), sxLoad()]), new Promise(r => setTimeout(r, 3000))]); if (!xfT) return;
-    for (const [s, n] of need) try { const d = xfFind(s, n); if (d) { s.door = d; s.xfd = 1; } } catch {}
+    for (const [s, n] of need) try { const d = xfFind(s, n); if (d) { if (s.door && s.door !== d && !s.xfd) s.odDoor = s.door; s.door = d; s.xfd = 1; } } catch {}
   }
   function sxLoad() {
     if (sxT || sxP || Date.now() - sxErr < 60000) return sxP || Promise.resolve();
