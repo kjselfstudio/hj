@@ -87,6 +87,12 @@
   const isChung = (a, b) => Math.abs(a - b) === 6, isWon = (a, b) => WON.has(pk(a, b));
   const sHap = (a, b) => Math.abs(a - b) === 5, sChung = (a, b) => Math.abs(a - b) === 6;
   const gen = (a, b) => (b - a + 5) % 5 === 1, kuk = (a, b) => (b - a + 5) % 5 === 2;
+  /* 겁살 · 묘유충 — 시주는 빼고 연·월·일 세 기둥만 봄 (태어난 시를 모르는 사람이 많아서) */
+  const GEOB = [5, 8, 11, 2]; /* 띠의 삼합(SAM 차례) → 겁살 글자: 신자진→사 · 해묘미→신 · 인오술→해 · 사유축→인 */
+  const geob = sj => { const g = SAM.findIndex(x => x.includes(sj.yb)); return g >= 0 && [sj.mB, sj.dB].includes(GEOB[g]); };
+  const myoyu = sj => { const B = [sj.yb, sj.mB, sj.dB]; return B.filter(x => x === 3).length * B.filter(x => x === 9).length; };
+  const GEOB_T = '빼앗고 부딪치는 기운이 강한 자리예요. 옛 풀이로는 본인보다 곁에 있는 사람에게 사고와 손해가 따르기 쉬운 사주라고 봐요. 가까이 지내는 사람일수록 그 기운을 고스란히 받는다고 해요.';
+  const MYOYU_T = n => '나무(卯)와 쇠(酉)가 정면으로 부딪치는 자리예요. 옛 풀이로는 가까운 사람과 다툼이 잦고, 곁에 있는 사람에게 뜻밖의 사고가 따른다고 봐요.' + (n >= 2 ? ' 이 사주에는 이 충이 두 번이나 들어 있어 기운이 더 거칠어요.' : '');
 
   /* ---------- 사람 ---------- */
   const st = { tab: K.store.str('un.tab', 'today') || 'today', gs: K.store.str('un.gs', 'sa') || 'sa', ty: 0, tm: 0, sheet: null };
@@ -165,6 +171,8 @@
     for (const X of [A, B]) { const Y = oth(X), e = (sEl(Y.sj.dS) + 3) % 5; if (X.el[e] >= 3) { const n = NUMK[X.el[e]] || X.el[e]; add(15, -7, `오행 ${EL[e]} ${J(n, '이', '가')} ${nm(Y)}의 ${J(EL[sEl(Y.sj.dS)], '을', '를')} 몰아침 — 기를 펴지 못하는 관계`); break; } }
     for (const X of [A, B]) if (!X.el[2]) { add(16, -9, `믿음(信)을 뜻하는 토(土)가 ${nm(X)} 사주에 하나도 없음 — 믿음을 쌓기 어려운 관계`); break; }
     if (a.mB === b.mB) add(17, 6, `월지 ${J(bj1(a.mB), '이', '가')} 같음 — 처음엔 말이 잘 통함`);
+    for (const X of [A, B]) if (geob(X.sj)) { add(20, -7, `${nm(X)} 사주에 겁살 — 곁에 있는 사람이 사고를 당하기 쉬운 관계`); break; }
+    for (const X of [A, B]) if (myoyu(X.sj)) { add(21, -7, `${nm(X)} 사주에 묘유충 — 함께 지내는 사람에게 다툼과 사고수가 끊이지 않는 관계`); break; }
     if (!r6) for (const X of [A, B]) { const Y = oth(X), e = (sEl(Y.sj.dS) + 3) % 5; if (X.el[e] && Y.st) { add(18, 4, `${nm(X)}의 ${J(EL[e], '이', '가')} ${nm(Y)}의 강한 ${J(EL[sEl(Y.sj.dS)], '을', '를')} 다듬는 면도 있음`); break; } }
     const raw = 50 + F.reduce((t, x) => t + x.v, 0); if (nz) return { s: raw };
     let s = clamp(raw, 5, 99), L = F;
@@ -218,7 +226,8 @@
     if (s >= 70) hero = has(1) && (has(7) || has(6) || has(8)) ? '부부궁이 합을 이루고 서로에게 필요한 기운을 고루 갖춰, 몸과 마음이 편안하게 맞는 궁합이에요.' : '몸과 마음이 편안하게 맞는 궁합이에요.';
     else if (s >= 50) hero = '천천히 맞춰 가면 편안해지는 궁합이에요.';
     else hero = (has(4) ? '처음 끌림은 있지만 ' : '') + (hasN(2) || hasN(3) ? '부부궁에 당기는 합이 없어, ' : '') + '시간이 갈수록 한쪽만 애쓰기 쉬운 궁합이에요.';
-    const bars = [['끌림', clamp(s * 0.6 + (has(4) ? 40 : 20), 5, 99), '#e8679b'], ['만족', clamp(s + (has(7) ? 2 : -3), 5, 99), '#f08a5d'], ['편안함', clamp(s + (has(1) ? -2 : -1), 5, 99), '#8a7cf6'], ['배려', clamp(s + (has(8) || has(7) ? -1 : -8), 5, 99), '#2fb99a'], ['믿음', clamp(s - (hasN(11) ? 12 : 0), 5, 99), '#d9a441']];
+    const sal = [A, B].some(X => geob(X.sj) || myoyu(X.sj)) ? 6 : 0; /* 겁살 · 묘유충이 있으면 편안함 · 배려를 조금 낮춤 */
+    const bars = [['끌림', clamp(s * 0.6 + (has(4) ? 40 : 20), 5, 99), '#e8679b'], ['만족', clamp(s + (has(7) ? 2 : -3), 5, 99), '#f08a5d'], ['편안함', clamp(s + (has(1) ? -2 : -1) - sal, 5, 99), '#8a7cf6'], ['배려', clamp(s + (has(8) || has(7) ? -1 : -8) - sal, 5, 99), '#2fb99a'], ['믿음', clamp(s - (hasN(11) ? 12 : 0), 5, 99), '#d9a441']];
     return { s, f: L.slice().sort((x, y) => y.v - x.v), hero, bars, lab: s >= 90 ? '꼭 맞는 짝' : s >= 75 ? '아주 좋음' : s >= 60 ? '좋음' : s >= 45 ? '보통' : '맞지 않음' };
   }
 
@@ -319,6 +328,8 @@
     const sg = all.find(x => x[1] === '상관'); if (sg) bad.push(['말', `상관(${sg[3] === 's' ? GH[sg[2]] : JH[sg[2]]}) — 말이 직설적이라 오해를 살 수 있음`]);
     if (bi.length >= 2 && jae) bad.push(['재물', `비견이 재(${jae[3] === 's' ? GH[jae[2]] : JH[jae[2]]})를 나눠 가짐 — 들어와도 나가기 쉬움, 베푸는 성향`]);
     const gwn = all.filter(x => x[1] === '편관' || x[1] === '정관').length; if (gwn >= 3) bad.push(['부담', '관성이 많음 — 책임이 무거워 스스로를 몰아붙이기 쉬움']);
+    if (geob(sj)) bad.push(['겁살(劫殺)', GEOB_T]);
+    const my = myoyu(sj); if (my) bad.push(['묘유충(卯酉沖)', MYOYU_T(my)]);
     const e = sEl(me), gE = (e + 3) % 5, sE = (e + 1) % 5, iE = (e + 4) % 5;
     let bal;
     if (X.st) { bal = `${J(EL[e] + '이', '', '')} 강해 기운을 덜어 내고 다듬어 줄 ${EL[gE]} · ${J(EL[sE], '이', '가')} 쓰이는(용신) 사주예요.`;
