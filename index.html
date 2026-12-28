@@ -2717,8 +2717,8 @@
   .hj-car { width: 40px; height: 40px; transition: transform .4s; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
   .hj-car svg { width: 100%; height: 100%; display: block; }
   .hj-car.dr svg { filter: grayscale(1) brightness(.85); opacity: .75; } .hj-car.off .halo { fill: #e5484d; fill-opacity: .4; stroke: #e5484d; stroke-width: 2; }
-  /* 안내 화살표 · 🛡 방패 (그림) */
-  .hj-ic .hj-arw { width: 50px; height: 50px; display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+  /* 안내 화살표 · 🛡 방패 (그림) · (1210-621) 화살표만 약 15% 작게(파란 칸은 그대로): 폰 50→42 · 가로 34→29 · 차 화면 84→72 · 낮은 차 화면 60→51 */
+  .hj-ic .hj-arw { width: 42px; height: 42px; display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
   .hj-flag { font-size: 30px; line-height: 1; filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
   /* 새 지도(MapLibre): 차 표시는 지도가 돌리므로 안쪽은 그대로 */
   .hj-carm, .hj-carm .hj-car { width: 46px; height: 46px; }
@@ -3370,7 +3370,7 @@
     /* 가로: 위 안내 칸을 작게 (지도를 덜 가리게) */
     .hj-top { right: auto; width: min(374px, 44%); padding: 6px 10px; gap: 8px; border-radius: 12px; }
     #hjNav.sky .hj-top { left: 10px; right: auto; top: calc(10px + env(safe-area-inset-top)); padding: 6px 10px; border-radius: 12px; } /* 🛰 가로: 자리·모양은 그대로, 투명만 없앰 */
-    .hj-ic { width: 42px; height: 42px; font-size: 28px; border-radius: 10px; } .hj-ic .hj-arw { width: 34px; height: 34px; }
+    .hj-ic { width: 42px; height: 42px; font-size: 28px; border-radius: 10px; } .hj-ic .hj-arw { width: 29px; height: 29px; }
     .hj-dt { font-size: 23px; } .hj-tx { font-size: 15px; } .hj-tx small { font-size: 12px; margin-top: 0; }
     /* 가로: 키가 낮아 왼쪽 ＋/자동/－ 칸과 안내 칩이 겹쳐서, 칩을 그 칸 오른쪽으로 */
     .hj-chips { left: 62px; max-width: calc(55% - 72px); }
@@ -3416,7 +3416,7 @@
     .hj { --e: 14px; --cw: 370px; }
     /* 왼쪽 위: 안내 칸 (큰 화살표 · 거리 · 방면 · 이어서) */
     .hj-top, #hjNav.sky .hj-top { left: var(--e); right: auto; top: calc(var(--e) + env(safe-area-inset-top)); width: var(--cw); height: auto; display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; align-content: start; gap: 9px 14px; padding: 14px; border-radius: 18px; background: rgba(16,38,63,.94); box-shadow: 0 3px 14px rgba(0,0,0,.35); }
-    .hj-ic { width: 100px; height: 100px; border-radius: 20px; font-size: 62px; } .hj-ic .hj-arw { width: 84px; height: 84px; }
+    .hj-ic { width: 100px; height: 100px; border-radius: 20px; font-size: 62px; } .hj-ic .hj-arw { width: 72px; height: 72px; }
     .hj-dt { font-size: 50px; letter-spacing: -1.5px; white-space: nowrap; }
     .hj-tx { grid-column: 1 / -1; min-height: 68px; max-height: none; font-size: 21px; } .hj-tx small { margin-top: 4px; font-size: 17px; }
     .hj-top:has(.hj-dt:empty) .hj-tx { grid-column: 2; min-height: 0; }
@@ -3457,7 +3457,7 @@
     .hj .maplibregl-ctrl-bottom-right { right: 70px; bottom: 0; }
   }
   @media (min-aspect-ratio: 8/5) and (min-width: 1000px) and (min-height: 501px) and (max-height: 589px) { /* 키가 조금 낮은 차 화면 */
-    .hj-top, #hjNav.sky .hj-top { grid-template-columns: 72px minmax(0, 1fr); padding: 11px 14px; gap: 6px 14px; } .hj-ic { width: 72px; height: 72px; border-radius: 16px; } .hj-ic .hj-arw { width: 60px; height: 60px; } .hj-dt { font-size: 42px; } .hj-tx { min-height: 64px; }
+    .hj-top, #hjNav.sky .hj-top { grid-template-columns: 72px minmax(0, 1fr); padding: 11px 14px; gap: 6px 14px; } .hj-ic { width: 72px; height: 72px; border-radius: 16px; } .hj-ic .hj-arw { width: 51px; height: 51px; } .hj-dt { font-size: 42px; } .hj-tx { min-height: 64px; }
     .hj-lft { top: calc(var(--hjt, 168px) + 20px + env(safe-area-inset-top)); gap: 5px; } .hj-qk { width: 46px; height: 46px; } .hj-qs { width: 34px; height: 34px; } .hj-zm button { height: 31px; } .hj-zm .hj-zlv { height: 21px; }
     .hj-side { gap: 6px; } .hj-side button { width: 50px; height: 50px; }
   }
@@ -4760,7 +4760,7 @@ small.ta-ride { margin-left: 4px; color: #1c7ed6; font-weight: 800; }
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-619" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-621" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
 <script src="busnav.js?v=1210-602" charset="utf-8" defer></script>
 </body>
