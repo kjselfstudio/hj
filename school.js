@@ -1,6 +1,6 @@
 /* (1210-624) 학교: 급식 · 학사일정 · 시간표 = 나이스 교육정보 개방 포털(open.neis.go.kr, 웹에서 바로 됨)
    가정통신문 = 학교 홈페이지 게시판 (CORS가 없어 중계 서버 /sc 로 받음)
-   방과후학교 · 돌봄교실 · 학생 수 = 학교알리미 공시를 PC에서 받아 둔 school-info.txt (1년에 한두 번 바뀜, 지금은 선창초만)
+   방과후학교 · 돌봄교실 · 학생 수 = 학교알리미 공시: 선창초는 PC에서 받아 둔 school-info.txt, 다른 학교는 중계 /k (Cloudflare 비밀 값 SCHOOLINFO_KEY)
    학교 목록 · 고른 학년·반은 이 폰(sc.list)에만 */
 (function () {
   'use strict';
@@ -104,7 +104,40 @@
     }
     return out;
   }
-  const info = () => need('info', () => fetch(`school-info.txt?v=${K.ver()}`).then(r => { if (!r.ok) throw new Error(''); return r.text(); }).then(t => JSON.parse(t.replace(/^\s*\/\/.*\n/, ''))));
+  /* 학교알리미 (파일에 없는 학교): 중계 /k 가 열쇠(SCHOOLINFO_KEY)를 붙여 물음 · 지역 코드는 카카오 주소 검색의 법정동 코드 앞자리 · 30일 기억(sc.si) */
+  const SI_KND = { '초등학교': '02', '중학교': '03', '고등학교': '04', '특수학교': '05' };
+  async function siFetch(s) {
+    const mem = store.get('sc.si', {}, o => o && typeof o === 'object'), m = mem[sid(s)];
+    if (m && Date.now() - m.t < 30 * 864e5) return m.d;
+    let doc = null;
+    try { const r = await K.kk(`/v2/local/search/address.json?query=${encodeURIComponent(s.ad)}`); doc = r && r.j && r.j.documents && r.j.documents[0]; } catch { }
+    const bc = doc && doc.address && doc.address.b_code;
+    if (!bc) throw new Error('학교 주소의 지역을 찾지 못했어요');
+    if (!s.la && doc.y) upd(s, { la: +doc.y, ln: +doc.x });
+    const q = (t, y) => `https://www.schoolinfo.go.kr/openApi.do?apiKey=hjk_si&apiType=${t}&pbanYr=${y}&sidoCode=${bc.slice(0, 2)}&sggCode=${bc.slice(0, 5)}&schulKndCode=${SI_KND[s.k] || '02'}`;
+    const get = async u => {
+      const { r, j } = await K.fj(`${K.proxy}/k?u=${encodeURIComponent(u)}`, {}, 25000);
+      if (!j) throw new Error(r && r.status === 500 ? 'Cloudflare에 SCHOOLINFO_KEY 비밀 값을 넣어 주세요' : r && r.status === 400 ? 'Cloudflare 중계 코드를 바꾸면 보여요' : '학교알리미 답을 읽지 못했어요');
+      return (Array.isArray(j.list) ? j.list : []).filter(x => x && x.SCHUL_NM);
+    };
+    const nm = x => String(x || '').replace(/\s/g, ''), pick = L => L.find(x => nm(x.SCHUL_NM) === nm(s.n));
+    const Y = new Date().getFullYear(); let a = null, yr = 0;
+    const some = x => x && (+x.SUM_ASL_PGM_FGR || +x.ECC_PM_OPER_CCCLA_FGR || +x.ASL_LINK_ECC_OPER_CCCLA_FGR || +x.ECC_DINNR_OPER_CCCLA_FGR);
+    let a0 = null, u = null;
+    a = pick(await get(q('59', Y))); yr = Y;
+    try { a0 = pick(await get(q('59', Y - 1))); } catch { }
+    if (!a || (!some(a) && some(a0))) { a = a0; yr = Y - 1; a0 = null; try { a0 = pick(await get(q('59', Y - 2))); } catch { } } /* 올해 공시가 아직이거나 모두 0이면 작년 것 */
+    if (!a) throw new Error('학교알리미에서 이 학교를 찾지 못했어요');
+    try { u = pick(await get(q('09', yr))); } catch { }
+    const N = v => +v || 0;
+    const d = { yr,
+      asl: { pgm: N(a.SUM_ASL_PGM_FGR), curr: N(a.ASL_CURR_PGM_FGR), spabl: N(a.ASL_SPABL_APTD_PGM_FGR), stu: N(a.ASL_PTPT_STDNT_FGR), reg: N(a.SUM_ASL_REG_STDNT_FGR) },
+      ecc: { pm: [N(a.ECC_PM_OPER_CCCLA_FGR), N(a.ECC_PM_PTPT_STDNT_FGR)], link: [N(a.ASL_LINK_ECC_OPER_CCCLA_FGR), N(a.ASL_LINK_ECC_PTPT_STDNT_FGR)], din: [N(a.ECC_DINNR_OPER_CCCLA_FGR), N(a.ECC_DINNR_PTPT_STDNT_FGR)], din0: a0 ? [N(a0.ECC_DINNR_OPER_CCCLA_FGR), N(a0.ECC_DINNR_PTPT_STDNT_FGR)] : null },
+      stu: u ? { all: N(u.COL_S_SUM), cls: N(u.COL_C_SUM), tch: N(u.TEACH_CNT) } : null };
+    mem[sid(s)] = { t: Date.now(), d }; store.set('sc.si', mem);
+    return d;
+  }
+  const info = () => need('info',() => fetch(`school-info.txt?v=${K.ver()}`).then(r => { if (!r.ok) throw new Error(''); return r.text(); }).then(t => JSON.parse(t.replace(/^\s*\/\/.*\n/, ''))));
 
   /* ---------- 화면 ---------- */
   const st = { mw: 0, md: '', tw: 0, evAll: false, ntAll: false, sh: '', g: 0 };
@@ -364,17 +397,20 @@
   function infoH(s, lk) {
     const ix = info(), L2 = lk.v || {};
     if (ix.ld) return '';
-    const d = ix.v && ix.v[sid(s)], yr = d ? `<small>${d.yr} 학교알리미</small>` : '';
+    let d = ix.v && ix.v[sid(s)], y = null;
+    if (!d) { y = need(`si|${sid(s)}`, () => siFetch(s)); d = y.v; }
+    const yr = d ? `<small>${d.yr} 학교알리미</small>` : '';
     const lnk = (u, t, c) => u ? `<a class="sc-lnk${c ? ' ' + c : ''}" href="${esc(u)}" target="_blank" rel="noopener">${svg(I.out)}${t}</a>` : '';
-    if (!d) return `<div class="sc-card">${ttl(I.star, '#e0457b', '방과후학교 · 돌봄교실')}<div class="sc-note">이 학교의 방과후·돌봄 공시 자료는 앱 업데이트 뒤에 볼 수 있어요</div>${lnk(L2.ah, '홈페이지 방과후 안내')}${lnk(L2.dl, '홈페이지 돌봄 안내', 'or')}${!L2.ah && !L2.dl ? lnk(s.hp, '홈페이지 열기') : ''}</div>`;
+    if (!d && y && y.ld) return `<div class="sc-card">${ttl(I.star, '#e0457b', '방과후학교 · 돌봄교실')}${wait('학교알리미에서 받는 중…')}</div>`;
+    if (!d) return `<div class="sc-card">${ttl(I.star, '#e0457b', '방과후학교 · 돌봄교실')}${bad((y && y.err) || '받지 못했어요', `si|${sid(s)}`)}${lnk(L2.ah, '홈페이지 방과후 안내')}${lnk(L2.dl, '홈페이지 돌봄 안내', 'or')}${!L2.ah && !L2.dl ? lnk(s.hp, '홈페이지 열기') : ''}</div>`;
     const a = d.asl || {}, e = d.ecc || {}, u = d.stu || {};
     const pc = a.curr || 0, ps = a.spabl || 0;
-    const asl = `<div class="sc-card">${ttl(I.star, '#e0457b', '방과후학교', yr)}
+    const asl = !a.pgm ? `<div class="sc-card">${ttl(I.star, '#e0457b', '방과후학교', yr)}<div class="sc-none">학교알리미에 공시된 방과후 프로그램이 없어요</div>${lnk(L2.ah || s.hp, L2.ah ? '홈페이지 방과후 안내' : '홈페이지 열기')}</div>` : `<div class="sc-card">${ttl(I.star, '#e0457b', '방과후학교', yr)}
       <div class="sc-nums"><div><b>${a.pgm || 0}</b><small>프로그램</small></div><div><b>${a.stu || 0}</b><small>참여 학생</small></div><div><b>${a.reg || 0}</b><small>수강 신청</small></div></div>
       ${pc + ps ? `<div class="sc-bar">${pc ? `<span style="flex:${pc} 1 0;background:#7c6cf0">교과 ${pc}</span>` : ''}${ps ? `<span style="flex:${ps} 1 0;background:#ee8fb0">특기·적성 ${ps}</span>` : ''}</div>` : ''}
       <div class="sc-note">프로그램 이름·요일·시간은 학교알리미에 없어서 홈페이지 안내로 바로 가요</div>${lnk(L2.ah || s.hp, L2.ah ? '홈페이지 방과후 안내' : '홈페이지 열기')}</div>`;
     const row = (nm, v, v0) => { const on = v && v[0] > 0; return `<div class="${on ? '' : 'off'}"><b>${nm}</b><span>${on ? `${v[0]}실 · ${v[1]}명` : `없음${v0 && v0[0] > 0 ? ` (작년 ${v0[0]}실 · ${v0[1]}명)` : ''}`}</span></div>`; };
-    const ecc = `<div class="sc-card">${ttl(I.home, '#f08a24', '돌봄교실', yr)}<div class="sc-ecc">${row('오후돌봄', e.pm)}${row('방과후 연계형', e.link)}${row('저녁돌봄', e.din, e.din0)}</div>${lnk(L2.dl, '홈페이지 돌봄 안내', 'or')}</div>`;
+    const ecc = s.k !== '초등학교' && !(e.pm && e.pm[0]) && !(e.link && e.link[0]) ? '' : `<div class="sc-card">${ttl(I.home, '#f08a24', '돌봄교실', yr)}<div class="sc-ecc">${row('오후돌봄', e.pm)}${row('방과후 연계형', e.link)}${row('저녁돌봄', e.din, e.din0)}</div>${lnk(L2.dl, '홈페이지 돌봄 안내', 'or')}</div>`;
     const stu = u.all ? `<div class="sc-card sc-stu">${svg(I.ppl)}<span><b>학생 ${u.all}명</b> · ${u.cls}학급 · 교원 ${u.tch}명 <small>(학급당 ${Math.round(u.all / Math.max(1, u.cls))}명)</small></span></div>` : '';
     return asl + ecc + stu;
   }
