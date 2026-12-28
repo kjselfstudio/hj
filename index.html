@@ -1049,6 +1049,19 @@
   .wx-brf-bar .brf-grp button[data-say] { flex: 0 0 auto; padding: 8px 12px; border-left: 1px solid var(--line); }
   .wx-brf-bar .brf-grp button.on { border-color: #0f766e; }
   .wx-brf { margin: 0 12px 10px; padding: 10px 12px; border-radius: 12px; background: rgba(127,127,127,.1); font-size: 13px; line-height: 1.55; }
+  /* (1210-623) 날씨 창 글자가 작아 잘 안 보임(2026-12-28 사용자) → 약 2px씩 크게 · 날짜 칸 · 시간 칸도 그만큼 넓게 */
+  .wx-body { font-size: 15px; }
+  .wx-srcs button { font-size: 14px; }
+  .wx-body .ic { font-size: 22px; } .wx-body .ic.big { font-size: 36px; }
+  .wx-now b { font-size: 30px; } .wx-now span:last-child { font-size: 14px; }
+  .wx-days th:first-child { width: 80px; }
+  .wx-days tr:first-child th { font-size: 13px; } .wx-days th small, .wx-days td small { font-size: 12.5px; } .wx-days td b { font-size: 16px; }
+  .wx-h { min-width: 54px; } .wx-h small { font-size: 12.5px; } .wx-h b { font-size: 16px; }
+  .wx-utitle { font-size: 14.5px; } .wx-utitle small, .wxd-svt small, .wxd-t small { font-size: 12.5px; } .wx-usum { font-size: 14.5px; }
+  .wx-hours.dd { padding-bottom: 32px; } .wx-h.dd::after { font-size: 13px; height: 20px; line-height: 20px; bottom: -26px; }
+  .wxd-sv { font-size: 14.5px; } .wx-det { font-size: 15px; } .wxd-r > span:first-child { flex-basis: 66px; } .wxd-note { font-size: 13px; }
+  .wx-warnline { font-size: 14px; } .wx-src { font-size: 12px; }
+  .wx-brf-bar button { font-size: 15px; } .wx-brf { font-size: 15px; }
   .brf-sec + .brf-sec { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--mv-glassln, rgba(127,127,127,.2)); }
   .brf-sec.muted { color: var(--mv-muted, #8b94a3); }
   .brf-h { font-weight: 800; font-size: 12.5px; margin-bottom: 4px; }
