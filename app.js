@@ -23159,7 +23159,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-625'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-626'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
@@ -25447,7 +25447,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   ETC_IC.fr = '<path d="M12 3.500v17M7.500 20.500h9M4.500 7h15M12 5.200l-7.500 1.800M12 5.200l7.500 1.800"/><path d="M4.500 7L2 13.500a2.500 2.500 0 0 0 5 0zM19.500 7L17 13.500a2.500 2.500 0 0 0 5 0z"/>'; /* (1210-566) 과실비율 계산기: 저울 */
   ETC_IC.un = '<circle cx="12" cy="12" r="9"/><path d="M12 3a4.500 4.500 0 0 1 0 9 4.500 4.500 0 0 0 0 9"/><circle cx="12" cy="7.500" r="1.100" fill="currentColor" stroke="none"/><circle cx="12" cy="16.500" r="1.100"/>'; /* (1210-611) 운세: 태극 */
   ETC_IC.sc = '<path d="M3 20.500h18M5 20.500V10l7-4.500 7 4.500v10.500"/><path d="M10 20.500v-5h4v5M12 5.500V2.500h3.500"/><circle cx="12" cy="11" r="1.600"/>'; /* (1210-624) 학교 */
-  ETC_IC.ac = '<path d="M4 6.500c2.600-1 5.400-1 8 .900 2.600-1.900 5.400-1.900 8-.900v12c-2.600-1-5.400-1-8 .900-2.600-1.900-5.400-1.900-8-.900z"/><path d="M12 7.400v12"/><path d="M7 10.500h2.500M14.500 10.500H17M7 13.500h2.500M14.500 13.500H17"/>'; /* (1210-625) 학원 */
+  ETC_IC.ac = '<path d="M4 6.500c2.600-1 5.400-1 8 .900 2.600-1.900 5.400-1.900 8-.900v12c-2.600-1-5.400-1-8 .900-2.600-1.900-5.400-1.900-8-.900z"/><path d="M12 7.400v12"/><path d="M7 10.500h2.500M14.500 10.500H17M7 13.500h2.500M14.500 13.500H17"/>'; /* (1210-626) 학원 */
   const ETC_ITEMS = [
     ['oa', '오더알림', '배정·오더 알림 받기 · 받은 목록', '#d6453d'],
     ['rg', '오더순위 정하기', '지역을 1~5순위로 나누기 · 복사 · 저장 1~5', '#2f9e8f'],
@@ -25455,7 +25455,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     ['ocr', 'OCR', '사진 속 글자 읽기 · 복사 · 메모로 저장', '#1f9d55'],
     ['un', '운세/궁합', '오늘의 운세 · 토정비결 · 사주 · 궁합 · 이름 · 로또 추천', '#5b47c4'], /* (1210-611) */
     ['sc', '학교', '급식 · 학사일정 · 시간표 · 가정통신문 · 방과후 · 돌봄', '#6c5ce7'], /* (1210-624) */
-    ['ac', '학원', '초·중·고 학원 · 교습소 · 수강료 · 태권도 · 수영 등 운동', '#e67e22'], /* (1210-625) */
+    ['ac', '학원', '초·중·고 학원 · 교습소 · 수강료 · 태권도 · 수영 등 운동', '#e67e22'], /* (1210-626) */
     ['lo', '로또/연금복권', '당첨번호 · 빙구도사 추천 번호 · 1등 판매점 · 용지 QR 확인', '#e8a300'], /* (1210-611) 운세/궁합 다음으로 */
     ['ap', '부동산', '광주 아파트 실거래가 · 지도 · 단지 정보 · 즐겨찾기', '#b4552d'], // (1210-513)
     ['hp', '병원', '진료과목 · 이름 찾기 · 지금 진료 중 · 야간 · 주말 · 응급실 빈 병상 · 심장충격기', '#12896b'], // (1210-558 · 559)
@@ -25506,7 +25506,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     etcView = v; etcDragEnd(null); if (v === 'list') { try { for (const k of Object.keys(FS)) fsOff(k); } catch {} } // (1210-516) 편의 목록으로 나가면 찾던 것을 지움
     try { if (maFor) maPickHide(); } catch {} /* (1210-611) 일정 알람 팝업은 화면을 옮기면 닫음 */
     try { if (v !== 'memo' && $('#maCfgSlot').firstChild && !$('#maCfg').hidden) maCfgClose(); } catch {} // (1210-350) 목록에서 연 알람 설정은 떠날 때 닫음
-    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#dscBox').hidden = v !== 'dsc'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#mzBox').hidden = v !== 'mj'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc'; $('#jtBox').hidden = v !== 'tt'; $('#apBox').hidden = v !== 'ap'; $('#hpBox').hidden = v !== 'hp'; $('#frBox').hidden = v !== 'fr'; $('#fdBox').hidden = v !== 'fd'; $('#fvBox').hidden = v !== 'fv'; $('#calBox').hidden = v !== 'cal'; $('#unBox').hidden = v !== 'un'; $('#scBox').hidden = v !== 'sc'; /* (1210-624) */ $('#acBox').hidden = v !== 'ac'; /* (1210-625) */
+    $('#etcList').hidden = v !== 'list'; $('#memoBox').hidden = v !== 'memo'; $('#memoEd').hidden = v !== 'ed'; $('#ledBox').hidden = v !== 'led'; $('#dscBox').hidden = v !== 'dsc'; $('#sendEtc').hidden = v !== 'send'; $('#luxBox').hidden = v !== 'lux'; $('#tiltBox').hidden = v !== 'tilt'; $('#ottBox').hidden = v !== 'ott'; $('#mvBox').hidden = v !== 'mv'; $('#dtBox').hidden = v !== 'dt'; $('#loBox').hidden = v !== 'lo'; $('#feBox').hidden = v !== 'fe'; $('#mzBox').hidden = v !== 'mj'; $('#oaBox').hidden = v !== 'oa'; $('#rgBox').hidden = v !== 'rg'; $('#kcBox').hidden = v !== 'kc'; $('#jtBox').hidden = v !== 'tt'; $('#apBox').hidden = v !== 'ap'; $('#hpBox').hidden = v !== 'hp'; $('#frBox').hidden = v !== 'fr'; $('#fdBox').hidden = v !== 'fd'; $('#fvBox').hidden = v !== 'fv'; $('#calBox').hidden = v !== 'cal'; $('#unBox').hidden = v !== 'un'; $('#scBox').hidden = v !== 'sc'; /* (1210-624) */ $('#acBox').hidden = v !== 'ac'; /* (1210-626) */
     if (v !== 'un' && window.unUI) window.unUI.hide();
     if (v !== 'sc' && window.scUI) window.scUI.hide(); /* (1210-624) */
     try { if (v !== 'lux') luxStop(); else luxStart(); if (v !== 'tilt') tiltStop(); else tiltStart(); } catch {} // (1210-317) 센서는 그 화면에서만
@@ -25514,9 +25514,9 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     if (v !== 'kc') kcMicStop();
     window.scrollTo(0, 0);
     if (v === 'cal') { const id = calPend; calPend = null; calOpen(id); } /* (1210-610) */
-    if (v === 'ap') apOpen(); else if (v === 'hp') hpOpen(); else if (v === 'fr') frOpen(); else if (v === 'fd') fdOpen(); else if (v === 'fv') fvPaint(true); else if (v === 'un') unOpen(); else if (v === 'sc') scOpen(); else if (v === 'ac') acOpen(); /* (1210-625) */
+    if (v === 'ap') apOpen(); else if (v === 'hp') hpOpen(); else if (v === 'fr') frOpen(); else if (v === 'fd') fdOpen(); else if (v === 'fv') fvPaint(true); else if (v === 'un') unOpen(); else if (v === 'sc') scOpen(); else if (v === 'ac') acOpen(); /* (1210-626) */
   }
-  // (1210-625) 학원: 화면은 acad.js(처음 열 때 받음) · 나이스 학원교습소정보 + 카카오 장소(운동)
+  // (1210-626) 학원: 화면은 acad.js(처음 열 때 받음) · 나이스 학원교습소정보 + 카카오 장소(운동)
   window.acKit = { esc, store, posNow: (ok, no) => posNow(ok, no), hist: () => histSync(), on: () => state.mode === 'etc' && etcView === 'ac' && !hjCovers(), go: p => hjStart(p), back: () => { if (!(window.acUI && window.acUI.back())) etcShow('list'); },
     kk: path => fetchJson('https://dapi.kakao.com' + path, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 8000) };
   function acOpen() {
@@ -25702,7 +25702,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
     else if (k === 'mv') etcShow('mv');
     else if (k === 'lo') etcShow('lo');
     else if (k === 'un') etcShow('un'); /* (1210-611) */
-    else if (k === 'sc') etcShow('sc'); /* (1210-624) */ else if (k === 'ac') etcShow('ac'); /* (1210-625) */
+    else if (k === 'sc') etcShow('sc'); /* (1210-624) */ else if (k === 'ac') etcShow('ac'); /* (1210-626) */
     else if (k === 'fe') etcShow('fe');
     else if (k === 'oa') etcShow('oa');
     else if (k === 'rg') etcShow('rg');
@@ -28839,7 +28839,7 @@ function oaPaint() {
     if (etcView === 'oa' && oaBack()) return true; // (1210-340) 오더알림 설정 창·고르기 먼저 닫음
     if (maFor) { maPickHide(); return true; } /* (1210-611) 일정 알람 팝업 먼저 닫음 */
     if (etcView === 'cal' && window.calUI && window.calUI.back()) return true; /* (1210-610) 일정 창 · 날짜 바꾸기 먼저 닫음 */
-    if (etcView === 'ac' && window.acUI && window.acUI.back()) return true; /* (1210-625) 학원 */ if (etcView === 'sc' && window.scUI && window.scUI.back()) return true; /* (1210-624) 학교: 학년·반 · 학교 추가 창 먼저 닫음 */
+    if (etcView === 'ac' && window.acUI && window.acUI.back()) return true; /* (1210-626) 학원 */ if (etcView === 'sc' && window.scUI && window.scUI.back()) return true; /* (1210-624) 학교: 학년·반 · 학교 추가 창 먼저 닫음 */
     if (etcView === 'un' && window.unUI && window.unUI.back()) return true; /* (1210-611) 운세: 사람 창 먼저 닫음 */
     if (etcView === 'ed') memoClose(); else etcShow(etcView === 'memo' ? 'cal' : 'list'); /* (1210-610) 메모 · 알람 → 달력 → 편의 */
     return true;

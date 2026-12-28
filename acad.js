@@ -84,6 +84,9 @@
   .ac-tb { border-radius: 14px; background: var(--panel2); overflow: hidden; } .ac-tb > div { display: flex; gap: 10px; align-items: baseline; padding: 9px 12px; font-size: 14.5px; } .ac-tb > div + div { border-top: 1px solid var(--line); } .ac-tb span { flex: 1; min-width: 0; color: var(--text); font-weight: 700; } .ac-tb b { flex: none; font-weight: 900; font-variant-numeric: tabular-nums; } .ac-tb .k { flex: none; width: 70px; color: var(--muted); }
   .ac-sec .ac-nt { margin: 9px 2px 0; } .ac-kkn { margin: 7px 4px 0; font-size: 12px; font-weight: 700; color: var(--muted); text-align: right; }
   .ac-kkw { position: absolute; z-index: 9; inset: 0; display: flex; flex-direction: column; background: var(--bg); } .ac-kkw .ac-hd { padding: 10px 12px; } .ac-kkw h3 { flex: 1; min-width: 0; margin: 0; font-size: 17px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ac-kkf { position: relative; flex: 1; margin: 0 8px 8px; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: var(--sh); } .ac-kkf p { position: absolute; inset: 40% 0 auto; margin: 0; text-align: center; color: #667; font-size: 15px; font-weight: 700; } .ac-kkf iframe { position: relative; display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+  .ac-rvf { display: flex; flex-direction: column; overflow-y: auto; background: var(--card, #fff); } .ac-rvn { display: flex; align-items: center; gap: 8px; margin: 12px 12px 10px; padding: 10px 12px; border-radius: 12px; background: var(--lavs); color: var(--ink); font-size: 14px; font-weight: 700; line-height: 1.4; } .ac-rvn svg { flex: none; color: var(--lav); }
+  .ac-rv { position: relative; flex: none; height: 46vh; min-height: 240px; margin: 0 12px; border-radius: 14px; overflow: hidden; background: #dfe3ea; } .ac-rv p, .ac-rvf .ac-rv p { position: absolute; inset: 45% 0 auto; margin: 0; text-align: center; color: #667; font-size: 15px; font-weight: 700; }
+  .ac-rvm { flex: none; height: 150px; margin: 10px 12px 0; border-radius: 14px; overflow: hidden; } .ac-rvt { margin: 10px 12px 14px; }
   @media (min-width: 700px) { .ac { width: 100vw; margin-left: calc(50% - 50vw); margin-right: 0; } .ac-sc, .ac-ds { padding-left: max(12px, calc(50vw - 330px)); padding-right: max(12px, calc(50vw - 330px)); } }`;
   document.head.appendChild(css);
 
@@ -110,7 +113,7 @@
   const ADULT = /성인|일반인|자격증|취업|공무원|간호|미용|바리스타|애견|조리|운전|요양|부동산|세무|회계|직장인/, KID = /초등|중등|고등|유아|어린이|키즈|학생|초\s?\d|중\s?\d|고\s?\d|수능|입시|주니어|청소년/;
   const lvOf = r => { const t = r.n + ' ' + r.fee, L = []; if (/초등|초\s?[1-6](?!\d)|유아|어린이|키즈|유치/.test(t)) L.push('e'); if (/중등|중학|중\s?[1-3](?!\d)/.test(t)) L.push('m'); if (/고등|고교|고\s?[1-3](?!\d)|수능|재수/.test(t)) L.push('h'); return L; };
   const LVN = { e: '초등', m: '중등', h: '고등' };
-  const nr = r => { const x = { id: 'n' + (r.ACA_ASNUM || r.ACA_NM), src: 'n', n: String(r.ACA_NM || '').trim(), rl: r.REALM_SC_NM || '', cr: [r.LE_ORD_NM, r.LE_CRSE_LIST_NM, r.LE_CRSE_NM].map(v => String(v || '').trim()).filter((v, i, a) => v && a.indexOf(v) === i).join(' · '),
+  const nr = r0 => { const r = {}; for (const k in r0) { const v = r0[k]; r[k] = v == null || /^\s*(null|undefined|-)\s*$/i.test(String(v)) ? '' : v; } /* 나이스가 빈 칸을 'null' 글자로 줄 때 */ const x = { id: 'n' + (r.ACA_ASNUM || r.ACA_NM), src: 'n', n: String(r.ACA_NM || '').trim(), rl: r.REALM_SC_NM || '', cr: [r.LE_ORD_NM, r.LE_CRSE_LIST_NM, r.LE_CRSE_NM].map(v => String(v || '').trim()).filter((v, i, a) => v && a.indexOf(v) === i).join(' · '),
     fee: String(r.PSNBY_THCC_CNTNT || '').trim(), tel: String(r.FA_TELNO || '').trim(), a: String(r.FA_RDNMA || '').trim(), a2: String(r.FA_RDNDA || '').replace(/^\s*,\s*/, '').trim(), cap: +r.TOFOR_SMTOT || 0, est: r.ESTBL_YMD || '', ty: r.ACA_INSTI_SC_NM || '', br: r.BRHS_ACA_YN === 'Y' }; x.dong = ((x.a2.match(/\(([^,)]+)/) || [])[1] || '').trim(); x.lv = lvOf(x); return x; };
   const keep = r => !/직업기술|기타/.test(r.rl) && !(ADULT.test(r.n + ' ' + r.fee) && !KID.test(r.n + ' ' + r.fee));
   const isStudy = r => RL.b.test(r.rl) || RL.j.test(r.rl) || RL.g.test(r.rl) || RL.i.test(r.rl);
@@ -139,7 +142,7 @@
     } catch (e) { throw new Error(e && e.name === 'AbortError' ? '나이스 서버가 늦게 답해요. 잠시 뒤 다시 해 보세요' : (e && e.message) || '나이스 학원 정보를 받지 못했어요'); } finally { clearTimeout(tm); }
   }
   async function zoneRows(z) {
-    const key = `${z.a}|${z.zn}`; if (ZC.has(key)) return ZC.get(key);
+    const key = `${z.a}|${z.zn}|2`; /* |2 = 626: 예전 기억에 남은 null 글자 버림 */ if (ZC.has(key)) return ZC.get(key);
     const m = store.get('ac.z', null, o => o && o.k && Array.isArray(o.R)); if (m && m.k === key && Date.now() - m.t < 7 * 864e5) { ZC.set(key, m.R); return m.R; }
     const f = await neisPage(z, 1); let L = f.L; const pages = Math.min(8, Math.ceil(f.n / 1000));
     if (pages > 1) (await Promise.all(Array.from({ length: pages - 1 }, (_, i) => neisPage(z, i + 2)))).forEach(x => { L = L.concat(x.L); });
@@ -312,9 +315,19 @@
   async function kkFind(r) {
     if (r.kid) return r.kid;
     const q = String(r.n || '').replace(/\(.*?\)/g, '').trim() || r.n, n = nz(r.n).replace(/(교습소|학원)$/, ''), t = telD(r.tel);
+    const at = `&x=${r.ln.toFixed(6)}&y=${r.la.toFixed(6)}`, docs = async p => { const { j } = await A.kk(p); return (j && j.documents) || []; };
+    const telOk = d => t.length >= 9 && telD(d.phone) === t, nmOk = d => { const m = nz(d.place_name).replace(/(교습소|학원)$/, ''); return n.length >= 2 && m.length >= 2 && (m === n || m.includes(n) || n.includes(m)); };
     try {
-      const { j } = await A.kk(`/v2/local/search/keyword.json?query=${encodeURIComponent(q)}&x=${r.ln.toFixed(6)}&y=${r.la.toFixed(6)}&radius=500&size=10&sort=distance`);
-      const D = (j && j.documents) || [], x = D.find(d => t.length >= 9 && telD(d.phone) === t) || D.find(d => { const m = nz(d.place_name).replace(/(교습소|학원)$/, ''); return n.length >= 2 && (m === n || m.includes(n) || n.includes(m)); });
+      const D = await docs(`/v2/local/search/keyword.json?query=${encodeURIComponent(q)}${at}&radius=500&size=10&sort=distance`);
+      let x = D.find(telOk) || D.find(nmOk);
+      if (!x) { /* 같은 건물(40m) 학원 가운데 이름 겹침: '리아나북앤톡영어교실영어교습소' ↔ '리아나북앤톡영어학원' */
+        const core = n.replace(/수학|영어|국어|과학|음악|피아노|미술|논술|독서|보습|입시|아카데미|에듀|어학원|공부방|교실/g, '');
+        const C = await docs(`/v2/local/search/category.json?category_group_code=AC5${at}&radius=40&size=15&sort=distance`);
+        x = C.find(telOk) || C.find(nmOk) || (core.length >= 2 ? C.find(d => nz(d.place_name).includes(core)) : null);
+      }
+      if (!x && t.length >= 9) x = (await docs(`/v2/local/search/keyword.json?query=${encodeURIComponent(r.tel)}&size=5`)).find(telOk);
+      const al = nz((String(r.n).match(/\(([^)]+)\)/) || [])[1] || '');
+      if (!x && al.length >= 2) x = (await docs(`/v2/local/search/keyword.json?query=${encodeURIComponent(al)}${at}&radius=500&size=5&sort=distance`)).find(d => nz(d.place_name).includes(al));
       if (x && !r.tel && x.phone) r.tel = x.phone; /* 나이스에 전화가 없으면 카카오 장소 전화 */
       return x ? x.id : '';
     } catch { return null; }
@@ -331,7 +344,7 @@
     x += `<div class="ac-dh"><h2>${esc(r.n)}</h2><p>${[esc(subOf(r)), r.d != null && !isNaN(r.d) ? kmTxt(r.d) : ''].filter(Boolean).join(' · ')}</p>${lvH(r) ? `<div class="ac-st">${lvH(r)}</div>` : ''}</div>`;
     const Q = [r.tel ? `<a class="ac-q" href="tel:${esc(telD(r.tel))}" style="--q:var(--blues);--qc:var(--blue)"><i>${ic('tel', 20)}</i>전화</a>` : '', r.la != null && !isNaN(r.la) ? `<button type="button" class="ac-q go" data-ac="go" data-id="${esc(r.id)}"><i>${ic('nav', 20)}</i>길안내</button>` : '',
       `<button type="button" class="ac-q wide" data-ac="kk" style="--q:var(--lavs);--qc:var(--lav)"><i>${ic('photo', 28)}</i>상세보기</button>`].filter(Boolean);
-    x += `<div class="ac-qa" style="grid-template-columns:${Q.map(q => q.includes(' wide') ? '2fr' : '1fr').join(' ')}">${Q.join('')}</div>` + (r.kid === '' ? '<div class="ac-kkn">상세보기: 카카오맵 검색에서 학원을 눌러 보세요</div>' : '');
+    x += `<div class="ac-qa" style="grid-template-columns:${Q.map(q => q.includes(' wide') ? '2fr' : '1fr').join(' ')}">${Q.join('')}</div>` + (r.kid === '' ? '<div class="ac-kkn">카카오맵에 없는 곳이에요 · 상세보기는 건물 로드뷰</div>' : '');
     if (r.src === 'n') {
       const F = feeL(r);
       x += sec('won', '수강료', F.length ? `<div class="ac-tb">${F.map(([n, w]) => `<div><span>${esc(n)}</span><b>${w ? won(w) : ''}</b></div>`).join('')}</div><div class="ac-nt">학원이 교육청에 신고한 1인 수강료(교습비)예요. 실제 금액은 전화로 확인해 보세요.</div>` : '<div class="ac-msg" style="margin:0">교육청에 신고한 수강료가 없어요</div>', '교육청 신고');
@@ -349,8 +362,21 @@
     const head = `<div class="ac-hd"><button type="button" class="ac-ib" data-ac="kkx" aria-label="닫기">${ic('back')}</button><h3>${esc(r.n)}</h3></div>`;
     e.innerHTML = head + `<div class="ac-kkf"><p>카카오맵에서 찾는 중이에요…</p></div>`;
     if (r.kid === null && r.kp) await r.kp; if (!ac.kk) return;
-    if (!r.kid) { e.innerHTML = head + `<div class="ac-kkf"><p>카카오맵 검색을 여는 중이에요…</p><iframe src="https://m.map.kakao.com/actions/searchView?q=${encodeURIComponent(kkQ(r))}" title="카카오맵 검색" referrerpolicy="no-referrer"></iframe></div>`; ac.kkH = history.length; return; }
+    if (!r.kid) { e.innerHTML = head + rvBox(r); ac.kkH = history.length; rvRun(r); return; }
     e.innerHTML = head + `<div class="ac-kkf"><p>카카오맵을 여는 중이에요…</p><iframe src="https://place.map.kakao.com/${esc(r.kid)}" title="카카오맵 상세보기" referrerpolicy="no-referrer"></iframe></div>`; ac.kkH = history.length;
+  }
+  /* (1210-626) 카카오맵에 없는 학원(교육청에만 신고된 교습소 등): 건물 로드뷰 + 작은 지도 + 주소 · 전화 */
+  const rvBox = r => `<div class="ac-kkf ac-rvf"><div class="ac-rvn">${ic('info', 18)}<span>카카오맵에 등록되지 않은 곳이라 건물 모습을 보여 드려요</span></div><div class="ac-rv" id="acRv"><p>로드뷰를 여는 중이에요…</p></div><div class="ac-rvm" id="acRvM"></div>`
+    + `<div class="ac-tb ac-rvt">${[['주소', [r.a, r.a2].filter(Boolean).join(' ')], ['전화', r.tel]].filter(v => v[1]).map(([k, v]) => `<div><span class="k">${k}</span><span>${esc(v)}</span></div>`).join('')}</div></div>`;
+  function rvRun(r) {
+    const k = K(), el = $('#acRv'), mEl = $('#acRvM'); if (!k || !el || r.la == null || isNaN(r.la)) { if (el) el.innerHTML = '<p>위치가 없어 로드뷰를 못 보여 줘요</p>'; return; }
+    const at = new k.LatLng(r.la, r.ln);
+    try { const m = new k.Map(mEl, { center: at, level: 3, draggable: false, disableDoubleClickZoom: true }); new k.Marker({ position: at, map: m }); } catch { mEl.hidden = true; }
+    new k.RoadviewClient().getNearestPanoId(at, 80, id => {
+      if (!ac.kk || !$('#acRv')) return; if (!id) { el.innerHTML = '<p>이 근처는 로드뷰가 없어요</p>'; return; }
+      el.innerHTML = ''; const rv = new k.Roadview(el); rv.setPanoId(id, at);
+      k.event.addListener(rv, 'init', () => { const p = rv.getPosition(), dy = r.la - p.getLat(), dx = (r.ln - p.getLng()) * Math.cos(r.la * Math.PI / 180); rv.setViewpoint({ pan: (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360, tilt: 0, zoom: 0 }); });
+    });
   }
   function kkEnd() { if (!ac.kk) return; ac.kk = false; const e = $('#acKk'), n = history.length - (ac.kkH || history.length), fin = () => { if (!ac.kk) e.innerHTML = ''; }; e.hidden = true; if (n > 0 && n < 20 && window.__hjApp && window.__hjApp.v >= 33) { history.go(-n); setTimeout(fin, 600); } else fin(); }
   { const prev = window.hjBack; window.hjBack = () => ac.kk ? (kkEnd(), true) : !!(prev && prev()); }
