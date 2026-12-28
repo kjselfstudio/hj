@@ -59,21 +59,27 @@
     return p;
   }
   /* 학교 홈페이지: 중계 서버(/sc)로 받은 HTML */
-  async function page(u) {
-    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 12000);
+  /* (1210-625) 학교 홈페이지가 처음에 늦게 답할 때가 있어 20초까지 기다리고, 못 받으면 1.5초 뒤 한 번 더 */
+  async function page1(u) {
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 20000);
     try {
       const r = await fetch(`${K.proxy}/sc?u=${encodeURIComponent(u)}`, { signal: ac.signal });
       const t = await r.text();
-      if (!r.ok || /^HJ proxy ok/.test(t)) throw new Error('nosc');
+      if (r.status === 400 || /^HJ proxy ok/.test(t)) throw new Error('nosc');
+      if (!r.ok) throw new Error('홈페이지가 답하지 않아요');
       return t;
-    } catch (e) { throw new Error(e && e.message === 'nosc' ? 'nosc' : '홈페이지에 닿지 않아요'); }
+    } catch (e) { throw new Error(e && e.message === 'nosc' ? 'nosc' : '홈페이지가 늦게 답해서 받지 못했어요'); }
     finally { clearTimeout(tm); }
+  }
+  async function page(u) {
+    try { return await page1(u); }
+    catch (e) { if (e.message === 'nosc') throw e; await new Promise(r => setTimeout(r, 1500)); return page1(u); }
   }
   const dom = h => new DOMParser().parseFromString(h, 'text/html');
   /* 홈페이지 첫 화면에서 가정통신문 · 방과후 · 돌봄 메뉴 주소 찾기 (7일 기억) */
   async function links(s) {
     const mem = store.get('sc.lk', {}, o => o && typeof o === 'object'), m = mem[sid(s)];
-    if (m && Date.now() - m.t < 7 * 864e5) return m;
+    if (m && m.v === 2 && Date.now() - m.t < 7 * 864e5) return m; /* (1210-625) v2: 이달의 식단(fm) 주소도 */
     let u = s.hp.replace(/^http:/, 'https:'), h = await page(u);
     for (let i = 0; i < 2; i++) { const r = h.match(/location\.(?:href|replace)\s*(?:=|\()\s*["']([^"']+)["']/); if (!r || h.length > 5000) break; u = new URL(r[1], u).href; h = await page(u); }
     const D = dom(h), A = [...D.querySelectorAll('a')], abs = x => { try { return new URL(x, u).href; } catch { return ''; } };
@@ -87,9 +93,25 @@
       }
       return '';
     };
-    const o = { t: Date.now(), nt: find(/^가정\s*통신/), ah: find(/방과후/), dl: find(/돌봄/), home: u };
+    const fmA = A.find(a => /selectFoodMenuView\.do/.test(a.getAttribute('href') || ''));
+    const o = { v: 2, t: Date.now(), nt: find(/^가정\s*통신/), ah: find(/방과후/), dl: find(/돌봄/), fm: fmA ? real(fmA) : find(/이달의\s*식단|^식단/), home: u };
     mem[sid(s)] = o; store.set('sc.lk', mem);
     return o;
+  }
+  /* (1210-625) 급식 사진: 홈페이지 '이달의 식단' 한 주 표 → { 'YYYYMMDD|중식': 사진 주소 } */
+  async function photos(fm, mon) {
+    const u = new URL(fm); u.searchParams.set('schDt', `${mon.getFullYear()}-${p2(mon.getMonth() + 1)}-${p2(mon.getDate())}`);
+    const D = dom(await page(u.href)), out = {};
+    const ds = [...D.querySelectorAll('thead th .dt')].map(e => e.textContent.replace(/\D/g, ''));
+    for (const tr of D.querySelectorAll('tbody tr')) {
+      const lb = (tr.querySelector('th') || {}).textContent || '';
+      [...tr.querySelectorAll('td')].forEach((td, i) => {
+        const im = td.querySelector('.fm_img img, img.img1'), src = im && im.getAttribute('src');
+        if (!src || /no-img/.test(src) || !ds[i]) return;
+        try { out[`${ds[i]}|${lb.trim()}`] = new URL(src, u.href).href.replace(/^http:/, 'https:'); } catch { }
+      });
+    }
+    return out;
   }
   async function board(u) {
     const D = dom(await page(u)), out = [], seen = new Set();
@@ -191,8 +213,9 @@
 #scBox .sc-wk button{width:30px;height:28px;border-radius:999px;display:grid;place-items:center;color:var(--sM)}
 #scBox .sc-wk svg{width:15px;height:15px;stroke-width:2.4}
 .sc-days{display:flex;gap:6px;margin-bottom:10px}
-#scBox .sc-days button{flex:1;border:1px solid var(--sL);background:var(--sF);border-radius:12px;padding:5px 0 6px;font-size:12px;font-weight:600;color:var(--sM);display:flex;flex-direction:column;align-items:center;gap:1px;position:relative}
+#scBox .sc-days button{flex:1;border:1px solid var(--sL);background:var(--sF);border-radius:12px;padding:8px 0;font-size:12.5px;font-weight:600;color:var(--sM);display:flex;justify-content:center;align-items:baseline;gap:1px;position:relative;white-space:nowrap}
 #scBox .sc-days button b{font-size:15.5px;font-weight:800;color:var(--text)}
+#scBox .sc-days button.td::after{top:4px;right:5px}
 #scBox .sc-days button.no{opacity:.42}
 #scBox .sc-days button.td::after{content:'';position:absolute;top:5px;right:7px;width:5px;height:5px;border-radius:50%;background:#f08a24}
 #scBox .sc-days button.on{background:color-mix(in srgb,#f6a04d 18%,var(--panel));border-color:#f6b26b;color:color-mix(in srgb,#c2620d 80%,var(--text))}
@@ -200,6 +223,10 @@
 .sc-msub{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--sM);font-weight:700;margin:2px 0 5px}
 .sc-msub .kc{margin-left:auto;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,#f6a04d 16%,var(--panel));color:color-mix(in srgb,#c2620d 80%,var(--text));font-size:12px;font-weight:800}
 .sc-menu{font-size:15.5px;font-weight:700;line-height:1.6}
+#scBox .sc-mph{display:block;width:100%;padding:0;border:0;background:var(--sF);border-radius:14px;overflow:hidden;margin:2px 0 10px;position:relative}
+#scBox .sc-mph img{display:block;width:100%;height:170px;object-fit:cover}
+#scBox .sc-mph.big img{height:auto;object-fit:contain}
+#scBox .sc-mph span{position:absolute;left:8px;bottom:8px;padding:3px 9px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:11.5px;font-weight:700}
 .sc-menu span{white-space:nowrap}.sc-menu i{font-style:normal;color:color-mix(in srgb,#f08a24 70%,transparent);margin:0 5px;font-weight:900}
 .sc-alg{margin-top:6px;font-size:12px;color:var(--sM);line-height:1.5}
 .sc-none{padding:14px 4px;text-align:center;color:var(--sM);font-size:14px;font-weight:600}.sc-none small{display:inline-block;margin-top:3px;font-size:12.5px;font-weight:500}
@@ -220,7 +247,7 @@
 #scBox .sc-sel svg{width:14px;height:14px;stroke-width:2.4}
 .sc-twk{display:flex;justify-content:center;margin:-2px 0 6px}
 .sc-tt{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed}
-.sc-tt th{font-size:12px;color:var(--sM);font-weight:700;padding:0 0 2px}.sc-tt th b{display:block;font-size:14px;color:var(--text)}
+.sc-tt th{font-size:12px;color:var(--sM);font-weight:700;padding:0 0 4px;white-space:nowrap}.sc-tt th b{font-size:14px;color:var(--text)}
 .sc-tt th.p{width:20px}.sc-tt th.on,.sc-tt th.on b{color:color-mix(in srgb,#1f9d8f 90%,var(--text))}
 .sc-tt td{background:color-mix(in srgb,#1f9d8f 6%,var(--panel));border-radius:9px;text-align:center;font-size:13px;font-weight:700;padding:7px 1px;line-height:1.2;overflow-wrap:anywhere}
 .sc-tt td.on{background:color-mix(in srgb,#1f9d8f 17%,var(--panel))}
@@ -289,7 +316,7 @@
     const o = {}; (x.v || []).forEach(r => { if (r.EVENT_NM && !/토요휴업/.test(r.EVENT_NM)) (o[r.AA_YMD] = o[r.AA_YMD] || []).push(r.EVENT_NM.trim()); });
     return o;
   }
-  function mealH(s) {
+  function mealH(s, lk) {
     const wk = weekOf(st.mw), key = `m|${sid(s)}|${ymd(wk[0])}`, td = ymd(day0());
     const x = need(key, () => neis('mealServiceDietInfo', `ATPT_OFCDC_SC_CODE=${s.a}&SD_SCHUL_CODE=${s.s}&MLSV_FROM_YMD=${ymd(wk[0])}&MLSV_TO_YMD=${ymd(wk[4])}`));
     const head = ttl(I.meal, '#f08a24', '급식', wkNav('mw', st.mw, wk));
@@ -298,7 +325,7 @@
     const by = {}; x.v.forEach(r => (by[r.MLSV_YMD] = by[r.MLSV_YMD] || []).push(r));
     let sel = wk.some(d => ymd(d) === st.md) ? st.md : '';
     if (!sel) sel = wk.some(d => ymd(d) === td) ? td : (wk.find(d => by[ymd(d)]) ? ymd(wk.find(d => by[ymd(d)])) : ymd(wk[0]));
-    const days = `<div class="sc-days">${wk.map(d => { const k = ymd(d); return `<button data-sc="md" data-d="${k}" class="${k === sel ? 'on' : ''}${by[k] ? '' : ' no'}${k === td ? ' td' : ''}">${W[d.getDay()]}<b>${d.getDate()}</b></button>`; }).join('')}</div>`;
+    const days = `<div class="sc-days">${wk.map(d => { const k = ymd(d); return `<button data-sc="md" data-d="${k}" class="${k === sel ? 'on' : ''}${by[k] ? '' : ' no'}${k === td ? ' td' : ''}"><b>${d.getDate()}</b>(${W[d.getDay()]})</button>`; }).join('')}</div>`;
     const rows = by[sel], sd = pd(sel);
     const evs = a => [...new Set(a.flatMap(e => e.split(/\s*,\s*/)))].join(' · ');
     if (!x.v.length) {
@@ -307,13 +334,16 @@
       return `<div class="sc-card">${head}${days}<div class="sc-none">${msg}${nm ? `<br><small>${esc(nm)}</small>` : ''}</div></div>`;
     }
     if (!rows) { const ev = weekEv(s, wk)[sel]; return `<div class="sc-card">${head}${days}<div class="sc-none">${mdw(sd)} 급식이 없어요${ev ? ` (${esc(evs(ev))})` : ''}</div></div>`; }
+    /* (1210-625) 급식 사진: 학교 홈페이지 이달의 식단 (사진 올린 날만) */
+    const fm = lk && lk.v && lk.v.fm, ph = fm ? need(`p|${sid(s)}|${ymd(wk[0])}`, () => photos(fm, wk[0])) : null;
     const body = rows.map(r => {
       const al = new Set();
       const items = String(r.DDISH_NM || '').split(/<br\s*\/?>/i).map(t => t.trim()).filter(Boolean).map(t => {
         const m = t.match(/^(.*?)\s*\(([\d.\s]+)\)\s*$/); if (m) m[2].split('.').forEach(n => { n = +n; if (n > 0 && n < ALG.length) al.add(n); });
         return (m ? m[1] : t).replace(/[*#@&]+$/, '').trim();
       });
-      return `<div class="sc-msub">${mdw(sd)} ${esc(r.MMEAL_SC_NM || '')}${sel === td ? ' · 오늘' : ''}${r.CAL_INFO ? `<span class="kc">${esc(String(r.CAL_INFO).replace(/\s*kcal/i, 'kcal'))}</span>` : ''}</div>
+      const pu = ph && ph.v && (ph.v[`${sel}|${(r.MMEAL_SC_NM || '').trim()}`] || (rows.length === 1 && Object.entries(ph.v).find(([k2]) => k2.startsWith(sel + '|')) || [])[1]);
+      return `${pu ? `<button class="sc-mph${st.phBig ? ' big' : ''}" data-sc="ph"><img src="${esc(pu)}" alt="${esc(mdw(sd))} 급식 사진" loading="lazy" onerror="this.parentNode.remove()"><span>${st.phBig ? '사진 접기' : '급식 사진'}</span></button>` : ''}<div class="sc-msub">${mdw(sd)} ${esc(r.MMEAL_SC_NM || '')}${sel === td ? ' · 오늘' : ''}${r.CAL_INFO ? `<span class="kc">${esc(String(r.CAL_INFO).replace(/\s*kcal/i, 'kcal'))}</span>` : ''}</div>
         <div class="sc-menu">${items.map(t => `<span>${esc(t)}</span>`).join('<i>·</i>')}</div>
         ${al.size ? `<div class="sc-alg">알레르기: ${[...al].sort((a, b) => a - b).map(n => ALG[n]).join(' · ')}</div>` : ''}`;
     }).join('<div style="height:10px"></div>');
@@ -368,7 +398,7 @@
     const P = [...new Set(Object.values(g).flatMap(o => Object.keys(o).map(Number)))].sort((a, b) => a - b);
     const ev = weekEv(s, wk);
     if (!P.length) { const nm = [...new Set(Object.values(ev).flat().flatMap(e => e.split(/\s*,\s*/)))].join(' · '); return `<div class="sc-card">${head}${nav}<div class="sc-none">${st.tw > 0 && !nm ? '시간표가 아직 올라오지 않았어요' : '이 주는 수업이 없어요'}${nm ? `<br><small>${esc(nm)}</small>` : ''}</div></div>`; }
-    let h = `<tr><th class="p"></th>${wk.map(d => `<th class="${ymd(d) === td ? 'on' : ''}">${W[d.getDay()]}<b>${d.getDate()}</b></th>`).join('')}</tr>`;
+    let h = `<tr><th class="p"></th>${wk.map(d => `<th class="${ymd(d) === td ? 'on' : ''}"><b>${d.getDate()}</b>(${W[d.getDay()]})</th>`).join('')}</tr>`;
     P.forEach((p, pi) => {
       h += `<tr><td class="p">${p}</td>` + wk.map(d => {
         const k = ymd(d);
@@ -384,7 +414,8 @@
     if (lk.ld) return `<div class="sc-card">${head}${wait('홈페이지에서 받는 중…')}</div>`;
     if (lk.err || !lk.v.nt) {
       const nosc = lk.err === 'nosc';
-      return `<div class="sc-card">${head}<div class="sc-note">${nosc ? '중계 서버에 학교 홈페이지 길(/sc)이 아직 없어요. Cloudflare 코드를 바꾸면 여기에 목록이 나와요' : lk.err ? esc(lk.err) : '이 학교 홈페이지에서 가정통신문 게시판을 찾지 못했어요'}</div>${open((lk.v && lk.v.home) || s.hp, '홈페이지에서 보기')}</div>`;
+      const msg = lk.err && !nosc ? bad(lk.err, `l|${sid(s)}`) : `<div class="sc-note">${nosc ? '중계 서버에 학교 홈페이지 길(/sc)이 아직 없어요. Cloudflare 코드를 바꾸면 여기에 목록이 나와요' : '이 학교 홈페이지에서 가정통신문 게시판을 찾지 못했어요'}</div>`;
+      return `<div class="sc-card">${head}${msg}${open((lk.v && lk.v.home) || s.hp, '홈페이지에서 보기')}</div>`;
     }
     const key = `n|${sid(s)}`, x = need(key, () => board(lk.v.nt));
     if (x.ld) return `<div class="sc-card">${head}${wait('가정통신문 받는 중…')}</div>`;
@@ -422,7 +453,7 @@
     const lk = s.hp ? need(`l|${sid(s)}`, () => links(s)) : { v: {} };
     M.innerHTML = `<div class="sc-hd"><button class="sc-hb" data-sc="back">← 편의</button><h2>학교</h2></div>
       <div class="sc-chips">${l.map(x => `<button class="sc-chip${sid(x) === sid(s) ? ' on' : ''}" data-sc="pick" data-id="${esc(sid(x))}">${esc(short(x.n))}</button>`).join('')}<button class="sc-chip" data-sc="add">${svg(I.plus)}학교 추가</button></div>
-      ${heroH(s)}${mealH(s)}${evH(s)}${ttH(s)}${s.hp ? ntH(s, lk) : ''}${infoH(s, lk)}`;
+      ${heroH(s)}${mealH(s, lk)}${evH(s)}${ttH(s)}${s.hp ? ntH(s, lk) : ''}${infoH(s, lk)}`;
   }
 
   /* ---------- 아래에서 올라오는 창 ---------- */
@@ -524,6 +555,7 @@
     if (k === 'tw-' || k === 'tw+') { st.tw = Math.max(-8, Math.min(8, st.tw + (k === 'tw+' ? 1 : -1))); paint(); return; }
     if (k === 'evAll') { st.evAll = !st.evAll; paint(); return; }
     if (k === 'ntAll') { st.ntAll = !st.ntAll; paint(); return; }
+    if (k === 'ph') { st.phBig = !st.phBig; paint(); return; }
     if (k === 'retry') { const key = t.dataset.k; R.delete(key); for (const [u, c] of C) if (c) C.delete(u); paint(); }
   }
   function onKey(e) { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('sc-q')) { e.preventDefault(); findSchool(); } }
@@ -535,6 +567,7 @@
       if (!bound) { B.addEventListener('click', onClick); B.addEventListener('keydown', onKey); bound = true; }
       /* 30분 넘게 지났으면 새로 받음 (오늘 날짜 · 새 글) */
       if (Date.now() - shownAt > 18e5) { for (const [k2, v] of R) if (k2 !== 'info' && !(v && v.ld)) R.delete(k2); C.clear(); }
+      else for (const [k2, v] of R) if (v && v.err) R.delete(k2); /* (1210-625) 못 받은 것은 다시 들어올 때마다 새로 물음 (30분 기다리지 않음) */
       shownAt = Date.now(); paint(); shPaint();
     },
     back() { if (st.sh) { shClose(); return true; } return false; },
