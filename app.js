@@ -12666,23 +12666,54 @@
   // 내 위치: 흰 테두리 파란 화살표 (앞이 위) + 옅은 동그라미. 화살표(path)·동그라미가 상태 색 (파랑 · 터널 추정 회색 · 벗어남 빨강)
   // 설정 '🚗 빙구네비 내 차': 모양(화살표·승용차·SUV·트럭·탁송차) × 색. 위에서 본 모양, 앞이 위
   //   터널 추정은 회색으로 흐리게, 경로를 벗어나면 빨간 테두리 동그라미 (index.html .hj-car.dr / .off)
-  const HJ_CARC = { blue: '#1f6feb', red: '#e5484d', black: '#2b2f36', white: '#f4f6f8', silver: '#aab2bd', green: '#1fa463', yellow: '#f5c518', orange: '#ff8a1f' };
-  const HJ_CARN = { blue: '파랑', red: '빨강', black: '검정', white: '흰색', silver: '은색', green: '초록', yellow: '노랑', orange: '주황' };
-  const HJ_CART = { arrow: '화살표', car: '승용차', suv: 'SUV', truck: '트럭', tow: '탁송차' };
-  hj.carT = HJ_CART[store.str('hj.carT', 'arrow')] ? store.str('hj.carT', 'arrow') : 'arrow';
-  hj.carC = HJ_CARC[store.str('hj.carC', 'blue')] ? store.str('hj.carC', 'blue') : 'blue';
-  function hjCarSvg(t = hj.carT, cn = hj.carC) {
-    const c = HJ_CARC[cn] || HJ_CARC.blue, ln = cn === 'white' || cn === 'yellow' || cn === 'silver' ? '#26303d' : '#fff'; // 밝은 색은 테두리를 어둡게
-    const halo = `<circle class="halo" cx="20" cy="20" r="18.5" fill="${c}" fill-opacity=".16"/>`, gl = 'fill="#1b2533" fill-opacity=".78"';
-    let b;
-    if (t === 'car') b = `<rect class="body" x="11.5" y="4.5" width="17" height="31" rx="7" fill="${c}" stroke="${ln}" stroke-width="2.2"/><path d="M13.6 13 Q20 9.6 26.4 13 L25 17.5 Q20 16 15 17.5 Z" ${gl}/><path d="M15 29 Q20 30.6 25 29 L25.6 32 Q20 33.6 14.4 32 Z" ${gl}/>`;
-    else if (t === 'suv') b = `<rect class="body" x="10.5" y="4" width="19" height="32" rx="4.5" fill="${c}" stroke="${ln}" stroke-width="2.2"/><path d="M12.8 11.5 H27.2 L26 16.5 H14 Z" ${gl}/><rect x="13.5" y="18.5" width="13" height="10" rx="1.5" fill="#000" fill-opacity=".12"/><path d="M14 31 H26 L26.6 33.6 H13.4 Z" ${gl}/>`;
-    else if (t === 'truck') b = `<rect class="body" x="11" y="3.5" width="18" height="10" rx="3" fill="${c}" stroke="${ln}" stroke-width="2.2"/><path d="M13 6.5 H27 L26 10 H14 Z" ${gl}/><rect class="body" x="9.5" y="14.5" width="21" height="22" rx="1.5" fill="${c}" stroke="${ln}" stroke-width="2.2"/><path d="M12 20 H28 M12 25 H28 M12 30 H28" stroke="#000" stroke-opacity=".18" stroke-width="1.6"/>`;
-    else if (t === 'tow') b = `<rect class="body" x="12" y="3" width="16" height="9" rx="3" fill="${c}" stroke="${ln}" stroke-width="2.2"/><path d="M14 5.6 H26 L25 9 H15 Z" ${gl}/><rect x="10" y="13" width="20" height="24" rx="1.5" fill="#59616d" stroke="${ln}" stroke-width="2"/><rect x="13.5" y="15.5" width="13" height="19" rx="5" fill="#d5dae1" stroke="#26303d" stroke-width="1.2"/><path d="M15 19.5 Q20 17.6 25 19.5 L24.2 22.4 Q20 21.4 15.8 22.4 Z" ${gl}/>`;
-    else b = `<path class="body" d="M20 5 L31.6 32 Q32.4 34.2 30.3 33.2 L20 28 L9.7 33.2 Q7.6 34.2 8.4 32 Z" fill="${c}" stroke="${ln}" stroke-width="2.8" stroke-linejoin="round"/><polygon points="20,9 20,26.6 29.4,31.3" fill="#000" fill-opacity=".17"/>`;
-    return `<svg viewBox="0 0 40 40">${halo}${b}</svg>`;
+  // (1210-623) 입체 그림(좌우 명암 · 유리창 · 앞 불빛 · 뒤 빨간 불 · 미러) · 차 길이 50px (전에는 몸통 31px로 다른 네비보다 작았음) · 전기차 더함
+  //   색 일곱(초록·노랑·주황 뺌, 메탈·회색 더함) · 기본 = SUV 흰색 (2026-12-28 사용자) · 그라데이션은 문서에 한 벌만 (#hjCarDefs: 차 그림을 여러 곳에 복사해도 id가 겹치지 않게)
+  const HJ_CARC = { black: '#2b2f36', metal: '#4a525c', silver: '#b8c0ca', white: '#f4f6f8', gray: '#7a828d', blue: '#1f6feb', red: '#e5484d' };
+  const HJ_CARN = { black: '검정', metal: '메탈', silver: '은색', white: '흰색', gray: '회색', blue: '파랑', red: '빨강' };
+  const HJ_CART = { arrow: '화살표', car: '승용차', suv: 'SUV', ev: '전기차', truck: '트럭', tow: '탁송차' };
+  const HJ_CMET = { silver: ['#6f7782', '#c9d0d8', '#ffffff', '#aeb6c0', '#f2f5f8', '#9aa3ad', '#5d646e'], metal: ['#1e2329', '#4f5862', '#9aa4ae', '#3d454e', '#717b86', '#3a424b', '#1a1e23'] }; // 메탈 광택
+  hj.carT = HJ_CART[store.str('hj.carT', 'suv')] ? store.str('hj.carT', 'suv') : 'suv';
+  hj.carC = HJ_CARC[store.str('hj.carC', 'white')] ? store.str('hj.carC', 'white') : 'white';
+  const hjCmx = (h, t, a) => { const p = s => [1, 3, 5].map(i => parseInt(s.substr(i, 2), 16)), A = p(h), B = p(t); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * a).toString(16).padStart(2, '0')).join(''); };
+  function hjCarDefs() {
+    if (document.getElementById('hjCarDefs')) return;
+    const st = (o, a) => a.map((s, i) => `<stop offset="${o[i]}" stop-color="${s}"/>`).join(''), O7 = [0, .18, .34, .5, .68, .85, 1];
+    let d = `<linearGradient id="hjc-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4a5e"/><stop offset="1" stop-color="#0d141d"/></linearGradient>`
+      + `<linearGradient id="hjc-w" x1="0" x2="1">${st([0, .5, 1], ['#c5cbd2', '#f7f8fa', '#c5cbd2'])}</linearGradient><linearGradient id="hjc-f" x1="0" x2="1">${st([0, .5, 1], ['#4b525c', '#7c848f', '#4b525c'])}</linearGradient>`;
+    for (const k in HJ_CARC) {
+      const c = HJ_CARC[k], dk = hjCmx(c, '#000000', .38), lt = hjCmx(c, '#ffffff', .45), d2 = hjCmx(c, '#000000', .2);
+      d += `<linearGradient id="hjc-b-${k}" x1="0" x2="1">${HJ_CMET[k] ? st(O7, HJ_CMET[k]) : st([0, .22, .5, .78, 1], [dk, c, lt, c, dk])}</linearGradient>`
+        + `<linearGradient id="hjc-r-${k}" x1="0" x2="1">${st([0, .5, 1], [d2, hjCmx(c, '#ffffff', .2), d2])}</linearGradient>`
+        + `<linearGradient id="hjc-a-${k}" x1="0" x2="1">${st([0, .5, .5, 1], [lt, c, dk, hjCmx(c, '#000000', .25)])}</linearGradient>`;
+    }
+    const s = document.createElement('div'); s.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    s.innerHTML = `<svg id="hjCarDefs" width="0" height="0" aria-hidden="true"><defs>${d}</defs></svg>`; document.body.appendChild(s);
   }
-  const HJ_CAR = hjCarSvg('arrow', 'blue');
+  function hjCarSvg(t = hj.carT, cn = hj.carC) {
+    hjCarDefs(); if (!HJ_CARC[cn]) cn = 'white';
+    const c = HJ_CARC[cn], dk = hjCmx(c, '#000000', .38), B = `url(#hjc-b-${cn})`, R = `url(#hjc-r-${cn})`, G = 'url(#hjc-g)';
+    const HL = '#fff9d6', TL = '#e5484d', mir = y => `<ellipse cx="6.8" cy="${y}" rx="2.2" ry="1.3" fill="${dk}"/><ellipse cx="33.2" cy="${y}" rx="2.2" ry="1.3" fill="${dk}"/>`;
+    const halo = '<ellipse class="halo" cx="20" cy="38" rx="19" ry="37" fill="none"/>';
+    if (t === 'arrow' || !HJ_CART[t]) { const ln = cn === 'white' || cn === 'silver' ? '#26303d' : '#fff'; return `<svg viewBox="0 0 40 40"><circle class="halo" cx="20" cy="20" r="18.5" fill="${c}" fill-opacity=".16"/><path class="body" d="M20 3.5 L32.6 33.5 Q33.2 35.4 31.2 34.5 L20 29 L8.8 34.5 Q6.8 35.4 7.4 33.5 Z" fill="url(#hjc-a-${cn})" stroke="${ln}" stroke-width="2.6" stroke-linejoin="round"/></svg>`; }
+    let b;
+    if (t === 'truck') b = `<rect x="6" y="25" width="28" height="47" rx="2.5" fill="url(#hjc-w)" stroke="#9aa3ad" stroke-width=".8"/>${[31, 37, 43, 49, 55, 61, 67].map(y => `<path d="M7 ${y} H33" stroke="#aeb5bd" stroke-width=".9"/>`).join('')}`
+      + `<rect x="8" y="3" width="24" height="21" rx="5" fill="${B}"/><path d="M10 9 Q20 6 30 9 L28.5 15 Q20 13.5 11.5 15 Z" fill="${G}"/><rect x="11" y="16.5" width="18" height="6" rx="1.5" fill="${R}"/>${mir(11)}`
+      + `<rect x="10" y="3.3" width="5" height="1.6" rx=".8" fill="${HL}"/><rect x="25" y="3.3" width="5" height="1.6" rx=".8" fill="${HL}"/><rect x="7" y="70" width="5" height="1.6" fill="${TL}"/><rect x="28" y="70" width="5" height="1.6" fill="${TL}"/>`;
+    else if (t === 'tow') b = `<g transform="scale(1 .95)"><rect x="6" y="23" width="28" height="54" rx="2" fill="url(#hjc-f)" stroke="#3a414b" stroke-width=".8"/><path d="M8 27 V74 M32 27 V74" stroke="#30363e" stroke-width="1"/>`
+      + `<rect x="8" y="3" width="24" height="19" rx="5" fill="${B}"/><path d="M10 8.5 Q20 5.8 30 8.5 L28.6 14 Q20 12.6 11.4 14 Z" fill="${G}"/><rect x="11" y="15.5" width="18" height="5" rx="1.5" fill="${R}"/><rect x="15" y=".8" width="10" height="2" rx="1" fill="#ffb020"/>${mir(10.5)}`
+      + `<rect x="10" y="3.3" width="5" height="1.6" rx=".8" fill="${HL}"/><rect x="25" y="3.3" width="5" height="1.6" rx=".8" fill="${HL}"/>`
+      + `<path d="M13 32 Q13 27 20 27 Q27 27 27 32 V67 Q27 72 20 72 Q13 72 13 67 Z" fill="#eef1f4" stroke="#9aa3ad" stroke-width=".7"/><path d="M14.4 35 Q20 33 25.6 35 L24.6 40 Q20 39 15.4 40 Z" fill="#1b2533" fill-opacity=".8"/><path d="M15.4 62 Q20 63 24.6 62 L25.2 66 Q20 67.2 14.8 66 Z" fill="#1b2533" fill-opacity=".8"/>`
+      + `<rect x="7" y="74.5" width="5" height="1.6" fill="${TL}"/><rect x="28" y="74.5" width="5" height="1.6" fill="${TL}"/></g>`;
+    else if (t === 'suv') b = `<path d="M8.3 10 Q8.3 3 15 3 H25 Q31.7 3 31.7 10 V66 Q31.7 72.5 25 72.5 H15 Q8.3 72.5 8.3 66 Z" fill="${B}" stroke="${dk}" stroke-width=".6"/>${mir(21)}`
+      + `<rect x="10.5" y="5.2" width="19" height="2.2" rx="1" fill="#1b2533" fill-opacity=".55"/><path d="M10.8 17 Q20 14.5 29.2 17 L28 24.5 Q20 23.3 12 24.5 Z" fill="${G}"/><rect x="12" y="25.5" width="16" height="31" rx="2" fill="${R}"/>`
+      + `<path d="M12.6 27 V55 M27.4 27 V55" stroke="#2b2f36" stroke-width="1.4" stroke-linecap="round"/><path d="M10.6 25 L11.2 56 M29.4 25 L28.8 56" stroke="#0d141d" stroke-opacity=".55" stroke-width="1.4"/><path d="M12 58 H28 L28.8 65 Q20 66.5 11.2 65 Z" fill="${G}"/>`
+      + `<rect x="9.6" y="3.6" width="5.4" height="2" rx="1" fill="${HL}"/><rect x="25" y="3.6" width="5.4" height="2" rx="1" fill="${HL}"/><rect x="9" y="68.6" width="5.6" height="2.2" rx="1" fill="${TL}"/><rect x="25.4" y="68.6" width="5.6" height="2.2" rx="1" fill="${TL}"/>`;
+    else b = `<path d="M9 12 Q9 3 20 3 Q31 3 31 12 L31.5 62 Q31.5 72 20 72 Q8.5 72 8.5 62 Z" fill="${B}" stroke="${dk}" stroke-width=".6"/>${mir(24)}<path d="M12 6.5 Q20 4.2 28 6.5" stroke="#fff" stroke-opacity=".5" stroke-width="1" fill="none"/>`
+      + (t === 'ev' ? `<path d="M11.2 20 Q20 16.8 28.8 20 L29 60 Q20 62.5 11 60 Z" fill="${G}"/><path d="M21.5 33 L16.8 41 H20 L18.5 48 L23.4 39.6 H20.2 Z" fill="#3b82f6"/>`
+        : `<path d="M11.2 20 Q20 16.8 28.8 20 L27.2 28.5 Q20 27 12.8 28.5 Z" fill="${G}"/><rect x="12.6" y="29.5" width="14.8" height="21" rx="3" fill="${R}"/><path d="M12.8 52 Q20 53.6 27.2 52 L28.4 59 Q20 61.2 11.6 59 Z" fill="${G}"/><path d="M11 29 L11.6 50.5 M29 29 L28.4 50.5" stroke="#0d141d" stroke-opacity=".55" stroke-width="1.3"/>`)
+      + `<path d="M10.5 6.5 Q12 4.5 15 4.2 L14.4 6.2 Z" fill="${HL}"/><path d="M29.5 6.5 Q28 4.5 25 4.2 L25.6 6.2 Z" fill="${HL}"/><path d="M9.6 66 Q10.5 70 14 71 L14.2 69 Z" fill="${TL}"/><path d="M30.4 66 Q29.5 70 26 71 L25.8 69 Z" fill="${TL}"/>`;
+    return `<svg class="hjv" viewBox="0 0 40 76">${halo}${b}</svg>`;
+  }
   function hjCarSet() { // 설정을 바꾸면 지금 지도 위 차도 바로
     const h = hjCarSvg();
     if (hj.mlCar) hj.mlCar.getElement().firstChild.innerHTML = h;
@@ -23128,7 +23159,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-622'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-623'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
