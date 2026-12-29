@@ -9526,7 +9526,7 @@
       if (!add.some(p => kpSame(p, k))) add.push(k);
     }
     const all = kpDedup(out.concat(add), out.length); kpIvShare(all); try { kpPayGj(all); } catch {} if (all.length <= KP_MAX) return all;
-    const sc = p => bScore(p, p.min) + (p.far ? 1e4 : 0) - (p.kr || p.nl ? 1e5 : 0) - (pinOn(p) ? 1e6 : 0), keep = new Set(all.slice().sort((x, y) => sc(x) - sc(y)).slice(0, KP_MAX));
+    const sc = p => bScore(p, p.min) + (p.far && !p.tml ? 1e4 : 0) - (p.kr || p.nl || p.tml ? 1e5 : 0) /* (1210-629) 터미널 짝으로 넣은 고속 · 시외 카드(tml)는 남김 */ - (pinOn(p) ? 1e6 : 0), keep = new Set(all.slice().sort((x, y) => sc(x) - sc(y)).slice(0, KP_MAX));
     return all.filter(p => keep.has(p));
   }
   // (1210-560) 배차를 모르는 버스 구간(카카오 길 · 경기 버스정보에 없는 평택 시내버스 등)은 같은 검색의 다른 길에서 같은 번호 버스(괄호 뗌)의 ODsay 배차를 빌림
@@ -9700,8 +9700,32 @@
     for (const p of F) if (!p.fl) { p.noA = 1; p.noZ = 1; } /* (1210-601) 도착역 → 목적지를 못 받으면 noZ (전에는 표시 없이 도착역 시각으로) */ /* (1210-595) 10초 안에 앞뒤 구간을 못 받은 카드도 출발역까지 모름 (다음에 다시 찾아 붙임) */
     if (B.length) kpFill([{ kk: 2, steps: B }]).catch(() => {}); /* (1210-575) 붙인 버스의 정류장 찾기는 목록을 보여 준 뒤에도 (찾으면 도착정보) */
   }
-  async function ordBusAsk(a, b) {
-    if (busInGj({ y: +a.lat, x: +a.lng }) || busInGj({ y: +b.lat, x: +b.lng })) { gjLines().catch(() => {}); sfLoad().catch(() => {}); } /* (1210-479) 광주 버스 이름표 · 정류장 파일 미리 */
+  // (1210-629) ⑨ 30km 넘는 길에 ODsay가 KTX · 고속 · 시외버스를 하나도 안 주면(도시 사이를 시내버스로만 잇는 길) 출발지 · 도착지 4km 안 버스터미널(카카오)을 찾아
+  //   국토교통부 고속 · 시외버스 시간표에 오늘 남은 차가 있는 짝을 고속 · 시외버스 카드로 넣음 → 앞뒤 구간은 farLegs가 카카오로 붙이고 시간은 ttGet이 셈
+  //   2026-12-29 시험 30차 천안종합터미널 → 청주고속터미널: 701 → 991 → 509 시내버스 2시간 카드 9장뿐 (시외버스 40분 · 4,300원 · 하루 22대)
+  //   가장 빠른 카드보다 늦을 것이 뻔하면 안 넣음 (수도권 지하철 길에 시외버스가 끼지 않게) · 터미널은 자리마다 30일 기억
+  async function tmlNear(o) {
+    const k = (+o.lat).toFixed(3) + ',' + (+o.lng).toFixed(3), M = store.get('tml.n', {}, isObj), m = M[k]; if (m && isArr(m.L) && Date.now() - m.t < 30 * 864e5) return m.L;
+    const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent('버스터미널')}&x=${(+o.lng).toFixed(6)}&y=${(+o.lat).toFixed(6)}&radius=4000&sort=distance&size=15`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 6000); if (!r.ok) return [];
+    const L = ((j && j.documents) || []).filter(d => /버스터미널$/.test(String(d.category_name || '')) && /터미널/.test(String(d.place_name || '')) && finite(+d.y) && finite(+d.x)).slice(0, 3).map(d => ({ n: String(d.place_name).trim(), lat: +d.y, lng: +d.x }));
+    store.set('tml.n', Object.fromEntries(Object.entries({ ...store.get('tml.n', {}, isObj), [k]: { t: Date.now(), L } }).slice(-60))); return L; /* 출발 · 도착 두 곳을 같이 물으므로 넣을 때 다시 읽음 */
+  }
+  async function tmlAdd(P, a, b, dl) { /* dl: 이때가 지나면 안 넣음 (목록을 보여 준 뒤 카드가 끼어들지 않게) */
+    if (!P || !P.length || kmBetween(+a.lat, +a.lng, +b.lat, +b.lng) < TM_KM || P.some(p => p.steps.some(s => s.t >= 4))) return;
+    const [A, Z] = await Promise.all([tmlNear(a).catch(() => []), tmlNear(b).catch(() => [])]); if (!A.length || !Z.length) return;
+    const now = Date.now(), d = ttYm(now), best = Math.min(...P.map(p => +p.min || 1e9)), seen = new Set(), C = [];
+    for (const k of ['s', 'e']) for (const x of A) for (const z of Z) { if (kmBetween(x.lat, x.lng, z.lat, z.lng) < 10) continue; for (const i of ttIds(k, x.n, x.lat)) for (const j of ttIds(k, z.n, z.lat)) { const q = k + i + '>' + j; if (!seen.has(q) && C.length < 8) { seen.add(q); C.push({ k, i, j, x, z }); } } }
+    if (!C.length) return;
+    const R = await Promise.all(C.map(c => ttAsk(c.k, c.i, c.j, d).then(L => ({ c, L: L.filter(v => v.t > now + 10 * 60000) })).catch(() => ({ c, L: [] }))));
+    const lg = c => Math.round((kmBetween(+a.lat, +a.lng, c.x.lat, c.x.lng) + kmBetween(c.z.lat, c.z.lng, +b.lat, +b.lng)) * 4) + 5; // 앞뒤 구간 어림 (1km 4분)
+    const G = new Map(); for (const { c, L } of R) { const v = L.sort((p, q) => p.a - q.a)[0]; if (!v || (v.a - now) / 60000 + lg(c) > best) continue; const g = c.x.n + '>' + c.z.n, o = G.get(g); if (!o || v.a < o.v.a) G.set(g, { c, v }); }
+    if (dl && Date.now() > dl) return;
+    for (const { c, v } of [...G.values()].sort((p, q) => p.v.a - q.v.a).slice(0, 2)) {
+      const t = c.k === 'e' ? 5 : 6, min = Math.max(1, Math.round((v.a - v.t) / 60000));
+      P.push({ min, pay: v.c > 0 ? v.c : 0, tr: 0, walk: 0, far: true, mo: '', tml: 1, steps: [{ t, min, m: Math.round(kmBetween(c.x.lat, c.x.lng, c.z.lat, c.z.lng) * 1000), from: c.x.n, to: c.z.n, n: 0, way: '', nx: '', ars: '', lanes: [], v2: 1, iv: 0, x: +c.x.lng.toFixed(6), y: +c.x.lat.toFixed(6), qx: +c.z.lng.toFixed(6), qy: +c.z.lat.toFixed(6) }] });
+    }
+  }
+  async function ordBusAsk(a, b) {    if (busInGj({ y: +a.lat, x: +a.lng }) || busInGj({ y: +b.lat, x: +b.lng })) { gjLines().catch(() => {}); sfLoad().catch(() => {}); } /* (1210-479) 광주 버스 이름표 · 정류장 파일 미리 */
     const K0 = kpAsk(a, b).catch(() => []), N = K0.then(L => L.length ? Promise.race([nlMake(a, b, L), kpWait(4500).then(() => [])]) : []).catch(() => []), K = K0.then(async L => { const M = await N; return M.length ? L.concat(M) : L; }); // (1210-501) N: 카카오가 안 준 노선의 길
     const far = kmBetween(+a.lat, +a.lng, +b.lat, +b.lng) >= TM_KM; let gate = null, gOk = () => {}; if (far) { gate = new Promise(r => { gOk = r; }); setTimeout(gOk, 5000); } /* (1210-576) 먼 길: 카카오 길의 정류장 찾기는 ODsay 먼 길 앞뒤 구간을 카카오에 물은 뒤에 (폰은 요청을 4개씩만 보내 앞뒤 구간 답이 8~9초 늦게 옴 · 2026-12-24 폰 부평 → 오송) */
     const pf0 = L => { if (!L.length) return null; L.forEach(p => p.steps.forEach(s => { if (s.t === 1) kpGo(s); })); L.forEach(p => p.steps.forEach(s => { if (s.t === 2 && s.kp && !s.sid) kpW.add(s); })); return kpFill(L); }, pf = L => gate ? gate.then(() => pf0(L)) : pf0(L), F = Promise.all([K0.then(pf), N.then(pf)]).then(([x, y]) => x && y ? x.concat(y) : x || y).catch(() => null);
@@ -9711,7 +9735,7 @@
       if (k && k.no) { gOk(); const P = await kpWith(a, b, [], tmTrAsk(a, b).catch(() => [])).catch(() => null); const Q = P && P.filter(p => !p.steps.some(s => s.no1)), V = Q && Q.length ? Q : P; if (V && V.length) { if (V !== P && kpLt.has(P)) kpLt.set(V, kpLt.get(P)); await busIvFill(V); return { paths: V }; } }
     }
     let FL = null; /* (1210-575) 먼 길 앞뒤 구간은 카카오 길 합치기와 같이 (전에는 다 끝날 때까지 카카오를 세워 둠) · 목록을 보여 주기 전에 기다림 */
-    try { O = await odsayAsk(a, b); if (O && O.paths) { for (const p of O.paths) p.steps.forEach(kpGo); FL = farLegs(O.paths, a, b, gOk).catch(() => { gOk(); }); } } catch (e) { oe = e; } /* (1210-574) 먼 길 앞뒤 구간 */
+    try { O = await odsayAsk(a, b); if (O && O.paths) { await Promise.race([tmlAdd(O.paths, a, b, Date.now() + 5000).catch(() => {}), kpWait(5000)]); /* (1210-629) ⑨ */ for (const p of O.paths) p.steps.forEach(kpGo); FL = farLegs(O.paths, a, b, gOk).catch(() => { gOk(); }); } } catch (e) { oe = e; } /* (1210-574) 먼 길 앞뒤 구간 */
     if (!FL) gOk();
     if (O && O.near) { const k = await Promise.race([K, kpWait(8000).then(() => [])]).catch(() => []); if (!k || !k.length) return O; O = null; } /* (1210-600) ODsay가 '가까움'(-98)이어도 카카오 길이 있으면 그 길을 보임 (하천 · 철길 · 자동차전용도로로 막힌 곳) · 카카오도 없을 때만 가까움 */
     let paths = (await kpWith(a, b, O ? O.paths : [], K, F).catch(() => null)) || (O && O.paths);
@@ -23166,7 +23190,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-628'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-629'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
