@@ -2731,6 +2731,8 @@
   .hj-car svg { width: 100%; height: 100%; display: block; }
   /* (1210-623) 입체 차 그림(svg.hjv)은 칸 크기와 상관없이 차 길이 50px · 칸 가운데에 (화살표는 칸에 맞춤 그대로) */
   .hj-car { position: relative; } .hj-car svg.hjv { position: absolute; left: 50%; top: 50%; width: 27px; height: 50px; margin: -25px 0 0 -13.5px; }
+  /* (1210-630) ④ 승용 · SUV · 전기차는 통통하게: 그림 43.5 × 63px = 몸통 25 × 57px (전 16 × 47) */
+  .hj-car svg.hjv.hjf { width: 43.5px; height: 63px; margin: -31.5px 0 0 -21.75px; }
   .hj-car.dr svg { filter: grayscale(1) brightness(.85); opacity: .75; } .hj-car.off .halo { fill: #e5484d; fill-opacity: .4; stroke: #e5484d; stroke-width: 2; }
   /* 안내 화살표 · 🛡 방패 (그림) · (1210-621) 화살표만 약 15% 작게(파란 칸은 그대로): 폰 50→42 · 가로 34→29 · 차 화면 84→72 · 낮은 차 화면 60→51 */
   .hj-ic .hj-arw { width: 42px; height: 42px; display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
@@ -2795,12 +2797,14 @@
   .hj-pm.k-rest { background: #f5b301; } .hj-pm.k-ev { background: #22b35a; } .hj-pm.k-cctv { background: #1f6feb; }
   /* 🚨 단속카메라: 지도 아이콘은 제한 속도 표지판 모양, 속도 동그라미 옆 제한 속도, 넘으면 빨강 */
   .hj-spd { position: relative; transition: background .2s, border-color .2s; }
-  .hj-spd.over { background: #e5484d; border-color: #ffd34d; animation: hjOver .8s infinite; }
-  .hj-spd.over b, .hj-spd.over small { color: #fff; }
+  /* (1210-630) ⑤ 과속: 속도계 통째로 0.5초마다 빨강 바탕 · 흰 글자 ↔ 흰 바탕 · 빨간 글자 (전에는 노란 테두리 + 흐린 번짐이라 잘 안 보였음 · 2026-12-29 사용자) · 제한 속도 동그라미는 그대로 */
+  .hj-spd.over { background: #e5484d; border-color: #e5484d; animation: hjOver 1s steps(1, end) infinite; }
+  .hj-spd.over b, .hj-spd.over small { color: #fff; animation: hjOverT 1s steps(1, end) infinite; }
   /* (1210-309) GPS 없음(터널 등): 속도는 마지막 값에 멈춰 있음 → 빨간 대각선 */
   #hjOvBox .navrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .hj-ovperm { padding: 8px 12px; border-radius: 10px; font-weight: 800; } .hj-ovperm.ok { opacity: .6; }
   .hj-spd.nogps::after { content: ''; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 5px; margin-left: -2.5px; border-radius: 3px; background: #e5484d; box-shadow: 0 0 0 1.5px #fff; transform: rotate(45deg); pointer-events: none; }
-  @keyframes hjOver { 50% { box-shadow: 0 0 0 6px rgba(229,72,77,.45); } }
+  @keyframes hjOver { 0% { background: #e5484d; } 50% { background: #fff; } }
+  @keyframes hjOverT { 0% { color: #fff; } 50% { color: #e5484d; } }
   .hj-lim { position: absolute; right: -10px; top: -12px; width: 30px; height: 30px; border-radius: 50%; background: #fff; border: 3px solid #e5484d; color: #111; font-style: normal; font-size: 12.5px; font-weight: 900; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
   .hj-lim[hidden] { display: none; }
   .hj-chip.cam { background: #fff; color: #111; border: 2px solid #e5484d; }
@@ -3016,7 +3020,7 @@
   .hj-jvm .maplibregl-canvas { outline: none; }
   .hj-jvt { position: absolute; left: 6px; bottom: 6px; z-index: 2; padding: 3px 9px; border-radius: 9px; background: rgba(16,38,63,.88); color: #fff; font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; pointer-events: none; }
   .hj-jvcar, .hj-jvcar .hj-car { width: 34px; height: 34px; }
-  .hj-jvcar .hj-car svg.hjv { width: 20px; height: 37px; margin: -18.5px 0 0 -10px; } /* (1210-623) 확대 그림 속 차 */
+  .hj-jvcar .hj-car svg.hjv { width: 20px; height: 37px; margin: -18.5px 0 0 -10px; } .hj-jvcar .hj-car svg.hjv.hjf { width: 32px; height: 46.4px; margin: -23.2px 0 0 -16px; } /* (1210-623) 확대 그림 속 차 */
   /* 🛣 고속도로 갈라짐: 그림 분기 화면 (지도 대신) */
   .hj-jvi { display: none; height: 210px; background: #cfe3f3; }
   /* (앱 1.3) 확대 화면 = 카카오내비 갈림길 그림 */
@@ -4776,7 +4780,7 @@ small.ta-ride { margin-left: 4px; color: #1c7ed6; font-weight: 800; }
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-629" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-630" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
 <script src="busnav.js?v=1210-602" charset="utf-8" defer></script>
 </body>
