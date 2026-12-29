@@ -9372,7 +9372,7 @@
       const S = (q.stops || []).map(x => t === 1 ? kpS(x.name) : String(x.name || '').trim()).filter(Boolean), V = q.vehicles || [], g = kpPts(st); if (S.length < 2 || g.length < 2) return null;
       const s = { t, min: Math.max(1, min), m, from: S[0], to: S[S.length - 1], n: S.length - 1, way: '', nx: S[1], ars: '', v2: 1, iv: 0, x: g[0][1], y: g[0][0], qx: g[g.length - 1][1], qy: g[g.length - 1][0], ps: S, kg: g };
       if (t === 1) { const nm = String((V[0] && V[0].name) || ''); s.lanes = [busInSdk(s) && !/^(수도권|인천|광주|부산|대구|대전)/.test(nm) ? '수도권 ' + nm : busInGj(s) && /^\d+호선/.test(nm) ? '광주 ' + nm : nm]; s.wc = 1; s.wg = 1; /* (1210-600) wg: 카카오는 방향을 안 줘서 어림한 것 */ /* (1210-574) 광주: 카카오 '1호선' = ODsay '광주 1호선' (2026-12-24 전남대병원 2번 · 5번 같은 길) */ if (V.length && V.every(v => KP_XP.test(v.type || ''))) s.xp = 1; }
-      else { const N = [...new Set(V.map(v => String(v.name || '').trim()).filter(Boolean))]; s.lanes = N; s.ty = N.map(n => KP_TY[(V.find(v => String(v.name || '').trim() === n) || {}).type] || 0); s.sid = ''; s.city = 0; s.bl = N.map(no => ({ no, id: '' })); s.kp = 1; }
+      else { const N = [...new Set(V.map(v => String(v.name || '').replace(/\((?=[^)]*\.)[\s\S]*$/, '').trim()).filter(Boolean))]; s.lanes = N; s.ty = N.map(n => KP_TY[(V.find(v => String(v.name || '').trim() === n) || {}).type] || 0); s.sid = ''; s.city = 0; s.bl = N.map(no => ({ no, id: '' })); s.kp = 1; }
       steps.push(s);
     }
     const rides = steps.filter(s => s.t !== 3); if (!rides.length) return null; const cu = trCut(steps);
@@ -9458,7 +9458,7 @@
         const q = kpPts({ path: { points: String((g.passShape && g.passShape.linestring) || '').split(' ').map(v => v.split(',')) } }); if (q.length > 2) s.kg = q;
         const L = [rt, ...(g.Lane || []).map(x => String(x.route || ''))].filter(Boolean).map(v => { const i = v.indexOf(':'); return i > 0 ? [v.slice(0, i), v.slice(i + 1).trim()] : ['', v.trim()]; });
         if (t === 1) { const nm = L[0][1].replace(/^수도권\s*/, '수도권 ').replace(/\((급행|특급)\)$/, '').trim(); s.lanes = [busInSdk(s) && !/^(수도권|인천|광주|부산|대구|대전)/.test(nm) ? '수도권 ' + nm : busInGj(s) && /^\d+호선/.test(nm) ? '광주 ' + nm : nm]; s.wc = 1; s.wg = 1; if (KP_XP.test(L[0].join())) s.xp = 1; }
-        else { const N = [...new Map(L.filter(x => x[1]).map(x => [x[1], x])).values()].slice(0, 6); s.lanes = N.map(x => x[1]); s.ty = N.map(x => KP_TY[x[0]] || 0); s.sid = ''; s.city = 0; s.bl = N.map(x => ({ no: x[1], id: '' })); s.kp = 1; s.tm = 1; }
+        else { L.forEach(x => { if (x[1]) x[1] = String(x[1]).replace(/\((?=[^)]*\.)[\s\S]*$/, '').trim(); }); const N = [...new Map(L.filter(x => x[1]).map(x => [x[1], x])).values()].slice(0, 6); s.lanes = N.map(x => x[1]); s.ty = N.map(x => KP_TY[x[0]] || 0); s.sid = ''; s.city = 0; s.bl = N.map(x => ({ no: x[1], id: '' })); s.kp = 1; s.tm = 1; }
       }
       steps.push(s);
     }
@@ -9784,7 +9784,7 @@
           const xy = (x, y) => isFinite(+x) && isFinite(+y) && +x && +y ? { x: +(+x).toFixed(6), y: +(+y).toFixed(6) } : null;
           return { ex: no(s.startExitNo), exP: no(s.startExitNo) ? xy(s.startExitX, s.startExitY) : null, en: no(s.endExitNo), enP: no(s.endExitNo) ? xy(s.endExitX, s.endExitY) : null, door: (v => /[1-9]/.test(v) ? sxDs(v) : '')(no(s.door)) }; /* (1210-613) ODsay가 모를 때 주는 '0-0'은 빈칸 */
         })() : {}),
-        lanes: [...new Set(odLn(s).map(l => l.busNo || l.name).filter(Boolean))],
+        lanes: [...new Set(odLn(s).map(l => String(l.busNo || l.name || '').replace(/\((?=[^)]*\.)[\s\S]*$/, '').trim()).filter(Boolean))], /* (1210-628) '311(광주터미널.말바우시장.…국립목포대(담양캠퍼' 처럼 번호 뒤에 거치는 곳을 줄줄이 단 이름은 번호만 (27차 삼능 → 두암) · '(평일)' 같은 짧은 꼬리는 그대로 */
         // (1210-399) 버스 종류(ODsay type: 11 간선 · 12 지선 · 13 순환 · 14 광역 · 4 직행좌석 · 15 급행 · 3 마을 · 5 공항 …) → 수도권은 실제 버스 색으로
         ...(s.trafficType === 2 ? { ty: [...new Set(odLn(s).map(l => l.busNo || l.name).filter(Boolean))].map(n => +(odLn(s).find(l => (l.busNo || l.name) === n) || {}).type || 0) } : {}),
         // 🚏 도착정보용 (1206-116): 배차간격(iv), 내리는 곳 위치(qx·qy: 버스 타는 시간을 카카오로)
@@ -21500,8 +21500,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     /* (1210-627) ⑦ 다른 카드보다 나은 점이 하나도 없는 카드는 뺌: 예상이 같거나 5분 안 늦고(그보다 늦는 길은 다른 길로 남김 · 25 · 26차에 대 보니 5분 제한이 없으면 153장 중 81장이 빠져 일곡동은 1장만 남았음) · 걷기(더 빠른 카드는 2분 더 걸어도 같다고 봄) · 환승 · 요금이 다 같거나 나쁜 것 (요금 모름은 둘 다 모를 때만 견줌)
        지금까지 규칙은 가장 빠른 카드하고만 견줘서 '덜 걷는 대신 늦은' 카드가 여럿 남았음 (2026-12-29 시험 25차 강서 → 고덕 12:59 · 걷기 22분이 12:58 · 걷기 17분에 짐, 같은 13:59에 환승 3번 · 6,200원이 환승 2번 · 4,500원에 짐, 삼능 → 문흥 29 → 18 신창동우체국 11:37이 신가중 11:28에 짐) · 계산 중 · [고정] · 안내 중은 남김 */
     const pyOf = p => +p.pay > 0 ? +p.pay : 0, trOf = p => +p.tr || 0;
-    const dom = (q, p, j, i) => { if (q === p || !ok(q) || !(q.walk >= 0 && p.walk >= 0)) return false; const a = Em(q).m, b = Em(p).m, pq = pyOf(q), pp = pyOf(p); if (a > b || b - a > 5 || q.walk > p.walk + (a < b ? 2 : 0) || trOf(q) > trOf(p) || (pq && pp ? pq > pp : pq !== pp)) return false;
+    const dom = (q, p, j, i) => { if (q === p || !ok(q) || !(q.walk >= 0 && p.walk >= 0)) return false; const a = Math.round(Em(q).m), b = Math.round(Em(p).m), pq = pyOf(q), pp = pyOf(p); if (a > b || b - a > 5 || q.walk > p.walk + (a < b ? 2 : 0) || trOf(q) > trOf(p) || (pq && pp ? pq > pp : pq !== pp)) return false;
       return a < b || q.walk < p.walk || trOf(q) < trOf(p) || pq < pp || j < i; };
+    /*   (1210-628) 예상은 분 아래까지 있어 화면에 같은 13:04인 카드가 안 걸렸음(27차 엠파크 → 기흥 1 · 2 · 3번) → 분으로 반올림해 견줌 */
     const L5 = L3.filter((p, i) => !ok(p) || pinOn(p) || G && !G.fin && G.sig === bnSig(p) || !L3.some((q, j) => dom(q, p, j, i)));
     return busSorted0(L5.length < ps.length ? Object.assign(L5, { all: ps }) : ps, so);
   };
@@ -23165,7 +23166,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-627'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-628'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
