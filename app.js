@@ -21497,7 +21497,13 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     /* (1210-609) 가까운 정류장(이름 비슷 · 250m 안)에서 같은 번호 버스를 타는 길은 도착정보로 예상이 나온 뒤 빠른 것 하나만 (정류장마다 오는 버스가 달라 미리 합치면 빠른 쪽이 빠질 수 있음) */
     const NB = new Map(); for (const p of L2) { if (!ok(p)) continue; const r = [...NB.keys()].find(q => kpBusOv(q, p) && kpNearSame(q, p)); if (!r) NB.set(p, p); else if (Em(p).m < Em(NB.get(r)).m) NB.set(r, p); }
     const NW = new Set(NB.values()), L3 = L2.filter(p => !ok(p) || NW.has(p) || pinOn(p) || G && !G.fin && G.sig === bnSig(p));
-    return busSorted0(L3.length < ps.length ? Object.assign(L3, { all: ps }) : ps, so);
+    /* (1210-627) ⑦ 다른 카드보다 나은 점이 하나도 없는 카드는 뺌: 예상이 같거나 5분 안 늦고(그보다 늦는 길은 다른 길로 남김 · 25 · 26차에 대 보니 5분 제한이 없으면 153장 중 81장이 빠져 일곡동은 1장만 남았음) · 걷기(더 빠른 카드는 2분 더 걸어도 같다고 봄) · 환승 · 요금이 다 같거나 나쁜 것 (요금 모름은 둘 다 모를 때만 견줌)
+       지금까지 규칙은 가장 빠른 카드하고만 견줘서 '덜 걷는 대신 늦은' 카드가 여럿 남았음 (2026-12-29 시험 25차 강서 → 고덕 12:59 · 걷기 22분이 12:58 · 걷기 17분에 짐, 같은 13:59에 환승 3번 · 6,200원이 환승 2번 · 4,500원에 짐, 삼능 → 문흥 29 → 18 신창동우체국 11:37이 신가중 11:28에 짐) · 계산 중 · [고정] · 안내 중은 남김 */
+    const pyOf = p => +p.pay > 0 ? +p.pay : 0, trOf = p => +p.tr || 0;
+    const dom = (q, p, j, i) => { if (q === p || !ok(q) || !(q.walk >= 0 && p.walk >= 0)) return false; const a = Em(q).m, b = Em(p).m, pq = pyOf(q), pp = pyOf(p); if (a > b || b - a > 5 || q.walk > p.walk + (a < b ? 2 : 0) || trOf(q) > trOf(p) || (pq && pp ? pq > pp : pq !== pp)) return false;
+      return a < b || q.walk < p.walk || trOf(q) < trOf(p) || pq < pp || j < i; };
+    const L5 = L3.filter((p, i) => !ok(p) || pinOn(p) || G && !G.fin && G.sig === bnSig(p) || !L3.some((q, j) => dom(q, p, j, i)));
+    return busSorted0(L5.length < ps.length ? Object.assign(L5, { all: ps }) : ps, so);
   };
   // 사이 구간 맨 위 [🚌 대중교통 | 🚗 차량] (gi: 앞 오더 id, 내 위치 줄은 'me')
   const gapSeg = (gi, car) => `<span class="ord-seg gm"><span class="${car ? '' : 'on'}" data-gm="bus" data-gi="${esc(gi)}">🚌 대중교통</span><span class="${car ? 'on' : ''}" data-gm="car" data-gi="${esc(gi)}">🚗 차량</span></span>`;
@@ -23159,7 +23165,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-626'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-627'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
