@@ -21084,9 +21084,18 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     }).join('');
     return z ? `${R}<i class="o"></i><span class="gof${go ? ' n' : ''}"><small>내림</small><em>${esc(z.t === 1 ? stnName(z.to) : z.to || '')}</em></span>` : '';
   }
+  // (1210-634) ⓕ 빙구예상시간순에서도 빙구추천 카드는 늘 보임: 예상시간순은 예상 좋은 10개만 보여 주고(1210-595) 거의 같은 카드는 순서에 따라 남는 쪽이 달라
+  //   빙구추천 카드가 빠지면 이름표도 사라졌음 (2026-12-30 사용자) → 같은 길 카드가 남아 있으면 그 카드에 이름표 · 없으면 예상시간 순서 자리에 끼워 넣음
+  function blRecIn(ps, rec, paths, so) {
+    if (!rec || so === 'rec' || ps.includes(rec)) return { ps, rec };
+    let g = null; try { g = blSig(rec); } catch {}
+    const d = g != null && ps.find(p => { try { return blSig(p) === g; } catch { return false; } }); if (d) return { ps, rec: d };
+    const R = bRk.get(paths), T = R && R.o && R.o.time, m = p => ((R && R.m.get(p)) || bEst(p)).m, useT = !!(T && T.includes(rec)), key = p => useT ? (T.includes(p) ? T.indexOf(p) : 1e9) : m(p), r = key(rec);
+    const L = [...ps]; let k = L.findIndex(p => !pinOn(p) && key(p) > r); if (k < 0) k = L.length; L.splice(k, 0, rec); return { ps: L, rec };
+  }
   function blCards(v, dest, o) { // o: 오더 화면 { k 구간, cap 처음 보일 개수(0 = 전부), ra [경로 다시 찾기] 속성 }
     const WS = whS.get(v.paths); if (WS) whGo(v.paths); const out = !!WS && whOut(v.paths);
-    const rk0 = bRkGo(v.paths), ps = blUq(pinTop(busSorted(v.paths, v.so)), window.BusNav && BusNav.stat()), pn = blPins.size ? ps.findIndex(p => !pinOn(p)) < 0 ? ps.length : ps.findIndex(p => !pinOn(p)) : 0, rec = rk0.st === 'wait' ? null : busSorted(v.paths, 'rec')[0], G = window.BusNav && BusNav.stat(), tag = bTags(v.paths, ps, rec);
+    const rk0 = bRkGo(v.paths), rq = blRecIn(blUq(pinTop(busSorted(v.paths, v.so)), window.BusNav && BusNav.stat()), rk0.st === 'wait' ? null : busSorted(v.paths, 'rec')[0], v.paths, v.so), ps = rq.ps, pn = blPins.size ? ps.findIndex(p => !pinOn(p)) < 0 ? ps.length : ps.findIndex(p => !pinOn(p)) : 0, rec = rq.rec, G = window.BusNav && BusNav.stat(), tag = bTags(v.paths, ps, rec); /* (1210-634) ⓕ blRecIn */
     if (!v.op) v.op = new Set(); // (1210-462) 저절로 펼치지 않음 · 펼친 카드는 하나만 (손으로 펼친 것)
     const sort = ps.length > 1 && !out ? `<span class="bl-so">${BUS_SORTS.map(([s, l]) => `<button type="button" class="${v.so === s ? 'on' : ''}" data-${o ? `bk="${esc(o.k)}" data-bsort` : 'ksort'}="${s}">${l}</button>`).join('')}</span>` : '', ra = o ? o.ra : 'data-pcb="kre"';
     const sh = out ? ps.filter(p => G && !G.fin && G.sig === bnSig(p)) : o && o.cap ? ps.filter((p, n) => n < o.cap || G && !G.fin && G.sig === bnSig(p)) : ps; // 안내 중인 경로는 늘 보이게
@@ -21535,7 +21544,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
        지금까지 규칙은 가장 빠른 카드하고만 견줘서 '덜 걷는 대신 늦은' 카드가 여럿 남았음 (2026-12-29 시험 25차 강서 → 고덕 12:59 · 걷기 22분이 12:58 · 걷기 17분에 짐, 같은 13:59에 환승 3번 · 6,200원이 환승 2번 · 4,500원에 짐, 삼능 → 문흥 29 → 18 신창동우체국 11:37이 신가중 11:28에 짐) · 계산 중 · [고정] · 안내 중은 남김 */
     const pyOf = p => { const r = payRg(p); return r ? r[1] : +p.pay > 0 ? +p.pay : 0; } /* (1210-631) ㉡ 요금이 다른 버스가 같이 서는 카드는 비싼 쪽으로 견줌 (마을버스 요금 1,200원 때문에 652 카드가 빠졌음) */, trOf = p => +p.tr || 0;
     const n0 = Date.now(), DM = new Map(L3.map(p => { let v = null; try { if (liveOn(p) && !whS.has(p)) { const e = taEta(p, 1); if (e && e.t > 0) v = Math.ceil(e.t / 60000 - 0.01); } } catch {} return [p, v != null ? v : Math.ceil((n0 + Em(p).m * 60000) / 60000 - 0.01)]; })); /* (1210-632) ⓒ 화면에 보이는 도착 시각(분 올림 upM)으로 견줌: 전에는 남은 분을 반올림해서 화면엔 같은 12:23인 두 카드가 1분 어긋나 걷기 15분 더 많은 카드가 남았음 (2026-12-30 인덕원역 → 김포 국민차) */
-    const dom = (q, p, j, i) => { if (q === p || !ok(q) || !(q.walk >= 0 && p.walk >= 0)) return false; const a = DM.get(q), b = DM.get(p), pq = pyOf(q), pp = pyOf(p); if (b - a > 5 && q.walk <= p.walk && trOf(q) <= trOf(p)) return true; /* (1210-633) ⓔ 5분 넘게 늦고 걷기 · 갈아타기도 같거나 많은 카드는 요금과 상관없이 뺌 (사용자: 요금은 크게 상관없어 · 2026-12-30 화곡 → 천호: 606+370 · 604+370 버스 길이 1시간 넘게 늦고 5호선 강동까지 갔다 130번으로 1정거장 되돌아오는 카드) */ if (b - a >= 20 && p.walk >= 20 && q.walk + 10 <= p.walk && trOf(q) <= trOf(p) && !(pq && pp && pq > pp)) return true; /* (1210-631) ㉣ 20분 넘게 늦고 20분 넘게 더 걷는 카드 (2026-12-29 화곡 → 천호: 까치산역까지 1.8km 걸어 2호선 · 1시간 늦음) */ if (a > b || b - a > 5 || q.walk > p.walk + (a < b ? 2 : 0) || trOf(q) > trOf(p) || (pq && pp ? pq > pp : pq !== pp)) return false;
+    const WK = new Map(), weak = q => { if (!WK.has(q)) { let w = false; try { w = bRisk(q) || whS.has(q) && q.steps.some(s => s.t === 2 && (taIvOf(s, ta.arr.get(taSK(s))) || 0) >= 30); } catch {} WK.set(q, w); } return WK.get(q); }; /* (1210-634) ⓖ 배차 긴 차를 아슬아슬하게 갈아타는 길(bRisk) · 시간을 정해 찾을 때 배차 30분 이상 버스를 타는 길(기다림을 배차 절반으로 어림)은 많이 늦은 카드를 빼지 못함 (ⓔ · ㉣) */
+    const dom = (q, p, j, i) => { if (q === p || !ok(q) || !(q.walk >= 0 && p.walk >= 0)) return false; const a = DM.get(q), b = DM.get(p), pq = pyOf(q), pp = pyOf(p); if (b - a > 5 && q.walk <= p.walk && trOf(q) <= trOf(p) && !weak(q)) return true; /* (1210-633) ⓔ 5분 넘게 늦고 걷기 · 갈아타기도 같거나 많은 카드는 요금과 상관없이 뺌 (사용자: 요금은 크게 상관없어 · 2026-12-30 화곡 → 천호: 606+370 · 604+370 버스 길이 1시간 넘게 늦고 5호선 강동까지 갔다 130번으로 1정거장 되돌아오는 카드) */ if (b - a >= 20 && p.walk >= 20 && q.walk + 10 <= p.walk && trOf(q) <= trOf(p) && !(pq && pp && pq > pp) && !weak(q)) return true; /* (1210-631) ㉣ 20분 넘게 늦고 20분 넘게 더 걷는 카드 (2026-12-29 화곡 → 천호: 까치산역까지 1.8km 걸어 2호선 · 1시간 늦음) */ if (a > b || b - a > 5 || q.walk > p.walk + (a < b ? 2 : 0) || trOf(q) > trOf(p) || (pq && pp ? pq > pp : pq !== pp)) return false;
       return a < b || q.walk < p.walk || trOf(q) < trOf(p) || pq < pp || j < i; };
     /*   (1210-628) 예상은 분 아래까지 있어 화면에 같은 13:04인 카드가 안 걸렸음(27차 엠파크 → 기흥 1 · 2 · 3번) → 분으로 반올림해 견줌 */
     const L5 = L3.filter((p, i) => !ok(p) || pinOn(p) || G && !G.fin && G.sig === bnSig(p) || !L3.some((q, j) => dom(q, p, j, i)));
@@ -23201,7 +23211,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-633'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-634'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
