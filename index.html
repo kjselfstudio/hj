@@ -2740,6 +2740,7 @@
   /* 새 지도(MapLibre): 차 표시는 지도가 돌리므로 안쪽은 그대로 */
   .hj-carm, .hj-carm .hj-car { width: 46px; height: 46px; }
   .hj-carm .hj-car { transition: none; transform: none; }
+  .maplibregl-marker.hj-carm { z-index: 50; } /* (1210-632) ⓐ 차는 늘 맨 위: 새 지도는 나중에 붙인 표시가 위로 올라와 교차로 앞에서 그린 유턴 표시가 차를 덮었음 */
   #hjNav.vs .hj-carm, #hjNav.vs .hj-carm .hj-car { width: 40px; height: 40px; } /* (1210-363) 브이월드 스카이뷰: 카카오 스카이뷰와 같은 크기 */
   .hj-side button.hj-up { font-size: 22px; font-weight: 900; color: #1d3557; }
   /* 📍 현위치 (손으로 지도를 옮겼을 때만): 내 차와 같은 파란 화살표 + 작은 '현위치' 글자, 둥근 네모로 다른 동그란 버튼과 구분 */
@@ -4780,7 +4781,7 @@ small.ta-ride { margin-left: 4px; color: #1c7ed6; font-weight: 800; }
 </dialog>
 
 <!-- 앱 코드는 app.js에 있어요 (따로 두면 휴대폰이 해석해 둔 코드를 다시 써서 두 번째 실행부터 빨리 열려요). app.js를 고쳐 올릴 때는 아래 v= 값도 바꿔요 -->
-<script src="app.js?v=1210-631" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
+<script src="app.js?v=1210-632" charset="utf-8" onerror="document.body.insertAdjacentHTML('afterbegin','&lt;p style=&quot;margin:0;padding:22px;background:#b91c1c;color:#fff;font-size:16px;line-height:1.5&quot;&gt;앱 파일(app.js)을 불러오지 못했어요. 새로 고침 해 보세요.&lt;/p&gt;')"></script>
 <!-- 대중교통 바로안내 (1210-386) -->
 <script src="busnav.js?v=1210-602" charset="utf-8" defer></script>
 </body>
