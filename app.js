@@ -21086,6 +21086,8 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   }
   // (1210-634) ⓕ 빙구예상시간순에서도 빙구추천 카드는 늘 보임: 예상시간순은 예상 좋은 10개만 보여 주고(1210-595) 거의 같은 카드는 순서에 따라 남는 쪽이 달라
   //   빙구추천 카드가 빠지면 이름표도 사라졌음 (2026-12-30 사용자) → 같은 길 카드가 남아 있으면 그 카드에 이름표 · 없으면 예상시간 순서 자리에 끼워 넣음
+  // (1210-635) ⓗ 정렬 단추 · ↻로 순서를 다시 고르는 2~4초(rk0.st 'wait') 동안 빙구추천을 모름(null)으로 두어 빙구추천 · 최소시간 · 최소걷기 이름표가 다 사라졌음 (2026-12-30 시험 5개 중 3개) → 그동안은 앞서 고른 빙구추천을 그대로
+  const blRecM = new WeakMap(), blRecSet = (paths, r) => { if (r) blRecM.set(paths, r); return r; };
   function blRecIn(ps, rec, paths, so) {
     if (!rec || so === 'rec' || ps.includes(rec)) return { ps, rec };
     let g = null; try { g = blSig(rec); } catch {}
@@ -21095,7 +21097,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   }
   function blCards(v, dest, o) { // o: 오더 화면 { k 구간, cap 처음 보일 개수(0 = 전부), ra [경로 다시 찾기] 속성 }
     const WS = whS.get(v.paths); if (WS) whGo(v.paths); const out = !!WS && whOut(v.paths);
-    const rk0 = bRkGo(v.paths), rq = blRecIn(blUq(pinTop(busSorted(v.paths, v.so)), window.BusNav && BusNav.stat()), rk0.st === 'wait' ? null : busSorted(v.paths, 'rec')[0], v.paths, v.so), ps = rq.ps, pn = blPins.size ? ps.findIndex(p => !pinOn(p)) < 0 ? ps.length : ps.findIndex(p => !pinOn(p)) : 0, rec = rq.rec, G = window.BusNav && BusNav.stat(), tag = bTags(v.paths, ps, rec); /* (1210-634) ⓕ blRecIn */
+    const rk0 = bRkGo(v.paths), rq = blRecIn(blUq(pinTop(busSorted(v.paths, v.so)), window.BusNav && BusNav.stat()), rk0.st === 'wait' ? blRecM.get(v.paths) || null : blRecSet(v.paths, busSorted(v.paths, 'rec')[0]), v.paths, v.so), ps = rq.ps, pn = blPins.size ? ps.findIndex(p => !pinOn(p)) < 0 ? ps.length : ps.findIndex(p => !pinOn(p)) : 0, rec = rq.rec, G = window.BusNav && BusNav.stat(), tag = bTags(v.paths, ps, rec); /* (1210-634) ⓕ blRecIn */
     if (!v.op) v.op = new Set(); // (1210-462) 저절로 펼치지 않음 · 펼친 카드는 하나만 (손으로 펼친 것)
     const sort = ps.length > 1 && !out ? `<span class="bl-so">${BUS_SORTS.map(([s, l]) => `<button type="button" class="${v.so === s ? 'on' : ''}" data-${o ? `bk="${esc(o.k)}" data-bsort` : 'ksort'}="${s}">${l}</button>`).join('')}</span>` : '', ra = o ? o.ra : 'data-pcb="kre"';
     const sh = out ? ps.filter(p => G && !G.fin && G.sig === bnSig(p)) : o && o.cap ? ps.filter((p, n) => n < o.cap || G && !G.fin && G.sig === bnSig(p)) : ps; // 안내 중인 경로는 늘 보이게
@@ -23211,7 +23213,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-634'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-635'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
