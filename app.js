@@ -9705,10 +9705,11 @@
   //   2026-12-29 시험 30차 천안종합터미널 → 청주고속터미널: 701 → 991 → 509 시내버스 2시간 카드 9장뿐 (시외버스 40분 · 4,300원 · 하루 22대)
   //   가장 빠른 카드보다 늦을 것이 뻔하면 안 넣음 (수도권 지하철 길에 시외버스가 끼지 않게) · 터미널은 자리마다 30일 기억
   async function tmlNear(o) {
-    const k = (+o.lat).toFixed(3) + ',' + (+o.lng).toFixed(3), M = store.get('tml.n', {}, isObj), m = M[k]; if (m && isArr(m.L) && Date.now() - m.t < 30 * 864e5) return m.L;
-    const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent('버스터미널')}&x=${(+o.lng).toFixed(6)}&y=${(+o.lat).toFixed(6)}&radius=4000&sort=distance&size=15`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 6000); if (!r.ok) return [];
-    const L = ((j && j.documents) || []).filter(d => /버스터미널$/.test(String(d.category_name || '')) && /터미널/.test(String(d.place_name || '')) && finite(+d.y) && finite(+d.x)).slice(0, 3).map(d => ({ n: String(d.place_name).trim(), lat: +d.y, lng: +d.x }));
-    store.set('tml.n', Object.fromEntries(Object.entries({ ...store.get('tml.n', {}, isObj), [k]: { t: Date.now(), L } }).slice(-60))); return L; /* 출발 · 도착 두 곳을 같이 물으므로 넣을 때 다시 읽음 */
+    const k = (+o.lat).toFixed(3) + ',' + (+o.lng).toFixed(3), M = store.get('tml.n2', {}, isObj), m = M[k]; if (m && isArr(m.L) && Date.now() - m.t < 30 * 864e5) return m.L; /* (1210-637) 기억 이름을 tml.n2로 (4km에서 못 찾고 빈칸으로 기억한 자리를 다시 찾게) */
+    const ask = async R => { const { r, j } = await fetchJson(`https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent('버스터미널')}&x=${(+o.lng).toFixed(6)}&y=${(+o.lat).toFixed(6)}&radius=${R}&sort=distance&size=15`, { headers: { Authorization: 'KakaoAK ' + ordKey('kakao') } }, 6000); if (!r.ok) return null;
+      return ((j && j.documents) || []).filter(d => /버스터미널$/.test(String(d.category_name || '')) && /터미널/.test(String(d.place_name || '')) && finite(+d.y) && finite(+d.x)).slice(0, 3).map(d => ({ n: String(d.place_name).trim(), lat: +d.y, lng: +d.x })); };
+    let L = await ask(4000); if (!L) return []; if (!L.length) L = (await ask(8000).catch(() => null)) || []; /* (1210-637) ⓚ 4km 안에 없으면 8km까지: 2026-12-31 시험 천안종합터미널 → 청주시청 (청주고속 · 시외터미널은 시청에서 약 5.5km) 시외버스 카드가 안 나옴 */
+    store.set('tml.n2', Object.fromEntries(Object.entries({ ...store.get('tml.n2', {}, isObj), [k]: { t: Date.now(), L } }).slice(-60))); return L; /* 출발 · 도착 두 곳을 같이 물으므로 넣을 때 다시 읽음 */
   }
   async function tmlAdd(P, a, b, dl) { /* dl: 이때가 지나면 안 넣음 (목록을 보여 준 뒤 카드가 끼어들지 않게) */
     if (!P || !P.length || kmBetween(+a.lat, +a.lng, +b.lat, +b.lng) < TM_KM || P.some(p => p.steps.some(s => s.t >= 4))) return;
@@ -9741,6 +9742,7 @@
     let paths = (await kpWith(a, b, O ? O.paths : [], K, F).catch(() => null)) || (O && O.paths);
     if (paths && O && paths === O.paths) { xwFix(paths, []); /* (1210-520) 카카오 길이 안 왔어도 기억해 둔 환승 걷기를 씀 */ paths = O.paths = kpMerge(paths, []); } /* (1210-609) 카카오 길이 없어도 같은 정류장에서 타는 카드는 하나로 (전에는 카카오 길이 와야만 합침) */
     if (!paths || !paths.length) throw oe || new Error('대중교통 경로가 없어요');
+    if (!O && kmBetween(+a.lat, +a.lng, +b.lat, +b.lng) >= TM_KM) { const n0 = paths.length; await Promise.race([tmlAdd(paths, a, b, Date.now() + 5000).catch(() => {}), kpWait(5000)]); if (paths.length > n0) FL = farLegs(paths, a, b).catch(() => {}); } /* (1210-637) ⓚ ODsay가 없을 때(한도 · 오류) 카카오 길에도 터미널 짝 고속 · 시외버스 카드를 넣고 앞뒤 구간을 붙임 */
     await FL; ivShare(paths); await busIvFill(paths); /* 붙인 버스의 배차도 */
     return { paths, noOd: !O };
   }
@@ -21547,7 +21549,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     const pyOf = p => { const r = payRg(p); return r ? r[1] : +p.pay > 0 ? +p.pay : 0; } /* (1210-631) ㉡ 요금이 다른 버스가 같이 서는 카드는 비싼 쪽으로 견줌 (마을버스 요금 1,200원 때문에 652 카드가 빠졌음) */, trOf = p => +p.tr || 0;
     const n0 = Date.now(), DM = new Map(L3.map(p => { let v = null; try { if (liveOn(p) && !whS.has(p)) { const e = taEta(p, 1); if (e && e.t > 0) v = Math.ceil(e.t / 60000 - 0.01); } } catch {} return [p, v != null ? v : Math.ceil((n0 + Em(p).m * 60000) / 60000 - 0.01)]; })); /* (1210-632) ⓒ 화면에 보이는 도착 시각(분 올림 upM)으로 견줌: 전에는 남은 분을 반올림해서 화면엔 같은 12:23인 두 카드가 1분 어긋나 걷기 15분 더 많은 카드가 남았음 (2026-12-30 인덕원역 → 김포 국민차) */
     const WK = new Map(), weak = q => { if (!WK.has(q)) { let w = false; try { w = bRisk(q) || whS.has(q) && q.steps.some(s => s.t === 2 && (taIvOf(s, ta.arr.get(taSK(s))) || 0) >= 30) || q.steps.some(s => { if (s.t !== 2) return false; const r = ta.arr.get(taSK(s)); return !(taIvOf(s, r) > 0) && !(r && !r.err && (r.arr || []).length); }); } catch {} /* (1210-636) ⓘ 배차도 오는 차도 모르는 버스(배차 모름)를 타는 길도 (2026-12-30 35차 광주 999) */ WK.set(q, w); } return WK.get(q); }; /* (1210-634) ⓖ 배차 긴 차를 아슬아슬하게 갈아타는 길(bRisk) · 시간을 정해 찾을 때 배차 30분 이상 버스를 타는 길(기다림을 배차 절반으로 어림)은 많이 늦은 카드를 빼지 못함 (ⓔ · ㉣) */
-    const dom = (q, p, j, i) => { if (q === p || !ok(q) || !(q.walk >= 0 && p.walk >= 0)) return false; const a = DM.get(q), b = DM.get(p), pq = pyOf(q), pp = pyOf(p); if (b - a > 5 && q.walk <= p.walk && trOf(q) <= trOf(p) && !weak(q)) return true; /* (1210-633) ⓔ 5분 넘게 늦고 걷기 · 갈아타기도 같거나 많은 카드는 요금과 상관없이 뺌 (사용자: 요금은 크게 상관없어 · 2026-12-30 화곡 → 천호: 606+370 · 604+370 버스 길이 1시간 넘게 늦고 5호선 강동까지 갔다 130번으로 1정거장 되돌아오는 카드) */ if (b - a >= 20 && p.walk >= 20 && q.walk + 10 <= p.walk && trOf(q) <= trOf(p) && !(pq && pp && pq > pp) && !weak(q)) return true; /* (1210-631) ㉣ 20분 넘게 늦고 20분 넘게 더 걷는 카드 (2026-12-29 화곡 → 천호: 까치산역까지 1.8km 걸어 2호선 · 1시간 늦음) */ if (a > b || b - a > 5 || q.walk > p.walk + (a < b ? 2 : 0) || trOf(q) > trOf(p) || weak(q)) return false; /* (1210-636) ⓘ 5분 안에서도 요금은 안 봄 (사용자: 요금은 크게 상관없어 · 2026-12-30 34차 테크베이M2 → 구리역 같은 20:52에 31분 걷는 카드가 100원 싸서 남았음) */
+    const dom = (q, p, j, i) => { if (q === p || !ok(q) || !(q.walk >= 0 && p.walk >= 0)) return false; const a = DM.get(q), b = DM.get(p), pq = pyOf(q), pp = pyOf(p); if (b - a > 5 && q.walk <= p.walk + Math.min(10, Math.floor((b - a) / 5)) && trOf(q) <= trOf(p) && !weak(q)) return true; /* (1210-637) ⓙ 늦는 5분마다 걷기 1분까지는 더 걸어도 뺌 (최대 10분): 2026-12-31 시험 김포 → 민락 39분 늦고 걷기 1분 적은 카드 · 주안 → 서현 35분 늦고 3분 적은 카드가 남았음 */ /* (1210-633) ⓔ 5분 넘게 늦고 걷기 · 갈아타기도 같거나 많은 카드는 요금과 상관없이 뺌 (사용자: 요금은 크게 상관없어 · 2026-12-30 화곡 → 천호: 606+370 · 604+370 버스 길이 1시간 넘게 늦고 5호선 강동까지 갔다 130번으로 1정거장 되돌아오는 카드) */ if (b - a >= 20 && p.walk >= 20 && q.walk + 10 <= p.walk && trOf(q) <= trOf(p) && !(pq && pp && pq > pp) && !weak(q)) return true; /* (1210-631) ㉣ 20분 넘게 늦고 20분 넘게 더 걷는 카드 (2026-12-29 화곡 → 천호: 까치산역까지 1.8km 걸어 2호선 · 1시간 늦음) */ if (a > b || b - a > 5 || q.walk > p.walk + (a < b ? 2 : 0) || trOf(q) > trOf(p) || weak(q)) return false; /* (1210-636) ⓘ 5분 안에서도 요금은 안 봄 (사용자: 요금은 크게 상관없어 · 2026-12-30 34차 테크베이M2 → 구리역 같은 20:52에 31분 걷는 카드가 100원 싸서 남았음) */
       return a < b || q.walk < p.walk || trOf(q) < trOf(p) || !!(pq && pp && pq < pp) || j < i; };
     /*   (1210-628) 예상은 분 아래까지 있어 화면에 같은 13:04인 카드가 안 걸렸음(27차 엠파크 → 기흥 1 · 2 · 3번) → 분으로 반올림해 견줌 */
     const L5 = L3.filter((p, i) => !ok(p) || pinOn(p) || G && !G.fin && G.sig === bnSig(p) || !L3.some((q, j) => dom(q, p, j, i)));
@@ -23213,7 +23215,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-636'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-637'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
