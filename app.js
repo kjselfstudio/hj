@@ -19371,9 +19371,11 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
     } catch { r.x = 1; }
     store.set('order.ttGap', { ...store.get('order.ttGap', {}, isObj), [K]: r }); return r;
   }
+  // (1210-640) ⓠ 시간표를 못 받으면 5초 · 20초 · 1분 뒤 저절로 다시 받음 (그동안은 '시간표 다시 받는 중…' · 세 번 다 못 받으면 '못 찾았어요', 그 뒤로는 화면을 다시 그릴 때 1분마다) · 전에는 1분 뒤 다시 물을 때만 받아 '시간표를 못 찾았어요'로 남았음 (2026-12-31 천안아산 → 오송)
+  const TT_RE = [5000, 20000, 60000], ttRe = q => q.err && q.n <= TT_RE.length;
   function ttGet(s) {
     const K = ttK(s), o = ttM.get(K), now = Date.now(), d = ttYm(now), late = new Date(now).getHours() >= 20;
-    if (o && (o.err ? now - o.at < 60000 : o.d === d && (!late || o.nx))) return Promise.resolve(); if (ttRun.has(K)) return ttRun.get(K);
+    if (o && (o.err ? now - o.at < TT_RE[Math.min(o.n, TT_RE.length) - 1] : o.d === d && (!late || o.nx))) return Promise.resolve(); if (ttRun.has(K)) return ttRun.get(K);
     const r = (async () => {
       try {
         const [n0, n1] = ttNm(s); let w = store.get('order.ttId', {}, isObj)[K], L = w ? await ttAsk(w[0], w[1], w[2], d) : [], bad = 0, gp = null;
@@ -19386,7 +19388,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
         else if (late && w) L = L.concat(await ttAsk(w[0], w[1], w[2], ttYm(now + 86400000)).catch(() => []));
         const A = L = ttUq(L); /* (1210-595) 열차 등급(KTX · 무궁화)으로 거르는 것은 읽을 때 (ttQ) · 전에는 먼저 찾은 카드의 등급만 남겨 같은 두 역의 다른 등급 카드도 그 시각이 나왔음 */
         ttM.set(K, { L, A, w, gp, d, nx: late, at: Date.now() });
-      } catch { ttM.set(K, { L: [], err: 1, at: Date.now() }); }
+      } catch { const n = o && o.err ? o.n + 1 : 1; ttM.set(K, { L: [], err: 1, n, at: Date.now() }); if (n <= TT_RE.length) setTimeout(() => ttGet(s), TT_RE[n - 1] + 200); } /* (1210-640) ⓠ */
       ttRun.delete(K); taPaintSoon();
     })(); ttRun.set(K, r); return r;
   }
@@ -19411,7 +19413,9 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   }
   const ttLiveOf = (s, c) => { const q = ttM.get(ttK(s)); return ttLiveAt(q && q.w, c); };
   const ttLiveAt = (w, c) => { const o = w && w[0] === 'e' && ttLv.get(w[1] + '>' + w[2]), M = o && c ? o.L.filter(x => Math.abs(x.t - c.t) < 90000) : []; return M.find(x => x.g === c.g) || M[0] || null; };
-  const payOf = p => p.pay > 0 ? Math.max(0, p.steps.reduce((x, s) => { const c = s.pay > 0 && ttSel.get(s); return c && c.c > 0 && Math.abs(c.c - s.pay) < c.c / 2 ? x + c.c - s.pay : x; }, p.pay)) : 0; /* (1210-556) 0보다 클 때만 */ // 합계 요금도 시간표의 그 차 요금으로 (1210-495: 티맵이 KTX 요금을 1,650원으로 줄 때가 있음 → 그때는 티맵 합계 그대로. 전에는 두 배가 됐음)
+  /* (1210-640) ⓡ 요금을 모르는 카드라도 타는 것이 모두 시간표 요금을 아는 열차 · 고속 · 시외버스면 그 합 (2026-12-31 천안아산 → 오송 KTX 카드 머리가 '요금 모름'인데 시간표 줄엔 7,500원) */
+  const payTt = p => { const R = p.steps.filter(s => s.t !== 3); return R.length && R.every(s => ttOk(s) && ttSel.get(s) && ttSel.get(s).c > 0) ? R.reduce((x, s) => x + ttSel.get(s).c, 0) : 0; };
+  const payOf = p => !(p.pay > 0) ? payTt(p) : Math.max(0, p.steps.reduce((x, s) => { const c = s.pay > 0 && ttSel.get(s); return c && c.c > 0 && Math.abs(c.c - s.pay) < c.c / 2 ? x + c.c - s.pay : x; }, p.pay)); /* (1210-556) 0보다 클 때만 */ // 합계 요금도 시간표의 그 차 요금으로 (1210-495: 티맵이 KTX 요금을 1,650원으로 줄 때가 있음 → 그때는 티맵 합계 그대로. 전에는 두 배가 됐음)
   /* (1210-631) ㉡ 서울에서 갈아타지 않는 버스 한 번인데 그 정류장에 요금이 다른 버스가 같이 서면(마을 1,200 · 간선 · 지선 1,500 · 광역 3,000) '1,200~1,500원' (2026-12-29 양천향교역 강서06 · 6630 카드가 마을버스 요금 1,200원만 보였음) */
   const SEOUL_FARE = no => { const n = String(no || '').replace(/\(.*?\)|\s/g, ''); return /^N\d/.test(n) ? 2500 : /^[가-힣]+\d/.test(n) ? 1200 : /^(M|9\d{3}$)/.test(n) ? 3000 : /^\d{2,4}$/.test(n) ? 1500 : 0; }; /* 카카오 길은 버스 종류(ty)가 한 개만 올 때가 있어 번호로: 마을(강서06) 1,200 · 간선 · 지선 1,500 · 광역(9xxx · M) 3,000 · 심야 2,500 */
   function payRg(p) { const v = payOf(p), R = p.steps.filter(s => s.t !== 3); if (R.length === 1 && R[0].t === 2 && R[0].lanes && R[0].lanes.length > 1 && taSeoulBus(R[0])) { const F = R[0].lanes.map(SEOUL_FARE); if (F.every(x => x > 0)) { const lo = Math.min(...F), hi = Math.max(...F); if (lo < hi && v >= lo && v <= hi) return [lo, hi]; } } return null; }
@@ -19419,7 +19423,7 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   const ttV = s => s.t === 4 ? '열차' : '버스';
   function ttHtml(s, short) { // 카드 · 펼친 줄: '15:10 출발 → 17:02 도착 · 요금 · 다음 차' (short: 역 이름은 위 줄에 있음)
     const wt = whT.get(s), q = wt || ttQ(s), c = ttSel.get(s), v = ttV(s), dn = wt ? '이날' : '오늘', w = short ? '' : esc(ttNm(s).map(n => n.replace(/역$/, '')).join(' → '));
-    if (!q) return `${w ? `<i>${w}</i>` : ''}<small>시간표 받는 중…</small>`; if (q.err || !q.L.length) return `${w ? `<i>${w}</i>` : ''}<small>시간표를 못 찾았어요 · 출발 시각은 예매할 때 확인</small>`;
+    if (!q || ttRe(q)) return `${w ? `<i>${w}</i>` : ''}<small>시간표 ${q ? '다시 ' : ''}받는 중…</small>`; if (q.err || !q.L.length) return `${w ? `<i>${w}</i>` : ''}<small>시간표를 못 찾았어요 · 출발 시각은 예매할 때 확인</small>`;
     if (!c) { const n = !wt && q.L.find(x => x.t > Date.now()); return `<b>${wt ? '그 시각에' : '오늘'} 탈 수 있는 ${v} 없음</b>${w ? `<i>${w}</i>` : ''}${n ? `<small>다음 첫차 ${taHm(n.t)}</small>` : ''}${short ? '<u class="tt-go">전체 시간표 ›</u>' : ''}`; }
     const N = q.L.filter(x => x.t > c.t).slice(0, 2).map(x => taHm(x.t)), m = [w, s.t === 4 && /KTX/.test(c.g) ? '' : esc(c.g), c.c ? c.c.toLocaleString() + '원' : ''].filter(Boolean).join(' · ');
     return `<b>${taHm(c.t)} 출발 → ${taHm(c.a)} 도착</b>${m ? `<i>${m}</i>` : ''}<small>${N.length ? `다음 ${v} ${N.join(' · ')}` : `${dn} 마지막 ${v}`}</small>${ttSrc(q) ? `<small>${ttSrc(q)}</small>` : ''}${short ? '<u class="tt-go">전체 시간표 ›</u>' : ''}`;
@@ -20688,10 +20692,10 @@ onmessage = async e => { const { id, u, k, stop } = e.data; if (stop) { const c 
   function lpFarTt(s) {
     const c = stepColor(s), w = ttV(s), v = {
       d: 0, g: ttKd(s), focus: true, title: () => `${tpPill(stepName(s) || STEP_KIND[s.t] || w, c)} <small>시간표</small>`,
-      load: async force => { await ttGet(s); if (s.t === 5) await ttLiveGet(s, force).catch(() => {}); },
+      load: async force => { await ttGet(s); for (let k = 0; k < 90 && tp.el && ttRe(ttM.get(ttK(s)) || {}); k++) { await new Promise(r => setTimeout(r, 1000)); await (ttRun.get(ttK(s)) || 0); } /* (1210-640) ⓠ 다시 받는 동안 기다림 */ if (s.t === 5) await ttLiveGet(s, force).catch(() => {}); },
       html: () => {
         const q = ttQ(s), now = Date.now(), nm = ttNm(s).map(n => esc(n.replace(/역$/, ''))).join(' → ');
-        if (!q) return '<div class="tp-none">시간표 받는 중…</div>'; if (q.err || !q.L.length) return `<div class="tp-sub"><b>${nm}</b></div><div class="tp-none">시간표를 못 찾았어요 · 출발 시각은 예매할 때 확인</div>`;
+        if (!q || ttRe(q)) return `<div class="tp-none">시간표 ${q ? '다시 ' : ''}받는 중…</div>`; if (q.err || !q.L.length) return `<div class="tp-sub"><b>${nm}</b></div><div class="tp-none">시간표를 못 찾았어요 · 출발 시각은 예매할 때 확인</div>`;
         const day = ttYm(now + v.d * 86400000), D = v.d ? q.T && q.Td === day ? q.T : null : q.A.filter(x => ttYm(x.t) === day), dt = new Date(now + v.d * 86400000);
         const kd = x => x.g.replace('심야', '') || w, G = [...new Set((D || []).map(kd))], sel = ttSel.get(s), L = (D || []).filter(x => !v.g || (v.g.test ? v.g.test(x.g) : kd(x) === v.g)), M = L.length ? L : D || [];
         const me = v.d ? null : (sel && M.find(x => x.t === sel.t && x.a === sel.a)) || M.find(x => x.t > now), on = k => v.g ? v.g.test ? v.g.test(k) : v.g === k : false;
@@ -23238,7 +23242,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-639'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-640'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
