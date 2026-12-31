@@ -13028,18 +13028,20 @@
     acc: ['TrafficAccidentPos', 'CarAccidentPos', 'PedestrianAccidentPos', 'DrowsyDrivingAccidentPos', 'IntentTrafficAccident'],
     col: ['TrafficCollectionCamera'],
     // (1210-281) 예전 '기타 단속'을 둘로: 차로 단속(lane, 켜 둠) · 기타 단속(etc: 안전띠·갓길·화물·과적·노후 경유차) · 높이·중량 제한(hgt) 새로
-    lane: ['CutInViolationCamera', 'DrivingLaneViolationCamera', 'LandChangeViolationSectionInCamera', 'LandChangeViolationSectionOutCamera'],
+    cut: ['CutInViolationCamera'], // (1210-639) ⓝ 끼어들기 단속은 따로 (차로 단속에서 뺌)
+    lane: ['DrivingLaneViolationCamera', 'LandChangeViolationSectionInCamera', 'LandChangeViolationSectionOutCamera'],
     etc: ['SeatBeltViolationCamera', 'ShoulderLaneViolationCamera', 'OldDieselCamera', 'CargoViolationCamera', 'OverloadViolationCamera'],
     hgt: ['HeightLimitPos', 'WeightLimitPos'],
     road: ['SharpTurnSection', 'FallingRocksArea', 'FogArea', 'FallingCaution', 'SlippingRoad', 'RoadNarrows', 'SteepDownhillSection', 'AnimalsAppearingCaution', 'UphillSection', 'FrozenRoad', 'CautionSignals', 'RailroadCrossing', 'FogAreaLive', 'FrozenRoadLive', 'UnderPassFlood']
   };
-  // (1210-281) 처음부터 끔: 주정차 · 교통정보 수집 · 기타 단속 · 높이·중량 제한 (이미 저장된 설정도 한 번 꺼 줌 · v:2)
-  const KN_EX_OFF = ['park', 'col', 'etc', 'hgt'];
+  // (1210-281) 처음부터 끔 (v:2) → (1210-639) ⓟ 아래 knSetV에서 v:3으로 바꿈
   const knSetV = (() => {
-    const o = store.get('kn.set', null, v => isObj(v)) || {}; const F = v => ['def', 'always', 'often', 'rare', 'none'].includes(v) ? v : 'def'; // none 안함 (앱 7.1부터 · 그 전 앱은 기본으로)
+    // (1210-639) ⓜ 안내 횟수는 세 단계: 많이 = 카카오 처음 값(def) · 기본 = 적게(rare) · 안함(none, 앱 7.1부터). 예전 '많이(always)' · '보통(often)'은 없앰 → 기본으로
+    const o = store.get('kn.set', null, v => isObj(v)) || {}; const F = v => ['def', 'rare', 'none'].includes(v) ? v : 'rare';
     let ex = Array.isArray(o.ex) ? o.ex.filter(k => KN_EX[k]) : [];
-    if (o.v !== 2) { ex = [...new Set([...ex, ...KN_EX_OFF])]; store.set('kn.set', { ...o, ex, v: 2 }); }
-    return { sfN: F(o.sfN), sfH: F(o.sfH), dfN: F(o.dfN), dfH: F(o.dfH), ex, v: 2 };
+    // (1210-639) ⓟ 처음 값 (이미 저장된 설정도 한 번 바꿈 · v:3): 알려 줄 것은 어린이 보호구역 · 과속방지턱 · 끼어들기 단속만 켜고 나머지는 끔 · 안내 횟수 네 줄 모두 기본(적게)
+    if (o.v !== 3) { const on = ['kid', 'bump', 'cut']; ex = Object.keys(KN_EX).filter(k => !on.includes(k)); const r = { sfN: 'rare', sfH: 'rare', dfN: 'rare', dfH: 'rare', ex, v: 3 }; store.set('kn.set', r); return r; }
+    return { sfN: F(o.sfN), sfH: F(o.sfH), dfN: F(o.dfN), dfH: F(o.dfH), ex, v: 3 };
   })();
   // (1210-315) 끈 종류인지 (KNSafetyCode 이름). 빙구가 직접 말하는 카카오 카메라 알림(hjKnTick)도 이것으로 거름
   function knExHas(c) { if (!c) return false; for (const k of knSetV.ex) if (KN_EX[k] && KN_EX[k].includes(c)) return true; return false; }
@@ -23236,7 +23238,7 @@ chmod +x ~/bin/termux-url-opener && echo "설치 완료!"`;
   });
 
   // 🗺 지도: 처음 열 때 그리는 코드(map.js)와 처음 볼 지도 자료(map-data-<지도>.js) 하나만 받고, 나머지 지도는 그 뒤에 하나씩 받음
-  const MAP_VER = '1210-638'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
+  const MAP_VER = '1210-639'; // 지도 파일(map.js·map-data-*.js) 버전 (ev-city.js·rest-info.js는 1시간마다 새로 확인)
   let mapLoading = null;
   // ordered(async = false): 여러 파일을 동시에 받되, 실행은 넣은 순서대로. 처음 지도 열 때의 지도 자료 → map.js만 이렇게 함.
   // 나머지(다른 지역 지도·충전소 목록)는 받는 대로 각자 실행 (앞 파일이 멈춰도 뒤 파일이 실행을 기다리지 않게)
